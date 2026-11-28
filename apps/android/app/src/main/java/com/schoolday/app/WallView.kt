@@ -26,6 +26,12 @@ private data class TimelineEntry(val id:String,val time:Long,val post:WallPost?=
  var text by rememberSaveable(channel){mutableStateOf("")}
  val comments=remember(channel){mutableStateMapOf<String,String>()}
  var failed by remember(channel){mutableStateOf(false)}
+ var votePost by remember(channel){mutableStateOf("")}
+ var voteReason by remember(channel){mutableStateOf("")}
+ val support=channel.startsWith("support-")
+ val eligibleAge=(runCatching{db.rows("SELECT age FROM demographics WHERE user_id=?",user.id).firstOrNull()?.firstOrNull()?.toIntOrNull()}.getOrNull()?:0)>=7
+ val banned=runCatching{db.rows("SELECT 1 FROM active_group_bans WHERE channel_id=? AND target=?",channel,user.id).isNotEmpty()}.getOrDefault(false)
+ fun accepted(id:String)=runCatching{db.rows("SELECT comment_id FROM support_acceptance WHERE post_id=?",id).firstOrNull()?.firstOrNull()?: ""}.getOrDefault("")
  val scope=rememberCoroutineScope()
  LaunchedEffect(channel){try{val result=withContext(Dispatchers.IO){db.feed(user,channel) to db.spaceMessages(user,channel)};posts=result.first;messages=result.second}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){failed=true}}
  fun act(action:String,body:String,id:String=""){
@@ -36,6 +42,8 @@ private data class TimelineEntry(val id:String,val time:Long,val post:WallPost?=
  val listState=rememberLazyListState()
  LaunchedEffect(entries.size){if(entries.isNotEmpty())listState.scrollToItem(entries.lastIndex)}
  Column(modifier.fillMaxWidth()){
+ if(support)Text("Institution support · Ask 1 point · Accepted answer +1 point",modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.labelSmall)
+ if(banned)Text("Posting temporarily restricted in this group",modifier=Modifier.padding(8.dp))
  LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFF1F1EF)),state=listState,contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
   items(entries,key={it.id}){entry->
    val message=entry.message
@@ -58,12 +66,15 @@ private data class TimelineEntry(val id:String,val time:Long,val post:WallPost?=
       Text(post.body)
       Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(post.createdAt))+" · ◷",style=MaterialTheme.typography.labelSmall)
       Row(horizontalArrangement=Arrangement.spacedBy(6.dp)){
-       TextButton(onClick={act("like","",post.id)},enabled=!busy){Text((if(post.liked)"♥ " else "♡ ")+post.likes)}
+       TextButton(onClick={act("like","",post.id)},enabled=!busy&&!banned&&post.authorId!=user.id){Text((if(post.liked)"♥ " else "♡ ")+post.likes)}
        TextButton(onClick={expanded[post.id]=expanded[post.id]!=true}){Text("▢ "+post.comments.size)}
+       if(!support&&eligibleAge&&channel!="family"&&post.authorId!=user.id&&!banned)TextButton(onClick={votePost=post.id;voteReason=""}){Text("⚑")}
       }
+      if(votePost==post.id){Text("Five eligible votes; 1 point each if activated",style=MaterialTheme.typography.labelSmall);OutlinedTextField(voteReason,{voteReason=it.take(500)},placeholder={Text("Reason")});Button(onClick={act("ban",voteReason,post.id);votePost=""},enabled=!busy&&voteReason.trim().length>=3){Text("Confirm ban vote")}}
+      if(support)Text(if(accepted(post.id).isEmpty())"Awaiting accepted answer" else "Answered",style=MaterialTheme.typography.labelSmall)
       if(expanded[post.id]==true){
-       post.comments.forEach{comment->Surface(shape=RoundedCornerShape(8.dp)){Column(Modifier.padding(8.dp)){Text(comment.name,fontWeight=FontWeight.Bold);Text(comment.body)}}}
-       Row(verticalAlignment=Alignment.CenterVertically){OutlinedTextField(comments[post.id]?:"",{comments[post.id]=it.take(500)},placeholder={Text(t("Comment"))},modifier=Modifier.weight(1f));TextButton(onClick={act("comment",comments[post.id]?:"",post.id)},enabled=!busy&&!comments[post.id].isNullOrBlank()){Text(t("Send"))}}
+       post.comments.forEach{comment->Surface(shape=RoundedCornerShape(8.dp)){Column(Modifier.padding(8.dp)){Text(comment.name,fontWeight=FontWeight.Bold);Text(comment.body);if(support&&accepted(post.id)==comment.id)Text("✓ Accepted answer") else if(support&&accepted(post.id).isEmpty()&&post.authorId==user.id&&comment.authorId!=user.id)TextButton(onClick={act("accept",comment.id,post.id)},enabled=!busy){Text("Accept answer · 1 point")}}}}
+       Row(verticalAlignment=Alignment.CenterVertically){OutlinedTextField(comments[post.id]?:"",{comments[post.id]=it.take(500)},placeholder={Text(if(support)"Answer" else t("Comment"))},modifier=Modifier.weight(1f));TextButton(onClick={act("comment",comments[post.id]?:"",post.id)},enabled=!busy&&!banned&&!comments[post.id].isNullOrBlank()){Text(t("Send"))}}
       }
      }
     }
@@ -73,8 +84,8 @@ private data class TimelineEntry(val id:String,val time:Long,val post:WallPost?=
  }
  HorizontalDivider()
  Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-  OutlinedTextField(text,{text=it.take(2000)},placeholder={Text(t("Message"))},modifier=Modifier.weight(1f),minLines=1,maxLines=5)
-  Button(onClick={act("post",text)},enabled=!busy&&text.isNotBlank()&&text.length<=2000){Text(t("Send"))}
+  OutlinedTextField(text,{text=it.take(2000)},placeholder={Text(if(support)"Ask a question · 1 point" else t("Message"))},modifier=Modifier.weight(1f),minLines=1,maxLines=5)
+  Button(onClick={act("post",text)},enabled=!busy&&!banned&&text.isNotBlank()&&text.length<=2000){Text(t("Send"))}
  }
  }
  if(failed)AlertDialog(onDismissRequest={failed=false},title={Text(t("Unable to save locally."))},confirmButton={TextButton(onClick={failed=false}){Text(t("OK"))}})

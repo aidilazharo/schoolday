@@ -1,6 +1,6 @@
 import SwiftUI
 enum GroupBrand{
- static let images:[String:String]=["school":"sk","class":"sk","staff":"sk","admin":"sk","secondary":"smk","university":"um","uni-course":"um"]
+ static let images:[String:String]=["school":"sk","class":"sk","staff":"sk","admin":"sk","secondary":"smk","university":"um","uni-course":"um","research-group":"um","science-club":"sk","support-sk":"sk","support-smk":"smk","support-um":"um"]
  static let names:[String:String]=["school":"SK Cyberjaya","secondary":"SMK Cyberjaya","university":"Universiti Malaya"]
  static func title(_ id:String,_ fallback:String)->String{names[id] ?? fallback}
 }

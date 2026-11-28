@@ -15,7 +15,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 object GroupBrand{
- val images=mapOf("school" to "sk","class" to "sk","staff" to "sk","admin" to "sk","secondary" to "smk","university" to "um","uni-course" to "um")
+ val images=mapOf("school" to "sk","class" to "sk","staff" to "sk","admin" to "sk","secondary" to "smk","university" to "um","uni-course" to "um","research-group" to "um","science-club" to "sk","support-sk" to "sk","support-smk" to "smk","support-um" to "um")
  val names=mapOf("school" to "SK Cyberjaya","secondary" to "SMK Cyberjaya","university" to "Universiti Malaya")
  fun title(id:String,fallback:String)=names[id]?:fallback
 }

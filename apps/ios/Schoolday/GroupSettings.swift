@@ -33,6 +33,7 @@ struct GroupSettings:View{
  @State private var members:[[String]]=[]
  @State private var search=""
  @State private var target=""
+ @State private var banFeedback=""
  @State private var action="Remove member"
  @State private var values:[String:String]=[:]
  @State private var period="24"
@@ -100,10 +101,10 @@ struct GroupSettings:View{
    }
    if !target.isEmpty{
     Text(members.first(where:{$0[0]==target})?[1] ?? "").font(.headline)
-    Text("Membership action preview. No permission changes.").font(.caption).foregroundStyle(.red)
+    Text("Ban voting is local; other membership actions are previews.").font(.caption).foregroundStyle(.red)
     Picker("Action",selection:$action){ForEach(actions,id:\.self){Text($0).tag($0)}}
     TextField("Reason",text:Binding(get:{values["reason"] ?? ""},set:{values["reason"]=$0}),axis:.vertical)
-    blocked(action)
+    if action=="Ban member"{Text("Five eligible members; each pays one point only if activated.").font(.caption);Button("Vote to ban"){do{try db.voteGroupBan(user,channel,target,values["reason"] ?? "");banFeedback="Vote saved locally."}catch{banFeedback="Unable to vote: check membership, balance or active ban."}}.disabled(target==user.id || channel=="family" || channel.hasPrefix("support-") || (values["reason"] ?? "").trimmingCharacters(in:.whitespacesAndNewlines).count<3);Text(banFeedback).font(.caption)}else{blocked(action)}
    }
   }
  }

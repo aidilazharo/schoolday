@@ -50,6 +50,7 @@ private val groupActions=listOf("Remove member","Ban member","Temporarily mute",
  var failed by remember(channel){mutableStateOf(false)}
  var search by remember(channel){mutableStateOf("")}
  var target by remember(channel){mutableStateOf("")}
+ var banFeedback by remember(channel){mutableStateOf("")}
  var action by remember(channel){mutableStateOf("Remove member")}
  val values=remember(channel){mutableStateMapOf<String,String>()}
  var period by remember(channel){mutableStateOf("24")}
@@ -90,7 +91,7 @@ private val groupActions=listOf("Remove member","Ban member","Temporarily mute",
        when(section){
         "members"->{OutlinedTextField(search,{search=it},label={Text("Search members")},modifier=Modifier.fillMaxWidth());TextButton(onClick={choose("invite")}){Text("+ Add member / QR invitation")}
          members.filter{it[1].contains(search,ignoreCase=true)}.forEach{r->TextButton(onClick={target=r[0]},modifier=Modifier.fillMaxWidth()){Column(Modifier.weight(1f)){Text(r[1]+if(r[0]==user.id)" (You)" else "",fontWeight=FontWeight.Bold);Text(r[2]+" · Group member",style=MaterialTheme.typography.labelSmall)};Text("⋯")};HorizontalDivider()}
-         if(target.isNotEmpty()){Text(members.firstOrNull{it[0]==target}?.get(1)?:"");Text("Membership action preview. No permission changes.",color=Color(0xFFC62828));GroupChoice("Action",action,groupActions){action=it};OutlinedTextField(values["reason"]?:"",{values["reason"]=it},label={Text("Reason")},modifier=Modifier.fillMaxWidth());BlockedGroupAction(action)}
+         if(target.isNotEmpty()){Text(members.firstOrNull{it[0]==target}?.get(1)?:"");Text("Ban voting is local; other membership actions are previews.",color=Color(0xFFC62828));GroupChoice("Action",action,groupActions){action=it};OutlinedTextField(values["reason"]?:"",{values["reason"]=it},label={Text("Reason")},modifier=Modifier.fillMaxWidth());if(action=="Ban member"){Text("Five eligible members; each pays one point only if activated.");Button(onClick={banFeedback=runCatching{db.voteGroupBan(user,channel,target,values["reason"]?:"");"Vote saved locally."}.getOrElse{"Unable to vote: check membership, balance or active ban."}},enabled=target!=user.id&&channel!="family"&&!channel.startsWith("support-")&&(values["reason"]?:"").trim().length>=3){Text("Vote to ban")};Text(banFeedback)}else BlockedGroupAction(action)}
         }
         "election"->{Text(if(channel=="open")"Community administrator election" else "Representative election only; institutional or family authority cannot be changed.")
          GroupChoice("Voting period (hours)",period,listOf("24","48","72")){period=it};GroupChoice("Term (days)",term,listOf("30","90","180","365")){term=it};GroupChoice("Seats",seats,listOf("1","3","5")){seats=it};GroupChoice("Quorum (%)",quorum,listOf("25","50","75","100")){quorum=it}

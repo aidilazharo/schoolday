@@ -1,5 +1,5 @@
 import {institutionLogos as images} from './logoData';
-const keys:Record<string,string>={"school":"sk","class":"sk","staff":"sk","admin":"sk","secondary":"smk","university":"um","uni-course":"um"};
+const keys:Record<string,string>={"school":"sk","class":"sk","staff":"sk","admin":"sk","secondary":"smk","university":"um","uni-course":"um","research-group":"um","science-club":"sk","support-sk":"sk","support-smk":"smk","support-um":"um"};
 const names:Record<string,string>={"school":"SK Cyberjaya","secondary":"SMK Cyberjaya","university":"Universiti Malaya"};
 export function groupTitle(id:string,fallback:string){return names[id]??fallback}
 export function GroupAvatar({channel,title,size=44}:{channel:string;title:string;size?:number}){

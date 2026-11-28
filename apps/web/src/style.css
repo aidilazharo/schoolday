@@ -170,3 +170,5 @@ form button{background:#171717;color:white;border-radius:10px;padding:10px 16px}
 
 /* Transparent embedded institution artwork: never add an opaque tile behind it. */
 .group-avatar.institution-logo{background:transparent;border:0;padding:2px}
+
+.community-banner{background:#fff;border-bottom:1px solid #ddd;padding:10px 16px;flex:none;font-size:13px;overflow-wrap:anywhere}.community-banner small{margin:2px 0 0}.message-thread>button,.wall-comment>button{border-radius:8px;background:#171717;color:#fff;min-height:44px;padding:8px;margin-top:5px}.message-thread>input{width:100%;margin:4px 0}.own .wall-comment>button{background:#fff;color:#171717}

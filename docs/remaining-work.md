@@ -59,3 +59,7 @@ Follow the repair-first master specification. Update with executed test/build ev
 ## Visual refresh
 - [ ] Verify v0.0.2 redesigned web screens, search, profile disclosure, and native build checks.
 - [ ] Validate visual parity on physical phones and tablets; native rendering has not been manually inspected.
+
+## Local community economics and moderation
+- [x] Local institution support channels, one-point paid likes and support question escrow, one accepted answer, five-member local voting and escalating group-only posting restriction.
+- [ ] Verify multi-device identities, trusted clock, atomic distributed settlement, institutional appeals and safeguarding; never apply local demo sanctions to real children.
