@@ -54,13 +54,14 @@ struct ModuleToolButton:View{
  let module:SchoolModule
  let lang:String
  let selected:Bool
+ var contextLabel:String?=nil
  let action:()->Void
  private var statusLabel:String{module.status=="local" ? "" : module.status=="partial" ? " · Partially implemented":" · Not implemented"}
  var body:some View{
   Button(action:action){
    VStack(spacing:4){
     Image(systemName:ModuleNavigation.icon(module.id)).font(.system(size:20))
-    Text(ModuleNavigation.label(module.id,lang)).font(.caption2).multilineTextAlignment(.center).lineLimit(3)
+    Text(contextLabel ?? ModuleNavigation.label(module.id,lang)).font(.caption2).multilineTextAlignment(.center).lineLimit(3)
    }.frame(width:76).frame(minHeight:62)
     .background(selected ? Color.primary.opacity(0.08):Color.clear,in:RoundedRectangle(cornerRadius:5))
     .overlay(alignment:.top){if module.status != "local"{Rectangle().fill(Color.red).frame(height:3)}}

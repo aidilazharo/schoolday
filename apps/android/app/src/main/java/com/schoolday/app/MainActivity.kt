@@ -136,7 +136,7 @@ class MainActivity:ComponentActivity(){
         Row(Modifier.fillMaxSize()){
             if(wide||!opened){
                 Column(if(wide)Modifier.width(sidebarWidth).fillMaxHeight() else Modifier.fillMaxSize()){
-                    Row(Modifier.fillMaxWidth().height(66.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){Text("schoolday",modifier=Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Serif,fontStyle=FontStyle.Italic);if(!wide)TextButton(onClick={choosing=!choosing},enabled=!busy,contentPadding=PaddingValues(2.dp)){Text(ModuleNavigation.label(tab,lang)+" ▾",style=MaterialTheme.typography.labelSmall)};TextButton(onClick={category="Me";moduleId="Profile";record="";choosing=false;opened=true},enabled=!busy,modifier=Modifier.semantics{contentDescription=t("Profile")}){ModuleIcon("Profile",Color(0xFF333333))}}
+                    Row(Modifier.fillMaxWidth().height(66.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){Text("schoolday",modifier=Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Serif,fontStyle=FontStyle.Italic);if(!wide)TextButton(onClick={choosing=!choosing},enabled=!busy,contentPadding=PaddingValues(2.dp)){Text(EducationContext.label(tab,level,lang,ModuleNavigation.label(tab,lang))+" ▾",style=MaterialTheme.typography.labelSmall)};TextButton(onClick={category="Me";moduleId="Profile";record="";choosing=false;opened=true},enabled=!busy,modifier=Modifier.semantics{contentDescription=t("Profile")}){ModuleIcon("Profile",Color(0xFF333333))}}
                     HorizontalDivider()
                     if(contexts.size>1)Box(Modifier.fillMaxWidth()){TextButton(onClick={contextMenu=true},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(institution+" · "+activeRole+" ▾",maxLines=2)};DropdownMenu(expanded=contextMenu,onDismissRequest={contextMenu=false}){contexts.forEachIndexed{n,r->DropdownMenuItem(text={Text(r[1]+" · "+r[2])},onClick={contextMenu=false;contextIndex=n;category="Connect";moduleId="Chats";record="";choosing=false;groupOpen=false})}}}else Text(institution+" · "+activeRole,style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(horizontal=12.dp,vertical=4.dp))
                     val related=SchoolModules.related(category,activeRole,minor,tab,level,age)
@@ -148,7 +148,7 @@ class MainActivity:ComponentActivity(){
                         else if(module.records.isNotEmpty()){items(module.records,key={it}){r->TextButton(onClick={record=r;opened=true},modifier=Modifier.fillMaxWidth()){Column(Modifier.weight(1f)){Text(r);Text("Sample preview",style=MaterialTheme.typography.labelSmall)}}}}
                         else item{TextButton(onClick={opened=true}){Text(module.title+" ›")}}
                     }
-                    if(!wide&&choosing){HorizontalDivider();MobileModuleSheet(SchoolModules.destinations(category,activeRole,minor,level,age),category,moduleId,lang,busy,Modifier.height(pickerHeight),{choosing=false}){m->moduleId=m.id;record="";choosing=false;opened=false}}
+                    if(!wide&&choosing){HorizontalDivider();MobileModuleSheet(SchoolModules.destinations(category,activeRole,minor,level,age),category,moduleId,lang,busy,level,Modifier.height(pickerHeight),{choosing=false}){m->moduleId=m.id;record="";choosing=false;opened=false}}
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth()){
                         tabs.forEachIndexed{j,name->TextButton(onClick={if(name==category&&!wide){choosing=!choosing}else{category=name;moduleId=SchoolModules.destinations(name,activeRole,minor,level,age).first().id;record="";choosing=!wide;opened=wide}},enabled=!busy,modifier=Modifier.weight(1f),contentPadding=PaddingValues(2.dp)){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(listOf("◉","▤","▦","☆","○")[j],style=MaterialTheme.typography.titleLarge);Text(ModuleNavigation.label(name,lang),style=MaterialTheme.typography.labelSmall,fontWeight=if(category==name)FontWeight.Bold else FontWeight.Normal,maxLines=2)}}}
@@ -164,7 +164,7 @@ class MainActivity:ComponentActivity(){
                             Text(if(tab=="Chats")GroupBrand.title(selected,t(spaces.firstOrNull{it.id==selected}?.title?:"Chats")) else t(module.title),fontWeight=FontWeight.Bold,maxLines=2)
                             if(tab=="Chats")Text(t("Local only"),style=MaterialTheme.typography.bodySmall)
                         }
-                        if(wide){Box(Modifier.weight(1f)){key(category){ModuleToolbar(SchoolModules.destinations(category,activeRole,minor,level,age),moduleId,lang,busy){m->moduleId=m.id;record="";choosing=false;opened=true}}}}
+                        if(wide){Box(Modifier.weight(1f)){key(category){ModuleToolbar(SchoolModules.destinations(category,activeRole,minor,level,age),moduleId,lang,busy,level){m->moduleId=m.id;record="";choosing=false;opened=true}}}}
                         if(tab=="Chats"&&age>6)TextButton(onClick={groupOpen=!groupOpen},enabled=!busy&&selected.isNotEmpty(),modifier=Modifier.semantics{contentDescription=groupSettingsLabel(lang)},contentPadding=PaddingValues(4.dp)){ModuleIcon("Administration",Color(0xFF333333))}
                         if(!wide)TextButton(onClick={if(groupOpen)groupOpen=false else opened=false},enabled=!busy){Text(t("Back"))}
                     }
@@ -211,23 +211,23 @@ class MainActivity:ComponentActivity(){
     if(error)AlertDialog(onDismissRequest={error=false},title={Text(t("Local database unavailable"))},confirmButton={TextButton(onClick={error=false}){Text(t("OK"))}})
 }
 
-@Composable private fun ModuleToolbar(modules:List<SchoolModule>,moduleId:String,lang:String,busy:Boolean,onSelect:(SchoolModule)->Unit){
+@Composable private fun ModuleToolbar(modules:List<SchoolModule>,moduleId:String,lang:String,busy:Boolean,level:String,onSelect:(SchoolModule)->Unit){
     LazyRow(Modifier.fillMaxWidth(),contentPadding=PaddingValues(horizontal=4.dp),horizontalArrangement=Arrangement.spacedBy(4.dp)){
-        items(modules,key={it.id}){m->ModuleTool(m,moduleId,lang,busy,Modifier.width(76.dp)){onSelect(m)}}
+        items(modules,key={it.id}){m->ModuleTool(m,moduleId,lang,busy,Modifier.width(76.dp),level){onSelect(m)}}
     }
 }
-@Composable private fun ModuleTool(m:SchoolModule,moduleId:String,lang:String,busy:Boolean,modifier:Modifier=Modifier,onSelect:()->Unit){
+@Composable private fun ModuleTool(m:SchoolModule,moduleId:String,lang:String,busy:Boolean,modifier:Modifier=Modifier,level:String="personal",onSelect:()->Unit){
     val active=SchoolModules.parentID(moduleId)==m.id
     TextButton(onClick=onSelect,enabled=!busy,modifier=modifier.heightIn(min=62.dp).background(if(active)Color(0xFFEDEDED) else Color.Transparent,RoundedCornerShape(5.dp)).semantics{selected=active;contentDescription=m.title+if(m.status=="local")"" else if(m.status=="partial")" · Partially implemented" else " · Not implemented"},contentPadding=PaddingValues(2.dp)){
         Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(3.dp)){
             if(m.status!="local")HorizontalDivider(thickness=3.dp,color=Color(0xFFC62828))else Spacer(Modifier.height(3.dp))
             ModuleIcon(m.id,if(active)Color(0xFF171717) else Color(0xFF666666))
-            Text(ModuleNavigation.label(m.id,lang),style=MaterialTheme.typography.labelSmall,maxLines=2,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
+            Text(EducationContext.label(m.id,level,lang,ModuleNavigation.label(m.id,lang)),style=MaterialTheme.typography.labelSmall,maxLines=2,fontWeight=if(active)FontWeight.Bold else FontWeight.Normal,textAlign=androidx.compose.ui.text.style.TextAlign.Center)
         }
     }
 }
 
-@Composable private fun MobileModuleSheet(modules:List<SchoolModule>,category:String,moduleId:String,lang:String,busy:Boolean,modifier:Modifier,onClose:()->Unit,onSelect:(SchoolModule)->Unit){
+@Composable private fun MobileModuleSheet(modules:List<SchoolModule>,category:String,moduleId:String,lang:String,busy:Boolean,level:String,modifier:Modifier,onClose:()->Unit,onSelect:(SchoolModule)->Unit){
         Column(modifier.fillMaxWidth().background(Color.White).padding(horizontal=12.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,lang),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);TextButton(onClick=onClose){Text("×",style=MaterialTheme.typography.titleLarge)}}
             LazyColumn(Modifier.fillMaxWidth().weight(1f),contentPadding=PaddingValues(bottom=4.dp)){
@@ -236,7 +236,7 @@ class MainActivity:ComponentActivity(){
                     TextButton(onClick={onSelect(m)},enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).background(if(active)Color(0xFFF0F0F0) else Color.White,RoundedCornerShape(8.dp)).semantics{selected=active;contentDescription=m.title+if(m.status=="local")"" else if(m.status=="partial")" · Partially implemented" else " · Not implemented"},contentPadding=PaddingValues(horizontal=12.dp,vertical=6.dp)){
                         Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
                             Column(horizontalAlignment=Alignment.CenterHorizontally){if(m.status!="local")HorizontalDivider(Modifier.width(22.dp),thickness=2.dp,color=Color(0xFFC62828))else Spacer(Modifier.height(2.dp));Spacer(Modifier.height(3.dp));ModuleIcon(m.id,Color(0xFF333333))}
-                            Text(ModuleNavigation.label(m.id,lang),modifier=Modifier.weight(1f),fontWeight=if(active)FontWeight.Bold else FontWeight.Normal)
+                            Text(EducationContext.label(m.id,level,lang,ModuleNavigation.label(m.id,lang)),modifier=Modifier.weight(1f),fontWeight=if(active)FontWeight.Bold else FontWeight.Normal)
                             Text(if(active)"✓" else "›",color=Color(0xFF555555))
                         }
                     }

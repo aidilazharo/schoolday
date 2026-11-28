@@ -124,7 +124,7 @@ private struct Workspace:View {
             HStack{
                 Text("schoolday").font(.system(size:26,weight:.bold,design:.serif)).italic()
                 Spacer()
-                if !wide{Button(ModuleNavigation.label(tab,lang)+" ▾"){choosing.toggle()}.font(.caption)}
+                if !wide{Button(EducationContext.label(tab,level,lang,ModuleNavigation.label(tab,lang))+" ▾"){choosing.toggle()}.font(.caption)}
                 Button{category="Me";moduleId="Profile";record="";choosing=false;opened=true}label:{Image(systemName:"person.crop.circle").frame(width:44,height:44)}.accessibilityLabel(t("Profile"))
             }.padding(.horizontal,12).frame(height:66)
             Divider()
@@ -192,7 +192,7 @@ private struct Workspace:View {
                                     Rectangle().fill(m.status=="local" ? Color.clear:Color.red).frame(width:22,height:2)
                                     Image(systemName:ModuleNavigation.icon(m.id)).font(.system(size:20)).frame(width:24)
                                 }
-                                Text(ModuleNavigation.label(m.id,lang)).font(.body)
+                                Text(EducationContext.label(m.id,level,lang,ModuleNavigation.label(m.id,lang))).font(.body)
                                 Spacer()
                                 Image(systemName:SchoolModules.parentID(moduleId)==m.id ? "checkmark":"chevron.right").font(.caption)
                             }.frame(minHeight:52).padding(.horizontal,12)
@@ -209,7 +209,7 @@ private struct Workspace:View {
         ScrollView(.horizontal,showsIndicators:true){
             HStack(alignment:.top,spacing:4){
                 ForEach(modules){m in
-                    ModuleToolButton(module:m,lang:lang,selected:SchoolModules.parentID(moduleId)==m.id){selectModule(m,wide:wide)}
+                    ModuleToolButton(module:m,lang:lang,selected:SchoolModules.parentID(moduleId)==m.id,contextLabel:EducationContext.label(m.id,level,lang,ModuleNavigation.label(m.id,lang))){selectModule(m,wide:wide)}
                 }
             }.padding(.horizontal,4).padding(.vertical,3)
         }.fixedSize(horizontal:false,vertical:true).id(category)
