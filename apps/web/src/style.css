@@ -167,3 +167,6 @@ form button{background:#171717;color:white;border-radius:10px;padding:10px 16px}
 @media(max-width:480px){.login-card{padding:16px;box-shadow:none}.profile-initials{width:52px;height:52px;font-size:19px}}
 @media(max-height:479px){.chat-list-head{padding:6px 12px}.chat-list-title{margin-bottom:5px}.chat-list-title h1{font-size:22px}.education-context{margin-top:4px}.footer-nav button{min-height:44px}.timeline-composer form{padding:6px 10px}.unified-feed{padding-block:10px}}
 @media(min-width:768px) and (min-height:480px){.app{grid-template-columns:clamp(250px,29vw,370px) minmax(0,1fr)}.sidebar .pane-header,.chat-panel .pane-header{height:66px;min-height:66px;max-height:66px}.sidebar .pane-header .brand{font-size:28px}.conversation-list .chevron{display:none}}
+
+/* Transparent embedded institution artwork: never add an opaque tile behind it. */
+.group-avatar.institution-logo{background:transparent;border:0;padding:2px}

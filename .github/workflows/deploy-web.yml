@@ -23,6 +23,13 @@ jobs:
           echo "VITE_SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
           echo "SCHOOLDAY_BUILD_NUMBER=${version##*.}" >> "$GITHUB_ENV"
           echo "Building v$version" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate and validate embedded transparent logos
+        run: |
+          python -m pip install -r scripts/logo-requirements.txt
+          python scripts/generate-logos.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
