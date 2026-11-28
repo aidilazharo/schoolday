@@ -15,7 +15,7 @@ export function educationPolicy(level:string,roles:string,minor:boolean,age:numb
 export function educationAllows(id:string,level:string,roles:string,minor:boolean,age:number){return policies[educationPolicy(level,roles,minor,age)].includes(id)}
 export function contextualModule<T extends {id:string;title:string;records:string[]}>(m:T,level:string,roles:string):T{
  const scope=roles==='Parent'?'family':level;
- return {...m,title:titles[scope]?.[m.id]??m.title,records:records[scope]?.[m.id]??common[m.id]??[]};
+ return {...m,title:titles[scope]?.[m.id]??m.title,records:m.id==='Calendar'?[]:records[scope]?.[m.id]??common[m.id]??[]};
 }
 
 const labels:Record<string,string[]>={"kindergarten:Courses":["Play & learn","Main & belajar","玩中学","விளையாடிக் கற்போம்"],"kindergarten:Materials":["Stories","Cerita","故事","கதைகள்"],"kindergarten:Quiz":["Counting","Mengira","数数","எண்ணுதல்"],"kindergarten:Certificates":["Stickers","Pelekat","贴纸","ஒட்டிகள்"],"primary:Courses":["Subjects","Subjek","科目","பாடங்கள்"],"primary:Assignments":["Homework","Kerja rumah","家庭作业","வீட்டுப்பாடம்"],"secondary:Courses":["Subjects","Subjek","科目","பாடங்கள்"],"secondary:Grades":["Results","Keputusan","成绩","முடிவுகள்"],"undergraduate:Grades":["GPA & results","PNG & keputusan","绩点与成绩","மதிப்பெண்கள்"],"postgraduate:Research":["Research & thesis","Kajian & tesis","研究与论文","ஆராய்ச்சி"],"postgraduate:Grades":["Milestones","Kemajuan kajian","研究进度","ஆராய்ச்சி முன்னேற்றம்"],"family:Courses":["Children's learning","Pembelajaran anak","子女学习","குழந்தைகள் கல்வி"],"family:Grades":["Child progress","Kemajuan anak","子女进度","குழந்தை முன்னேற்றம்"],"family:Calendar":["Family calendar","Kalendar keluarga","家庭日历","குடும்ப நாட்காட்டி"]};

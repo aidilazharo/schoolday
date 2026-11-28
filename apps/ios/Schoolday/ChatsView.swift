@@ -251,6 +251,7 @@ private struct Workspace:View {
             else if tab=="Profile"{profileView}
             else if tab=="FamilyControls"{familyWorkspace}
             else if tab=="Rewards" || (tab=="Quiz" && activeRole=="Student"){Form{FamilyFeatures(db:db,user:user,screen:tab,onChange:refreshPoints)}.id(tab)}
+            else if tab=="Calendar"{LocalCalendarView(db:db,user:user,role:activeRole).id(user.id+activeRole)}
             else{ModulePreview(module:module,db:db,user:user,record:record).id(tab+record)}
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
     }

@@ -46,3 +46,8 @@ Follow the repair-first master specification. Update with executed test/build ev
 - Minor-only family balance query, adult-transfer guard, restricted minor contacts, duplicate active unlock guard.
 - QR identity hidden until requested; expanded responsive test sizes.
 - Remaining phases are not complete. Real P2P, FFMSP, OS device enforcement and production security remain blocked by required implementations, hardware/entitlements and verification.
+
+## Cycle 3
+- [x] v14 web and Pages workflow and native build checks passed.
+- [ ] Verify v15 local calendar, role-scoped access, event creation and RSVP across clients (CI pending).
+- [ ] Complete recurring events, reminders, synchronized calendars and authorized draft publication.

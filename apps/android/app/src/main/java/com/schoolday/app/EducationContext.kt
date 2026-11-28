@@ -17,5 +17,5 @@ object EducationContext{
   return if(level in policies&&level !in listOf("staff","academicStaff"))level else "personal"
  }
  fun allows(id:String,level:String,role:String,minor:Boolean,age:Int)=policies[policy(level,role,minor,age)]?.contains(id)==true
- fun module(m:SchoolModule,level:String,role:String):SchoolModule{val scope=if(role=="Parent")"family" else level;return m.copy(title=titles[scope]?.get(m.id)?:m.title,records=records[scope]?.get(m.id)?:common[m.id]?:emptyList())}
+ fun module(m:SchoolModule,level:String,role:String):SchoolModule{val scope=if(role=="Parent")"family" else level;return m.copy(title=titles[scope]?.get(m.id)?:m.title,records=if(m.id=="Calendar")emptyList() else records[scope]?.get(m.id)?:common[m.id]?:emptyList())}
 }

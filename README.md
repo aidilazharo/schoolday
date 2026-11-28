@@ -143,3 +143,7 @@ See [the repair-first checklist](docs/remaining-work.md). Unified timeline migra
 
 ## Adult family consent (local demo)
 Schema v14 records request, approval, rejection, revocation and 30-day expiry for institution membership sharing between fictional adult family accounts. Approval does not grant grades, points, device controls, chat membership or confidential records. Existing minor-only family controls are restricted by age. Contact and unlock guards are local SQL safeguards, not verified remote identity. QR identity is shown on request; web cache v32. Native OS restrictions, secure peer communication and production privacy compliance remain unimplemented.
+
+
+## Local calendar
+Schema v15 adds personal events and membership-scoped institutional events, with start/end times, details and one RSVP per member. Institutional creation requires an active Teacher or School Admin context and matching local membership. Parent access is limited to authorized institution-wide scopes linked to a minor; it does not inherit educator-only or adult student access. This is local data only; recurrence, notifications, publishing existing drafts, verified identity and synchronization remain pending.

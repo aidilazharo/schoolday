@@ -26,7 +26,7 @@ SchoolModule("Learn","Assessment","Assessment & exams","preview","all",listOf("P
 SchoolModule("Learn","Grades","Grades & progress","preview","all",listOf("Mathematics","Science"),listOf("Subject","Grade","Feedback")),
 SchoolModule("Learn","Research","Research & supervision","preview","all",listOf("Proposal defence","Literature review","Viva"),listOf("Research title","Milestone","Target date")),
 SchoolModule("Learn","Internship","Practical training & internship","preview","all",listOf("Workshop safety","Industry placement"),listOf("Placement","Competency","Evidence")),
-SchoolModule("Campus","Calendar","Calendar","preview","all",listOf("Science exhibition","Mathematics assessment"),listOf("Event","Date","Venue")),
+SchoolModule("Campus","Calendar","Calendar","partial","all",listOf("Science exhibition","Mathematics assessment"),listOf("Event","Date","Venue")),
 SchoolModule("Campus","EventDraft","Event planner","partial","staff",listOf(),listOf()),
 SchoolModule("Campus","Attendance","Attendance","partial","all",listOf("Morning class","Online seminar"),listOf("Session","Date","Student identity")),
 SchoolModule("Campus","Timetable","Timetable","preview","all",listOf("Mathematics 08:00","Science 10:00"),listOf("Subject","Time","Room")),

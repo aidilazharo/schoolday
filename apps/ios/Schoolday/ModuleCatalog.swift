@@ -21,7 +21,7 @@ SchoolModule(cat:"Learn",id:"Assessment",title:"Assessment & exams",status:"prev
 SchoolModule(cat:"Learn",id:"Grades",title:"Grades & progress",status:"preview",role:"all",records:["Mathematics","Science"],fields:["Subject","Grade","Feedback"]),
 SchoolModule(cat:"Learn",id:"Research",title:"Research & supervision",status:"preview",role:"all",records:["Proposal defence","Literature review","Viva"],fields:["Research title","Milestone","Target date"]),
 SchoolModule(cat:"Learn",id:"Internship",title:"Practical training & internship",status:"preview",role:"all",records:["Workshop safety","Industry placement"],fields:["Placement","Competency","Evidence"]),
-SchoolModule(cat:"Campus",id:"Calendar",title:"Calendar",status:"preview",role:"all",records:["Science exhibition","Mathematics assessment"],fields:["Event","Date","Venue"]),
+SchoolModule(cat:"Campus",id:"Calendar",title:"Calendar",status:"partial",role:"all",records:["Science exhibition","Mathematics assessment"],fields:["Event","Date","Venue"]),
 SchoolModule(cat:"Campus",id:"EventDraft",title:"Event planner",status:"partial",role:"staff",records:[],fields:[]),
 SchoolModule(cat:"Campus",id:"Attendance",title:"Attendance",status:"partial",role:"all",records:["Morning class","Online seminar"],fields:["Session","Date","Student identity"]),
 SchoolModule(cat:"Campus",id:"Timetable",title:"Timetable",status:"preview",role:"all",records:["Mathematics 08:00","Science 10:00"],fields:["Subject","Time","Room"]),

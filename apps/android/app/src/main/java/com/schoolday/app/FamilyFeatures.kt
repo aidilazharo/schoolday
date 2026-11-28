@@ -120,7 +120,7 @@ private object FeatureQuery {
  }
  confirm?.let{pending->AlertDialog(onDismissRequest={confirm=null},title={Text(pending.first)},confirmButton={TextButton(onClick={confirm=null;pending.second()}){Text("Confirm")}},dismissButton={TextButton(onClick={confirm=null}){Text("Cancel")}})}
 }
-@Composable private fun FeaturePicker(label:String,options:List<Pair<String,String>>,selected:String,onChange:(String)->Unit){
+@Composable internal fun FeaturePicker(label:String,options:List<Pair<String,String>>,selected:String,onChange:(String)->Unit){
  var open by remember{mutableStateOf(false)}
  Box{OutlinedButton(onClick={open=true},modifier=Modifier.fillMaxWidth()){Text(label+" · "+(options.firstOrNull{it.first==selected}?.second?:"Select"))};DropdownMenu(expanded=open,onDismissRequest={open=false}){options.forEach{(id,name)->DropdownMenuItem(text={Text(name)},onClick={open=false;onChange(id)})}}}
 }

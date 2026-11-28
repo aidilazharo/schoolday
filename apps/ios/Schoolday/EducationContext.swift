@@ -19,6 +19,6 @@ enum EducationContext{
  static func allows(_ id:String,_ level:String,_ role:String,_ minor:Bool,_ age:Int)->Bool{policies[policy(level,role,minor,age)]?.contains(id) ?? false}
  static func module(_ m:SchoolModule,_ level:String,_ role:String)->SchoolModule{
   let scope=role=="Parent" ? "family":level
-  return SchoolModule(cat:m.cat,id:m.id,title:titles[scope]?[m.id] ?? m.title,status:m.status,role:m.role,records:records[scope]?[m.id] ?? common[m.id] ?? [],fields:m.fields)
+  return SchoolModule(cat:m.cat,id:m.id,title:titles[scope]?[m.id] ?? m.title,status:m.status,role:m.role,records:m.id=="Calendar" ? [] : (records[scope]?[m.id] ?? common[m.id] ?? []),fields:m.fields)
  }
 }

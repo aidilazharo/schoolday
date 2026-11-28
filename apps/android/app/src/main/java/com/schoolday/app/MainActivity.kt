@@ -203,6 +203,7 @@ class MainActivity:ComponentActivity(){
                         if(parent&&familyPolicy)ModulePreview(module,db,user,record,Modifier.weight(1f))else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)){FamilyFeatures(db,user,"Family"){points=db.points(user)}}
                     }
                     else if(tab=="Rewards"||(tab=="Quiz"&&activeRole=="Student"))key(tab){Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)){FamilyFeatures(db,user,tab){points=db.points(user)}}}
+                    else if(tab=="Calendar")key(user.id,activeRole){LocalCalendar(db,user,activeRole,Modifier.weight(1f))}
                     else key(tab,record){ModulePreview(module,db,user,record,Modifier.weight(1f))}
                 }
             }

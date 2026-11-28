@@ -231,7 +231,7 @@
     "cat": "Campus",
     "id": "Calendar",
     "title": "Calendar",
-    "status": "preview",
+    "status": "partial",
     "role": "all",
     "records": [
       "Science exhibition",
