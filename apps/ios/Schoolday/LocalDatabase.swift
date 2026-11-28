@@ -184,6 +184,20 @@ CREATE TRIGGER IF NOT EXISTS feature_attendance AFTER INSERT ON feature_actions 
 DELETE FROM memberships WHERE user_id='child15' AND channel_id='school' AND NOT EXISTS(SELECT 1 FROM drafts WHERE user_id='child15' AND channel_id='school') AND NOT EXISTS(SELECT 1 FROM wall_posts WHERE author_id='child15' AND channel_id='school') AND NOT EXISTS(SELECT 1 FROM wall_comments WHERE author_id='child15' AND channel_id='school') AND NOT EXISTS(SELECT 1 FROM wall_reactions WHERE user_id='child15' AND channel_id='school') AND NOT EXISTS(SELECT 1 FROM space_messages WHERE author_id='child15' AND channel_id='school');
 CREATE TABLE IF NOT EXISTS adult_family_demo(parent_id TEXT NOT NULL REFERENCES users(id),adult_id TEXT NOT NULL REFERENCES users(id),PRIMARY KEY(parent_id,adult_id),CHECK(parent_id<>adult_id));
 INSERT OR IGNORE INTO adult_family_demo VALUES('parent','university'),('dual','university');
+INSERT OR IGNORE INTO users VALUES('kindergarten','Nur Iman Rahman','iman@example.invalid',1,NULL,NULL),('postgraduate','Amir Hakim','amir@example.invalid',1,NULL,NULL),('lecturer','Dr. Farah Ismail','farah@example.invalid',1,NULL,NULL);
+INSERT OR IGNORE INTO roles VALUES('kindergarten','Student'),('postgraduate','Student'),('lecturer','Teacher');
+INSERT OR IGNORE INTO demographics VALUES('kindergarten',5),('postgraduate',29),('lecturer',42);
+INSERT OR IGNORE INTO channels VALUES('kindergarten','Sample kindergarten family group',9),('research-group','Postgraduate research group',10);
+INSERT OR IGNORE INTO memberships VALUES('kindergarten','kindergarten'),('parent','kindergarten'),('dual','kindergarten'),('postgraduate','open'),('postgraduate','university'),('postgraduate','research-group'),('lecturer','open'),('lecturer','university'),('lecturer','uni-course'),('lecturer','research-group');
+INSERT OR IGNORE INTO family_links VALUES('parent','kindergarten'),('dual','kindergarten');
+INSERT OR IGNORE INTO points_accounts SELECT id,100 FROM users;
+INSERT OR IGNORE INTO identity_tokens SELECT id,lower(hex(randomblob(16))) FROM users;
+INSERT OR IGNORE INTO space_messages VALUES('kinder-hello','kindergarten','kindergarten','Hello! I like drawing.',1795828000000),('pg-hello','research-group','postgraduate','I am preparing my research proposal.',1795828000001),('lecturer-hello','research-group','lecturer','Welcome to our research discussion.',1795828000002);
+INSERT OR IGNORE INTO wall_posts VALUES('kinder-post','kindergarten','kindergarten','Today I learned about shapes.',1795828060000),('pg-post','research-group','postgraduate','My next milestone is the literature review.',1795828060001),('lecturer-post','research-group','lecturer','Please prepare your research milestones.',1795828060002);
+UPDATE quiz_questions SET min_age=7 WHERE id='q8' AND min_age=5;
+INSERT OR IGNORE INTO quiz_questions VALUES('qkind',5,6,'Which number comes after 2?','1','3','5','7',1);
+CREATE TABLE IF NOT EXISTS education_contexts(user_id TEXT NOT NULL REFERENCES users(id),level TEXT NOT NULL CHECK(level IN ('personal','family','kindergarten','primary','secondary','foundation','tvet','undergraduate','postgraduate','alumni')),institution TEXT NOT NULL,role TEXT NOT NULL,PRIMARY KEY(user_id,level,institution,role),FOREIGN KEY(user_id,role) REFERENCES roles(user_id,role));
+INSERT OR IGNORE INTO education_contexts VALUES ('student','primary','SK Cyberjaya','Student'),('child8','primary','SK Cyberjaya','Student'),('child15','secondary','SMK Cyberjaya','Student'),('teacher','primary','SK Cyberjaya','Teacher'),('parent','family','Multiple institutions','Parent'),('dual','family','Multiple institutions','Parent'),('dual','primary','SK Cyberjaya','Teacher'),('admin','primary','SK Cyberjaya','School Admin'),('normal','personal','Personal','Member'),('university','undergraduate','Universiti Malaya','Student'),('kindergarten','kindergarten','Sample kindergarten','Student'),('postgraduate','postgraduate','Universiti Malaya','Student'),('lecturer','postgraduate','Universiti Malaya','Teacher');
 """
         guard sqlite3_exec(db, schema, nil, nil, nil) == SQLITE_OK else { sqlite3_close(db); db=nil; throw Failure.database }
     }
