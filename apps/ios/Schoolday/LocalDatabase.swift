@@ -198,6 +198,8 @@ UPDATE quiz_questions SET min_age=7 WHERE id='q8' AND min_age=5;
 INSERT OR IGNORE INTO quiz_questions VALUES('qkind',5,6,'Which number comes after 2?','1','3','5','7',1);
 CREATE TABLE IF NOT EXISTS education_contexts(user_id TEXT NOT NULL REFERENCES users(id),level TEXT NOT NULL CHECK(level IN ('personal','family','kindergarten','primary','secondary','foundation','tvet','undergraduate','postgraduate','alumni')),institution TEXT NOT NULL,role TEXT NOT NULL,PRIMARY KEY(user_id,level,institution,role),FOREIGN KEY(user_id,role) REFERENCES roles(user_id,role));
 INSERT OR IGNORE INTO education_contexts VALUES ('student','primary','SK Cyberjaya','Student'),('child8','primary','SK Cyberjaya','Student'),('child15','secondary','SMK Cyberjaya','Student'),('teacher','primary','SK Cyberjaya','Teacher'),('parent','family','Multiple institutions','Parent'),('dual','family','Multiple institutions','Parent'),('dual','primary','SK Cyberjaya','Teacher'),('admin','primary','SK Cyberjaya','School Admin'),('normal','personal','Personal','Member'),('university','undergraduate','Universiti Malaya','Student'),('kindergarten','kindergarten','Sample kindergarten','Student'),('postgraduate','postgraduate','Universiti Malaya','Student'),('lecturer','postgraduate','Universiti Malaya','Teacher');
+-- Unified timeline v13: backfill messages seeded after earlier migrations.
+INSERT OR IGNORE INTO wall_posts(id,channel_id,author_id,body,created_at) SELECT 'chat:'||id,channel_id,author_id,body,created_at FROM space_messages;
 """
         guard sqlite3_exec(db, schema, nil, nil, nil) == SQLITE_OK else { sqlite3_close(db); db=nil; throw Failure.database }
     }
