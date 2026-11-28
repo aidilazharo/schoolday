@@ -2,7 +2,6 @@ name: Native build checks
 on:
   push:
     branches: [main]
-    paths: ['apps/ios/**', 'apps/android/**', 'shared/**', '.github/workflows/build-native.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -11,6 +10,16 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Determine release version
+        shell: bash
+        run: |
+          version=$(bash scripts/release-version.sh)
+          echo "SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+          echo "VITE_SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+          echo "SCHOOLDAY_BUILD_NUMBER=${version##*.}" >> "$GITHUB_ENV"
+          echo "Building v$version" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -23,12 +32,23 @@ jobs:
         with:
           name: schoolday-android-debug
           path: apps/android/app/build/outputs/apk/debug/*.apk
+          if-no-files-found: error
   ios:
     runs-on: macos-15
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Determine release version
+        shell: bash
+        run: |
+          version=$(bash scripts/release-version.sh)
+          echo "SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+          echo "VITE_SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+          echo "SCHOOLDAY_BUILD_NUMBER=${version##*.}" >> "$GITHUB_ENV"
+          echo "Building v$version" >> "$GITHUB_STEP_SUMMARY"
       - run: brew install xcodegen
       - working-directory: apps/ios
         run: xcodegen generate
       - working-directory: apps/ios
-        run: xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO build-for-testing
+        run: xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -sdk iphonesimulator -destination 'generic/platform=iOS Simulator' CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$SCHOOLDAY_VERSION" CURRENT_PROJECT_VERSION="$SCHOOLDAY_BUILD_NUMBER" build-for-testing

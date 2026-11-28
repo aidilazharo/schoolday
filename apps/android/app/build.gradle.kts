@@ -10,10 +10,10 @@ android {
         applicationId = "com.schoolday.app"
         minSdk = 26
         targetSdk = 35
-        versionCode = 1
-        versionName = "0.1.0"
+        versionCode = providers.environmentVariable("SCHOOLDAY_BUILD_NUMBER").orElse("1").get().toInt()
+        versionName = providers.environmentVariable("SCHOOLDAY_VERSION").orElse("0.0.1").get()
     }
-    buildFeatures { compose = true }
+    buildFeatures { compose = true; buildConfig = true }
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17

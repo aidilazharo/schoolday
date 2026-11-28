@@ -30,6 +30,7 @@ struct ChatsView: View {
                 Button(t(normal ? "Hide login form":"Normal user login")) {normal.toggle();error=""}.buttonStyle(.borderedProminent)
                 if normal { loginForm }
                 Text(t("Local test accounts only. Do not enter real credentials.")).font(.caption).foregroundStyle(.secondary)
+                Text(schooldayVersion).font(.caption).foregroundStyle(.secondary)
                 if !error.isEmpty {Text(t(error)).foregroundStyle(.red)}
             }.padding(24).frame(maxWidth:420).frame(maxWidth:.infinity)
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
@@ -282,7 +283,7 @@ private struct Workspace:View {
                     HStack {Text(t("Country / region"));Spacer();CountryMenu(country:$country,language:lang)}
                 }
                 FamilyFeatures(db:db,user:user,screen:"Profile",onChange:refreshPoints)
-                Section{Button(t("Logout"),action:logout)}
+                Section{Button(t("Logout"),action:logout);Text(schooldayVersion).font(.caption).foregroundStyle(.secondary)}
             }
     }
     private func refreshPoints(){points=(try? db.points(user)) ?? points}
@@ -295,3 +296,5 @@ private struct Workspace:View {
     private var groupButton:some View{Button{groupOpen.toggle()}label:{Image(systemName:"gearshape").frame(width:44,height:44)}.disabled(selected.isEmpty).accessibilityLabel(GroupSettings.label(lang))}
     private func select(_ id:String,open:Bool){category="Connect";moduleId="Chats";selected=id;if open{opened=true}}
 }
+
+private var schooldayVersion:String{"v"+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.0.1")}

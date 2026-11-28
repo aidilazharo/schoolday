@@ -83,6 +83,7 @@ class MainActivity:ComponentActivity(){
                     },enabled=!busy&&email.isNotBlank()&&password.isNotEmpty(),modifier=Modifier.fillMaxWidth()){Text(t("Login"))}
                 }
                 Text(t("Local test accounts only. Do not enter real credentials."),style=MaterialTheme.typography.bodySmall)
+                Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
                 if(error.isNotEmpty())Text(t(error),color=MaterialTheme.colorScheme.error)
             }
         }
@@ -194,6 +195,7 @@ class MainActivity:ComponentActivity(){
                     CountryMenu(country,lang,::setCountry)
                     FamilyFeatures(db,user,"Profile"){points=db.points(user)}
                     TextButton(onClick=logout,enabled=!busy){Text(t("Logout"))}
+                    Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
 
                     }
                     else if(tab=="FamilyControls")key(user.id,activeRole){Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)){FamilyFeatures(db,user,"Family",guardianContext=activeRole=="Parent"){points=db.points(user)}}}

@@ -2,7 +2,6 @@ name: Web test and Pages
 on:
   push:
     branches: [main]
-    paths: ['apps/web/**', 'shared/**', '.github/workflows/deploy-web.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -14,6 +13,16 @@ jobs:
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Determine release version
+        shell: bash
+        run: |
+          version=$(bash scripts/release-version.sh)
+          echo "SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+          echo "VITE_SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+          echo "SCHOOLDAY_BUILD_NUMBER=${version##*.}" >> "$GITHUB_ENV"
+          echo "Building v$version" >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -23,6 +32,7 @@ jobs:
           npm install --no-audit --no-fund
           npm test
           npm run build
+          sed -i "s/schoolday-shell-vdev/schoolday-shell-v$SCHOOLDAY_VERSION/" dist/sw.js
       - name: Browser responsive checks
         working-directory: apps/web
         run: |
@@ -35,6 +45,14 @@ jobs:
           name: responsive-screenshots
           path: apps/web/responsive-screenshots/
           if-no-files-found: ignore
+      - name: Package web release
+        working-directory: apps/web/dist
+        run: zip -qr "../schoolday-web-v$SCHOOLDAY_VERSION.zip" .
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schoolday-web-release
+          path: apps/web/schoolday-web-v*.zip
+          if-no-files-found: error
       - uses: actions/upload-pages-artifact@v3
         with:
           path: apps/web/dist

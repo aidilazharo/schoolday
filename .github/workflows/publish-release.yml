@@ -1,0 +1,61 @@
+name: Publish numbered development release
+on:
+  workflow_run:
+    workflows: ["Web test and Pages", "Native build checks"]
+    branches: [main]
+    types: [completed]
+permissions:
+  contents: write
+  actions: read
+concurrency:
+  group: schoolday-numbered-release
+  cancel-in-progress: false
+jobs:
+  release:
+    if: github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.head_branch == 'main'
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ github.token }}
+      SHA: ${{ github.event.workflow_run.head_sha }}
+      REPO: ${{ github.repository }}
+    steps:
+      - name: Check both successful workflows for the exact current main commit
+        id: gate
+        shell: bash
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          if [[ "$current" != "$SHA" ]]; then echo "Superseded main commit"; exit 0; fi
+          web=$(gh api "repos/$REPO/actions/workflows/deploy-web.yml/runs?head_sha=$SHA&branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          native=$(gh api "repos/$REPO/actions/workflows/build-native.yml/runs?head_sha=$SHA&branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          if [[ -z "$web" || -z "$native" ]]; then echo "Other workflow has not passed yet"; exit 0; fi
+          echo "ready=true" >> "$GITHUB_OUTPUT"
+          echo "web=$web" >> "$GITHUB_OUTPUT"
+          echo "native=$native" >> "$GITHUB_OUTPUT"
+      - uses: actions/checkout@v4
+        if: steps.gate.outputs.ready == 'true'
+        with:
+          ref: ${{ github.event.workflow_run.head_sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Publish immutable versioned release
+        if: steps.gate.outputs.ready == 'true'
+        shell: bash
+        env:
+          WEB_RUN: ${{ steps.gate.outputs.web }}
+          NATIVE_RUN: ${{ steps.gate.outputs.native }}
+        run: |
+          set -euo pipefail
+          version=$(bash scripts/release-version.sh)
+          tag="v$version"
+          if gh release view "$tag" --repo "$REPO" >/dev/null 2>&1; then echo "$tag already published"; exit 0; fi
+          if git show-ref --verify --quiet "refs/tags/$tag"; then echo "Tag $tag already exists without a release; refusing to overwrite" >&2; exit 1; fi
+          gh run download "$WEB_RUN" --repo "$REPO" --name schoolday-web-release --dir release-assets
+          gh run download "$NATIVE_RUN" --repo "$REPO" --name schoolday-android-debug --dir android-assets
+          test -f "release-assets/schoolday-web-$tag.zip"
+          test -f android-assets/app-debug.apk
+          mv android-assets/app-debug.apk "release-assets/schoolday-android-$tag-debug.apk"
+          current=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
+          if [[ "$current" != "$SHA" ]]; then echo "Superseded main commit"; exit 0; fi
+          gh release create "$tag" --repo "$REPO" --target "$SHA" --title "Schoolday $tag" --prerelease --notes "Development build from $SHA. Web tests, responsive checks, Pages deployment and native build checks passed. Android APK is debug-only; iOS simulator build verified, no signed IPA. Use fictional data only." release-assets/*
+          echo "Published Schoolday $tag at $SHA" >> "$GITHUB_STEP_SUMMARY"

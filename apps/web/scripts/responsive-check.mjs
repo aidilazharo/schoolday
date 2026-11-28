@@ -12,7 +12,7 @@ try{
  await ready();browser=await chromium.launch({headless:true});await mkdir('responsive-screenshots',{recursive:true});
  for(const [name,width,height] of sizes){
   const page=await browser.newPage({viewport:{width,height}});await page.goto(url);
-  await page.waitForFunction(()=>{const e=document.querySelector('#sample');return e&&!e.disabled&&e.options.length>1});await page.locator('#sample').selectOption('student');
+  await page.waitForFunction(()=>{const e=document.querySelector('#sample');return e&&!e.disabled&&e.options.length>1});assert.equal(await page.locator('[data-app-version]').textContent(),'v'+(process.env.SCHOOLDAY_VERSION||'0.0.1'));await page.locator('#sample').selectOption('student');
   await page.locator('.module-nav .chat-item').first().waitFor({state:'visible'});
   const schoolLogo=page.locator('.chat-item').filter({hasText:'SK Cyberjaya'}).locator('img');assert.equal(await schoolLogo.count(),1);assert.ok(await schoolLogo.evaluate(img=>img.complete&&img.naturalWidth===80&&img.naturalHeight===80));
   const wide=width>=768&&height>=480;
