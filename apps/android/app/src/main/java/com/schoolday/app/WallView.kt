@@ -1,5 +1,7 @@
 package com.schoolday.app
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.ui.graphics.Color
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
@@ -34,13 +36,13 @@ private data class TimelineEntry(val id:String,val time:Long,val post:WallPost?=
  val listState=rememberLazyListState()
  LaunchedEffect(entries.size){if(entries.isNotEmpty())listState.scrollToItem(entries.lastIndex)}
  Column(modifier.fillMaxWidth()){
- LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+ LazyColumn(Modifier.weight(1f).fillMaxWidth().background(Color(0xFFF1F1EF)),state=listState,contentPadding=PaddingValues(14.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
   items(entries,key={it.id}){entry->
    val message=entry.message
    val post=entry.post
    if(message!=null){
     Row(Modifier.fillMaxWidth(),horizontalArrangement=if(message.authorId==user.id)Arrangement.End else Arrangement.Start){
-     Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant){
+     Surface(shape=RoundedCornerShape(16.dp),color=if(message.authorId==user.id)Color(0xFF242424) else Color.White,contentColor=if(message.authorId==user.id)Color.White else Color(0xFF171717)){
       Column(Modifier.widthIn(max=480.dp).padding(12.dp)){
        if(message.authorId!=user.id)Text(message.name,fontWeight=FontWeight.Bold)
        Text(message.body)
@@ -50,7 +52,7 @@ private data class TimelineEntry(val id:String,val time:Long,val post:WallPost?=
     }
    }else if(post!=null){
    Row(Modifier.fillMaxWidth(),horizontalArrangement=if(post.authorId==user.id)Arrangement.End else Arrangement.Start){
-    Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant){
+    Surface(shape=RoundedCornerShape(16.dp),color=if(post.authorId==user.id)Color(0xFFE1E1E1) else Color.White){
      Column(Modifier.widthIn(max=if(post.body.length>180||expanded[post.id]==true)600.dp else 420.dp).padding(8.dp),verticalArrangement=Arrangement.spacedBy(2.dp)){
       if(post.authorId!=user.id)Text(post.name,fontWeight=FontWeight.Bold,style=MaterialTheme.typography.labelMedium)
       Text(post.body)

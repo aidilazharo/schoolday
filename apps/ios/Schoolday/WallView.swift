@@ -22,18 +22,19 @@ struct WallView:View {
             ScrollViewReader{proxy in
                 ScrollView {
                     LazyVStack(alignment:.leading,spacing:12){
-                        ForEach(entries){entry in
+                        ForEach(Array(entries.enumerated()),id:\.element.id){index,entry in
+                            if index==0 || !Calendar.current.isDate(Date(timeIntervalSince1970:Double(entries[index-1].time)/1000),inSameDayAs:Date(timeIntervalSince1970:Double(entry.time)/1000)){Text(Date(timeIntervalSince1970:Double(entry.time)/1000),style:.date).font(.caption2.bold()).padding(.horizontal,12).padding(.vertical,6).background(.background,in:Capsule()).frame(maxWidth:.infinity)}
                             if let post=entry.post{postCard(post)}
                             if let message=entry.message{bubble(message)}
                         }
                         Color.clear.frame(height:1).id("end")
                     }.frame(maxWidth:.infinity,alignment:.leading).padding(12)
-                }.onChange(of:entries.count){_,_ in proxy.scrollTo("end",anchor:.bottom)}
+                }.background(Color(uiColor:.systemGroupedBackground)).onChange(of:entries.count){_,_ in proxy.scrollTo("end",anchor:.bottom)}
             }
             Divider()
             HStack {
                 TextField(t("Message"),text:$text,axis:.vertical).lineLimit(1...6).textFieldStyle(.roundedBorder)
-                Button(t("Send")){act("post",text)}.frame(minHeight:44).buttonStyle(.borderedProminent).disabled(text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || text.count>2000)
+                Button{act("post",text)}label:{Image(systemName:"paperplane.fill").frame(width:44,height:44)}.accessibilityLabel(t("Send")).buttonStyle(.borderedProminent).buttonBorderShape(.circle).disabled(text.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || text.count>2000)
             }.padding()
         }.task(id:channel){reload()}
          .alert(t("Unable to save locally."),isPresented:$failed){Button(t("OK"),role:.cancel){}}
@@ -43,7 +44,7 @@ struct WallView:View {
             if message.authorId != user.id{Text(message.name).font(.caption.bold())}
             Text(message.body)
             HStack{Text(Date(timeIntervalSince1970:Double(message.createdAt)/1000),style:.time);Text(t(message.draft ? "Saved locally · Not sent":"Local only"))}.font(.caption2).foregroundStyle(.secondary)
-        }.padding(12).background(.thinMaterial,in:RoundedRectangle(cornerRadius:12)).frame(maxWidth:.infinity,alignment:message.authorId==user.id ? .trailing:.leading)
+        }.padding(12).foregroundStyle(message.authorId==user.id ? Color.white:Color.primary).background(message.authorId==user.id ? Color(white:0.14):Color(uiColor:.systemBackground),in:RoundedRectangle(cornerRadius:16)).frame(maxWidth:.infinity,alignment:message.authorId==user.id ? .trailing:.leading)
     }
     private func postCard(_ post:WallPost)->some View{
         VStack(alignment:.leading,spacing:6){
@@ -61,7 +62,7 @@ struct WallView:View {
                     Button(t("Send")){act("comment",comments[post.id] ?? "",post.id)}.disabled((comments[post.id] ?? "").trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (comments[post.id] ?? "").count>500)
                 }
             }
-        }.padding(8).frame(maxWidth:post.body.count>180 || expanded.contains(post.id) ? 600:420,alignment:.leading).background(.thinMaterial,in:RoundedRectangle(cornerRadius:12)).frame(maxWidth:.infinity,alignment:post.authorId==user.id ? .trailing:.leading)
+        }.padding(8).frame(maxWidth:post.body.count>180 || expanded.contains(post.id) ? 600:420,alignment:.leading).background(post.authorId==user.id ? Color(uiColor:.systemGray4):Color(uiColor:.systemBackground),in:RoundedRectangle(cornerRadius:16)).frame(maxWidth:.infinity,alignment:post.authorId==user.id ? .trailing:.leading)
     }
     private func reload(){do{posts=try db.feed(user,channel);messages=try db.spaceMessages(user,channel)}catch{failed=true}}
     private func act(_ action:String,_ body:String,_ id:String=""){do{if action=="chat"{try db.sendSpaceMessage(user,channel,body)}else{try db.wallAction(user,channel,action,body,id)};reload();if action=="post" || action=="chat"{text=""};if action=="comment"{comments[id]=""}}catch{failed=true}}

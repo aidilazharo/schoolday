@@ -96,6 +96,10 @@ private struct Workspace:View {
     private func t(_ key:String)->String {SchooldayLanguage.text(key,lang)}
     let logout:()->Void
     @State private var spaces:[ChatSpace]=[]
+    @State private var chatSearch=""
+    private var searchLabel:String{["ms":"Cari perbualan","en":"Search chats","zh":"搜索聊天","ta":"அரட்டைகளைத் தேடு"][lang] ?? "Search chats"}
+    private var filteredSpaces:[ChatSpace]{let q=chatSearch.trimmingCharacters(in:.whitespacesAndNewlines);return q.isEmpty ? spaces:spaces.filter{GroupBrand.title($0.id,t($0.title)).localizedCaseInsensitiveContains(q) || lastMessage($0.id).localizedCaseInsensitiveContains(q)}}
+    private func lastMessage(_ id:String)->String{(try? db.query("SELECT p.body,p.created_at FROM wall_posts p JOIN memberships m ON m.channel_id=p.channel_id AND m.user_id=? WHERE p.channel_id=? ORDER BY p.created_at DESC,p.id DESC LIMIT 1",[user.id,id]))?.first?.first ?? t("No saved messages")}
     @State private var selected=""
     @State private var opened=false
     @State private var error=false
@@ -126,7 +130,7 @@ private struct Workspace:View {
                 Spacer()
                 if !wide{Button(EducationContext.label(tab,level,lang,ModuleNavigation.label(tab,lang))+" ▾"){choosing.toggle()}.font(.caption)}
                 Button{category="Me";moduleId="Profile";record="";choosing=false;opened=true}label:{Image(systemName:"person.crop.circle").frame(width:44,height:44)}.accessibilityLabel(t("Profile"))
-            }.padding(.horizontal,12).frame(height:66)
+            }.padding(.horizontal,12).frame(height:66).foregroundStyle(.white).tint(.white).background(Color(white:0.09))
             Divider()
             GeometryReader{geo in
                 VStack(spacing:0){
@@ -154,13 +158,15 @@ private struct Workspace:View {
 
             }
             if tab=="Chats"{
-                ForEach(spaces){space in
+                HStack{Text(t("Chats")).font(.largeTitle.bold());Text(String(spaces.count)).font(.caption.bold()).padding(6).background(.quaternary,in:Capsule());Spacer()}.padding(.horizontal,6)
+                HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField(searchLabel,text:$chatSearch);if !chatSearch.isEmpty{Button{chatSearch=""}label:{Image(systemName:"xmark.circle.fill")}.buttonStyle(.plain)}}.padding(12).background(.quaternary,in:RoundedRectangle(cornerRadius:12))
+                ForEach(filteredSpaces){space in
                     Button{select(space.id,open:true)}label:{
-                        HStack(spacing:10){GroupAvatar(channel:space.id,title:GroupBrand.title(space.id,t(space.title)));Text(GroupBrand.title(space.id,t(space.title)));Spacer();Image(systemName:"chevron.right")}
-                            .padding().background(selected==space.id ? Color.primary.opacity(0.06):Color.clear)
+                        HStack(spacing:12){GroupAvatar(channel:space.id,title:GroupBrand.title(space.id,t(space.title)),size:48);VStack(alignment:.leading,spacing:4){Text(GroupBrand.title(space.id,t(space.title))).font(.subheadline.bold());Text(lastMessage(space.id)).font(.caption).foregroundStyle(.secondary).lineLimit(1)};Spacer();Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}
+                            .padding(10).frame(minHeight:68).background(selected==space.id ? Color.primary.opacity(0.10):Color.clear,in:RoundedRectangle(cornerRadius:12))
                     }.buttonStyle(.plain)
-                    Divider()
                 }
+                if filteredSpaces.isEmpty{Text(t("No records available.")).font(.caption).padding(8)}
             }else if kind != nil && staff {
                 Button("+ "+t("Create draft")){record="";opened=true}.padding(8)
                 if drafts.isEmpty{Text(t("No drafts yet")).font(.caption)}
@@ -221,7 +227,7 @@ private struct Workspace:View {
                     VStack(spacing:4){
                         Image(systemName:["bubble.left","book","building.2","rosette","person.crop.circle"][entry.offset]).font(.system(size:19))
                         Text(ModuleNavigation.label(entry.element,lang)).font(.caption2).lineLimit(2).multilineTextAlignment(.center)
-                    }.frame(maxWidth:.infinity,minHeight:48).foregroundStyle(category==entry.element ? Color.primary:Color.secondary)
+                    }.frame(maxWidth:.infinity,minHeight:48).foregroundStyle(category==entry.element ? Color(uiColor:.systemBackground):Color.secondary).background(category==entry.element ? Color(uiColor:.label):Color.clear,in:RoundedRectangle(cornerRadius:12))
                 }.buttonStyle(.plain).accessibilityAddTraits(category==entry.element ? .isSelected:[])
             }
         }.padding(.horizontal,4)
@@ -270,6 +276,9 @@ private struct Workspace:View {
     }
     private var profileView:some View {
         Form {
+                Section{
+                    HStack(spacing:12){Text(displayName.split(separator:" ").prefix(2).compactMap{$0.first}.map(String.init).joined().uppercased()).font(.title2.bold()).frame(width:56,height:56).background(.white,in:Circle()).foregroundStyle(.black);VStack(alignment:.leading){Text(displayName).font(.title2.bold());Text(user.name).font(.caption);Text(SchooldayLanguage.roles(user.roles,lang)).font(.caption)};Spacer();VStack{Text(String(points)).font(.title2.bold());Text(t("Points")).font(.caption)}}.foregroundStyle(.white).padding(8).frame(maxWidth:.infinity,alignment:.leading).listRowBackground(Color(white:0.09))
+                }
                 Section {
                     Text(t("Full name")).font(.caption).foregroundStyle(.secondary)
                     Text(user.name).font(.headline)

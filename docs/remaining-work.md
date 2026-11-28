@@ -55,3 +55,7 @@ Follow the repair-first master specification. Update with executed test/build ev
 ## Cycle 4
 - [x] v15 local calendar CI and Pages deployment passed on web and native.
 - [ ] Verify unified family member dashboard and browser flow on all platforms (CI pending).
+
+## Visual refresh
+- [ ] Verify v0.0.2 redesigned web screens, search, profile disclosure, and native build checks.
+- [ ] Validate visual parity on physical phones and tablets; native rendering has not been manually inspected.
