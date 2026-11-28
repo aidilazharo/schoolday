@@ -99,12 +99,19 @@ class MainActivity:ComponentActivity(){
     var moduleId by rememberSaveable(user.id){mutableStateOf("Chats")}
     var record by rememberSaveable(user.id){mutableStateOf("")}
     var revision by remember{mutableStateOf(0)}
-    val minor=remember(user.id){(runCatching{db.rows("SELECT age FROM demographics WHERE user_id=?",user.id).firstOrNull()?.firstOrNull()?.toIntOrNull()}.getOrNull()?:18)<18}
-    val module=SchoolModules.visible(category,user.roles,minor).firstOrNull{it.id==moduleId}?:SchoolModules.visible(category,user.roles,minor).first()
+    val age=remember(user.id){runCatching{db.rows("SELECT age FROM demographics WHERE user_id=?",user.id).firstOrNull()?.firstOrNull()?.toIntOrNull()}.getOrNull()?:0}
+    val minor=age<18
+    val contexts=remember(user.id){runCatching{db.rows(EducationContext.query,user.id).filter{it[2] in user.roles.split(" + ")}}.getOrDefault(emptyList())}
+    var contextIndex by rememberSaveable(user.id){mutableStateOf(0)}
+    val context=contexts.getOrNull(contextIndex)?:listOf("personal","Personal","Member")
+    val level=context[0];val institution=context[1];val activeRole=context[2]
+    var contextMenu by remember{mutableStateOf(false)}
+
+    val module=SchoolModules.visible(category,activeRole,minor,level,age).firstOrNull{it.id==moduleId}?:SchoolModules.visible(category,activeRole,minor,level,age).first()
     val tab=module.id
     val kind=when(tab){"QuizDraft"->"Quiz";"CertificateDraft"->"Certificates";"EventDraft"->"Calendar";else->null}
     val drafts=remember(kind,revision){if(kind!=null)runCatching{db.rows("SELECT id,title,details FROM workspace_drafts WHERE owner_id=? AND kind=? ORDER BY created_at DESC,id",user.id,kind)}.getOrDefault(emptyList()) else emptyList()}
-    val staff=user.roles.split(" + ").any{it=="Teacher"||it=="School Admin"}
+    val staff=activeRole=="Teacher"||activeRole=="School Admin"
     val tabs=SchoolModules.categories
     var points by remember{mutableStateOf(0)}
     var displayName by remember{mutableStateOf(SchooldayNames.options(user.name).firstOrNull()?:user.name)}
@@ -131,7 +138,8 @@ class MainActivity:ComponentActivity(){
                 Column(if(wide)Modifier.width(sidebarWidth).fillMaxHeight() else Modifier.fillMaxSize()){
                     Row(Modifier.fillMaxWidth().height(66.dp).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically){Text("schoolday",modifier=Modifier.weight(1f),maxLines=1,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold,fontFamily=FontFamily.Serif,fontStyle=FontStyle.Italic);if(!wide)TextButton(onClick={choosing=!choosing},enabled=!busy,contentPadding=PaddingValues(2.dp)){Text(ModuleNavigation.label(tab,lang)+" ▾",style=MaterialTheme.typography.labelSmall)};TextButton(onClick={category="Me";moduleId="Profile";record="";choosing=false;opened=true},enabled=!busy,modifier=Modifier.semantics{contentDescription=t("Profile")}){ModuleIcon("Profile",Color(0xFF333333))}}
                     HorizontalDivider()
-                    val related=SchoolModules.related(category,user.roles,minor,tab)
+                    if(contexts.size>1)Box(Modifier.fillMaxWidth()){TextButton(onClick={contextMenu=true},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(institution+" · "+activeRole+" ▾",maxLines=2)};DropdownMenu(expanded=contextMenu,onDismissRequest={contextMenu=false}){contexts.forEachIndexed{n,r->DropdownMenuItem(text={Text(r[1]+" · "+r[2])},onClick={contextMenu=false;contextIndex=n;category="Connect";moduleId="Chats";record="";choosing=false;groupOpen=false})}}}else Text(institution+" · "+activeRole,style=MaterialTheme.typography.labelSmall,modifier=Modifier.padding(horizontal=12.dp,vertical=4.dp))
+                    val related=SchoolModules.related(category,activeRole,minor,tab,level,age)
                     if(related.size>1)LazyRow(Modifier.fillMaxWidth()){items(related,key={it.id}){m->TextButton(onClick={moduleId=m.id;record=""},enabled=!busy){Column{if(m.status!="local")HorizontalDivider(Modifier.width(32.dp),thickness=2.dp,color=Color.Red);Text(m.title,fontWeight=if(tab==m.id)FontWeight.Bold else FontWeight.Normal)}}}}
                     LazyColumn(Modifier.weight(1f)){
                         if(tab!="Chats")item{Column(Modifier.fillMaxWidth()){Text(module.title,modifier=Modifier.padding(12.dp),fontWeight=FontWeight.Bold);if(module.status!="local")Text(if(module.status=="partial")"Partially implemented" else "Not implemented",modifier=Modifier.padding(horizontal=12.dp),color=androidx.compose.ui.graphics.Color.Red)}}
@@ -140,10 +148,10 @@ class MainActivity:ComponentActivity(){
                         else if(module.records.isNotEmpty()){items(module.records,key={it}){r->TextButton(onClick={record=r;opened=true},modifier=Modifier.fillMaxWidth()){Column(Modifier.weight(1f)){Text(r);Text("Sample preview",style=MaterialTheme.typography.labelSmall)}}}}
                         else item{TextButton(onClick={opened=true}){Text(module.title+" ›")}}
                     }
-                    if(!wide&&choosing){HorizontalDivider();MobileModuleSheet(SchoolModules.destinations(category,user.roles,minor),category,moduleId,lang,busy,Modifier.height(pickerHeight),{choosing=false}){m->moduleId=m.id;record="";choosing=false;opened=false}}
+                    if(!wide&&choosing){HorizontalDivider();MobileModuleSheet(SchoolModules.destinations(category,activeRole,minor,level,age),category,moduleId,lang,busy,Modifier.height(pickerHeight),{choosing=false}){m->moduleId=m.id;record="";choosing=false;opened=false}}
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth()){
-                        tabs.forEachIndexed{j,name->TextButton(onClick={if(name==category&&!wide){choosing=!choosing}else{category=name;moduleId=SchoolModules.destinations(name,user.roles,minor).first().id;record="";choosing=!wide;opened=wide}},enabled=!busy,modifier=Modifier.weight(1f),contentPadding=PaddingValues(2.dp)){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(listOf("◉","▤","▦","☆","○")[j],style=MaterialTheme.typography.titleLarge);Text(ModuleNavigation.label(name,lang),style=MaterialTheme.typography.labelSmall,fontWeight=if(category==name)FontWeight.Bold else FontWeight.Normal,maxLines=2)}}}
+                        tabs.forEachIndexed{j,name->TextButton(onClick={if(name==category&&!wide){choosing=!choosing}else{category=name;moduleId=SchoolModules.destinations(name,activeRole,minor,level,age).first().id;record="";choosing=!wide;opened=wide}},enabled=!busy,modifier=Modifier.weight(1f),contentPadding=PaddingValues(2.dp)){Column(horizontalAlignment=Alignment.CenterHorizontally){Text(listOf("◉","▤","▦","☆","○")[j],style=MaterialTheme.typography.titleLarge);Text(ModuleNavigation.label(name,lang),style=MaterialTheme.typography.labelSmall,fontWeight=if(category==name)FontWeight.Bold else FontWeight.Normal,maxLines=2)}}}
                     }
                 }
             }
@@ -156,8 +164,8 @@ class MainActivity:ComponentActivity(){
                             Text(if(tab=="Chats")GroupBrand.title(selected,t(spaces.firstOrNull{it.id==selected}?.title?:"Chats")) else t(module.title),fontWeight=FontWeight.Bold,maxLines=2)
                             if(tab=="Chats")Text(t("Local only"),style=MaterialTheme.typography.bodySmall)
                         }
-                        if(wide){Box(Modifier.weight(1f)){key(category){ModuleToolbar(SchoolModules.destinations(category,user.roles,minor),moduleId,lang,busy){m->moduleId=m.id;record="";choosing=false;opened=true}}}}
-                        if(tab=="Chats")TextButton(onClick={groupOpen=!groupOpen},enabled=!busy&&selected.isNotEmpty(),modifier=Modifier.semantics{contentDescription=groupSettingsLabel(lang)},contentPadding=PaddingValues(4.dp)){ModuleIcon("Administration",Color(0xFF333333))}
+                        if(wide){Box(Modifier.weight(1f)){key(category){ModuleToolbar(SchoolModules.destinations(category,activeRole,minor,level,age),moduleId,lang,busy){m->moduleId=m.id;record="";choosing=false;opened=true}}}}
+                        if(tab=="Chats"&&age>6)TextButton(onClick={groupOpen=!groupOpen},enabled=!busy&&selected.isNotEmpty(),modifier=Modifier.semantics{contentDescription=groupSettingsLabel(lang)},contentPadding=PaddingValues(4.dp)){ModuleIcon("Administration",Color(0xFF333333))}
                         if(!wide)TextButton(onClick={if(groupOpen)groupOpen=false else opened=false},enabled=!busy){Text(t("Back"))}
                     }
                     HorizontalDivider()
@@ -190,11 +198,11 @@ class MainActivity:ComponentActivity(){
 
                     }
                     else if(tab=="FamilyControls")Column(Modifier.weight(1f).fillMaxWidth()){
-                        val parent=user.roles.split(" + ").contains("Parent")
+                        val parent=activeRole=="Parent"
                         if(parent)Row(Modifier.fillMaxWidth()){TextButton(onClick={familyPolicy=false},modifier=Modifier.weight(1f)){Text("Relationships",fontWeight=if(!familyPolicy)FontWeight.Bold else FontWeight.Normal)};TextButton(onClick={familyPolicy=true},modifier=Modifier.weight(1f)){Text("Access controls",fontWeight=if(familyPolicy)FontWeight.Bold else FontWeight.Normal)}}
                         if(parent&&familyPolicy)ModulePreview(module,db,user,record,Modifier.weight(1f))else Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(12.dp)){FamilyFeatures(db,user,"Family"){points=db.points(user)}}
                     }
-                    else if(tab=="Rewards"||tab=="Quiz")key(tab){Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)){FamilyFeatures(db,user,tab){points=db.points(user)}}}
+                    else if(tab=="Rewards"||(tab=="Quiz"&&activeRole=="Student"))key(tab){Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp)){FamilyFeatures(db,user,tab){points=db.points(user)}}}
                     else key(tab,record){ModulePreview(module,db,user,record,Modifier.weight(1f))}
                 }
             }

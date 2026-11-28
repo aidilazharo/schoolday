@@ -70,12 +70,21 @@ private struct Workspace:View {
     @State private var moduleId="Chats"
     @State private var record=""
     @State private var revision=0
-    private var minor:Bool{(Int((try? db.query("SELECT age FROM demographics WHERE user_id=?",[user.id]))?.first?.first ?? "18") ?? 18)<18}
-    private var module:SchoolModule{SchoolModules.visible(category,user.roles,minor:minor).first(where:{$0.id==moduleId}) ?? SchoolModules.visible(category,user.roles,minor:minor)[0]}
+    @State private var contextIndex=0
+    private var age:Int{Int((try? db.query("SELECT age FROM demographics WHERE user_id=?",[user.id]))?.first?.first ?? "0") ?? 0}
+    private var minor:Bool{age<18}
+    private var contexts:[[String]]{((try? db.query(EducationContext.query,[user.id])) ?? []).filter{user.roles.components(separatedBy:" + ").contains($0[2])}}
+    private var context:[String]{contexts.indices.contains(contextIndex) ? contexts[contextIndex]:["personal","Personal","Member"]}
+    private var level:String{context[0]}
+    private var institution:String{context[1]}
+    private var activeRole:String{context[2]}
+    private func switchContext(_ n:Int){contextIndex=n;category="Connect";moduleId="Chats";record="";choosing=false;groupOpen=false}
+
+    private var module:SchoolModule{SchoolModules.visible(category,activeRole,minor:minor,level:level,age:age).first(where:{$0.id==moduleId}) ?? SchoolModules.visible(category,activeRole,minor:minor,level:level,age:age)[0]}
     private var tab:String{module.id}
     private var kind:String?{tab=="QuizDraft" ? "Quiz":tab=="CertificateDraft" ? "Certificates":tab=="EventDraft" ? "Calendar":nil}
     private var drafts:[[String]]{_ = revision; guard staff,let kind=kind else{return []};return (try? db.query("SELECT id,title,details FROM workspace_drafts WHERE owner_id=? AND kind=? ORDER BY created_at DESC,id",[user.id,kind])) ?? []}
-    private var staff:Bool{user.roles.components(separatedBy:" + ").contains("Teacher") || user.roles.components(separatedBy:" + ").contains("School Admin")}
+    private var staff:Bool{activeRole=="Teacher" || activeRole=="School Admin"}
     private let tabs=SchoolModules.categories
     @State private var points=0
     @State private var displayName=""
@@ -108,7 +117,7 @@ private struct Workspace:View {
     }
     private func selectCategory(_ name:String,wide:Bool){
         if name==category && !wide{choosing.toggle();return}
-        category=name;moduleId=SchoolModules.destinations(name,user.roles,minor:minor)[0].id;record="";choosing = !wide;opened=wide
+        category=name;moduleId=SchoolModules.destinations(name,activeRole,minor:minor,level:level,age:age)[0].id;record="";choosing = !wide;opened=wide
     }
     private func sidebar(wide:Bool)->some View {
         VStack(alignment:.leading,spacing:0){
@@ -134,7 +143,8 @@ private struct Workspace:View {
     }
     private var recordList:some View {
         VStack(alignment:.leading,spacing:8){
-            let tools=SchoolModules.related(category,user.roles,minor:minor,id:tab)
+            if contexts.count>1{Picker("Active education workspace",selection:Binding(get:{contextIndex},set:{switchContext($0)})){ForEach(Array(contexts.enumerated()),id:\.offset){item in Text(item.element[1]+" · "+item.element[2]).tag(item.offset)}}.pickerStyle(.menu)}else{Text(institution+" · "+activeRole).font(.caption).foregroundStyle(.secondary)}
+            let tools=SchoolModules.related(category,activeRole,minor:minor,id:tab,level:level,age:age)
             if tools.count>1{ScrollView(.horizontal,showsIndicators:false){HStack{ForEach(tools){m in Button{moduleId=m.id;record=""}label:{Text(m.title).font(.caption).padding(8).background(tab==m.id ? Color.primary.opacity(0.10):Color.clear).overlay(alignment:.top){if m.status != "local"{Rectangle().fill(.red).frame(height:2)}}}.buttonStyle(.plain)}}}}
             if tab != "Chats" {
                 VStack(alignment:.leading){
@@ -175,7 +185,7 @@ private struct Workspace:View {
             HStack{Text(ModuleNavigation.label(category,lang)).font(.headline);Spacer();Button{choosing=false}label:{Image(systemName:"xmark").frame(width:44,height:44)}.accessibilityLabel(t("Close"))}.padding(.horizontal,16)
             ScrollView{
                 LazyVStack(spacing:0){
-                    ForEach(SchoolModules.destinations(category,user.roles,minor:minor)){m in
+                    ForEach(SchoolModules.destinations(category,activeRole,minor:minor,level:level,age:age)){m in
                         Button{selectModule(m,wide:false)}label:{
                             HStack(spacing:12){
                                 VStack(spacing:3){
@@ -225,8 +235,8 @@ private struct Workspace:View {
                         Text(tab=="Chats" ? GroupBrand.title(selected,t(spaces.first(where:{$0.id==selected})?.title ?? "Chats")):t(module.title)).font(.subheadline.bold()).lineLimit(2)
                         if tab=="Chats"{Text(t("Local only")).font(.caption2).foregroundStyle(.secondary)}
                     }.frame(minWidth:80,maxWidth:150,alignment:.leading)
-                    moduleToolbar(SchoolModules.destinations(category,user.roles,minor:minor),wide:true)
-                    if tab=="Chats"{groupButton}
+                    moduleToolbar(SchoolModules.destinations(category,activeRole,minor:minor,level:level,age:age),wide:true)
+                    if tab=="Chats" && age>6{groupButton}
                 }.padding(.horizontal,12).frame(height:66)
                 Divider()
             }
@@ -240,16 +250,16 @@ private struct Workspace:View {
             if let kind=kind,staff{if let r=drafts.first(where:{$0[0]==record}){Form{Section(r[1]){Text(r[2]);Text(t("Draft only · Not published")).font(.caption);Button(t("Create draft")){record=""}}}}else{WorkspaceEditor(db:db,user:user,kind:kind,lang:lang,onSaved:{revision+=1}).id(tab)}}
             else if tab=="Profile"{profileView}
             else if tab=="FamilyControls"{familyWorkspace}
-            else if tab=="Rewards" || tab=="Quiz"{Form{FamilyFeatures(db:db,user:user,screen:tab,onChange:refreshPoints)}.id(tab)}
+            else if tab=="Rewards" || (tab=="Quiz" && activeRole=="Student"){Form{FamilyFeatures(db:db,user:user,screen:tab,onChange:refreshPoints)}.id(tab)}
             else{ModulePreview(module:module,db:db,user:user,record:record).id(tab+record)}
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
     }
     private var familyWorkspace:some View{
         VStack(spacing:0){
-            if user.roles.components(separatedBy:" + ").contains("Parent"){
+            if activeRole=="Parent"{
                 Picker("Family",selection:$familyPolicy){Text("Relationships").tag(false);Text("Access controls").tag(true)}.pickerStyle(.segmented).padding(8)
             }
-            if familyPolicy && user.roles.components(separatedBy:" + ").contains("Parent"){ModulePreview(module:module,db:db,user:user,record:record)}
+            if familyPolicy && activeRole=="Parent"{ModulePreview(module:module,db:db,user:user,record:record)}
             else{Form{FamilyFeatures(db:db,user:user,screen:"Family",onChange:refreshPoints)}}
         }
     }
@@ -284,7 +294,7 @@ private struct Workspace:View {
     private func refreshPoints(){points=(try? db.points(user)) ?? points}
     private func chat(wide:Bool)->some View {
         VStack(spacing:0){
-            if !wide{HStack{GroupAvatar(channel:selected,title:GroupBrand.title(selected,t(spaces.first(where:{$0.id==selected})?.title ?? "Chats")),size:36);VStack(alignment:.leading){Text(GroupBrand.title(selected,t(spaces.first(where:{$0.id==selected})?.title ?? "Chats"))).font(.headline);Text(t("Local only")).font(.caption).foregroundStyle(.secondary)};Spacer();groupButton;Button(t("Back")){if groupOpen{groupOpen=false}else{opened=false}}}.padding();Divider()}
+            if !wide{HStack{GroupAvatar(channel:selected,title:GroupBrand.title(selected,t(spaces.first(where:{$0.id==selected})?.title ?? "Chats")),size:36);VStack(alignment:.leading){Text(GroupBrand.title(selected,t(spaces.first(where:{$0.id==selected})?.title ?? "Chats"))).font(.headline);Text(t("Local only")).font(.caption).foregroundStyle(.secondary)};Spacer();if age>6{groupButton};Button(t("Back")){if groupOpen{groupOpen=false}else{opened=false}}}.padding();Divider()}
             if !selected.isEmpty {ZStack{WallView(db:db,user:user,channel:selected,lang:lang).id(selected).opacity(groupOpen ? 0:1).allowsHitTesting(!groupOpen).accessibilityHidden(groupOpen);if groupOpen{GroupSettings(db:db,user:user,channel:selected,title:GroupBrand.title(selected,t(spaces.first(where:{$0.id==selected})?.title ?? "Chats")),lang:lang,onClose:{groupOpen=false}).id(selected)}}}
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
     }
