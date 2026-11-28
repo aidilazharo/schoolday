@@ -4,9 +4,9 @@ import CoreImage.CIFilterBuiltins
 import UIKit
 
 private enum FeatureQuery {
-    static let children = "SELECT u.id,u.name,d.age,p.balance,COALESCE(q.enabled,0) FROM family_links f JOIN users u ON u.id=f.child_id JOIN demographics d ON d.user_id=u.id JOIN points_accounts p ON p.user_id=u.id LEFT JOIN quiz_permissions q ON q.child_id=u.id JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? ORDER BY d.age"
+    static let children = "SELECT u.id,u.name,d.age,p.balance,COALESCE(q.enabled,0) FROM family_links f JOIN users u ON u.id=f.child_id JOIN demographics d ON d.user_id=u.id JOIN points_accounts p ON p.user_id=u.id LEFT JOIN quiz_permissions q ON q.child_id=u.id JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? AND d.age<18 ORDER BY d.age"
     static let parents = "SELECT u.name FROM family_links f JOIN users u ON u.id=f.parent_id WHERE f.child_id=? ORDER BY u.name"
-    static let quiz = "SELECT q.id,q.prompt,q.a,q.b,q.c,q.d,COALESCE(t.status,''),COALESCE(p.enabled,0) FROM demographics d JOIN quiz_questions q ON d.age BETWEEN q.min_age AND q.max_age LEFT JOIN quiz_attempts t ON t.user_id=d.user_id AND t.question_id=q.id LEFT JOIN quiz_permissions p ON p.child_id=d.user_id WHERE d.user_id=? ORDER BY q.id"
+    static let quiz = "SELECT q.id,q.prompt,q.a,q.b,q.c,q.d,COALESCE(t.status,''),CASE WHEN d.age<18 THEN COALESCE(p.enabled,0) ELSE 0 END FROM demographics d JOIN quiz_questions q ON d.age BETWEEN q.min_age AND q.max_age LEFT JOIN quiz_attempts t ON t.user_id=d.user_id AND t.question_id=q.id LEFT JOIN quiz_permissions p ON p.child_id=d.user_id WHERE d.user_id=? ORDER BY q.id"
     static let activity = "SELECT reason,delta FROM point_activity WHERE user_id=? ORDER BY created_at DESC,id DESC"
     static let requests = "SELECT r.actor,r.target,r.kind,r.status,u.name FROM identity_requests r JOIN users u ON u.id=CASE WHEN r.actor=? THEN r.target ELSE r.actor END WHERE r.actor=? OR r.target=?"
     static let avatar = "SELECT style FROM avatars WHERE user_id=?"
@@ -21,6 +21,7 @@ struct FamilyFeatures:View {
     var onChange:()->Void = {}
     @State private var revision=0
     @State private var choice="star"
+    @State private var showQR=false
     @State private var child=""
     @State private var amount="10"
     @State private var code=""
@@ -110,10 +111,9 @@ struct FamilyFeatures:View {
                 Button("Save avatar · 10 points"){ask("Deduct 10 points?"){act("avatar","",0,choice)}}.disabled(choice==current || balance<10)
             }
             Section("QR identity"){
-                if let image=qrImage(){Image(uiImage:image).interpolation(.none).resizable().scaledToFit().frame(maxWidth:240,maxHeight:240).padding(12).background(Color.white)}
+                Button(showQR ? "Hide QR":"Show QR"){showQR.toggle()}
+                if showQR{if let image=qrImage(){Image(uiImage:image).interpolation(.none).resizable().scaledToFit().frame(maxWidth:240,maxHeight:240).padding(12).background(Color.white)};Button("Print QR",action:printQR);Button("Copy identity code"){UIPasteboard.general.string=payload}}
                 Text("Local demo identifier, not proof of identity.").font(.caption)
-                Button("Print QR",action:printQR)
-                Button("Copy identity code"){UIPasteboard.general.string=payload}
                 Picker("Use identity",selection:$purpose){Text("Friend request").tag("friend");Text("Parent link request").tag("parent");Text("Demo attendance").tag("attendance")}
                 TextField("Paste scanned QR identity",text:$code).textInputAutocapitalization(.never).autocorrectionDisabled()
                 Button("Continue",action:useCode).disabled(code.isEmpty)
@@ -124,7 +124,7 @@ struct FamilyFeatures:View {
             }
         }
     }
-    private var adults:[[String]]{rows("SELECT u.name FROM adult_family_demo f JOIN users u ON u.id=CASE WHEN f.parent_id=? THEN f.adult_id ELSE f.parent_id END WHERE f.parent_id=? OR f.adult_id=? ORDER BY u.name",[user.id,user.id,user.id])}
+    private var adults:[[String]]{rows("SELECT f.parent_id,f.adult_id,u.name,COALESCE(c.status,'none') FROM adult_family_demo f JOIN users u ON u.id=CASE WHEN f.parent_id=? THEN f.adult_id ELSE f.parent_id END LEFT JOIN adult_consent_current c ON c.parent_id=f.parent_id AND c.adult_id=f.adult_id WHERE f.parent_id=? OR f.adult_id=? ORDER BY u.name",[user.id,user.id,user.id])}
     private var linkedParents:[[String]]{rows(FeatureQuery.parents)}
     private func childInstitution(_ id:String)->String{
         rows("SELECT institution FROM education_contexts WHERE user_id=? AND role='Student' LIMIT 1",[id]).first?.first ?? "Institution not available"
@@ -140,13 +140,24 @@ struct FamilyFeatures:View {
             }
         }
     }
+    private func consent(_ r:[String],_ kind:String){
+        do{_=try db.query("INSERT INTO adult_consent_events(id,parent_id,adult_id,actor_id,kind) VALUES(?,?,?,?,?)",[UUID().uuidString,r[0],r[1],user.id,kind]);revision+=1;onChange();feedback="Consent updated locally."}catch{feedback="Consent action rejected."}
+    }
+    private func adultRow(_ r:[String])->some View{
+        VStack(alignment:.leading,spacing:8){
+            Text(r[2]).font(.headline)
+            Text("Institution sharing · "+r[3]+" · Local demo only").font(.caption)
+            if user.id==r[0] && ["none","rejected","revoked","expired"].contains(r[3]){Button("Request institution access"){consent(r,"requested")}}
+            if user.id==r[1] && r[3]=="requested"{Text("Share institution membership for 30 days. No grades, points or device access.").font(.caption);Button("Approve"){consent(r,"approved")};Button("Decline"){consent(r,"rejected")}}
+            if ["requested","approved"].contains(r[3]){Button("Revoke / cancel",role:.destructive){consent(r,"revoked")}}
+            if user.id==r[0] && r[3]=="approved"{ForEach(rows("SELECT DISTINCT institution,level FROM adult_shared_institutions WHERE parent_id=? AND adult_id=? ORDER BY institution,level",[r[0],r[1]]),id:\.self){i in Text(i[0]+" · "+i[1]).font(.caption)}}
+            Text("No parental controls or confidential academic records.").font(.caption)
+        }
+    }
     private var adultFamilySection:some View{
         Section("Adult family relationships"){
             ForEach(adults,id:\.self){r in
-                VStack(alignment:.leading){
-                    Text(r[0]);Text("Consent not granted · Demo only").font(.caption)
-                    Text("No educational or parental access.").font(.caption)
-                }
+                adultRow(r)
             }
         }
     }

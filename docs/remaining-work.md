@@ -5,7 +5,8 @@ Follow the repair-first master specification. Update with executed test/build ev
 ## Phase 1 — Stability
 - [x] Diagnose main web CI failure at 170c06f: 24 mirrored messages vs 27 source messages.
 - [x] Add idempotent cross-platform timeline backfill and upgrade regression test (CI verification pending).
-- [ ] Verify main CI, Pages deployment and responsive screenshots; repair remaining failures.
+- [x] Previous repair cbf9db2: web tests, Pages and native build workflows passed.
+- [ ] Verify v14 CI and expanded viewport checks.
 - [ ] Test fresh and upgraded SQLite on actual web, iOS and Android clients; verify draft and data preservation.
 - [ ] Audit duplicated schemas and migration drift; establish cross-platform regression tests.
 
@@ -39,3 +40,9 @@ Follow the repair-first master specification. Update with executed test/build ev
 - [ ] Security, child protection, privacy, consent, account recovery, export/deletion and regulatory review.
 - [ ] Localization (MS, EN, ZH, TA), accessibility and release testing.
 - [ ] App store entitlements, signing, deployment and hardware compliance.
+
+## Cycle 2 implementation (verification pending)
+- v14 local adult consent event history, request/approve/reject/revoke/expiry; scope limited to institution memberships. This is a fictional local demonstration, not verified identity or production authorization.
+- Minor-only family balance query, adult-transfer guard, restricted minor contacts, duplicate active unlock guard.
+- QR identity hidden until requested; expanded responsive test sizes.
+- Remaining phases are not complete. Real P2P, FFMSP, OS device enforcement and production security remain blocked by required implementations, hardware/entitlements and verification.

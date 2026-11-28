@@ -24,9 +24,9 @@ import kotlinx.coroutines.withContext
 import java.util.UUID
 
 private object FeatureQuery {
-    const val children="SELECT u.id,u.name,d.age,p.balance,COALESCE(q.enabled,0) FROM family_links f JOIN users u ON u.id=f.child_id JOIN demographics d ON d.user_id=u.id JOIN points_accounts p ON p.user_id=u.id LEFT JOIN quiz_permissions q ON q.child_id=u.id JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? ORDER BY d.age"
+    const val children="SELECT u.id,u.name,d.age,p.balance,COALESCE(q.enabled,0) FROM family_links f JOIN users u ON u.id=f.child_id JOIN demographics d ON d.user_id=u.id JOIN points_accounts p ON p.user_id=u.id LEFT JOIN quiz_permissions q ON q.child_id=u.id JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? AND d.age<18 ORDER BY d.age"
     const val parents="SELECT u.name FROM family_links f JOIN users u ON u.id=f.parent_id WHERE f.child_id=? ORDER BY u.name"
-    const val quiz="SELECT q.id,q.prompt,q.a,q.b,q.c,q.d,COALESCE(t.status,''),COALESCE(p.enabled,0) FROM demographics d JOIN quiz_questions q ON d.age BETWEEN q.min_age AND q.max_age LEFT JOIN quiz_attempts t ON t.user_id=d.user_id AND t.question_id=q.id LEFT JOIN quiz_permissions p ON p.child_id=d.user_id WHERE d.user_id=? ORDER BY q.id"
+    const val quiz="SELECT q.id,q.prompt,q.a,q.b,q.c,q.d,COALESCE(t.status,''),CASE WHEN d.age<18 THEN COALESCE(p.enabled,0) ELSE 0 END FROM demographics d JOIN quiz_questions q ON d.age BETWEEN q.min_age AND q.max_age LEFT JOIN quiz_attempts t ON t.user_id=d.user_id AND t.question_id=q.id LEFT JOIN quiz_permissions p ON p.child_id=d.user_id WHERE d.user_id=? ORDER BY q.id"
     const val activity="SELECT reason,delta FROM point_activity WHERE user_id=? ORDER BY created_at DESC,id DESC"
     const val requests="SELECT r.actor,r.target,r.kind,r.status,u.name FROM identity_requests r JOIN users u ON u.id=CASE WHEN r.actor=? THEN r.target ELSE r.actor END WHERE r.actor=? OR r.target=?"
     const val avatar="SELECT style FROM avatars WHERE user_id=?"
@@ -52,6 +52,7 @@ private object FeatureQuery {
  val styles=listOf("initials","star","leaf","book","cat","rocket")
  val icons=listOf("Aa","★","❋","▤","🐱","🚀")
  var choice by remember{mutableStateOf(current)}
+ var showQR by remember{mutableStateOf(false)}
  var child by remember{mutableStateOf("")}
  var amount by remember{mutableStateOf("10")}
  var purpose by remember{mutableStateOf("friend")}
@@ -66,6 +67,7 @@ private object FeatureQuery {
    finally{busy=false}
   }
  }
+ fun consent(r:List<String>,kind:String){if(busy)return;busy=true;scope.launch{try{withContext(Dispatchers.IO){db.writableDatabase.execSQL("INSERT INTO adult_consent_events(id,parent_id,adult_id,actor_id,kind) VALUES(?,?,?,?,?)",arrayOf(UUID.randomUUID().toString(),r[0],r[1],user.id,kind))};revision++;onChange();feedback="Consent updated locally."}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){feedback="Consent action rejected."}finally{busy=false}}}
  fun ask(message:String,action:()->Unit){confirm=message to action}
  val bitmap=remember(token){if(token.isBlank())null else runCatching{
   val matrix=QRCodeWriter().encode(payload,BarcodeFormat.QR_CODE,300,300)
@@ -91,9 +93,9 @@ private object FeatureQuery {
   Text("10 points will be deducted. Balance: "+balance)
   Button(onClick={ask("Deduct 10 points?"){act("avatar","",0,choice)}},enabled=!busy&&choice!=current&&balance>=10){Text("Save avatar · 10 points")}
   HorizontalDivider();Text("QR identity",style=MaterialTheme.typography.titleMedium)
-  bitmap?.let{Image(it.asImageBitmap(),"Schoolday QR identity",Modifier.widthIn(max=240.dp).fillMaxWidth().aspectRatio(1f));Button(onClick={PrintHelper(context).apply{scaleMode=PrintHelper.SCALE_MODE_FIT}.printBitmap("Schoolday identity",it)}){Text("Print QR")}}
+  Button(onClick={showQR=!showQR}){Text(if(showQR)"Hide QR" else "Show QR")}
+  if(showQR){bitmap?.let{Image(it.asImageBitmap(),"Schoolday QR identity",Modifier.widthIn(max=240.dp).fillMaxWidth().aspectRatio(1f));Button(onClick={PrintHelper(context).apply{scaleMode=PrintHelper.SCALE_MODE_FIT}.printBitmap("Schoolday identity",it)}){Text("Print QR")}};Button(onClick={clipboard.setText(AnnotatedString(payload))}){Text("Copy identity code")}}
   Text("Local demo identifier, not proof of identity.")
-  Button(onClick={clipboard.setText(AnnotatedString(payload))}){Text("Copy identity code")}
   FeaturePicker("Use identity",listOf("friend" to "Friend request","parent" to "Parent link request","attendance" to "Demo attendance"),purpose,{purpose=it})
   OutlinedTextField(code,{code=it},label={Text("Paste scanned QR identity")},modifier=Modifier.fillMaxWidth())
   Button(onClick={val prefix="schoolday:identity:v1:";val value=code.trim().removePrefix(prefix);val target=if(code.trim().startsWith(prefix))rows(FeatureQuery.resolve,value).firstOrNull()?.firstOrNull() else null;if(target==null)feedback="Unknown identity" else act(purpose,target,0,value)},enabled=!busy&&code.isNotBlank()){Text("Continue")}
@@ -101,9 +103,9 @@ private object FeatureQuery {
   rows(FeatureQuery.requests,user.id,user.id,user.id).forEach{r->Text(r[4]+" · "+r[2]+" · "+r[3]);if(r[1]==user.id&&r[2]=="friend"&&r[3]=="pending")Button(onClick={act("accept",r[0])},enabled=!busy){Text("Accept")}}
  }
  if(screen=="Family"){
-  val adults=rows("SELECT u.name FROM adult_family_demo f JOIN users u ON u.id=CASE WHEN f.parent_id=? THEN f.adult_id ELSE f.parent_id END WHERE f.parent_id=? OR f.adult_id=? ORDER BY u.name",user.id,user.id,user.id)
+  val adults=rows("SELECT f.parent_id,f.adult_id,u.name,COALESCE(c.status,'none') FROM adult_family_demo f JOIN users u ON u.id=CASE WHEN f.parent_id=? THEN f.adult_id ELSE f.parent_id END LEFT JOIN adult_consent_current c ON c.parent_id=f.parent_id AND c.adult_id=f.adult_id WHERE f.parent_id=? OR f.adult_id=? ORDER BY u.name",user.id,user.id,user.id)
   if(kids.isEmpty()&&rows(FeatureQuery.parents).isEmpty()&&adults.isEmpty())Text("No linked family members.")
-  if(adults.isNotEmpty()){Text("Adult family relationships",style=MaterialTheme.typography.titleMedium);adults.forEach{r->Text(r[0]);Text("Consent not granted · Demo only");Text("No educational or parental access.")}}
+  if(adults.isNotEmpty()){Text("Adult family relationships",style=MaterialTheme.typography.titleMedium);adults.forEach{r->Text(r[2]);Text("Institution sharing · "+r[3]+" · Local demo only");if(user.id==r[0]&&r[3] in listOf("none","rejected","revoked","expired"))Button(onClick={consent(r,"requested")},enabled=!busy){Text("Request institution access")};if(user.id==r[1]&&r[3]=="requested"){Text("Share institution membership for 30 days. No grades, points or device access.");Button(onClick={consent(r,"approved")},enabled=!busy){Text("Approve")};Button(onClick={consent(r,"rejected")},enabled=!busy){Text("Decline")}};if(r[3] in listOf("requested","approved"))Button(onClick={consent(r,"revoked")},enabled=!busy){Text("Revoke / cancel")};if(user.id==r[0]&&r[3]=="approved")rows("SELECT DISTINCT institution,level FROM adult_shared_institutions WHERE parent_id=? AND adult_id=? ORDER BY institution,level",r[0],r[1]).forEach{i->Text(i[0]+" · "+i[1])};Text("No parental controls or confidential academic records.")}}
   if(kids.isNotEmpty()){HorizontalDivider();Text("Linked children",style=MaterialTheme.typography.titleMedium);kids.forEach{c->Text(c[1]);Text("Age "+c[2]+" · "+c[3]+" points · "+(rows("SELECT institution FROM education_contexts WHERE user_id=? AND role='Student' LIMIT 1",c[0]).firstOrNull()?.firstOrNull()?:"Institution not available"));if((c[2].toIntOrNull()?:18) in 7..17)Row{Checkbox(checked=c[4]=="1",onCheckedChange={act("permission",c[0],if(it)1 else 0)},enabled=!busy);Text("Allow quiz skip · 5 points",modifier=Modifier.padding(top=12.dp))}}}
   val parents=rows(FeatureQuery.parents);if(parents.isNotEmpty()){Text("Linked parents",style=MaterialTheme.typography.titleMedium);parents.forEach{Text(it[0])}}
  }

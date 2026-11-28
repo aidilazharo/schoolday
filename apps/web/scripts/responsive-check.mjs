@@ -6,7 +6,7 @@ const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','41
 const url='http://127.0.0.1:4173/schoolday/';
 let browser;
 async function ready(){for(let n=0;n<60;n++){try{if((await fetch(url)).ok)return}catch{}await new Promise(r=>setTimeout(r,500))}throw Error('Preview server unavailable')}
-const sizes=[['phone-small',320,568],['phone',390,844],['phone-landscape',844,390],['tablet-portrait',768,1024],['tablet-landscape',1024,768],['desktop',1440,900],['desktop-window',600,750]];
+const sizes=[['phone-small',320,568],['phone',390,844],['phone-large',430,932],['phone-landscape',844,390],['tablet-portrait',768,1024],['tablet-landscape',1024,768],['desktop-small',1366,768],['desktop',1440,900],['desktop-full-hd',1920,1080],['desktop-window',600,750]];
 async function noOverflow(page,label){assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1),label+' page overflow');assert.ok(await page.locator('.chat-panel').evaluate(el=>el.scrollWidth<=el.clientWidth+1),label+' detail overflow')}
 try{
  await ready();browser=await chromium.launch({headless:true});await mkdir('responsive-screenshots',{recursive:true});

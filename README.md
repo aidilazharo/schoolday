@@ -139,3 +139,7 @@ A local education_contexts table records institution, education level and an exi
 ## Remaining development
 
 See [the repair-first checklist](docs/remaining-work.md). Unified timeline migration v13 backfills messages introduced after the original timeline migration on fresh and existing installations; it preserves existing records and does not publish private drafts. Android SQLite schema is version 13. Web shell cache is v31.
+
+
+## Adult family consent (local demo)
+Schema v14 records request, approval, rejection, revocation and 30-day expiry for institution membership sharing between fictional adult family accounts. Approval does not grant grades, points, device controls, chat membership or confidential records. Existing minor-only family controls are restricted by age. Contact and unlock guards are local SQL safeguards, not verified remote identity. QR identity is shown on request; web cache v32. Native OS restrictions, secure peer communication and production privacy compliance remain unimplemented.
