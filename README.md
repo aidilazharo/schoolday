@@ -147,3 +147,7 @@ Schema v14 records request, approval, rejection, revocation and 30-day expiry fo
 
 ## Local calendar
 Schema v15 adds personal events and membership-scoped institutional events, with start/end times, details and one RSVP per member. Institutional creation requires an active Teacher or School Admin context and matching local membership. Parent access is limited to authorized institution-wide scopes linked to a minor; it does not inherit educator-only or adult student access. This is local data only; recurrence, notifications, publishing existing drafts, verified identity and synchronization remain pending.
+
+
+## Family dashboard
+One selected minor is used for the institution list, points overview, completed-quiz count, demonstration attendance, quiz-skip permission and local recreational-access policy. Parent functions are shown in the Parent workspace only; adults use the separate limited consent flow. The former duplicate access-policy screen is removed. No device enforcement, remote educational records or real student data are involved.

@@ -19,6 +19,11 @@ struct FamilyFeatures:View {
     let user:Account
     let screen:String
     var onChange:()->Void = {}
+    var guardianContext=true
+    @State private var familyChild=""
+    @State private var gateMask=0
+    @State private var gateMinutes="30"
+    private let gateCategories=["Games","Entertainment","Social apps"]
     @State private var revision=0
     @State private var choice="star"
     @State private var showQR=false
@@ -39,7 +44,7 @@ struct FamilyFeatures:View {
     private var token:String{rows(FeatureQuery.token).first?.first ?? ""}
     private var payload:String{"schoolday:identity:v1:"+token}
     private var current:String{rows(FeatureQuery.avatar).first?.first ?? "initials"}
-    private var kids:[[String]]{rows(FeatureQuery.children)}
+    private var kids:[[String]]{guardianContext ? rows(FeatureQuery.children):[]}
     private var age:Int{Int(rows(FeatureQuery.age).first?.first ?? "") ?? 0}
     private func act(_ kind:String,_ target:String="",_ amount:Int=0,_ value:String=""){
         do{
@@ -124,21 +129,35 @@ struct FamilyFeatures:View {
             }
         }
     }
-    private var adults:[[String]]{rows("SELECT f.parent_id,f.adult_id,u.name,COALESCE(c.status,'none') FROM adult_family_demo f JOIN users u ON u.id=CASE WHEN f.parent_id=? THEN f.adult_id ELSE f.parent_id END LEFT JOIN adult_consent_current c ON c.parent_id=f.parent_id AND c.adult_id=f.adult_id WHERE f.parent_id=? OR f.adult_id=? ORDER BY u.name",[user.id,user.id,user.id])}
+    private var adults:[[String]]{rows("SELECT f.parent_id,f.adult_id,u.name,COALESCE(c.status,'none') FROM adult_family_demo f JOIN users u ON u.id=CASE WHEN f.parent_id=? THEN f.adult_id ELSE f.parent_id END LEFT JOIN adult_consent_current c ON c.parent_id=f.parent_id AND c.adult_id=f.adult_id WHERE f.parent_id=? OR f.adult_id=? ORDER BY u.name",[user.id,user.id,user.id]).filter{$0[0] != user.id || guardianContext}}
     private var linkedParents:[[String]]{rows(FeatureQuery.parents)}
-    private func childInstitution(_ id:String)->String{
-        rows("SELECT institution FROM education_contexts WHERE user_id=? AND role='Student' LIMIT 1",[id]).first?.first ?? "Institution not available"
-    }
-    private func childRow(_ c:[String])->some View{
-        let institution=childInstitution(c[0])
-        let summary="Age "+c[2]+" · "+c[3]+" points · "+institution
-        return VStack(alignment:.leading,spacing:5){
+    private var selectedChild:[String]?{kids.first(where:{$0[0]==familyChild}) ?? kids.first}
+    private var selectedChildId:String{selectedChild?.first ?? ""}
+    private func loadPolicy(){let row=rows("SELECT p.mask,p.minutes FROM gate_policies p JOIN family_links f ON f.child_id=p.child_id JOIN demographics d ON d.user_id=f.child_id AND d.age<18 JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? AND f.child_id=? ORDER BY p.rowid DESC LIMIT 1",[user.id,selectedChildId]).first;gateMask=Int(row?.first ?? "0") ?? 0;gateMinutes=row?[1] ?? "30"}
+    private func savePolicy(){guard !selectedChildId.isEmpty else{return};do{_=try db.query("INSERT INTO gate_policies VALUES(?,?,?,?,?)",[UUID().uuidString,user.id,selectedChildId,String(gateMask),gateMinutes]);revision+=1;feedback="Access policy saved locally."}catch{feedback="Unable to save access policy."}}
+    private func childSummary(_ c:[String])->some View{
+        VStack(alignment:.leading,spacing:8){
             Text(c[1]).font(.headline)
-            Text(summary).font(.caption)
-            if let age=Int(c[2]),age>=7 && age<18{
-                Toggle("Allow quiz skip · 5 points",isOn:Binding(get:{c[4]=="1"},set:{act("permission",c[0],$0 ? 1:0)}))
-            }
+            Text("Age "+c[2]+" · "+c[3]+" points").font(.caption)
+            ForEach(rows("SELECT DISTINCT e.institution,e.level FROM education_contexts e JOIN family_links f ON f.child_id=e.user_id JOIN demographics d ON d.user_id=f.child_id AND d.age<18 JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? AND f.child_id=? AND e.role='Student' ORDER BY e.institution,e.level",[user.id,c[0]]),id:\.self){i in Text(i[0]+" · "+i[1]).font(.caption)}
+            Text("Completed quizzes: "+(rows("SELECT count(*) FROM quiz_attempts q JOIN family_links f ON f.child_id=q.user_id JOIN demographics d ON d.user_id=f.child_id AND d.age<18 JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? AND f.child_id=? AND q.status='correct'",[user.id,c[0]]).first?.first ?? "0"))
+            ForEach(rows("SELECT a.day FROM attendance_demo a JOIN family_links f ON f.child_id=a.student JOIN demographics d ON d.user_id=f.child_id AND d.age<18 JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? AND f.child_id=? ORDER BY a.day DESC LIMIT 5",[user.id,c[0]]),id:\.self){d in Text("Demo attendance · "+d[0]).font(.caption)}
+            if let age=Int(c[2]),age>=7 && age<18{Toggle("Allow quiz skip · 5 points",isOn:Binding(get:{c[4]=="1"},set:{act("permission",c[0],$0 ? 1:0)}))}
         }
+    }
+    private var guardianPolicy:some View{
+        Section("Recreational access (demo)"){
+            ForEach(Array(gateCategories.enumerated()),id:\.offset){item in Toggle(item.element,isOn:Binding(get:{(gateMask & (1<<item.offset)) != 0},set:{enabled in if enabled{gateMask |= 1<<item.offset}else{gateMask &= ~(1<<item.offset)}}))}
+            Picker("Unlock duration",selection:$gateMinutes){ForEach(["15","30","60"],id:\.self){Text($0+" minutes").tag($0)}}
+            Button("Save local access policy",action:savePolicy)
+            Text("No phone apps are actually restricted.").font(.caption)
+        }
+    }
+    private var childrenSection:some View{
+        Group{
+            Section("Linked children"){Picker("Family member",selection:Binding(get:{selectedChildId},set:{familyChild=$0})){ForEach(kids,id:\.self){c in Text(c[1]).tag(c[0])}};if let c=selectedChild{childSummary(c)}}
+            if let c=selectedChild,(Int(c[2]) ?? 0)>=7{guardianPolicy}
+        }.onAppear{loadPolicy()}.onChange(of:selectedChildId){_,_ in loadPolicy()}
     }
     private func consent(_ r:[String],_ kind:String){
         do{_=try db.query("INSERT INTO adult_consent_events(id,parent_id,adult_id,actor_id,kind) VALUES(?,?,?,?,?)",[UUID().uuidString,r[0],r[1],user.id,kind]);revision+=1;onChange();feedback="Consent updated locally."}catch{feedback="Consent action rejected."}
@@ -165,7 +184,7 @@ struct FamilyFeatures:View {
         Group{
             if kids.isEmpty && linkedParents.isEmpty && adults.isEmpty{Text("No linked family members.")}
             if !adults.isEmpty{adultFamilySection}
-            if !kids.isEmpty{Section("Linked children"){ForEach(kids,id:\.self){c in childRow(c)}}}
+            if !kids.isEmpty{childrenSection}
             if !linkedParents.isEmpty{Section("Linked parents"){ForEach(linkedParents,id:\.self){p in Text(p[0])}}}
         }
     }

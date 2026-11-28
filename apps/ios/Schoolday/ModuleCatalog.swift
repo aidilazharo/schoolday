@@ -57,16 +57,11 @@ struct ModulePreview:View{
  @State private var values:[String:String]=[:]
  @State private var gate=false
  @State private var feedback=""
- @State private var child=""
- @State private var duration="30"
  @State private var revision=0
  private let categories=["Games","Entertainment","Social apps"]
  private var q:[String]?{(try? db.query("SELECT q.prompt,q.a,q.b,q.c,q.d,q.correct,COALESCE(p.enabled,0),q.id FROM demographics d JOIN quiz_questions q ON d.age BETWEEN q.min_age AND q.max_age LEFT JOIN quiz_permissions p ON p.child_id=d.user_id WHERE d.user_id=? AND d.age<18 ORDER BY q.id LIMIT 1",[user.id]))?.first}
- private var children:[[String]]{(try? db.query("SELECT u.id,u.name FROM family_links f JOIN users u ON u.id=f.child_id JOIN demographics d ON d.user_id=u.id WHERE f.parent_id=? AND d.age<18 ORDER BY u.name",[user.id])) ?? []}
  private var policy:[String]?{_ = revision;return (try? db.query("SELECT id,mask,minutes FROM gate_policies WHERE child_id=? ORDER BY rowid DESC LIMIT 1",[user.id]))?.first}
  private var expiry:Double{_ = revision;return Double((try? db.query("SELECT g.created_at+p.minutes*60000 FROM gate_grants g JOIN gate_policies p ON p.id=g.policy_id WHERE g.child_id=? AND p.rowid=(SELECT MAX(rowid) FROM gate_policies WHERE child_id=g.child_id) ORDER BY g.rowid DESC LIMIT 1",[user.id]))?.first?.first ?? "") ?? 0}
- private func selectChild(_ id:String){let row=(try? db.query("SELECT id,mask,minutes FROM gate_policies WHERE child_id=? ORDER BY rowid DESC LIMIT 1",[id]))?.first;let mask=Int(row?[1] ?? "0") ?? 0;duration=row?[2] ?? "30";for (n,name) in categories.enumerated(){values[name]=(mask & (1<<n)) != 0 ? "1":"0"};feedback=""}
- private func savePolicy(){let mask=categories.enumerated().reduce(0){sum,item in sum+(values[item.element]=="1" ? 1<<item.offset:0)};do{_=try db.query("INSERT INTO gate_policies VALUES(?,?,?,?,?)",[UUID().uuidString,user.id,child,String(mask),duration]);revision+=1;feedback="Saved locally. Device enforcement not connected."}catch{feedback="Unable to save policy."}}
  private func grant(_ answer:Int){guard let q=q,let p=policy,expiry<=Date().timeIntervalSince1970*1000 else{return};do{_=try db.query("INSERT INTO gate_grants(id,child_id,policy_id,question_id,answer) VALUES(?,?,?,?,?)",[UUID().uuidString,user.id,p[0],q[7],String(answer)]);revision+=1;feedback="Temporary access granted in Schoolday demo.";gate=false}catch{feedback="Try again or check parent permissions."}}
  var body:some View{
   Form{
@@ -75,10 +70,6 @@ struct ModulePreview:View{
     VStack(alignment:.leading,spacing:12){Text(active ? "Unlocked until "+Date(timeIntervalSince1970:expiry/1000).formatted(date:.omitted,time:.shortened):"Locked (demo)")
     ForEach(Array(categories.enumerated()),id:\.offset){item in if ((Int(p[1]) ?? 0) & (1<<item.offset)) != 0{Button(item.element+(active ? " · Available":" · Locked")){if active{feedback=item.element+" is available in this demo."}else{feedback="";gate=true}}}}
     Button("Answer quiz to unlock · "+p[2]+" minutes"){feedback="";gate=true}.disabled(active || q==nil)}}}else{Text("Ask a linked parent to configure recreational access in Family Controls.")};Text(feedback);Text("Emergency calls and essential communication always available.")}}
-   else if module.id=="FamilyControls"{Section("Family Controls"){Picker("Linked child",selection:$child){Text("Select child").tag("");ForEach(children,id:\.self){r in Text(r[1]).tag(r[0])}}.onChange(of:child){_,id in selectChild(id)}
-    ForEach(categories,id:\.self){n in Toggle(n,isOn:Binding(get:{values[n]=="1"},set:{values[n]=$0 ? "1":"0"}))}
-    Picker("Unlock duration (minutes)",selection:$duration){ForEach(["15","30","60"],id:\.self){Text($0).tag($0)}}
-    Button("Save local access policy",action:savePolicy).disabled(child.isEmpty);Text("Actual phone restrictions are not connected. Quiz-skip permission remains in Profile. Uncheck all to disable the demo gate.").font(.caption);Text(feedback)}}
    else{Section(record.isEmpty ? module.title:record){Text("Sample data · Not implemented").font(.caption);if ["Classroom","Calls"].contains(module.id){VStack{Image(systemName:"video").font(.largeTitle);HStack{ForEach(["Teacher","Student A","Student B"],id:\.self){n in VStack{Image(systemName:"person.crop.circle").font(.largeTitle);Text(n).font(.caption)}}};Text("Mic · Camera · Share · Leave").font(.caption)}.frame(maxWidth:.infinity).padding()};ForEach(module.fields,id:\.self){f in TextField(f,text:Binding(get:{values[f] ?? ""},set:{values[f]=$0}))};Button("Save / continue (not implemented)"){}.disabled(true)}}
   }.sheet(isPresented:$gate){NavigationStack{Form{Section("Answer to unlock"){Text("Schoolday Quiz · No phone apps are actually locked");if let question=q,question.count>=8{Text(question[0]).font(.headline);ForEach(0..<4,id:\.self){n in Button(question[n+1]){grant(n)}};if question[6]=="1"{Button("Skip · 5 points (simulation)"){grant(-1)}.disabled(((try? db.points(user)) ?? 0)<5);Text("No points are deducted in this simulation.")}else{Text("Skip disabled by parent")}};Text(feedback);Text("Emergency calls and essential communication always available.")}}.navigationTitle("Quiz Unlock").toolbar{ToolbarItem(placement:.confirmationAction){Button("Close"){gate=false}}}}}
  }

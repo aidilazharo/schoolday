@@ -34,7 +34,7 @@ private object FeatureQuery {
     const val age="SELECT age FROM demographics WHERE user_id=?"
     const val resolve="SELECT user_id FROM identity_tokens WHERE token=?"
 }
-@Composable fun FamilyFeatures(db:LocalDatabase,user:Account,screen:String,onChange:()->Unit={}){
+@Composable fun FamilyFeatures(db:LocalDatabase,user:Account,screen:String,guardianContext:Boolean=true,onChange:()->Unit={}){
  val context=LocalContext.current
  val clipboard=LocalClipboardManager.current
  val scope=rememberCoroutineScope()
@@ -45,7 +45,7 @@ private object FeatureQuery {
  fun rows(sql:String,vararg args:String):List<List<String>>{revision;return runCatching{db.rows(sql,*(if(args.isEmpty())arrayOf(user.id) else args))}.getOrDefault(emptyList())}
  val balance=runCatching{db.points(user)}.getOrDefault(0)
  val age=rows(FeatureQuery.age).firstOrNull()?.firstOrNull()?.toIntOrNull()?:0
- val kids=rows(FeatureQuery.children)
+ val kids=if(guardianContext)rows(FeatureQuery.children) else emptyList()
  val token=rows(FeatureQuery.token).firstOrNull()?.firstOrNull()?:""
  val payload="schoolday:identity:v1:"+token
  val current=rows(FeatureQuery.avatar).firstOrNull()?.firstOrNull()?:"initials"
@@ -103,10 +103,16 @@ private object FeatureQuery {
   rows(FeatureQuery.requests,user.id,user.id,user.id).forEach{r->Text(r[4]+" · "+r[2]+" · "+r[3]);if(r[1]==user.id&&r[2]=="friend"&&r[3]=="pending")Button(onClick={act("accept",r[0])},enabled=!busy){Text("Accept")}}
  }
  if(screen=="Family"){
-  val adults=rows("SELECT f.parent_id,f.adult_id,u.name,COALESCE(c.status,'none') FROM adult_family_demo f JOIN users u ON u.id=CASE WHEN f.parent_id=? THEN f.adult_id ELSE f.parent_id END LEFT JOIN adult_consent_current c ON c.parent_id=f.parent_id AND c.adult_id=f.adult_id WHERE f.parent_id=? OR f.adult_id=? ORDER BY u.name",user.id,user.id,user.id)
+  val adults=rows("SELECT f.parent_id,f.adult_id,u.name,COALESCE(c.status,'none') FROM adult_family_demo f JOIN users u ON u.id=CASE WHEN f.parent_id=? THEN f.adult_id ELSE f.parent_id END LEFT JOIN adult_consent_current c ON c.parent_id=f.parent_id AND c.adult_id=f.adult_id WHERE f.parent_id=? OR f.adult_id=? ORDER BY u.name",user.id,user.id,user.id).filter{it[0]!=user.id||guardianContext}
   if(kids.isEmpty()&&rows(FeatureQuery.parents).isEmpty()&&adults.isEmpty())Text("No linked family members.")
   if(adults.isNotEmpty()){Text("Adult family relationships",style=MaterialTheme.typography.titleMedium);adults.forEach{r->Text(r[2]);Text("Institution sharing · "+r[3]+" · Local demo only");if(user.id==r[0]&&r[3] in listOf("none","rejected","revoked","expired"))Button(onClick={consent(r,"requested")},enabled=!busy){Text("Request institution access")};if(user.id==r[1]&&r[3]=="requested"){Text("Share institution membership for 30 days. No grades, points or device access.");Button(onClick={consent(r,"approved")},enabled=!busy){Text("Approve")};Button(onClick={consent(r,"rejected")},enabled=!busy){Text("Decline")}};if(r[3] in listOf("requested","approved"))Button(onClick={consent(r,"revoked")},enabled=!busy){Text("Revoke / cancel")};if(user.id==r[0]&&r[3]=="approved")rows("SELECT DISTINCT institution,level FROM adult_shared_institutions WHERE parent_id=? AND adult_id=? ORDER BY institution,level",r[0],r[1]).forEach{i->Text(i[0]+" · "+i[1])};Text("No parental controls or confidential academic records.")}}
-  if(kids.isNotEmpty()){HorizontalDivider();Text("Linked children",style=MaterialTheme.typography.titleMedium);kids.forEach{c->Text(c[1]);Text("Age "+c[2]+" · "+c[3]+" points · "+(rows("SELECT institution FROM education_contexts WHERE user_id=? AND role='Student' LIMIT 1",c[0]).firstOrNull()?.firstOrNull()?:"Institution not available"));if((c[2].toIntOrNull()?:18) in 7..17)Row{Checkbox(checked=c[4]=="1",onCheckedChange={act("permission",c[0],if(it)1 else 0)},enabled=!busy);Text("Allow quiz skip · 5 points",modifier=Modifier.padding(top=12.dp))}}}
+  if(kids.isNotEmpty()){
+   var selected by remember(user.id){mutableStateOf("")};val c=kids.firstOrNull{it[0]==selected}?:kids.first();var mask by remember{mutableStateOf(0)};var minutes by remember{mutableStateOf("30")};val categories=listOf("Games","Entertainment","Social apps")
+   LaunchedEffect(c[0]){val p=rows("SELECT p.mask,p.minutes FROM gate_policies p JOIN family_links f ON f.child_id=p.child_id JOIN demographics d ON d.user_id=f.child_id AND d.age<18 JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? AND f.child_id=? ORDER BY p.rowid DESC LIMIT 1",user.id,c[0]).firstOrNull();mask=p?.firstOrNull()?.toIntOrNull()?:0;minutes=p?.getOrNull(1)?:"30"}
+   HorizontalDivider();Text("Linked children",style=MaterialTheme.typography.titleMedium);FeaturePicker("Family member",kids.map{it[0] to it[1]},c[0],{selected=it});Text(c[1]);Text("Age "+c[2]+" · "+c[3]+" points")
+   rows("SELECT DISTINCT e.institution,e.level FROM education_contexts e JOIN family_links f ON f.child_id=e.user_id JOIN demographics d ON d.user_id=f.child_id AND d.age<18 JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? AND f.child_id=? AND e.role='Student' ORDER BY e.institution,e.level",user.id,c[0]).forEach{i->Text(i[0]+" · "+i[1])};Text("Completed quizzes: "+(rows("SELECT count(*) FROM quiz_attempts q JOIN family_links f ON f.child_id=q.user_id JOIN demographics d ON d.user_id=f.child_id AND d.age<18 JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? AND f.child_id=? AND q.status='correct'",user.id,c[0]).firstOrNull()?.firstOrNull()?:"0"));rows("SELECT a.day FROM attendance_demo a JOIN family_links f ON f.child_id=a.student JOIN demographics d ON d.user_id=f.child_id AND d.age<18 JOIN roles r ON r.user_id=f.parent_id AND r.role='Parent' WHERE f.parent_id=? AND f.child_id=? ORDER BY a.day DESC LIMIT 5",user.id,c[0]).forEach{d->Text("Demo attendance · "+d[0])}
+   if((c[2].toIntOrNull()?:0) in 7..17){Row{Checkbox(checked=c[4]=="1",onCheckedChange={act("permission",c[0],if(it)1 else 0)},enabled=!busy);Text("Allow quiz skip · 5 points",modifier=Modifier.padding(top=12.dp))};Text("Recreational access (demo)",style=MaterialTheme.typography.titleMedium);categories.forEachIndexed{n,name->Row{Checkbox(checked=(mask and (1 shl n))!=0,onCheckedChange={v->mask=if(v)mask or (1 shl n) else mask and (1 shl n).inv()},enabled=!busy);Text(name,modifier=Modifier.padding(top=12.dp))}};FeaturePicker("Unlock duration",listOf("15","30","60").map{it to (it+" minutes")},minutes,{minutes=it});Button(onClick={if(!busy){busy=true;val target=c[0];val selectedMask=mask;val selectedMinutes=minutes.toIntOrNull()?:30;scope.launch{try{withContext(Dispatchers.IO){db.writableDatabase.execSQL("INSERT INTO gate_policies VALUES(?,?,?,?,?)",arrayOf(UUID.randomUUID().toString(),user.id,target,selectedMask,selectedMinutes))};revision++;feedback="Access policy saved locally."}catch(e:kotlinx.coroutines.CancellationException){throw e}catch(e:Exception){feedback="Unable to save access policy."}finally{busy=false}}}},enabled=!busy){Text("Save local access policy")};Text("No phone apps are actually restricted.")}
+  }
   val parents=rows(FeatureQuery.parents);if(parents.isNotEmpty()){Text("Linked parents",style=MaterialTheme.typography.titleMedium);parents.forEach{Text(it[0])}}
  }
  if(screen=="Quiz"){
@@ -127,7 +133,7 @@ private object FeatureQuery {
 @Composable fun FeatureDialog(db:LocalDatabase,user:Account,screen:String,onClose:()->Unit,onChange:()->Unit){
  Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)){
   Surface(modifier=Modifier.padding(20.dp).widthIn(max=500.dp).fillMaxWidth(),shape=MaterialTheme.shapes.large){
-   Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(screen,style=MaterialTheme.typography.headlineSmall);FamilyFeatures(db,user,screen,onChange);Button(onClick=onClose,modifier=Modifier.fillMaxWidth()){Text("Done")}}
+   Column(Modifier.verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){Text(screen,style=MaterialTheme.typography.headlineSmall);FamilyFeatures(db,user,screen,onChange=onChange);Button(onClick=onClose,modifier=Modifier.fillMaxWidth()){Text("Done")}}
   }
  }
 }

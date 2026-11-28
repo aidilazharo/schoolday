@@ -51,3 +51,7 @@ Follow the repair-first master specification. Update with executed test/build ev
 - [x] v14 web and Pages workflow and native build checks passed.
 - [ ] Verify v15 local calendar, role-scoped access, event creation and RSVP across clients (CI pending).
 - [ ] Complete recurring events, reminders, synchronized calendars and authorized draft publication.
+
+## Cycle 4
+- [x] v15 local calendar CI and Pages deployment passed on web and native.
+- [ ] Verify unified family member dashboard and browser flow on all platforms (CI pending).
