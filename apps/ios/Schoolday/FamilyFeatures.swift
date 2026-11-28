@@ -124,15 +124,38 @@ struct FamilyFeatures:View {
             }
         }
     }
+    private var adults:[[String]]{rows("SELECT u.name FROM adult_family_demo f JOIN users u ON u.id=CASE WHEN f.parent_id=? THEN f.adult_id ELSE f.parent_id END WHERE f.parent_id=? OR f.adult_id=? ORDER BY u.name",[user.id,user.id,user.id])}
+    private var linkedParents:[[String]]{rows(FeatureQuery.parents)}
+    private func childInstitution(_ id:String)->String{
+        rows("SELECT institution FROM education_contexts WHERE user_id=? AND role='Student' LIMIT 1",[id]).first?.first ?? "Institution not available"
+    }
+    private func childRow(_ c:[String])->some View{
+        let institution=childInstitution(c[0])
+        let summary="Age "+c[2]+" · "+c[3]+" points · "+institution
+        return VStack(alignment:.leading,spacing:5){
+            Text(c[1]).font(.headline)
+            Text(summary).font(.caption)
+            if let age=Int(c[2]),age>=7 && age<18{
+                Toggle("Allow quiz skip · 5 points",isOn:Binding(get:{c[4]=="1"},set:{act("permission",c[0],$0 ? 1:0)}))
+            }
+        }
+    }
+    private var adultFamilySection:some View{
+        Section("Adult family relationships"){
+            ForEach(adults,id:\.self){r in
+                VStack(alignment:.leading){
+                    Text(r[0]);Text("Consent not granted · Demo only").font(.caption)
+                    Text("No educational or parental access.").font(.caption)
+                }
+            }
+        }
+    }
     private var family:some View{
         Group{
-            let adults=rows("SELECT u.name FROM adult_family_demo f JOIN users u ON u.id=CASE WHEN f.parent_id=? THEN f.adult_id ELSE f.parent_id END WHERE f.parent_id=? OR f.adult_id=? ORDER BY u.name",[user.id,user.id,user.id])
-            if kids.isEmpty && rows(FeatureQuery.parents).isEmpty && adults.isEmpty{Text("No linked family members.")}
-            if !adults.isEmpty{Section("Adult family relationships"){ForEach(adults,id:\.self){r in VStack(alignment:.leading){Text(r[0]);Text("Consent not granted · Demo only").font(.caption);Text("No educational or parental access.").font(.caption)}}}}
-            if !kids.isEmpty{Section("Linked children"){
-                ForEach(kids,id:\.self){c in VStack(alignment:.leading){Text(c[1]).font(.headline);Text("Age "+c[2]+" · "+c[3]+" points · "+(c[0]=="child15" ? "SMK Cyberjaya":"SK Cyberjaya")).font(.caption);if (Int(c[2]) ?? 18)<18{Toggle("Allow quiz skip · 5 points",isOn:Binding(get:{c[4]=="1"},set:{act("permission",c[0],$0 ? 1:0)}))}}}
-            }}
-            if !rows(FeatureQuery.parents).isEmpty{Section("Linked parents"){ForEach(rows(FeatureQuery.parents),id:\.self){p in Text(p[0])}}}
+            if kids.isEmpty && linkedParents.isEmpty && adults.isEmpty{Text("No linked family members.")}
+            if !adults.isEmpty{adultFamilySection}
+            if !kids.isEmpty{Section("Linked children"){ForEach(kids,id:\.self){c in childRow(c)}}}
+            if !linkedParents.isEmpty{Section("Linked parents"){ForEach(linkedParents,id:\.self){p in Text(p[0])}}}
         }
     }
     private var quiz:some View{
