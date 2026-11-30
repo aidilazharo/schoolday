@@ -46,7 +46,7 @@ export function Games({adult}:{adult:boolean}){
   {game!=='world'&&<p>{state.winner===null?(game==='chess'?(state.turn===0?'White':'Black'):(state.turn===0?'X':'O'))+' to move':state.winner==='draw'?'Draw':state.winner+' wins'}</p>}
   {game==='tic'&&<div className="tic-board">{state.board.map((v,i)=><button key={i} aria-label={'Square '+(i+1)} disabled={!canTurn||!!v} onClick={()=>act({type:'move',index:i})}>{v}</button>)}</div>}
   {game==='chess'&&<><label>Promotion<select value={promotion} onChange={e=>setPromotion(e.target.value)}><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label><div className="chess-board">{board.flat().map((p,i)=>{const sq=('abcdefgh'[i%8]+(8-Math.floor(i/8))) as Square;return <button key={sq} aria-label={sq} aria-pressed={selected===sq} className={(Math.floor(i/8)+i%8)%2?'dark-square':'light-square'} disabled={!canTurn} onClick={()=>selectSquare(sq)}>{p?glyph[p.color+p.type]:''}</button>})}</div></>}
-  {game==='world'&&<Suspense fallback={<p>Loading 3D world…</p>}><World positions={state.positions} online={online} enabled={canPlay} onStep={direction=>act({type:'step',direction})}/></Suspense>}
+  {game==='world'&&<Suspense fallback={<p>Loading 3D world…</p>}><World positions={state.positions} online={online} enabled={canPlay} seat={seat} onStep={direction=>act({type:'step',direction})}/></Suspense>}
   <button disabled={joined} onClick={()=>reset(game)}>New game</button>
  </section>;
 }

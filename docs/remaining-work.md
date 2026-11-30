@@ -72,3 +72,7 @@ Follow the repair-first master specification. Update with executed test/build ev
 ## Games
 - [x] Games under Connect, local chess/Tic-Tac-Toe, WebGL block world and private server-authoritative multiplayer lab; CI pending.
 - [ ] Native WebView integration, verified contacts and guardian permissions, real device LAN and internet tests, WebRTC DataChannel/LoRa adapters, tournaments, rankings and persistence. No public matchmaking or point wagering.
+
+## Game engine decision gate
+- [x] Audit current architecture and implement browser benchmark / offline asset manifest; CI and device testing pending.
+- [ ] Measure matched physical-device Godot / browser workloads; native embedding, Babylon Native compatibility, memory, heat and 15–30 minute battery trials remain unverified.

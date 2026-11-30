@@ -1,22 +1,81 @@
 import {useEffect,useRef,useState} from 'react';
-import {Engine,Scene,ArcRotateCamera,Vector3,HemisphericLight,MeshBuilder,StandardMaterial,Color3,Mesh} from '@babylonjs/core';
+import {Engine,WebGPUEngine,Scene,ArcRotateCamera,Vector3,HemisphericLight,MeshBuilder,StandardMaterial,Color3,Mesh,type AbstractEngine} from '@babylonjs/core';
 import type {State,Direction} from './gameModel';
-export default function World({positions,online,onStep,enabled}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean}){
- const canvas=useRef<HTMLCanvasElement>(null),avatars=useRef<Mesh[]>([]),latest=useRef(positions);
- const [error,setError]=useState('');
- useEffect(()=>{latest.current=positions;avatars.current.forEach((m,i)=>{m.position.x=positions[i].x;m.position.z=positions[i].z;m.setEnabled(i===0||online)})},[positions,online]);
- useEffect(()=>{if(!canvas.current)return;let engine:Engine|undefined;let observer:ResizeObserver|undefined;
- try{
-  engine=new Engine(canvas.current,true);const scene=new Scene(engine);
-  const cam=new ArcRotateCamera('camera',-Math.PI/2,Math.PI/3,24,Vector3.Zero(),scene);cam.attachControl(canvas.current,true);cam.lowerRadiusLimit=10;cam.upperRadiusLimit=35;
-  new HemisphericLight('sun',new Vector3(0,1,0),scene);
-  const mat=(name:string,r:number,g:number,b:number)=>{const m=new StandardMaterial(name,scene);m.diffuseColor=new Color3(r,g,b);return m};
-  const ground=MeshBuilder.CreateGround('campus',{width:20,height:20},scene);ground.material=mat('grass',.32,.65,.37);
-  const building=MeshBuilder.CreateBox('school',{width:7,height:3,depth:3},scene);building.position=new Vector3(0,1.5,7);building.material=mat('school',.85,.7,.45);
-  for(let i=0;i<5;i++){const cube=MeshBuilder.CreateBox('block'+i,{size:1},scene);cube.position=new Vector3(-7+i*3.5,.5,-6);cube.material=mat('blockMaterial'+i,.6,.6,.8)}
-  avatars.current=latest.current.map((p,i)=>{const m=MeshBuilder.CreateBox('avatar'+i,{width:.7,height:1.6,depth:.7},scene);m.position=new Vector3(p.x,.8,p.z);m.material=i===0?mat('blue',.15,.4,.95):mat('orange',.95,.4,.12);m.setEnabled(i===0||online);return m});
-  const e=engine;observer=new ResizeObserver(()=>e.resize());observer.observe(canvas.current);e.runRenderLoop(()=>scene.render());
- }catch{setError('WebGL unavailable on this device. Try chess or Tic-Tac-Toe.');engine?.dispose();engine=undefined}
- return()=>{observer?.disconnect();engine?.dispose();avatars.current=[]}},[]);
- return <><canvas ref={canvas} className="world-canvas" aria-label="3D campus world"/>{error&&<p role="alert">{error}</p>}<div className="game-actions">{(['up','left','down','right'] as Direction[]).map(d=><button key={d} disabled={!enabled||!!error} onClick={()=>onStep(d)}>{d}</button>)}</div><p>Move your block avatar. Drag to orbit. Decorative objects only; collision and building tools are not implemented.</p></>;
+import {BENCH_SECONDS,CAPS,coins,frameStats,benchmarkPosition,type Cap} from './worldBench';
+type Report={backend:string;cap:number;seconds:number;averageFps:number;p95Ms:number;frames:number;width:number;height:number;startBattery:number|null;endBattery:number|null};
+type Battery={level:number;charging:boolean};
+const battery=async():Promise<Battery|null>=>{try{const n=navigator as Navigator&{getBattery?:()=>Promise<Battery>};return await n.getBattery?.()??null}catch{return null}};
+export default function World({positions,online,onStep,enabled,seat}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number}){
+ const canvas=useRef<HTMLCanvasElement>(null),avatars=useRef<Mesh[]>([]),latest=useRef(positions),mode=useRef(online),capRef=useRef<Cap>(30);
+ const [cap,setCap]=useState<Cap>(30),[backend,setBackend]=useState<'webgl'|'webgpu'>('webgl'),[actual,setActual]=useState('Starting'),[error,setError]=useState('');
+ const [metrics,setMetrics]=useState({frames:0,averageFps:0,p95Ms:0}),[score,setScore]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[report,setReport]=useState<Report|null>(null);
+ const collected=useRef(new Set<number>()),coinMeshes=useRef<Mesh[]>([]),run=useRef<{start:number;times:number[];battery:number|null}|null>(null),epoch=useRef(0),live=useRef(false);
+ const engineRef=useRef<AbstractEngine|null>(null);
+ useEffect(()=>{capRef.current=cap},[cap]);
+ useEffect(()=>{latest.current=positions;mode.current=online;avatars.current.forEach((m,i)=>{if(!run.current){m.position.x=positions[i].x;m.position.z=positions[i].z}m.setEnabled(i===0||online)});
+  if(!online&&!run.current){coins.forEach(([x,z],i)=>{if(Math.hypot(x-positions[0].x,z-positions[0].z)<.8&&!collected.current.has(i)){collected.current.add(i);coinMeshes.current[i]?.setEnabled(false)}});setScore(collected.current.size)}
+ },[positions,online]);
+ function resetQuest(){collected.current.clear();coinMeshes.current.forEach(m=>m.setEnabled(true));setScore(0)}
+ function stopBench(){run.current=null;setRunning(false);setElapsed(0)}
+ async function startBench(){
+  if(!engineRef.current||online||run.current)return;
+  const token=epoch.current,b=await battery();if(!live.current||token!==epoch.current||!engineRef.current||run.current)return;
+  setReport(null);resetQuest();run.current={start:performance.now(),times:[],battery:b&&!b.charging?Math.round(b.level*100):null};setElapsed(0);setRunning(true);
+ }
+ useEffect(()=>{
+  if(!canvas.current)return;const el=canvas.current;let engine:AbstractEngine|undefined,observer:ResizeObserver|undefined,intersection:IntersectionObserver|undefined,scene:Scene|undefined,disposed=false,visible=true,looping=false;
+  const token=++epoch.current;live.current=true;setError('');setActual('Starting');stopBench();setMetrics({frames:0,averageFps:0,p95Ms:0});resetQuest();
+  let previous=0,deadline=0,lastUI=0,windowTimes:number[]=[];
+  const suspend=()=>{if(document.hidden||!visible){if(run.current){stopBench();setError('Benchmark interrupted when the game was hidden. Restart to measure continuously.')}if(looping){engine?.stopRenderLoop();looping=false}previous=0;deadline=0;windowTimes=[]}else if(engine&&scene&&!disposed&&!looping){engine.runRenderLoop(render);looping=true}};
+  function render(){
+   if(document.hidden||!visible||disposed||!scene||!engine)return;
+   const now=performance.now(),period=1000/capRef.current;
+   if(deadline&&now+1<deadline)return;
+   deadline=deadline?Math.max(deadline+period,now):now+period;
+   const delta=previous?now-previous:0;previous=now;
+   const test=run.current;
+   if(test){const seconds=(now-test.start)/1000;const p=benchmarkPosition(seconds);if(avatars.current[0]){avatars.current[0].position.x=p.x;avatars.current[0].position.z=p.z}if(delta>0&&test.times.length<10000)test.times.push(delta);
+    if(seconds>=BENCH_SECONDS){const stats=frameStats(test.times),width=engine.getRenderWidth(),height=engine.getRenderHeight(),name=backend,measuredCap=capRef.current;run.current=null;setRunning(false);setElapsed(BENCH_SECONDS);
+      void battery().then(b=>{if(!disposed&&epoch.current===token)setReport({backend:name,cap:measuredCap,seconds:BENCH_SECONDS,...stats,width,height,startBattery:test.battery,endBattery:b&&!b.charging?Math.round(b.level*100):null})});
+    }else if(now-lastUI>500)setElapsed(Math.floor(seconds));
+   }else{avatars.current.forEach((m,i)=>{m.position.x=latest.current[i].x;m.position.z=latest.current[i].z})}
+   scene.render();if(delta>0)windowTimes.push(delta);
+   if(now-lastUI>500){setMetrics(frameStats(windowTimes));windowTimes=[];lastUI=now}
+  }
+  async function init(){
+   try{
+    if(backend==='webgpu'){
+     if(!await WebGPUEngine.IsSupportedAsync)throw Error('WebGPU unsupported. Select WebGL.');
+     if(disposed)return;
+     const gpu=new WebGPUEngine(el,{antialias:false});engine=gpu;await gpu.initAsync();
+    }else engine=new Engine(el,false);
+    if(disposed){engine.dispose();return}
+    engineRef.current=engine;engine.setHardwareScalingLevel(Math.max(1,window.devicePixelRatio/1.5));setActual(backend==='webgpu'?'WebGPU':'WebGL '+(engine as Engine).webGLVersion);
+    scene=new Scene(engine);const sc=scene;const cam=new ArcRotateCamera('camera',-Math.PI/2,Math.PI/3,24,Vector3.Zero(),sc);cam.attachControl(el,true);cam.lowerRadiusLimit=10;cam.upperRadiusLimit=35;
+    new HemisphericLight('sun',new Vector3(0,1,0),sc);
+    const mat=(name:string,r:number,g:number,b:number)=>{const m=new StandardMaterial(name,sc);m.diffuseColor=new Color3(r,g,b);return m};
+    const ground=MeshBuilder.CreateGround('campus',{width:20,height:20},sc);ground.material=mat('grass',.32,.65,.37);
+    const school=MeshBuilder.CreateBox('school',{width:7,height:3,depth:3},sc);school.position=new Vector3(0,1.5,7);school.material=mat('school',.85,.7,.45);
+    const blocks=mat('blocks',.6,.6,.8);
+    for(let i=0;i<25;i++){const m=MeshBuilder.CreateBox('block'+i,{size:1},sc);m.position=new Vector3(-8+(i%5)*4,.5,-8+Math.floor(i/5)*2);m.material=blocks}
+    const gold=mat('gold',1,.75,.05);coinMeshes.current=coins.map(([x,z],i)=>{const m=MeshBuilder.CreateSphere('coin'+i,{diameter:.45,segments:8},sc);m.position=new Vector3(x,.45,z);m.material=gold;return m});
+    avatars.current=latest.current.map((p,i)=>{const m=MeshBuilder.CreateBox('avatar'+i,{width:.7,height:1.6,depth:.7},sc);m.position=new Vector3(p.x,.8,p.z);m.material=i===0?mat('blue',.15,.4,.95):mat('orange',.95,.4,.12);m.setEnabled(i===0||mode.current);return m});
+    const e=engine;observer=new ResizeObserver(()=>e.resize());observer.observe(el);
+    visible=el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0;intersection=new IntersectionObserver(entries=>{visible=entries.some(entry=>entry.isIntersecting);suspend()});intersection.observe(el);document.addEventListener('visibilitychange',suspend);suspend();
+   }catch(e){if(!disposed){setError(e instanceof Error?e.message:'Graphics unavailable');setActual('Unavailable')}engine?.dispose();if(engineRef.current===engine)engineRef.current=null}
+  }
+  void init();
+  return()=>{disposed=true;live.current=false;epoch.current++;run.current=null;document.removeEventListener('visibilitychange',suspend);observer?.disconnect();intersection?.disconnect();engine?.stopRenderLoop();engine?.dispose();if(engineRef.current===engine)engineRef.current=null;avatars.current=[];coinMeshes.current=[]};
+ },[backend]);
+ return <>
+  <div className="world-settings"><label>Renderer<select value={backend} disabled={running} onChange={e=>{setReport(null);setBackend(e.target.value as 'webgl'|'webgpu')}}><option value="webgl">WebGL (offline baseline)</option><option value="webgpu">WebGPU (experimental)</option></select></label><label>FPS cap<select value={cap} disabled={running} onChange={e=>{setReport(null);setCap(Number(e.target.value) as Cap)}}>{CAPS.map(c=><option key={c} value={c}>{c} FPS</option>)}</select></label></div>
+  <canvas key={backend} ref={canvas} className="world-canvas" aria-label="3D campus world"/>{error&&<p role="alert">{error}</p>}
+  <div className="world-metrics"><div><small>Renderer</small><strong>{actual}</strong></div><div><small>FPS</small><strong>{metrics.averageFps}</strong></div><div><small>P95 frame</small><strong>{metrics.p95Ms} ms</strong></div><div><small>Local quest</small><strong>{online?'Off':score+' / '+coins.length}</strong></div></div>
+  <p>{online?'Your avatar: '+(seat===0?'blue':'orange'):'Collect six gold markers by moving the blue avatar. Drag to orbit.'}</p>
+  <div className="game-actions">{(['up','left','down','right'] as Direction[]).map(d=><button key={d} disabled={!enabled||running||actual==='Unavailable'} onClick={()=>onStep(d)}>{d}</button>)}</div>
+  {!online&&<div className="game-actions"><button disabled={running} onClick={resetQuest}>Reset quest</button><button disabled={running||actual==='Starting'||actual==='Unavailable'} onClick={()=>void startBench()}>Run 60-second benchmark</button><button disabled={!running} onClick={stopBench}>Stop benchmark</button></div>}
+  {running&&<p role="status">Benchmark running: {elapsed} / {BENCH_SECONDS} s</p>}
+  {report&&<><h4>Measured benchmark result</h4><pre className="world-report">{JSON.stringify(report,null,2)}</pre><button onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='schoolday-world-benchmark.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Export JSON report</button></>}
+  <small>FPS and frame intervals are measured, not GPU timings. Battery reading is coarse and unavailable on some browsers; record OS battery percentage separately. WebGPU may need additional online compiler assets; WebGL is the offline baseline. No collision or physics engine yet.</small>
+ </>;
 }

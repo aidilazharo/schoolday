@@ -8,3 +8,6 @@ Select a game and private multiplayer, generate a random 256-bit code, share pri
 
 ## Pending
 Native Swift/Kotlin entries are previews, not WebView integrations. Production requires device identity, guardian/relationship authorization, abuse controls, reconnection, persistence, verified LAN and real device tests, DataChannel/LoRa transport, and larger world infrastructure. No public matchmaking, messaging, point stakes, paid cosmetics, leaderboards or tournaments. Kindergarten is excluded from the module; older minors can play locally only. Game time controls are not OS-enforced.
+
+## Benchmark
+Schoolday World now includes a local six-marker collection quest, WebGL default / experimental WebGPU, 20/30/60 FPS caps, foreground-only rendering and a repeatable 60-second orbit benchmark with JSON results. No server required for the quest or benchmark. WebGPU is not the verified offline path. See docs/game-engine-audit.md.

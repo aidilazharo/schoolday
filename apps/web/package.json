@@ -8,7 +8,7 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build",
+    "build": "tsc --noEmit && vite build && node scripts/build-precache.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mts",
     "preview": "vite preview"
   },
@@ -18,7 +18,7 @@
     "sql.js": "1.13.0",
     "qrcode": "1.5.4",
     "chess.js": "1.4.0",
-    "@babylonjs/core": "^7.0.0"
+    "@babylonjs/core": "9.38.0"
   },
   "devDependencies": {
     "@types/react": "19.1.0",
