@@ -63,3 +63,8 @@ Follow the repair-first master specification. Update with executed test/build ev
 ## Local community economics and moderation
 - [x] Local institution support channels, one-point paid likes and support question escrow, one accepted answer, five-member local voting and escalating group-only posting restriction.
 - [ ] Verify multi-device identities, trusted clock, atomic distributed settlement, institutional appeals and safeguarding; never apply local demo sanctions to real children.
+
+## Voice and video call development
+- [x] Implement web-only adult demo call UI, manual SDP exchange and bounded two-party WebSocket signalling service; CI and physical-device testing pending.
+- [ ] Deploy a secured development signalling endpoint; validate real audio/video on two browsers and offline Wi-Fi.
+- [ ] Verified identity, safeguarding, TURN credentials, automatic LAN discovery, native Swift/Kotlin integration, push incoming calls, SFU classrooms and cross-platform tests.
