@@ -7,3 +7,7 @@ Two fictional adult test accounts on separate browsers/devices: caller generates
 Offline alternative: choose manual LAN mode, load the secure web app before disconnecting internet, exchange the complete offer/answer privately out of band. No external ICE service is configured in manual mode. Same-network reachability, local permissions and browser ICE/mDNS behavior determine success; Wi-Fi client isolation may prevent calls.
 
 Production gate: verified account/device identity and authenticated signalling, authorization against age/guardian/institution/contact relationships, cryptographically bound peer identity, TURN with ephemeral credentials, abuse controls, reconnect and native Swift/Kotlin WebRTC, CallKit/PushKit and Android Telecom/FCM, local discovery, SFU classrooms, cross-device security and real hardware tests. Do not expose this development relay as a production student communication service.
+
+## Games
+
+The same development service exposes `/games` for private two-player chess, Tic-Tac-Toe and Schoolday World. Configure `VITE_GAME_SIGNAL_URL` or enter a WSS URL. Authoritative state is in memory and expires on disconnect or after 30 minutes. Adult fictional testers only. No verified accounts, public matchmaking, chat, wagering or persistent rewards. See docs/games.md.

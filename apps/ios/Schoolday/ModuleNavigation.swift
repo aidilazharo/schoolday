@@ -1,6 +1,7 @@
 import SwiftUI
 enum ModuleNavigation {
  static let labels:[String:[String:String]]=["Chats":["en":"Chats","ms":"Sembang","zh":"聊天","ta":"அரட்டை"],
+"Games":["en":"Games","ms":"Permainan","zh":"游戏","ta":"விளையாட்டுகள்"],
 "Calls":["en":"Meetings","ms":"Mesyuarat","zh":"会议","ta":"சந்திப்புகள்"],
 "Classroom":["en":"Live classes","ms":"Kelas langsung","zh":"在线课堂","ta":"நேரலை வகுப்பு"],
 "Files":["en":"Files","ms":"Fail","zh":"文件","ta":"கோப்புகள்"],
@@ -44,7 +45,7 @@ enum ModuleNavigation {
 "Campus":["en":"Community","ms":"Komuniti","zh":"社区","ta":"சமூகம்"],
 "Achievements":["en":"Awards","ms":"Pencapaian","zh":"成就","ta":"சாதனைகள்"],
 "Me":["en":"Me","ms":"Saya","zh":"我的","ta":"நான்"]]
- static let symbols:[String:String]=["Chats":"bubble.left","Calls":"video","Classroom":"person.2.wave.2","Files":"folder","Alerts":"bell","Offline":"antenna.radiowaves.left.and.right","Quiz":"list.bullet.clipboard","Gate":"lock.open","Courses":"book","Materials":"books.vertical","Assignments":"checklist","QuizDraft":"square.and.pencil","Assessment":"doc.text.magnifyingglass","Grades":"chart.bar","Research":"magnifyingglass","Internship":"briefcase","Calendar":"calendar","EventDraft":"calendar.badge.plus","Attendance":"checkmark.circle","Timetable":"clock","Institutions":"building.2","Activities":"trophy","Library":"book.closed","Services":"square.grid.2x2","Welfare":"heart","Administration":"gearshape","University":"graduationcap","Rewards":"star","Certificates":"rosette","CertificateDraft":"pencil.and.outline","Portfolio":"folder.badge.person.crop","Credentials":"seal","Career":"briefcase","Profile":"person.crop.circle","FamilyControls":"person.2","Friends":"person.2.circle","Security":"shield","Safety":"exclamationmark.shield","Support":"questionmark.circle"]
+ static let symbols:[String:String]=["Games":"gamecontroller","Chats":"bubble.left","Calls":"video","Classroom":"person.2.wave.2","Files":"folder","Alerts":"bell","Offline":"antenna.radiowaves.left.and.right","Quiz":"list.bullet.clipboard","Gate":"lock.open","Courses":"book","Materials":"books.vertical","Assignments":"checklist","QuizDraft":"square.and.pencil","Assessment":"doc.text.magnifyingglass","Grades":"chart.bar","Research":"magnifyingglass","Internship":"briefcase","Calendar":"calendar","EventDraft":"calendar.badge.plus","Attendance":"checkmark.circle","Timetable":"clock","Institutions":"building.2","Activities":"trophy","Library":"book.closed","Services":"square.grid.2x2","Welfare":"heart","Administration":"gearshape","University":"graduationcap","Rewards":"star","Certificates":"rosette","CertificateDraft":"pencil.and.outline","Portfolio":"folder.badge.person.crop","Credentials":"seal","Career":"briefcase","Profile":"person.crop.circle","FamilyControls":"person.2","Friends":"person.2.circle","Security":"shield","Safety":"exclamationmark.shield","Support":"questionmark.circle"]
  static let workspaceTools:Set<String>=["Classroom","Offline","QuizDraft","Assessment","Grades","Research","Internship","EventDraft","Institutions","Administration","University","CertificateDraft","Credentials","FamilyControls","Security"]
  static func label(_ id:String,_ lang:String)->String{labels[id]?[lang] ?? labels[id]?["en"] ?? id}
  static func icon(_ id:String)->String{symbols[id] ?? "square.grid.2x2"}

@@ -6,6 +6,7 @@ enum SchoolModules{
  static let categories=["Connect","Learn","Campus","Achievements","Me"]
  static let all:[SchoolModule]=[
 SchoolModule(cat:"Connect",id:"Chats",title:"Chats",status:"local",role:"all",records:[],fields:[]),
+SchoolModule(cat:"Connect",id:"Games",title:"Games",status:"preview",role:"all",records:["Schoolday World","Chess","Tic-Tac-Toe"],fields:[]),
 SchoolModule(cat:"Connect",id:"Calls",title:"Voice & video calls",status:"preview",role:"all",records:["Learning group","Educator"],fields:["Contact","Call type"]),
 SchoolModule(cat:"Connect",id:"Classroom",title:"Live classes",status:"preview",role:"all",records:["Mathematics lesson","Research seminar"],fields:["Class title","Schedule","Meeting link"]),
 SchoolModule(cat:"Connect",id:"Files",title:"Files & media",status:"preview",role:"all",records:["Lesson notes.pdf","Science project.jpg"],fields:["File name","Description"]),

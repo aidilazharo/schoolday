@@ -169,3 +169,7 @@ Institution groups use their institution crest and own name (Science Club, Kelas
 ## Development voice and video calls
 
 The web Calls module includes an adult fictional-account WebRTC lab, with manual LAN signalling and an optional separate Node WebSocket relay in apps/signalling. Native apps and production identity remain unimplemented; see [signalling setup and limitations](apps/signalling/README.md). The static content API remains independent.
+
+## Games
+
+Connect → Games includes a browser lab for chess, Tic-Tac-Toe and a block-style WebGL world, with private WebSocket multiplayer for fictional adult testers. Native clients have preview entries only. See [games setup](docs/games.md).

@@ -11,6 +11,7 @@ object SchoolModules{
  val categories=listOf("Connect","Learn","Campus","Achievements","Me")
  val all=listOf(
 SchoolModule("Connect","Chats","Chats","local","all",listOf(),listOf()),
+SchoolModule("Connect","Games","Games","preview","all",listOf("Schoolday World","Chess","Tic-Tac-Toe"),emptyList()),
 SchoolModule("Connect","Calls","Voice & video calls","preview","all",listOf("Learning group","Educator"),listOf("Contact","Call type")),
 SchoolModule("Connect","Classroom","Live classes","preview","all",listOf("Mathematics lesson","Research seminar"),listOf("Class title","Schedule","Meeting link")),
 SchoolModule("Connect","Files","Files & media","preview","all",listOf("Lesson notes.pdf","Science project.jpg"),listOf("File name","Description")),

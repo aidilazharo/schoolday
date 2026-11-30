@@ -1,5 +1,6 @@
 import {createServer} from 'node:http';
 import {WebSocketServer,WebSocket} from 'ws';
+import {attachGames} from './games.mjs';
 import {pathToFileURL} from 'node:url';
 
 const MAX=65536;
@@ -12,7 +13,9 @@ export function createRelay({origins=['http://localhost:5173','http://127.0.0.1:
   const wss=new WebSocketServer({noServer:true,maxPayload:MAX,perMessageDeflate:false});
   const send=(ws,value)=>{if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(value))};
   const drop=(key,room)=>{if(rooms.get(key)!==room)return;rooms.delete(key);clearTimeout(room.timer);for(const peer of Object.values(room.peers))peer.close(1000,'Session ended')};
+  const gameRelay=attachGames(http,allowed);
   http.on('upgrade',(req,socket,head)=>{
+    if(req.url==='/games')return;
     if(req.url!=='/calls'||!allowed.has(req.headers.origin)||wss.clients.size>=maxClients){socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');socket.destroy();return}
     wss.handleUpgrade(req,socket,head,ws=>wss.emit('connection',ws));
   });
@@ -45,7 +48,7 @@ export function createRelay({origins=['http://localhost:5173','http://127.0.0.1:
     });
     ws.on('close',()=>{clearTimeout(joinTimeout);clearInterval(heartbeat);if(room)drop(key,room)});
   });
-  return {http,wss,close:()=>{for(const [key,room] of rooms)drop(key,room);for(const ws of wss.clients)ws.terminate();wss.close();http.close()}};
+  return {http,wss,close:()=>{gameRelay.close();for(const [key,room] of rooms)drop(key,room);for(const ws of wss.clients)ws.terminate();wss.close();http.close()}};
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const origins=(process.env.CALL_ORIGINS||'http://localhost:5173,http://127.0.0.1:5173').split(',').map(s=>s.trim()).filter(Boolean);

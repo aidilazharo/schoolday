@@ -16,7 +16,9 @@
     "react": "19.1.0",
     "react-dom": "19.1.0",
     "sql.js": "1.13.0",
-    "qrcode": "1.5.4"
+    "qrcode": "1.5.4",
+    "chess.js": "1.4.0",
+    "@babylonjs/core": "^7.0.0"
   },
   "devDependencies": {
     "@types/react": "19.1.0",

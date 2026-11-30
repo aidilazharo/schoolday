@@ -1,0 +1,10 @@
+# Schoolday Games
+Connect → Games. No new bottom navigation category. Browser implementation: chess.js legal moves and draw detection, TypeScript Tic-Tac-Toe, Babylon.js WebGL block world with two avatars, bounds and orbit camera. Local chess and Tic-Tac-Toe are pass-and-play; local world is single-player. No Roblox platform integration or user-created worlds.
+
+## Multiplayer lab
+Run apps/signalling with Node 22: npm install, npm test, npm start. The same service accepts /games and /calls on separate WebSocket routes. For two remote testers deploy behind HTTPS/WSS with exact CALL_ORIGINS and keep the internal port private. Enter wss://your-host/games, or ws://localhost:8788/games for local development. A LAN deployment can operate without internet once assets are loaded, but needs reachable TLS and a correctly configured origin. The client does not discover LAN servers or send games over LoRa yet.
+
+Select a game and private multiplayer, generate a random 256-bit code, share privately with the other adult tester, select opposite seats, join. Server enforces two participants, turn ownership, revision checks, chess legality, occupied cells, bounded movement and request limits. Rooms expire after 30 minutes or when a peer disconnects. No real identity or verified relationship binding; room code is a bearer capability. Do not use actual student data or expose this lab as a production service.
+
+## Pending
+Native Swift/Kotlin entries are previews, not WebView integrations. Production requires device identity, guardian/relationship authorization, abuse controls, reconnection, persistence, verified LAN and real device tests, DataChannel/LoRa transport, and larger world infrastructure. No public matchmaking, messaging, point stakes, paid cosmetics, leaderboards or tournaments. Kindergarten is excluded from the module; older minors can play locally only. Game time controls are not OS-enforced.

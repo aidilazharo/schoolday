@@ -3,6 +3,7 @@
     "personal": [
       "Chats",
       "Calls",
+      "Games",
       "Friends",
       "Alerts",
       "Materials",
@@ -19,6 +20,7 @@
     "family": [
       "Chats",
       "Calls",
+      "Games",
       "Friends",
       "Alerts",
       "Courses",
@@ -56,6 +58,7 @@
     "primary": [
       "Chats",
       "Calls",
+      "Games",
       "Classroom",
       "Alerts",
       "Friends",
@@ -86,6 +89,7 @@
     "secondary": [
       "Chats",
       "Calls",
+      "Games",
       "Classroom",
       "Alerts",
       "Friends",
@@ -118,6 +122,7 @@
     "foundation": [
       "Chats",
       "Calls",
+      "Games",
       "Classroom",
       "Alerts",
       "Friends",
@@ -153,6 +158,7 @@
     "tvet": [
       "Chats",
       "Calls",
+      "Games",
       "Classroom",
       "Alerts",
       "Friends",
@@ -188,6 +194,7 @@
     "undergraduate": [
       "Chats",
       "Calls",
+      "Games",
       "Classroom",
       "Alerts",
       "Friends",
@@ -224,6 +231,7 @@
     "postgraduate": [
       "Chats",
       "Calls",
+      "Games",
       "Classroom",
       "Alerts",
       "Friends",
@@ -259,6 +267,7 @@
     "alumni": [
       "Chats",
       "Calls",
+      "Games",
       "Friends",
       "Alerts",
       "Courses",
@@ -282,6 +291,7 @@
     "staff": [
       "Chats",
       "Calls",
+      "Games",
       "Classroom",
       "Alerts",
       "Friends",
@@ -318,6 +328,7 @@
     "academicStaff": [
       "Chats",
       "Calls",
+      "Games",
       "Classroom",
       "Alerts",
       "Friends",

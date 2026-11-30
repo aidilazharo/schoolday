@@ -68,3 +68,7 @@ Follow the repair-first master specification. Update with executed test/build ev
 - [x] Implement web-only adult demo call UI, manual SDP exchange and bounded two-party WebSocket signalling service; CI and physical-device testing pending.
 - [ ] Deploy a secured development signalling endpoint; validate real audio/video on two browsers and offline Wi-Fi.
 - [ ] Verified identity, safeguarding, TURN credentials, automatic LAN discovery, native Swift/Kotlin integration, push incoming calls, SFU classrooms and cross-platform tests.
+
+## Games
+- [x] Games under Connect, local chess/Tic-Tac-Toe, WebGL block world and private server-authoritative multiplayer lab; CI pending.
+- [ ] Native WebView integration, verified contacts and guardian permissions, real device LAN and internet tests, WebRTC DataChannel/LoRa adapters, tournaments, rankings and persistence. No public matchmaking or point wagering.

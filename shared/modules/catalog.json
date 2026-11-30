@@ -10,6 +10,19 @@
   },
   {
     "cat": "Connect",
+    "id": "Games",
+    "title": "Games",
+    "status": "preview",
+    "role": "all",
+    "records": [
+      "Schoolday World",
+      "Chess",
+      "Tic-Tac-Toe"
+    ],
+    "fields": []
+  },
+  {
+    "cat": "Connect",
     "id": "Calls",
     "title": "Voice & video calls",
     "status": "preview",

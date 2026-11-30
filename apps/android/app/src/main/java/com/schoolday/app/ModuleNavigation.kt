@@ -14,6 +14,7 @@ import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.unit.dp
 object ModuleNavigation{
  val labels=mapOf("Chats" to mapOf("en" to "Chats","ms" to "Sembang","zh" to "聊天","ta" to "அரட்டை"),
+"Games" to mapOf("en" to "Games","ms" to "Permainan","zh" to "游戏","ta" to "விளையாட்டுகள்"),
 "Calls" to mapOf("en" to "Meetings","ms" to "Mesyuarat","zh" to "会议","ta" to "சந்திப்புகள்"),
 "Classroom" to mapOf("en" to "Live classes","ms" to "Kelas langsung","zh" to "在线课堂","ta" to "நேரலை வகுப்பு"),
 "Files" to mapOf("en" to "Files","ms" to "Fail","zh" to "文件","ta" to "கோப்புகள்"),
@@ -57,7 +58,7 @@ object ModuleNavigation{
 "Campus" to mapOf("en" to "Community","ms" to "Komuniti","zh" to "社区","ta" to "சமூகம்"),
 "Achievements" to mapOf("en" to "Awards","ms" to "Pencapaian","zh" to "成就","ta" to "சாதனைகள்"),
 "Me" to mapOf("en" to "Me","ms" to "Saya","zh" to "我的","ta" to "நான்"))
- val paths=mapOf("Chats" to "M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z",
+ val paths=mapOf("Games" to "M6 8H18L21 15Q22 19 18 19L14 15H10L6 19Q2 19 3 15ZM7 10V14M5 12H9M16 11H16.1M18 13H18.1","Chats" to "M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z",
 "Calls" to "M3 6H15V18H3ZM15 10L21 7V17L15 14",
 "Classroom" to "M3 4H21V15H3ZM12 15V20M7 20H17M8 8H16",
 "Files" to "M3 6H9L11 8H21V19H3Z",
