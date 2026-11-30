@@ -1,0 +1,21 @@
+{
+  "schemaVersion": 1,
+  "policyVersion": 1,
+  "effectiveFrom": "2026-11-30T00:00:00Z",
+  "currency": "POINT",
+  "rules": {
+    "newUser": 100,
+    "editAvatar": 10,
+    "likePost": 1,
+    "askSupportQuestion": 1,
+    "correctSupportAnswer": 1,
+    "skipQuiz": 5,
+    "completeQuiz": 0,
+    "voteToBan": 1,
+    "minimumBanVotes": 5,
+    "initialBanHours": 2,
+    "banDurationMultiplier": 2,
+    "maxBanHours": 128,
+    "banVoteExpiryHours": 24
+  }
+}

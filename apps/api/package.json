@@ -1,0 +1,21 @@
+{
+  "name": "@schoolday/api",
+  "private": true,
+  "type": "module",
+  "engines": {
+    "node": ">=22"
+  },
+  "scripts": {
+    "build": "node scripts/build-content.mjs",
+    "test": "node --test tests/*.test.mjs",
+    "dev": "npm run build && wrangler dev",
+    "deploy": "node scripts/build-content.mjs --production && wrangler deploy"
+  },
+  "dependencies": {
+    "hono": "^4.10.0",
+    "zod": "^4.1.0"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

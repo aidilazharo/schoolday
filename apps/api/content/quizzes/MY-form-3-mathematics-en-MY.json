@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "quizId": "MY-form-3-mathematics-en-MY",
+  "version": 1,
+  "country": "MY",
+  "educationLevel": "secondary",
+  "grade": "form-3",
+  "subject": "mathematics",
+  "language": "en-MY",
+  "ageRange": {
+    "min": 13,
+    "max": 17
+  },
+  "title": "Algebra practice",
+  "mode": "practice",
+  "rewardPoints": 0,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "multiple_choice",
+      "question": "Solve 2x + 6 = 20.",
+      "options": [
+        {
+          "id": "A",
+          "text": "5"
+        },
+        {
+          "id": "B",
+          "text": "6"
+        },
+        {
+          "id": "C",
+          "text": "7"
+        },
+        {
+          "id": "D",
+          "text": "8"
+        }
+      ],
+      "correctAnswer": "C",
+      "explanation": "Subtract 6, then divide by 2."
+    }
+  ]
+}

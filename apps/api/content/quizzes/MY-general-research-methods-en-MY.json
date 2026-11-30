@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "quizId": "MY-general-research-methods-en-MY",
+  "version": 1,
+  "country": "MY",
+  "educationLevel": "university",
+  "grade": "general",
+  "subject": "research-methods",
+  "language": "en-MY",
+  "ageRange": {
+    "min": 18,
+    "max": 120
+  },
+  "title": "Research methods practice",
+  "mode": "practice",
+  "rewardPoints": 0,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "multiple_choice",
+      "question": "Which method randomly assigns participants to groups?",
+      "options": [
+        {
+          "id": "A",
+          "text": "Case study"
+        },
+        {
+          "id": "B",
+          "text": "Randomized experiment"
+        },
+        {
+          "id": "C",
+          "text": "Cross-sectional survey"
+        },
+        {
+          "id": "D",
+          "text": "Ethnography"
+        }
+      ],
+      "correctAnswer": "B",
+      "explanation": "Random allocation is a defining feature of a randomized experiment."
+    }
+  ]
+}

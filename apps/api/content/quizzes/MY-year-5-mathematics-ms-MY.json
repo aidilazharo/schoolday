@@ -1,0 +1,44 @@
+{
+  "schemaVersion": 1,
+  "quizId": "MY-year-5-mathematics-ms-MY",
+  "version": 1,
+  "country": "MY",
+  "educationLevel": "primary",
+  "grade": "year-5",
+  "subject": "mathematics",
+  "language": "ms-MY",
+  "ageRange": {
+    "min": 10,
+    "max": 12
+  },
+  "title": "Darab asas",
+  "mode": "practice",
+  "rewardPoints": 0,
+  "questions": [
+    {
+      "id": "q1",
+      "type": "multiple_choice",
+      "question": "Berapakah 12 × 8?",
+      "options": [
+        {
+          "id": "A",
+          "text": "86"
+        },
+        {
+          "id": "B",
+          "text": "96"
+        },
+        {
+          "id": "C",
+          "text": "106"
+        },
+        {
+          "id": "D",
+          "text": "116"
+        }
+      ],
+      "correctAnswer": "B",
+      "explanation": "12 × 8 = 96."
+    }
+  ]
+}
