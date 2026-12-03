@@ -1,0 +1,704 @@
+{
+  "schemaVersion": 1,
+  "releaseTarget": "0.1.0",
+  "statuses": [
+    "not_started",
+    "partial",
+    "in_progress",
+    "blocked",
+    "implemented",
+    "verified",
+    "released"
+  ],
+  "policy": {
+    "selection": "approved open user issue first; otherwise one eligible ready P0/P1 item; no work while an AI fix PR is open",
+    "completed": "retain evidence and history; only verified or released prerequisites unlock work",
+    "autoMerge": false
+  },
+  "tasks": [
+    {
+      "id": "SD-001",
+      "area": "Identity",
+      "title": "Verified registration, login, recovery and session revocation",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [],
+      "platform": "API + native + web",
+      "acceptance": "Verified identities and recovery; no sample credentials in production.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-002",
+      "area": "Data",
+      "title": "PostgreSQL schema and migrations",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [],
+      "platform": "API",
+      "acceptance": "Tenant-scoped tables, migrations, constraints, backups and restore tests.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-003",
+      "area": "Identity",
+      "title": "Institution enrollment and multi-role relationship authorization",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-001",
+        "SD-002"
+      ],
+      "platform": "all",
+      "acceptance": "Server authorization tests for parent/teacher/student across institutions; revoke access.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-004",
+      "area": "Safety",
+      "title": "Guardian consent and age-appropriate access",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-003"
+      ],
+      "platform": "all",
+      "acceptance": "Verified consent, revocation, age restrictions and denied-access tests.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-005",
+      "area": "Safety",
+      "title": "Report, block and institutional moderation",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-003",
+        "SD-004"
+      ],
+      "platform": "all",
+      "acceptance": "Private report queue, block enforcement, audited moderator actions and appeals.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-006",
+      "area": "Security",
+      "title": "Production privacy, retention, deletion and export",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-001",
+        "SD-002",
+        "SD-003"
+      ],
+      "platform": "all",
+      "acceptance": "Account deletion/export, retention policy, no real child data in diagnostics.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-007",
+      "area": "Web",
+      "title": "Installable PWA manifest and icons",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [],
+      "platform": "web",
+      "acceptance": "Installable manifest, correct scope for Pages and root host, offline launch tests.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": true
+    },
+    {
+      "id": "SD-008",
+      "area": "Web",
+      "title": "Database worker and async repository interface",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [],
+      "platform": "web",
+      "acceptance": "UI no longer executes SQL on main thread; worker lifecycle and error tests.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": true
+    },
+    {
+      "id": "SD-009",
+      "area": "Web",
+      "title": "SQLite WASM OPFS persistence and IndexedDB migration",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-008"
+      ],
+      "platform": "web",
+      "acceptance": "Atomic verified import, rollback, migration from existing sql.js snapshots; fallback.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-010",
+      "area": "Web",
+      "title": "Multi-tab coordination and persistent storage",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-008",
+        "SD-009"
+      ],
+      "platform": "web",
+      "acceptance": "Web Locks or safe single-writer fallback, BroadcastChannel, no lost concurrent updates.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": true
+    },
+    {
+      "id": "SD-011",
+      "area": "Security",
+      "title": "Encrypted local storage and key management",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-001",
+        "SD-008",
+        "SD-009"
+      ],
+      "platform": "all",
+      "acceptance": "Threat model, encrypted sensitive records, device key lifecycle and purge tests.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-012",
+      "area": "Identity",
+      "title": "WebAuthn passkeys and device sessions",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-001",
+        "SD-002"
+      ],
+      "platform": "web + API",
+      "acceptance": "Origin-bound challenges, recovery, revocation and verified authentication.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-013",
+      "area": "Identity",
+      "title": "One-time QR device linking backend",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-001",
+        "SD-002",
+        "SD-003"
+      ],
+      "platform": "API",
+      "acceptance": "Expiring single-use challenge bound to browser, authenticated approval, anti-replay tests.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-014",
+      "area": "Identity",
+      "title": "Web QR login and linked-device management",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-012",
+        "SD-013"
+      ],
+      "platform": "web",
+      "acceptance": "QR refresh, approval status, secure cookies, list and revoke devices.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-015",
+      "area": "Identity",
+      "title": "Android and iOS QR scanner and approval",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-013"
+      ],
+      "platform": "native",
+      "acceptance": "Native camera, device authentication, explicit browser approval and revocation.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-016",
+      "area": "Sync",
+      "title": "Transactional outbox and incremental synchronization",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-002",
+        "SD-003",
+        "SD-011"
+      ],
+      "platform": "all",
+      "acceptance": "Idempotent operation IDs, retry, cursors, conflict handling and authorization.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-017",
+      "area": "Messaging",
+      "title": "Authenticated real-time text and group messages",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-003",
+        "SD-005",
+        "SD-016"
+      ],
+      "platform": "all",
+      "acceptance": "Two real devices exchange messages; acknowledgements, membership checks, reconnect.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-018",
+      "area": "Messaging",
+      "title": "Message encryption and key exchange",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-001",
+        "SD-011",
+        "SD-017"
+      ],
+      "platform": "all",
+      "acceptance": "Reviewed protocol, authenticated encryption, key rotation, replay and revocation tests.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-019",
+      "area": "Messaging",
+      "title": "Private attachments and media",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-003",
+        "SD-005",
+        "SD-016"
+      ],
+      "platform": "all",
+      "acceptance": "Private object storage, signed access, limits, scanning and safe preview.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-020",
+      "area": "Community",
+      "title": "School announcements and class wall synchronization",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-003",
+        "SD-005",
+        "SD-016"
+      ],
+      "platform": "all",
+      "acceptance": "Authorized posting, pinned notices, comments and sync across devices.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-021",
+      "area": "Learning",
+      "title": "Signed offline quiz downloads and verification",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-009"
+      ],
+      "platform": "all",
+      "acceptance": "Pinned signing key, rollback protection, hash checks, offline migration.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-022",
+      "area": "Learning",
+      "title": "Quiz progress and teacher publishing",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-003",
+        "SD-016",
+        "SD-021"
+      ],
+      "platform": "all",
+      "acceptance": "Age appropriate questions, authorized publishing, offline results and server validation.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-023",
+      "area": "Points",
+      "title": "Authoritative non-monetary points ledger",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-002",
+        "SD-003",
+        "SD-016"
+      ],
+      "platform": "all",
+      "acceptance": "Atomic idempotent transfers, limits, balance validation, no unverified offline settlement.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-024",
+      "area": "Safety",
+      "title": "Disable deferred risky experiments in native pilot",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [],
+      "platform": "native",
+      "acceptance": "Match web pilot scope; prevent voting, escrow and experimental controls in release UI.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-025",
+      "area": "Notifications",
+      "title": "Push notifications and permission management",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-001",
+        "SD-017",
+        "SD-020"
+      ],
+      "platform": "all",
+      "acceptance": "FCM/APNs/Web Push, opt-in, no sensitive lock-screen content, supported-browser fallback.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-026",
+      "area": "Web",
+      "title": "Storage management and cache controls",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-009",
+        "SD-010",
+        "SD-011"
+      ],
+      "platform": "web",
+      "acceptance": "Quota estimate, persist request, safe purge, keep pending records.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": true
+    },
+    {
+      "id": "SD-027",
+      "area": "Web",
+      "title": "Foreground reconnect and optional Background Sync",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-016"
+      ],
+      "platform": "web",
+      "acceptance": "Sync on launch/foreground/reconnect, feature-detected Background Sync.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-028",
+      "area": "Web",
+      "title": "Virtualized chat, FTS search and lazy loading",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [
+        "SD-008",
+        "SD-009"
+      ],
+      "platform": "web",
+      "acceptance": "Measured performance, pagination, no game bundle at first load.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": true
+    },
+    {
+      "id": "SD-029",
+      "area": "Web",
+      "title": "Cross-browser offline and accessibility verification",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-007",
+        "SD-009",
+        "SD-010",
+        "SD-016"
+      ],
+      "platform": "web",
+      "acceptance": "Chrome Edge Firefox Safari and iOS PWA; offline reload, storage loss, keyboard and screen reader.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": true
+    },
+    {
+      "id": "SD-030",
+      "area": "Infrastructure",
+      "title": "Deploy DigitalOcean web pilot",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [],
+      "platform": "web",
+      "acceptance": "Verified HTTPS deployment, health check, offline shell and version.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-031",
+      "area": "Infrastructure",
+      "title": "Deploy authenticated API and private storage",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-001",
+        "SD-002",
+        "SD-003",
+        "SD-006"
+      ],
+      "platform": "API",
+      "acceptance": "TLS, secrets, backups, alerts, health and disaster recovery.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-032",
+      "area": "Release",
+      "title": "Physical Android and iOS release validation",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-003",
+        "SD-004",
+        "SD-005",
+        "SD-006",
+        "SD-017",
+        "SD-018",
+        "SD-024"
+      ],
+      "platform": "native",
+      "acceptance": "Signed builds, devices, store privacy disclosures, safety controls and release checklist.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-033",
+      "area": "Feedback",
+      "title": "Private in-app issue report and sanitized diagnostics",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-001",
+        "SD-005",
+        "SD-006"
+      ],
+      "platform": "all",
+      "acceptance": "Authenticated private intake, consent, no chat/child/token data, report ID and status.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-034",
+      "area": "Feedback",
+      "title": "AI fix pipeline and verified release tracking",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [],
+      "platform": "CI",
+      "acceptance": "Approved reports and ready tasks selected; patch/test/PR; status tracks merge and release.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-035",
+      "area": "Community",
+      "title": "Institution support and elected group governance",
+      "priority": "P2",
+      "status": "partial",
+      "dependsOn": [
+        "SD-005",
+        "SD-023"
+      ],
+      "platform": "all",
+      "acceptance": "Safety-reviewed Q&A and elections, appeals, no peer punishment automation.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-036",
+      "area": "Mesh",
+      "title": "BLE and local Wi-Fi peer communication",
+      "priority": "P2",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-018"
+      ],
+      "platform": "native",
+      "acceptance": "Authenticated pairing, encrypted delivery and actual device tests.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-037",
+      "area": "Mesh",
+      "title": "External LoRa bridge and store-and-forward",
+      "priority": "P3",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-036"
+      ],
+      "platform": "native + hardware",
+      "acceptance": "Legal hardware settings, delivery tests, no claims of phone-native LoRa.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-038",
+      "area": "Calls",
+      "title": "Voice/video calls with secured signaling and TURN",
+      "priority": "P2",
+      "status": "partial",
+      "dependsOn": [
+        "SD-003",
+        "SD-005",
+        "SD-018"
+      ],
+      "platform": "all",
+      "acceptance": "Authenticated signaling, adult/minor safeguarding, physical device call tests.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-039",
+      "area": "Games",
+      "title": "Chess, tic-tac-toe and 3D game production integration",
+      "priority": "P2",
+      "status": "partial",
+      "dependsOn": [
+        "SD-003",
+        "SD-005",
+        "SD-028"
+      ],
+      "platform": "all",
+      "acceptance": "Private authorized games, WebGPU/WebGL fallback, native integration and battery tests.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-040",
+      "area": "Points",
+      "title": "FFMSP and offline settlement research",
+      "priority": "P3",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-023"
+      ],
+      "platform": "all",
+      "acceptance": "Formal threat model and independent security validation before monetary use.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-041",
+      "area": "Device",
+      "title": "OS-supported parental controls and kiosk unlock",
+      "priority": "P3",
+      "status": "partial",
+      "dependsOn": [
+        "SD-004"
+      ],
+      "platform": "native",
+      "acceptance": "Entitlements and actual OS enforcement, emergency access and consent.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-042",
+      "area": "Education",
+      "title": "Advanced LMS, calendar, attendance and credentials",
+      "priority": "P2",
+      "status": "partial",
+      "dependsOn": [
+        "SD-003",
+        "SD-016",
+        "SD-022"
+      ],
+      "platform": "all",
+      "acceptance": "Scope by education level; real data and role enforcement, not previews.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-043",
+      "area": "Web",
+      "title": "WebRTC, WebTransport, WebCodecs and hardware feature detection",
+      "priority": "P3",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-036",
+        "SD-038",
+        "SD-039"
+      ],
+      "platform": "web",
+      "acceptance": "Feature-specific benchmarking, compatibility fallback, no mandatory experimental APIs.",
+      "evidence": [],
+      "source": "release-scope audit and architecture plan",
+      "autoEligible": false
+    }
+  ]
+}
