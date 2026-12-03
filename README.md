@@ -173,3 +173,7 @@ The web Calls module includes an adult fictional-account WebRTC lab, with manual
 ## Games
 
 Connect → Games includes a browser lab for chess, Tic-Tac-Toe and a block-style WebGL world, with private WebSocket multiplayer for fictional adult testers. Native clients have preview entries only. See [games setup](docs/games.md).
+
+## First-release web pilot and DigitalOcean
+
+See [first-release scope](docs/first-release.md) and [DigitalOcean deployment](docs/digitalocean.md). The pilot is fictional-data-only; production identity, remote messaging, safeguarding and wallet settlement are release blockers. The existing GitHub Pages development build is unchanged. Use `npm run build:pilot` from apps/web after generating logos from the repository root.

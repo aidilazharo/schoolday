@@ -1,2 +1,2 @@
 import { defineConfig } from 'vite';
-export default defineConfig({ base: '/schoolday/' });
+export default defineConfig(({mode}) => ({ base: mode === 'pilot' ? '/' : '/schoolday/' }));

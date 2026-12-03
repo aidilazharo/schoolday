@@ -10,7 +10,8 @@
     "dev": "vite",
     "build": "tsc --noEmit && vite build && node scripts/build-precache.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mts",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "build:pilot": "tsc --noEmit && vite build --mode pilot && node scripts/build-precache.mjs"
   },
   "dependencies": {
     "react": "19.1.0",

@@ -1,3 +1,4 @@
+import {pilotMode,releaseAllows} from './releaseScope.ts';
 import {Games} from './Games';
 import {Calls} from './Calls';
 import {LocalCalendar} from './LocalCalendar';
@@ -59,7 +60,7 @@ function App(){
     </select>
     <button className="primary" disabled={!db||busy} onClick={()=>{setNormal(!normal);setError('')}}>{t(normal?'Hide login form':'Normal user login')}</button>
     {normal&&<form className="login-form" onSubmit={signIn}><label htmlFor="email">{t("Email")}</label><input id="email" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/><label htmlFor="password">{t("Password")}</label><input id="password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/><button type="submit" disabled={busy}>{t("Login")}</button></form>}
-    <small>{t("Local test accounts only. Do not enter real credentials.")}</small><small data-app-version>{appVersion}</small>{error&&<p role="alert">{t(error)}</p>}
+    <small>{t("Local test accounts only. Do not enter real credentials.")}</small><small data-app-version>{appVersion}</small>{pilotMode&&<small role="status">First-release pilot · Fictional data only · No live message delivery or real points.</small>}{error&&<p role="alert">{t(error)}</p>}
   </section></main>;
 }
 const appVersion='v'+(import.meta.env.VITE_SCHOOLDAY_VERSION||'0.0.1');
@@ -72,7 +73,7 @@ function Workspace({db,user,logout}:{db:Database;user:User;logout:()=>void}){
   useEffect(()=>{document.documentElement.lang=lang==='zh'?'zh-Hans':lang;saveLanguage(lang,user.id)},[lang,user.id]);
   useEffect(()=>{saveCountry(country,user.id)},[country,user.id]);
   const t=(key:string)=>translate(lang,key);
-  const spaces=channels(db,user);
+  const spaces=channels(db,user).filter(c=>releaseAllows('channel',c.id,pilotMode));
   const [selected,setSelected]=useState(spaces[0]?.id??'');
   const [chatSearch,setChatSearch]=useState('');
   const searchLabel=({ms:'Cari perbualan',en:'Search chats',zh:'搜索聊天',ta:'அரட்டைகளைத் தேடு'})[lang];

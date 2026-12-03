@@ -1,0 +1,17 @@
+name: schoolday-pilot
+region: sgp
+services:
+  - name: web
+    github:
+      repo: aidilazharo/schoolday
+      branch: main
+      deploy_on_push: true
+    source_dir: /
+    dockerfile_path: Dockerfile
+    http_port: 8080
+    instance_count: 1
+    instance_size_slug: basic-xs
+    health_check:
+      http_path: /health
+    routes:
+      - path: /
