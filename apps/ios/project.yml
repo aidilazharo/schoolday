@@ -14,9 +14,10 @@ targets:
       - sdk: libsqlite3.tbd
     settings:
       base:
-        PRODUCT_BUNDLE_IDENTIFIER: com.schoolday.app
+        PRODUCT_BUNDLE_IDENTIFIER: com.schoolday.aidilazhar
         MARKETING_VERSION: "0.0.1"
         CURRENT_PROJECT_VERSION: "1"
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
         GENERATE_INFOPLIST_FILE: YES
         INFOPLIST_KEY_CFBundleDisplayName: Schoolday
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
@@ -30,7 +31,7 @@ targets:
     settings:
       base:
         GENERATE_INFOPLIST_FILE: YES
-        PRODUCT_BUNDLE_IDENTIFIER: com.schoolday.app.tests
+        PRODUCT_BUNDLE_IDENTIFIER: com.schoolday.aidilazhar.tests
 schemes:
   Schoolday:
     build:

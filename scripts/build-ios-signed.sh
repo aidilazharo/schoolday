@@ -1,0 +1,76 @@
+#!/usr/bin/env bash
+# Run only on an isolated macOS CI runner. Never commit signing material.
+set -euo pipefail
+: "${APPLE_CERTIFICATE_BASE64:?Missing distribution certificate}" "${APPLE_CERTIFICATE_PASSWORD:?Missing certificate password}" "${APPLE_PROVISIONING_PROFILE_BASE64:?Missing provisioning profile}" "${APPLE_TEAM_ID:?Missing team ID}" "${SCHOOLDAY_VERSION:?Missing version}" "${SCHOOLDAY_BUILD_NUMBER:?Missing build number}"
+ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
+BUNDLE_ID=com.schoolday.aidilazhar
+umask 077
+work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/schoolday-sign.XXXXXXXX")
+keychain="$work/signing.keychain-db"
+profile_path=''
+cleanup() {
+  if [[ -n "$profile_path" ]]; then rm -f "$profile_path"; fi
+  security delete-keychain "$keychain" >/dev/null 2>&1 || true
+  rm -rf "$work"
+}
+trap cleanup EXIT
+printf '%s' "$APPLE_CERTIFICATE_BASE64" | base64 -D > "$work/certificate.p12"
+printf '%s' "$APPLE_PROVISIONING_PROFILE_BASE64" | base64 -D > "$work/profile.mobileprovision"
+unset APPLE_CERTIFICATE_BASE64 APPLE_PROVISIONING_PROFILE_BASE64
+security cms -D -i "$work/profile.mobileprovision" > "$work/profile.plist"
+uuid=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$work/profile.plist")
+name=$(/usr/libexec/PlistBuddy -c 'Print Name' "$work/profile.plist")
+python3 - "$work/profile.plist" "$APPLE_TEAM_ID" "$BUNDLE_ID" <<'PY'
+import datetime, plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    p = plistlib.load(f)
+team, bundle = sys.argv[2:]
+if team not in p.get("TeamIdentifier", []):
+    raise SystemExit("Provisioning profile team mismatch")
+entitlements = p["Entitlements"]
+if entitlements.get("application-identifier") != f"{team}.{bundle}":
+    raise SystemExit("Provisioning profile bundle ID mismatch")
+if p.get("ProvisionedDevices") or p.get("ProvisionsAllDevices") or entitlements.get("get-task-allow"):
+    raise SystemExit("App Store Connect distribution profile required")
+expiry = p["ExpirationDate"]
+if expiry.replace(tzinfo=datetime.timezone.utc) <= datetime.datetime.now(datetime.timezone.utc):
+    raise SystemExit("Provisioning profile expired")
+PY
+password=$(openssl rand -hex 32)
+security create-keychain -p "$password" "$keychain"
+security set-keychain-settings -lut 21600 "$keychain"
+security unlock-keychain -p "$password" "$keychain"
+security import "$work/certificate.p12" -k "$keychain" -P "$APPLE_CERTIFICATE_PASSWORD" -T /usr/bin/codesign -T /usr/bin/security
+unset APPLE_CERTIFICATE_PASSWORD
+security set-key-partition-list -S apple-tool:,apple:,codesign: -s -k "$password" "$keychain" >/dev/null
+security list-keychains -d user -s "$keychain"
+security find-identity -v -p codesigning "$keychain" | grep 'Apple Distribution'
+mkdir -p "$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles"
+profile_path="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$uuid.mobileprovision"
+cp "$work/profile.mobileprovision" "$profile_path"
+python3 - "$work/export.plist" "$APPLE_TEAM_ID" "$BUNDLE_ID" "$name" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "wb") as f:
+    plistlib.dump({
+        "method": "app-store-connect", "destination": "export",
+        "signingStyle": "manual", "teamID": sys.argv[2],
+        "signingCertificate": "Apple Distribution",
+        "provisioningProfiles": {sys.argv[3]: sys.argv[4]},
+        "manageAppVersionAndBuildNumber": False,
+    }, f)
+PY
+cd "$ROOT/apps/ios"
+xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -configuration Release \
+  -destination 'generic/platform=iOS' -archivePath "$work/Schoolday.xcarchive" \
+  DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
+  PROVISIONING_PROFILE_SPECIFIER="$name" MARKETING_VERSION="$SCHOOLDAY_VERSION" \
+  CURRENT_PROJECT_VERSION="$SCHOOLDAY_BUILD_NUMBER" archive
+app="$work/Schoolday.xcarchive/Products/Applications/Schoolday.app"
+codesign --verify --deep --strict "$app"
+test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = "$BUNDLE_ID"
+test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")" = "$SCHOOLDAY_BUILD_NUMBER"
+xcodebuild -exportArchive -archivePath "$work/Schoolday.xcarchive" -exportPath "$work/export" -exportOptionsPlist "$work/export.plist"
+ipa=$(find "$work/export" -maxdepth 1 -name '*.ipa' -type f -print -quit)
+test -s "$ipa"
+mkdir -p "$ROOT/release-assets"
+cp "$ipa" "$ROOT/release-assets/schoolday-$SCHOOLDAY_VERSION.ipa"

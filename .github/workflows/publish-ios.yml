@@ -1,0 +1,114 @@
+name: iOS signed release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolday-ios-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-26
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Determine immutable version
+        run: |
+          set -euo pipefail
+          version=$(bash scripts/release-version.sh)
+          printf 'SCHOOLDAY_VERSION=%s\nSCHOOLDAY_BUILD_NUMBER=%s\n' "$version" "${version##*.}" >> "$GITHUB_ENV"
+      - name: Verify Xcode and SDK
+        run: |
+          set -euo pipefail
+          xcodebuild -version
+          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
+          [[ "${sdk%%.*}" =~ ^[0-9]+$ ]] && (( ${sdk%%.*} >= 26 ))
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Generate logos and Xcode project
+        run: |
+          python -m pip install -r scripts/logo-requirements.txt
+          python scripts/generate-logos.py
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd apps/ios
+          xcodegen generate
+      - name: Run iOS unit tests
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS-" in k for x in d[k] if x["name"].startswith("iPhone") and x.get("isAvailable")))')
+          xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test
+      - name: Archive and export signed IPA
+        env:
+          APPLE_CERTIFICATE_BASE64: ${{ secrets.APPLE_CERTIFICATE_BASE64 }}
+          APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
+          APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
+          APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
+        run: bash scripts/build-ios-signed.sh
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schoolday-ios-signed
+          path: release-assets/*.ipa
+          if-no-files-found: error
+          retention-days: 30
+  publish:
+    needs: build
+    if: vars.IOS_TESTFLIGHT_ENABLED == 'true'
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: schoolday-ios-signed
+          path: release-assets
+      - name: Upload to App Store Connect for TestFlight
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then echo "Superseded commit; skipping upload"; exit 0; fi
+          : "${APP_STORE_CONNECT_KEY_ID:?Missing API key ID}" "${APP_STORE_CONNECT_ISSUER_ID:?Missing issuer ID}" "${APP_STORE_CONNECT_PRIVATE_KEY:?Missing private key}"
+          [[ "$APP_STORE_CONNECT_KEY_ID" =~ ^[A-Za-z0-9]+$ ]]
+          ipa=$(find "$PWD/release-assets" -type f -name '*.ipa' -print -quit)
+          test -s "$ipa"
+          umask 077
+          work=$(mktemp -d "$RUNNER_TEMP/asc.XXXXXXXX")
+          trap 'rm -rf "$work"' EXIT
+          mkdir -p "$work/private_keys"
+          printf '%s\n' "$APP_STORE_CONNECT_PRIVATE_KEY" > "$work/private_keys/AuthKey_$APP_STORE_CONNECT_KEY_ID.p8"
+          unset APP_STORE_CONNECT_PRIVATE_KEY
+          cd "$work"
+          xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+  report:
+    needs: [build, publish]
+    if: always() && (needs.build.result == 'failure' || needs.publish.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RESULT: ${{ needs.build.result }}
+      PUBLISH_RESULT: ${{ needs.publish.result }}
+    steps:
+      - name: Report failure without credentials
+        run: |
+          set -euo pipefail
+          title="iOS release failed: $GITHUB_SHA"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$GITHUB_SHA in:title" --json title,number --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          body=$(printf 'Build: %s\nPublish: %s\nCommit: %s\nWorkflow logs: %s/%s/actions/runs/%s\nInspect masked logs; do not attach credentials.\n' "$BUILD_RESULT" "$PUBLISH_RESULT" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
