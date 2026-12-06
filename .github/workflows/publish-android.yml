@@ -1,7 +1,7 @@
 name: Android signed release
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: '0 * * * *' # Hourly, minute zero UTC and MYT.
   workflow_dispatch:
 env:
   SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
@@ -11,8 +11,22 @@ concurrency:
   group: schoolday-android-release
   cancel-in-progress: false
 jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && vars.GOOGLE_PLAY_INTERNAL_ENABLED == 'true' && vars.SCHOOLDAY_API_URL != ''
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check unpublished android changes
+        id: check
+        run: bash scripts/release-change.sh android
   build:
-    if: github.ref == 'refs/heads/main'
+    needs: check
+    if: needs.check.outputs.changed == 'true'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -97,7 +111,7 @@ jobs:
     if: vars.GOOGLE_PLAY_INTERNAL_ENABLED == 'true' && vars.SCHOOLDAY_API_URL != ''
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write
     steps:
       - uses: actions/checkout@v4
         with:
@@ -118,12 +132,21 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [[ "$current" != "$GITHUB_SHA" ]]; then echo "Superseded commit; skipping upload"; exit 0; fi
           python scripts/publish-android-internal.py "release-assets/schoolday-$VERSION_NAME.aab" "$VERSION_CODE"
+      - name: Record successful android publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref="refs/tags/schoolday-published/android/$GITHUB_SHA"
+          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" --silent; then
+            recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/android/$GITHUB_SHA" --jq .object.sha)
+            [[ "$recorded" == "$GITHUB_SHA" ]]
+          fi
   report:
-    needs: [build, publish]
-    if: always() && (needs.build.result == 'failure' || needs.publish.result == 'failure')
+    needs: [check, build, publish]
+    if: always() && (needs.check.result == 'failure' || needs.build.result == 'failure' || needs.publish.result == 'failure')
     runs-on: ubuntu-latest
     permissions:
       issues: write

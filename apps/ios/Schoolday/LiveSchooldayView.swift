@@ -148,7 +148,7 @@ struct LiveSchooldayView: View {
                 }
                 if liveURL == nil { Text("Account service is not configured. Ask the Schoolday administrator.").foregroundStyle(.red) }
                 if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
-                Section { Text("Pilot: internet and open app required. No school roles, children, emergency use or real student records. Pairing keys and sessions are not saved on this device.").font(.caption);Text(schooldayVersion).font(.caption) }
+                Section { Text("Pilot: internet and open app required. No school roles, children, emergency use or real student records. Pairing keys and sessions are not saved on this device.").font(.caption);Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption) }
             }.navigationTitle("schoolday")
         }
         .task(id: conversationID) {

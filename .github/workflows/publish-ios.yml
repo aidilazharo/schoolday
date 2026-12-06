@@ -1,7 +1,7 @@
 name: iOS signed release
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: '0 * * * *' # Hourly, minute zero UTC and MYT.
   workflow_dispatch:
 env:
   SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
@@ -11,8 +11,22 @@ concurrency:
   group: schoolday-ios-release
   cancel-in-progress: false
 jobs:
+  check:
+    if: github.ref == 'refs/heads/main' && vars.IOS_TESTFLIGHT_ENABLED == 'true' && vars.SCHOOLDAY_API_URL != ''
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check unpublished ios changes
+        id: check
+        run: bash scripts/release-change.sh ios
   build:
-    if: github.ref == 'refs/heads/main'
+    needs: check
+    if: needs.check.outputs.changed == 'true'
     runs-on: macos-26
     timeout-minutes: 45
     steps:
@@ -65,6 +79,8 @@ jobs:
     if: vars.IOS_TESTFLIGHT_ENABLED == 'true' && vars.SCHOOLDAY_API_URL != ''
     runs-on: macos-26
     timeout-minutes: 30
+    permissions:
+      contents: write
     steps:
       - uses: actions/download-artifact@v4
         with:
@@ -78,8 +94,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           set -euo pipefail
-          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
-          if [[ "$current" != "$GITHUB_SHA" ]]; then echo "Superseded commit; skipping upload"; exit 0; fi
           : "${APP_STORE_CONNECT_KEY_ID:?Missing API key ID}" "${APP_STORE_CONNECT_ISSUER_ID:?Missing issuer ID}" "${APP_STORE_CONNECT_PRIVATE_KEY:?Missing private key}"
           [[ "$APP_STORE_CONNECT_KEY_ID" =~ ^[A-Za-z0-9]+$ ]]
           ipa=$(find "$PWD/release-assets" -type f -name '*.ipa' -print -quit)
@@ -92,9 +106,20 @@ jobs:
           unset APP_STORE_CONNECT_PRIVATE_KEY
           cd "$work"
           xcrun altool --upload-app --type ios --file "$ipa" --apiKey "$APP_STORE_CONNECT_KEY_ID" --apiIssuer "$APP_STORE_CONNECT_ISSUER_ID"
+      - name: Record successful ios publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref="refs/tags/schoolday-published/ios/$GITHUB_SHA"
+          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" --silent; then
+            recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/ios/$GITHUB_SHA" --jq .object.sha)
+            [[ "$recorded" == "$GITHUB_SHA" ]]
+          fi
   report:
-    needs: [build, publish]
-    if: always() && (needs.build.result == 'failure' || needs.publish.result == 'failure')
+    needs: [check, build, publish]
+    if: always() && (needs.check.result == 'failure' || needs.build.result == 'failure' || needs.publish.result == 'failure')
     runs-on: ubuntu-latest
     permissions:
       issues: write

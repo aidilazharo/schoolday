@@ -1,0 +1,50 @@
+#!/usr/bin/env bash
+set -euo pipefail
+platform="$1"
+case "$platform" in
+  web)
+    baseline=5196d7f82eb16d9ac8c6fdb22455ca27d701e21e
+    inputs=(apps/web shared scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh Dockerfile deploy)
+    ;;
+  android)
+    baseline=7ae383a969f40e8188354d93934de126807127b4
+    inputs=(apps/android shared scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh scripts/publish-android-internal.py)
+    ;;
+  ios)
+    baseline=7ae383a969f40e8188354d93934de126807127b4
+    inputs=(apps/ios shared scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh scripts/build-ios-signed.sh)
+    ;;
+  *) echo "Invalid release platform" >&2; exit 2 ;;
+esac
+baseline="${2:-$baseline}"
+git cat-file -e "$baseline^{commit}"
+last="$baseline"
+markers=$(git for-each-ref --format='%(objectname)' "refs/tags/schoolday-published/$platform/")
+while IFS= read -r marker; do
+  [[ -n "$marker" ]] || continue
+  git cat-file -e "$marker^{commit}"
+  if git merge-base --is-ancestor "$last" "$marker"; then
+    last="$marker"
+  elif ! git merge-base --is-ancestor "$marker" "$last"; then
+    echo "Divergent publication marker; refusing to publish" >&2
+    exit 1
+  fi
+done <<< "$markers"
+head=$(git rev-parse HEAD)
+changed=false
+if git merge-base --is-ancestor "$head" "$last"; then
+  echo "$platform: already covered by a publication"
+elif git merge-base --is-ancestor "$last" "$head"; then
+  if git diff --quiet "$last" "$head" -- "${inputs[@]}"; then
+    echo "$platform: no unpublished source changes"
+  else
+    status=$?
+    [[ "$status" == 1 ]] || exit "$status"
+    changed=true
+    echo "$platform: unpublished source changes"
+  fi
+else
+  echo "Release source is not descended from the last published revision" >&2
+  exit 1
+fi
+printf 'changed=%s\n' "$changed" >> "${GITHUB_OUTPUT:-/dev/stdout}"

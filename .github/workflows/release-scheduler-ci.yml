@@ -1,0 +1,14 @@
+name: Release scheduler checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: bash -n scripts/server-runner.sh scripts/check-publishing.sh scripts/release-change.sh
+      - run: bash scripts/test-publishing-schedule.sh

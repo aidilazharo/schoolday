@@ -30,3 +30,5 @@ Private chats require the intended recipient to sign in and accept a private pai
 6. Register two approved adult test accounts with separate emails; verify codes. On phone A create an invitation targeting phone B's email. Pass the pairing code securely to B and join. Both open the conversation, send and receive a text message online. Test wrong recipient, wrong code, expired code, logout, and loss of network. Do not submit actual identities during automated tests.
 
 Run backend integration tests locally: node --test apps/messaging/tests/*.test.mjs (Node 22+). The messaging CI workflow runs the same tests. Existing local fixture tests are retained but do not validate the live client. Native tests and the browser responsive checks must pass before claiming release verification.
+
+See [hourly publishing](hourly-publishing.md) for release timing and watchdog behavior.

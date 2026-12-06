@@ -3,30 +3,19 @@
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
 WEB="$ROOT/apps/web"
-MODE="${1:-${SCHOOLDAY_MODE:-dev}}"
+MODE="${1:-${SCHOOLDAY_MODE:-release-check}}"
 HOST="${SCHOOLDAY_HOST:-127.0.0.1}"
 PORT="${SCHOOLDAY_PORT:-4173}"
 fail() { printf 'Schoolday: %s\n' "$*" >&2; exit 1; }
 case "$MODE" in
-  -h|--help) echo 'Usage: server-runner.sh [dev|pilot|release|release-ios] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
-  release|release-ios)
-    workflow=publish-android.yml
-    [[ "$MODE" != release-ios ]] || workflow=publish-ios.yml
-    command -v gh >/dev/null || fail 'GitHub CLI is required'
-    repo=aidilazharo/schoolday
-    sha=$(git -C "$ROOT" rev-parse HEAD)
-    remote=$(gh api "repos/$repo/git/ref/heads/main" --jq .object.sha)
-    [[ "$sha" == "$remote" ]] || fail 'Sync main before requesting release'
-    runs=$(gh api "repos/$repo/actions/workflows/$workflow/runs?head_sha=$sha&per_page=1" --jq '.workflow_runs | length')
-    if [[ "$runs" != 0 ]]; then
-      echo "$workflow workflow already exists for $sha; inspect Actions for status or retry."
-      exit 0
-    fi
-    gh workflow run "$workflow" --repo "$repo" --ref main
-    exit 0 ;;
+  -h|--help) echo 'Usage: server-runner.sh [release-check|release|release-ios|release-web|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
+  release-check) exec bash "$ROOT/scripts/check-publishing.sh" all ;;
+  release) exec bash "$ROOT/scripts/check-publishing.sh" android ;;
+  release-ios) exec bash "$ROOT/scripts/check-publishing.sh" ios ;;
+  release-web) exec bash "$ROOT/scripts/check-publishing.sh" web ;;
 
   dev|pilot) ;;
-  *) fail 'Expected dev, pilot, release or release-ios mode' ;;
+  *) fail 'Expected release-check, release, release-ios, release-web, dev or pilot mode' ;;
 esac
 [[ "$PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$PORT >= 1 && 10#$PORT <= 65535 )) || fail 'Invalid port'
 for tool in node npm python3; do command -v "$tool" >/dev/null || fail "$tool is required"; done

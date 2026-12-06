@@ -1,7 +1,7 @@
 name: Web test and Pages
 on:
-  push:
-    branches: [main]
+  schedule:
+    - cron: '0 * * * *' # Hourly, minute zero UTC and MYT.
   workflow_dispatch:
 env:
   VITE_SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
@@ -9,9 +9,24 @@ permissions:
   contents: read
 concurrency:
   group: schoolday-pages
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
+  check:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      changed: ${{ steps.check.outputs.changed }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Check unpublished web changes
+        id: check
+        run: bash scripts/release-change.sh web
   build:
+    needs: check
+    if: needs.check.outputs.changed == 'true'
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@v4
@@ -69,6 +84,7 @@ jobs:
     needs: build
     runs-on: ubuntu-latest
     permissions:
+      contents: write
       pages: write
       id-token: write
     environment:
@@ -77,3 +93,14 @@ jobs:
     steps:
       - uses: actions/deploy-pages@v4
         id: deployment
+      - name: Record successful web publication
+        env:
+          GH_TOKEN: ${{ github.token }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          ref="refs/tags/schoolday-published/web/$GITHUB_SHA"
+          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" --silent; then
+            recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/web/$GITHUB_SHA" --jq .object.sha)
+            [[ "$recorded" == "$GITHUB_SHA" ]]
+          fi

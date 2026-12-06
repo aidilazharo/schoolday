@@ -1,0 +1,11 @@
+# Hourly publication and server watchdog
+
+GitHub Pages, Google Play internal testing and TestFlight run publication checks every hour at minute zero (UTC and Malaysia time). GitHub may queue scheduled runs. Pushes no longer initiate publishing. CI tests can still run on push.
+
+Each platform checks its relevant source/build inputs against its own last successful publication marker. Unchanged code, documentation-only and schedule-only commits skip building and publishing. Failed releases are eligible for retry. Native API URL and existing store switches are required; public production releases remain manual. GitHub Pages is the automated web target; DigitalOcean deployment on push is disabled in the repository spec (apply the spec separately if an existing app uses it).
+
+The initial verified baselines are web 5196d7f and native 7ae383a (0.0.18). Successful publishing jobs create lightweight tags schoolday-published/<platform>/<commit-sha>. Preserve these tags and main history. If store upload succeeds but writing a marker fails, inspect the store before retrying; Apple may reject duplicate build numbers. Version numbering remains commit-derived, so batches can skip version numbers.
+
+Run the finite watchdog from Ubuntu every five minutes: bash scripts/server-runner.sh release-check. With no arguments this is also the default; use dev or pilot explicitly to start a local web server. The watchdog reads actual server time, queries the latest Actions run creation times independently for each platform, skips active runs, and dispatches only when the latest publishing/check run is older than 3600 seconds (or absent). A local lock and last-dispatch receipt prevent duplicate requests. The workflow itself enforces source-change checks. Manual workflow dispatch obeys the same gate. If Actions cannot be queried, fail closed and retry on a later invocation.
+
+GitHub CLI authentication with Actions write access is required on Ubuntu. No new secrets are needed. The watchdog never builds locally or starts a persistent server. Do not configure duplicate cron jobs if the central launcher already invokes this check.

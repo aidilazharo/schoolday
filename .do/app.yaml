@@ -5,7 +5,7 @@ services:
     github:
       repo: aidilazharo/schoolday
       branch: main
-      deploy_on_push: true
+      deploy_on_push: false
     source_dir: /
     dockerfile_path: Dockerfile
     http_port: 8080

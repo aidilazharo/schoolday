@@ -26,7 +26,12 @@ jobs:
           set -euo pipefail
           current=$(gh api "repos/$REPO/git/ref/heads/main" --jq .object.sha)
           if [[ "$current" != "$SHA" ]]; then echo "Superseded main commit"; exit 0; fi
-          web=$(gh api "repos/$REPO/actions/workflows/deploy-web.yml/runs?head_sha=$SHA&branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
+          web=""
+          candidates=$(gh api "repos/$REPO/actions/workflows/deploy-web.yml/runs?head_sha=$SHA&branch=main&status=success&per_page=100" --jq '.workflow_runs[].id')
+          for candidate in $candidates; do
+            deployed=$(gh api "repos/$REPO/actions/runs/$candidate/jobs" --jq '[.jobs[] | select(.name == "deploy" and .conclusion == "success")] | length')
+            if [[ "$deployed" != 0 ]]; then web="$candidate"; break; fi
+          done
           native=$(gh api "repos/$REPO/actions/workflows/build-native.yml/runs?head_sha=$SHA&branch=main&status=success&per_page=1" --jq '.workflow_runs[0].id // empty')
           if [[ -z "$web" || -z "$native" ]]; then echo "Other workflow has not passed yet"; exit 0; fi
           echo "ready=true" >> "$GITHUB_OUTPUT"

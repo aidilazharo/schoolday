@@ -1,0 +1,45 @@
+#!/usr/bin/env bash
+set -euo pipefail
+src="$(cd "$(dirname "$0")/.." && pwd)"
+tmp=$(mktemp -d)
+trap 'rm -rf "$tmp"' EXIT
+cd "$tmp"
+git init -q
+git config user.email test@example.invalid
+git config user.name Test
+mkdir -p apps/{web,android,ios} shared scripts
+cp "$src/scripts/check-publishing.sh" scripts/
+echo a > apps/web/source
+git add .; git commit -qm baseline
+baseline=$(git rev-parse HEAD)
+check(){ local out; out=$(bash "$src/scripts/release-change.sh" "$1" "$baseline"); grep -qx "changed=$2" <<< "$out"; }
+check web false
+echo docs > README.md; git add .; git commit -qm docs
+check web false
+echo b > apps/web/source; git add .; git commit -qm web
+check web true
+check android false
+git tag "schoolday-published/web/$(git rev-parse HEAD)"
+check web false
+echo c > shared/common; git add .; git commit -qm shared
+check web true; check android true; check ios true
+mkdir bin
+cat > bin/gh <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+if [[ "$1 $2" == "run list" ]]; then
+  case "$*" in
+    *deploy-web.yml*) printf '[{"status":"completed","createdAt":"2000-01-01T00:00:00Z"}]' ;;
+    *publish-android.yml*) printf '[{"status":"in_progress","createdAt":"2000-01-01T00:00:00Z"}]' ;;
+    *publish-ios.yml*) printf '[{"status":"completed","createdAt":"%s"}]' "$(date -u +%FT%TZ)" ;;
+  esac
+elif [[ "$1 $2" == "workflow run" ]]; then
+  echo "$3" >> "$MOCK_DISPATCHES"
+else exit 1; fi
+MOCK
+chmod +x bin/gh
+export PATH="$tmp/bin:$PATH" MOCK_DISPATCHES="$tmp/dispatches"
+bash scripts/check-publishing.sh all
+bash scripts/check-publishing.sh all
+[[ "$(cat "$MOCK_DISPATCHES")" == deploy-web.yml ]]
+echo "Release change gate and watchdog tests passed"
