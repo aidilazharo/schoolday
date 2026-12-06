@@ -5,13 +5,27 @@ plugins {
 }
 android {
     namespace = "com.schoolday.app"
-    compileSdk = 35
+    compileSdk = 36
     defaultConfig {
-        applicationId = "com.schoolday.app"
+        applicationId = "com.schoolday.aidilazhar"
         minSdk = 26
-        targetSdk = 35
+        targetSdk = 36
         versionCode = providers.environmentVariable("SCHOOLDAY_BUILD_NUMBER").orElse("1").get().toInt()
         versionName = providers.environmentVariable("SCHOOLDAY_VERSION").orElse("0.0.1").get()
+    }
+    val signingValues = listOf("ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD").associateWith { System.getenv(it) }
+    val hasSigning = signingValues.values.all { !it.isNullOrBlank() }
+    if (signingValues.values.any { !it.isNullOrBlank() }) {
+        require(hasSigning) { "Incomplete Android release signing configuration" }
+    }
+    if (hasSigning) {
+        signingConfigs.create("upload") {
+            storeFile = file(signingValues.getValue("ANDROID_KEYSTORE_PATH")!!)
+            storePassword = signingValues.getValue("ANDROID_KEYSTORE_PASSWORD")
+            keyAlias = signingValues.getValue("ANDROID_KEY_ALIAS")
+            keyPassword = signingValues.getValue("ANDROID_KEY_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = signingConfigs.getByName("upload")
     }
     buildFeatures { compose = true; buildConfig = true }
     compileOptions {

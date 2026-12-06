@@ -1,0 +1,126 @@
+name: Android signed release
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: schoolday-android-release
+  cancel-in-progress: false
+jobs:
+  build:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
+      code: ${{ steps.version.outputs.code }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Determine immutable version
+        id: version
+        run: |
+          set -euo pipefail
+          version=$(bash scripts/release-version.sh)
+          code=${version##*.}
+          [[ "$code" =~ ^[1-9][0-9]*$ ]] && (( code <= 2100000000 ))
+          printf 'version=%s\ncode=%s\n' "$version" "$code" >> "$GITHUB_OUTPUT"
+          printf 'SCHOOLDAY_VERSION=%s\nSCHOOLDAY_BUILD_NUMBER=%s\n' "$version" "$code" >> "$GITHUB_ENV"
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r scripts/logo-requirements.txt
+          python scripts/generate-logos.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Install Android 36 SDK
+        run: sdkmanager "platforms;android-36" "build-tools;36.0.0"
+      - name: Test Android
+        run: gradle -p apps/android :app:testDebugUnitTest :app:lintRelease
+      - name: Build and verify signed bundle
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          set -euo pipefail
+          : "${ANDROID_KEYSTORE_BASE64:?Missing keystore}" "${ANDROID_KEYSTORE_PASSWORD:?Missing password}" "${ANDROID_KEY_ALIAS:?Missing alias}" "${ANDROID_KEY_PASSWORD:?Missing key password}"
+          umask 077
+          export ANDROID_KEYSTORE_PATH="$RUNNER_TEMP/schoolday-upload.jks"
+          trap 'rm -f "$ANDROID_KEYSTORE_PATH"' EXIT
+          printf '%s' "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "$ANDROID_KEYSTORE_PATH"
+          unset ANDROID_KEYSTORE_BASE64
+          gradle --no-daemon -p apps/android :app:bundleRelease
+          aab=apps/android/app/build/outputs/bundle/release/app-release.aab
+          test -s "$aab"
+          LC_ALL=C jarsigner -verify "$aab" | tee "$RUNNER_TEMP/signature-check.txt"
+          grep -q 'jar verified\.' "$RUNNER_TEMP/signature-check.txt"
+          mkdir -p release-assets
+          cp "$aab" "release-assets/schoolday-$SCHOOLDAY_VERSION.aab"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schoolday-android-signed
+          path: release-assets/*.aab
+          if-no-files-found: error
+          retention-days: 30
+  publish:
+    needs: build
+    if: vars.GOOGLE_PLAY_INTERNAL_ENABLED == 'true'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/download-artifact@v4
+        with:
+          name: schoolday-android-signed
+          path: release-assets
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'google-auth==2.40.3' 'requests==2.32.5'
+      - name: Publish internal testing only
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          VERSION_CODE: ${{ needs.build.outputs.code }}
+          VERSION_NAME: ${{ needs.build.outputs.version }}
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then echo "Superseded commit; skipping upload"; exit 0; fi
+          python scripts/publish-android-internal.py "release-assets/schoolday-$VERSION_NAME.aab" "$VERSION_CODE"
+  report:
+    needs: [build, publish]
+    if: always() && (needs.build.result == 'failure' || needs.publish.result == 'failure')
+    runs-on: ubuntu-latest
+    permissions:
+      issues: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      BUILD_RESULT: ${{ needs.build.result }}
+      PUBLISH_RESULT: ${{ needs.publish.result }}
+    steps:
+      - name: Report failure without credentials
+        run: |
+          set -euo pipefail
+          title="Android release failed: $GITHUB_SHA"
+          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$GITHUB_SHA in:title" --json title,number --jq ".[] | select(.title == \"$title\") | .number" | head -1)
+          body=$(printf 'Build: %s\nPublish: %s\nCommit: %s\nWorkflow logs: %s/%s/actions/runs/%s\nInspect masked logs; never attach signing credentials.\n' "$BUILD_RESULT" "$PUBLISH_RESULT" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          if [[ -n "$existing" ]]; then
+            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
+          else
+            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
+          fi
