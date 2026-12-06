@@ -133,7 +133,9 @@ class MainActivity:ComponentActivity(){
         val wide=maxWidth>=768.dp && LocalConfiguration.current.screenHeightDp>=480
         LaunchedEffect(wide){if(wide){opened=true;choosing=false}}
         val sidebarWidth=(maxWidth*0.30f).coerceIn(250.dp,390.dp)
-        val pickerHeight=((maxHeight-126.dp).coerceAtLeast(0.dp)*0.72f).coerceAtMost(440.dp)
+        val menuRows=SchoolModules.destinations(category,activeRole,minor,level,age).size
+        val pickerLimit=((maxHeight-126.dp).coerceAtLeast(0.dp)*(if(maxHeight<420.dp)0.80f else 0.72f)).coerceAtMost(440.dp)
+        val pickerHeight=(48.dp+57.dp*menuRows).coerceAtMost(pickerLimit)
         BackHandler(enabled=groupOpen||(!wide&&(opened||choosing))){if(!busy){if(groupOpen)groupOpen=false else if(choosing)choosing=false else opened=false}}
         Row(Modifier.fillMaxSize()){
             if(wide||!opened){
@@ -150,7 +152,7 @@ class MainActivity:ComponentActivity(){
                         else if(module.records.isNotEmpty()){items(module.records,key={it}){r->TextButton(onClick={record=r;opened=true},modifier=Modifier.fillMaxWidth()){Column(Modifier.weight(1f)){Text(r);Text("Sample preview",style=MaterialTheme.typography.labelSmall)}}}}
                         else item{TextButton(onClick={opened=true}){Text(module.title+" ›")}}
                     }
-                    if(!wide&&choosing){HorizontalDivider();MobileModuleSheet(SchoolModules.destinations(category,activeRole,minor,level,age),category,moduleId,lang,busy,level,Modifier.height(pickerHeight),{choosing=false}){m->moduleId=m.id;record="";choosing=false;opened=false}}
+                    if(!wide&&choosing){HorizontalDivider();MobileModuleSheet(SchoolModules.destinations(category,activeRole,minor,level,age),category,moduleId,lang,busy,level,Modifier.heightIn(max=pickerHeight),{choosing=false}){m->moduleId=m.id;record="";choosing=false;opened=false}}
                     HorizontalDivider()
                     Row(Modifier.fillMaxWidth()){
                         tabs.forEachIndexed{j,name->TextButton(onClick={if(name==category&&!wide){choosing=!choosing}else{category=name;moduleId=SchoolModules.destinations(name,activeRole,minor,level,age).first().id;record="";choosing=!wide;opened=wide}},enabled=!busy,modifier=Modifier.weight(1f),contentPadding=PaddingValues(2.dp)){Column(Modifier.fillMaxWidth().background(if(category==name)Color(0xFF171717) else Color.Transparent,RoundedCornerShape(12.dp)).padding(vertical=6.dp),horizontalAlignment=Alignment.CenterHorizontally){Text(listOf("◉","▤","▦","☆","○")[j],style=MaterialTheme.typography.titleLarge,color=if(category==name)Color.White else Color(0xFF595959));Text(ModuleNavigation.label(name,lang),style=MaterialTheme.typography.labelSmall,color=if(category==name)Color.White else Color(0xFF595959),fontWeight=if(category==name)FontWeight.Bold else FontWeight.Normal,maxLines=2)}}}
@@ -231,7 +233,7 @@ class MainActivity:ComponentActivity(){
 @Composable private fun MobileModuleSheet(modules:List<SchoolModule>,category:String,moduleId:String,lang:String,busy:Boolean,level:String,modifier:Modifier,onClose:()->Unit,onSelect:(SchoolModule)->Unit){
         Column(modifier.fillMaxWidth().background(Color.White).padding(horizontal=12.dp)){
             Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,lang),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold);TextButton(onClick=onClose){Text("×",style=MaterialTheme.typography.titleLarge)}}
-            LazyColumn(Modifier.fillMaxWidth().weight(1f),contentPadding=PaddingValues(bottom=4.dp)){
+            LazyColumn(Modifier.fillMaxWidth().weight(1f,fill=false),contentPadding=PaddingValues(0.dp)){
                 items(modules,key={it.id}){m->
                     val active=SchoolModules.parentID(moduleId)==m.id
                     TextButton(onClick={onSelect(m)},enabled=!busy,modifier=Modifier.fillMaxWidth().heightIn(min=52.dp).background(if(active)Color(0xFFF0F0F0) else Color.White,RoundedCornerShape(8.dp)).semantics{selected=active;contentDescription=m.title+if(m.status=="local")"" else if(m.status=="partial")" · Partially implemented" else " · Not implemented"},contentPadding=PaddingValues(horizontal=12.dp,vertical=6.dp)){

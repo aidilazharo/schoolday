@@ -137,7 +137,7 @@ private struct Workspace:View {
                     ScrollView{recordList.padding(8)}.frame(maxHeight:.infinity)
                     if !wide && choosing{
                         Divider()
-                        moduleChooser.frame(height:min(geo.size.height*(geo.size.height<300 ? 0.80:0.72),440))
+                        moduleChooser.frame(height:compactMenuHeight(available:geo.size.height))
                     }
                 }
             }
@@ -185,6 +185,12 @@ private struct Workspace:View {
                 }
             }else{Button(module.title){opened=true}.padding(8)}
         }
+    }
+    // Keep the picker immediately above the footer; only long menus scroll.
+    private func compactMenuHeight(available:CGFloat)->CGFloat {
+        let rows=SchoolModules.destinations(category,activeRole,minor:minor,level:level,age:age).count
+        let content=CGFloat(48 + rows * 53)
+        return min(content, max(0, min(available * (available < 300 ? 0.80 : 0.72), 440)))
     }
     private var moduleChooser:some View{
         VStack(spacing:0){

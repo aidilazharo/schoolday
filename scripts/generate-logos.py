@@ -70,3 +70,7 @@ internal object InstitutionLogoData {
 write("apps/android/app/src/main/java/com/schoolday/app/InstitutionLogoData.kt", kotlin)
 write("shared/branding/transparent-logos.json", json.dumps({"format":"image/png","width":80,"height":80,"logos":logos},indent=2)+"\n")
 print("Generated and verified",len(logos),"transparent Base64 PNG logos for all clients")
+
+# Generate the launcher icon in all native release pipelines.
+import runpy
+runpy.run_path(str(ROOT / 'scripts/generate-app-icon.py'), run_name='__main__')

@@ -172,3 +172,6 @@ form button{background:#171717;color:white;border-radius:10px;padding:10px 16px}
 .group-avatar.institution-logo{background:transparent;border:0;padding:2px}
 
 .community-banner{background:#fff;border-bottom:1px solid #ddd;padding:10px 16px;flex:none;font-size:13px;overflow-wrap:anywhere}.community-banner small{margin:2px 0 0}.message-thread>button,.wall-comment>button{border-radius:8px;background:#171717;color:#fff;min-height:44px;padding:8px;margin-top:5px}.message-thread>input{width:100%;margin:4px 0}.own .wall-comment>button{background:#fff;color:#171717}
+
+/* Compact secondary navigation: only the list scrolls, no reserved blank area above the footer. */
+@media(max-width:767px),(max-height:479px){.module-nav.picker-open{display:flex;flex-direction:column;gap:0}.picker-open>.record-list{flex:1 1 0;min-height:0}.mobile-module-sheet{flex:0 1 auto;height:auto;min-height:0;margin:0;max-height:min(72%,440px)}.module-sheet-body{flex:0 1 auto;min-height:0;padding-bottom:0}.module-list{flex:0 1 auto;min-height:0;margin:0;padding:0}.sidebar>.footer-nav{margin:0}}

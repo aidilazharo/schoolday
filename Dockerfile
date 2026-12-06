@@ -7,7 +7,8 @@ COPY apps/web/package.json apps/web/package.json
 RUN cd apps/web && npm install --no-audit --no-fund
 COPY apps/web apps/web
 COPY shared shared
-COPY scripts/generate-logos.py scripts/generate-logos.py
+COPY scripts/generate-logos.py scripts/generate-app-icon.py scripts/
+COPY apps/ios/Schoolday/Assets.xcassets/AppIcon.appiconset/Contents.json apps/ios/Schoolday/Assets.xcassets/AppIcon.appiconset/Contents.json
 RUN /opt/logos/bin/python scripts/generate-logos.py
 WORKDIR /repo/apps/web
 ARG VITE_SCHOOLDAY_API_URL
