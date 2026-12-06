@@ -8,11 +8,12 @@ HOST="${SCHOOLDAY_HOST:-127.0.0.1}"
 PORT="${SCHOOLDAY_PORT:-4173}"
 fail() { printf 'Schoolday: %s\n' "$*" >&2; exit 1; }
 case "$MODE" in
-  -h|--help) echo 'Usage: server-runner.sh [release-check|release|release-ios|release-web|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
+  -h|--help) echo 'Usage: server-runner.sh [release-check|release|release-ios|release-web|deploy-domains|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
   release-check) exec bash "$ROOT/scripts/check-publishing.sh" all ;;
   release) exec bash "$ROOT/scripts/check-publishing.sh" android ;;
   release-ios) exec bash "$ROOT/scripts/check-publishing.sh" ios ;;
   release-web) exec bash "$ROOT/scripts/check-publishing.sh" web ;;
+  deploy-domains) exec bash "$ROOT/scripts/deploy-domain-web.sh" ;;
 
   dev|pilot) ;;
   *) fail 'Expected release-check, release, release-ios, release-web, dev or pilot mode' ;;

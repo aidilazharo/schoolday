@@ -2,8 +2,8 @@ import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {mkdir} from 'node:fs/promises';
 import {spawn} from 'node:child_process';
-const server=spawn('npm',['run','preview','--','--host','127.0.0.1','--port','4173'],{stdio:'inherit'});
-const url='http://127.0.0.1:4173/schoolday/';
+const server=spawn('npm',['run','preview','--',...(process.env.SCHOOLDAY_WEB_PATH==='/'?['--mode','pilot']:[]),'--host','127.0.0.1','--port','4173'],{stdio:'inherit'});
+const url='http://127.0.0.1:4173'+(process.env.SCHOOLDAY_WEB_PATH||'/schoolday/');
 let browser;
 try{
  let ready=false;for(let n=0;n<60;n++){try{if((await fetch(url)).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,500))}assert.ok(ready);

@@ -49,4 +49,7 @@ else:
     *) rc=1;;
   esac
 done
+if [[ -f /srv/schoolday/.deploy-enabled && ("${1:-all}" == all || "${1:-all}" == web) ]]; then
+    bash "$root/scripts/deploy-domain-web.sh" || rc=1
+fi
 exit "$rc"

@@ -4,7 +4,8 @@ on:
     - cron: '0 * * * *' # Hourly, minute zero UTC and MYT.
   workflow_dispatch:
 env:
-  VITE_SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
+  VITE_SCHOOLDAY_API_URL: https://api.schoolday.my
+  SCHOOLDAY_WEB_PATH: /
 permissions:
   contents: read
 concurrency:
@@ -55,7 +56,7 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm test
-          npm run build
+          npm run build:pilot
           sed -i "s/schoolday-shell-vdev/schoolday-shell-v$SCHOOLDAY_VERSION/" dist/sw.js
       - name: Browser responsive checks
         working-directory: apps/web
@@ -77,9 +78,24 @@ jobs:
           name: schoolday-web-release
           path: apps/web/schoolday-web-v*.zip
           if-no-files-found: error
+      - name: Assemble domain release bundle
+        run: |
+          mkdir -p domain-web/app domain-web/site
+          cp -a apps/web/dist/. domain-web/app/
+          cp -a apps/site/. domain-web/site/
+          printf '%s\n' "$GITHUB_SHA" > domain-web/release-sha
+          test -s domain-web/app/index.html
+          test -s domain-web/site/index.html
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schoolday-domain-web
+          path: domain-web/
+          if-no-files-found: error
+          retention-days: 90
+      # The public Pages mirror contains only the landing page, never login forms.
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/web/dist
+          path: apps/site
   deploy:
     needs: build
     runs-on: ubuntu-latest

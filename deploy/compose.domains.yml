@@ -1,0 +1,33 @@
+name: schoolday-domains
+services:
+  gateway:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - /srv/schoolday:/srv/schoolday:ro
+      - caddy-data:/data
+      - caddy-config:/config
+    depends_on:
+      - messaging
+  messaging:
+    build:
+      context: ..
+      dockerfile: apps/messaging/Dockerfile
+    restart: unless-stopped
+    env_file:
+      - /etc/schoolday/messaging.env
+    environment:
+      SCHOOLDAY_WEB_ORIGINS: https://app.schoolday.my
+    volumes:
+      - account-data:/data
+volumes:
+  caddy-data:
+  caddy-config:
+  account-data:
+    external: true
+    name: schoolday-messaging-data

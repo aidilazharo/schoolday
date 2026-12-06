@@ -32,3 +32,5 @@ Private chats require the intended recipient to sign in and accept a private pai
 Run backend integration tests locally: node --test apps/messaging/tests/*.test.mjs (Node 22+). The messaging CI workflow runs the same tests. Existing local fixture tests are retained but do not validate the live client. Native tests and the browser responsive checks must pass before claiming release verification.
 
 See [hourly publishing](hourly-publishing.md) for release timing and watchdog behavior.
+
+For the schoolday.my hostname deployment, use [domain deployment](domain-deployment.md) instead of exposing a standalone public container.
