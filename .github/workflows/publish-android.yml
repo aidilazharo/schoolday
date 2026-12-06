@@ -42,14 +42,25 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
-      - name: Set up Android SDK command-line tools
-        uses: android-actions/setup-android@v3
-      - name: Install Android 36 SDK
+      - name: Verify and provision Android 36 SDK
+        shell: bash
         run: |
           set -euo pipefail
-          command -v sdkmanager
-          sdkmanager "platforms;android-36" "build-tools;36.0.0"
-          test -f "$ANDROID_HOME/platforms/android-36/android.jar"
+          sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"
+          manager="$sdk/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "$manager" ]]; then
+            manager=$(find "$sdk/cmdline-tools" -path '*/bin/sdkmanager' -type f -executable | sort -V | tail -n 1)
+          fi
+          [[ -n "$manager" && -x "$manager" ]] || { echo "::error::Android SDK manager unavailable"; exit 1; }
+          echo "Using SDK manager: $manager"
+          echo "ANDROID_HOME=$sdk" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$sdk" >> "$GITHUB_ENV"
+          echo "$(dirname "$manager")" >> "$GITHUB_PATH"
+          if [[ ! -f "$sdk/platforms/android-36/android.jar" || ! -x "$sdk/build-tools/36.0.0/aapt2" ]]; then
+            "$manager" --sdk_root="$sdk" "platforms;android-36" "build-tools;36.0.0"
+          fi
+          test -f "$sdk/platforms/android-36/android.jar"
+          test -x "$sdk/build-tools/36.0.0/aapt2"
       - name: Test Android
         run: gradle -p apps/android :app:testDebugUnitTest :app:lintRelease
       - name: Build and verify signed bundle
