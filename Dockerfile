@@ -10,6 +10,8 @@ COPY shared shared
 COPY scripts/generate-logos.py scripts/generate-logos.py
 RUN /opt/logos/bin/python scripts/generate-logos.py
 WORKDIR /repo/apps/web
+ARG VITE_SCHOOLDAY_API_URL
+ENV VITE_SCHOOLDAY_API_URL=$VITE_SCHOOLDAY_API_URL
 ENV VITE_SCHOOLDAY_VERSION=0.1.0-pilot
 RUN npm test && npm run build:pilot
 FROM nginx:stable-alpine

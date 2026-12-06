@@ -2,7 +2,5 @@ import SwiftUI
 
 @main
 struct SchooldayApp: App {
-    var body: some Scene {
-        WindowGroup { ChatsView() }
-    }
+    var body: some Scene { WindowGroup { LiveSchooldayView() } }
 }

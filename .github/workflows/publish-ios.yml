@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+env:
+  SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
 permissions:
   contents: read
 concurrency:
@@ -60,7 +62,7 @@ jobs:
           retention-days: 30
   publish:
     needs: build
-    if: vars.IOS_TESTFLIGHT_ENABLED == 'true'
+    if: vars.IOS_TESTFLIGHT_ENABLED == 'true' && vars.SCHOOLDAY_API_URL != ''
     runs-on: macos-26
     timeout-minutes: 30
     steps:

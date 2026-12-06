@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+env:
+  VITE_SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
 permissions:
   contents: read
 concurrency:

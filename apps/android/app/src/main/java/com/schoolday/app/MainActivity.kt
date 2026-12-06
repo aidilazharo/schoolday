@@ -34,12 +34,10 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity:ComponentActivity(){
-    private lateinit var db:LocalDatabase
     override fun onCreate(savedInstanceState:Bundle?){
-        super.onCreate(savedInstanceState);enableEdgeToEdge();db=LocalDatabase(this)
-        setContent{MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF171717),background=Color.White,surface=Color.White)){Schoolday(db)}}
+        super.onCreate(savedInstanceState);enableEdgeToEdge()
+        setContent{MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF171717),background=Color.White,surface=Color.White)){LiveSchoolday()}}
     }
-    override fun onDestroy(){super.onDestroy();db.close()}
 }
 @Composable private fun Schoolday(db:LocalDatabase){
     val lang="ms"

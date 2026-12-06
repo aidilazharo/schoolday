@@ -8,6 +8,9 @@ android {
     compileSdk = 36
     defaultConfig {
         applicationId = "com.schoolday.aidilazhar"
+        val apiUrl = providers.environmentVariable("SCHOOLDAY_API_URL").orElse("").get()
+        require(apiUrl.isEmpty() || (apiUrl.startsWith("https://") && apiUrl.none { it == '"' || it == '\\' || it.isWhitespace() })) { "Invalid Schoolday API URL" }
+        buildConfigField("String", "SCHOOLDAY_API_URL", "\"$apiUrl\"")
         minSdk = 26
         targetSdk = 36
         versionCode = providers.environmentVariable("SCHOOLDAY_BUILD_NUMBER").orElse("1").get().toInt()

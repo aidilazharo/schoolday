@@ -3,6 +3,8 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+env:
+  SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
 permissions:
   contents: read
 concurrency:
@@ -92,7 +94,7 @@ jobs:
           retention-days: 30
   publish:
     needs: build
-    if: vars.GOOGLE_PLAY_INTERNAL_ENABLED == 'true'
+    if: vars.GOOGLE_PLAY_INTERNAL_ENABLED == 'true' && vars.SCHOOLDAY_API_URL != ''
     runs-on: ubuntu-latest
     permissions:
       contents: read

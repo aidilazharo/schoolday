@@ -1,5 +1,7 @@
 # Schoolday
 
+> **Current account/messaging pilot:** the shipping iOS, Android and web entry points use real email-code authentication and invite-only encrypted text chats; demo login is no longer reachable. Earlier feature descriptions below refer to retained local prototype fixtures, not live functionality. Configure the HTTPS account service before publishing. See [deployment and pilot limitations](docs/account-messaging-pilot.md).
+
 Native-first, offline-first school communication platform. One monorepo; three independent clients. No React Native, Expo, Capacitor, Rust or mandatory messaging server.
 
 | Platform | Stack | Build |

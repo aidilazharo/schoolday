@@ -1,3 +1,4 @@
+import {LiveApp} from './LiveApp';
 import {pilotMode,releaseAllows} from './releaseScope.ts';
 import {Games} from './Games';
 import {Calls} from './Calls';
@@ -116,5 +117,5 @@ function Workspace({db,user,logout}:{db:Database;user:User;logout:()=>void}){
 
   </main>;
 }
-createRoot(document.getElementById('root')!).render(<App/>);
+createRoot(document.getElementById('root')!).render(<LiveApp/>);
 if(import.meta.env.PROD&&'serviceWorker' in navigator)window.addEventListener('load',()=>navigator.serviceWorker.register(import.meta.env.BASE_URL+'sw.js').catch(console.warn));

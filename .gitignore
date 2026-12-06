@@ -23,3 +23,11 @@ xcuserdata/
 /apps/ios/Schoolday/InstitutionLogoData.swift
 /apps/android/app/src/main/java/com/schoolday/app/InstitutionLogoData.kt
 /shared/branding/transparent-logos.json
+
+# Private account database and deployment credentials
+*.sqlite
+*.sqlite-wal
+*.sqlite-shm
+*.sqlite3
+*.sqlite3-wal
+*.sqlite3-shm
