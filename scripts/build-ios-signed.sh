@@ -69,6 +69,17 @@ app="$work/Schoolday.xcarchive/Products/Applications/Schoolday.app"
 codesign --verify --deep --strict "$app"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = "$BUNDLE_ID"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")" = "$SCHOOLDAY_BUILD_NUMBER"
+# App Store validation 90474: universal iPad apps need all four orientations.
+python3 - "$app/Info.plist" <<'PY'
+import plistlib, sys
+with open(sys.argv[1], "rb") as f:
+    p = plistlib.load(f)
+required = {"UIInterfaceOrientation" + x for x in ("Portrait", "PortraitUpsideDown", "LandscapeLeft", "LandscapeRight")}
+for key in ("UISupportedInterfaceOrientations", "UISupportedInterfaceOrientations~ipad"):
+    if not required.issubset(p.get(key, [])):
+        raise SystemExit(f"Missing required iPad orientations in archived Info.plist: {key}")
+print("Archived Info.plist orientation validation passed.")
+PY
 xcodebuild -exportArchive -archivePath "$work/Schoolday.xcarchive" -exportPath "$work/export" -exportOptionsPlist "$work/export.plist"
 ipa=$(find "$work/export" -maxdepth 1 -name '*.ipa' -type f -print -quit)
 test -s "$ipa"
