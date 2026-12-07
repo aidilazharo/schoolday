@@ -11,7 +11,8 @@ private struct LiveCapabilities: Decodable {
     let privateSync: Bool
     let walletSettlement: Bool
 }
-private struct LiveServiceStatus: Decodable { let mode: String; let capabilities: LiveCapabilities }
+private struct LiveServiceHealth: Decodable { let database: String; let authentication: String; let email: String }
+private struct LiveServiceStatus: Decodable { let mode: String; let capabilities: LiveCapabilities; let serviceHealth: LiveServiceHealth? }
 private struct LiveConversation: Decodable { let conversationId: String }
 private struct LiveOK: Decodable { let ok: Bool }
 private struct LiveEnvelope: Decodable { let id: String; let sender: String; let ciphertext: String; let created: Int64 }
@@ -92,6 +93,7 @@ struct LiveSchooldayView: View {
     @State private var registering = false
     @State private var service: LiveServiceStatus?
     @State private var serviceError = false
+    @State private var checkingService = false
     @State private var localStoreWarning = false
     @State private var name = ""
     @State private var nric = ""
@@ -111,6 +113,25 @@ struct LiveSchooldayView: View {
     @State private var status = ""
     @State private var busy = false
 
+    private var authReady: Bool {
+        guard let service, service.capabilities.accountAuthentication else { return false }
+        guard let health = service.serviceHealth else { return true }
+        return health.authentication == "ready" && health.database == "ready" && health.email != "not_configured"
+    }
+    private var serviceDotColor: Color {
+        if liveURL == nil || serviceError { return Color(red: 0.86, green: 0.15, blue: 0.15) }
+        if checkingService || !authReady || service?.serviceHealth?.email != "configured" { return Color(red: 0.85, green: 0.47, blue: 0.02) }
+        return Color(red: 0.09, green: 0.64, blue: 0.29)
+    }
+    private var serviceDotLabel: String {
+        if liveURL == nil || serviceError { return "API unavailable or not configured" }
+        if checkingService || service == nil { return "Checking services" }
+        if service?.capabilities.accountAuthentication != true { return "Authentication disabled" }
+        if service?.serviceHealth == nil { return "API reachable; detailed readiness not verified" }
+        if !authReady { return "Required services unavailable" }
+        if service?.serviceHealth?.email != "configured" { return "Email configuration unverified" }
+        return "API, database and authentication ready; email configured"
+    }
     var body: some View {
         NavigationStack {
             Form {
@@ -183,7 +204,7 @@ struct LiveSchooldayView: View {
                                 if registering { b["fullName"]=name; b["nric"]=nric; b["adult"]=adult; b["consent"]=consent }
                                 let r:LiveChallenge=try await liveRequest(registering ? "/v1/auth/register" : "/v1/auth/login",b)
                                 challenge=r.requestId; nric="";status="If eligible, a six-digit code has been sent."
-                            } }.disabled(busy || liveURL == nil || service?.capabilities.accountAuthentication != true || email.isEmpty || (registering && (service?.capabilities.accountRegistration != true || !adult || !consent || name.isEmpty || nric.isEmpty)))
+                            } }.disabled(busy || liveURL == nil || !authReady || email.isEmpty || (registering && (service?.capabilities.accountRegistration != true || !adult || !consent || name.isEmpty || nric.isEmpty)))
                         } else {
                             Text("Check your email for the six-digit login code.")
                             TextField("Login code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
@@ -197,12 +218,19 @@ struct LiveSchooldayView: View {
                     }
                 }
                 if serviceError { Section { Text("Unable to check account service availability."); Button("Retry connection") { Task { await refreshService() } } } }
-                if let service, !service.capabilities.accountAuthentication { Text("Account authentication is temporarily unavailable.").font(.caption) }
+                if let service, !authReady { Section { Text(service.capabilities.accountAuthentication ? "Authentication dependencies are unavailable." : "Account authentication is temporarily unavailable.").font(.caption); Button("Retry connection") { Task { await refreshService() } }.disabled(checkingService) } }
                 if let service, service.capabilities.accountAuthentication && !service.capabilities.accountRegistration { Text("New registrations are currently closed. Existing users can sign in.").font(.caption) }
                 if localStoreWarning { Text("Local storage unavailable. Online features remain available.").font(.caption) }
                 if liveURL == nil { Text("Account service is not configured. Ask the Schoolday administrator.").foregroundStyle(.red) }
                 if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
-                Section { Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required; not an emergency service. Sessions and pairing keys are not saved on this device.").font(.caption);Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption) }
+                Section { Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required; not an emergency service. Sessions and pairing keys are not saved on this device.").font(.caption);Button {
+                    Task { await refreshService() }
+                } label: {
+                    HStack(spacing: 6) {
+                        Circle().fill(serviceDotColor).frame(width: 8, height: 8)
+                        Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption).foregroundStyle(.primary)
+                    }
+                }.buttonStyle(.plain).disabled(checkingService).accessibilityLabel(serviceDotLabel + ". Check again") }
             }.navigationTitle("schoolday")
         }
         .sheet(isPresented: $showStartupQuiz) {
@@ -211,7 +239,10 @@ struct LiveSchooldayView: View {
         .onChange(of: session?.token) { _, _ in learningBalance = nil; showStartupQuiz = true }
         .task {
             do { try LiveLocalStore.prepare() } catch { localStoreWarning = true }
-            await refreshService()
+            while !Task.isCancelled {
+                await refreshService()
+                do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { break }
+            }
         }
         .task(id: conversationID) {
             guard !conversationID.isEmpty else { return }
@@ -222,10 +253,12 @@ struct LiveSchooldayView: View {
         }
     }
     @MainActor private func refreshService() async {
-        guard liveURL != nil else { return }
-        serviceError=false
+        guard liveURL != nil, !checkingService else { return }
+        checkingService=true
+        defer { checkingService=false }
         do {
             service = try await liveRequest("/v1/auth/status")
+            serviceError=false
             if service?.capabilities.accountRegistration != true { registering=false }
         } catch { service=nil; serviceError=true }
     }
