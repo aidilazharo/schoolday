@@ -8,7 +8,8 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
   const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
   const mail=new Map(),email='pilot@example.invalid',other='duplicate@example.invalid';
-  const routes=createAccountRoutes({pool,secret:'a'.repeat(64),allowedEmails:[email,other],origins:['https://app.schoolday.my'],sendCode:async(e,c)=>mail.set(e,c)});
+  let now=Date.now();
+  const routes=createAccountRoutes({pool,clock:()=>now,secret:'a'.repeat(64),allowedEmails:[email,other],origins:['https://app.schoolday.my'],sendCode:async(e,c)=>mail.set(e,c)});
   const server=createApi({pool,accountRoutes:routes,registrationEnabled:true,origins:['https://app.schoolday.my'],mode:'production'});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
@@ -24,6 +25,27 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   const session=results.find(r=>r.status===200).data;
   const row=(await pool.query('SELECT nric_digest FROM users WHERE id=$1',[session.user.id])).rows[0];assert.equal(row.nric_digest.length,64);assert.notEqual(row.nric_digest,register.nric);
   assert.equal((await call('/v1/auth/register',{...register,email:other})).status,200);assert.equal(mail.has(other),false);
+  assert.equal((await call('/v1/auth/startup-quiz',{})).status,401);
+  const quiz=await call('/v1/auth/startup-quiz',{},session.token);
+  assert.equal(quiz.status,200);assert.equal(quiz.data.balance,0);
+  assert.equal(quiz.data.settled,false);assert.equal('correct' in quiz.data,false);
+  const [a,b]=quiz.data.prompt.match(/\d+/g).map(Number);
+  const answer=a+b;
+  const attempt={slot:quiz.data.slot,answer};
+  const scored=await Promise.all([call('/v1/auth/startup-quiz/answer',attempt,session.token),call('/v1/auth/startup-quiz/answer',attempt,session.token)]);
+  for(const v of scored){assert.equal(v.status,200);assert.equal(v.data.delta,1);assert.equal(v.data.balance,1);}
+  assert.equal((await call('/v1/auth/startup-quiz',{},session.token)).data.settled,true);
+  now+=300000;
+  const next=await call('/v1/auth/startup-quiz',{},session.token);
+  assert.equal(next.data.balance,1);assert.equal(next.data.settled,false);
+  const [x,y]=next.data.prompt.match(/\d+/g).map(Number);
+  const wrong=await call('/v1/auth/startup-quiz/answer',{slot:next.data.slot,answer:next.data.options.find(n=>n!==x+y)},session.token);
+  assert.equal(wrong.status,200);assert.equal(wrong.data.correct,false);assert.equal(wrong.data.delta,-1);assert.equal(wrong.data.balance,0);
+  now+=300000;
+  const skipped=await call('/v1/auth/startup-quiz',{},session.token);
+  assert.equal(skipped.data.balance,0);assert.equal(skipped.data.settled,false);
+  assert.equal((await pool.query('SELECT COUNT(*) FROM startup_quiz_attempts WHERE user_id=$1',[session.user.id])).rows[0].count,'2');
+  assert.equal((await pool.query('SELECT COUNT(*) FROM point_ledger WHERE user_id=$1',[session.user.id])).rows[0].count,'0');
   assert.equal((await call('/v1/auth/logout',{},session.token)).status,200);
   assert.equal((await pool.query('SELECT count(*) FROM sessions WHERE user_id=$1',[session.user.id])).rows[0].count,'0');
   const pending=await call('/v1/auth/register',{...register,email:other,nric:'900101010098'});
