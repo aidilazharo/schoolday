@@ -11,9 +11,11 @@
     "released"
   ],
   "policy": {
-    "selection": "approved open user issue first; otherwise one eligible ready P0/P1 item; no work while an AI fix PR is open",
-    "completed": "retain evidence and history; only verified or released prerequisites unlock work",
-    "autoMerge": false
+    "selection": "approved open user issue first; otherwise one dependency-ready, auto-eligible P0/P1 task; no implementation while an open PR exists",
+    "completed": "retain commit and test evidence; regression-passing changes are partial with implementationStatus=acceptance_pending until task-specific acceptance is verified; only verified or released prerequisites unlock work",
+    "autoMerge": true,
+    "automaticImplementation": "central run.sh prepares bounded web changes when idle, independently validates during 00:00–06:00 server-local time, and fast-forwards main only after successful regression",
+    "scope": "automatic publication currently covers explicitly eligible web tasks SD-007, SD-008, SD-010, SD-026, SD-028 and SD-029; security, payments, data migrations, native signing and other non-eligible work remain gated"
   },
   "tasks": [
     {
