@@ -2,6 +2,7 @@ import {createServer} from 'node:http';
 import {DatabaseSync} from 'node:sqlite';
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
+import {createWallet,WalletError} from './wallet.mjs';
 const TTL=10*60_000, HOUR=3600_000, DAY=24*HOUR;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
@@ -14,7 +15,7 @@ const body=async req=>{
  let size=0,parts=[];for await(const p of req){size+=p.length;if(size>24576)fail(413,'Request too large');parts.push(p)}
  try{const v=JSON.parse(Buffer.concat(parts).toString());if(!v||Array.isArray(v)||typeof v!=='object')throw 0;return v}catch{fail(400,'Invalid request')}
 };
-export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=null,enabled=false,clock=Date.now}){
+export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=null,enabled=false,clock=Date.now,walletOptions={}}){
  if(typeof secret!=='string'||!/^[0-9a-f]{64}$/i.test(secret))throw Error('SCHOOLDAY_AUTH_SECRET must be 32 random bytes in hex');
  const db=new DatabaseSync(dbPath);
  db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;');
@@ -27,6 +28,7 @@ export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=n
  CREATE TABLE IF NOT EXISTS messages(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL,conversation TEXT NOT NULL REFERENCES conversations(id),sender TEXT NOT NULL REFERENCES users(id),ciphertext TEXT NOT NULL,created INTEGER NOT NULL);
  CREATE INDEX IF NOT EXISTS message_conversation ON messages(conversation,seq);
  `);
+ const wallet=createWallet(db,{...walletOptions,clock});
  const digest=(purpose,v)=>createHmac('sha256',Buffer.from(secret,'hex')).update(purpose+'\0'+v).digest('hex');
  const now=()=>clock();
  const rate=(key,max,window=HOUR)=>{
@@ -70,6 +72,12 @@ export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=n
    if(req.method==='OPTIONS'){res.writeHead(204);res.end();return}
    const path=new URL(req.url,'http://local').pathname;
    if(req.method==='GET'&&path==='/health'){respond(res,200,{status:'ok',registrationEnabled:enabled});return}
+   // Stripe sends signed raw bytes, independent of browser sessions.
+   if(req.method==='POST'&&path==='/v1/payments/stripe/webhook'){
+     let size=0;const chunks=[];
+     for await(const p of req){size+=p.length;if(size>262144)fail(413,'Request too large');chunks.push(p)}
+     respond(res,200,wallet.webhook(Buffer.concat(chunks),req.headers['stripe-signature']));return;
+   }
    if(!enabled)fail(503,'Schoolday account service is not enabled');
    if(req.method==='POST'&&['/v1/auth/register','/v1/auth/login'].includes(path)){
      const b=await body(req),email=emailOf(b.email),kind=path.endsWith('register')?'register':'login';
@@ -109,6 +117,9 @@ export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=n
      }catch(e){db.exec('ROLLBACK');throw e}return;
    }
    const {u,d}=authenticate(req);
+   if(req.method==='GET'&&path==='/v1/wallet'){respond(res,200,wallet.view(u));return}
+   if(req.method==='POST'&&path==='/v1/wallet/stripe/checkout'){rate('checkout:'+u.id,5);const b=await body(req);respond(res,200,await wallet.checkout(u,b.packageId));return}
+   if(path.startsWith('/v1/wallet/'))fail(404,'This payment or redemption method is not enabled');
    if(req.method==='POST'&&path==='/v1/auth/logout'){db.prepare('DELETE FROM sessions WHERE digest=?').run(d);respond(res,200,{ok:true});return}
    if(req.method==='POST'&&path==='/v1/chat/invite'){
      const b=await body(req),email=emailOf(b.email);
@@ -148,7 +159,7 @@ export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=n
    }
    fail(404,'Not found');
  }
- const http=createServer((req,res)=>{route(req,res).catch(e=>{if(!res.headersSent)respond(res,e instanceof Problem?e.status:500,{error:e instanceof Problem?e.message:'Service unavailable'});else res.end()})});
+ const http=createServer((req,res)=>{route(req,res).catch(e=>{if(!res.headersSent)respond(res,(e instanceof Problem||e instanceof WalletError)?e.status:500,{error:(e instanceof Problem||e instanceof WalletError)?e.message:'Service unavailable'});else res.end()})});
  http.requestTimeout=15000;http.headersTimeout=10000;
  return {http,db,close:()=>{clearInterval(cleanupTimer);http.close();db.close()}};
 }
@@ -161,6 +172,6 @@ if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
    const r=await fetch('https://api.resend.com/emails',{method:'POST',headers:{Authorization:'Bearer '+RESEND_API_KEY,'Content-Type':'application/json'},body:JSON.stringify({from:SCHOOLDAY_FROM,to:[email],subject:'Schoolday login code',text:'Your Schoolday login code is '+code+'. It expires in 10 minutes. Do not share it.'}),signal:AbortSignal.timeout(10000)});
    if(!r.ok)throw Error('Mail delivery failed');
  };
- const service=createService({dbPath:process.env.SCHOOLDAY_DB||'schoolday-accounts.sqlite',secret:SCHOOLDAY_AUTH_SECRET,sendCode,enabled,allowedEmails,origins:(SCHOOLDAY_WEB_ORIGINS||'').split(',').filter(Boolean)});
+ const service=createService({dbPath:process.env.SCHOOLDAY_DB||'schoolday-accounts.sqlite',secret:SCHOOLDAY_AUTH_SECRET,sendCode,enabled,allowedEmails,walletOptions:{stripeKey:process.env.STRIPE_SECRET_KEY,webhookSecret:process.env.STRIPE_WEBHOOK_SECRET,purchaserEmails:(process.env.SCHOOLDAY_PARENT_TEST_EMAILS||'').split(',').map(emailOf).filter(Boolean)},origins:(SCHOOLDAY_WEB_ORIGINS||'').split(',').filter(Boolean)});
  service.http.listen(Number(process.env.PORT||8790),process.env.HOST||'127.0.0.1',()=>console.log('Schoolday identity and encrypted relay ready'));
 }

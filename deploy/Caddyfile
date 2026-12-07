@@ -30,7 +30,7 @@ app.schoolday.my {
 }
 api.schoolday.my {
     import security
-    @account path /health /v1/auth/* /v1/chat/*
+    @account path /health /v1/auth/* /v1/chat/* /v1/wallet /v1/wallet/* /v1/payments/stripe/webhook
     handle @account {
         reverse_proxy messaging:8790
     }

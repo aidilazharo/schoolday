@@ -100,6 +100,7 @@ import java.util.UUID
             Text(s.name,style=MaterialTheme.typography.headlineSmall);Text(s.email)
             OutlinedButton(onClick={act{reset();LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}},enabled=!busy){Text("Sign out")}
             HorizontalDivider()
+            LivePointsWallet(token=s.token)
             Text("Private chat",style=MaterialTheme.typography.titleLarge)
             Text("Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.",style=MaterialTheme.typography.bodySmall)
             OutlinedTextField(target,{target=it},label={Text("Recipient email")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -133,5 +134,51 @@ import java.util.UUID
         HorizontalDivider()
         Text("Pilot: internet and open app required. No school roles, children, emergency use or real student records. Pairing keys and sessions are not saved on this device.",style=MaterialTheme.typography.bodySmall)
       }
+    }
+}
+
+@Composable
+private fun LivePointsWallet(token: String) {
+    var opened by remember { mutableStateOf(false) }
+    var data by remember(token) { mutableStateOf<JSONObject?>(null) }
+    var status by remember(token) { mutableStateOf("") }
+    var busy by remember { mutableStateOf(false) }
+    val scope = rememberCoroutineScope()
+    suspend fun refresh() {
+        busy = true
+        try {
+            data = LiveTransport.request("/v1/wallet", token=token)
+            status = ""
+        } catch (e: kotlinx.coroutines.CancellationException) { throw e }
+        catch (_: Exception) { status = "Wallet unavailable. Messaging remains free." }
+        finally { busy = false }
+    }
+    LaunchedEffect(token) { refresh() }
+    Card(Modifier.fillMaxWidth()) {
+        Column(Modifier.padding(12.dp), verticalArrangement=Arrangement.spacedBy(6.dp)) {
+            TextButton(onClick={opened=!opened}) { Text("Points wallet · " + (data?.optInt("balance")?.toString() ?: "—")) }
+            if(opened) {
+                Text("Google Play Billing is not enabled. No real purchases are available.", style=MaterialTheme.typography.bodySmall)
+                TextButton(onClick={scope.launch { refresh() }}, enabled=!busy){Text("Refresh balance")}
+                data?.optJSONArray("packages")?.let { packs ->
+                    for(i in 0 until packs.length()) {
+                        val p = packs.getJSONObject(i)
+                        Row(Modifier.fillMaxWidth(), horizontalArrangement=Arrangement.SpaceBetween){
+                            Text(p.getInt("points").toString()+" points")
+                            Text("RM "+String.format(java.util.Locale.ROOT,"%.2f",p.getInt("amountSen")/100.0))
+                        }
+                    }
+                }
+                Text("Planned optional extras (no deductions yet)",fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+                data?.optJSONArray("actions")?.let { actions ->
+                    for(i in 0 until actions.length()) {
+                        val a=actions.getJSONObject(i)
+                        Text(a.getString("title")+" · "+(if(a.getInt("points")==0)"Free" else a.getInt("points").toString()+" pts"))
+                    }
+                }
+                Text("Basic messaging, learning and safety remain free.",style=MaterialTheme.typography.bodySmall)
+                if(status.isNotBlank())Text(status)
+            }
+        }
     }
 }

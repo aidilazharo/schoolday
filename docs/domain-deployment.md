@@ -21,3 +21,5 @@ From the synchronized repository root, on the host:
 10. To serve public quiz/points JSON on api.schoolday.my, generate signed content using apps/api/scripts/build-content.mjs --production and a securely supplied CONTENT_SIGNING_KEY_PEM. Copy the complete generated public/ directory contents (v1/...) into /srv/schoolday/content; never deploy unsigned production content or the signing key. Until this is configured these routes return 404. Existing Cloudflare deployment is unaffected.
 
 API container updates are explicit: after reviewing relevant changes run docker compose -f deploy/compose.domains.yml up -d --build messaging. Keep persistent data and stable secrets; do not run docker compose down -v. The hourly web release does not automatically restart API or migrate its database. GitHub Pages is a public landing-page mirror; the real authenticated web app is on app.schoolday.my. Store builds still use independent publishing switches and are not production releases.
+
+For the test-only wallet, follow [points and payments](points-payments.md). Restart the messaging container and reload Caddy after configuring Stripe test secrets; never commit credentials.

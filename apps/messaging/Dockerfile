@@ -1,6 +1,6 @@
 FROM node:22-bookworm-slim
 WORKDIR /srv
-COPY apps/messaging/server.mjs .
+COPY apps/messaging/server.mjs apps/messaging/wallet.mjs apps/messaging/points-catalog.json ./
 RUN mkdir -p /data && chown node:node /data
 USER node
 ENV HOST=0.0.0.0 PORT=8790 SCHOOLDAY_DB=/data/accounts.sqlite

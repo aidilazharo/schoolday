@@ -1,0 +1,174 @@
+{
+  "version": 2,
+  "currency": "MYR",
+  "senPerPoint": 10,
+  "minimumPoints": 100,
+  "maximumPoints": 1000,
+  "purchaseIncrement": 100,
+  "packages": [
+    {
+      "id": "points_100",
+      "points": 100,
+      "amountSen": 1000
+    },
+    {
+      "id": "points_200",
+      "points": 200,
+      "amountSen": 2000
+    },
+    {
+      "id": "points_300",
+      "points": 300,
+      "amountSen": 3000
+    },
+    {
+      "id": "points_400",
+      "points": 400,
+      "amountSen": 4000
+    },
+    {
+      "id": "points_500",
+      "points": 500,
+      "amountSen": 5000
+    },
+    {
+      "id": "points_600",
+      "points": 600,
+      "amountSen": 6000
+    },
+    {
+      "id": "points_700",
+      "points": 700,
+      "amountSen": 7000
+    },
+    {
+      "id": "points_800",
+      "points": 800,
+      "amountSen": 8000
+    },
+    {
+      "id": "points_900",
+      "points": 900,
+      "amountSen": 9000
+    },
+    {
+      "id": "points_1000",
+      "points": 1000,
+      "amountSen": 10000
+    }
+  ],
+  "actions": [
+    {
+      "id": "avatar_initial",
+      "title": "First avatar",
+      "points": 0,
+      "status": "planned"
+    },
+    {
+      "id": "avatar_change",
+      "title": "Change avatar",
+      "points": 10,
+      "status": "planned"
+    },
+    {
+      "id": "nickname_initial",
+      "title": "First nickname",
+      "points": 0,
+      "status": "planned"
+    },
+    {
+      "id": "nickname_change",
+      "title": "Change nickname",
+      "points": 5,
+      "status": "planned"
+    },
+    {
+      "id": "community_question",
+      "title": "Optional community support question",
+      "points": 1,
+      "status": "planned"
+    },
+    {
+      "id": "basic_game",
+      "title": "Basic game",
+      "points": 0,
+      "status": "planned"
+    },
+    {
+      "id": "premium_game_session",
+      "title": "Premium multiplayer game session",
+      "points": 2,
+      "status": "planned"
+    },
+    {
+      "id": "avatar_frame",
+      "title": "Premium avatar frame",
+      "points": 10,
+      "status": "planned"
+    },
+    {
+      "id": "profile_theme",
+      "title": "Decorative profile theme",
+      "points": 10,
+      "status": "planned"
+    },
+    {
+      "id": "chat_wallpaper",
+      "title": "Premium chat wallpaper",
+      "points": 5,
+      "status": "planned"
+    },
+    {
+      "id": "sticker_pack",
+      "title": "Optional sticker pack",
+      "points": 5,
+      "status": "planned"
+    },
+    {
+      "id": "game_character",
+      "title": "Decorative game character",
+      "points": 20,
+      "status": "planned"
+    },
+    {
+      "id": "game_map",
+      "title": "Premium game map",
+      "points": 15,
+      "status": "planned"
+    }
+  ],
+  "free": [
+    "Registration and login",
+    "Account recovery and deletion",
+    "Private and school messaging",
+    "Essential learning and quizzes",
+    "School notices and assignments",
+    "Safety reporting and blocking",
+    "Technical and essential school support",
+    "Personal information corrections",
+    "Accessibility",
+    "Basic avatar, nickname and games"
+  ],
+  "rules": {
+    "parentOnly": true,
+    "childrenMayRequest": true,
+    "purchasedPointsExpire": false,
+    "transferable": false,
+    "cashOut": false,
+    "wagering": false,
+    "paidRandomRewards": false,
+    "negativeBalanceBlocksOnlyOptionalPurchases": true
+  },
+  "providers": {
+    "web": [
+      "stripe"
+    ],
+    "android": [
+      "google_play"
+    ],
+    "ios": [
+      "apple_storekit"
+    ],
+    "nativeStripe": "disabled_pending_regional_approval"
+  }
+}

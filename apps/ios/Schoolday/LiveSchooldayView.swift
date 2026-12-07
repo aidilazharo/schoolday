@@ -46,6 +46,39 @@ private extension Data {
     }
 }
 
+private struct LivePointsPackage: Decodable, Identifiable { let id: String; let points: Int; let amountSen: Int }
+private struct LivePointsAction: Decodable, Identifiable { let id: String; let title: String; let points: Int }
+private struct LivePointsWallet: Decodable { let balance: Int; let packages: [LivePointsPackage]; let actions: [LivePointsAction]; let free: [String] }
+private struct LivePointsSection: View {
+    let token: String
+    @State private var wallet: LivePointsWallet?
+    @State private var status = ""
+    var body: some View {
+        Section("Points wallet") {
+            DisclosureGroup(wallet.map { "\($0.balance) points" } ?? "Points") {
+                Text("Apple In-App Purchase is not enabled. No real purchases are available.")
+                    .font(.caption)
+                Button("Refresh balance") { Task { await refresh() } }
+                if let wallet {
+                    ForEach(wallet.packages) { p in
+                        HStack { Text("\(p.points) points"); Spacer(); Text(String(format: "RM %.2f", Double(p.amountSen)/100)) }
+                    }
+                    Text("Planned optional extras (no deductions yet)").font(.headline)
+                    ForEach(wallet.actions) { a in
+                        HStack { Text(a.title); Spacer(); Text(a.points == 0 ? "Free" : "\(a.points) pts") }
+                    }
+                    Text("Basic messaging, learning and safety remain free.").font(.caption)
+                }
+                if !status.isEmpty { Text(status).font(.caption) }
+            }
+        }.task { await refresh() }
+    }
+    @MainActor private func refresh() async {
+        do { wallet = try await liveRequest("/v1/wallet", token: token); status = "" }
+        catch { status = "Wallet unavailable. Messaging remains free." }
+    }
+}
+
 struct LiveSchooldayView: View {
     @State private var registering = false
     @State private var name = ""
@@ -75,6 +108,7 @@ struct LiveSchooldayView: View {
                         Text(session.user.email).font(.caption)
                         Button("Sign out", role: .destructive) { perform { reset(); let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } }.disabled(busy)
                     }
+                    LivePointsSection(token: session.token)
                     Section("Private chat") {
                         Text("Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.").font(.caption)
                         TextField("Recipient email", text: $target).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()

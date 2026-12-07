@@ -34,3 +34,5 @@ Run backend integration tests locally: node --test apps/messaging/tests/*.test.m
 See [hourly publishing](hourly-publishing.md) for release timing and watchdog behavior.
 
 For the schoolday.my hostname deployment, use [domain deployment](domain-deployment.md) instead of exposing a standalone public container.
+
+See [points and payments](points-payments.md) for the test-only wallet. No real-money or child purchases are enabled.

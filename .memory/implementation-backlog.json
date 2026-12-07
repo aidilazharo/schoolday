@@ -699,6 +699,37 @@
       "evidence": [],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false
+    },
+    {
+      "id": "SD-044",
+      "area": "Points",
+      "title": "Verified Stripe, Google Play and StoreKit payments",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [],
+      "platform": "all",
+      "acceptance": "Parent entitlement verified, web Stripe test and production approved, native verified consumables, replay-safe refunds and cross-platform server ledger; no client balance writes.",
+      "evidence": [
+        "apps/messaging/wallet.mjs",
+        "apps/messaging/points-catalog.json"
+      ],
+      "source": "User points purchase requirements",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-045",
+      "area": "Points",
+      "title": "Atomic optional feature redemption and child requests",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-044"
+      ],
+      "platform": "all",
+      "acceptance": "Server authorizes feature fulfillment and deduction together; verified guardian relationship; optional only, free core functions, no wagering or transfers.",
+      "evidence": [],
+      "source": "User points pricing requirements",
+      "autoEligible": false
     }
   ]
 }
