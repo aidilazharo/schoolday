@@ -1,4 +1,4 @@
-// DigitalOcean Node runtime. Account pilot requires explicit opt-in and an adult allowlist.
+// Production Node runtime; capabilities remain independently gated.
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -7,6 +7,7 @@ import pg from 'pg';
 import { databaseConfig } from './database.mjs';
 import { createAccountRoutes } from './accounts.mjs';
 import { createBrevoSender } from './brevo.mjs';
+import { serviceConfig } from './service-config.mjs';
 import { build } from '../scripts/build-content.mjs';
 const { Pool } = pg;
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
@@ -14,7 +15,10 @@ const contentPath = /^\/v1\/(?:manifest(?:\.sig)?\.json|points\/(?:policy|versio
 
 export { databaseConfig } from './database.mjs';
 
-export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null } = {}) {
+export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, origins = [] } = {}) {
+  const allowedOrigins = new Set(origins);
+  const registrationOpen = Boolean(accountRoutes && registrationEnabled);
+  const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateSync:false,accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
   return createServer(async (req, res) => {
     const json = (status, value) => {
       res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
@@ -22,17 +26,33 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
-      if (path.startsWith('/v1/auth/') && accountRoutes) return await accountRoutes(req,res,path);
+      if (path.startsWith('/v1/auth/')) {
+        const origin=req.headers.origin;
+        if(origin){
+          res.setHeader('Vary','Origin');
+          if(!allowedOrigins.has(origin))return json(403,{error:'Origin not allowed'});
+          res.setHeader('Access-Control-Allow-Origin',origin);
+          res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');
+          res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
+        }
+        if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
+        if(path==='/v1/auth/status'){
+          if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});
+          return json(200,{mode,capabilities,registrationMode:registrationOpen?'allowlist':'closed'});
+        }
+        if(!accountRoutes)return json(503,{error:'Account authentication is currently unavailable.'});
+        return await accountRoutes(req,res,path);
+      }
       if (!['GET','HEAD'].includes(req.method)) return json(405, {error:'method_not_allowed'});
       if (path === '/health' || path === '/v1/health' || path === '/') {
-        return json(200, {status:'ok', apiVersion:1, mode:'infrastructure', capabilities:{publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateSync:false,accountAuthentication:Boolean(accountRoutes)}});
+        return json(200, {status:'ok', apiVersion:1, mode, capabilities});
       }
       if (path === '/health/ready') {
         if (!pool) return json(503, {status:'not_ready',database:'not_configured'});
         try {
           await pool.query('SELECT 1');
           if (accountRoutes) await pool.query('SELECT id FROM users LIMIT 0');
-          return json(200, {status:'ready',database:'connected',mode:'infrastructure'});
+          return json(200, {status:'ready',database:'connected',mode});
         } catch {
           return json(503, {status:'not_ready',database:'unavailable'});
         }
@@ -61,22 +81,22 @@ async function main() {
   pool?.on('error', () => console.error('PostgreSQL idle connection error'));
   const signedContent = Boolean(process.env.CONTENT_SIGNING_KEY_PEM);
   if (signedContent) await build({privateKey:process.env.CONTENT_SIGNING_KEY_PEM,production:true});
-  const enabled = process.env.SCHOOLDAY_PILOT_ENABLED === 'true';
+  const service = serviceConfig(process.env);
   let accountRoutes = null;
-  if (enabled) {
-    if (!pool) throw new Error('Database required for pilot');
+  if (service.authEnabled) {
+    if (!pool) throw new Error('Database required for authentication');
     // Never auto-migrate at process startup. Explicit migration approval required.
     await pool.query('SELECT id FROM schema_migrations WHERE id = $1', ['001-baseline.sql']).then(r=>{if(r.rowCount!==1)throw Error('Schema not initialized');});
     accountRoutes = createAccountRoutes({pool,secret:process.env.SCHOOLDAY_AUTH_SECRET,
-      allowedEmails:(process.env.SCHOOLDAY_PILOT_EMAILS||'').split(','),
-      origins:(process.env.SCHOOLDAY_WEB_ORIGINS||'').split(','),
+      allowedEmails:service.registrationEmails, registrationEnabled:service.registrationEnabled, restrictLogin:service.restrictLogin,
+      origins:service.origins,
       sendCode:createBrevoSender(process.env)});
   }
-  const server = createApi({pool,signedContent,accountRoutes});
+  const server = createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,origins:service.origins});
   server.requestTimeout=15000; server.headersTimeout=10000;
   const port = Number(process.env.PORT || 8080);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid HTTP port');
-  server.listen(port, process.env.HOST || '0.0.0.0', () => console.log('Schoolday API infrastructure listening on port '+port));
+  server.listen(port, process.env.HOST || '0.0.0.0', () => console.log('Schoolday API '+service.mode+' listening on port '+port));
   for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => {
     const timeout = setTimeout(() => process.exit(1), 10000); timeout.unref();
     server.close(async () => { await pool?.end(); process.exit(0); });

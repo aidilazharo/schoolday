@@ -15,7 +15,7 @@ test('infrastructure health never claims authentication or unsigned content',asy
   assert.equal(health.capabilities.publicQuizDownloads,false);
   assert.equal((await fetch(url+'/health/ready')).status,503);
   assert.equal((await fetch(url+'/v1/manifest.json')).status,503);
-  assert.equal((await fetch(url+'/v1/auth/login',{method:'POST'})).status,405);
+  assert.equal((await fetch(url+'/v1/auth/login',{method:'POST'})).status,503);
 });
 test('readiness follows actual database probe',async t=>{
   let available=true;
@@ -33,4 +33,25 @@ test('database configuration requires TLS and preserves CA verification',()=>{
   assert.throws(()=>databaseConfig({...env,DATABASE_URL:env.DATABASE_URL.replace('require','disable')}));
   assert.throws(()=>databaseConfig({...env,DATABASE_URL:env.DATABASE_URL+'&sslcert=other'}));
   assert.equal(databaseConfig({}),null);
+});
+
+test('production reports real capabilities and handles disabled authentication CORS',async t=>{
+  const origin='https://app.schoolday.my';
+  const url=await serve(t,{mode:'production',origins:[origin]});
+  const health=await (await fetch(url+'/health')).json();
+  assert.equal(health.mode,'production');
+  assert.equal(health.capabilities.accountAuthentication,false);
+  assert.equal(health.capabilities.accountRegistration,false);
+  const status=await fetch(url+'/v1/auth/status',{headers:{Origin:origin}});
+  assert.equal(status.headers.get('access-control-allow-origin'),origin);
+  assert.equal((await status.json()).registrationMode,'closed');
+  const preflight=await fetch(url+'/v1/auth/register',{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});
+  assert.equal(preflight.status,204);
+  assert.equal(preflight.headers.get('access-control-allow-origin'),origin);
+  const disabled=await fetch(url+'/v1/auth/register',{method:'POST',headers:{Origin:origin}});
+  assert.equal(disabled.status,503);
+  assert.equal(disabled.headers.get('access-control-allow-origin'),origin);
+  const rejected=await fetch(url+'/v1/auth/status',{headers:{Origin:'https://untrusted.example'}});
+  assert.equal(rejected.status,403);
+  assert.equal(rejected.headers.get('access-control-allow-origin'),null);
 });

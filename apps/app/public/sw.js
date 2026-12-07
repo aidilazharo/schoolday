@@ -15,6 +15,6 @@ self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=aw
 self.addEventListener('fetch',event=>{
  const u=new URL(event.request.url);
  if(event.request.method!=='GET'||u.origin!==scope.origin||!u.pathname.startsWith(scope.pathname))return;
- if(event.request.mode==='navigate')event.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(scope.href))||fetch(event.request)})());
+ if(event.request.mode==='navigate')event.respondWith((async()=>{const c=await caches.open(CACHE);try{const response=await fetch(event.request,{cache:'no-store'});if(response.ok)return response}catch{}return (await c.match(scope.href))||Response.error()})());
  else if(u.pathname.startsWith(scope.pathname+'assets/'))event.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(event.request))||fetch(event.request)})());
 });

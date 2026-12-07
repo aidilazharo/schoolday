@@ -15,7 +15,7 @@ try{
   if(base){
    await page.route(base+'/v1/auth/**',async route=>{
     const p=route.request().url();
-    const data=p.endsWith('/verify')?{token:'fictional-test-session',user:{id:'fictional-test-user',fullName:'Fixture Tester',email:'fixture@example.invalid'}}:{requestId:'fixture-challenge'};
+    const data=p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:false,walletSettlement:false},registrationMode:'allowlist'}:p.endsWith('/verify')?{token:'fictional-test-session',user:{id:'fictional-test-user',fullName:'Fixture Tester',email:'fixture@example.invalid'}}:{requestId:'fixture-challenge'};
     await route.fulfill({json:data,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'POST,OPTIONS'}});
    });
   }

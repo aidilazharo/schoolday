@@ -13,10 +13,11 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({pool,secret,sendCode,allowedEmails,origins,clock=Date.now}){
-  if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account pilot configuration invalid');
+export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,restrictLogin=true,clock=Date.now}){
+  if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
-  if(!allow.size)throw Error('Adult pilot allowlist required');
+  if((registrationEnabled||restrictLogin)&&!allow.size)throw Error('Adult account allowlist required');
+  const eligible=(kind,email)=>kind==='register'?registrationEnabled&&allow.has(email):!restrictLogin||allow.has(email);
   const allowedOrigins=new Set(origins.map(v=>v.trim()).filter(Boolean));
   const digest=(purpose,value)=>createHmac('sha256',Buffer.from(secret,'hex')).update(purpose+'\0'+value).digest('hex');
   const transaction=async fn=>{const db=await pool.connect();try{await db.query('BEGIN');const result=await fn(db);await db.query('COMMIT');return result}catch(error){await db.query('ROLLBACK').catch(()=>{});throw error}finally{db.release()}};
@@ -38,14 +39,15 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails,origins,
       if(req.method!=='POST')fail(405,'Method not allowed');
       if(path==='/v1/auth/register'||path==='/v1/auth/login'){
         const b=await body(req),email=emailOf(b.email),kind=path.endsWith('register')?'register':'login';
+        if(kind==='register'&&!registrationEnabled)fail(403,'New account registration is currently closed.');
         if(!email)fail(400,'Enter a valid email address');
         const name=kind==='register'?nameOf(b.fullName):null,nric=kind==='register'?nricOf(b.nric):null;
-        if(kind==='register'&&(!name||!nric||b.adult!==true||b.consent!==true))fail(400,'Full name, 12-digit NRIC and adult pilot consent required');
+        if(kind==='register'&&(!name||!nric||b.adult!==true||b.consent!==true))fail(400,'Full name, 12-digit NRIC and adult registration consent required');
         await rate('auth:global',120);await rate('auth:email:'+email,5);
         const nd=nric?digest('nric',nric):null;
         if(nd)await rate('auth:nric:'+nd,5);
         const id=randomUUID(),code=String(randomInt(0,1000000)).padStart(6,'0');
-        const deliver=allow.has(email)&&await transaction(async db=>{
+        const deliver=eligible(kind,email)&&await transaction(async db=>{
           await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['schoolday-auth:'+email]);
           const existing=await one(db,'SELECT id FROM users WHERE email=$1',[email]);
           const duplicate=nd&&await one(db,'SELECT id FROM users WHERE nric_digest=$1',[nd]);
@@ -63,7 +65,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails,origins,
         await rate('verify:global',600);
         const result=await transaction(async db=>{
           const r=await one(db,'SELECT * FROM challenges WHERE id=$1 FOR UPDATE',[b.requestId]);
-          if(!r||Number(r.expires)<=clock()||Number(r.attempts)>=5||!allow.has(r.email))return null;
+          if(!r||Number(r.expires)<=clock()||Number(r.attempts)>=5||!eligible(r.kind,r.email))return null;
           const wanted=Buffer.from(r.code_digest,'hex'),got=Buffer.from(digest('otp',r.id+':'+b.code),'hex');
           if(wanted.length!==got.length||!timingSafeEqual(wanted,got)){
             await db.query('UPDATE challenges SET attempts=attempts+1 WHERE id=$1',[r.id]);return null;

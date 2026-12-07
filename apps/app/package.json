@@ -16,7 +16,9 @@
     "predev": "npm run generate:logos",
     "prebuild": "npm run generate:logos",
     "prebuild:pilot": "npm run generate:logos",
-    "pretest": "npm run generate:logos"
+    "pretest": "npm run generate:logos",
+    "build:production": "tsc --noEmit && vite build --mode production-site && node scripts/build-precache.mjs",
+    "prebuild:production": "npm run generate:logos"
   },
   "dependencies": {
     "react": "19.1.0",

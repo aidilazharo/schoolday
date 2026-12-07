@@ -9,7 +9,7 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
   const mail=new Map(),email='pilot@example.invalid',other='duplicate@example.invalid';
   const routes=createAccountRoutes({pool,secret:'a'.repeat(64),allowedEmails:[email,other],origins:['https://app.schoolday.my'],sendCode:async(e,c)=>mail.set(e,c)});
-  const server=createApi({pool,accountRoutes:routes});
+  const server=createApi({pool,accountRoutes:routes,registrationEnabled:true,origins:['https://app.schoolday.my'],mode:'production'});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
   const call=async(path,data,token)=>{const r=await fetch('http://127.0.0.1:'+server.address().port+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(data)});return {status:r.status,data:await r.json()}};
@@ -26,6 +26,15 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   assert.equal((await call('/v1/auth/register',{...register,email:other})).status,200);assert.equal(mail.has(other),false);
   assert.equal((await call('/v1/auth/logout',{},session.token)).status,200);
   assert.equal((await pool.query('SELECT count(*) FROM sessions WHERE user_id=$1',[session.user.id])).rows[0].count,'0');
-  const login=await call('/v1/auth/login',{email});assert.equal(login.status,200);
-  assert.equal((await call('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get(email)})).status,200);
+  const pending=await call('/v1/auth/register',{...register,email:other,nric:'900101010098'});
+  assert.equal(pending.status,200);assert.ok(mail.get(other));
+  const closedRoutes=createAccountRoutes({pool,secret:'a'.repeat(64),allowedEmails:[],registrationEnabled:false,restrictLogin:false,origins:[],sendCode:async(e,c)=>mail.set(e,c)});
+  const closedServer=createApi({pool,accountRoutes:closedRoutes,mode:'production'});
+  await new Promise(resolve=>closedServer.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{closedServer.closeAllConnections();await new Promise(resolve=>closedServer.close(resolve))});
+  const closed=async(path,data)=>{const r=await fetch('http://127.0.0.1:'+closedServer.address().port+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,data:await r.json()}};
+  assert.equal((await closed('/v1/auth/register',register)).status,403);
+  assert.equal((await closed('/v1/auth/verify',{requestId:pending.data.requestId,code:mail.get(other)})).status,400);
+  const login=await closed('/v1/auth/login',{email});assert.equal(login.status,200);
+  assert.equal((await closed('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get(email)})).status,200);
 });

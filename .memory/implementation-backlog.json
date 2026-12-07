@@ -32,7 +32,11 @@
         "apps/api/scripts/migrate-postgres.mjs",
         "apps/api/src/accounts.mjs",
         "apps/api/src/brevo.mjs",
-        "apps/api/tests/postgres.integration.mjs"
+        "apps/api/tests/postgres.integration.mjs",
+        "apps/api/src/service-config.mjs",
+        "apps/api/tests/service-config.test.mjs",
+        "apps/api/tests/server.test.mjs",
+        "apps/app/src/LiveApp.tsx"
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false
@@ -489,13 +493,18 @@
     {
       "id": "SD-030",
       "area": "Infrastructure",
-      "title": "Deploy DigitalOcean web pilot",
+      "title": "Deploy DigitalOcean production web application",
       "priority": "P0",
       "status": "partial",
       "dependsOn": [],
       "platform": "web",
       "acceptance": "Verified HTTPS deployment, health check, offline shell and version.",
-      "evidence": [],
+      "evidence": [
+        "apps/api/src/service-config.mjs",
+        "apps/api/tests/service-config.test.mjs",
+        "apps/api/tests/server.test.mjs",
+        "apps/app/src/LiveApp.tsx"
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false
     },
@@ -518,7 +527,11 @@
         "apps/api/scripts/migrate-postgres.mjs",
         "apps/api/src/accounts.mjs",
         "apps/api/src/brevo.mjs",
-        "apps/api/tests/postgres.integration.mjs"
+        "apps/api/tests/postgres.integration.mjs",
+        "apps/api/src/service-config.mjs",
+        "apps/api/tests/service-config.test.mjs",
+        "apps/api/tests/server.test.mjs",
+        "apps/app/src/LiveApp.tsx"
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false
@@ -771,6 +784,31 @@
         "apps/api/tests/postgres.integration.mjs"
       ],
       "source": "Unified database migration plan",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-047",
+      "area": "Release",
+      "title": "Production capability gates and controlled public launch",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-001",
+        "SD-002",
+        "SD-003",
+        "SD-004",
+        "SD-005",
+        "SD-006"
+      ],
+      "platform": "API + native + web",
+      "acceptance": "Production configuration, independent auth and registration switches, closed-by-default onboarding, capability-aware clients, verified deletion/retention, guardian consent and abuse controls, and live end-to-end regression before opening public registration.",
+      "evidence": [
+        "apps/api/src/service-config.mjs",
+        "apps/api/tests/service-config.test.mjs",
+        "apps/api/tests/postgres.integration.mjs",
+        "apps/app/src/LiveApp.tsx"
+      ],
+      "source": "Production deployment request",
       "autoEligible": false
     }
   ]
