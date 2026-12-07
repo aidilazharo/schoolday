@@ -22,5 +22,5 @@ kt=header+'package com.schoolday.app\ninternal object LiveSchema {\n    const va
 ts=header+'export const LIVE_SCHEMA_VERSION = '+str(c['schemaVersion'])+';\nexport const LIVE_MIGRATIONS = '+json.dumps([{'version':m['version'],'stores':m['stores']} for m in steps],separators=(',',':'))+';\n'
 write('apps/ios/Schoolday/LiveSchema.swift',swift)
 write('apps/android/app/src/main/java/com/schoolday/app/LiveSchema.kt',kt)
-write('apps/web/src/liveSchema.ts',ts)
+write('apps/app/src/liveSchema.ts',ts)
 print('Local schema definitions verified/generated')

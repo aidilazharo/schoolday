@@ -15,7 +15,7 @@ Native-first, offline-first school communication platform. One monorepo; three i
 
 ## Run
 
-Web: `cd apps/web && npm install && npm test && npm run build && npm run dev`.
+Web: `cd apps/app && npm install && npm test && npm run build && npm run dev`.
 
 iOS (macOS): `brew install xcodegen`, then `cd apps/ios && xcodegen generate && open Schoolday.xcodeproj`. Set signing in Xcode for physical devices. Minimum iOS 17.
 
@@ -180,4 +180,4 @@ Connect → Games includes a browser lab for chess, Tic-Tac-Toe and a block-styl
 
 ## First-release web pilot and DigitalOcean
 
-See [first-release scope](docs/first-release.md) and [DigitalOcean deployment](docs/digitalocean.md). The pilot is fictional-data-only; production identity, remote messaging, safeguarding and wallet settlement are release blockers. The existing GitHub Pages development build is unchanged. Use `npm run build:pilot` from apps/web after generating logos from the repository root.
+See [first-release scope](docs/first-release.md) and [DigitalOcean deployment](docs/digitalocean.md). The pilot is fictional-data-only; production identity, remote messaging, safeguarding and wallet settlement are release blockers. The existing GitHub Pages development build is unchanged. Use `npm run build:pilot` from apps/app after generating logos from the repository root.

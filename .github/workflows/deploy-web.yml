@@ -54,14 +54,14 @@ jobs:
         with:
           node-version: '22'
       - name: Install, test and build
-        working-directory: apps/web
+        working-directory: apps/app
         run: |
           npm install --no-audit --no-fund
           npm test
           npm run build:pilot
           sed -i "s/schoolday-shell-vdev/schoolday-shell-v$SCHOOLDAY_VERSION/" dist/sw.js
       - name: Browser responsive checks
-        working-directory: apps/web
+        working-directory: apps/app
         run: |
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium
@@ -70,21 +70,21 @@ jobs:
         if: always()
         with:
           name: responsive-screenshots
-          path: apps/web/responsive-screenshots/
+          path: apps/app/responsive-screenshots/
           if-no-files-found: ignore
       - name: Package web release
-        working-directory: apps/web/dist
+        working-directory: apps/app/dist
         run: zip -qr "../schoolday-web-v$SCHOOLDAY_VERSION.zip" .
       - uses: actions/upload-artifact@v4
         with:
           name: schoolday-web-release
-          path: apps/web/schoolday-web-v*.zip
+          path: apps/app/schoolday-web-v*.zip
           if-no-files-found: error
       - name: Assemble domain release bundle
         run: |
           mkdir -p domain-web/app domain-web/site
-          cp -a apps/web/dist/. domain-web/app/
-          cp -a apps/site/. domain-web/site/
+          cp -a apps/app/dist/. domain-web/app/
+          cp -a apps/web/. domain-web/site/
           printf '%s\n' "$GITHUB_SHA" > domain-web/release-sha
           test -s domain-web/app/index.html
           test -s domain-web/site/index.html
@@ -97,7 +97,7 @@ jobs:
       # The public Pages mirror contains only the landing page, never login forms.
       - uses: actions/upload-pages-artifact@v3
         with:
-          path: apps/site
+          path: apps/web
   deploy:
     needs: build
     runs-on: ubuntu-latest

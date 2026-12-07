@@ -7,16 +7,16 @@ cd "$tmp"
 git init -q
 git config user.email test@example.invalid
 git config user.name Test
-mkdir -p apps/{web,android,ios} shared scripts
+mkdir -p apps/{app,web,android,ios} shared scripts
 cp "$src/scripts/check-publishing.sh" scripts/
-echo a > apps/web/source
+echo a > apps/app/source
 git add .; git commit -qm baseline
 baseline=$(git rev-parse HEAD)
 check(){ local out; out=$(GITHUB_OUTPUT=/dev/stdout bash "$src/scripts/release-change.sh" "$1" "$baseline"); grep -qx "changed=$2" <<< "$out"; }
 check web false
 echo docs > README.md; git add .; git commit -qm docs
 check web false
-echo b > apps/web/source; git add .; git commit -qm web
+echo b > apps/app/source; git add .; git commit -qm web
 check web true
 check android false
 git tag "schoolday-published/web/$(git rev-parse HEAD)"

@@ -1,4 +1,6 @@
 # DigitalOcean web pilot
+
+Source directories: `apps/web` is the public static website (schoolday.my); `apps/app` is the React application (app.schoolday.my). The existing React Docker build uses repository root context because it shares logo/schema generators and resources. Update any existing App Platform public website component source directory from `apps/site` to `apps/web` before its next deployment.
 Recommended target: App Platform in Singapore (sgp), a Docker web service with a single basic-xs instance. This reproducibly generates the transparent logos, builds React/Vite at /, runs the existing Node tests plus scope tests, and serves static assets via Nginx. No account API or personal data storage is deployed. GitHub Pages remains the development build at /schoolday/.
 
 1. Connect GitHub and authorize aidilazharo/schoolday in DigitalOcean.

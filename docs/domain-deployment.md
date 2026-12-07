@@ -1,7 +1,7 @@
 # schoolday.my domain deployment
 Three independent HTTPS origins:
-- schoolday.my — public one-page site in apps/site. No account data or analytics.
-- app.schoolday.my — compiled web client; only approved adults may register during the pilot.
+- schoolday.my — public one-page site in apps/web. No account data or analytics.
+- app.schoolday.my — compiled web client in apps/app; only approved adults may register during the pilot.
 - api.schoolday.my — persistent messaging/account service, with optional signed public quiz and policy content.
 
 ## DNS and hosting

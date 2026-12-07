@@ -19,7 +19,7 @@ xcuserdata/
 .pio/
 
 # Generated embedded logo assets (regenerate from canonical Base64 source)
-/apps/web/src/logoData.ts
+/apps/app/src/logoData.ts
 /apps/ios/Schoolday/InstitutionLogoData.swift
 /apps/android/app/src/main/java/com/schoolday/app/InstitutionLogoData.kt
 /shared/branding/transparent-logos.json

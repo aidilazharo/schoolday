@@ -2,7 +2,7 @@
 # Start the local Schoolday web client; let the caller supervise this process.
 set -euo pipefail
 ROOT="$(cd -- "$(dirname -- "${BASH_SOURCE[0]}")/.." && pwd)"
-WEB="$ROOT/apps/web"
+WEB="$ROOT/apps/app"
 MODE="${1:-${SCHOOLDAY_MODE:-release-check}}"
 HOST="${SCHOOLDAY_HOST:-127.0.0.1}"
 PORT="${SCHOOLDAY_PORT:-4173}"
