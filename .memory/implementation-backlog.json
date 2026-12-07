@@ -661,8 +661,13 @@
         "SD-004"
       ],
       "platform": "native",
-      "acceptance": "Entitlements and actual OS enforcement, emergency access and consent.",
-      "evidence": [],
+      "acceptance": "Free offline quiz and timer preview implemented. Real enforcement requires verified guardian/child, iOS Family Controls and Device Activity extension signing, Android managed device authorization, background expiry/reboot and offline recovery tests. Essential access never restricted.",
+      "evidence": [
+        "shared/study-to-play/quiz.json",
+        "apps/ios/Schoolday/StudyToPlayView.swift",
+        "apps/android/app/src/main/java/com/schoolday/app/StudyToPlay.kt",
+        "apps/web/src/StudyToPlay.tsx"
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false
     },

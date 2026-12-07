@@ -1,6 +1,7 @@
 import {useState,useEffect} from 'react';
 import './live.css';
 import {Wallet} from './Wallet';
+import {StudyToPlay} from './StudyToPlay';
 import {prepareLiveStore} from './liveStore';
 type User={id:string;fullName:string;email:string};
 type Session={token:string;user:User};
@@ -38,6 +39,7 @@ export function LiveApp(){
  function enter(id:string,key:CryptoKey){setAccepted(false);setMessages([]);setChat({id,key})}
  function reset(){setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');setAdult(false);setConsent(false)}
  return <main className="live-shell"><header><strong>schoolday</strong><small data-app-version>{version}</small></header>
+ <StudyToPlay/>
  {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
  {!base&&<p role="alert">Account service is not configured. Ask the Schoolday administrator.</p>}
  {!session?<section className="live-card"><h1>{register?'Register':'Sign in'}</h1>
