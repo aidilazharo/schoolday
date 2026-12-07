@@ -84,6 +84,42 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!result)fail(400,'Invalid or expired code');
         return send(res,200,result);
       }
+      if(path==='/v1/auth/startup-quiz'||path==='/v1/auth/startup-quiz/answer'){
+        const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
+        if(!match)fail(401,'Please sign in again');
+        const user=await one(pool,'SELECT user_id FROM sessions WHERE digest=$1 AND expires>$2',[digest('session',match[1]),clock()]);
+        if(!user)fail(401,'Please sign in again');
+        const installed=await one(pool,"SELECT to_regclass('startup_quiz_attempts') AS name",[]);
+        if(!installed?.name)fail(503,'Quiz points are temporarily unavailable');
+        const slot=Math.floor(clock()/300000);
+        const question=(s)=>{
+          const seed=Buffer.from(digest('startup-quiz-v1',user.user_id+':'+s),'hex');
+          const a=2+seed[0]%8,b=1+seed[1]%9,correct=a+b;
+          const options=[correct,correct+1,correct+2,correct-1];
+          for(let i=options.length-1;i>0;i--){const j=seed[2+i]%(i+1);[options[i],options[j]]=[options[j],options[i]];}
+          return {slot:s,prompt:a+' + '+b+' = ?',options,correct};
+        };
+        const balance=async db=>Number((await one(db,'SELECT COALESCE(SUM(delta),0) AS total FROM startup_quiz_attempts WHERE user_id=$1',[user.user_id])).total);
+        if(path==='/v1/auth/startup-quiz'){
+          await rate('startup-quiz:read:'+user.user_id,60);
+          const q=question(slot),old=await one(pool,'SELECT correct,delta FROM startup_quiz_attempts WHERE user_id=$1 AND slot=$2',[user.user_id,slot]);
+          return send(res,200,{slot:q.slot,prompt:q.prompt,options:q.options,settled:Boolean(old),balance:await balance(pool)});
+        }
+        const b=await body(req);
+        if(!Number.isSafeInteger(b.slot)||!Number.isSafeInteger(b.answer)||b.slot>slot||b.slot<slot-1)fail(400,'Quiz expired. Open a new question.');
+        const q=question(b.slot);
+        if(!q.options.includes(b.answer))fail(400,'Choose one of the displayed answers');
+        await rate('startup-quiz:answer:'+user.user_id,60);
+        const result=await transaction(async db=>{
+          // Serialize per account and return the first settled answer on retries.
+          await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[user.user_id]);
+          const correct=b.answer===q.correct;
+          await db.query('INSERT INTO startup_quiz_attempts(user_id,slot,correct,delta,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id,slot) DO NOTHING',[user.user_id,b.slot,correct,correct?1:-1,clock()]);
+          const row=await one(db,'SELECT correct,delta FROM startup_quiz_attempts WHERE user_id=$1 AND slot=$2',[user.user_id,b.slot]);
+          return {correct:row.correct,delta:Number(row.delta),correctAnswer:q.correct,balance:await balance(db)};
+        });
+        return send(res,200,result);
+      }
       if(path==='/v1/auth/logout'){
         const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
         if(!match)fail(401,'Please sign in again');
