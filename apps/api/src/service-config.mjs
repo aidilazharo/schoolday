@@ -7,13 +7,13 @@ export function serviceConfig(env) {
   const legacy=env.SCHOOLDAY_AUTH_ENABLED===undefined && env.SCHOOLDAY_REGISTRATION_ENABLED===undefined && env.SCHOOLDAY_REGISTRATION_MODE===undefined;
   const authEnabled=flag('SCHOOLDAY_AUTH_ENABLED',flag('SCHOOLDAY_PILOT_ENABLED',false));
   const registrationEnabled=authEnabled&&flag('SCHOOLDAY_REGISTRATION_ENABLED',legacy&&authEnabled);
-  const registrationMode=env.SCHOOLDAY_REGISTRATION_MODE||(registrationEnabled?'allowlist':'closed');
-  if(!['closed','allowlist'].includes(registrationMode))throw Error('Public registration is not supported');
-  if(registrationEnabled&&registrationMode!=='allowlist')throw Error('Registration requires allowlist mode');
+  const registrationMode=env.SCHOOLDAY_REGISTRATION_MODE||(registrationEnabled?(legacy?'allowlist':mode==='production'?'public':'allowlist'):'closed');
+  if(!['closed','allowlist','public'].includes(registrationMode))throw Error('Invalid registration mode');
+  if(registrationEnabled&&registrationMode==='closed')throw Error('Registration requires public or allowlist mode');
   const registrationEmails=(env.SCHOOLDAY_REGISTRATION_EMAILS??env.SCHOOLDAY_PILOT_EMAILS??'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean);
   if(registrationEmails.some(x=>x.length>254||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(x)))throw Error('Invalid registration allowlist');
-  if(registrationEnabled&&!registrationEmails.length)throw Error('Registration allowlist required');
+  if(registrationEnabled&&registrationMode==='allowlist'&&!registrationEmails.length)throw Error('Registration allowlist required');
   const origins=(env.SCHOOLDAY_WEB_ORIGINS??(mode==='production'?'https://app.schoolday.my':'')).split(',').map(x=>x.trim()).filter(Boolean);
   for(const origin of origins){const u=new URL(origin);if(u.protocol!=='https:'||u.origin!==origin||u.username||u.password)throw Error('Invalid web origin')}
-  return {mode,authEnabled,registrationEnabled,registrationMode:registrationEnabled?'allowlist':'closed',registrationEmails,origins,restrictLogin:legacy};
+  return {mode,authEnabled,registrationEnabled,registrationMode:registrationEnabled?registrationMode:'closed',registrationEmails,origins,restrictLogin:legacy};
 }

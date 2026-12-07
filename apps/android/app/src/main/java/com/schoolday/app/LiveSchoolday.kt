@@ -96,7 +96,7 @@ import java.util.UUID
                 }
                 OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 if(registering){
-                    Text("Adult registration only, by approval. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.",style=MaterialTheme.typography.bodySmall)
+                    Text("Adults aged 18 or older can register using a verified email address. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.",style=MaterialTheme.typography.bodySmall)
                     Row{Checkbox(adult,{adult=it});Text("I am 18 or older")}
                     Row{Checkbox(consent,{consent=it});Text("I consent to the account data processing described above")}
                 }

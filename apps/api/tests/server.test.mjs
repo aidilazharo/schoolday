@@ -55,3 +55,11 @@ test('production reports real capabilities and handles disabled authentication C
   assert.equal(rejected.status,403);
   assert.equal(rejected.headers.get('access-control-allow-origin'),null);
 });
+
+test('public registration status reflects configured account routes',async t=>{
+ const url=await serve(t,{mode:'production',accountRoutes:async(_req,res)=>{res.writeHead(200);res.end('{}')},registrationEnabled:true,registrationMode:'public'});
+ const status=await(await fetch(url+'/v1/auth/status')).json();
+ assert.equal(status.registrationMode,'public');
+ assert.equal(status.capabilities.accountAuthentication,true);
+ assert.equal(status.capabilities.accountRegistration,true);
+});

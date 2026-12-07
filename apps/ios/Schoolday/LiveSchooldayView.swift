@@ -171,7 +171,7 @@ struct LiveSchooldayView: View {
                             }
                             TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                             if registering {
-                                Text("Adult registration only, by approval. Your email and name identify your account. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.").font(.caption)
+                                Text("Adults aged 18 or older can register using a verified email address. Your email and name identify your account. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.").font(.caption)
                                 Toggle("I am 18 or older",isOn:$adult)
                                 Toggle("I consent to the account data processing described above",isOn:$consent)
                             }

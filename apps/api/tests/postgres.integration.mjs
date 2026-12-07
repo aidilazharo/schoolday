@@ -38,3 +38,34 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   const login=await closed('/v1/auth/login',{email});assert.equal(login.status,200);
   assert.equal((await closed('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get(email)})).status,200);
 });
+
+test('public registration accepts new emails without approval and preserves OTP and duplicate protections',async t=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+  const mail=new Map();
+  const routes=createAccountRoutes({pool,secret:'a'.repeat(64),allowedEmails:[],registrationMode:'public',registrationEnabled:true,restrictLogin:false,origins:['https://app.schoolday.my'],sendCode:async(e,c)=>mail.set(e,c)});
+  const server=createApi({pool,accountRoutes:routes,registrationEnabled:true,registrationMode:'public',mode:'production',origins:['https://app.schoolday.my']});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
+  const base='http://127.0.0.1:'+server.address().port;
+  const call=async(path,data)=>{const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://app.schoolday.my'},body:JSON.stringify(data)});return {status:r.status,data:await r.json()}};
+  assert.equal((await(await fetch(base+'/v1/auth/status')).json()).registrationMode,'public');
+  const register={email:'public@example.invalid',fullName:'Synthetic public account',nric:'910101010088',adult:true,consent:true};
+  assert.equal((await call('/v1/auth/register',{...register,adult:false})).status,400);
+  assert.equal((await call('/v1/auth/register',{...register,consent:false})).status,400);
+  assert.equal(mail.size,0);
+  const start=await call('/v1/auth/register',register);assert.equal(start.status,200);
+  const code=mail.get(register.email);assert.match(code,/^\d{6}$/);
+  assert.equal((await pool.query('SELECT id FROM users WHERE email=$1',[register.email])).rowCount,0);
+  assert.equal((await call('/v1/auth/verify',{requestId:start.data.requestId,code:code==='000000'?'000001':'000000'})).status,400);
+  const verified=await call('/v1/auth/verify',{requestId:start.data.requestId,code});assert.equal(verified.status,200);
+  assert.equal(verified.data.user.email,register.email);
+  assert.equal((await call('/v1/auth/verify',{requestId:start.data.requestId,code})).status,400);
+  mail.clear();
+  assert.equal((await call('/v1/auth/register',{...register,email:'another-public@example.invalid'})).status,200);
+  assert.equal(mail.size,0);
+  assert.equal((await call('/v1/auth/register',{...register,nric:'910101010087'})).status,200);
+  assert.equal(mail.size,0);
+  const login=await call('/v1/auth/login',{email:register.email});assert.equal(login.status,200);
+  assert.equal((await call('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get(register.email)})).status,200);
+});

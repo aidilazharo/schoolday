@@ -15,7 +15,7 @@ const contentPath = /^\/v1\/(?:manifest(?:\.sig)?\.json|points\/(?:policy|versio
 
 export { databaseConfig } from './database.mjs';
 
-export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, origins = [] } = {}) {
+export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [] } = {}) {
   const allowedOrigins = new Set(origins);
   const registrationOpen = Boolean(accountRoutes && registrationEnabled);
   const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateSync:false,accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
@@ -38,7 +38,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
         if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
         if(path==='/v1/auth/status'){
           if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});
-          return json(200,{mode,capabilities,registrationMode:registrationOpen?'allowlist':'closed'});
+          return json(200,{mode,capabilities,registrationMode:registrationOpen?registrationMode:'closed'});
         }
         if(!accountRoutes)return json(503,{error:'Account authentication is currently unavailable.'});
         return await accountRoutes(req,res,path);
@@ -88,11 +88,11 @@ async function main() {
     // Never auto-migrate at process startup. Explicit migration approval required.
     await pool.query('SELECT id FROM schema_migrations WHERE id = $1', ['001-baseline.sql']).then(r=>{if(r.rowCount!==1)throw Error('Schema not initialized');});
     accountRoutes = createAccountRoutes({pool,secret:process.env.SCHOOLDAY_AUTH_SECRET,
-      allowedEmails:service.registrationEmails, registrationEnabled:service.registrationEnabled, restrictLogin:service.restrictLogin,
+      allowedEmails:service.registrationEmails, registrationEnabled:service.registrationEnabled, registrationMode:service.registrationMode, restrictLogin:service.restrictLogin,
       origins:service.origins,
       sendCode:createBrevoSender(process.env)});
   }
-  const server = createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,origins:service.origins});
+  const server = createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins});
   server.requestTimeout=15000; server.headersTimeout=10000;
   const port = Number(process.env.PORT || 8080);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid HTTP port');

@@ -801,7 +801,7 @@
         "SD-006"
       ],
       "platform": "API + native + web",
-      "acceptance": "Production configuration, independent auth and registration switches, closed-by-default onboarding, capability-aware clients, verified deletion/retention, guardian consent and abuse controls, and live end-to-end regression before opening public registration.",
+      "acceptance": "Independent production auth and registration switches, public adult email OTP onboarding without an allowlist, capability-aware clients, live end-to-end regression, verified deletion/retention, guardian authorization and moderation before unrestricted all-age access.",
       "evidence": [
         "apps/api/src/service-config.mjs",
         "apps/api/tests/service-config.test.mjs",

@@ -13,11 +13,12 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,restrictLogin=true,clock=Date.now}){
+export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,clock=Date.now}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
-  if((registrationEnabled||restrictLogin)&&!allow.size)throw Error('Adult account allowlist required');
-  const eligible=(kind,email)=>kind==='register'?registrationEnabled&&allow.has(email):!restrictLogin||allow.has(email);
+  if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
+  if(((registrationEnabled&&registrationMode==='allowlist')||restrictLogin)&&!allow.size)throw Error('Adult account allowlist required');
+  const eligible=(kind,email)=>kind==='register'?registrationEnabled&&(registrationMode==='public'||allow.has(email)):!restrictLogin||allow.has(email);
   const allowedOrigins=new Set(origins.map(v=>v.trim()).filter(Boolean));
   const digest=(purpose,value)=>createHmac('sha256',Buffer.from(secret,'hex')).update(purpose+'\0'+value).digest('hex');
   const transaction=async fn=>{const db=await pool.connect();try{await db.query('BEGIN');const result=await fn(db);await db.query('COMMIT');return result}catch(error){await db.query('ROLLBACK').catch(()=>{});throw error}finally{db.release()}};
