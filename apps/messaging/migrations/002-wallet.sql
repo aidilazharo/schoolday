@@ -1,0 +1,4 @@
+CREATE TABLE IF NOT EXISTS point_orders(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),package_id TEXT NOT NULL,points INTEGER NOT NULL,amount_sen INTEGER NOT NULL,provider TEXT NOT NULL,session_id TEXT UNIQUE,payment_id TEXT UNIQUE,status TEXT NOT NULL CHECK(status IN ('pending','paid','reversed')),created INTEGER NOT NULL);
+ CREATE TABLE IF NOT EXISTS point_ledger(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),order_id TEXT NOT NULL REFERENCES point_orders(id),kind TEXT NOT NULL CHECK(kind IN ('credit','reversal')),delta INTEGER NOT NULL,created INTEGER NOT NULL,UNIQUE(order_id,kind));
+ CREATE TABLE IF NOT EXISTS point_reversals(payment_id TEXT PRIMARY KEY,created INTEGER NOT NULL);
+ CREATE INDEX IF NOT EXISTS point_ledger_user ON point_ledger(user_id,created);

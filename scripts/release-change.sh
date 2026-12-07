@@ -4,15 +4,15 @@ platform="$1"
 case "$platform" in
   web)
     baseline=5196d7f82eb16d9ac8c6fdb22455ca27d701e21e
-    inputs=(apps/web apps/site deploy scripts/deploy-domain-web.sh shared scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh Dockerfile deploy)
+    inputs=(apps/web apps/site deploy scripts/deploy-domain-web.sh shared database/contracts scripts/generate-database-schema.py scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh Dockerfile deploy)
     ;;
   android)
     baseline=7ae383a969f40e8188354d93934de126807127b4
-    inputs=(apps/android shared scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh scripts/publish-android-internal.py)
+    inputs=(apps/android shared database/contracts scripts/generate-database-schema.py scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh scripts/publish-android-internal.py)
     ;;
   ios)
     baseline=7ae383a969f40e8188354d93934de126807127b4
-    inputs=(apps/ios shared scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh scripts/build-ios-signed.sh)
+    inputs=(apps/ios shared database/contracts scripts/generate-database-schema.py scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh scripts/build-ios-signed.sh)
     ;;
   *) echo "Invalid release platform" >&2; exit 2 ;;
 esac

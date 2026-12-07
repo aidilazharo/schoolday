@@ -730,6 +730,22 @@
       "evidence": [],
       "source": "User points pricing requirements",
       "autoEligible": false
+    },
+    {
+      "id": "SD-046",
+      "area": "Database",
+      "title": "PostgreSQL runtime adapter and verified SQLite data import",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [],
+      "platform": "API",
+      "acceptance": "Async PostgreSQL queries, isolated transactions, receipt and ledger concurrency tests, verified data reconciliation, backup and rollback before cutover.",
+      "evidence": [
+        "database/postgresql/schema.ts",
+        "database/postgresql/migrations/001-baseline.sql"
+      ],
+      "source": "Unified database migration plan",
+      "autoEligible": false
     }
   ]
 }

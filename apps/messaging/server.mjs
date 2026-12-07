@@ -3,6 +3,7 @@ import {DatabaseSync} from 'node:sqlite';
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {pathToFileURL} from 'node:url';
 import {createWallet,WalletError} from './wallet.mjs';
+import {migrate,schemaVersion} from './migrate.mjs';
 const TTL=10*60_000, HOUR=3600_000, DAY=24*HOUR;
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
@@ -19,15 +20,7 @@ export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=n
  if(typeof secret!=='string'||!/^[0-9a-f]{64}$/i.test(secret))throw Error('SCHOOLDAY_AUTH_SECRET must be 32 random bytes in hex');
  const db=new DatabaseSync(dbPath);
  db.exec('PRAGMA foreign_keys=ON; PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;');
- db.exec(`
- CREATE TABLE IF NOT EXISTS users(id TEXT PRIMARY KEY, name TEXT NOT NULL,email TEXT UNIQUE NOT NULL,nric_digest TEXT UNIQUE NOT NULL,created INTEGER NOT NULL);
- CREATE TABLE IF NOT EXISTS challenges(id TEXT PRIMARY KEY,email TEXT NOT NULL,kind TEXT NOT NULL,name TEXT,nric_digest TEXT,code_digest TEXT NOT NULL,expires INTEGER NOT NULL,attempts INTEGER NOT NULL DEFAULT 0);
- CREATE TABLE IF NOT EXISTS sessions(digest TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),expires INTEGER NOT NULL);
- CREATE TABLE IF NOT EXISTS limits(bucket TEXT PRIMARY KEY,count INTEGER NOT NULL,expires INTEGER NOT NULL);
- CREATE TABLE IF NOT EXISTS conversations(id TEXT PRIMARY KEY,creator TEXT NOT NULL REFERENCES users(id),target_email TEXT NOT NULL,recipient TEXT REFERENCES users(id),created INTEGER NOT NULL);
- CREATE TABLE IF NOT EXISTS messages(seq INTEGER PRIMARY KEY AUTOINCREMENT,id TEXT UNIQUE NOT NULL,conversation TEXT NOT NULL REFERENCES conversations(id),sender TEXT NOT NULL REFERENCES users(id),ciphertext TEXT NOT NULL,created INTEGER NOT NULL);
- CREATE INDEX IF NOT EXISTS message_conversation ON messages(conversation,seq);
- `);
+ try{migrate(db)}catch(e){db.close();throw e}
  const wallet=createWallet(db,{...walletOptions,clock});
  const digest=(purpose,v)=>createHmac('sha256',Buffer.from(secret,'hex')).update(purpose+'\0'+v).digest('hex');
  const now=()=>clock();
@@ -71,7 +64,7 @@ export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=n
    if(origin){if(!origins.includes(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS')}
    if(req.method==='OPTIONS'){res.writeHead(204);res.end();return}
    const path=new URL(req.url,'http://local').pathname;
-   if(req.method==='GET'&&path==='/health'){respond(res,200,{status:'ok',registrationEnabled:enabled});return}
+   if(req.method==='GET'&&path==='/health'){respond(res,200,{status:'ok',registrationEnabled:enabled,schemaVersion});return}
    // Stripe sends signed raw bytes, independent of browser sessions.
    if(req.method==='POST'&&path==='/v1/payments/stripe/webhook'){
      let size=0;const chunks=[];

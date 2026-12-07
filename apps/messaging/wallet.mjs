@@ -1,17 +1,13 @@
 import {randomUUID,createHmac,timingSafeEqual} from 'node:crypto';
 import {readFileSync} from 'node:fs';
+import {migrate} from './migrate.mjs';
 export const catalog=JSON.parse(readFileSync(new URL('./points-catalog.json',import.meta.url),'utf8'));
 export class WalletError extends Error{constructor(status,message){super(message);this.status=status}}
 const fail=(status,message)=>{throw new WalletError(status,message)};
 export function createWallet(db,{stripeKey='',webhookSecret='',purchaserEmails=[],clock=Date.now,fetcher=fetch}={}){
  const configured=typeof stripeKey==='string'&&stripeKey.startsWith('sk_test_')&&typeof webhookSecret==='string'&&webhookSecret.startsWith('whsec_');
  const allowed=u=>configured&&purchaserEmails.includes(u.email);
- db.exec(`
- CREATE TABLE IF NOT EXISTS point_orders(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),package_id TEXT NOT NULL,points INTEGER NOT NULL,amount_sen INTEGER NOT NULL,provider TEXT NOT NULL,session_id TEXT UNIQUE,payment_id TEXT UNIQUE,status TEXT NOT NULL CHECK(status IN ('pending','paid','reversed')),created INTEGER NOT NULL);
- CREATE TABLE IF NOT EXISTS point_ledger(id TEXT PRIMARY KEY,user_id TEXT NOT NULL REFERENCES users(id),order_id TEXT NOT NULL REFERENCES point_orders(id),kind TEXT NOT NULL CHECK(kind IN ('credit','reversal')),delta INTEGER NOT NULL,created INTEGER NOT NULL,UNIQUE(order_id,kind));
- CREATE TABLE IF NOT EXISTS point_reversals(payment_id TEXT PRIMARY KEY,created INTEGER NOT NULL);
- CREATE INDEX IF NOT EXISTS point_ledger_user ON point_ledger(user_id,created);
- `);
+ migrate(db,'wallet');
  const balance=u=>Number(db.prepare('SELECT COALESCE(SUM(delta),0) AS total FROM point_ledger WHERE user_id=?').get(u.id).total);
  function view(u){
    return {balance:balance(u),currency:'POINT',catalogVersion:catalog.version,checkoutEnabled:allowed(u),mode:configured?'test':'disabled',packages:catalog.packages,actions:catalog.actions,free:catalog.free,history:db.prepare('SELECT kind,delta,created FROM point_ledger WHERE user_id=? ORDER BY created DESC LIMIT 50').all(u.id)};

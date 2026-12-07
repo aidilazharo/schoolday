@@ -81,6 +81,7 @@ private struct LivePointsSection: View {
 
 struct LiveSchooldayView: View {
     @State private var registering = false
+    @State private var localStoreWarning = false
     @State private var name = ""
     @State private var nric = ""
     @State private var email = ""
@@ -180,10 +181,14 @@ struct LiveSchooldayView: View {
                         }
                     }
                 }
+                if localStoreWarning { Text("Local storage unavailable. Online features remain available.").font(.caption) }
                 if liveURL == nil { Text("Account service is not configured. Ask the Schoolday administrator.").foregroundStyle(.red) }
                 if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
                 Section { Text("Pilot: internet and open app required. No school roles, children, emergency use or real student records. Pairing keys and sessions are not saved on this device.").font(.caption);Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption) }
             }.navigationTitle("schoolday")
+        }
+        .task {
+            do { try LiveLocalStore.prepare() } catch { localStoreWarning = true }
         }
         .task(id: conversationID) {
             guard !conversationID.isEmpty else { return }

@@ -34,6 +34,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Validate database migration definitions
+        run: python3 scripts/generate-database-schema.py --check
       - name: Determine immutable version
         run: |
           set -euo pipefail

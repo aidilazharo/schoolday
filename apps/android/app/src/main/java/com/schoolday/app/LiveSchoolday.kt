@@ -21,6 +21,12 @@ import java.util.UUID
 @Composable fun LiveSchoolday(){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
+    var localStoreWarning by remember { mutableStateOf(false) }
+    LaunchedEffect(Unit) {
+        localStoreWarning = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
+            try { LiveLocalStore(context.applicationContext).use { it.writableDatabase }; false } catch (_: Exception) { true }
+        }
+    }
     var registering by remember{mutableStateOf(false)}
     var fullName by remember{mutableStateOf("")}
     var nric by remember{mutableStateOf("")}
@@ -61,6 +67,7 @@ import java.util.UUID
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("schoolday",style=MaterialTheme.typography.headlineLarge)
         Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
+        if(localStoreWarning)Text("Local storage unavailable. Online features remain available.",style=MaterialTheme.typography.bodySmall)
         if(!LiveTransport.configured())Text("Account service is not configured. Ask the Schoolday administrator.",color=MaterialTheme.colorScheme.error)
         val s=session
         if(s==null){

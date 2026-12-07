@@ -1,0 +1,58 @@
+name: Database migration checks
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:16
+        env:
+          POSTGRES_USER: schoolday
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: schoolday
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U schoolday -d schoolday"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 12
+    env:
+      DATABASE_URL: postgresql://schoolday:local_ci_only@localhost:5432/schoolday
+      SCHOOLDAY_ALLOW_DATABASE_MIGRATION: "yes"
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Check generated migrations and local upgrade paths
+        run: |
+          python3 scripts/generate-database-schema.py --check
+          python3 scripts/test-local-database-schema.py
+          node --test apps/messaging/tests/migrations.test.mjs
+      - name: Validate PostgreSQL schema model
+        working-directory: database/postgresql
+        run: |
+          npm install --no-audit --no-fund
+          npm run check
+      - name: Verify PostgreSQL migrations and idempotency
+        run: |
+          bash scripts/database-migrate.sh
+          export PGDATABASE="$DATABASE_URL"
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          INSERT INTO users VALUES ('fixture','Test','test@example.invalid','fixture-digest',1);
+          INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,status,created) VALUES('order','fixture','points_100',100,1000,'stripe','paid',1);
+          INSERT INTO point_ledger VALUES('entry','fixture','order','credit',100,1);
+          SQL
+          bash scripts/database-migrate.sh
+          test "$(psql -X -Atc 'SELECT COUNT(*) FROM schema_migrations')" = 1
+          test "$(psql -X -Atc 'SELECT SUM(delta) FROM point_ledger')" = 100
+          if psql -X -v ON_ERROR_STOP=1 -c "INSERT INTO point_ledger VALUES('duplicate','fixture','order','credit',100,2)"; then
+            echo 'Duplicate payment ledger entry accepted'; exit 1
+          fi

@@ -1,6 +1,7 @@
 import {useState,useEffect} from 'react';
 import './live.css';
 import {Wallet} from './Wallet';
+import {prepareLiveStore} from './liveStore';
 type User={id:string;fullName:string;email:string};
 type Session={token:string;user:User};
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
@@ -24,6 +25,8 @@ async function seal(key:CryptoKey,id:string,sender:string,conversation:string,te
 }
 async function open(key:CryptoKey,m:Envelope,conversation:string){try{const b=bytes(m.ciphertext);return new TextDecoder('utf-8',{fatal:true}).decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:utf8.encode(conversation+'|'+m.id+'|'+m.sender)},key,b.slice(12)))}catch{return 'Unable to verify or decrypt message'}}
 export function LiveApp(){
+ const [localStoreWarning,setLocalStoreWarning]=useState(false);
+ useEffect(()=>{void prepareLiveStore().catch(()=>setLocalStoreWarning(true))},[]);
  const [register,setRegister]=useState(false),[fullName,setName]=useState(''),[nric,setNric]=useState(''),[email,setEmail]=useState(''),[adult,setAdult]=useState(false),[consent,setConsent]=useState(false);
  const [challenge,setChallenge]=useState(''),[code,setCode]=useState(''),[session,setSession]=useState<Session|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
  const [target,setTarget]=useState(''),[pairing,setPairing]=useState(''),[chat,setChat]=useState<{id:string;key:CryptoKey}|null>(null),[accepted,setAccepted]=useState(false),[messages,setMessages]=useState<{id:string;own:boolean;text:string}[]>([]),[message,setMessage]=useState('');
@@ -35,6 +38,7 @@ export function LiveApp(){
  function enter(id:string,key:CryptoKey){setAccepted(false);setMessages([]);setChat({id,key})}
  function reset(){setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');setAdult(false);setConsent(false)}
  return <main className="live-shell"><header><strong>schoolday</strong><small data-app-version>{version}</small></header>
+ {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
  {!base&&<p role="alert">Account service is not configured. Ask the Schoolday administrator.</p>}
  {!session?<section className="live-card"><h1>{register?'Register':'Sign in'}</h1>
  {!challenge?<><div className="live-actions"><button type="button" disabled={busy} onClick={()=>setRegister(false)} aria-pressed={!register}>Login</button><button type="button" disabled={busy} onClick={()=>setRegister(true)} aria-pressed={register}>Register</button></div>
