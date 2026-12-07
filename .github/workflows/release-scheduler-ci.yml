@@ -14,3 +14,22 @@ jobs:
       - run: bash scripts/test-publishing-schedule.sh
 
       - run: node scripts/test-backlog.mjs && node scripts/backlog.mjs --next
+  standalone-web:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24'
+      - name: Build app with only its source directory
+        env:
+          VITE_SCHOOLDAY_API_URL: https://api.schoolday.my
+        run: |
+          target="$(mktemp -d)"
+          cp -a apps/app/. "$target/"
+          cd "$target"
+          npm install --no-audit --no-fund --include=dev
+          npm run build:pilot
+          test -s dist/index.html
+          test -s dist/precache.json
+          test -s src/logoData.ts

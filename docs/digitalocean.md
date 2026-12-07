@@ -11,3 +11,6 @@ Recommended target: App Platform in Singapore (sgp), a Docker web service with a
 
 Local Docker verification: docker build -t schoolday-pilot . ; docker run --rm -p 8080:8080 schoolday-pilot ; curl -f http://localhost:8080/health
 App Platform static-site hosting may be cheaper if the generated dist artifact is deployed separately; this Docker configuration is a paid web service because it includes the Python logo build and reproducible Node test step. Review pricing before creating resources.
+
+## Standalone static-site deployment
+For app.schoolday.my use App Platform static site, source directory `apps/app`, Node.js buildpack, build command `npm run build:pilot`, output directory `dist`, no run command. Set build-time `VITE_SCHOOLDAY_API_URL=https://api.schoolday.my`. Node prebuild generates the transparent embedded logos from the committed app-local source snapshot; no Python or parent directory is required. When changing the canonical shared logo source, update the app-local copy in the same commit. Full repository regression tests still use shared fixtures; the independent static build is verified by the Release scheduler checks workflow.
