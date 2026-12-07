@@ -4,6 +4,13 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -29,14 +36,38 @@ import java.util.UUID
     }
     var registering by remember{mutableStateOf(false)}
     var capabilities by remember{mutableStateOf<JSONObject?>(null)}
+    var serviceHealth by remember{mutableStateOf<JSONObject?>(null)}
     var serviceError by remember{mutableStateOf(false)}
+    var checking by remember{mutableStateOf(false)}
     suspend fun refreshService(){
-        if(!LiveTransport.configured())return
-        serviceError=false
-        try { capabilities=LiveTransport.request("/v1/auth/status").getJSONObject("capabilities");if(capabilities?.optBoolean("accountRegistration")!=true)registering=false }
-        catch(e:CancellationException){throw e}catch(_:Exception){capabilities=null;serviceError=true}
+        if(!LiveTransport.configured()||checking)return
+        checking=true
+        try {
+            val v=LiveTransport.request("/v1/auth/status")
+            val caps=v.getJSONObject("capabilities")
+            caps.getBoolean("accountAuthentication");caps.getBoolean("accountRegistration")
+            capabilities=caps;serviceHealth=v.optJSONObject("serviceHealth");serviceError=false
+            if(caps.optBoolean("accountRegistration")!=true)registering=false
+        }catch(e:CancellationException){throw e}catch(_:Exception){capabilities=null;serviceHealth=null;serviceError=true}
+        finally{checking=false}
     }
-    LaunchedEffect(Unit){refreshService()}
+    LaunchedEffect(Unit){while(true){refreshService();delay(60000)}}
+    val authReady=capabilities?.optBoolean("accountAuthentication")==true && (serviceHealth==null||(serviceHealth?.optString("authentication")=="ready"&&serviceHealth?.optString("database")=="ready"&&serviceHealth?.optString("email")!="not_configured"))
+    val dotColor=when{
+        !LiveTransport.configured()||serviceError->Color(0xFFDC2626)
+        checking||serviceHealth==null||!authReady||serviceHealth?.optString("email")!="configured"->Color(0xFFD97706)
+        else->Color(0xFF16A34A)
+    }
+    val dotLabel=when{
+        !LiveTransport.configured()||serviceError->"API unavailable or not configured"
+        checking->"Checking services"
+        capabilities==null->"Waiting for service status"
+        capabilities?.optBoolean("accountAuthentication")!=true->"Authentication disabled"
+        serviceHealth==null->"API reachable; detailed readiness not verified"
+        !authReady->"Required services unavailable"
+        serviceHealth?.optString("email")!="configured"->"Email configuration unverified"
+        else->"API, database and authentication ready; email configured"
+    }
     var fullName by remember{mutableStateOf("")}
     var nric by remember{mutableStateOf("")}
     var email by remember{mutableStateOf("")}
@@ -75,13 +106,16 @@ import java.util.UUID
     Surface(Modifier.fillMaxSize()){
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("schoolday",style=MaterialTheme.typography.headlineLarge)
-        Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
+        Row(Modifier.clickable(enabled=!checking){scope.launch{refreshService()}}.semantics{contentDescription=dotLabel+". Check again"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+            Box(Modifier.size(8.dp).background(dotColor,CircleShape))
+            Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
+        }
         key(session?.token){StartupQuiz(session?.token)}
         StudyToPlayPreview()
         if(localStoreWarning)Text("Local storage unavailable. Online features remain available.",style=MaterialTheme.typography.bodySmall)
         if(!LiveTransport.configured())Text("Account service is not configured. Ask the Schoolday administrator.",color=MaterialTheme.colorScheme.error)
         if(serviceError){Text("Unable to check account service availability.");TextButton(onClick={scope.launch{refreshService()}}){Text("Retry connection")}}
-        if(capabilities?.optBoolean("accountAuthentication")==false)Text("Account authentication is temporarily unavailable.")
+        if(capabilities!=null&&!authReady){Text(if(capabilities?.optBoolean("accountAuthentication")==true)"Authentication dependencies are unavailable." else "Account authentication is temporarily unavailable.");TextButton(onClick={scope.launch{refreshService()}},enabled=!checking){Text("Retry connection")}}
         if(capabilities?.optBoolean("accountAuthentication")==true&&capabilities?.optBoolean("accountRegistration")==false)Text("New registrations are currently closed. Existing users can sign in.")
         val s=session
         if(s==null){
@@ -106,7 +140,7 @@ import java.util.UUID
                     if(registering)b.put("fullName",fullName).put("nric",nric).put("adult",adult).put("consent",consent)
                     val v=LiveTransport.request(if(registering)"/v1/auth/register" else "/v1/auth/login",b)
                     challenge=v.getString("requestId");nric="";status="If eligible, a six-digit code has been sent."
-                }},enabled=!busy&&LiveTransport.configured()&&capabilities?.optBoolean("accountAuthentication")==true&&email.isNotBlank()&&(!registering||(capabilities?.optBoolean("accountRegistration")==true&&adult&&consent&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text("Send login code")}
+                }},enabled=!busy&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(capabilities?.optBoolean("accountRegistration")==true&&adult&&consent&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text("Send login code")}
             }else{
                 Text("Check your email for the six-digit login code.")
                 OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Login code")},singleLine=true,modifier=Modifier.fillMaxWidth())
