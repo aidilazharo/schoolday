@@ -1,0 +1,36 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { createApi, databaseConfig } from '../src/server.mjs';
+async function serve(t, options) {
+  const server = createApi(options);
+  await new Promise((resolve,reject) => { server.once('error',reject);server.listen(0,'127.0.0.1',resolve); });
+  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));});
+  return 'http://127.0.0.1:'+server.address().port;
+}
+test('infrastructure health never claims authentication or unsigned content',async t=>{
+  const url=await serve(t,{});
+  const health=await (await fetch(url+'/health')).json();
+  assert.equal(health.status,'ok');
+  assert.equal(health.capabilities.accountAuthentication,false);
+  assert.equal(health.capabilities.publicQuizDownloads,false);
+  assert.equal((await fetch(url+'/health/ready')).status,503);
+  assert.equal((await fetch(url+'/v1/manifest.json')).status,503);
+  assert.equal((await fetch(url+'/v1/auth/login',{method:'POST'})).status,405);
+});
+test('readiness follows actual database probe',async t=>{
+  let available=true;
+  const url=await serve(t,{pool:{async query(sql){assert.equal(sql,'SELECT 1');if(!available)throw Error('private connection failure');}}});
+  assert.equal((await fetch(url+'/health/ready')).status,200);
+  available=false;
+  const response=await fetch(url+'/health/ready');assert.equal(response.status,503);
+  assert.deepEqual(await response.json(),{status:'not_ready',database:'unavailable'});
+});
+test('database configuration requires TLS and preserves CA verification',()=>{
+  const env={DATABASE_URL:'postgresql://schoolday_api:a%40b@db.example:25060/schoolday?sslmode=require',DATABASE_CA_CERT:'test-ca'};
+  const config=databaseConfig(env);
+  assert.equal(config.password,'a@b');assert.equal(config.port,25060);
+  assert.equal(config.database,'schoolday');assert.equal(config.ssl.rejectUnauthorized,true);assert.equal(config.ssl.ca,'test-ca');
+  assert.throws(()=>databaseConfig({...env,DATABASE_URL:env.DATABASE_URL.replace('require','disable')}));
+  assert.throws(()=>databaseConfig({...env,DATABASE_URL:env.DATABASE_URL+'&sslcert=other'}));
+  assert.equal(databaseConfig({}),null);
+});
