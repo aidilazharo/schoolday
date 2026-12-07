@@ -15,10 +15,28 @@ const contentPath = /^\/v1\/(?:manifest(?:\.sig)?\.json|points\/(?:policy|versio
 
 export { databaseConfig } from './database.mjs';
 
-export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [] } = {}) {
+export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null } = {}) {
   const allowedOrigins = new Set(origins);
   const registrationOpen = Boolean(accountRoutes && registrationEnabled);
   const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateSync:false,accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
+  // Keep public diagnostics coarse; never expose credentials, errors or account records.
+  let cachedHealth=null, healthAt=0, healthPending=null;
+  async function serviceHealth(){
+    if(cachedHealth&&Date.now()-healthAt<10000)return cachedHealth;
+    if(healthPending)return healthPending;
+    healthPending=(async()=>{
+      let database=pool?'unavailable':'not_configured';
+      if(pool)try{
+        await pool.query('SELECT 1');
+        if(accountRoutes)await pool.query('SELECT u.id FROM users u, sessions s, challenges c, limits l LIMIT 0');
+        database='ready';
+      }catch{}
+      const authentication=!accountRoutes?'disabled':database==='ready'?'ready':'unavailable';
+      const email=emailConfigured===true?'configured':emailConfigured===false?'not_configured':'unknown';
+      cachedHealth={database,authentication,email};healthAt=Date.now();return cachedHealth;
+    })();
+    try{return await healthPending}finally{healthPending=null}
+  }
   return createServer(async (req, res) => {
     const json = (status, value) => {
       res.writeHead(status, {'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});
@@ -38,7 +56,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
         if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
         if(path==='/v1/auth/status'){
           if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});
-          return json(200,{mode,capabilities,registrationMode:registrationOpen?registrationMode:'closed'});
+          return json(200,{mode,capabilities,registrationMode:registrationOpen?registrationMode:'closed',serviceHealth:await serviceHealth()});
         }
         if(!accountRoutes)return json(503,{error:'Account authentication is currently unavailable.'});
         return await accountRoutes(req,res,path);
@@ -92,7 +110,7 @@ async function main() {
       origins:service.origins,
       sendCode:createBrevoSender(process.env)});
   }
-  const server = createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins});
+  const server = createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins,emailConfigured:Boolean(accountRoutes)});
   server.requestTimeout=15000; server.headersTimeout=10000;
   const port = Number(process.env.PORT || 8080);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid HTTP port');
