@@ -1,0 +1,93 @@
+import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
+const HOUR=3600000, DAY=24*HOUR, TTL=600000;
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
+const nricOf=v=>typeof v==='string'&&/^(?:\d{12}|\d{6}-\d{2}-\d{4})$/.test(v.trim())?v.trim().replaceAll('-',''):null;
+const nameOf=v=>typeof v==='string'&&v.trim().length>=2&&v.trim().length<=120&&!/[\p{Cc}\p{Cf}]/u.test(v)?v.trim():null;
+class Problem extends Error {constructor(status,message){super(message);this.status=status}}
+const fail=(s,m)=>{throw new Problem(s,m)};
+async function body(req){
+  if(!/^application\/json(?:;|$)/i.test(req.headers['content-type']||''))fail(415,'JSON required');
+  let size=0;const chunks=[];
+  // Bound input without logging or returning it. Close oversized requests.
+  for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
+  try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
+}
+export function createAccountRoutes({pool,secret,sendCode,allowedEmails,origins,clock=Date.now}){
+  if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account pilot configuration invalid');
+  const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
+  if(!allow.size)throw Error('Adult pilot allowlist required');
+  const allowedOrigins=new Set(origins.map(v=>v.trim()).filter(Boolean));
+  const digest=(purpose,value)=>createHmac('sha256',Buffer.from(secret,'hex')).update(purpose+'\0'+value).digest('hex');
+  const transaction=async fn=>{const db=await pool.connect();try{await db.query('BEGIN');const result=await fn(db);await db.query('COMMIT');return result}catch(error){await db.query('ROLLBACK').catch(()=>{});throw error}finally{db.release()}};
+  const rate=async(key,max,window=HOUR)=>{
+    const now=clock();
+    const r=await pool.query(`INSERT INTO limits(bucket,count,expires) VALUES($1,1,$2)
+      ON CONFLICT(bucket) DO UPDATE SET count=CASE WHEN limits.expires<=$3 THEN 1 ELSE limits.count+1 END,
+      expires=CASE WHEN limits.expires<=$3 THEN excluded.expires ELSE limits.expires END
+      WHERE limits.expires<=$3 OR limits.count<$4 RETURNING count`,[digest('rate',key),now+window,now,max]);
+    if(!r.rowCount)fail(429,'Too many requests. Try again later.');
+  };
+  const one=async(db,sql,args)=>(await db.query(sql,args)).rows[0];
+  const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))};
+  return async function route(req,res,path){
+    try{
+      const origin=req.headers.origin;
+      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS')}
+      if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
+      if(req.method!=='POST')fail(405,'Method not allowed');
+      if(path==='/v1/auth/register'||path==='/v1/auth/login'){
+        const b=await body(req),email=emailOf(b.email),kind=path.endsWith('register')?'register':'login';
+        if(!email)fail(400,'Enter a valid email address');
+        const name=kind==='register'?nameOf(b.fullName):null,nric=kind==='register'?nricOf(b.nric):null;
+        if(kind==='register'&&(!name||!nric||b.adult!==true||b.consent!==true))fail(400,'Full name, 12-digit NRIC and adult pilot consent required');
+        await rate('auth:global',120);await rate('auth:email:'+email,5);
+        const nd=nric?digest('nric',nric):null;
+        if(nd)await rate('auth:nric:'+nd,5);
+        const id=randomUUID(),code=String(randomInt(0,1000000)).padStart(6,'0');
+        const deliver=allow.has(email)&&await transaction(async db=>{
+          await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['schoolday-auth:'+email]);
+          const existing=await one(db,'SELECT id FROM users WHERE email=$1',[email]);
+          const duplicate=nd&&await one(db,'SELECT id FROM users WHERE nric_digest=$1',[nd]);
+          if(kind==='login'?!existing:existing||duplicate)return false;
+          await db.query('DELETE FROM challenges WHERE email=$1 AND kind=$2',[email,kind]);
+          await db.query('INSERT INTO challenges(id,email,kind,name,nric_digest,code_digest,expires) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,email,kind,name,nd,digest('otp',id+':'+code),clock()+TTL]);
+          return true;
+        });
+        if(deliver){try{await sendCode(email,code)}catch{await pool.query('DELETE FROM challenges WHERE id=$1',[id]);fail(503,'Email delivery unavailable. Try again later.')}}
+        return send(res,200,{requestId:id,message:'If eligible, a login code has been sent.'});
+      }
+      if(path==='/v1/auth/verify'){
+        const b=await body(req);
+        if(typeof b.requestId!=='string'||!uuid.test(b.requestId)||typeof b.code!=='string'||!/^\d{6}$/.test(b.code))fail(400,'Invalid or expired code');
+        await rate('verify:global',600);
+        const result=await transaction(async db=>{
+          const r=await one(db,'SELECT * FROM challenges WHERE id=$1 FOR UPDATE',[b.requestId]);
+          if(!r||Number(r.expires)<=clock()||Number(r.attempts)>=5||!allow.has(r.email))return null;
+          const wanted=Buffer.from(r.code_digest,'hex'),got=Buffer.from(digest('otp',r.id+':'+b.code),'hex');
+          if(wanted.length!==got.length||!timingSafeEqual(wanted,got)){
+            await db.query('UPDATE challenges SET attempts=attempts+1 WHERE id=$1',[r.id]);return null;
+          }
+          await db.query('DELETE FROM challenges WHERE id=$1',[r.id]);
+          if(r.kind==='register'){
+            const u=await db.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id',[randomUUID(),r.name,r.email,r.nric_digest,clock()]);
+            if(!u.rowCount)return null;
+          }
+          const u=await one(db,'SELECT id,name,email FROM users WHERE email=$1',[r.email]);if(!u)return null;
+          const token=randomBytes(32).toString('hex');
+          await db.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest('session',token),u.id,clock()+7*DAY]);
+          return {token,user:{id:u.id,fullName:u.name,email:u.email}};
+        });
+        if(!result)fail(400,'Invalid or expired code');
+        return send(res,200,result);
+      }
+      if(path==='/v1/auth/logout'){
+        const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
+        if(!match)fail(401,'Please sign in again');
+        await pool.query('DELETE FROM sessions WHERE digest=$1',[digest('session',match[1])]);
+        return send(res,200,{ok:true});
+      }
+      fail(404,'Not found');
+    }catch(error){if(!res.headersSent)send(res,error instanceof Problem?error.status:500,{error:error instanceof Problem?error.message:'Service unavailable'});else res.end()}
+  };
+}

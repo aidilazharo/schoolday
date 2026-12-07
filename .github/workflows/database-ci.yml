@@ -11,7 +11,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:18
         env:
           POSTGRES_USER: schoolday
           POSTGRES_PASSWORD: local_ci_only
@@ -24,7 +24,14 @@ jobs:
           --health-timeout 5s
           --health-retries 12
     env:
-      DATABASE_URL: postgresql://schoolday:local_ci_only@localhost:5432/schoolday
+      DATABASE_URL: postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday?sslmode=disable
+      SCHOOLDAY_DB_LOCAL_TEST: "yes"
+      PGHOST: 127.0.0.1
+      PGPORT: "5432"
+      PGUSER: schoolday
+      PGPASSWORD: local_ci_only
+      PGDATABASE: schoolday
+      PGSSLMODE: disable
       SCHOOLDAY_ALLOW_DATABASE_MIGRATION: "yes"
     steps:
       - uses: actions/checkout@v4
@@ -41,10 +48,12 @@ jobs:
         run: |
           npm install --no-audit --no-fund
           npm run check
+      - name: Install API dependencies
+        working-directory: apps/api
+        run: npm install --no-audit --no-fund
       - name: Verify PostgreSQL migrations and idempotency
         run: |
           bash scripts/database-migrate.sh
-          export PGDATABASE="$DATABASE_URL"
           psql -X -v ON_ERROR_STOP=1 <<'SQL'
           INSERT INTO users VALUES ('fixture','Test','test@example.invalid','fixture-digest',1);
           INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,status,created) VALUES('order','fixture','points_100',100,1000,'stripe','paid',1);
@@ -53,6 +62,13 @@ jobs:
           bash scripts/database-migrate.sh
           test "$(psql -X -Atc 'SELECT COUNT(*) FROM schema_migrations')" = 1
           test "$(psql -X -Atc 'SELECT SUM(delta) FROM point_ledger')" = 100
-          if psql -X -v ON_ERROR_STOP=1 -c "INSERT INTO point_ledger VALUES('duplicate','fixture','order','credit',100,2)"; then
-            echo 'Duplicate payment ledger entry accepted'; exit 1
-          fi
+          psql -X -v ON_ERROR_STOP=1 <<'SQL'
+          DO $ BEGIN
+            INSERT INTO point_ledger VALUES('duplicate','fixture','order','credit',100,2);
+            RAISE EXCEPTION 'Duplicate payment ledger entry accepted';
+          EXCEPTION WHEN unique_violation THEN NULL;
+          END $;
+          SQL
+      - name: Test PostgreSQL account pilot with mock email delivery
+        working-directory: apps/api
+        run: node --test tests/postgres.integration.mjs

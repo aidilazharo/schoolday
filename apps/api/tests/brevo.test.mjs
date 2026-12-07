@@ -1,0 +1,17 @@
+import {test} from 'node:test';
+import assert from 'node:assert/strict';
+import {createBrevoSender} from '../src/brevo.mjs';
+const env={BREVO_API_KEY:'synthetic-test-key',BREVO_SENDER_EMAIL:'noreply@schoolday.my',BREVO_SENDER_NAME:'Schoolday',BREVO_REPLY_TO:'cs@schoolday.my'};
+test('Brevo OTP uses scoped HTTPS request and reply-to',async()=>{
+  const send=createBrevoSender(env,async(url,options)=>{
+    assert.equal(url,'https://api.brevo.com/v3/smtp/email');assert.equal(options.headers['api-key'],env.BREVO_API_KEY);
+    assert.equal(options.redirect,'error');const body=JSON.parse(options.body);assert.deepEqual(body.to,[{email:'test@example.invalid'}]);assert.equal(body.replyTo.email,'cs@schoolday.my');assert.match(body.textContent,/012345/);
+    return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
+  });
+  assert.equal(await send('test@example.invalid','012345'),true);
+  await assert.rejects(send('test@example.invalid','<bad>'),/Invalid/);
+});
+test('Brevo errors never expose upstream response or credentials',async()=>{
+  const send=createBrevoSender(env,async()=>new Response('secret-provider-response',{status:401}));
+  await assert.rejects(send('test@example.invalid','123456'),{message:'Email delivery unavailable'});
+});
