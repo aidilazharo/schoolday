@@ -28,6 +28,15 @@ import java.util.UUID
         }
     }
     var registering by remember{mutableStateOf(false)}
+    var capabilities by remember{mutableStateOf<JSONObject?>(null)}
+    var serviceError by remember{mutableStateOf(false)}
+    suspend fun refreshService(){
+        if(!LiveTransport.configured())return
+        serviceError=false
+        try { capabilities=LiveTransport.request("/v1/auth/status").getJSONObject("capabilities");if(capabilities?.optBoolean("accountRegistration")!=true)registering=false }
+        catch(e:CancellationException){throw e}catch(_:Exception){capabilities=null;serviceError=true}
+    }
+    LaunchedEffect(Unit){refreshService()}
     var fullName by remember{mutableStateOf("")}
     var nric by remember{mutableStateOf("")}
     var email by remember{mutableStateOf("")}
@@ -62,7 +71,7 @@ import java.util.UUID
             if(chat===c&&session===s){accepted=v.getBoolean("accepted");lines=result}
         }catch(e:CancellationException){throw e}catch(e:Exception){if(chat===c&&session===s)status="Unable to refresh. Reconnect or sign in again."}
     }
-    LaunchedEffect(chat,session){val c=chat;val s=session;if(c!=null&&s!=null)while(true){refresh(c,s);delay(3000)}}
+    LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&capabilities?.optBoolean("privateSync")==true)while(true){refresh(c,s);delay(3000)}}
     Surface(Modifier.fillMaxSize()){
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("schoolday",style=MaterialTheme.typography.headlineLarge)
@@ -70,13 +79,16 @@ import java.util.UUID
         StudyToPlayPreview()
         if(localStoreWarning)Text("Local storage unavailable. Online features remain available.",style=MaterialTheme.typography.bodySmall)
         if(!LiveTransport.configured())Text("Account service is not configured. Ask the Schoolday administrator.",color=MaterialTheme.colorScheme.error)
+        if(serviceError){Text("Unable to check account service availability.");TextButton(onClick={scope.launch{refreshService()}}){Text("Retry connection")}}
+        if(capabilities?.optBoolean("accountAuthentication")==false)Text("Account authentication is temporarily unavailable.")
+        if(capabilities?.optBoolean("accountAuthentication")==true&&capabilities?.optBoolean("accountRegistration")==false)Text("New registrations are currently closed. Existing users can sign in.")
         val s=session
         if(s==null){
             Text(if(registering)"Register" else "Sign in",style=MaterialTheme.typography.headlineSmall)
             if(challenge.isEmpty()){
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     OutlinedButton(onClick={registering=false},enabled=!busy){Text("Login")}
-                    OutlinedButton(onClick={registering=true},enabled=!busy){Text("Register")}
+                    OutlinedButton(onClick={registering=true},enabled=!busy&&capabilities?.optBoolean("accountRegistration")==true){Text("Register")}
                 }
                 if(registering){
                     OutlinedTextField(fullName,{fullName=it},label={Text("Full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -84,16 +96,16 @@ import java.util.UUID
                 }
                 OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 if(registering){
-                    Text("Adult pilot only. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.",style=MaterialTheme.typography.bodySmall)
+                    Text("Adult registration only, by approval. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.",style=MaterialTheme.typography.bodySmall)
                     Row{Checkbox(adult,{adult=it});Text("I am 18 or older")}
-                    Row{Checkbox(consent,{consent=it});Text("I consent to this pilot processing")}
+                    Row{Checkbox(consent,{consent=it});Text("I consent to the account data processing described above")}
                 }
                 Button(onClick={act{
                     val b=JSONObject().put("email",email)
                     if(registering)b.put("fullName",fullName).put("nric",nric).put("adult",adult).put("consent",consent)
                     val v=LiveTransport.request(if(registering)"/v1/auth/register" else "/v1/auth/login",b)
                     challenge=v.getString("requestId");nric="";status="If eligible, a six-digit code has been sent."
-                }},enabled=!busy&&LiveTransport.configured()&&email.isNotBlank()&&(!registering||(adult&&consent&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text("Send login code")}
+                }},enabled=!busy&&LiveTransport.configured()&&capabilities?.optBoolean("accountAuthentication")==true&&email.isNotBlank()&&(!registering||(capabilities?.optBoolean("accountRegistration")==true&&adult&&consent&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text("Send login code")}
             }else{
                 Text("Check your email for the six-digit login code.")
                 OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Login code")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -108,7 +120,8 @@ import java.util.UUID
             Text(s.name,style=MaterialTheme.typography.headlineSmall);Text(s.email)
             OutlinedButton(onClick={act{reset();LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}},enabled=!busy){Text("Sign out")}
             HorizontalDivider()
-            LivePointsWallet(token=s.token)
+            if(capabilities?.optBoolean("walletSettlement")==true)LivePointsWallet(token=s.token)
+            if(capabilities?.optBoolean("privateSync")==true){
             Text("Private chat",style=MaterialTheme.typography.titleLarge)
             Text("Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.",style=MaterialTheme.typography.bodySmall)
             OutlinedTextField(target,{target=it},label={Text("Recipient email")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -137,10 +150,11 @@ import java.util.UUID
                 }},enabled=!busy&&accepted&&message.isNotBlank()){Text("Send")}
                 OutlinedButton(onClick={act{refresh(c,s)}},enabled=!busy){Text("Refresh messages")}
             }
+            }else Text("Messaging and points purchases are not yet available.")
         }
         if(status.isNotBlank())Text(status)
         HorizontalDivider()
-        Text("Pilot: internet and open app required. No school roles, children, emergency use or real student records. Pairing keys and sessions are not saved on this device.",style=MaterialTheme.typography.bodySmall)
+        Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required; not an emergency service. Sessions and pairing keys are not saved on this device.",style=MaterialTheme.typography.bodySmall)
       }
     }
 }

@@ -806,7 +806,9 @@
         "apps/api/src/service-config.mjs",
         "apps/api/tests/service-config.test.mjs",
         "apps/api/tests/postgres.integration.mjs",
-        "apps/app/src/LiveApp.tsx"
+        "apps/app/src/LiveApp.tsx",
+        "apps/ios/Schoolday/LiveSchooldayView.swift",
+        "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt"
       ],
       "source": "Production deployment request",
       "autoEligible": false

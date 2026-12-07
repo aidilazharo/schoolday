@@ -5,6 +5,13 @@ import UIKit
 private struct LiveUser: Decodable { let id: String; let fullName: String; let email: String }
 private struct LiveSession: Decodable { let token: String; let user: LiveUser }
 private struct LiveChallenge: Decodable { let requestId: String }
+private struct LiveCapabilities: Decodable {
+    let accountAuthentication: Bool
+    let accountRegistration: Bool
+    let privateSync: Bool
+    let walletSettlement: Bool
+}
+private struct LiveServiceStatus: Decodable { let mode: String; let capabilities: LiveCapabilities }
 private struct LiveConversation: Decodable { let conversationId: String }
 private struct LiveOK: Decodable { let ok: Bool }
 private struct LiveEnvelope: Decodable { let id: String; let sender: String; let ciphertext: String; let created: Int64 }
@@ -81,6 +88,8 @@ private struct LivePointsSection: View {
 
 struct LiveSchooldayView: View {
     @State private var registering = false
+    @State private var service: LiveServiceStatus?
+    @State private var serviceError = false
     @State private var localStoreWarning = false
     @State private var name = ""
     @State private var nric = ""
@@ -110,7 +119,8 @@ struct LiveSchooldayView: View {
                         Text(session.user.email).font(.caption)
                         Button("Sign out", role: .destructive) { perform { reset(); let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } }.disabled(busy)
                     }
-                    LivePointsSection(token: session.token)
+                    if service?.capabilities.walletSettlement == true { LivePointsSection(token: session.token) }
+                    if service?.capabilities.privateSync == true {
                     Section("Private chat") {
                         Text("Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.").font(.caption)
                         TextField("Recipient email", text: $target).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -150,26 +160,27 @@ struct LiveSchooldayView: View {
                             Button("Refresh messages") { perform { await refresh() } }.disabled(busy)
                         }
                     }
+                    } else { Section { Text("Messaging and points purchases are not yet available.").font(.caption) } }
                 } else {
                     Section(registering ? "Register" : "Sign in") {
                         if challenge == nil {
-                            Picker("Action", selection: $registering) { Text("Login").tag(false); Text("Register").tag(true) }.pickerStyle(.segmented).disabled(busy)
+                            Picker("Action", selection: $registering) { Text("Login").tag(false); if service?.capabilities.accountRegistration == true { Text("Register").tag(true) } }.pickerStyle(.segmented).disabled(busy)
                             if registering {
                                 TextField("Full name",text:$name).textContentType(.name)
                                 SecureField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad)
                             }
                             TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                             if registering {
-                                Text("Adult pilot only. Your email and name identify your account. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.").font(.caption)
+                                Text("Adult registration only, by approval. Your email and name identify your account. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.").font(.caption)
                                 Toggle("I am 18 or older",isOn:$adult)
-                                Toggle("I consent to this pilot processing",isOn:$consent)
+                                Toggle("I consent to the account data processing described above",isOn:$consent)
                             }
                             Button("Send login code") { perform {
                                 var b:[String:Any]=["email":email]
                                 if registering { b["fullName"]=name; b["nric"]=nric; b["adult"]=adult; b["consent"]=consent }
                                 let r:LiveChallenge=try await liveRequest(registering ? "/v1/auth/register" : "/v1/auth/login",b)
                                 challenge=r.requestId; nric="";status="If eligible, a six-digit code has been sent."
-                            } }.disabled(busy || liveURL == nil || email.isEmpty || (registering && (!adult || !consent || name.isEmpty || nric.isEmpty)))
+                            } }.disabled(busy || liveURL == nil || service?.capabilities.accountAuthentication != true || email.isEmpty || (registering && (service?.capabilities.accountRegistration != true || !adult || !consent || name.isEmpty || nric.isEmpty)))
                         } else {
                             Text("Check your email for the six-digit login code.")
                             TextField("Login code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
@@ -182,14 +193,18 @@ struct LiveSchooldayView: View {
                         }
                     }
                 }
+                if serviceError { Section { Text("Unable to check account service availability."); Button("Retry connection") { Task { await refreshService() } } } }
+                if let service, !service.capabilities.accountAuthentication { Text("Account authentication is temporarily unavailable.").font(.caption) }
+                if let service, service.capabilities.accountAuthentication && !service.capabilities.accountRegistration { Text("New registrations are currently closed. Existing users can sign in.").font(.caption) }
                 if localStoreWarning { Text("Local storage unavailable. Online features remain available.").font(.caption) }
                 if liveURL == nil { Text("Account service is not configured. Ask the Schoolday administrator.").foregroundStyle(.red) }
                 if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
-                Section { Text("Pilot: internet and open app required. No school roles, children, emergency use or real student records. Pairing keys and sessions are not saved on this device.").font(.caption);Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption) }
+                Section { Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required; not an emergency service. Sessions and pairing keys are not saved on this device.").font(.caption);Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption) }
             }.navigationTitle("schoolday")
         }
         .task {
             do { try LiveLocalStore.prepare() } catch { localStoreWarning = true }
+            await refreshService()
         }
         .task(id: conversationID) {
             guard !conversationID.isEmpty else { return }
@@ -198,6 +213,14 @@ struct LiveSchooldayView: View {
                 do { try await Task.sleep(nanoseconds: 3_000_000_000) } catch { break }
             }
         }
+    }
+    @MainActor private func refreshService() async {
+        guard liveURL != nil else { return }
+        serviceError=false
+        do {
+            service = try await liveRequest("/v1/auth/status")
+            if service?.capabilities.accountRegistration != true { registering=false }
+        } catch { service=nil; serviceError=true }
     }
     private func perform(_ action: @escaping @MainActor () async throws -> Void) {
         guard !busy else { return };busy=true;status=""
@@ -209,7 +232,7 @@ struct LiveSchooldayView: View {
     private func open(_ id:String,_ k:SymmetricKey) { conversationID=id;key=k;accepted=false;lines=[] }
     private func reset() { session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";adult=false;consent=false }
     @MainActor private func refresh() async {
-        guard let session,let key,!conversationID.isEmpty else { return }
+        guard service?.capabilities.privateSync == true, let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
         do {
             let inbox:LiveInbox=try await liveRequest("/v1/chat/"+id+"/messages",token:session.token)
