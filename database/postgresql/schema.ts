@@ -1,4 +1,4 @@
-import {pgTable,text,bigint,bigserial,index,unique,check} from 'drizzle-orm/pg-core';
+import {pgTable,text,bigint,bigserial,index,unique,check,boolean,primaryKey} from 'drizzle-orm/pg-core';
 import {sql} from 'drizzle-orm';
 const ms=(name:string)=>bigint(name,{mode:'number'});
 export const users=pgTable('users',{id:text('id').primaryKey(),name:text('name').notNull(),email:text('email').notNull().unique(),nricDigest:text('nric_digest').notNull().unique(),created:ms('created').notNull()});
@@ -10,3 +10,5 @@ export const messages=pgTable('messages',{seq:bigint('seq',{mode:'number'}).prim
 export const orders=pgTable('point_orders',{id:text('id').primaryKey(),userId:text('user_id').notNull().references(()=>users.id),packageId:text('package_id').notNull(),points:ms('points').notNull(),amountSen:ms('amount_sen').notNull(),provider:text('provider').notNull(),sessionId:text('session_id').unique(),paymentId:text('payment_id').unique(),status:text('status').notNull(),created:ms('created').notNull()},t=>[check('point_orders_status_check',sql`${t.status} in ('pending','paid','reversed')`)]);
 export const ledger=pgTable('point_ledger',{id:text('id').primaryKey(),userId:text('user_id').notNull().references(()=>users.id),orderId:text('order_id').notNull().references(()=>orders.id),kind:text('kind').notNull(),delta:ms('delta').notNull(),created:ms('created').notNull()},t=>[unique('point_ledger_order_id_kind_key').on(t.orderId,t.kind),check('point_ledger_kind_check',sql`${t.kind} in ('credit','reversal')`),index('point_ledger_user').on(t.userId,t.created)]);
 export const reversals=pgTable('point_reversals',{paymentId:text('payment_id').primaryKey(),created:ms('created').notNull()});
+
+export const startupQuizAttempts=pgTable('startup_quiz_attempts',{userId:text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),slot:ms('slot').notNull(),correct:boolean('correct').notNull(),delta:ms('delta').notNull(),created:ms('created').notNull()},t=>[primaryKey({columns:[t.userId,t.slot]}),check('startup_quiz_attempts_check',sql`(${t.correct} AND ${t.delta}=1) OR (NOT ${t.correct} AND ${t.delta}=-1)`)]);
