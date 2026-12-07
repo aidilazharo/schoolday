@@ -1,4 +1,4 @@
-import {useState,useEffect} from 'react';
+import {useState,useEffect,useRef} from 'react';
 import './live.css';
 import {StartupQuiz} from './StartupQuiz';
 import {Wallet} from './Wallet';
@@ -8,7 +8,7 @@ type User={id:string;fullName:string;email:string};
 type Session={token:string;user:User};
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
 type Inbox={accepted:boolean;messages:Envelope[]};
-type ServiceStatus={mode:string;capabilities:{accountAuthentication:boolean;accountRegistration:boolean;privateSync:boolean;walletSettlement:boolean};registrationMode:string};
+type ServiceStatus={mode:string;capabilities:{accountAuthentication:boolean;accountRegistration:boolean;privateSync:boolean;walletSettlement:boolean};registrationMode:string;serviceHealth?:{database:string;authentication:string;email:string}};
 const config=(import.meta.env.VITE_SCHOOLDAY_API_URL||(location.origin==='https://app.schoolday.my'?'https://api.schoolday.my':'')).replace(/\/+$/,'');
 const base=(()=>{try{const u=new URL(config);return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash?config:''}catch{return ''}})();
 const version='v'+(import.meta.env.VITE_SCHOOLDAY_VERSION||'0.0.1');
@@ -29,9 +29,15 @@ async function seal(key:CryptoKey,id:string,sender:string,conversation:string,te
 async function open(key:CryptoKey,m:Envelope,conversation:string){try{const b=bytes(m.ciphertext);return new TextDecoder('utf-8',{fatal:true}).decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:b.slice(0,12),additionalData:utf8.encode(conversation+'|'+m.id+'|'+m.sender)},key,b.slice(12)))}catch{return 'Unable to verify or decrypt message'}}
 export function LiveApp(){
  const [localStoreWarning,setLocalStoreWarning]=useState(false);
- const [service,setService]=useState<ServiceStatus|null>(null),[serviceError,setServiceError]=useState(false);
- async function refreshService(){setServiceError(false);try{const v=await api<ServiceStatus>('/v1/auth/status');if(typeof v.capabilities?.accountAuthentication!=='boolean'||typeof v.capabilities?.accountRegistration!=='boolean')throw Error('Invalid service status');setService(v)}catch{setService(null);setServiceError(true)}}
- useEffect(()=>{if(base)void refreshService()},[]);
+ const [service,setService]=useState<ServiceStatus|null>(null),[serviceError,setServiceError]=useState(false),[checking,setChecking]=useState(true);
+ const statusLock=useRef(false);
+ async function refreshService(){if(!base||statusLock.current)return;statusLock.current=true;setChecking(true);try{const v=await api<ServiceStatus>('/v1/auth/status');if(typeof v.capabilities?.accountAuthentication!=='boolean'||typeof v.capabilities?.accountRegistration!=='boolean')throw Error('Invalid service status');setService(v);setServiceError(false)}catch{setService(null);setServiceError(true)}finally{statusLock.current=false;setChecking(false)}}
+ useEffect(()=>{if(!base)return;void refreshService();const timer=window.setInterval(()=>{if(document.visibilityState==='visible')void refreshService()},60000);const visible=()=>{if(document.visibilityState==='visible')void refreshService()};document.addEventListener('visibilitychange',visible);return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',visible)}},[]);
+ const health=service?.serviceHealth;
+ const authReady=service?.capabilities.accountAuthentication===true&&(!health||(health.authentication==='ready'&&health.database==='ready'&&health.email!=='not_configured'));
+ const dot=!base||serviceError?'red':checking||!health||!authReady||health.email!=='configured'?'amber':'green';
+ const dotLabel=dot==='red'?'API unavailable or not configured':checking?'Checking services':!service?.capabilities.accountAuthentication?'Authentication disabled':!health?'API reachable; detailed readiness not verified':!authReady?'Required services unavailable':health.email!=='configured'?'Email configuration unverified':'API, database and authentication ready; email configured';
+
  useEffect(()=>{void prepareLiveStore().catch(()=>setLocalStoreWarning(true))},[]);
  const [register,setRegister]=useState(false),[fullName,setName]=useState(''),[nric,setNric]=useState(''),[email,setEmail]=useState(''),[adult,setAdult]=useState(false),[consent,setConsent]=useState(false);
  const [challenge,setChallenge]=useState(''),[code,setCode]=useState(''),[session,setSession]=useState<Session|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
@@ -43,13 +49,13 @@ export function LiveApp(){
  },[chat,session]);
  function enter(id:string,key:CryptoKey){setAccepted(false);setMessages([]);setChat({id,key})}
  function reset(){setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');setAdult(false);setConsent(false)}
- return <main className="live-shell"><header><strong>schoolday</strong><small data-app-version>{version}</small></header>
+ return <main className="live-shell"><header><strong>schoolday</strong><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small data-app-version>{version}</small></span></header>
  <StartupQuiz key={session?.token||'guest'} token={session?.token} request={api}/>
  <StudyToPlay/>
  {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
  {!base&&<p role="alert">Account service is not configured. Ask the Schoolday administrator.</p>}
  {base&&serviceError&&<section className="live-card"><p role="alert">Unable to check account service availability. Try again shortly.</p><button onClick={()=>void refreshService()}>Retry connection</button></section>}
- {service&&!service.capabilities.accountAuthentication&&<p role="status">Account authentication is temporarily unavailable.</p>}
+ {service&&!authReady&&<section className="live-card"><p role="status">{service.capabilities.accountAuthentication?'Authentication dependencies are unavailable.':'Account authentication is temporarily unavailable.'}</p><button disabled={checking} onClick={()=>void refreshService()}>Retry connection</button></section>}
  {service?.capabilities.accountAuthentication&&!service.capabilities.accountRegistration&&<p role="status">New registrations are currently closed. Existing users can sign in.</p>}
  {!session?<section className="live-card"><h1>{register?'Register':'Sign in'}</h1>
  {!challenge?<><div className="live-actions"><button type="button" disabled={busy} onClick={()=>setRegister(false)} aria-pressed={!register}>Login</button><button type="button" disabled={busy||service?.capabilities.accountRegistration===false} onClick={()=>setRegister(true)} aria-pressed={register}>Register</button></div>
@@ -57,7 +63,7 @@ export function LiveApp(){
  {register&&<><label>Full name<input value={fullName} autoComplete="name" onChange={e=>setName(e.target.value)} required maxLength={120}/></label><label>NRIC (12 digits)<input value={nric} type="password" inputMode="numeric" autoComplete="off" onChange={e=>setNric(e.target.value)} required maxLength={14}/></label></>}
  <label>Email<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label>
  {register&&<><p>Adults aged 18 or older can register using a verified email address. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.</p><label className="live-check"><input type="checkbox" checked={adult} onChange={e=>setAdult(e.target.checked)} required/>I am 18 or older</label><label className="live-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required/>I consent to the account data processing described above</label></>}
- <button disabled={!base||busy||!service?.capabilities.accountAuthentication||(register&&(!service.capabilities.accountRegistration||!adult||!consent))}>Send login code</button></form></>:<form onSubmit={e=>{e.preventDefault();void act(async()=>{setSession(await api<Session>('/v1/auth/verify',{requestId:challenge,code}));setChallenge('');setCode('');setName('');setEmail('');setNric('')})}}><label>Login code<input value={code} onChange={e=>setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/></label><button disabled={busy}>Verify code</button><button type="button" disabled={busy} onClick={()=>{setChallenge('');setCode('');setStatus('')}}>Use another email or request a new code</button></form>}
+ <button disabled={!base||busy||!authReady||(register&&(!service?.capabilities.accountRegistration||!adult||!consent))}>Send login code</button></form></>:<form onSubmit={e=>{e.preventDefault();void act(async()=>{setSession(await api<Session>('/v1/auth/verify',{requestId:challenge,code}));setChallenge('');setCode('');setName('');setEmail('');setNric('')})}}><label>Login code<input value={code} onChange={e=>setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/></label><button disabled={busy}>Verify code</button><button type="button" disabled={busy} onClick={()=>{setChallenge('');setCode('');setStatus('')}}>Use another email or request a new code</button></form>}
  </section>:<><section className="live-card"><h1>{session.user.fullName}</h1><p>{session.user.email}</p><button disabled={busy} onClick={()=>void act(async()=>{reset();await api('/v1/auth/logout',{},session.token)})}>Sign out</button></section>
  {service?.capabilities.walletSettlement&&<Wallet token={session.token} request={api}/>} {service?.capabilities.privateSync?<><section className="live-card"><h2>Private chat</h2><p>Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen the chat.</p>
  <label>Recipient email<input value={target} type="email" onChange={e=>setTarget(e.target.value)}/></label><button disabled={busy||!target} onClick={()=>void act(async()=>{const v=await api<{conversationId:string}>('/v1/chat/invite',{email:target},session.token);const secret=hex(crypto.getRandomValues(new Uint8Array(32)));setPairing(v.conversationId+'.'+secret);enter(v.conversationId,await importKey(secret))})}>Create invitation</button>
