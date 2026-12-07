@@ -76,6 +76,7 @@ import java.util.UUID
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("schoolday",style=MaterialTheme.typography.headlineLarge)
         Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
+        key(session?.token){StartupQuiz(session?.token)}
         StudyToPlayPreview()
         if(localStoreWarning)Text("Local storage unavailable. Online features remain available.",style=MaterialTheme.typography.bodySmall)
         if(!LiveTransport.configured())Text("Account service is not configured. Ask the Schoolday administrator.",color=MaterialTheme.colorScheme.error)
@@ -203,4 +204,64 @@ private fun LivePointsWallet(token: String) {
             }
         }
     }
+}
+
+@Composable
+private fun StartupQuiz(token:String?) {
+    var open by remember(token){mutableStateOf(true)}
+    var question by remember(token){mutableStateOf<JSONObject?>(null)}
+    var balance by remember(token){mutableStateOf<Int?>(null)}
+    var result by remember(token){mutableStateOf<String?>(null)}
+    var error by remember(token){mutableStateOf("")}
+    var busy by remember(token){mutableStateOf(false)}
+    val scope=rememberCoroutineScope()
+    LaunchedEffect(token){
+        if(token==null){
+            val a=(2..9).random();val b=(1..9).random();val c=a+b
+            question=JSONObject().put("prompt","$a + $b = ?").put("correct",c).put("options",org.json.JSONArray(listOf(c,c+1,c-1,c+2).shuffled()))
+        }else try {
+            val q=LiveTransport.request("/v1/auth/startup-quiz",JSONObject(),token)
+            question=q;balance=q.getInt("balance")
+        }catch(e:CancellationException){throw e}catch(_:Exception){error="Quiz points are unavailable. You can skip."}
+    }
+    if(balance!=null)Text("Learning points: "+balance)
+    if(open) AlertDialog(
+        onDismissRequest={if(!busy)open=false},
+        title={Text("Quick quiz")},
+        text={
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                Text(if(token==null)"Practice mode — sign in to earn learning points." else "Correct: +1 point · Incorrect: −1 point · Skip: 0")
+                val q=question
+                if(q==null&&error.isEmpty())Text("Loading question…")
+                if(q!=null&&q.optBoolean("settled"))Text("Points already recorded for this interval. Try again in a few minutes.")
+                if(q!=null&&!q.optBoolean("settled")&&result==null){
+                    Text(q.getString("prompt"),style=MaterialTheme.typography.headlineSmall)
+                    val choices=q.getJSONArray("options")
+                    for(i in 0 until choices.length()){
+                        val n=choices.getInt(i)
+                        OutlinedButton(onClick={
+                            if(!busy&&result==null){
+                                busy=true;error=""
+                                scope.launch{
+                                    try {
+                                        if(token==null){
+                                            val answer=q.getInt("correct")
+                                            result=if(n==answer)"Correct! Sign in to earn points." else "Incorrect. Correct answer: $answer. Sign in to earn points."
+                                        }else {
+                                            val r=LiveTransport.request("/v1/auth/startup-quiz/answer",JSONObject().put("slot",q.getLong("slot")).put("answer",n),token)
+                                            balance=r.getInt("balance")
+                                            result=if(r.getBoolean("correct"))"Correct! +1 point" else "Incorrect. −1 point. Correct answer: "+r.getInt("correctAnswer")
+                                        }
+                                    }catch(e:CancellationException){throw e}catch(_:Exception){error="Score not confirmed. Retry or skip."}finally{busy=false}
+                                }
+                            }
+                        },enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(n.toString())}
+                    }
+                }
+                result?.let{Text(it)}
+                if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
+            }
+        },
+        confirmButton={TextButton(onClick={open=false},enabled=!busy){Text(if(result==null)"Skip" else "Continue")}}
+    )
 }
