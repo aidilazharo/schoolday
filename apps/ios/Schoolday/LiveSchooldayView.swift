@@ -87,6 +87,8 @@ private struct LivePointsSection: View {
 }
 
 struct LiveSchooldayView: View {
+    @State private var showStartupQuiz = true
+    @State private var learningBalance: Int?
     @State private var registering = false
     @State private var service: LiveServiceStatus?
     @State private var serviceError = false
@@ -117,6 +119,7 @@ struct LiveSchooldayView: View {
                     Section("Account") {
                         Text(session.user.fullName).font(.headline)
                         Text(session.user.email).font(.caption)
+                        if let learningBalance { Text("Learning points: \(learningBalance)") }
                         Button("Sign out", role: .destructive) { perform { reset(); let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } }.disabled(busy)
                     }
                     if service?.capabilities.walletSettlement == true { LivePointsSection(token: session.token) }
@@ -202,6 +205,10 @@ struct LiveSchooldayView: View {
                 Section { Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required; not an emergency service. Sessions and pairing keys are not saved on this device.").font(.caption);Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption) }
             }.navigationTitle("schoolday")
         }
+        .sheet(isPresented: $showStartupQuiz) {
+            StartupQuizSheet(token: session?.token, showing: $showStartupQuiz, balance: $learningBalance)
+        }
+        .onChange(of: session?.token) { _, _ in learningBalance = nil; showStartupQuiz = true }
         .task {
             do { try LiveLocalStore.prepare() } catch { localStoreWarning = true }
             await refreshService()
@@ -249,5 +256,81 @@ struct LiveSchooldayView: View {
                 return LiveLine(id:m.id,own:m.sender==session.user.id,text:text)
             }
         } catch { if !Task.isCancelled { status="Unable to refresh messages. Reconnect or sign in again." } }
+    }
+}
+
+private struct StartupQuizQuestion: Decodable {
+    let slot: Int
+    let prompt: String
+    let options: [Int]
+    let settled: Bool
+    let balance: Int
+}
+private struct StartupQuizResult: Decodable {
+    let correct: Bool
+    let delta: Int
+    let correctAnswer: Int
+    let balance: Int
+}
+private struct StartupQuizSheet: View {
+    let token: String?
+    @Binding var showing: Bool
+    @Binding var balance: Int?
+    @State private var question: StartupQuizQuestion?
+    @State private var practiceAnswer: Int?
+    @State private var result: String?
+    @State private var error = ""
+    @State private var busy = false
+    var body: some View {
+        ScrollView {
+            VStack(spacing: 18) {
+                Text("Quick quiz").font(.title.bold())
+                Text(token == nil ? "Practice mode — sign in to earn learning points." : "Correct: +1 point · Incorrect: −1 point · Skip: 0").font(.subheadline)
+                if let question {
+                    if question.settled {
+                        Text("Points already recorded for this interval. Try again in a few minutes.")
+                    } else if result == nil {
+                        Text(question.prompt).font(.largeTitle.bold())
+                        ForEach(question.options, id: \.self) { choice in
+                            Button(String(choice)) { answer(choice, question) }
+                                .buttonStyle(.bordered).frame(maxWidth: .infinity).disabled(busy)
+                        }
+                    }
+                } else if error.isEmpty { ProgressView("Loading question…") }
+                if let result { Text(result).font(.headline) }
+                if !error.isEmpty { Text(error).foregroundStyle(.red) }
+                Button(result == nil ? "Skip" : "Continue") { showing = false }
+                    .buttonStyle(.borderedProminent).disabled(busy)
+            }.padding(24).frame(maxWidth: .infinity)
+        }
+        .interactiveDismissDisabled(busy)
+        .task {
+            if let token {
+                do {
+                    let q: StartupQuizQuestion = try await liveRequest("/v1/auth/startup-quiz", [:], token: token)
+                    question = q; balance = q.balance
+                } catch { self.error = "Quiz points are unavailable. You can skip." }
+            } else {
+                let a = Int.random(in: 2...9), b = Int.random(in: 1...9)
+                let c = a + b; practiceAnswer = c
+                question = StartupQuizQuestion(slot: 0, prompt: "\(a) + \(b) = ?", options: [c,c+1,c-1,c+2].shuffled(), settled: false, balance: 0)
+            }
+        }
+    }
+    private func answer(_ choice: Int, _ q: StartupQuizQuestion) {
+        guard !busy, result == nil, !q.settled else { return }
+        busy = true; error = ""
+        Task { @MainActor in
+            defer { busy = false }
+            if let token {
+                do {
+                    let r: StartupQuizResult = try await liveRequest("/v1/auth/startup-quiz/answer", ["slot":q.slot,"answer":choice], token: token)
+                    balance = r.balance
+                    result = r.correct ? "Correct! +1 point" : "Incorrect. −1 point. Correct answer: \(r.correctAnswer)"
+                } catch { self.error = "Score not confirmed. Retry or skip." }
+            } else if let practiceAnswer {
+                result = choice == practiceAnswer ? "Correct! Sign in to earn points." : "Incorrect. Correct answer: \(practiceAnswer). Sign in to earn points."
+            }
+        }
     }
 }
