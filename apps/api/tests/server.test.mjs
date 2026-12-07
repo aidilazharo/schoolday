@@ -63,3 +63,13 @@ test('public registration status reflects configured account routes',async t=>{
  assert.equal(status.capabilities.accountAuthentication,true);
  assert.equal(status.capabilities.accountRegistration,true);
 });
+
+test('service status distinguishes disabled auth and database readiness without leaking details',async t=>{
+ const unavailable=await serve(t,{mode:'production',pool:{async query(){throw Error('private database error')}},emailConfigured:false});
+ const status=await(await fetch(unavailable+'/v1/auth/status')).json();
+ assert.deepEqual(status.serviceHealth,{database:'unavailable',authentication:'disabled',email:'not_configured'});
+ assert.equal(JSON.stringify(status).includes('private database error'),false);
+ const ready=await serve(t,{mode:'production',pool:{async query(){return {rows:[]}}},accountRoutes:async()=>{},emailConfigured:true});
+ const healthy=await(await fetch(ready+'/v1/auth/status')).json();
+ assert.deepEqual(healthy.serviceHealth,{database:'ready',authentication:'ready',email:'configured'});
+});
