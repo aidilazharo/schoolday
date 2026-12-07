@@ -1,11 +1,11 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {createBrevoSender} from '../src/brevo.mjs';
-const env={BREVO_API_KEY:'synthetic-test-key',BREVO_SENDER_EMAIL:'noreply@schoolday.my',BREVO_SENDER_NAME:'Schoolday',BREVO_REPLY_TO:'cs@schoolday.my'};
+const env={BREVO_API_KEY:'synthetic-test-key',BREVO_SENDER_EMAIL:'cs@schoolday.my',BREVO_SENDER_NAME:'Schoolday',BREVO_REPLY_TO:'cs@schoolday.my'};
 test('Brevo OTP uses scoped HTTPS request and reply-to',async()=>{
   const send=createBrevoSender(env,async(url,options)=>{
     assert.equal(url,'https://api.brevo.com/v3/smtp/email');assert.equal(options.headers['api-key'],env.BREVO_API_KEY);
-    assert.equal(options.redirect,'error');const body=JSON.parse(options.body);assert.deepEqual(body.to,[{email:'test@example.invalid'}]);assert.equal(body.replyTo.email,'cs@schoolday.my');assert.match(body.textContent,/012345/);
+    assert.equal(options.redirect,'error');const body=JSON.parse(options.body);assert.deepEqual(body.to,[{email:'test@example.invalid'}]);assert.deepEqual(body.sender,{email:'cs@schoolday.my',name:'Schoolday'});assert.equal(body.replyTo.email,'cs@schoolday.my');assert.match(body.textContent,/012345/);
     return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
   });
   assert.equal(await send('test@example.invalid','012345'),true);
@@ -14,4 +14,23 @@ test('Brevo OTP uses scoped HTTPS request and reply-to',async()=>{
 test('Brevo errors never expose upstream response or credentials',async()=>{
   const send=createBrevoSender(env,async()=>new Response('secret-provider-response',{status:401}));
   await assert.rejects(send('test@example.invalid','123456'),{message:'Email delivery unavailable'});
+});
+
+test('Brevo defaults to Schoolday customer service sender and reply-to',async()=>{
+  const send=createBrevoSender({BREVO_API_KEY:'synthetic-test-key'},async(_url,options)=>{
+    const body=JSON.parse(options.body);
+    assert.deepEqual(body.sender,{email:'cs@schoolday.my',name:'Schoolday'});
+    assert.deepEqual(body.replyTo,{email:'cs@schoolday.my'});
+    return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
+  });
+  assert.equal(await send('test@example.invalid','123456'),true);
+});
+test('Explicit verified sender and reply-to configuration remains supported',async()=>{
+  const send=createBrevoSender({...env,BREVO_SENDER_EMAIL:'verified@example.invalid',BREVO_REPLY_TO:'support@example.invalid'},async(_url,options)=>{
+    const body=JSON.parse(options.body);
+    assert.equal(body.sender.email,'verified@example.invalid');
+    assert.equal(body.replyTo.email,'support@example.invalid');
+    return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
+  });
+  assert.equal(await send('test@example.invalid','123456'),true);
 });

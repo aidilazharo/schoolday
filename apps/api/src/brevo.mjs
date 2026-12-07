@@ -1,6 +1,6 @@
 const email = value => typeof value==='string' && value.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
 export function createBrevoSender(env, fetcher=fetch) {
-  const key=env.BREVO_API_KEY, sender=env.BREVO_SENDER_EMAIL, name=env.BREVO_SENDER_NAME||'Schoolday', reply=env.BREVO_REPLY_TO;
+  const key=env.BREVO_API_KEY, sender=env.BREVO_SENDER_EMAIL||'cs@schoolday.my', name=env.BREVO_SENDER_NAME||'Schoolday', reply=env.BREVO_REPLY_TO||sender;
   if (!key || !email(sender) || (reply && !email(reply)) || name.length>100 || /[\r\n]/.test(name)) throw Error('Brevo configuration invalid');
   return async (recipient,code) => {
     if(!email(recipient)||!/^\d{6}$/.test(code)) throw Error('Invalid email request');
