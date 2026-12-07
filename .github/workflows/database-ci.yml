@@ -63,11 +63,11 @@ jobs:
           test "$(psql -X -Atc 'SELECT COUNT(*) FROM schema_migrations')" = 1
           test "$(psql -X -Atc 'SELECT SUM(delta) FROM point_ledger')" = 100
           psql -X -v ON_ERROR_STOP=1 <<'SQL'
-          DO $ BEGIN
+          DO $ledger_check$ BEGIN
             INSERT INTO point_ledger VALUES('duplicate','fixture','order','credit',100,2);
             RAISE EXCEPTION 'Duplicate payment ledger entry accepted';
           EXCEPTION WHEN unique_violation THEN NULL;
-          END $;
+          END $ledger_check$;
           SQL
       - name: Test PostgreSQL account pilot with mock email delivery
         working-directory: apps/api
