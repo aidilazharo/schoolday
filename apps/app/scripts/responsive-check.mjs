@@ -19,7 +19,7 @@ try{
     await route.fulfill({json:data,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'POST,OPTIONS'}});
    });
   }
-  await page.goto(url);await page.getByRole('heading',{name:'Sign in'}).waitFor();
+  await page.goto(url);const startup=page.getByRole('dialog',{name:'Quick quiz'});await startup.waitFor();assert.ok(await startup.getByRole('button',{name:'Skip',exact:true}).isVisible());await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-startup-quiz.png'});await startup.getByRole('button',{name:'Skip',exact:true}).click();await page.getByRole('heading',{name:'Sign in'}).waitFor();
   assert.equal(await page.locator('#sample').count(),0);
   assert.equal(await page.getByLabel('Password',{exact:true}).count(),0);
   assert.equal(await page.locator('[data-app-version]').textContent(),'v'+(process.env.SCHOOLDAY_VERSION||'0.0.1'));
