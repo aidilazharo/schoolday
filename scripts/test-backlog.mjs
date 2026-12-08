@@ -15,10 +15,14 @@ for(const id of output.ready){
 }
 assert.deepEqual(output.acceptancePending,b.tasks.filter(t=>t.implementationStatus==='acceptance_pending').map(t=>t.id));
 for(const [platform,id] of [['android','SD-048'],['ios','SD-049']]){
- assert.ok(output.queues[platform].includes(id));
+ assert.equal(byId.get(id)?.platform,platform);
+}
+for(const platform of ['web','android','ios']){
+ const expected=output.ready.filter(id=>byId.get(id).platform===platform);
+ assert.deepEqual(output.queues[platform],expected);
  const selected=JSON.parse(execFileSync(process.execPath,[new URL('./backlog.mjs',import.meta.url).pathname,'--next','--platform='+platform],{encoding:'utf8'}));
- assert.equal(selected.id,id);
- assert.equal(selected.platform,platform);
+ assert.equal(selected?.id??null,expected[0]??null);
+ if(selected)assert.equal(selected.platform,platform);
 }
 assert.equal(b.policy.platformCandidateValidation,true);
 assert.equal(b.policy.platformCiRepair,true);
