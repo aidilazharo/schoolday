@@ -91,3 +91,45 @@ test('public registration accepts new emails without approval and preserves OTP 
   const login=await call('/v1/auth/login',{email:register.email});assert.equal(login.status,200);
   assert.equal((await call('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get(register.email)})).status,200);
 });
+
+test('PostgreSQL private messaging enforces invitation recipient, membership and idempotent delivery',async t=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+  const mail=new Map();
+  const routes=createAccountRoutes({pool,secret:'b'.repeat(64),registrationMode:'public',restrictLogin:false,messagingEnabled:true,sendCode:async(e,c)=>mail.set(e,c)});
+  const server=createApi({pool,accountRoutes:routes,messagingEnabled:true,registrationEnabled:true,registrationMode:'public',mode:'production'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
+  const base='http://127.0.0.1:'+server.address().port;
+  async function call(path,data,token){
+    const r=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(data===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});
+    return {status:r.status,data:await r.json()};
+  }
+  async function register(email,nric){
+    const r=await call('/v1/auth/register',{email,nric,fullName:'Synthetic adult',adult:true,consent:true});
+    const v=await call('/v1/auth/verify',{requestId:r.data.requestId,code:mail.get(email)});
+    assert.equal(v.status,200);return v.data;
+  }
+  const a=await register('lan-a@example.invalid','900101010071');
+  const b=await register('lan-b@example.invalid','900101010072');
+  const stranger=await register('lan-c@example.invalid','900101010073');
+  assert.equal((await call('/v1/auth/status')).data.capabilities.privateSync,true);
+  const invite=await call('/v1/chat/invite',{email:b.user.email},a.token);
+  assert.equal(invite.status,200);
+  const id=invite.data.conversationId,path='/v1/chat/'+id+'/messages';
+  assert.equal((await call(path,undefined,a.token)).data.accepted,false);
+  assert.equal((await call('/v1/chat/join',{conversationId:id},stranger.token)).status,404);
+  assert.equal((await call(path,undefined,stranger.token)).status,404);
+  assert.equal((await call(path,undefined)).status,401);
+  assert.equal((await call('/v1/chat/join',{conversationId:id},b.token)).status,200);
+  assert.equal((await call(path,undefined,a.token)).data.peerId,b.user.id);
+  const payload={id:'c034e763-2490-4f7d-9ce7-e360133b8d1a',ciphertext:'ab'.repeat(40)};
+  const responses=await Promise.all([call(path,payload,a.token),call(path,payload,a.token)]);
+  assert.deepEqual(responses.map(x=>x.status),[200,200]);
+  assert.equal((await call(path,{...payload,ciphertext:'cd'.repeat(40)},a.token)).status,409);
+  assert.equal((await call(path,payload,stranger.token)).status,404);
+  const inbox=await call(path,undefined,b.token);
+  assert.equal(inbox.data.peerId,a.user.id);assert.equal(inbox.data.messages.length,1);
+  assert.equal(inbox.data.messages[0].ciphertext,payload.ciphertext);
+  assert.equal(inbox.data.messages[0].sender,a.user.id);
+});
