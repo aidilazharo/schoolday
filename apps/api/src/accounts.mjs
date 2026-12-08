@@ -43,6 +43,22 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!match)fail(401,'Please sign in again');
         const u=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
+        if(path==='/v1/chat/list'&&req.method==='GET'){
+          await rate('chat:list:'+u.id,300);
+          // Only list own conversations and unexpired invitations addressed to this verified email.
+          // The creator sees the address they entered, never a directory lookup.
+          const rows=(await pool.query(`
+            SELECT c.id,c.creator,c.recipient,c.created,
+                   CASE WHEN c.creator=$1 THEN c.target_email ELSE sender.email END AS peer_email,
+                   COALESCE(last_message.created,c.created) AS activity
+            FROM conversations c JOIN users sender ON sender.id=c.creator
+            LEFT JOIN LATERAL (SELECT created FROM messages WHERE conversation=c.id ORDER BY seq DESC LIMIT 1) last_message ON true
+            WHERE (c.creator=$1 OR c.recipient=$1 OR (c.recipient IS NULL AND c.target_email=$2))
+              AND (c.recipient IS NOT NULL OR c.created >= $3)
+            ORDER BY activity DESC,c.id LIMIT 200
+          `,[u.id,u.email,clock()-DAY])).rows;
+          return send(res,200,{conversations:rows.map(c=>({id:c.id,peerEmail:c.peer_email,accepted:Boolean(c.recipient),incoming:c.creator!==u.id,updated:Number(c.activity)}))});
+        }
         if(path==='/v1/chat/invite'&&req.method==='POST'){
           const b=await body(req),email=emailOf(b.email);
           if(!email||email===u.email)fail(400,'Invalid recipient');
