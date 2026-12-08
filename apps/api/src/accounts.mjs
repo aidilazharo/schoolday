@@ -13,7 +13,7 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,clock=Date.now}){
+export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,clock=Date.now}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
@@ -37,6 +37,45 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
       const origin=req.headers.origin;
       if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS')}
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
+      if(path.startsWith('/v1/rooms/')){
+        if(!institutionRoomsEnabled)fail(503,'Institution rooms are not enabled');
+        const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
+        if(!match)fail(401,'Please sign in again');
+        const u=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
+        if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
+        if(path==='/v1/rooms/list'&&req.method==='GET'){
+          await rate('rooms:list:'+u.id,300);
+          const rows=(await pool.query(
+            'SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY i.name,r.kind,r.name,r.id LIMIT 500',[u.id])).rows;
+          return send(res,200,{rooms:rows.map(r=>({id:r.id,name:r.name,kind:r.kind,institutionId:r.institution_id,institutionName:r.institution_name,institutionKind:r.institution_kind,logoKey:r.logo_key,role:r.role,canPost:r.can_post}))});
+        }
+        const matchRoom=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages$/.exec(path);
+        if(!matchRoom)fail(404,'Room unavailable');
+        const id=matchRoom[1];
+        if(req.method==='GET'){
+          await rate('rooms:read:'+u.id,1000);
+          // Membership and active institution checked in the same statement as message retrieval.
+          const result=(await pool.query(
+            'SELECT a.id,a.name,a.body,a.created,a.sender_id FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,s.name,x.body,x.created,x.sender_id,x.seq FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden ORDER BY x.seq DESC LIMIT 100) a ON true WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active ORDER BY a.seq ASC',[u.id,id])).rows;
+          if(!result.length)fail(404,'Room unavailable');
+          return send(res,200,{messages:result.filter(r=>r.id!==null).map(r=>({id:r.id,senderName:r.name,own:r.sender_id===u.id,text:r.body,created:Number(r.created)}))});
+        }
+        if(req.method==='POST'){
+          const b=await body(req),text=typeof b.text==='string'?b.text.trim():'';
+          if(typeof b.id!=='string'||!uuid.test(b.id)||!text||Buffer.byteLength(text)>4096)fail(400,'Invalid message');
+          await rate('rooms:send:'+u.id,120);
+          await transaction(async db=>{
+            const member=await one(db,'SELECT m.can_post FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active FOR SHARE OF m,r,i',[u.id,id]);
+            if(!member)fail(404,'Room unavailable');
+            if(!member.can_post)fail(403,'This room is read-only for your account');
+            await db.query('INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING',[b.id,id,u.id,text,clock()]);
+            const old=await one(db,'SELECT room_id,sender_id,body FROM institution_room_messages WHERE id=$1',[b.id]);
+            if(!old||old.room_id!==id||old.sender_id!==u.id||old.body!==text)fail(409,'Message ID conflict');
+          });
+          return send(res,200,{ok:true});
+        }
+        fail(405,'Method not allowed');
+      }
       if(path.startsWith('/v1/chat/')){
         if(!messagingEnabled)fail(503,'Private messaging is currently unavailable');
         const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
