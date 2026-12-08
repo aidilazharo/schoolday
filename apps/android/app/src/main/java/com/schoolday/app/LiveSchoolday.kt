@@ -92,7 +92,9 @@ import java.util.UUID
     LaunchedEffect(capabilities){
         if(capabilities!=null&&capabilities?.optBoolean("privateSync")!=true)nearbyEnabled=false
     }
-    val lifecycle=(context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+    val lifecycle=generateSequence(context){ current ->
+        (current as? android.content.ContextWrapper)?.baseContext?.takeIf{it!==current}
+    }.filterIsInstance<androidx.lifecycle.LifecycleOwner>().firstOrNull()?.lifecycle
     DisposableEffect(chat,session,peerId,nearbyEnabled,lifecycle){
         val c=chat;val s=session
         var active:NearbyLan?=null
