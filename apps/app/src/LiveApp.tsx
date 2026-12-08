@@ -1,6 +1,7 @@
 import {useState,useEffect,useRef} from 'react';
 import './live.css';
 import {StartupQuiz} from './StartupQuiz';
+import {InstitutionRoomList,InstitutionRoomThread,InstitutionAvatar,type Room} from './InstitutionRooms';
 import {Wallet} from './Wallet';
 import {prepareLiveStore} from './liveStore';
 import {queueEncryptedMessage,pendingEncryptedMessages,removeEncryptedMessage} from './encryptedOutbox';
@@ -9,7 +10,7 @@ type Session={token:string;user:User};
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
 type Inbox={accepted:boolean;messages:Envelope[]};
 type Conversation={id:string;peerEmail:string;accepted:boolean;incoming:boolean;updated:number};
-type ServiceStatus={mode:string;capabilities:{accountAuthentication:boolean;accountRegistration:boolean;privateSync:boolean;walletSettlement:boolean};registrationMode:string;serviceHealth?:{database:string;authentication:string;email:string}};
+type ServiceStatus={mode:string;capabilities:{accountAuthentication:boolean;accountRegistration:boolean;privateSync:boolean;institutionRooms?:boolean;walletSettlement:boolean};registrationMode:string;serviceHealth?:{database:string;authentication:string;email:string}};
 const config=(import.meta.env.VITE_SCHOOLDAY_API_URL||(location.origin==='https://app.schoolday.my'?'https://api.schoolday.my':'')).replace(/\/+$/,'');
 const base=(()=>{try{const u=new URL(config);return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash?config:''}catch{return ''}})();
 const version='v'+(import.meta.env.VITE_SCHOOLDAY_VERSION||'0.0.1');
@@ -44,8 +45,19 @@ export function LiveApp(){
  const [challenge,setChallenge]=useState(''),[code,setCode]=useState(''),[session,setSession]=useState<Session|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
  const [pendingCount,setPendingCount]=useState(0);
  const [conversations,setConversations]=useState<Conversation[]>([]);
+ const [rooms,setRooms]=useState<Room[]>([]),[roomId,setRoomId]=useState(''),[roomError,setRoomError]=useState(''),[roomsLoading,setRoomsLoading]=useState(false),[institution,setInstitution]=useState('');
+ const roomCapability=service?.capabilities.institutionRooms===true;
+ useEffect(()=>{
+  if(!session||!roomCapability){setRooms([]);setRoomId('');return}
+  let active=true,timer:number|undefined;setRoomsLoading(true);
+  const poll=async()=>{try{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);if(active){setRooms(v.rooms);setRoomError('')}}catch{if(active){setRooms([]);setRoomError('Unable to load institution rooms.')}}finally{if(active){setRoomsLoading(false);timer=window.setTimeout(poll,20000)}}};
+  void poll();return()=>{active=false;window.clearTimeout(timer)};
+ },[session,roomCapability]);
+ const activeRoom=rooms.find(r=>r.id===roomId);
+ const institutionOptions=Array.from(new Map(rooms.map(r=>[r.institutionId,r.institutionName])).entries());
+
  const [listError,setListError]=useState(''),[listLoading,setListLoading]=useState(false),[listRevision,setListRevision]=useState(0);
- const [search,setSearch]=useState(''),[selectedId,setSelectedId]=useState(''),[panel,setPanel]=useState<'chat'|'new'|'profile'|null>(null),[mobileDetail,setMobileDetail]=useState(false);
+ const [search,setSearch]=useState(''),[selectedId,setSelectedId]=useState(''),[panel,setPanel]=useState<'chat'|'new'|'profile'|'room'|'community'|null>(null),[mobileDetail,setMobileDetail]=useState(false);
  const keys=useRef(new Map<string,{key:CryptoKey;code:string}>());
  const messagingAvailable=service?.capabilities.privateSync===true;
  useEffect(()=>{
@@ -88,8 +100,8 @@ export function LiveApp(){
   keys.current.set(id,{key,code});setPairing(code);setSelectedId(id);setPanel('chat');setMobileDetail(true);
   setAccepted(false);setPendingCount(0);setMessages([]);setMessage('');setChat({id,key});
  }
- function clearChat(){setChat(null);setSelectedId('');setAccepted(false);setMessages([]);setPendingCount(0);setMessage('');setPairing('');setStatus('')}
- function showPanel(next:'new'|'profile'){clearChat();setTarget('');setPanel(next);setMobileDetail(true)}
+ function clearChat(){setRoomId('');setChat(null);setSelectedId('');setAccepted(false);setMessages([]);setPendingCount(0);setMessage('');setPairing('');setStatus('')}
+ function showPanel(next:'new'|'profile'|'community'){clearChat();setTarget('');setPanel(next);setMobileDetail(true)}
  function selectConversation(c:Conversation){clearChat();setPanel('chat');setSelectedId(c.id);setMobileDetail(true);const saved=keys.current.get(c.id);if(saved)enter(c.id,saved.key,saved.code)}
  async function joinConversation(){
   if(!session)return;
@@ -100,7 +112,7 @@ export function LiveApp(){
   enter(id,key,code);setListRevision(n=>n+1);
  }
 
- function reset(){keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');setAdult(false);setConsent(false)}
+ function reset(){setRooms([]);setRoomId('');setInstitution('');setRoomError('');keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');setAdult(false);setConsent(false)}
  return <main className={"live-shell"+(session?" live-workspace":"")}><header><strong>schoolday</strong><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small data-app-version>{version}</small></span></header>
  <StartupQuiz key={session?.token||'guest'} token={session?.token} request={api}/>
  {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
@@ -118,8 +130,15 @@ export function LiveApp(){
  </section>:<div className={"live-chat-workspace"+(mobileDetail?" detail-open":"")}>
  <aside className="live-chat-sidebar" aria-label="Chats">
   <div className="live-chat-list-heading"><h1>Chats</h1><button type="button" disabled={busy||!messagingAvailable} onClick={()=>showPanel('new')} className="live-new-chat">+ New chat</button></div>
-  <label className="live-chat-search"><span>Search chats</span><input type="search" aria-label="Search chats" placeholder="Search by email" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+  <label className="live-chat-search"><span>Search chats</span><input type="search" aria-label="Search chats" placeholder="Search rooms or contacts" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+  {institutionOptions.length>0&&<label className="live-institution-filter"><span>Education workspace</span><select aria-label="Education workspace" value={institution} onChange={e=>{setInstitution(e.target.value);clearChat();setPanel(null)}}><option value="">All my institutions</option>{institutionOptions.map(([id,name])=><option key={id} value={id}>{name}</option>)}</select></label>}
   <div className="live-chat-list" aria-label="Conversation list">
+   {roomsLoading&&<p className="live-list-note">Loading institution rooms…</p>}
+   {roomError&&<p role="status" className="live-list-note">{roomError}</p>}
+   <InstitutionRoomList rooms={rooms.filter(r=>!institution||r.institutionId===institution)} selected={roomId} search={search} onSelect={r=>{clearChat();setRoomId(r.id);setPanel('room');setMobileDetail(true)}}/>
+   {roomCapability&&!rooms.length&&!roomsLoading&&!roomError&&<p className="live-list-note">No institution rooms assigned yet. Contact your school or university administrator.</p>}
+   {!roomCapability&&<p className="live-list-note">Institution rooms are not currently enabled.</p>}
+   <h2 className="live-private-label">Private chats</h2>
    {listLoading&&<p className="live-list-note">Loading conversations…</p>}
    {listError&&<p className="live-list-note" role="status">{listError} <button type="button" onClick={()=>setListRevision(n=>n+1)}>Retry</button></p>}
    {!messagingAvailable&&<p className="live-list-note">Messaging service is currently unavailable.</p>}
@@ -131,13 +150,14 @@ export function LiveApp(){
    {!filtered.length&&!listLoading&&!listError&&messagingAvailable&&<p className="live-list-note">{search?'No matching chats.':'No conversations yet. Select New chat to invite a contact.'}</p>}
   </div>
   <nav className="live-chat-navigation" aria-label="Main navigation">
-   <button type="button" aria-current={panel!=='profile'?'page':undefined} disabled={busy} onClick={()=>{clearChat();setPanel(null);setMobileDetail(false)}}><span aria-hidden="true">▤</span>Chats</button>
+   <button type="button" aria-current={panel!=='profile'&&panel!=='community'?'page':undefined} disabled={busy} onClick={()=>{clearChat();setPanel(null);setMobileDetail(false)}}><span aria-hidden="true">▤</span>Chats</button>
+   <button type="button" aria-current={panel==='community'?'page':undefined} disabled={busy} onClick={()=>showPanel('community')}><span aria-hidden="true">▦</span>Community</button>
    <button type="button" aria-current={panel==='profile'?'page':undefined} disabled={busy} onClick={()=>showPanel('profile')}><span aria-hidden="true">◉</span>Profile</button>
   </nav>
  </aside>
  <section className="live-chat-detail" aria-label="Chat workspace">
-  <header className="live-detail-heading"><div><h2>{panel==='profile'?'Profile':panel==='new'?'New chat':selected?.peerEmail||'Private chat'}</h2><small>{panel==='chat'?(chat?(accepted?'Encrypted conversation':'Awaiting acceptance'):'Pairing code required'):panel==='new'?'Invite or join a conversation':'Schoolday'}</small></div><button type="button" className="live-mobile-back" disabled={busy} onClick={()=>setMobileDetail(false)}>Back</button></header>
-  {panel==='profile'?<div className="live-detail-scroll"><section className="live-card live-profile-card"><span className="live-contact-avatar" aria-hidden="true">{session.user.fullName.slice(0,1).toUpperCase()}</span><h1>{session.user.fullName}</h1><p>{session.user.email}</p><button disabled={busy} onClick={()=>void act(async()=>{reset();await api('/v1/auth/logout',{},session.token)})}>Sign out</button></section>{service?.capabilities.walletSettlement&&<Wallet token={session.token} request={api}/>}</div>:
+  <header className="live-detail-heading"><div className="live-room-heading">{panel==='room'&&activeRoom&&<InstitutionAvatar room={activeRoom} size={36}/>}<div><h2>{panel==='room'?activeRoom?.name||'Room':panel==='community'?'My institutions':panel==='profile'?'Profile':panel==='new'?'New chat':selected?.peerEmail||'Chats'}</h2><small>{panel==='chat'?(chat?(accepted?'Encrypted conversation':'Awaiting acceptance'):'Pairing code required'):panel==='new'?'Invite or join a conversation':panel==='room'?activeRoom?.institutionName||'Institution room':'Schoolday'}</small></div></div><button type="button" className="live-mobile-back" disabled={busy} onClick={()=>setMobileDetail(false)}>Back</button></header>
+  {panel==='room'?(activeRoom?<InstitutionRoomThread key={activeRoom.id} room={activeRoom} token={session.token} request={api}/>:<p className="live-thread-empty">Room unavailable or membership removed.</p>):panel==='community'?<div className="live-detail-scroll"><section className="live-card live-pair-card"><h2>My institutions</h2>{institutionOptions.map(([id,name])=><div key={id}><strong>{name}</strong><p>{Array.from(new Set(rooms.filter(r=>r.institutionId===id).map(r=>r.role))).join(' · ')}</p></div>)}{!institutionOptions.length&&<p>No verified institution membership yet.</p>}<p>Institution access is assigned by an authorized administrator.</p></section></div>:panel==='profile'?<div className="live-detail-scroll"><section className="live-card live-profile-card"><span className="live-contact-avatar" aria-hidden="true">{session.user.fullName.slice(0,1).toUpperCase()}</span><h1>{session.user.fullName}</h1><p>{session.user.email}</p><button disabled={busy} onClick={()=>void act(async()=>{reset();await api('/v1/auth/logout',{},session.token)})}>Sign out</button></section>{service?.capabilities.walletSettlement&&<Wallet token={session.token} request={api}/>}</div>:
   panel==='new'?<div className="live-detail-scroll"><section className="live-card live-pair-card"><h2>Invite a contact</h2><p>Enter their registered email address. Share the resulting private pairing code through a trusted channel.</p><label>Recipient email<input value={target} type="email" onChange={e=>setTarget(e.target.value)}/></label>
   <button disabled={busy||!target||!messagingAvailable} onClick={()=>void act(async()=>{const v=await api<{conversationId:string}>('/v1/chat/invite',{email:target},session.token);const secret=hex(crypto.getRandomValues(new Uint8Array(32)));const code=v.conversationId+'.'+secret;enter(v.conversationId,await importKey(secret),code);setConversations(old=>[{id:v.conversationId,peerEmail:target.trim().toLowerCase(),accepted:false,incoming:false,updated:Date.now()},...old]);setListRevision(n=>n+1)})}>Create invitation</button></section>
   <section className="live-card live-pair-card"><h2>Join a conversation</h2><label>Private pairing code<textarea value={pairing} onChange={e=>setPairing(e.target.value)}/></label><button disabled={busy||!pairing||!messagingAvailable} onClick={()=>void act(joinConversation)}>Join conversation</button></section></div>:
