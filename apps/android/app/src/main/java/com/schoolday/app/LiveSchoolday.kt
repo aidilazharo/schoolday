@@ -163,7 +163,6 @@ import java.util.UUID
             Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
         }
         key(session?.token){StartupQuiz(session?.token)}
-        StudyToPlayPreview()
         if(localStoreWarning)Text("Local storage unavailable. Online features remain available.",style=MaterialTheme.typography.bodySmall)
         if(!LiveTransport.configured())Text("Account service is not configured. Ask the Schoolday administrator.",color=MaterialTheme.colorScheme.error)
         if(serviceError){Text("Unable to check account service availability.");TextButton(onClick={scope.launch{refreshService()}}){Text("Retry connection")}}
