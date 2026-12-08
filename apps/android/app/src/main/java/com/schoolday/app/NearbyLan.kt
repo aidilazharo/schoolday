@@ -10,6 +10,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONObject
 import java.io.ByteArrayOutputStream
 import java.io.InputStream
+import android.os.SystemClock
 import java.net.InetSocketAddress
 import java.net.ServerSocket
 import java.net.Socket
@@ -97,7 +98,8 @@ internal class NearbyLan(
     }
     private fun read(input:InputStream):JSONObject{
         val out=ByteArrayOutputStream()
-        while(out.size()<10000){val b=input.read();require(b>=0);if(b==10)return JSONObject(out.toString("UTF-8"));out.write(b)}
+        val deadline=SystemClock.elapsedRealtime()+3000
+        while(out.size()<10000&&SystemClock.elapsedRealtime()<deadline){val b=input.read();require(b>=0);if(b==10)return JSONObject(out.toString("UTF-8"));out.write(b)}
         throw IllegalArgumentException("Oversized frame")
     }
     private fun write(socket:Socket,value:JSONObject){socket.getOutputStream().apply{write((value.toString()+"\n").toByteArray(Charsets.UTF_8));flush()}}
