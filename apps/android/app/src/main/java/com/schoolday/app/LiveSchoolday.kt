@@ -262,7 +262,7 @@ import java.util.UUID
         }
         if(status.isNotBlank())Text(status)
         HorizontalDivider()
-        Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required for sign-in and pairing; foreground nearby messaging is optional. Not an emergency service. Sessions and pairing keys are not saved on this device; pending encrypted messages are.",style=MaterialTheme.typography.bodySmall)
+
       }
     }
 }
