@@ -8,6 +8,7 @@ type User={id:string;fullName:string;email:string};
 type Session={token:string;user:User};
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
 type Inbox={accepted:boolean;messages:Envelope[]};
+type Conversation={id:string;peerEmail:string;accepted:boolean;incoming:boolean;updated:number};
 type ServiceStatus={mode:string;capabilities:{accountAuthentication:boolean;accountRegistration:boolean;privateSync:boolean;walletSettlement:boolean};registrationMode:string;serviceHealth?:{database:string;authentication:string;email:string}};
 const config=(import.meta.env.VITE_SCHOOLDAY_API_URL||(location.origin==='https://app.schoolday.my'?'https://api.schoolday.my':'')).replace(/\/+$/,'');
 const base=(()=>{try{const u=new URL(config);return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash?config:''}catch{return ''}})();
@@ -42,6 +43,25 @@ export function LiveApp(){
  const [register,setRegister]=useState(false),[fullName,setName]=useState(''),[nric,setNric]=useState(''),[email,setEmail]=useState(''),[adult,setAdult]=useState(false),[consent,setConsent]=useState(false);
  const [challenge,setChallenge]=useState(''),[code,setCode]=useState(''),[session,setSession]=useState<Session|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
  const [pendingCount,setPendingCount]=useState(0);
+ const [conversations,setConversations]=useState<Conversation[]>([]);
+ const [listError,setListError]=useState(''),[listLoading,setListLoading]=useState(false),[listRevision,setListRevision]=useState(0);
+ const [search,setSearch]=useState(''),[selectedId,setSelectedId]=useState(''),[panel,setPanel]=useState<'chat'|'new'|'profile'|null>(null),[mobileDetail,setMobileDetail]=useState(false);
+ const keys=useRef(new Map<string,{key:CryptoKey;code:string}>());
+ const messagingAvailable=service?.capabilities.privateSync===true;
+ useEffect(()=>{
+  if(!session||!messagingAvailable)return;
+  let stopped=false,timer:number|undefined;
+  setListLoading(true);
+  const load=async()=>{try{
+   const data=await api<{conversations:Conversation[]}>('/v1/chat/list',undefined,session.token);
+   if(!stopped){setConversations(data.conversations);setListError('')}
+  }catch{if(!stopped)setListError('Unable to load chats. Check the connection and API deployment.')}
+  finally{if(!stopped){setListLoading(false);timer=window.setTimeout(load,20000)}}};
+  void load();return()=>{stopped=true;window.clearTimeout(timer)};
+ },[session,messagingAvailable,listRevision]);
+ const selected=conversations.find(c=>c.id===selectedId);
+ const filtered=conversations.filter(c=>c.peerEmail.toLowerCase().includes(search.trim().toLowerCase()));
+
  const [target,setTarget]=useState(''),[pairing,setPairing]=useState(''),[chat,setChat]=useState<{id:string;key:CryptoKey}|null>(null),[accepted,setAccepted]=useState(false),[messages,setMessages]=useState<{id:string;own:boolean;text:string}[]>([]),[message,setMessage]=useState('');
  async function act(fn:()=>Promise<void>){if(busy)return;setBusy(true);setStatus('');try{await fn()}catch(e){setStatus(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}}
  useEffect(()=>{if(!chat||!session)return;let stopped=false,timer:number|undefined;
@@ -64,9 +84,24 @@ export function LiveApp(){
   }catch{if(!stopped)setStatus('Unable to synchronize. Encrypted pending messages are retained on this device.')}finally{if(!stopped)timer=window.setTimeout(poll,3000)}};
   void poll();return()=>{stopped=true;window.clearTimeout(timer)};
  },[chat,session]);
- function enter(id:string,key:CryptoKey){setAccepted(false);setPendingCount(0);setMessages([]);setChat({id,key})}
- function reset(){setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');setAdult(false);setConsent(false)}
- return <main className="live-shell"><header><strong>schoolday</strong><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small data-app-version>{version}</small></span></header>
+ function enter(id:string,key:CryptoKey,code:string){
+  keys.current.set(id,{key,code});setPairing(code);setSelectedId(id);setPanel('chat');setMobileDetail(true);
+  setAccepted(false);setPendingCount(0);setMessages([]);setMessage('');setChat({id,key});
+ }
+ function clearChat(){setChat(null);setSelectedId('');setAccepted(false);setMessages([]);setPendingCount(0);setMessage('');setPairing('');setStatus('')}
+ function showPanel(next:'new'|'profile'){clearChat();setTarget('');setPanel(next);setMobileDetail(true)}
+ function selectConversation(c:Conversation){clearChat();setPanel('chat');setSelectedId(c.id);setMobileDetail(true);const saved=keys.current.get(c.id);if(saved)enter(c.id,saved.key,saved.code)}
+ async function joinConversation(){
+  if(!session)return;
+  const code=pairing.trim();const [id,secret,...extra]=code.split('.');
+  if(extra.length||!id||!secret||!(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/).test(id))throw Error('Invalid pairing code');
+  if(selectedId&&selectedId!==id)throw Error('This pairing code belongs to a different conversation.');
+  const key=await importKey(secret);await api('/v1/chat/join',{conversationId:id},session.token);
+  enter(id,key,code);setListRevision(n=>n+1);
+ }
+
+ function reset(){keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');setAdult(false);setConsent(false)}
+ return <main className={"live-shell"+(session?" live-workspace":"")}><header><strong>schoolday</strong><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small data-app-version>{version}</small></span></header>
  <StartupQuiz key={session?.token||'guest'} token={session?.token} request={api}/>
  {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
  {!base&&<p role="alert">Account service is not configured. Ask the Schoolday administrator.</p>}
@@ -80,11 +115,41 @@ export function LiveApp(){
  <label>Email<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label>
  {register&&<><p>Adults aged 18 or older can register using a verified email address. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.</p><label className="live-check"><input type="checkbox" checked={adult} onChange={e=>setAdult(e.target.checked)} required/>I am 18 or older</label><label className="live-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required/>I consent to the account data processing described above</label></>}
  <button disabled={!base||busy||!authReady||(register&&(!service?.capabilities.accountRegistration||!adult||!consent))}>Send login code</button></form></>:<form onSubmit={e=>{e.preventDefault();void act(async()=>{setSession(await api<Session>('/v1/auth/verify',{requestId:challenge,code}));setChallenge('');setCode('');setName('');setEmail('');setNric('')})}}><label>Login code<input value={code} onChange={e=>setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/></label><button disabled={busy}>Verify code</button><button type="button" disabled={busy} onClick={()=>{setChallenge('');setCode('');setStatus('')}}>Use another email or request a new code</button></form>}
- </section>:<><section className="live-card"><h1>{session.user.fullName}</h1><p>{session.user.email}</p><button disabled={busy} onClick={()=>void act(async()=>{reset();await api('/v1/auth/logout',{},session.token)})}>Sign out</button></section>
- {service?.capabilities.walletSettlement&&<Wallet token={session.token} request={api}/>} {(service?.capabilities.privateSync||(service===null&&chat&&accepted))?<><section className="live-card"><h2>Private chat</h2><p>Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen the chat.</p>
- <label>Recipient email<input value={target} type="email" onChange={e=>setTarget(e.target.value)}/></label><button disabled={busy||!target} onClick={()=>void act(async()=>{const v=await api<{conversationId:string}>('/v1/chat/invite',{email:target},session.token);const secret=hex(crypto.getRandomValues(new Uint8Array(32)));setPairing(v.conversationId+'.'+secret);enter(v.conversationId,await importKey(secret))})}>Create invitation</button>
- <label>Pairing code<textarea value={pairing} onChange={e=>setPairing(e.target.value)}/></label>
- <div className="live-actions"><button disabled={!pairing} onClick={()=>void act(async()=>{await navigator.clipboard.writeText(pairing);setStatus('Pairing code copied. Share privately.')})}>Copy code</button><button disabled={busy||!pairing} onClick={()=>void act(async()=>{const [id,secret,...extra]=pairing.trim().split('.');if(extra.length||!id||!secret)throw Error('Invalid pairing code');const key=await importKey(secret);await api('/v1/chat/join',{conversationId:id},session.token);enter(id,key)})}>Join or reopen conversation</button></div>
- </section>{chat&&<section className="live-card"><h2>{accepted?'Messages':'Recipient has not joined'}</h2>{pendingCount>0&&<p role="status">Pending encrypted messages: {pendingCount}</p>}<div className="live-messages" aria-live="polite">{messages.map(m=><div key={m.id} className={m.own?'own':''}><small>{m.own?'You':'Contact'}</small><p>{m.text}</p></div>)}</div><form onSubmit={e=>{e.preventDefault();void act(async()=>{const text=message.trim();if(!text||utf8.encode(text).length>4096)throw Error('Enter up to 4096 UTF-8 bytes.');const id=crypto.randomUUID();const ciphertext=await seal(chat.key,id,session.user.id,chat.id,text);await queueEncryptedMessage({id,account:session.user.id,conversation:chat.id,ciphertext,created:Date.now()});setMessages(previous=>[...previous,{id,own:true,text}].slice(-500));setPendingCount(n=>n+1);setMessage('');setStatus('Message queued for delivery.')})}}><label>Message<textarea value={message} onChange={e=>setMessage(e.target.value)}/></label><button disabled={busy||!accepted||!message.trim()}>Send</button></form></section>}</>:<p role="status">Messaging and points purchases are not yet available.</p>}</>}
+ </section>:<div className={"live-chat-workspace"+(mobileDetail?" detail-open":"")}>
+ <aside className="live-chat-sidebar" aria-label="Chats">
+  <div className="live-chat-list-heading"><h1>Chats</h1><button type="button" disabled={busy||!messagingAvailable} onClick={()=>showPanel('new')} className="live-new-chat">+ New chat</button></div>
+  <label className="live-chat-search"><span>Search chats</span><input type="search" aria-label="Search chats" placeholder="Search by email" value={search} onChange={e=>setSearch(e.target.value)}/></label>
+  <div className="live-chat-list" aria-label="Conversation list">
+   {listLoading&&<p className="live-list-note">Loading conversations…</p>}
+   {listError&&<p className="live-list-note" role="status">{listError} <button type="button" onClick={()=>setListRevision(n=>n+1)}>Retry</button></p>}
+   {!messagingAvailable&&<p className="live-list-note">Messaging service is currently unavailable.</p>}
+   {filtered.map(c=><button key={c.id} type="button" disabled={busy} className={"live-chat-row"+(c.id===selectedId?" selected":"")} aria-pressed={c.id===selectedId} onClick={()=>selectConversation(c)}>
+    <span className="live-contact-avatar" aria-hidden="true">{c.peerEmail.slice(0,1).toUpperCase()}</span>
+    <span className="live-contact-label"><strong>{c.peerEmail}</strong><small>{c.accepted?'Private conversation':c.incoming?'Invitation received':'Awaiting acceptance'}</small></span>
+    <span className="live-chat-date">{new Date(c.updated).toLocaleDateString(undefined,{month:'short',day:'numeric'})}</span>
+   </button>)}
+   {!filtered.length&&!listLoading&&!listError&&messagingAvailable&&<p className="live-list-note">{search?'No matching chats.':'No conversations yet. Select New chat to invite a contact.'}</p>}
+  </div>
+  <nav className="live-chat-navigation" aria-label="Main navigation">
+   <button type="button" aria-current={panel!=='profile'?'page':undefined} disabled={busy} onClick={()=>{clearChat();setPanel(null);setMobileDetail(false)}}><span aria-hidden="true">▤</span>Chats</button>
+   <button type="button" aria-current={panel==='profile'?'page':undefined} disabled={busy} onClick={()=>showPanel('profile')}><span aria-hidden="true">◉</span>Profile</button>
+  </nav>
+ </aside>
+ <section className="live-chat-detail" aria-label="Chat workspace">
+  <header className="live-detail-heading"><div><h2>{panel==='profile'?'Profile':panel==='new'?'New chat':selected?.peerEmail||'Private chat'}</h2><small>{panel==='chat'?(chat?(accepted?'Encrypted conversation':'Awaiting acceptance'):'Pairing code required'):panel==='new'?'Invite or join a conversation':'Schoolday'}</small></div><button type="button" className="live-mobile-back" disabled={busy} onClick={()=>setMobileDetail(false)}>Back</button></header>
+  {panel==='profile'?<div className="live-detail-scroll"><section className="live-card live-profile-card"><span className="live-contact-avatar" aria-hidden="true">{session.user.fullName.slice(0,1).toUpperCase()}</span><h1>{session.user.fullName}</h1><p>{session.user.email}</p><button disabled={busy} onClick={()=>void act(async()=>{reset();await api('/v1/auth/logout',{},session.token)})}>Sign out</button></section>{service?.capabilities.walletSettlement&&<Wallet token={session.token} request={api}/>}</div>:
+  panel==='new'?<div className="live-detail-scroll"><section className="live-card live-pair-card"><h2>Invite a contact</h2><p>Enter their registered email address. Share the resulting private pairing code through a trusted channel.</p><label>Recipient email<input value={target} type="email" onChange={e=>setTarget(e.target.value)}/></label>
+  <button disabled={busy||!target||!messagingAvailable} onClick={()=>void act(async()=>{const v=await api<{conversationId:string}>('/v1/chat/invite',{email:target},session.token);const secret=hex(crypto.getRandomValues(new Uint8Array(32)));const code=v.conversationId+'.'+secret;enter(v.conversationId,await importKey(secret),code);setConversations(old=>[{id:v.conversationId,peerEmail:target.trim().toLowerCase(),accepted:false,incoming:false,updated:Date.now()},...old]);setListRevision(n=>n+1)})}>Create invitation</button></section>
+  <section className="live-card live-pair-card"><h2>Join a conversation</h2><label>Private pairing code<textarea value={pairing} onChange={e=>setPairing(e.target.value)}/></label><button disabled={busy||!pairing||!messagingAvailable} onClick={()=>void act(joinConversation)}>Join conversation</button></section></div>:
+  panel==='chat'&&!chat?<div className="live-detail-scroll"><section className="live-card live-pair-card"><h2>{selected?.incoming&&!selected.accepted?'Accept invitation':'Unlock conversation'}</h2><p>Enter the pairing code shared privately by your contact. The encryption key is not stored on the server.</p><label>Private pairing code<textarea value={pairing} onChange={e=>setPairing(e.target.value)}/></label><button disabled={busy||!pairing||!messagingAvailable} onClick={()=>void act(joinConversation)}>Open chat</button></section></div>:
+  panel==='chat'&&chat?<><div className="live-chat-thread" aria-live="polite">
+   {!accepted&&<section className="live-card live-pair-card"><h2>Waiting for your contact</h2><p>Share this private pairing code securely. The recipient must accept before you can send messages.</p><label>Pairing code<textarea readOnly value={keys.current.get(chat.id)?.code||''}/></label><button disabled={busy||!pairing} onClick={()=>void act(async()=>{await navigator.clipboard.writeText(keys.current.get(chat.id)?.code||'');setStatus('Pairing code copied. Share privately.')})}>Copy private pairing code</button></section>}
+   {accepted&&!messages.length&&<p className="live-thread-empty">No messages yet. Start the conversation.</p>}
+   {messages.map(m=><div key={m.id} className={"live-chat-bubble"+(m.own?" own":"")}><small>{m.own?'You':'Contact'}</small><p>{m.text}</p></div>)}
+   {pendingCount>0&&<p className="live-thread-note" role="status">Pending encrypted messages: {pendingCount}</p>}
+  </div><form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void act(async()=>{const text=message.trim();if(!text||utf8.encode(text).length>4096)throw Error('Enter up to 4096 UTF-8 bytes.');const id=crypto.randomUUID();const ciphertext=await seal(chat.key,id,session.user.id,chat.id,text);await queueEncryptedMessage({id,account:session.user.id,conversation:chat.id,ciphertext,created:Date.now()});setMessages(previous=>[...previous,{id,own:true,text}].slice(-500));setPendingCount(n=>n+1);setMessage('');setStatus('Message queued for delivery.')})}}><textarea aria-label="Message" placeholder="Write a message…" rows={1} value={message} onChange={e=>setMessage(e.target.value)} disabled={!accepted}/><button disabled={busy||!accepted||!message.trim()}>Send</button></form></>:
+  <div className="live-thread-empty"><h2>Your conversations</h2><p>Choose a chat from the left or invite someone to start messaging.</p><button type="button" className="live-new-chat" disabled={busy||!messagingAvailable} onClick={()=>showPanel('new')}>New chat</button></div>}
+ </section>
+ </div>}
  {status&&<p role="status">{status}</p>}<footer>Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required; not an emergency service. Sessions and pairing keys are not saved on this device; pending encrypted messages are.</footer></main>
 }
