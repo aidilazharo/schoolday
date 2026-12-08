@@ -184,7 +184,7 @@
       "area": "Security",
       "title": "Encrypted local storage and key management",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-001",
         "SD-008",
@@ -192,9 +192,16 @@
       ],
       "platform": "all",
       "acceptance": "Threat model, encrypted sensitive records, device key lifecycle and purge tests.",
-      "evidence": [],
+      "evidence": [
+        "database/contracts/local-store.json",
+        "apps/app/src/encryptedOutbox.ts",
+        "apps/android/app/src/main/java/com/schoolday/app/EncryptedOutbox.kt",
+        "apps/ios/Schoolday/EncryptedOutbox.swift"
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending",
+      "implementationNote": "Ciphertext-only pending outbox on all clients. Secure persistent conversation keys, retention, purge controls and independent security review remain open."
     },
     {
       "id": "SD-012",
@@ -265,7 +272,7 @@
       "area": "Sync",
       "title": "Transactional outbox and incremental synchronization",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-002",
         "SD-003",
@@ -273,9 +280,17 @@
       ],
       "platform": "all",
       "acceptance": "Idempotent operation IDs, retry, cursors, conflict handling and authorization.",
-      "evidence": [],
+      "evidence": [
+        "apps/api/src/accounts.mjs",
+        "apps/api/tests/postgres.integration.mjs",
+        "apps/app/src/encryptedOutbox.ts",
+        "apps/android/app/src/main/java/com/schoolday/app/EncryptedOutbox.kt",
+        "apps/ios/Schoolday/EncryptedOutbox.swift"
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending",
+      "implementationNote": "Durable encrypted sender queue, account/conversation scope, relay idempotency and retry after reopening. Cursor-based sync, durable receive acknowledgments and end-to-end device validation remain open."
     },
     {
       "id": "SD-017",
@@ -290,16 +305,25 @@
       ],
       "platform": "all",
       "acceptance": "Two real devices exchange messages; acknowledgements, membership checks, reconnect.",
-      "evidence": [],
+      "evidence": [
+        "apps/api/src/accounts.mjs",
+        "apps/api/src/server.mjs",
+        "apps/api/tests/postgres.integration.mjs",
+        "apps/app/src/LiveApp.tsx",
+        "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt",
+        "apps/ios/Schoolday/LiveSchooldayView.swift"
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending",
+      "implementationNote": "PostgreSQL invitation, acceptance, encrypted one-to-one relay, authorization and replay tests. Group chat, WebSocket and push, moderation and physical device tests remain open."
     },
     {
       "id": "SD-018",
       "area": "Messaging",
       "title": "Message encryption and key exchange",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-001",
         "SD-011",
@@ -307,9 +331,14 @@
       ],
       "platform": "all",
       "acceptance": "Reviewed protocol, authenticated encryption, key rotation, replay and revocation tests.",
-      "evidence": [],
+      "evidence": [
+        "apps/android/app/src/main/java/com/schoolday/app/NearbyLan.kt",
+        "apps/ios/Schoolday/NearbyLan.swift"
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending",
+      "implementationNote": "LAN frames use existing privately exchanged conversation key, authenticated AES-GCM and HMAC acknowledgments. Independent protocol review, automatic authenticated key exchange, rotation and revocation remain open."
     },
     {
       "id": "SD-019",
@@ -446,15 +475,20 @@
       "area": "Web",
       "title": "Foreground reconnect and optional Background Sync",
       "priority": "P1",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-016"
       ],
       "platform": "web",
       "acceptance": "Sync on launch/foreground/reconnect, feature-detected Background Sync.",
-      "evidence": [],
+      "evidence": [
+        "apps/app/src/LiveApp.tsx",
+        "apps/app/src/encryptedOutbox.ts"
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending",
+      "implementationNote": "Foreground cloud retry and persistent outbox implemented; Background Sync and browser device verification remain open."
     },
     {
       "id": "SD-028",
@@ -608,15 +642,22 @@
       "area": "Mesh",
       "title": "BLE and local Wi-Fi peer communication",
       "priority": "P2",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-018"
       ],
       "platform": "native",
       "acceptance": "Authenticated pairing, encrypted delivery and actual device tests.",
-      "evidence": [],
+      "evidence": [
+        "apps/android/app/src/main/java/com/schoolday/app/NearbyLan.kt",
+        "apps/ios/Schoolday/NearbyLan.swift",
+        "apps/ios/Schoolday-Info.plist",
+        "docs/production-messaging.md"
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending",
+      "implementationNote": "Prior online pairing, foreground NSD/Bonjour discovery and encrypted cross-platform TCP messaging with cloud fallback. Hardware tests, durable offline identity, BLE, web LAN and background transport remain open."
     },
     {
       "id": "SD-037",
@@ -781,10 +822,13 @@
         "database/postgresql/migrations/001-baseline.sql",
         "apps/api/src/database.mjs",
         "apps/api/scripts/migrate-postgres.mjs",
-        "apps/api/tests/postgres.integration.mjs"
+        "apps/api/tests/postgres.integration.mjs",
+        "apps/api/src/accounts.mjs"
       ],
       "source": "Unified database migration plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending",
+      "implementationNote": "Private text relay added to PostgreSQL runtime. Migration/reconciliation of existing SQLite account data and production backup/restore are still pending."
     },
     {
       "id": "SD-047",
@@ -808,10 +852,14 @@
         "apps/api/tests/postgres.integration.mjs",
         "apps/app/src/LiveApp.tsx",
         "apps/ios/Schoolday/LiveSchooldayView.swift",
-        "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt"
+        "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt",
+        "apps/api/src/server.mjs",
+        "docs/production-messaging.md"
       ],
       "source": "Production deployment request",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending",
+      "implementationNote": "Private messaging has independent disabled-by-default deployment switch. Production rollout requires auth, live verification, moderation, privacy and guardian safeguards."
     }
   ]
 }
