@@ -47,10 +47,11 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     val visible=rooms.filter{(filter.isEmpty()||it.institutionId==filter)&&(it.name+" "+it.institutionName+" "+it.role).contains(search.trim(),ignoreCase=true)}
     BoxWithConstraints(modifier.fillMaxWidth()){
         val wide=maxWidth>=768.dp
+        val sidebarWidth=(maxWidth*0.32f).coerceIn(250.dp,390.dp)
         androidx.activity.compose.BackHandler(enabled=!wide&&current!=null){selected=""}
         Row(Modifier.fillMaxSize()){
             if(wide||current==null){
-                Column(if(wide)Modifier.width((maxWidth*0.32f).coerceIn(250.dp,390.dp)).fillMaxHeight() else Modifier.fillMaxSize()){
+                Column(if(wide)Modifier.width(sidebarWidth).fillMaxHeight() else Modifier.fillMaxSize()){
                     Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text("Chats",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(rooms.size.toString())}
                     if(rooms.isNotEmpty()){
                         Box(Modifier.fillMaxWidth().padding(horizontal=12.dp)){
@@ -67,7 +68,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     else if(error.isNotEmpty())Text(error,modifier=Modifier.padding(16.dp))
                     else if(rooms.isEmpty())Text("No verified institution rooms assigned yet. Contact your school or university administrator.",modifier=Modifier.padding(16.dp))
                     LazyColumn(Modifier.weight(1f)){
-                        visible.groupBy{it.institutionName}.forEach{(name,list)->
+                        visible.groupBy{it.institutionId}.forEach{(_,list)->
+                            val name=list.first().institutionName
                             item{Text(name,modifier=Modifier.fillMaxWidth().background(Color(0xFFF5F5F5)).padding(12.dp),style=MaterialTheme.typography.labelLarge)}
                             items(list,key={it.id}){r->
                                 Surface(color=if(r.id==selected)Color(0xFFEAEAEA) else Color.White,modifier=Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),shape=RoundedCornerShape(12.dp)){
