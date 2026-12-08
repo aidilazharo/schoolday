@@ -1,5 +1,7 @@
 // Production Node runtime; capabilities remain independently gated.
 import { createServer } from 'node:http';
+import { createPrivateKey } from 'node:crypto';
+import { createSecureContext } from 'node:tls';
 import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -93,35 +95,111 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
   });
 }
 
-async function main() {
-  const config = databaseConfig(process.env);
-  const pool = config ? new Pool(config) : null;
-  pool?.on('error', () => console.error('PostgreSQL idle connection error'));
-  const signedContent = Boolean(process.env.CONTENT_SIGNING_KEY_PEM);
-  if (signedContent) await build({privateKey:process.env.CONTENT_SIGNING_KEY_PEM,production:true});
-  const service = serviceConfig(process.env);
-  let accountRoutes = null;
-  if (service.authEnabled) {
-    if (!pool) throw new Error('Database required for authentication');
-    // Never auto-migrate at process startup. Explicit migration approval required.
-    await pool.query('SELECT id FROM schema_migrations WHERE id = $1', ['001-baseline.sql']).then(r=>{if(r.rowCount!==1)throw Error('Schema not initialized');});
-    accountRoutes = createAccountRoutes({pool,secret:process.env.SCHOOLDAY_AUTH_SECRET,
-      allowedEmails:service.registrationEmails, registrationEnabled:service.registrationEnabled, registrationMode:service.registrationMode, restrictLogin:service.restrictLogin,
-      messagingEnabled:service.messagingEnabled,
-      origins:service.origins,
-      sendCode:createBrevoSender(process.env)});
+// Fixed diagnostic messages only: raw exceptions may contain runtime secrets.
+export function startupDiagnostic(stage,error){
+  const dbCodes={
+    '28P01':'Database credentials rejected.',
+    '28000':'Database authorization rejected.',
+    '3D000':'Configured database does not exist.',
+    '42P01':'Database schema missing; apply approved migrations.',
+    '42501':'Database runtime role lacks required privileges.',
+    'ENOTFOUND':'Database hostname could not be resolved.',
+    'EAI_AGAIN':'Database DNS lookup temporarily failed.',
+    'ECONNREFUSED':'Database connection refused.',
+    'ETIMEDOUT':'Database connection timed out.',
+    'ECONNRESET':'Database connection reset.',
+    'SELF_SIGNED_CERT_IN_CHAIN':'Database CA trust validation failed.',
+    'UNABLE_TO_VERIFY_LEAF_SIGNATURE':'Database CA trust validation failed.',
+    'UNABLE_TO_GET_ISSUER_CERT_LOCALLY':'Database CA trust validation failed.',
+    'ERR_TLS_CERT_ALTNAME_INVALID':'Database TLS hostname mismatch.',
+    'ERR_OSSL_PEM_NO_START_LINE':'Invalid database certificate PEM.',
+    'CERT_HAS_EXPIRED':'Database certificate expired.'
+  };
+  if(stage==='database-schema'||stage==='database-connectivity'){
+    if(error?.code==='SCHOOLDAY_BASELINE_MISSING')return 'Baseline migration 001-baseline.sql has not been applied.';
+    if(Object.hasOwn(dbCodes,error?.code))return dbCodes[error.code];
+    return 'Check database connectivity, TLS CA, migration status and runtime role permissions.';
   }
-  const server = createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins,emailConfigured:Boolean(accountRoutes),messagingEnabled:service.messagingEnabled});
-  server.requestTimeout=15000; server.headersTimeout=10000;
-  const port = Number(process.env.PORT || 8080);
-  if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid HTTP port');
-  server.listen(port, process.env.HOST || '0.0.0.0', () => console.log('Schoolday API '+service.mode+' listening on port '+port));
-  for (const signal of ['SIGTERM','SIGINT']) process.once(signal, () => {
-    const timeout = setTimeout(() => process.exit(1), 10000); timeout.unref();
-    server.close(async () => { await pool?.end(); process.exit(0); });
-    server.closeIdleConnections();
-  });
+  const hints={
+    'service-config':'Check SCHOOLDAY_ENV, authentication/registration/messaging flags, registration mode and HTTPS web origins.',
+    'database-config':'Check DATABASE_URL and supported sslmode option.',
+    'database-required':'DATABASE_URL is required when authentication is enabled.',
+    'database-ca':'DATABASE_CA_CERT must contain valid certificate PEM text.',
+    'content-key':'CONTENT_SIGNING_KEY_PEM must contain a valid Ed25519 private key.',
+    'content-build':'Signed content generation failed; check bundled content and writable output directory.',
+    'auth-secret':'SCHOOLDAY_AUTH_SECRET must be exactly 64 hexadecimal characters.',
+    'email-config':'Check BREVO_API_KEY, BREVO_SENDER_EMAIL, BREVO_REPLY_TO and BREVO_SENDER_NAME.',
+    'account-routes':'Check account registration mode and allowlist configuration.',
+    'http-port':'PORT must be a valid TCP port.',
+    'http-listen':'HTTP listener could not bind; check HOST, PORT and port availability.'
+  };
+  return Object.hasOwn(hints,stage)?hints[stage]:'Unexpected startup failure.';
 }
-if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) main().catch(() => {
-  console.error('Schoolday API startup failed: check runtime configuration'); process.exit(1);
-});
+async function main({checkOnly=false}={}) {
+  let stage='service-config',pool=null;
+  try {
+    const service=serviceConfig(process.env);
+    stage='database-config';
+    const config=databaseConfig(process.env);
+    stage='database-required';
+    if(service.authEnabled&&!config)throw Error('Database required');
+    stage='database-ca';
+    if(config?.ssl?.ca)createSecureContext({ca:config.ssl.ca});
+    stage='database-config';
+    pool=config?new Pool(config):null;
+    pool?.on('error',()=>console.error('PostgreSQL idle connection error'));
+    stage='content-key';
+    const pem=process.env.CONTENT_SIGNING_KEY_PEM?.replace(/\\n/g,'\n').trim();
+    const signedContent=Boolean(pem);
+    if(signedContent&&createPrivateKey(pem).asymmetricKeyType!=='ed25519')throw Error('Invalid content key');
+    stage='content-build';
+    if(signedContent&&!checkOnly)await build({privateKey:pem,production:true});
+    let accountRoutes=null;
+    if(service.authEnabled){
+      stage='auth-secret';
+      if(!/^[0-9a-f]{64}$/i.test(process.env.SCHOOLDAY_AUTH_SECRET||''))throw Error('Invalid secret');
+      stage='email-config';
+      const sendCode=createBrevoSender(process.env);
+      stage='account-routes';
+      accountRoutes=createAccountRoutes({pool,secret:process.env.SCHOOLDAY_AUTH_SECRET,
+        allowedEmails:service.registrationEmails,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,restrictLogin:service.restrictLogin,
+        messagingEnabled:service.messagingEnabled,origins:service.origins,sendCode});
+      // Never auto-migrate at startup; probe with the actual runtime role.
+      stage='database-connectivity';
+      await pool.query('SELECT 1');
+      stage='database-schema';
+      const baseline=await pool.query('SELECT id FROM schema_migrations WHERE id = $1',['001-baseline.sql']);
+      if(baseline.rowCount!==1)throw Object.assign(Error('Baseline missing'),{code:'SCHOOLDAY_BASELINE_MISSING'});
+      await pool.query('SELECT u.id FROM users u, sessions s, challenges c, limits l LIMIT 0');
+      if(service.messagingEnabled)await pool.query('SELECT c.id FROM conversations c, messages m LIMIT 0');
+    }else if(checkOnly&&pool){
+      stage='database-connectivity';await pool.query('SELECT 1');
+    }
+    stage='http-port';
+    const port=Number(process.env.PORT||8080);
+    if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid port');
+    if(checkOnly){
+      await pool?.end();
+      console.log('Schoolday API runtime configuration checks passed; no listener started. Email delivery and write privileges not tested.');
+      return;
+    }
+    const server=createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins,emailConfigured:Boolean(accountRoutes),messagingEnabled:service.messagingEnabled});
+    server.requestTimeout=15000;server.headersTimeout=10000;
+    stage='http-listen';
+    await new Promise((resolve,reject)=>{
+      server.once('error',reject);
+      server.listen(port,process.env.HOST||'0.0.0.0',()=>{server.removeListener('error',reject);resolve()});
+    });
+    console.log('Schoolday API '+service.mode+' listening on port '+port);
+    for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{
+      const timeout=setTimeout(()=>process.exit(1),10000);timeout.unref();
+      server.close(async()=>{await pool?.end();process.exit(0)});
+      server.closeIdleConnections();
+    });
+  }catch(error){
+    console.error('Schoolday API startup failed ['+stage+']: '+startupDiagnostic(stage,error));
+    await pool?.end().catch(()=>{});
+    process.exitCode=1;
+  }
+}
+if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1])await main({checkOnly:process.argv.includes('--check-config')});
