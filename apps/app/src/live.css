@@ -84,3 +84,6 @@
 .startup-image{display:block;width:100%;max-height:220px;object-fit:contain;border:1px solid #ddd;border-radius:12px;margin:0 0 16px;background:white}
 .startup-options{display:flex;flex-direction:column;gap:10px}.startup-quiz .startup-options button{display:flex;align-items:center;gap:14px;text-align:left;padding:12px 14px;min-height:58px;width:100%;white-space:normal;font-size:17px;border-radius:12px;line-height:1.4}.startup-letter{display:grid;place-items:center;flex:0 0 30px;height:30px;border:1px solid currentColor;border-radius:8px;font-weight:700}.startup-quiz .startup-options button[aria-pressed=true]{background:#171717;color:white;border-color:#171717}
 .startup-actions{display:grid;gap:10px;margin-top:18px}.startup-quiz .startup-submit,.startup-quiz .startup-skip{min-height:48px;width:100%;border-radius:10px}.startup-quiz .startup-submit{background:#171717;color:white}.startup-quiz .startup-submit:disabled{opacity:.4}.startup-feedback{border:1px solid #ccc;border-radius:12px;padding:14px;margin-top:16px}.startup-feedback p{margin:6px 0 0;font-size:14px;line-height:1.5}
+
+/* Keep the signed-out view free of duplicate headers. */
+.live-auth-version{background:white;border:1px solid #ddd;border-radius:12px;padding:10px 14px;min-height:44px;box-sizing:border-box;display:flex;align-items:center}

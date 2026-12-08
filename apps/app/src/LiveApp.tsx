@@ -42,7 +42,7 @@ export function LiveApp(){
  const dotLabel=dot==='red'?'API unavailable or not configured':checking?'Checking services':!service?.capabilities.accountAuthentication?'Authentication disabled':!health?'API reachable; detailed readiness not verified':!authReady?'Required services unavailable':health.email!=='configured'?'Email configuration unverified':'API, database and authentication ready; email configured';
 
  useEffect(()=>{void prepareLiveStore().catch(()=>setLocalStoreWarning(true))},[]);
- const [register,setRegister]=useState(false),[fullName,setName]=useState(''),[nric,setNric]=useState(''),[email,setEmail]=useState(''),[adult,setAdult]=useState(false),[consent,setConsent]=useState(false);
+ const [register,setRegister]=useState(false),[fullName,setName]=useState(''),[nric,setNric]=useState(''),[email,setEmail]=useState('');
  const [challenge,setChallenge]=useState(''),[code,setCode]=useState(''),[session,setSession]=useState<Session|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
  const [restoring,setRestoring]=useState(Boolean(base));
  const [pendingCount,setPendingCount]=useState(0);
@@ -114,7 +114,7 @@ export function LiveApp(){
   enter(id,key,code);setListRevision(n=>n+1);
  }
 
- function reset(){setRooms([]);setRoomId('');setInstitution('');setRoomError('');keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');setAdult(false);setConsent(false)}
+ function reset(){setRooms([]);setRoomId('');setInstitution('');setRoomError('');keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');}
  useEffect(()=>{
   if(!base||(!restoring&&!session))return;
   let active=true, timer:number|undefined;
@@ -125,7 +125,7 @@ export function LiveApp(){
   finally{if(active)timer=window.setTimeout(check,60000)}};
   void check();return()=>{active=false;window.clearTimeout(timer)};
  },[restoring,session?.user.id,session?.expiresAt]);
- return <main className={"live-shell"+(session?" live-workspace":"")}><header><strong>schoolday</strong><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small data-app-version>{version}</small></span></header>
+ return <main className={"live-shell"+(session?" live-workspace":"")}>{session&&<header><strong>schoolday</strong><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small data-app-version>{version}</small></span></header>}
  <StartupQuiz key={session?.token||'guest'} token={session?.token} request={api}/>
  {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
  {!base&&<p role="alert">Account service is not configured. Ask the Schoolday administrator.</p>}
@@ -134,11 +134,10 @@ export function LiveApp(){
  {service?.capabilities.accountAuthentication&&!service.capabilities.accountRegistration&&<p role="status">New registrations are currently closed. Existing users can sign in.</p>}
  {restoring&&!session?<section className="live-card"><p role="status">Checking your saved sign-in…</p><button type="button" onClick={()=>{setRestoring(false)}}>Use another account</button></section>:!session?<section className="live-card"><h1>{register?'Register':'Sign in'}</h1>
  {!challenge?<><div className="live-actions"><button type="button" disabled={busy} onClick={()=>setRegister(false)} aria-pressed={!register}>Login</button><button type="button" disabled={busy||service?.capabilities.accountRegistration===false} onClick={()=>setRegister(true)} aria-pressed={register}>Register</button></div>
- <form onSubmit={e=>{e.preventDefault();void act(async()=>{const v=await api<{requestId:string}>(register?'/v1/auth/register':'/v1/auth/login',register?{fullName,nric,email,adult,consent}:{email});setChallenge(v.requestId);setNric('');setStatus('If eligible, a six-digit code has been sent.')})}}>
+ <form onSubmit={e=>{e.preventDefault();if(busy)return;if(register&&!window.confirm("Registration is currently for adults aged 18 or older. Your name and email identify your account. NRIC is used for duplicate detection; only a keyed digest is stored. By confirming, you declare that you are 18 or older and consent to this processing. Privacy policy: https://schoolday.my/privacy/"))return;void act(async()=>{const v=await api<{requestId:string}>(register?'/v1/auth/register':'/v1/auth/login',register?{fullName,nric,email,adult:true,consent:true}:{email});setChallenge(v.requestId);setNric('');setStatus('If eligible, a six-digit code has been sent.')})}}>
  {register&&<><label>Full name<input value={fullName} autoComplete="name" onChange={e=>setName(e.target.value)} required maxLength={120}/></label><label>NRIC (12 digits)<input value={nric} type="password" inputMode="numeric" autoComplete="off" onChange={e=>setNric(e.target.value)} required maxLength={14}/></label></>}
  <label>Email<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label>
- {register&&<><p>Adults aged 18 or older can register using a verified email address. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.</p><label className="live-check"><input type="checkbox" checked={adult} onChange={e=>setAdult(e.target.checked)} required/>I am 18 or older</label><label className="live-check"><input type="checkbox" checked={consent} onChange={e=>setConsent(e.target.checked)} required/>I consent to the account data processing described above</label></>}
- <button disabled={!base||busy||!authReady||(register&&(!service?.capabilities.accountRegistration||!adult||!consent))}>Send login code</button></form></>:<form onSubmit={e=>{e.preventDefault();void act(async()=>{setSession(await api<Session>('/v1/auth/verify',{requestId:challenge,code}));setChallenge('');setCode('');setName('');setEmail('');setNric('')})}}><label>Login code<input value={code} onChange={e=>setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/></label><button disabled={busy}>Verify code</button><button type="button" disabled={busy} onClick={()=>{setChallenge('');setCode('');setStatus('')}}>Use another email or request a new code</button></form>}
+  <button disabled={!base||busy||!authReady||(register&&(!service?.capabilities.accountRegistration))}>Send login code</button></form></>:<form onSubmit={e=>{e.preventDefault();void act(async()=>{setSession(await api<Session>('/v1/auth/verify',{requestId:challenge,code}));setChallenge('');setCode('');setName('');setEmail('');setNric('')})}}><label>Login code<input value={code} onChange={e=>setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/></label><button disabled={busy}>Verify code</button><button type="button" disabled={busy} onClick={()=>{setChallenge('');setCode('');setStatus('')}}>Use another email or request a new code</button></form>}
  </section>:<div className={"live-chat-workspace"+(mobileDetail?" detail-open":"")}>
  <aside className="live-chat-sidebar" aria-label="Chats">
   <div className="live-chat-list-heading"><h1>Chats</h1><button type="button" disabled={busy||!messagingAvailable} onClick={()=>showPanel('new')} className="live-new-chat">+ New chat</button></div>
@@ -183,5 +182,5 @@ export function LiveApp(){
   <div className="live-thread-empty"><h2>Your conversations</h2><p>Choose a chat from the left or invite someone to start messaging.</p><button type="button" className="live-new-chat" disabled={busy||!messagingAvailable} onClick={()=>showPanel('new')}>New chat</button></div>}
  </section>
  </div>}
- {status&&<p role="status">{status}</p>}</main>
+ {status&&<p role="status">{status}</p>}{!session&&<footer className="live-auth-version"><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small data-app-version>{version}</small></span></footer>}</main>
 }

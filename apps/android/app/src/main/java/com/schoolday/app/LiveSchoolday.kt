@@ -72,8 +72,7 @@ import java.util.UUID
     var fullName by remember{mutableStateOf("")}
     var nric by remember{mutableStateOf("")}
     var email by remember{mutableStateOf("")}
-    var adult by remember{mutableStateOf(false)}
-    var consent by remember{mutableStateOf(false)}
+    var confirmRegistration by remember{mutableStateOf(false)}
     var challenge by remember{mutableStateOf("")}
     var code by remember{mutableStateOf("")}
     var session by remember{mutableStateOf<LiveSession?>(null)}
@@ -132,8 +131,14 @@ import java.util.UUID
         busy=true;status=""
         scope.launch{try{fn()}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Request failed"}finally{busy=false}}
     }
+    fun sendLoginCode(registration:Boolean){act{
+        val b=JSONObject().put("email",email)
+        if(registration)b.put("fullName",fullName).put("nric",nric).put("adult",true).put("consent",true)
+        val v=LiveTransport.request(if(registration)"/v1/auth/register" else "/v1/auth/login",b)
+        challenge=v.getString("requestId");nric="";status="If eligible, a six-digit code has been sent."
+    }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
-    fun reset(){LiveSessionStore.clear(context);nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";adult=false;consent=false;status=""}
+    fun reset(){LiveSessionStore.clear(context);nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";confirmRegistration=false;status=""}
     LaunchedEffect(Unit){
         val token=LiveSessionStore.load(context)
         if(token==null)restoring=false
@@ -180,6 +185,7 @@ import java.util.UUID
     LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&accepted)))while(true){refresh(c,s);delay(3000)}}
     Surface(Modifier.fillMaxSize()){
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
+        if(session!=null){
         Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
         Text("schoolday",style=MaterialTheme.typography.headlineLarge,fontFamily=androidx.compose.ui.text.font.FontFamily.Serif,fontStyle=androidx.compose.ui.text.font.FontStyle.Italic,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
         Spacer(Modifier.weight(1f))
@@ -189,6 +195,7 @@ import java.util.UUID
         }
         }
         HorizontalDivider()
+        }
         key(session?.token){StartupQuiz(session?.token)}
         val activeSession=session
         if(activeSession!=null&&page=="Chats"){
@@ -214,17 +221,10 @@ import java.util.UUID
                     OutlinedTextField(nric,{nric=it},label={Text("NRIC (12 digits)")},visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
                 }
                 OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                if(registering){
-                    Text("Adults aged 18 or older can register using a verified email address. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.",style=MaterialTheme.typography.bodySmall)
-                    Row{Checkbox(adult,{adult=it});Text("I am 18 or older")}
-                    Row{Checkbox(consent,{consent=it});Text("I consent to the account data processing described above")}
-                }
-                Button(onClick={act{
-                    val b=JSONObject().put("email",email)
-                    if(registering)b.put("fullName",fullName).put("nric",nric).put("adult",adult).put("consent",consent)
-                    val v=LiveTransport.request(if(registering)"/v1/auth/register" else "/v1/auth/login",b)
-                    challenge=v.getString("requestId");nric="";status="If eligible, a six-digit code has been sent."
-                }},enabled=!busy&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(capabilities?.optBoolean("accountRegistration")==true&&adult&&consent&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text("Send login code")}
+                Button(onClick={if(registering)confirmRegistration=true else sendLoginCode(false)},enabled=!busy&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(capabilities?.optBoolean("accountRegistration")==true&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text("Send login code")}
+                if(confirmRegistration)AlertDialog(onDismissRequest={confirmRegistration=false},title={Text("Confirm registration")},text={Text("Registration is currently for adults aged 18 or older. Your name and email identify your account. NRIC is used for duplicate detection; only a keyed digest is stored. By confirming, you declare that you are 18 or older and consent to this processing. Privacy policy: https://schoolday.my/privacy/")},
+                    confirmButton={TextButton(onClick={confirmRegistration=false;sendLoginCode(true)}){Text("Confirm and send code")}},
+                    dismissButton={TextButton(onClick={confirmRegistration=false}){Text("Cancel")}})
             }else{
                 Text("Check your email for the six-digit login code.")
                 OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Login code")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -298,7 +298,13 @@ import java.util.UUID
             }
         }
         if(status.isNotBlank())Text(status)
-        HorizontalDivider()
+        if(s==null){
+            Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){
+                Row(Modifier.clickable(enabled=!checking){scope.launch{refreshService()}}.semantics{contentDescription=dotLabel+". Check again"}.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
+                    Box(Modifier.size(8.dp).background(dotColor,CircleShape));Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
+                }
+            }
+        }else HorizontalDivider()
         }
         }
         if(activeSession!=null){

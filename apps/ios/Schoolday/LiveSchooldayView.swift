@@ -117,8 +117,7 @@ struct LiveSchooldayView: View {
     @State private var name = ""
     @State private var nric = ""
     @State private var email = ""
-    @State private var adult = false
-    @State private var consent = false
+    @State private var confirmRegistration = false
     @State private var challenge: String?
     @State private var code = ""
     @State private var session: LiveSession?
@@ -249,17 +248,13 @@ struct LiveSchooldayView: View {
                                 SecureField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad)
                             }
                             TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            if registering {
-                                Text("Adults aged 18 or older can register using a verified email address. Your email and name identify your account. NRIC is used for duplicate detection; a keyed digest, not the original number, is stored. Email verification is not NRIC verification.").font(.caption)
-                                Toggle("I am 18 or older",isOn:$adult)
-                                Toggle("I consent to the account data processing described above",isOn:$consent)
-                            }
-                            Button("Send login code") { perform {
-                                var b:[String:Any]=["email":email]
-                                if registering { b["fullName"]=name; b["nric"]=nric; b["adult"]=adult; b["consent"]=consent }
-                                let r:LiveChallenge=try await liveRequest(registering ? "/v1/auth/register" : "/v1/auth/login",b)
-                                challenge=r.requestId; nric="";status="If eligible, a six-digit code has been sent."
-                            } }.disabled(restoring || busy || liveURL == nil || !authReady || email.isEmpty || (registering && (service?.capabilities.accountRegistration != true || !adult || !consent || name.isEmpty || nric.isEmpty)))
+                            Button("Send login code") {
+                                if registering { confirmRegistration=true } else { sendLoginCode(registration:false) }
+                            }.disabled(restoring || busy || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
+                            .alert("Confirm registration",isPresented:$confirmRegistration){
+                                Button("Confirm and send code"){sendLoginCode(registration:true)}
+                                Button("Cancel",role:.cancel){}
+                            } message: { Text("Registration is currently for adults aged 18 or older. Your name and email identify your account. NRIC is used for duplicate detection; only a keyed digest is stored. By confirming, you declare that you are 18 or older and consent to this processing. Privacy policy: https://schoolday.my/privacy/") }
                         } else {
                             Text("Check your email for the six-digit login code.")
                             TextField("Login code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
@@ -289,9 +284,12 @@ struct LiveSchooldayView: View {
                 }.buttonStyle(.plain).disabled(checkingService).accessibilityLabel(serviceDotLabel + ". Check again") }
             }
             }
-            }.navigationTitle("schoolday")
+            }.navigationTitle(session == nil ? "" : "schoolday")
+            .toolbar(session == nil ? .hidden : .visible,for:.navigationBar)
             .toolbar {
-                ToolbarItem(placement:.topBarTrailing){Button { Task { await refreshService() } } label:{HStack(spacing:5){Circle().fill(serviceDotColor).frame(width:8,height:8);Text("v"+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption)}}.buttonStyle(.plain).accessibilityLabel(serviceDotLabel)}
+                if session != nil && page == "Chats" {
+                    ToolbarItem(placement:.topBarTrailing){Button { Task { await refreshService() } } label:{HStack(spacing:5){Circle().fill(serviceDotColor).frame(width:8,height:8);Text("v"+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption)}}.buttonStyle(.plain).accessibilityLabel(serviceDotLabel)}
+                }
             }
             .safeAreaInset(edge:.bottom){
                 if session != nil {
@@ -377,7 +375,15 @@ struct LiveSchooldayView: View {
             catch {}
         }
     }
-    private func reset() { LiveSessionStore.clear();page="Chats";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";adult=false;consent=false }
+    private func sendLoginCode(registration:Bool) {
+        perform {
+            var b:[String:Any]=["email":email]
+            if registration { b["fullName"]=name; b["nric"]=nric; b["adult"]=true; b["consent"]=true }
+            let r:LiveChallenge=try await liveRequest(registration ? "/v1/auth/register" : "/v1/auth/login",b)
+            challenge=r.requestId; nric=""; status="If eligible, a six-digit code has been sent."
+        }
+    }
+    private func reset() { LiveSessionStore.clear();page="Chats";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";confirmRegistration=false }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
