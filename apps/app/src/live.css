@@ -67,3 +67,12 @@
  .live-detail-scroll,.live-chat-thread{padding:16px}
  .live-chat-composer{padding:10px 12px max(10px,env(safe-area-inset-bottom))}
 }
+
+.live-institution-group h2,.live-private-label{font-size:12px;font-weight:650;color:#666;padding:12px 20px 6px;margin:0;text-transform:none;background:#fafafa}
+.live-institution-filter{padding:0 20px 12px;display:grid;gap:4px;font-size:12px;color:#666}
+.live-institution-filter select{width:100%;border:1px solid #ddd;border-radius:8px;min-height:40px;background:white;color:#171717;padding:8px;font:inherit}
+.live-room-heading{display:flex;gap:10px;align-items:center;min-width:0}
+.live-room-heading>div{min-width:0}
+.live-room-notice{padding:8px 16px;background:white;border-bottom:1px solid #ddd;font-size:12px;color:#666;margin:0}
+.live-chat-navigation{grid-template-columns:repeat(3,minmax(0,1fr))}
+.live-institution-group .group-avatar,.live-room-heading .group-avatar{flex:none}
