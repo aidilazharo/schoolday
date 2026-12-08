@@ -16,5 +16,6 @@ export function serviceConfig(env) {
   const origins=(env.SCHOOLDAY_WEB_ORIGINS??(mode==='production'?'https://app.schoolday.my':'')).split(',').map(x=>x.trim()).filter(Boolean);
   for(const origin of origins){let u;try{u=new URL(origin)}catch{throw Error('Invalid SCHOOLDAY_WEB_ORIGINS')}if(u.protocol!=='https:'||u.origin!==origin||u.username||u.password)throw Error('Invalid SCHOOLDAY_WEB_ORIGINS')}
   const messagingEnabled=authEnabled&&flag('SCHOOLDAY_MESSAGING_ENABLED',false);
-  return {mode,authEnabled,messagingEnabled,registrationEnabled,registrationMode:registrationEnabled?registrationMode:'closed',registrationEmails,origins,restrictLogin:legacy};
+  const institutionRoomsEnabled=authEnabled&&flag('SCHOOLDAY_INSTITUTION_ROOMS_ENABLED',false);
+  return {mode,authEnabled,messagingEnabled,institutionRoomsEnabled,registrationEnabled,registrationMode:registrationEnabled?registrationMode:'closed',registrationEmails,origins,restrictLogin:legacy};
 }
