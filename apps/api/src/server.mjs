@@ -17,10 +17,10 @@ const contentPath = /^\/v1\/(?:manifest(?:\.sig)?\.json|points\/(?:policy|versio
 
 export { databaseConfig } from './database.mjs';
 
-export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false } = {}) {
+export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false, institutionRoomsEnabled = false } = {}) {
   const allowedOrigins = new Set(origins);
   const registrationOpen = Boolean(accountRoutes && registrationEnabled);
-  const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
+  const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,institutionRooms:Boolean(accountRoutes && institutionRoomsEnabled),privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
   // Keep public diagnostics coarse; never expose credentials, errors or account records.
   let cachedHealth=null, healthAt=0, healthPending=null;
   async function serviceHealth(){
@@ -46,7 +46,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
-      if (path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/')) {
+      if (path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/') || path.startsWith('/v1/rooms/')) {
         const origin=req.headers.origin;
         if(origin){
           res.setHeader('Vary','Origin');
@@ -116,6 +116,7 @@ export function startupDiagnostic(stage,error){
     'CERT_HAS_EXPIRED':'Database certificate expired.'
   };
   if(stage==='database-schema'||stage==='database-connectivity'){
+    if(error?.code==='SCHOOLDAY_ROOMS_MIGRATION_MISSING')return 'Apply 003-institution-rooms.sql before enabling institution rooms.';
     if(error?.code==='SCHOOLDAY_BASELINE_MISSING')return 'Baseline migration 001-baseline.sql has not been applied.';
     if(Object.hasOwn(dbCodes,error?.code))return dbCodes[error.code];
     return 'Check database connectivity, TLS CA, migration status and runtime role permissions.';
@@ -123,7 +124,7 @@ export function startupDiagnostic(stage,error){
   if(stage==='service-config'){
     const allowed=new Set([
       'Invalid SCHOOLDAY_ENV','Invalid SCHOOLDAY_AUTH_ENABLED','Invalid SCHOOLDAY_PILOT_ENABLED',
-      'Invalid SCHOOLDAY_REGISTRATION_ENABLED','Invalid SCHOOLDAY_MESSAGING_ENABLED',
+      'Invalid SCHOOLDAY_REGISTRATION_ENABLED','Invalid SCHOOLDAY_MESSAGING_ENABLED','Invalid SCHOOLDAY_INSTITUTION_ROOMS_ENABLED',
       'Invalid registration mode','Registration requires public or allowlist mode',
       'Invalid registration allowlist','Registration allowlist required','Invalid SCHOOLDAY_WEB_ORIGINS'
     ]);
@@ -172,7 +173,7 @@ async function main({checkOnly=false}={}) {
       stage='account-routes';
       accountRoutes=createAccountRoutes({pool,secret:process.env.SCHOOLDAY_AUTH_SECRET,
         allowedEmails:service.registrationEmails,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,restrictLogin:service.restrictLogin,
-        messagingEnabled:service.messagingEnabled,origins:service.origins,sendCode});
+        messagingEnabled:service.messagingEnabled,institutionRoomsEnabled:service.institutionRoomsEnabled,origins:service.origins,sendCode});
       // Never auto-migrate at startup; probe with the actual runtime role.
       stage='database-connectivity';
       await pool.query('SELECT 1');
@@ -181,6 +182,11 @@ async function main({checkOnly=false}={}) {
       if(baseline.rowCount!==1)throw Object.assign(Error('Baseline missing'),{code:'SCHOOLDAY_BASELINE_MISSING'});
       await pool.query('SELECT u.id FROM users u, sessions s, challenges c, limits l LIMIT 0');
       if(service.messagingEnabled)await pool.query('SELECT c.id FROM conversations c, messages m LIMIT 0');
+      if(service.institutionRoomsEnabled){
+        const migration=await pool.query('SELECT id FROM schema_migrations WHERE id=$1',['003-institution-rooms.sql']);
+        if(migration.rowCount!==1)throw Object.assign(Error('Institution migration missing'),{code:'SCHOOLDAY_ROOMS_MIGRATION_MISSING'});
+        await pool.query('SELECT i.id FROM institutions i,institution_rooms r,institution_room_members m,institution_room_messages x LIMIT 0');
+      }
     }else if(checkOnly&&pool){
       stage='database-connectivity';await pool.query('SELECT 1');
     }
@@ -192,7 +198,7 @@ async function main({checkOnly=false}={}) {
       console.log('Schoolday API runtime configuration checks passed; no listener started. Email delivery and write privileges not tested.');
       return;
     }
-    const server=createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins,emailConfigured:Boolean(accountRoutes),messagingEnabled:service.messagingEnabled});
+    const server=createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins,emailConfigured:Boolean(accountRoutes),messagingEnabled:service.messagingEnabled,institutionRoomsEnabled:service.institutionRoomsEnabled});
     server.requestTimeout=15000;server.headersTimeout=10000;
     stage='http-listen';
     await new Promise((resolve,reject)=>{
