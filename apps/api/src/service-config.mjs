@@ -15,5 +15,6 @@ export function serviceConfig(env) {
   if(registrationEnabled&&registrationMode==='allowlist'&&!registrationEmails.length)throw Error('Registration allowlist required');
   const origins=(env.SCHOOLDAY_WEB_ORIGINS??(mode==='production'?'https://app.schoolday.my':'')).split(',').map(x=>x.trim()).filter(Boolean);
   for(const origin of origins){const u=new URL(origin);if(u.protocol!=='https:'||u.origin!==origin||u.username||u.password)throw Error('Invalid web origin')}
-  return {mode,authEnabled,registrationEnabled,registrationMode:registrationEnabled?registrationMode:'closed',registrationEmails,origins,restrictLogin:legacy};
+  const messagingEnabled=authEnabled&&flag('SCHOOLDAY_MESSAGING_ENABLED',false);
+  return {mode,authEnabled,messagingEnabled,registrationEnabled,registrationMode:registrationEnabled?registrationMode:'closed',registrationEmails,origins,restrictLogin:legacy};
 }
