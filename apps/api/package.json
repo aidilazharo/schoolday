@@ -12,7 +12,8 @@
     "deploy": "node scripts/build-content.mjs --production && wrangler deploy",
     "start": "node src/server.mjs",
     "migrate": "node scripts/migrate-postgres.mjs",
-    "email:smoke": "node scripts/test-brevo-delivery.mjs"
+    "email:smoke": "node scripts/test-brevo-delivery.mjs",
+    "check:runtime": "node src/server.mjs --check-config"
   },
   "dependencies": {
     "hono": "^4.10.0",
