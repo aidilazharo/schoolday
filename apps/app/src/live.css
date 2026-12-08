@@ -76,3 +76,11 @@
 .live-room-notice{padding:8px 16px;background:white;border-bottom:1px solid #ddd;font-size:12px;color:#666;margin:0}
 .live-chat-navigation{grid-template-columns:repeat(3,minmax(0,1fr))}
 .live-institution-group .group-avatar,.live-room-heading .group-avatar{flex:none}
+
+/* Quick quiz: responsive full-width answer cards, optional question image and feedback. */
+.startup-quiz{width:min(540px,calc(100% - 24px));padding:24px;max-height:calc(100dvh - 24px);text-align:left}
+.startup-header{display:flex;justify-content:space-between;align-items:center;gap:12px}.startup-header h2{margin:0;font-size:24px}.startup-header>span,.startup-subject{color:#666;font-size:13px;font-weight:600}
+.startup-rules{font-size:13px;color:#666;margin:8px 0 22px}.startup-subject{margin:0 0 5px;text-transform:uppercase;letter-spacing:.06em}.startup-quiz h3{font-size:clamp(20px,4vw,26px);line-height:1.35;text-align:left;margin:8px 0 16px}
+.startup-image{display:block;width:100%;max-height:220px;object-fit:contain;border:1px solid #ddd;border-radius:12px;margin:0 0 16px;background:white}
+.startup-options{display:flex;flex-direction:column;gap:10px}.startup-quiz .startup-options button{display:flex;align-items:center;gap:14px;text-align:left;padding:12px 14px;min-height:58px;width:100%;white-space:normal;font-size:17px;border-radius:12px;line-height:1.4}.startup-letter{display:grid;place-items:center;flex:0 0 30px;height:30px;border:1px solid currentColor;border-radius:8px;font-weight:700}.startup-quiz .startup-options button[aria-pressed=true]{background:#171717;color:white;border-color:#171717}
+.startup-actions{display:grid;gap:10px;margin-top:18px}.startup-quiz .startup-submit,.startup-quiz .startup-skip{min-height:48px;width:100%;border-radius:10px}.startup-quiz .startup-submit{background:#171717;color:white}.startup-quiz .startup-submit:disabled{opacity:.4}.startup-feedback{border:1px solid #ccc;border-radius:12px;padding:14px;margin-top:16px}.startup-feedback p{margin:6px 0 0;font-size:14px;line-height:1.5}

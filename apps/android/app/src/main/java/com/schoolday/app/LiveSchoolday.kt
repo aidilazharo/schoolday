@@ -9,6 +9,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.foundation.rememberScrollState
@@ -364,56 +365,87 @@ private fun StartupQuiz(token:String?) {
     var question by remember(token){mutableStateOf<JSONObject?>(null)}
     var balance by remember(token){mutableStateOf<Int?>(null)}
     var result by remember(token){mutableStateOf<String?>(null)}
+    var detail by remember(token){mutableStateOf("")}
     var error by remember(token){mutableStateOf("")}
     var busy by remember(token){mutableStateOf(false)}
+    var selected by remember(token){mutableStateOf("")}
+    var retry by remember(token){mutableStateOf(0)}
     val scope=rememberCoroutineScope()
-    LaunchedEffect(token){
-        if(token==null){
-            val a=(2..9).random();val b=(1..9).random();val c=a+b
-            question=JSONObject().put("prompt","$a + $b = ?").put("correct",c).put("options",org.json.JSONArray(listOf(c,c+1,c-1,c+2).shuffled()))
-        }else try {
-            val q=LiveTransport.request("/v1/auth/startup-quiz",JSONObject(),token)
-            question=q;balance=q.getInt("balance")
-        }catch(e:CancellationException){throw e}catch(_:Exception){error="Quiz points are unavailable. You can skip."}
+    LaunchedEffect(token,retry){
+        error="";question=null
+        try {
+            if(token==null){
+                val pack=LiveTransport.request("/v1/quiz/quick-practice").getJSONArray("questions")
+                question=pack.getJSONObject((0 until pack.length()).random())
+            }else{
+                val q=LiveTransport.request("/v1/auth/startup-quiz/v2",JSONObject(),token)
+                question=q;balance=q.getInt("balance")
+            }
+        }catch(e:CancellationException){throw e}catch(_:Exception){error="Unable to download the quiz. Retry or skip."}
     }
     if(balance!=null)Text("Learning points: "+balance)
     if(open) AlertDialog(
         onDismissRequest={if(!busy)open=false},
-        title={Text("Quick quiz")},
+        title={Text("Quick quiz",style=MaterialTheme.typography.headlineSmall)},
         text={
-            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Text(if(token==null)"Practice mode — sign in to earn learning points." else "Correct: +1 point · Incorrect: −1 point · Skip: 0")
+            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                Text(if(token==null)"Practice mode · Sign in to earn points" else "Correct +1 · Incorrect −1 · Skip 0",style=MaterialTheme.typography.bodySmall)
                 val q=question
-                if(q==null&&error.isEmpty())Text("Loading question…")
+                if(q==null&&error.isEmpty())CircularProgressIndicator(Modifier.size(28.dp))
                 if(q!=null&&q.optBoolean("settled"))Text("Points already recorded for this interval. Try again in a few minutes.")
-                if(q!=null&&!q.optBoolean("settled")&&result==null){
-                    Text(q.getString("prompt"),style=MaterialTheme.typography.headlineSmall)
+                if(q!=null&&!q.optBoolean("settled")){
+                    Text(q.getString("subject"),style=MaterialTheme.typography.labelMedium)
+                    Text(q.getString("prompt"),style=MaterialTheme.typography.titleLarge)
+                    val image=q.optJSONObject("image")
+                    if(image!=null){
+                        val bitmap=remember(image.optString("data")){runCatching{
+                            val data=image.getString("data");require(data.startsWith("data:image/png;base64,")&&data.length<=400000)
+                            val bytes=android.util.Base64.decode(data.substringAfter(','),android.util.Base64.DEFAULT)
+                            android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size)?.asImageBitmap()
+                        }.getOrNull()}
+                        if(bitmap!=null) androidx.compose.foundation.Image(bitmap,contentDescription=image.optString("alt"),modifier=Modifier.fillMaxWidth().heightIn(max=180.dp),contentScale=androidx.compose.ui.layout.ContentScale.Fit)
+                        else Text(image.optString("alt"),style=MaterialTheme.typography.bodySmall)
+                    }
                     val choices=q.getJSONArray("options")
                     for(i in 0 until choices.length()){
-                        val n=choices.getInt(i)
-                        OutlinedButton(onClick={
-                            if(!busy&&result==null){
-                                busy=true;error=""
-                                scope.launch{
-                                    try {
-                                        if(token==null){
-                                            val answer=q.getInt("correct")
-                                            result=if(n==answer)"Correct! Sign in to earn points." else "Incorrect. Correct answer: $answer. Sign in to earn points."
-                                        }else {
-                                            val r=LiveTransport.request("/v1/auth/startup-quiz/answer",JSONObject().put("slot",q.getLong("slot")).put("answer",n),token)
-                                            balance=r.getInt("balance")
-                                            result=if(r.getBoolean("correct"))"Correct! +1 point" else "Incorrect. −1 point. Correct answer: "+r.getInt("correctAnswer")
-                                        }
-                                    }catch(e:CancellationException){throw e}catch(_:Exception){error="Score not confirmed. Retry or skip."}finally{busy=false}
-                                }
+                        val option=choices.getJSONObject(i);val id=option.getString("id")
+                        val chosen=selected==id
+                        OutlinedButton(onClick={selected=id},enabled=!busy&&result==null,modifier=Modifier.fillMaxWidth().heightIn(min=56.dp),
+                            shape=androidx.compose.foundation.shape.RoundedCornerShape(12.dp),
+                            colors=ButtonDefaults.outlinedButtonColors(containerColor=if(chosen)MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surface,contentColor=MaterialTheme.colorScheme.onSurface)){
+                            Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){
+                                Text(('A'+i).toString(),fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+                                Text(option.getString("text"),modifier=Modifier.weight(1f))
+                                RadioButton(selected=chosen,onClick=null,enabled=!busy&&result==null)
                             }
-                        },enabled=!busy,modifier=Modifier.fillMaxWidth()){Text(n.toString())}
+                        }
                     }
                 }
-                result?.let{Text(it)}
+                result?.let{Text(it,style=MaterialTheme.typography.titleMedium);if(detail.isNotEmpty())Text(detail)}
                 if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
+                if(q==null&&error.isNotEmpty())TextButton(onClick={retry++}){Text("Retry download")}
+                if(q!=null&&!q.optBoolean("settled")&&result==null)Button(onClick={
+                    if(!busy&&selected.isNotEmpty()){
+                        busy=true;error=""
+                        scope.launch{
+                            try{
+                                if(token==null){
+                                    val answer=q.getString("correctAnswer");val choices=q.getJSONArray("options")
+                                    val correctText=(0 until choices.length()).map{choices.getJSONObject(it)}.first{it.getString("id")==answer}.getString("text")
+                                    result=if(selected==answer)"Correct!" else "Incorrect."
+                                    detail="Correct answer: $correctText · "+q.getString("explanation")
+                                }else{
+                                    val r=LiveTransport.request("/v1/auth/startup-quiz/v2/answer",JSONObject().put("slot",q.getLong("slot")).put("bankVersion",q.getInt("bankVersion")).put("questionId",q.getString("id")).put("answer",selected),token)
+                                    balance=r.getInt("balance")
+                                    result=if(r.optBoolean("alreadySettled"))"Points already recorded." else if(r.getBoolean("correct"))"Correct! +1 point" else "Incorrect. −1 point"
+                                    detail=if(r.optBoolean("alreadySettled"))"" else "Correct answer: "+r.getString("correctAnswer")+" · "+r.getString("explanation")
+                                }
+                            }catch(e:CancellationException){throw e}catch(_:Exception){error="Score not confirmed. Retry or skip."}finally{busy=false}
+                        }
+                    }
+                },enabled=!busy&&selected.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(busy)"Checking…" else "Submit answer")}
             }
         },
-        confirmButton={TextButton(onClick={open=false},enabled=!busy){Text(if(result==null)"Skip" else "Continue")}}
+        confirmButton={TextButton(onClick={open=false},enabled=!busy){Text(if(result==null&&! (question?.optBoolean("settled")?:false))"Skip" else "Continue")}}
     )
 }

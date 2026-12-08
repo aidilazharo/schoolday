@@ -8,6 +8,7 @@ import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { databaseConfig } from './database.mjs';
 import { createAccountRoutes } from './accounts.mjs';
+import { bankVersion, practiceBank } from './quick-quiz.mjs';
 import { createBrevoSender } from './brevo.mjs';
 import { serviceConfig } from './service-config.mjs';
 import { build } from '../scripts/build-content.mjs';
@@ -46,7 +47,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
-      if (path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/') || path.startsWith('/v1/rooms/')) {
+      if (path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/') || path.startsWith('/v1/rooms/') || path==='/v1/quiz/quick-practice') {
         const origin=req.headers.origin;
         if(origin){
           res.setHeader('Vary','Origin');
@@ -56,6 +57,10 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
           res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
         }
         if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
+        if(path==='/v1/quiz/quick-practice'){
+          if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});
+          return json(200,{bankVersion,mode:'practice',rewardPoints:0,questions:practiceBank});
+        }
         if(path==='/v1/auth/status'){
           if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});
           return json(200,{mode,capabilities,registrationMode:registrationOpen?registrationMode:'closed',serviceHealth:await serviceHealth()});

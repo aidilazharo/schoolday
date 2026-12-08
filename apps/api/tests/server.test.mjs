@@ -83,3 +83,13 @@ test('startup diagnostics identify safe categories without leaking secrets',()=>
  assert.match(startupDiagnostic('auth-secret',e),/64 hexadecimal/);
  assert.equal(startupDiagnostic('database-connectivity',new Error('private secret')).includes('private secret'),false);
 });
+
+test('quick practice API downloads non-rewarded questions with images and explanations',async t=>{
+ const origin='https://app.schoolday.my',url=await serve(t,{origins:[origin]});
+ const response=await fetch(url+'/v1/quiz/quick-practice',{headers:{Origin:origin}});
+ assert.equal(response.status,200);assert.equal(response.headers.get('access-control-allow-origin'),origin);
+ const pack=await response.json();assert.equal(pack.rewardPoints,0);assert.equal(pack.mode,'practice');
+ assert.ok(pack.questions.some(q=>q.image?.data.startsWith('data:image/png;base64,')));
+ for(const q of pack.questions){assert.ok(q.options.some(o=>o.id===q.correctAnswer));assert.ok(q.explanation)}
+ assert.equal((await fetch(url+'/v1/quiz/quick-practice',{headers:{Origin:'https://untrusted.example'}})).status,403);
+});

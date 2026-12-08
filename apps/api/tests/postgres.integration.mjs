@@ -49,6 +49,16 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   assert.equal(skipped.data.balance,0);assert.equal(skipped.data.settled,false);
   assert.equal((await pool.query('SELECT COUNT(*) FROM startup_quiz_attempts WHERE user_id=$1',[session.user.id])).rows[0].count,'2');
   assert.equal((await pool.query('SELECT COUNT(*) FROM point_ledger WHERE user_id=$1',[session.user.id])).rows[0].count,'0');
+  const richer=await call('/v1/auth/startup-quiz/v2',{},session.token);
+  assert.equal(richer.status,200);assert.equal(richer.data.settled,false);
+  assert.equal('correctAnswer' in richer.data,false);assert.equal('explanation' in richer.data,false);
+  assert.equal(typeof richer.data.options[0].text,'string');
+  const richerAttempt={slot:richer.data.slot,bankVersion:richer.data.bankVersion,questionId:richer.data.id,answer:richer.data.options[0].id};
+  assert.equal((await call('/v1/auth/startup-quiz/v2/answer',{...richerAttempt,questionId:'wrong'},session.token)).status,400);
+  const pair=await Promise.all([call('/v1/auth/startup-quiz/v2/answer',richerAttempt,session.token),call('/v1/auth/startup-quiz/v2/answer',richerAttempt,session.token)]);
+  assert.deepEqual(pair.map(r=>r.data.alreadySettled).sort(),[false,true]);
+  assert.equal(pair[0].data.balance,pair[1].data.balance);
+  assert.equal((await call('/v1/auth/startup-quiz',{},session.token)).data.settled,true);
   assert.equal((await call('/v1/auth/logout',{},session.token)).status,200);
   assert.equal((await pool.query('SELECT count(*) FROM sessions WHERE user_id=$1',[session.user.id])).rows[0].count,'0');
   assert.equal((await restore(session.token)).status,401);

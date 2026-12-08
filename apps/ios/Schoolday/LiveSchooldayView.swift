@@ -410,78 +410,126 @@ struct LiveSchooldayView: View {
     }
 }
 
+private struct StartupQuizOption: Decodable, Identifiable { let id:String; let text:String }
+private struct StartupQuizImage: Decodable { let data:String; let alt:String }
 private struct StartupQuizQuestion: Decodable {
-    let slot: Int
-    let prompt: String
-    let options: [Int]
-    let settled: Bool
-    let balance: Int
+    let id:String
+    let subject:String
+    let prompt:String
+    let options:[StartupQuizOption]
+    let image:StartupQuizImage?
+    let slot:Int?
+    let bankVersion:Int?
+    let settled:Bool?
+    let balance:Int?
+    let correctAnswer:String?
+    let explanation:String?
 }
+private struct StartupQuizPack: Decodable { let questions:[StartupQuizQuestion] }
 private struct StartupQuizResult: Decodable {
-    let correct: Bool
-    let delta: Int
-    let correctAnswer: Int
-    let balance: Int
+    let correct:Bool
+    let delta:Int
+    let correctAnswer:String?
+    let explanation:String?
+    let balance:Int
+    let alreadySettled:Bool
 }
 private struct StartupQuizSheet: View {
-    let token: String?
-    @Binding var showing: Bool
-    @Binding var balance: Int?
-    @State private var question: StartupQuizQuestion?
-    @State private var practiceAnswer: Int?
-    @State private var result: String?
-    @State private var error = ""
-    @State private var busy = false
-    var body: some View {
+    let token:String?
+    @Binding var showing:Bool
+    @Binding var balance:Int?
+    @State private var question:StartupQuizQuestion?
+    @State private var selected:String?
+    @State private var result:String?
+    @State private var detail=""
+    @State private var error=""
+    @State private var busy=false
+    @State private var retry=0
+    var body:some View {
         ScrollView {
-            VStack(spacing: 18) {
-                Text("Quick quiz").font(.title.bold())
-                Text(token == nil ? "Practice mode — sign in to earn learning points." : "Correct: +1 point · Incorrect: −1 point · Skip: 0").font(.subheadline)
+            VStack(alignment:.leading,spacing:16) {
+                HStack {
+                    Text("Quick quiz").font(.title2.bold())
+                    Spacer()
+                    Text(token == nil ? "Practice" : "Learning points").font(.caption).foregroundStyle(.secondary)
+                }
+                Text(token == nil ? "Practice mode · Sign in to earn points" : "Correct +1 · Incorrect −1 · Skip 0").font(.subheadline).foregroundStyle(.secondary)
                 if let question {
-                    if question.settled {
+                    if question.settled == true {
                         Text("Points already recorded for this interval. Try again in a few minutes.")
-                    } else if result == nil {
-                        Text(question.prompt).font(.largeTitle.bold())
-                        ForEach(question.options, id: \.self) { choice in
-                            Button(String(choice)) { answer(choice, question) }
-                                .buttonStyle(.bordered).frame(maxWidth: .infinity).disabled(busy)
+                    } else {
+                        Text(question.subject.uppercased()).font(.caption.weight(.semibold)).foregroundStyle(.secondary)
+                        Text(question.prompt).font(.title2.weight(.semibold)).fixedSize(horizontal:false,vertical:true)
+                        if let image=question.image {
+                            if image.data.hasPrefix("data:image/png;base64,"),image.data.count <= 400000,
+                               let data=Data(base64Encoded:String(image.data.dropFirst("data:image/png;base64,".count))),let picture=UIImage(data:data) {
+                                Image(uiImage:picture).resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:220).accessibilityLabel(image.alt)
+                            }else{Text(image.alt).font(.caption)}
+                        }
+                        ForEach(Array(question.options.enumerated()),id: \.element.id) { index,choice in
+                            Button { selected=choice.id } label: {
+                                HStack(spacing:14) {
+                                    Text(String(Array("ABCDEF")[index % 6])).font(.headline)
+                                        .frame(width:32,height:32).background(Color.primary.opacity(0.08),in:RoundedRectangle(cornerRadius:8))
+                                    Text(choice.text).font(.body).multilineTextAlignment(.leading).frame(maxWidth:.infinity,alignment:.leading)
+                                    Image(systemName:selected == choice.id ? "largecircle.fill.circle" : "circle")
+                                }.padding(14).frame(minHeight:58)
+                                 .background(selected == choice.id ? Color.primary.opacity(0.12) : Color.clear,in:RoundedRectangle(cornerRadius:12))
+                                 .overlay(RoundedRectangle(cornerRadius:12).strokeBorder(selected == choice.id ? Color.primary : Color.secondary.opacity(0.35),lineWidth:selected == choice.id ? 2 : 1))
+                                 .contentShape(Rectangle())
+                            }.buttonStyle(.plain).disabled(busy || result != nil)
+                             .accessibilityAddTraits(selected == choice.id ? .isSelected : [])
                         }
                     }
-                } else if error.isEmpty { ProgressView("Loading question…") }
-                if let result { Text(result).font(.headline) }
-                if !error.isEmpty { Text(error).foregroundStyle(.red) }
-                Button(result == nil ? "Skip" : "Continue") { showing = false }
-                    .buttonStyle(.borderedProminent).disabled(busy)
-            }.padding(24).frame(maxWidth: .infinity)
+                }else if error.isEmpty { ProgressView("Downloading question…").frame(maxWidth:.infinity) }
+                if let result {
+                    VStack(alignment:.leading,spacing:6){Text(result).font(.headline);if !detail.isEmpty{Text(detail).font(.subheadline)}}
+                        .frame(maxWidth:.infinity,alignment:.leading).padding(14).background(Color.secondary.opacity(0.10),in:RoundedRectangle(cornerRadius:12))
+                }
+                if !error.isEmpty {Text(error).foregroundStyle(.red);if question == nil{Button("Retry download"){retry += 1}}}
+            }.padding(24).frame(maxWidth:560).frame(maxWidth:.infinity)
+        }
+        .safeAreaInset(edge:.bottom){
+            VStack(spacing:10){
+                if let q=question,q.settled != true,result == nil {
+                    Button { answer(q) } label: {Text(busy ? "Checking…" : "Submit answer").font(.headline).frame(maxWidth:.infinity,minHeight:44)}
+                        .buttonStyle(.borderedProminent).tint(.primary).disabled(busy || selected == nil)
+                }
+                Button { showing=false } label:{Text(result == nil && question?.settled != true ? "Skip" : "Continue").frame(maxWidth:.infinity,minHeight:44)}
+                    .buttonStyle(.bordered).tint(.primary).disabled(busy)
+            }.padding(.horizontal,24).padding(.vertical,10).frame(maxWidth:560).frame(maxWidth:.infinity).background(.regularMaterial)
         }
         .interactiveDismissDisabled(busy)
-        .task {
-            if let token {
-                do {
-                    let q: StartupQuizQuestion = try await liveRequest("/v1/auth/startup-quiz", [:], token: token)
-                    question = q; balance = q.balance
-                } catch { self.error = "Quiz points are unavailable. You can skip." }
-            } else {
-                let a = Int.random(in: 2...9), b = Int.random(in: 1...9)
-                let c = a + b; practiceAnswer = c
-                question = StartupQuizQuestion(slot: 0, prompt: "\(a) + \(b) = ?", options: [c,c+1,c-1,c+2].shuffled(), settled: false, balance: 0)
-            }
+        .task(id:retry){
+            error="";question=nil
+            do{
+                if let token {
+                    let q:StartupQuizQuestion=try await liveRequest("/v1/auth/startup-quiz/v2",[:],token:token)
+                    question=q;balance=q.balance
+                }else{
+                    let pack:StartupQuizPack=try await liveRequest("/v1/quiz/quick-practice")
+                    guard let q=pack.questions.randomElement() else {throw LiveError(text:"No questions available")}
+                    question=q
+                }
+            }catch{if !Task.isCancelled{self.error="Unable to download the quiz. Retry or skip."}}
         }
     }
-    private func answer(_ choice: Int, _ q: StartupQuizQuestion) {
-        guard !busy, result == nil, !q.settled else { return }
-        busy = true; error = ""
+    private func answer(_ q:StartupQuizQuestion){
+        guard let selected,!busy,result == nil,q.settled != true else{return}
+        busy=true;error=""
         Task { @MainActor in
-            defer { busy = false }
-            if let token {
-                do {
-                    let r: StartupQuizResult = try await liveRequest("/v1/auth/startup-quiz/answer", ["slot":q.slot,"answer":choice], token: token)
-                    balance = r.balance
-                    result = r.correct ? "Correct! +1 point" : "Incorrect. −1 point. Correct answer: \(r.correctAnswer)"
-                } catch { self.error = "Score not confirmed. Retry or skip." }
-            } else if let practiceAnswer {
-                result = choice == practiceAnswer ? "Correct! Sign in to earn points." : "Incorrect. Correct answer: \(practiceAnswer). Sign in to earn points."
-            }
+            defer{busy=false}
+            if let token,let slot=q.slot,let version=q.bankVersion{
+                do{
+                    let r:StartupQuizResult=try await liveRequest("/v1/auth/startup-quiz/v2/answer",["slot":slot,"bankVersion":version,"questionId":q.id,"answer":selected],token:token)
+                    balance=r.balance
+                    result=r.alreadySettled ? "Points already recorded." : r.correct ? "Correct! +1 point" : "Incorrect. −1 point"
+                    detail=r.alreadySettled ? "" : "Correct answer: "+(r.correctAnswer ?? "")+" · "+(r.explanation ?? "")
+                }catch{self.error="Score not confirmed. Retry or skip."}
+            }else if token == nil,let correct=q.correctAnswer{
+                result=selected == correct ? "Correct!" : "Incorrect."
+                detail="Correct answer: "+(q.options.first{$0.id == correct}?.text ?? "")+" · "+(q.explanation ?? "")
+            }else{error="Unable to validate this question. Skip and try again."}
         }
     }
 }

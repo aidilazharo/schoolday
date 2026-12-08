@@ -1,4 +1,5 @@
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
+import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
@@ -203,6 +204,39 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         });
         if(!result)fail(400,'Invalid or expired code');
         if(webClient(req)){cookie(res,result.token,SESSION_AGE/1000);result.token='cookie';}
+        return send(res,200,result);
+      }
+      // v2 supports text and image questions while keeping the v1 arithmetic contract.
+      if(path==='/v1/auth/startup-quiz/v2'||path==='/v1/auth/startup-quiz/v2/answer'){
+        const match=sessionMatch(req);
+        if(!match)fail(401,'Please sign in again');
+        const user=await one(pool,'SELECT u.id AS user_id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
+        if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
+        const installed=await one(pool,"SELECT to_regclass('startup_quiz_attempts') AS name",[]);
+        if(!installed?.name)fail(503,'Quiz points are temporarily unavailable');
+        const slot=Math.floor(clock()/300000);
+        const question=s=>scoredQuestion(Buffer.from(digest('startup-quiz-v2:'+bankVersion,user.user_id+':'+s),'hex'));
+        const balance=async db=>Number((await one(db,'SELECT COALESCE(SUM(delta),0) AS total FROM startup_quiz_attempts WHERE user_id=$1',[user.user_id])).total);
+        if(path==='/v1/auth/startup-quiz/v2'){
+          await rate('startup-quiz:read:'+user.user_id,60);
+          const old=await one(pool,'SELECT correct,delta FROM startup_quiz_attempts WHERE user_id=$1 AND slot=$2',[user.user_id,slot]);
+          return send(res,200,{...publicQuestion(question(slot)),slot,bankVersion,settled:Boolean(old),balance:await balance(pool)});
+        }
+        const b=await body(req);
+        if(!Number.isSafeInteger(b.slot)||b.slot>slot||b.slot<slot-1||b.bankVersion!==bankVersion)fail(400,'Quiz expired. Open a new question.');
+        const q=question(b.slot);
+        if(b.questionId!==q.id||typeof b.answer!=='string'||!q.options.some(o=>o.id===b.answer))fail(400,'Choose one of the displayed answers');
+        await rate('startup-quiz:answer:'+user.user_id,60);
+        const result=await transaction(async db=>{
+          await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[user.user_id]);
+          const correct=b.answer===q.correctAnswer;
+          const inserted=await db.query('INSERT INTO startup_quiz_attempts(user_id,slot,correct,delta,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT(user_id,slot) DO NOTHING RETURNING correct,delta',[user.user_id,b.slot,correct,correct?1:-1,clock()]);
+          if(!inserted.rowCount){
+            const old=await one(db,'SELECT correct,delta FROM startup_quiz_attempts WHERE user_id=$1 AND slot=$2',[user.user_id,b.slot]);
+            return {alreadySettled:true,correct:old.correct,delta:Number(old.delta),balance:await balance(db)};
+          }
+          return {alreadySettled:false,correct,delta:correct?1:-1,correctAnswer:answerText(q),explanation:q.explanation,balance:await balance(db)};
+        });
         return send(res,200,result);
       }
       if(path==='/v1/auth/startup-quiz'||path==='/v1/auth/startup-quiz/answer'){
