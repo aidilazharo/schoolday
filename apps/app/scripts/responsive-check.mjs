@@ -15,8 +15,8 @@ try{
   if(base){
    await page.route(base+'/v1/auth/**',async route=>{
     const p=route.request().url();
-    const data=p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:false,walletSettlement:false},registrationMode:'allowlist'}:p.endsWith('/verify')?{token:'fictional-test-session',user:{id:'fictional-test-user',fullName:'Fixture Tester',email:'fixture@example.invalid'}}:{requestId:'fixture-challenge'};
-    await route.fulfill({json:data,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'POST,OPTIONS'}});
+    const data=p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:true,walletSettlement:false},registrationMode:'public'}:p.endsWith('/startup-quiz')?{slot:1,prompt:'2 + 2 = ?',options:[3,4,5,6],settled:true,balance:0}:p.endsWith('/verify')?{token:'fictional-test-session',user:{id:'fictional-test-user',fullName:'Fixture Tester',email:'fixture@example.invalid'}}:{requestId:'fixture-challenge'};
+    await route.fulfill({json:data,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
   }
   await page.goto(url);const startup=page.getByRole('dialog',{name:'Quick quiz'});await startup.waitFor();assert.ok(await startup.getByRole('button',{name:'Skip',exact:true}).isVisible());await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-startup-quiz.png'});await startup.getByRole('button',{name:'Skip',exact:true}).click();await page.getByRole('heading',{name:'Sign in'}).waitFor();
@@ -33,6 +33,40 @@ try{
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-register.png'});
   if(!base)assert.ok(await page.getByText('Account service is not configured. Ask the Schoolday administrator.').isVisible());
+  if(base){
+   const id='e18a3b45-c91e-4bdf-8f56-7c7d7c1fd9c0';
+   await page.route(base+'/v1/chat/**',async route=>{
+    const p=route.request().url(),method=route.request().method();
+    const data=p.endsWith('/list')?{conversations:[{id,peerEmail:'contact@example.invalid',accepted:true,incoming:false,updated:Date.now()}]}:p.endsWith('/join')?{conversationId:id}:method==='GET'?{accepted:true,messages:[]}:{ok:true};
+    await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'GET,POST,OPTIONS'}});
+   });
+   await page.getByRole('button',{name:'Login',exact:true}).click();
+   await page.getByLabel('Email',{exact:true}).fill('fixture@example.invalid');
+   await page.getByRole('button',{name:'Send login code'}).click();
+   await page.getByLabel('Login code',{exact:true}).fill('123456');
+   await page.getByRole('button',{name:'Verify code'}).click();
+   await startup.waitFor();
+   await startup.getByRole('button',{name:'Skip',exact:true}).click();
+   const sidebar=page.getByRole('complementary',{name:'Chats',exact:true});
+   const detail=page.getByRole('region',{name:'Chat workspace'});
+   await sidebar.getByRole('button',{name:/contact@example.invalid/}).waitFor();
+   assert.equal(await page.getByText('Study to Play · preview').count(),0);
+   assert.ok(await sidebar.isVisible());
+   assert.equal(await detail.isVisible(),width>=768);
+   await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-chat-list.png'});
+   await sidebar.getByRole('button',{name:/contact@example.invalid/}).click();
+   await page.getByRole('heading',{name:'Unlock conversation'}).waitFor();
+   await page.getByLabel('Private pairing code').fill(id+'.'+'a'.repeat(64));
+   await page.getByRole('button',{name:'Open chat',exact:true}).click();
+   await page.getByLabel('Message',{exact:true}).waitFor();
+   await page.getByText('No messages yet. Start the conversation.').waitFor();
+   await page.getByLabel('Message',{exact:true}).fill('Hello from a fixture account');
+   await page.getByRole('button',{name:'Send',exact:true}).click();
+   await page.getByText('Hello from a fixture account',{exact:true}).waitFor();
+   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
+   assert.equal(await sidebar.isVisible(),width>=768);
+   await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-chat-room.png'});
+  }
   await page.close();
  }
  console.log('Account flow responsive checks passed');
