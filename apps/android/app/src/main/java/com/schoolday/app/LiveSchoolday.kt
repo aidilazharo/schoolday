@@ -89,6 +89,9 @@ import java.util.UUID
     var message by remember{mutableStateOf("")}
     var status by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
+    LaunchedEffect(capabilities){
+        if(capabilities!=null&&capabilities?.optBoolean("privateSync")!=true)nearbyEnabled=false
+    }
     val lifecycle=(context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
     DisposableEffect(chat,session,peerId,nearbyEnabled,lifecycle){
         val c=chat;val s=session
@@ -246,7 +249,7 @@ import java.util.UUID
         }
         if(status.isNotBlank())Text(status)
         HorizontalDivider()
-        Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required; not an emergency service. Sessions and pairing keys are not saved on this device.",style=MaterialTheme.typography.bodySmall)
+        Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required for sign-in and pairing; foreground nearby messaging is optional. Not an emergency service. Sessions and pairing keys are not saved on this device.",style=MaterialTheme.typography.bodySmall)
       }
     }
 }
