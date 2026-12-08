@@ -151,5 +151,5 @@ export function LiveApp(){
   <div className="live-thread-empty"><h2>Your conversations</h2><p>Choose a chat from the left or invite someone to start messaging.</p><button type="button" className="live-new-chat" disabled={busy||!messagingAvailable} onClick={()=>showPanel('new')}>New chat</button></div>}
  </section>
  </div>}
- {status&&<p role="status">{status}</p>}<footer>Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required; not an emergency service. Sessions and pairing keys are not saved on this device; pending encrypted messages are.</footer></main>
+ {status&&<p role="status">{status}</p>}</main>
 }
