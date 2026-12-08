@@ -504,7 +504,7 @@ private struct LiveInstitutionRooms:View {
                     if !institution.isEmpty,!rooms.contains(where:{$0.institutionId==institution}){institution=""}
                 } catch {
                     if Task.isCancelled{return}
-                    rooms=[];selected=nil;error="Unable to load institution rooms."
+                    rooms=[];selected=nil;self.error="Unable to load institution rooms."
                 }
                 loading=false
                 do { try await Task.sleep(nanoseconds:20_000_000_000) } catch { return }
