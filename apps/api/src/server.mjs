@@ -120,6 +120,15 @@ export function startupDiagnostic(stage,error){
     if(Object.hasOwn(dbCodes,error?.code))return dbCodes[error.code];
     return 'Check database connectivity, TLS CA, migration status and runtime role permissions.';
   }
+  if(stage==='service-config'){
+    const allowed=new Set([
+      'Invalid SCHOOLDAY_ENV','Invalid SCHOOLDAY_AUTH_ENABLED','Invalid SCHOOLDAY_PILOT_ENABLED',
+      'Invalid SCHOOLDAY_REGISTRATION_ENABLED','Invalid SCHOOLDAY_MESSAGING_ENABLED',
+      'Invalid registration mode','Registration requires public or allowlist mode',
+      'Invalid registration allowlist','Registration allowlist required','Invalid SCHOOLDAY_WEB_ORIGINS'
+    ]);
+    if(allowed.has(error?.message))return error.message+'.';
+  }
   const hints={
     'service-config':'Check SCHOOLDAY_ENV, authentication/registration/messaging flags, registration mode and HTTPS web origins.',
     'database-config':'Check DATABASE_URL and supported sslmode option.',
