@@ -14,4 +14,12 @@ for(const id of output.ready){
  assert.ok(t.dependsOn.every(d=>['verified','released'].includes(byId.get(d).status)));
 }
 assert.deepEqual(output.acceptancePending,b.tasks.filter(t=>t.implementationStatus==='acceptance_pending').map(t=>t.id));
+for(const [platform,id] of [['android','SD-048'],['ios','SD-049']]){
+ assert.ok(output.queues[platform].includes(id));
+ const selected=JSON.parse(execFileSync(process.execPath,[new URL('./backlog.mjs',import.meta.url).pathname,'--next','--platform='+platform],{encoding:'utf8'}));
+ assert.equal(selected.id,id);
+ assert.equal(selected.platform,platform);
+}
+assert.equal(b.policy.platformCandidateValidation,true);
+assert.equal(b.policy.platformCiRepair,true);
 console.log('Schoolday backlog automation policy validated');

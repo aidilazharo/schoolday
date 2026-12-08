@@ -1,0 +1,96 @@
+name: Codex candidate checks
+run-name: Codex candidate ${{ inputs.platform }} ${{ github.sha }}
+on:
+  workflow_dispatch:
+    inputs:
+      platform:
+        description: Platform to verify without publishing
+        required: true
+        type: choice
+        options: [web, android, ios]
+permissions:
+  contents: read
+env:
+  SCHOOLDAY_API_URL: https://api.schoolday.my
+  VITE_SCHOOLDAY_API_URL: https://api.schoolday.my
+  SCHOOLDAY_WEB_PATH: /
+jobs:
+  web:
+    if: startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'web'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - run: python3 scripts/generate-database-schema.py --check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r scripts/logo-requirements.txt
+          python scripts/generate-logos.py
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Web unit tests and build
+        working-directory: apps/app
+        run: |
+          npm install --no-audit --no-fund
+          npm test
+          npm run build:pilot
+      - name: Browser responsive checks
+        working-directory: apps/app
+        run: |
+          npm install --no-save --package-lock=false playwright@1.56.1
+          npx playwright install --with-deps chromium
+          node scripts/responsive-check.mjs
+  android:
+    if: startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'android'
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/generate-database-schema.py --check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r scripts/logo-requirements.txt
+          python scripts/generate-logos.py
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: Android debug build and unit tests
+        run: gradle -p apps/android :app:assembleDebug :app:testDebugUnitTest
+  ios:
+    if: startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'ios'
+    runs-on: macos-26
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/generate-database-schema.py --check
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: |
+          python -m pip install -r scripts/logo-requirements.txt
+          python scripts/generate-logos.py
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd apps/ios
+          xcodegen generate
+      - name: iOS simulator build and unit tests
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS-" in k for x in d[k] if x["name"].startswith("iPhone") and x.get("isAvailable")))')
+          xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -destination "platform=iOS Simulator,id=$device" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO test

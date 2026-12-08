@@ -11,11 +11,13 @@
     "released"
   ],
   "policy": {
-    "selection": "approved open user issue first; otherwise one dependency-ready, auto-eligible P0/P1 task; no implementation while an open PR exists",
+    "selection": "Repair exact-current-main platform CI failures first; otherwise choose one dependency-ready, auto-eligible P0/P1 task from web, Android or iOS queues; no implementation while an open PR exists",
     "completed": "retain commit and test evidence; regression-passing changes are partial with implementationStatus=acceptance_pending until task-specific acceptance is verified; only verified or released prerequisites unlock work",
     "autoMerge": true,
-    "automaticImplementation": "central run.sh prepares bounded web changes when idle, independently validates during 00:00–06:00 server-local time, and fast-forwards main only after successful regression",
-    "scope": "automatic publication currently covers explicitly eligible web tasks SD-007, SD-008, SD-010, SD-026, SD-028 and SD-029; security, payments, data migrations, native signing and other non-eligible work remain gated"
+    "automaticImplementation": "Central run.sh operates all day, prioritizing ATGV VSIX and retained repairs. Schoolday source proposals use independent Linux regression and platform-specific credential-free candidate CI before fast-forwarding main. One shared repository candidate is serialized to avoid conflicts.",
+    "scope": "Explicitly eligible web tasks SD-007, SD-008, SD-010, SD-026, SD-028 and SD-029 and native presentation-only tasks SD-048 (Android), SD-049 (iOS). Exact-main CI source repairs use the failing platform only. Security, identity, safeguarding, payments, data migrations, native signing, and physical-device acceptance remain gated; no automatic task acceptance.",
+    "platformCiRepair": true,
+    "platformCandidateValidation": true
   },
   "tasks": [
     {
@@ -860,6 +862,32 @@
       "autoEligible": false,
       "implementationStatus": "acceptance_pending",
       "implementationNote": "Private messaging has independent disabled-by-default deployment switch. Production rollout requires auth, live verification, moderation, privacy and guardian safeguards."
+    },
+    {
+      "id": "SD-048",
+      "area": "UI/UX",
+      "title": "Android production navigation and accessibility parity",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [],
+      "platform": "android",
+      "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately.",
+      "evidence": [],
+      "source": "Platform-specific production UI parity and accessibility audit; remaining-work phase 3",
+      "autoEligible": true
+    },
+    {
+      "id": "SD-049",
+      "area": "UI/UX",
+      "title": "iOS production navigation and accessibility parity",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [],
+      "platform": "ios",
+      "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately.",
+      "evidence": [],
+      "source": "Platform-specific production UI parity and accessibility audit; remaining-work phase 3",
+      "autoEligible": true
     }
   ]
 }

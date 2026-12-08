@@ -40,7 +40,8 @@
     "counting": "40 modules and 24 nested group functions are tracked separately. Group functions overlap modules and must not be counted as independent top-level modules.",
     "statusMeaning": "not_assessed = no detailed production audit; partial = concrete source evidence but incomplete acceptance; implemented = code complete without verified acceptance; verified = feature-specific acceptance passed; released = deployment verified. Menu presence and successful general CI are not completion evidence.",
     "maintenance": "After every feature implementation or repair, update only affected feature/platform statuses and backlog links; attach exact source commit, tests, deployment and blockers. Append history in implementation-log.json. Keep catalogues in sync. Do not mark unknown or missing evidence as success. Automatic updates require separate runner integration.",
-    "acceptanceGate": "Do not mark verified or released without evidence for each applicable platform and task-specific acceptance."
+    "acceptanceGate": "Do not mark verified or released without evidence for each applicable platform and task-specific acceptance.",
+    "platformAutomation": "Web, Android and iOS implementation and CI are tracked separately; task-specific acceptance, deployed state and physical-device evidence must not be inferred from a successful compilation."
   },
   "summary": {
     "moduleCount": 40,
@@ -1798,7 +1799,9 @@
       },
       "backlogIds": [
         "SD-033",
-        "SD-035"
+        "SD-035",
+        "SD-048",
+        "SD-049"
       ],
       "evidence": [],
       "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
