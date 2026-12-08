@@ -175,7 +175,7 @@ struct LiveSchooldayView: View {
                             if accepted, peerId != nil {
                                 Toggle("Nearby Wi-Fi (foreground)",isOn:$nearbyEnabled)
                                 if nearbyEnabled { Text(nearbyStatus).font(.caption) }
-                                Text("Keep both chats open on the same Wi-Fi. First pair online. Unsent messages remain in memory until this session ends.").font(.caption)
+                                Text("Keep both chats open on the same Wi-Fi. First pair online. Encrypted pending messages are retained on this device and retried after reopening this chat.").font(.caption)
                             }
                             if !pending.isEmpty { Text("Pending cloud sync: \(pending.count)").font(.caption) }
                             ForEach(lines) { line in
@@ -193,6 +193,8 @@ struct LiveSchooldayView: View {
                                 guard pending.count<100 else { throw LiveError(text:"Too many pending messages. Reconnect first.") }
                                 let cipher=combined.liveHex
                                 let current=conversationID
+                                try await EncryptedOutbox.put(account:session.user.id,conversation:current,id:id,ciphertext:cipher)
+                                guard conversationID==current,self.session?.token==session.token else { return }
                                 pending[id]=cipher
                                 lines=Array((lines+[LiveLine(id:id,own:true,text:text)]).suffix(500))
                                 message=""
@@ -201,6 +203,7 @@ struct LiveSchooldayView: View {
                                 else {
                                     do {
                                         let _: LiveOK = try await liveRequest("/v1/chat/"+current+"/messages",["id":id,"ciphertext":cipher],token:session.token)
+                                        try await EncryptedOutbox.remove(account:session.user.id,conversation:current,id:id)
                                         if conversationID==current && self.session?.token==session.token { pending.removeValue(forKey:id);status="Message saved to relay." }
                                     } catch { status="Message pending. Reconnect or keep both nearby chats open." }
                                 }
@@ -247,7 +250,7 @@ struct LiveSchooldayView: View {
                 if localStoreWarning { Text("Local storage unavailable. Online features remain available.").font(.caption) }
                 if liveURL == nil { Text("Account service is not configured. Ask the Schoolday administrator.").foregroundStyle(.red) }
                 if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
-                Section { Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required for sign-in and pairing; foreground nearby messaging is optional. Not an emergency service. Sessions and pairing keys are not saved on this device.").font(.caption);Button {
+                Section { Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required for sign-in and pairing; foreground nearby messaging is optional. Not an emergency service. Sessions and pairing keys are not saved on this device; pending encrypted messages are.").font(.caption);Button {
                     Task { await refreshService() }
                 } label: {
                     HStack(spacing: 6) {
@@ -273,7 +276,12 @@ struct LiveSchooldayView: View {
             }
         }
         .task(id: conversationID) {
-            guard !conversationID.isEmpty else { return }
+            guard !conversationID.isEmpty, let session else { return }
+            let current=conversationID
+            do {
+                let saved=try await EncryptedOutbox.load(account:session.user.id,conversation:current)
+                if conversationID==current,self.session?.token==session.token { pending.merge(saved){ existing,_ in existing } }
+            } catch { localStoreWarning=true }
             while !Task.isCancelled {
                 await refresh()
                 do { try await Task.sleep(nanoseconds: 3_000_000_000) } catch { break }
@@ -335,6 +343,7 @@ struct LiveSchooldayView: View {
                 for (messageId,ciphertext) in pending {
                     guard !Task.isCancelled,conversationID==id,self.session?.token==session.token else { break }
                     let _: LiveOK = try await liveRequest("/v1/chat/"+id+"/messages",["id":messageId,"ciphertext":ciphertext],token:session.token)
+                    try await EncryptedOutbox.remove(account:session.user.id,conversation:id,id:messageId)
                     if conversationID==id,self.session?.token==session.token { pending.removeValue(forKey:messageId) }
                 }
             }
