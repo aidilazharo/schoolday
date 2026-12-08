@@ -9,6 +9,7 @@ private struct LiveCapabilities: Decodable {
     let accountAuthentication: Bool
     let accountRegistration: Bool
     let privateSync: Bool
+    let institutionRooms: Bool?
     let walletSettlement: Bool
 }
 private struct LiveServiceHealth: Decodable { let database: String; let authentication: String; let email: String }
@@ -103,6 +104,7 @@ struct LiveSchooldayView: View {
     @State private var challenge: String?
     @State private var code = ""
     @State private var session: LiveSession?
+    @State private var page = "Chats"
     @State private var target = ""
     @State private var pairing = ""
     @State private var conversationID = ""
@@ -140,8 +142,13 @@ struct LiveSchooldayView: View {
     }
     var body: some View {
         NavigationStack {
+            Group {
+            if let session, page == "Chats" {
+                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true).id(session.user.id)
+            } else {
             Form {
                 if let session {
+                    if page == "Profile" {
                     Section("Account") {
                         Text(session.user.fullName).font(.headline)
                         Text(session.user.email).font(.caption)
@@ -149,6 +156,8 @@ struct LiveSchooldayView: View {
                         Button("Sign out", role: .destructive) { perform { reset(); let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } }.disabled(busy)
                     }
                     if service?.capabilities.walletSettlement == true { LivePointsSection(token: session.token) }
+                    }
+                    if page == "Private" {
                     if service?.capabilities.privateSync == true || (service == nil && accepted && !conversationID.isEmpty) {
                     Section("Private chat") {
                         Text("Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.").font(.caption)
@@ -210,7 +219,8 @@ struct LiveSchooldayView: View {
                             Button("Refresh messages") { perform { await refresh() } }.disabled(busy)
                         }
                     }
-                    } else { Section { Text("Messaging and points purchases are not yet available.").font(.caption) } }
+                    } else { Section { Text("Private messaging is not currently available.").font(.caption) } }
+                    }
                 } else {
                     Section(registering ? "Register" : "Sign in") {
                         if challenge == nil {
@@ -257,7 +267,24 @@ struct LiveSchooldayView: View {
                         Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption).foregroundStyle(.primary)
                     }
                 }.buttonStyle(.plain).disabled(checkingService).accessibilityLabel(serviceDotLabel + ". Check again") }
+            }
+            }
             }.navigationTitle("schoolday")
+            .toolbar {
+                ToolbarItem(placement:.topBarTrailing){Button { Task { await refreshService() } } label:{HStack(spacing:5){Circle().fill(serviceDotColor).frame(width:8,height:8);Text("v"+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption)}}.buttonStyle(.plain).accessibilityLabel(serviceDotLabel)}
+            }
+            .safeAreaInset(edge:.bottom){
+                if session != nil {
+                    HStack(spacing:0){
+                        ForEach(["Chats","Private","Profile"],id:\.self){name in
+                            Button { if !busy { page=name;if name != "Private" { nearbyEnabled=false } } } label:{
+                                VStack(spacing:3){Image(systemName:name=="Chats" ? "bubble.left.and.bubble.right" : name=="Private" ? "lock.bubble" : "person.crop.circle");Text(name).font(.caption2)}
+                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(page==name ? Color.primary : Color.secondary)
+                            }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(page==name ? .isSelected:[])
+                        }
+                    }.padding(.top,5).background(.bar)
+                }
+            }
         }
         .sheet(isPresented: $showStartupQuiz) {
             StartupQuizSheet(token: session?.token, showing: $showStartupQuiz, balance: $learningBalance)
@@ -317,7 +344,7 @@ struct LiveSchooldayView: View {
         nearby=transport;transport.start()
     }
     private func open(_ id:String,_ k:SymmetricKey) { nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];conversationID=id;key=k;accepted=false;lines=[] }
-    private func reset() { nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";adult=false;consent=false }
+    private func reset() { page="Chats";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";adult=false;consent=false }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
@@ -423,5 +450,161 @@ private struct StartupQuizSheet: View {
                 result = choice == practiceAnswer ? "Correct! Sign in to earn points." : "Incorrect. Correct answer: \(practiceAnswer). Sign in to earn points."
             }
         }
+    }
+}
+
+private struct InstitutionRoomRecord: Decodable, Identifiable {
+    let id:String; let name:String; let kind:String; let institutionId:String; let institutionName:String
+    let institutionKind:String; let logoKey:String?; let role:String; let canPost:Bool
+    var logoChannel:String { switch logoKey {case "sk":return "school";case "smk":return "secondary";case "um":return "university";default:return ""} }
+}
+private struct InstitutionRoomListResponse:Decodable {let rooms:[InstitutionRoomRecord]}
+private struct InstitutionRoomMessage:Decodable,Identifiable {
+    let id:String;let senderName:String;let own:Bool;let text:String;let created:Int64
+}
+private struct InstitutionRoomHistory:Decodable {let messages:[InstitutionRoomMessage]}
+
+private struct LiveInstitutionRooms:View {
+    let token:String
+    let enabled:Bool
+    @State private var rooms:[InstitutionRoomRecord]=[]
+    @State private var selected:String?
+    @State private var search=""
+    @State private var institution=""
+    @State private var loading=true
+    @State private var error=""
+    private var visible:[InstitutionRoomRecord] {
+        rooms.filter { r in
+            (institution.isEmpty || institution==r.institutionId) &&
+            (search.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (r.name+" "+r.institutionName+" "+r.role).localizedCaseInsensitiveContains(search))
+        }
+    }
+    private var current:InstitutionRoomRecord? { rooms.first{$0.id==selected} }
+    private var institutionIDs:[String] { Array(Set(rooms.map(\.institutionId))).sorted { a,b in
+        (rooms.first{$0.institutionId==a}?.institutionName ?? a) < (rooms.first{$0.institutionId==b}?.institutionName ?? b)
+    }}
+    var body:some View {
+        GeometryReader { geo in
+            let wide=geo.size.width>=768
+            HStack(spacing:0){
+                if wide || current==nil { sidebar.frame(width:wide ? min(max(geo.size.width*0.30,250),390):geo.size.width) }
+                if wide { Divider() }
+                if let current { LiveInstitutionThread(room:current,token:token,back:wide ? nil : {selected=nil}).id(current.id) }
+                else if wide { Text("Select a school or university room").foregroundStyle(.secondary).frame(maxWidth:.infinity,maxHeight:.infinity) }
+            }
+        }.task(id:enabled){
+            if !enabled { rooms=[];selected=nil;loading=false;return }
+            loading=true
+            while !Task.isCancelled {
+                do {
+                    let result:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token)
+                    guard !Task.isCancelled else{return}
+                    rooms=result.rooms;error=""
+                    if let selected,!rooms.contains(where:{$0.id==selected}){self.selected=nil}
+                    if !institution.isEmpty,!rooms.contains(where:{$0.institutionId==institution}){institution=""}
+                } catch {
+                    if Task.isCancelled{return}
+                    rooms=[];selected=nil;error="Unable to load institution rooms."
+                }
+                loading=false
+                do { try await Task.sleep(nanoseconds:20_000_000_000) } catch { return }
+            }
+        }
+    }
+    private var sidebar:some View {
+        VStack(alignment:.leading,spacing:10){
+            HStack { Text("Chats").font(.largeTitle.bold());Spacer();Text(String(rooms.count)).font(.caption).foregroundStyle(.secondary) }.padding(.horizontal,16)
+            if !rooms.isEmpty {
+                Picker("Education workspace",selection:$institution){
+                    Text("All my institutions").tag("")
+                    ForEach(institutionIDs,id:\.self){ id in Text(rooms.first{$0.institutionId==id}?.institutionName ?? id).tag(id) }
+                }.pickerStyle(.menu).padding(.horizontal,12).onChange(of:institution){_,_ in selected=nil}
+            }
+            HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField("Search rooms",text:$search);if !search.isEmpty{Button{search=""}label:{Image(systemName:"xmark.circle.fill")}}}.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
+            if !enabled { Text("Institution rooms are not currently enabled.").foregroundStyle(.secondary).padding(16) }
+            else if loading { ProgressView().padding(16) }
+            else if !error.isEmpty { Text(error).padding(16) }
+            else if rooms.isEmpty { Text("No verified institution rooms assigned yet. Contact your school or university administrator.").foregroundStyle(.secondary).padding(16) }
+            ScrollView{
+                LazyVStack(alignment:.leading,spacing:2){
+                    ForEach(institutionIDs,id:\.self){ id in
+                        let group=visible.filter{$0.institutionId==id}
+                        if !group.isEmpty{
+                            Text(group[0].institutionName).font(.caption.bold()).foregroundStyle(.secondary).frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary)
+                            ForEach(group){r in
+                                Button {selected=r.id} label:{
+                                    HStack(spacing:12){GroupAvatar(channel:r.logoChannel,title:r.institutionName,size:48);VStack(alignment:.leading,spacing:4){Text(r.name).font(.subheadline.bold());Text(r.role+" · "+(r.canPost ? "Group room":"Read only")).font(.caption).foregroundStyle(.secondary)};Spacer();Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}
+                                        .padding(10).frame(minHeight:68).background(selected==r.id ? Color.primary.opacity(0.10):Color.clear,in:RoundedRectangle(cornerRadius:12))
+                                }.buttonStyle(.plain)
+                            }
+                        }
+                    }
+                }.padding(.horizontal,8)
+            }
+        }.padding(.top,8)
+    }
+}
+private struct LiveInstitutionThread:View {
+    let room:InstitutionRoomRecord
+    let token:String
+    let back:(()->Void)?
+    @State private var messages:[InstitutionRoomMessage]=[]
+    @State private var draft=""
+    @State private var status=""
+    @State private var loaded=false
+    @State private var busy=false
+    @State private var retryID=""
+    @State private var retryText=""
+    private var path:String { "/v1/rooms/"+room.id+"/messages" }
+    var body:some View {
+        VStack(spacing:0){
+            HStack(spacing:10){
+                GroupAvatar(channel:room.logoChannel,title:room.institutionName,size:36)
+                VStack(alignment:.leading){Text(room.name).font(.headline);Text(room.institutionName).font(.caption).foregroundStyle(.secondary)}
+                Spacer()
+                if let back{Button("Back",action:back)}
+            }.padding(12)
+            Divider()
+            Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.").font(.caption).foregroundStyle(.secondary).padding(10)
+            ScrollView{
+                LazyVStack(spacing:10){
+                    if loaded && messages.isEmpty { Text("No messages yet.").foregroundStyle(.secondary).padding() }
+                    ForEach(messages){m in
+                        HStack{if m.own{Spacer(minLength:36)}
+                            VStack(alignment:.leading,spacing:4){Text(m.own ? "You":m.senderName).font(.caption).foregroundStyle(.secondary);Text(m.text)}
+                                .padding(12).background(m.own ? Color.primary.opacity(0.10):Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:12))
+                            if !m.own{Spacer(minLength:36)}
+                        }
+                    }
+                }.padding(12)
+            }
+            if !status.isEmpty{Text(status).font(.caption).foregroundStyle(.secondary).padding(8)}
+            Divider()
+            if room.canPost{
+                HStack(alignment:.bottom){TextField("Write a message…",text:$draft,axis:.vertical).textFieldStyle(.roundedBorder).lineLimit(1...4).disabled(!loaded || busy);Button("Send"){Task{await send()}}.buttonStyle(.borderedProminent).disabled(!loaded || busy || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)}.padding(12)
+            }else{Text("Read-only room").font(.caption).padding(12)}
+        }.frame(maxWidth:.infinity,maxHeight:.infinity)
+        .task(id:room.id){
+            while !Task.isCancelled{
+                do {if !busy {try await refresh()}}catch{if Task.isCancelled{return};messages=[];loaded=false;status="Room unavailable. Check access or connection."}
+                do{try await Task.sleep(nanoseconds:8_000_000_000)}catch{return}
+            }
+        }
+    }
+    @MainActor private func refresh() async throws {
+        let result:InstitutionRoomHistory=try await liveRequest(path,token:token)
+        guard !Task.isCancelled else{return}
+        messages=result.messages;loaded=true;status=""
+    }
+    @MainActor private func send() async {
+        guard !busy,loaded,room.canPost else{return}
+        let text=draft.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard !text.isEmpty,text.utf8.count<=4096 else{status="Enter up to 4096 UTF-8 bytes.";return}
+        if retryText != text || retryID.isEmpty {retryID=UUID().uuidString.lowercased();retryText=text}
+        busy=true;defer{busy=false}
+        do {
+            let _:LiveOK=try await liveRequest(path,["id":retryID,"text":text],token:token)
+            draft="";retryID="";retryText="";try await refresh()
+        } catch {status="Delivery not confirmed. Retry the same message."}
     }
 }
