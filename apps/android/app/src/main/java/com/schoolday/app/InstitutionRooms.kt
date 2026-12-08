@@ -1,0 +1,141 @@
+package com.schoolday.app
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.util.UUID
+
+private data class InstitutionRoom(val id:String,val name:String,val institutionId:String,val institutionName:String,val role:String,val canPost:Boolean,val logoKey:String){
+    val logoChannel:String get()=when(logoKey){"sk"->"school";"smk"->"secondary";"um"->"university";else->""}
+}
+private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String)
+@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier){
+    var rooms by remember(token){mutableStateOf(emptyList<InstitutionRoom>())}
+    var selected by remember(token){mutableStateOf("")}
+    var filter by remember(token){mutableStateOf("")}
+    var search by remember(token){mutableStateOf("")}
+    var error by remember(token){mutableStateOf("")}
+    var loading by remember(token){mutableStateOf(true)}
+    var menu by remember{mutableStateOf(false)}
+    LaunchedEffect(token,enabled){
+        if(!enabled){rooms=emptyList();selected="";loading=false;return@LaunchedEffect}
+        while(true){
+            try{
+                val a=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms")
+                rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optString("logoKey",""))}
+                if(rooms.none{it.id==selected})selected=""
+                if(rooms.none{it.institutionId==filter})filter=""
+                error=""
+            }catch(e:CancellationException){throw e}catch(_:Exception){rooms=emptyList();selected="";error="Unable to load institution rooms."}
+            loading=false;delay(20000)
+        }
+    }
+    val current=rooms.firstOrNull{it.id==selected}
+    val visible=rooms.filter{(filter.isEmpty()||it.institutionId==filter)&&(it.name+" "+it.institutionName+" "+it.role).contains(search.trim(),ignoreCase=true)}
+    BoxWithConstraints(modifier.fillMaxWidth()){
+        val wide=maxWidth>=768.dp
+        androidx.activity.compose.BackHandler(enabled=!wide&&current!=null){selected=""}
+        Row(Modifier.fillMaxSize()){
+            if(wide||current==null){
+                Column(if(wide)Modifier.width((maxWidth*0.32f).coerceIn(250.dp,390.dp)).fillMaxHeight() else Modifier.fillMaxSize()){
+                    Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text("Chats",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(rooms.size.toString())}
+                    if(rooms.isNotEmpty()){
+                        Box(Modifier.fillMaxWidth().padding(horizontal=12.dp)){
+                            OutlinedButton(onClick={menu=true},modifier=Modifier.fillMaxWidth()){Text((rooms.firstOrNull{it.institutionId==filter}?.institutionName?:"All my institutions")+" ▾")}
+                            DropdownMenu(expanded=menu,onDismissRequest={menu=false}){
+                                DropdownMenuItem(text={Text("All my institutions")},onClick={filter="";selected="";menu=false})
+                                rooms.distinctBy{it.institutionId}.forEach{r->DropdownMenuItem(text={Text(r.institutionName)},onClick={filter=r.institutionId;selected="";menu=false})}
+                            }
+                        }
+                    }
+                    OutlinedTextField(search,{search=it},placeholder={Text("Search rooms")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp),shape=RoundedCornerShape(12.dp))
+                    if(!enabled)Text("Institution rooms are not currently enabled.",modifier=Modifier.padding(16.dp))
+                    else if(loading)Text("Loading rooms…",modifier=Modifier.padding(16.dp))
+                    else if(error.isNotEmpty())Text(error,modifier=Modifier.padding(16.dp))
+                    else if(rooms.isEmpty())Text("No verified institution rooms assigned yet. Contact your school or university administrator.",modifier=Modifier.padding(16.dp))
+                    LazyColumn(Modifier.weight(1f)){
+                        visible.groupBy{it.institutionName}.forEach{(name,list)->
+                            item{Text(name,modifier=Modifier.fillMaxWidth().background(Color(0xFFF5F5F5)).padding(12.dp),style=MaterialTheme.typography.labelLarge)}
+                            items(list,key={it.id}){r->
+                                Surface(color=if(r.id==selected)Color(0xFFEAEAEA) else Color.White,modifier=Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),shape=RoundedCornerShape(12.dp)){
+                                    TextButton(onClick={selected=r.id},modifier=Modifier.fillMaxWidth().heightIn(min=68.dp)){
+                                        GroupAvatar(r.logoChannel,r.institutionName,48.dp)
+                                        Column(Modifier.weight(1f).padding(horizontal=10.dp)){Text(r.name,fontWeight=FontWeight.Bold);Text(r.role+" · "+if(r.canPost)"Group room" else "Read only",style=MaterialTheme.typography.labelSmall)}
+                                        Text("›")
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if(wide)VerticalDivider()
+            if(current!=null)key(current.id){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),if(wide)null else { {selected=""} })}
+            else if(wide)Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center){Text("Select a school or university room")}
+        }
+    }
+}
+@Composable private fun RoomThread(room:InstitutionRoom,token:String,modifier:Modifier,onBack:(()->Unit)?){
+    var messages by remember{mutableStateOf(emptyList<RoomLine>())}
+    var draft by remember{mutableStateOf("")}
+    var status by remember{mutableStateOf("")}
+    var loaded by remember{mutableStateOf(false)}
+    var busy by remember{mutableStateOf(false)}
+    var retryId by remember{mutableStateOf("")}
+    var retryText by remember{mutableStateOf("")}
+    val scope=rememberCoroutineScope()
+    val path="/v1/rooms/"+room.id+"/messages"
+    suspend fun refresh(){
+        val a=LiveTransport.request(path,token=token).getJSONArray("messages")
+        messages=(0 until a.length()).map{n->val m=a.getJSONObject(n);RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"))}
+        loaded=true;status=""
+    }
+    LaunchedEffect(token,room.id){while(true){
+        try{if(!busy)refresh()}catch(e:CancellationException){throw e}catch(_:Exception){messages=emptyList();loaded=false;status="Room unavailable. Check access or connection."}
+        delay(8000)
+    }}
+    Column(modifier.background(Color(0xFFFAFAFA))){
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            GroupAvatar(room.logoChannel,room.institutionName,36.dp)
+            Column(Modifier.weight(1f)){Text(room.name,fontWeight=FontWeight.Bold);Text(room.institutionName,style=MaterialTheme.typography.labelSmall)}
+            if(onBack!=null)TextButton(onClick=onBack){Text("Back")}
+        }
+        HorizontalDivider()
+        Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.",modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.labelSmall)
+        LazyColumn(Modifier.weight(1f).fillMaxWidth(),contentPadding=PaddingValues(12.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+            if(loaded&&messages.isEmpty())item{Text("No messages yet.")}
+            items(messages,key={it.id}){m->Row(Modifier.fillMaxWidth(),horizontalArrangement=if(m.own)Arrangement.End else Arrangement.Start){
+                Surface(color=if(m.own)Color(0xFFE9E9E9) else Color.White,shape=RoundedCornerShape(12.dp)){
+                    Column(Modifier.widthIn(max=500.dp).padding(12.dp)){Text(if(m.own)"You" else m.sender,style=MaterialTheme.typography.labelSmall);Text(m.text)}
+                }
+            }}
+        }
+        if(status.isNotEmpty())Text(status,modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.labelSmall)
+        if(room.canPost)Row(Modifier.fillMaxWidth().background(Color.White).padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+            OutlinedTextField(draft,{draft=it},placeholder={Text("Write a message…")},enabled=loaded&&!busy,modifier=Modifier.weight(1f),maxLines=4)
+            Button(enabled=loaded&&!busy&&draft.isNotBlank(),onClick={
+                val text=draft.trim()
+                if(text.toByteArray(Charsets.UTF_8).size>4096){status="Enter up to 4096 UTF-8 bytes.";return@Button}
+                if(retryText!=text||retryId.isEmpty()){retryId=UUID.randomUUID().toString();retryText=text}
+                busy=true
+                scope.launch{try{
+                    LiveTransport.request(path,JSONObject().put("id",retryId).put("text",text),token)
+                    draft="";retryId="";retryText="";refresh()
+                }catch(e:CancellationException){throw e}catch(_:Exception){status="Delivery not confirmed. Retry the same message."}finally{busy=false}}
+            }){Text("Send")}
+        }else Text("Read-only room",modifier=Modifier.padding(12.dp))
+    }
+}
