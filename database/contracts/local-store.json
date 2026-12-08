@@ -1,6 +1,6 @@
 {
-  "schemaVersion": 2,
-  "description": "Separate live client store, no demo accounts or authoritative wallet tables. Only public metadata; encrypted inbox and outbox are reserved for future reviewed sync.",
+  "schemaVersion": 3,
+  "description": "Separate live client store; public content and encrypted pending message envelopes. No plaintext messages, credentials or authoritative wallet balances.",
   "migrations": [
     {
       "version": 1,
@@ -23,6 +23,19 @@
         {
           "name": "public_content_cache",
           "keyPath": "key"
+        }
+      ]
+    },
+    {
+      "version": 3,
+      "sql": [
+        "CREATE TABLE IF NOT EXISTS encrypted_outbox (id TEXT PRIMARY KEY, account_id TEXT NOT NULL, conversation_id TEXT NOT NULL, ciphertext TEXT NOT NULL, created_at INTEGER NOT NULL)",
+        "CREATE INDEX IF NOT EXISTS encrypted_outbox_account ON encrypted_outbox(account_id, conversation_id, created_at)"
+      ],
+      "stores": [
+        {
+          "name": "encrypted_outbox",
+          "keyPath": "id"
         }
       ]
     }
