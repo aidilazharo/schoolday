@@ -141,7 +141,6 @@ struct LiveSchooldayView: View {
     var body: some View {
         NavigationStack {
             Form {
-                Section { StudyToPlayView() }
                 if let session {
                     Section("Account") {
                         Text(session.user.fullName).font(.headline)
