@@ -65,12 +65,13 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           if(typeof b.id!=='string'||!uuid.test(b.id)||!text||Buffer.byteLength(text)>4096)fail(400,'Invalid message');
           await rate('rooms:send:'+u.id,120);
           await transaction(async db=>{
-            const member=await one(db,'SELECT m.can_post FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active FOR SHARE OF m,r,i',[u.id,id]);
+            const member=await one(db,'SELECT m.can_post FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active',[u.id,id]);
             if(!member)fail(404,'Room unavailable');
             if(!member.can_post)fail(403,'This room is read-only for your account');
-            await db.query('INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING',[b.id,id,u.id,text,clock()]);
+            await db.query('INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) SELECT $1,$2,$3,$4,$5 FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$2 AND m.user_id=$3 AND m.active AND m.can_post AND r.active AND i.active ON CONFLICT(id) DO NOTHING',[b.id,id,u.id,text,clock()]);
             const old=await one(db,'SELECT room_id,sender_id,body FROM institution_room_messages WHERE id=$1',[b.id]);
-            if(!old||old.room_id!==id||old.sender_id!==u.id||old.body!==text)fail(409,'Message ID conflict');
+            if(!old)fail(404,'Room unavailable');
+            if(old.room_id!==id||old.sender_id!==u.id||old.body!==text)fail(409,'Message ID conflict');
           });
           return send(res,200,{ok:true});
         }
