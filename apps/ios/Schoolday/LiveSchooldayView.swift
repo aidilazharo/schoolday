@@ -16,7 +16,7 @@ private struct LiveServiceStatus: Decodable { let mode: String; let capabilities
 private struct LiveConversation: Decodable { let conversationId: String }
 private struct LiveOK: Decodable { let ok: Bool }
 private struct LiveEnvelope: Decodable { let id: String; let sender: String; let ciphertext: String; let created: Int64 }
-private struct LiveInbox: Decodable { let accepted: Bool; let messages: [LiveEnvelope] }
+private struct LiveInbox: Decodable { let accepted: Bool; let peerId: String?; let messages: [LiveEnvelope] }
 private struct LiveFailure: Decodable { let error: String }
 private struct LiveLine: Identifiable { let id: String; let own: Bool; let text: String }
 private struct LiveError: LocalizedError { let text: String; var errorDescription: String? { text } }
@@ -108,6 +108,12 @@ struct LiveSchooldayView: View {
     @State private var conversationID = ""
     @State private var key: SymmetricKey?
     @State private var accepted = false
+    @Environment(\.scenePhase) private var scenePhase
+    @State private var peerId: String?
+    @State private var nearbyEnabled = false
+    @State private var nearbyStatus = "Nearby Wi-Fi off"
+    @State private var nearby: NearbyLan?
+    @State private var pending: [String: String] = [:]
     @State private var lines: [LiveLine] = []
     @State private var message = ""
     @State private var status = ""
@@ -144,7 +150,7 @@ struct LiveSchooldayView: View {
                         Button("Sign out", role: .destructive) { perform { reset(); let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } }.disabled(busy)
                     }
                     if service?.capabilities.walletSettlement == true { LivePointsSection(token: session.token) }
-                    if service?.capabilities.privateSync == true {
+                    if service?.capabilities.privateSync == true || (service == nil && accepted && !conversationID.isEmpty) {
                     Section("Private chat") {
                         Text("Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.").font(.caption)
                         TextField("Recipient email", text: $target).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
@@ -166,6 +172,12 @@ struct LiveSchooldayView: View {
                     }
                     if !conversationID.isEmpty {
                         Section(accepted ? "Messages" : "Recipient has not joined") {
+                            if accepted, peerId != nil {
+                                Toggle("Nearby Wi-Fi (foreground)",isOn:$nearbyEnabled)
+                                if nearbyEnabled { Text(nearbyStatus).font(.caption) }
+                                Text("Keep both chats open on the same Wi-Fi. First pair online. Unsent messages remain in memory until this session ends.").font(.caption)
+                            }
+                            if !pending.isEmpty { Text("Pending cloud sync: \(pending.count)").font(.caption) }
                             ForEach(lines) { line in
                                 VStack(alignment:.leading) { Text(line.own ? "You" : "Contact").font(.caption).foregroundStyle(.secondary); Text(line.text) }
                             }
@@ -178,8 +190,20 @@ struct LiveSchooldayView: View {
                                 let aad=Data((conversationID+"|"+id+"|"+session.user.id).utf8)
                                 let sealed=try AES.GCM.seal(Data(text.utf8),using:key,authenticating:aad)
                                 guard let combined=sealed.combined else { throw LiveError(text:"Encryption failed.") }
-                                let _: LiveOK = try await liveRequest("/v1/chat/"+conversationID+"/messages",["id":id,"ciphertext":combined.liveHex],token:session.token)
-                                message=""; await refresh()
+                                guard pending.count<100 else { throw LiveError(text:"Too many pending messages. Reconnect first.") }
+                                let cipher=combined.liveHex
+                                let current=conversationID
+                                pending[id]=cipher
+                                lines=Array((lines+[LiveLine(id:id,own:true,text:text)]).suffix(500))
+                                message=""
+                                let sent=await nearby?.send(id:id,ciphertext:cipher) ?? false
+                                if sent { status="Nearby contact received the message. Cloud sync pending." }
+                                else {
+                                    do {
+                                        let _: LiveOK = try await liveRequest("/v1/chat/"+current+"/messages",["id":id,"ciphertext":cipher],token:session.token)
+                                        if conversationID==current && self.session?.token==session.token { pending.removeValue(forKey:id);status="Message saved to relay." }
+                                    } catch { status="Message pending. Reconnect or keep both nearby chats open." }
+                                }
                             } }.disabled(busy || !accepted || message.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                             Button("Refresh messages") { perform { await refresh() } }.disabled(busy)
                         }
@@ -223,7 +247,7 @@ struct LiveSchooldayView: View {
                 if localStoreWarning { Text("Local storage unavailable. Online features remain available.").font(.caption) }
                 if liveURL == nil { Text("Account service is not configured. Ask the Schoolday administrator.").foregroundStyle(.red) }
                 if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
-                Section { Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required; not an emergency service. Sessions and pairing keys are not saved on this device.").font(.caption);Button {
+                Section { Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required for sign-in and pairing; foreground nearby messaging is optional. Not an emergency service. Sessions and pairing keys are not saved on this device.").font(.caption);Button {
                     Task { await refreshService() }
                 } label: {
                     HStack(spacing: 6) {
@@ -236,7 +260,11 @@ struct LiveSchooldayView: View {
         .sheet(isPresented: $showStartupQuiz) {
             StartupQuizSheet(token: session?.token, showing: $showStartupQuiz, balance: $learningBalance)
         }
-        .onChange(of: session?.token) { _, _ in learningBalance = nil; showStartupQuiz = true }
+        .onChange(of: session?.token) { _, _ in learningBalance = nil; showStartupQuiz = true; updateNearby() }
+        .onChange(of: scenePhase) { _, _ in updateNearby() }
+        .onChange(of: nearbyEnabled) { _, _ in updateNearby() }
+        .onChange(of: peerId) { _, _ in updateNearby() }
+        .onDisappear { nearby?.stop();nearby=nil }
         .task {
             do { try LiveLocalStore.prepare() } catch { localStoreWarning = true }
             while !Task.isCancelled {
@@ -260,6 +288,7 @@ struct LiveSchooldayView: View {
             service = try await liveRequest("/v1/auth/status")
             serviceError=false
             if service?.capabilities.accountRegistration != true { registering=false }
+            if service?.capabilities.privateSync != true { nearbyEnabled=false;updateNearby() }
         } catch { service=nil; serviceError=true }
     }
     private func perform(_ action: @escaping @MainActor () async throws -> Void) {
@@ -269,16 +298,29 @@ struct LiveSchooldayView: View {
             do { try await action() } catch { status=error.localizedDescription }
         }
     }
-    private func open(_ id:String,_ k:SymmetricKey) { conversationID=id;key=k;accepted=false;lines=[] }
-    private func reset() { session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";adult=false;consent=false }
+    @MainActor private func updateNearby() {
+        nearby?.stop();nearby=nil
+        guard nearbyEnabled, scenePhase == .active, accepted, let session, let key, let peerId, !conversationID.isEmpty else { return }
+        let current=conversationID
+        nearbyStatus="Looking for paired contact…"
+        let transport=NearbyLan(conversation:current,ownId:session.user.id,peerId:peerId,key:key,received:{ id,text in
+            guard conversationID==current,nearbyEnabled,self.session?.token==session.token,!lines.contains(where:{$0.id==id}) else { return }
+            lines=Array((lines+[LiveLine(id:id,own:false,text:text)]).suffix(500))
+        },state:{ value in if conversationID==current && nearbyEnabled { nearbyStatus=value } })
+        nearby=transport;transport.start()
+    }
+    private func open(_ id:String,_ k:SymmetricKey) { nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];conversationID=id;key=k;accepted=false;lines=[] }
+    private func reset() { nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";adult=false;consent=false }
     @MainActor private func refresh() async {
-        guard service?.capabilities.privateSync == true, let session,let key,!conversationID.isEmpty else { return }
+        guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
         do {
             let inbox:LiveInbox=try await liveRequest("/v1/chat/"+id+"/messages",token:session.token)
             guard !Task.isCancelled, conversationID==id,self.session?.token==session.token else { return }
             accepted=inbox.accepted
-            lines=inbox.messages.map { m in
+            peerId=inbox.accepted ? inbox.peerId : nil
+            if !accepted { nearbyEnabled=false;updateNearby() }
+            let incoming=inbox.messages.map { m in
                 let text: String
                 do {
                     guard let data=Data(liveHex:m.ciphertext) else { throw LiveError(text:"Invalid data") }
@@ -287,6 +329,14 @@ struct LiveSchooldayView: View {
                     text=String(data:clear,encoding:.utf8) ?? "Invalid message"
                 } catch { text="Unable to verify or decrypt message" }
                 return LiveLine(id:m.id,own:m.sender==session.user.id,text:text)
+            }
+            var seen=Set<String>();lines=Array((lines+incoming).filter{seen.insert($0.id).inserted}.suffix(500))
+            if accepted {
+                for (messageId,ciphertext) in pending {
+                    guard !Task.isCancelled,conversationID==id,self.session?.token==session.token else { break }
+                    let _: LiveOK = try await liveRequest("/v1/chat/"+id+"/messages",["id":messageId,"ciphertext":ciphertext],token:session.token)
+                    if conversationID==id,self.session?.token==session.token { pending.removeValue(forKey:messageId) }
+                }
             }
         } catch { if !Task.isCancelled { status="Unable to refresh messages. Reconnect or sign in again." } }
     }
