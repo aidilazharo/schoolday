@@ -715,26 +715,90 @@ private struct LiveInstitutionThread:View {
 
 private struct PublicInstitution:Decodable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?}
 private struct PublicInstitutionPack:Decodable {let institutions:[PublicInstitution];let coverage:String}
-private struct LiveInstitutionDirectory:View {
-    @State private var pack:PublicInstitutionPack?
-    @State private var search=""
-    @State private var error=""
-    @State private var retry=0
-    var body:some View{
+private struct LiveInstitutionDirectory: View {
+    @State private var pack: PublicInstitutionPack?
+    @State private var search = ""
+    @State private var loadError = ""
+    @State private var retry = 0
+
+    private var filteredInstitutions: [PublicInstitution] {
+        guard let pack else { return [] }
+        guard !search.isEmpty else { return pack.institutions }
+        return pack.institutions.filter { item in
+            let searchableText = item.name + " " + (item.state ?? "")
+            return searchableText.localizedCaseInsensitiveContains(search)
+        }
+    }
+
+    private var coverageText: String? {
+        guard let pack else { return nil }
+        if pack.coverage == "featured-only" {
+            return "Featured institutions only · Nationwide data pending"
+        }
+        return "Imported directory · \(pack.institutions.count) institutions"
+    }
+
+    var body: some View {
         List {
-            Section("Malaysia institution directory"){
-                Text("Discover schools and universities. Directory listings do not grant access to institution rooms.").font(.caption)
-                if let pack {Text(pack.coverage == "featured-only" ? "Featured institutions only · Nationwide data pending" : "Imported directory · "+String(pack.institutions.count)+" institutions").font(.caption).foregroundStyle(.secondary)}
-                if pack == nil && error.isEmpty {ProgressView("Downloading directory…")}
-                if !error.isEmpty {Text(error).foregroundStyle(.secondary);Button("Retry"){retry += 1}}
+            directoryStatus
+            ForEach(filteredInstitutions) { item in
+                LiveInstitutionDirectoryRow(item: item)
             }
-            if let pack{
-                let filtered=pack.institutions.filter{search.isEmpty || ($0.name+" "+($0.state ?? "")).localizedCaseInsensitiveContains(search)}
-                ForEach(filtered){item in
-                    VStack(alignment:.leading,spacing:4){Text(item.name).font(.headline);Text((item.featured ? "Featured · " : "")+item.kind.capitalized+(item.state.map{" · "+$0} ?? "")).font(.caption).foregroundStyle(.secondary)}
-                }
+        }
+        .searchable(text: $search, prompt: "Search schools and universities")
+        .task(id: retry) {
+            await loadDirectory()
+        }
+    }
+
+    private var directoryStatus: some View {
+        Section("Malaysia institution directory") {
+            Text("Discover schools and universities. Directory listings do not grant access to institution rooms.")
+                .font(.caption)
+            if let coverageText {
+                Text(coverageText)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
             }
-        }.searchable(text:$search,prompt:"Search schools and universities")
-         .task(id:retry){error="";do{pack=try await liveRequest("/v1/institutions/MY")}catch{error="Directory unavailable. Try again."}}
+            if pack == nil && loadError.isEmpty {
+                ProgressView("Downloading directory…")
+            }
+            if !loadError.isEmpty {
+                Text(loadError).foregroundStyle(.secondary)
+                Button("Retry") { retry += 1 }
+            }
+        }
+    }
+
+    @MainActor private func loadDirectory() async {
+        loadError = ""
+        do {
+            let result: PublicInstitutionPack = try await liveRequest("/v1/institutions/MY")
+            guard !Task.isCancelled else { return }
+            pack = result
+        } catch {
+            guard !Task.isCancelled else { return }
+            loadError = "Directory unavailable. Try again."
+        }
+    }
+}
+
+private struct LiveInstitutionDirectoryRow: View {
+    let item: PublicInstitution
+
+    private var subtitle: String {
+        let prefix = item.featured ? "Featured · " : ""
+        let kind = item.kind.capitalized
+        let state = item.state.map { " · " + $0 } ?? ""
+        return prefix + kind + state
+    }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 4) {
+            Text(item.name).font(.headline)
+            Text(subtitle)
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
     }
 }
