@@ -80,17 +80,44 @@ import java.util.UUID
     var pairing by remember{mutableStateOf("")}
     var chat by remember{mutableStateOf<LiveChat?>(null)}
     var accepted by remember{mutableStateOf(false)}
+    var peerId by remember{mutableStateOf("")}
+    var nearbyEnabled by remember{mutableStateOf(false)}
+    var nearbyStatus by remember{mutableStateOf("Nearby Wi-Fi off")}
+    var nearby by remember{mutableStateOf<NearbyLan?>(null)}
+    var pending by remember{mutableStateOf<Map<String,String>>(emptyMap())}
     var lines by remember{mutableStateOf<List<LiveLine>>(emptyList())}
     var message by remember{mutableStateOf("")}
     var status by remember{mutableStateOf("")}
     var busy by remember{mutableStateOf(false)}
+    val lifecycle=(context as? androidx.lifecycle.LifecycleOwner)?.lifecycle
+    DisposableEffect(chat,session,peerId,nearbyEnabled,lifecycle){
+        val c=chat;val s=session
+        var active:NearbyLan?=null
+        fun stop(){active?.close();active=null;nearby=null}
+        fun start(){
+            if(c==null||s==null||peerId.isEmpty()||!nearbyEnabled||active!=null)return
+            nearbyStatus="Looking for paired contact…"
+            active=NearbyLan(context,c,s.id,peerId,{line->
+                if(chat===c&&session===s&&!lines.any{it.id==line.id})lines=(lines+line).takeLast(500)
+            },{nearbyStatus=it}).also{it.start()}
+            nearby=active
+        }
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_START)start()
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)stop()
+        }
+        lifecycle?.addObserver(observer)
+        if(lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)==true)start()
+        onDispose{lifecycle?.removeObserver(observer);stop()}
+    }
+
     fun act(fn:suspend ()->Unit){
         if(busy)return
         busy=true;status=""
         scope.launch{try{fn()}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Request failed"}finally{busy=false}}
     }
-    fun enter(c:LiveChat){chat=c;accepted=false;lines=emptyList()}
-    fun reset(){session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";adult=false;consent=false;status=""}
+    fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
+    fun reset(){nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";adult=false;consent=false;status=""}
     suspend fun refresh(c:LiveChat,s:LiveSession){
         try {
             val v=LiveTransport.request("/v1/chat/"+c.id+"/messages",token=s.token)
@@ -99,10 +126,21 @@ import java.util.UUID
                 val m=array.getJSONObject(i);val id=m.getString("id");val sender=m.getString("sender")
                 LiveLine(id,sender==s.id,LiveTransport.open(c,id,sender,m.getString("ciphertext")))
             }
-            if(chat===c&&session===s){accepted=v.getBoolean("accepted");lines=result}
+            if(chat===c&&session===s){
+                accepted=v.getBoolean("accepted");peerId=if(accepted)v.optString("peerId") else ""
+                if(!accepted)nearbyEnabled=false
+                lines=(lines+result).distinctBy{it.id}.takeLast(500)
+                if(accepted){
+                    for((id,ciphertext) in pending.toMap()){
+                        if(chat!==c||session!==s)break
+                        LiveTransport.request("/v1/chat/"+c.id+"/messages",JSONObject().put("id",id).put("ciphertext",ciphertext),s.token)
+                        if(chat===c&&session===s)pending=pending-id
+                    }
+                }
+            }
         }catch(e:CancellationException){throw e}catch(e:Exception){if(chat===c&&session===s)status="Unable to refresh. Reconnect or sign in again."}
     }
-    LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&capabilities?.optBoolean("privateSync")==true)while(true){refresh(c,s);delay(3000)}}
+    LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&accepted)))while(true){refresh(c,s);delay(3000)}}
     Surface(Modifier.fillMaxSize()){
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("schoolday",style=MaterialTheme.typography.headlineLarge)
@@ -156,7 +194,7 @@ import java.util.UUID
             OutlinedButton(onClick={act{reset();LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}},enabled=!busy){Text("Sign out")}
             HorizontalDivider()
             if(capabilities?.optBoolean("walletSettlement")==true)LivePointsWallet(token=s.token)
-            if(capabilities?.optBoolean("privateSync")==true){
+            if(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&chat!=null&&accepted)){
             Text("Private chat",style=MaterialTheme.typography.titleLarge)
             Text("Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.",style=MaterialTheme.typography.bodySmall)
             OutlinedTextField(target,{target=it},label={Text("Recipient email")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -175,13 +213,32 @@ import java.util.UUID
             val c=chat
             if(c!=null){
                 Text(if(accepted)"Messages" else "Recipient has not joined",style=MaterialTheme.typography.titleLarge)
+                if(accepted&&peerId.isNotEmpty()){
+                    Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                        Switch(checked=nearbyEnabled,onCheckedChange={nearbyEnabled=it})
+                        Text("Nearby Wi-Fi (foreground)")
+                    }
+                    if(nearbyEnabled)Text(nearbyStatus,style=MaterialTheme.typography.bodySmall)
+                    Text("Keep both chats open on the same Wi-Fi. First pair online. Unsent messages remain in memory until this session ends.",style=MaterialTheme.typography.bodySmall)
+                }
+                if(pending.isNotEmpty())Text("Pending cloud sync: "+pending.size,style=MaterialTheme.typography.bodySmall)
                 lines.forEach{l->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){Text(if(l.own)"You" else "Contact",style=MaterialTheme.typography.labelSmall);Text(l.text)}}}
                 OutlinedTextField(message,{message=it},label={Text("Message")},modifier=Modifier.fillMaxWidth())
                 Button(onClick={act{
                     val text=message.trim();require(text.isNotEmpty()&&text.toByteArray(Charsets.UTF_8).size<=4096){"Enter up to 4096 UTF-8 bytes."}
                     val id=UUID.randomUUID().toString()
-                    LiveTransport.request("/v1/chat/"+c.id+"/messages",JSONObject().put("id",id).put("ciphertext",LiveTransport.seal(c,id,s.id,text)),s.token)
-                    message="";refresh(c,s)
+                    require(pending.size<100){"Too many pending messages. Reconnect first."}
+                    val encrypted=LiveTransport.seal(c,id,s.id,text)
+                    pending=pending+(id to encrypted)
+                    message=""
+                    lines=(lines+LiveLine(id,true,text)).takeLast(500)
+                    val direct=nearby?.send(id,encrypted)==true
+                    if(direct){status="Nearby contact received the message. Cloud sync pending."}
+                    else try{
+                        LiveTransport.request("/v1/chat/"+c.id+"/messages",JSONObject().put("id",id).put("ciphertext",encrypted),s.token)
+                        if(chat===c&&session===s)pending=pending-id
+                        status="Message saved to relay."
+                    }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){status="Message pending. Reconnect or keep both nearby chats open."}
                 }},enabled=!busy&&accepted&&message.isNotBlank()){Text("Send")}
                 OutlinedButton(onClick={act{refresh(c,s)}},enabled=!busy){Text("Refresh messages")}
             }
