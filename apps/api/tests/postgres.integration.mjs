@@ -23,6 +23,9 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   const results=await Promise.all([call('/v1/auth/verify',{requestId,code}),call('/v1/auth/verify',{requestId,code})]);
   assert.deepEqual(results.map(r=>r.status).sort(),[200,400]);
   const session=results.find(r=>r.status===200).data;
+  assert.equal(session.expiresAt,now+30*86400000);
+  const restore=async(token)=>fetch('http://127.0.0.1:'+server.address().port+'/v1/auth/session',{headers:{Authorization:'Bearer '+token}});
+  assert.equal((await restore(session.token)).status,200);
   const row=(await pool.query('SELECT nric_digest FROM users WHERE id=$1',[session.user.id])).rows[0];assert.equal(row.nric_digest.length,64);assert.notEqual(row.nric_digest,register.nric);
   assert.equal((await call('/v1/auth/register',{...register,email:other})).status,200);assert.equal(mail.has(other),false);
   assert.equal((await call('/v1/auth/startup-quiz',{})).status,401);
@@ -48,6 +51,7 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   assert.equal((await pool.query('SELECT COUNT(*) FROM point_ledger WHERE user_id=$1',[session.user.id])).rows[0].count,'0');
   assert.equal((await call('/v1/auth/logout',{},session.token)).status,200);
   assert.equal((await pool.query('SELECT count(*) FROM sessions WHERE user_id=$1',[session.user.id])).rows[0].count,'0');
+  assert.equal((await restore(session.token)).status,401);
   const pending=await call('/v1/auth/register',{...register,email:other,nric:'900101010098'});
   assert.equal(pending.status,200);assert.ok(mail.get(other));
   const closedRoutes=createAccountRoutes({pool,secret:'a'.repeat(64),allowedEmails:[],registrationEnabled:false,restrictLogin:false,origins:[],sendCode:async(e,c)=>mail.set(e,c)});

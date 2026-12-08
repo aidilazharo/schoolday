@@ -5,6 +5,14 @@ import {pathToFileURL} from 'node:url';
 import {createWallet,WalletError} from './wallet.mjs';
 import {migrate,schemaVersion} from './migrate.mjs';
 const TTL=10*60_000, HOUR=3600_000, DAY=24*HOUR;
+const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
+const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
+const sessionMatch=req=>{
+  if(req.headers.authorization)return /^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization);
+  if(!webClient(req))return null;
+  return (req.headers.cookie||'').split(';').map(s=>s.trim()).map(s=>/^__Host-schoolday_session=([0-9a-f]{64})$/.exec(s)).find(Boolean)||null;
+};
+const cookie=(res,token,age)=>res.setHeader('Set-Cookie',COOKIE+'='+token+'; Max-Age='+age+'; Path=/; Secure; HttpOnly; SameSite=Strict');
 const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
 const nricOf=v=>typeof v==='string'&&/^(?:\d{12}|\d{6}-\d{2}-\d{4})$/.test(v.trim())?v.trim().replaceAll('-',''):null;
@@ -41,12 +49,12 @@ export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=n
  const eligible=email=>allowedEmails===null||allowedEmails.includes(email);
  const lookup=email=>db.prepare('SELECT * FROM users WHERE email=?').get(email);
  const tokenFor=user=>{
-   const token=randomBytes(32).toString('hex');
-   db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest('session',token),user.id,now()+7*DAY);
-   return {token,user:{id:user.id,fullName:user.name,email:user.email}};
+   const token=randomBytes(32).toString('hex'),expiresAt=now()+SESSION_AGE;
+   db.prepare('INSERT INTO sessions VALUES(?,?,?)').run(digest('session',token),user.id,expiresAt);
+   return {token,expiresAt,user:{id:user.id,fullName:user.name,email:user.email}};
  };
  const authenticate=req=>{
-   const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
+   const match=sessionMatch(req);
    if(!match)fail(401,'Please sign in again');
    const d=digest('session',match[1]);
    const u=db.prepare('SELECT u.* FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=? AND s.expires>?').get(d,now());
@@ -61,7 +69,7 @@ export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=n
  const respond=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))};
  async function route(req,res){
    const origin=req.headers.origin;
-   if(origin){if(!origins.includes(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS')}
+   if(origin){if(!origins.includes(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client');res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS')}
    if(req.method==='OPTIONS'){res.writeHead(204);res.end();return}
    const path=new URL(req.url,'http://local').pathname;
    if(req.method==='GET'&&path==='/health'){respond(res,200,{status:'ok',registrationEnabled:enabled,schemaVersion});return}
@@ -106,14 +114,18 @@ export function createService({dbPath,secret,sendCode,origins=[],allowedEmails=n
          db.prepare('INSERT INTO users VALUES(?,?,?,?,?)').run(randomUUID(),r.name,r.email,r.nric_digest,now());
        }
        const u=lookup(r.email);if(!u||!eligible(u.email))fail(400,'Invalid or expired code');
-       const session=tokenFor(u);db.exec('COMMIT');respond(res,200,session);
+       const session=tokenFor(u);db.exec('COMMIT');if(webClient(req)){cookie(res,session.token,SESSION_AGE/1000);session.token='cookie';}respond(res,200,session);
      }catch(e){db.exec('ROLLBACK');throw e}return;
    }
    const {u,d}=authenticate(req);
+   if(req.method==='GET'&&path==='/v1/auth/session'){
+     const expiresAt=db.prepare('SELECT expires FROM sessions WHERE digest=?').get(d).expires;
+     respond(res,200,{token:webClient(req)?'cookie':sessionMatch(req)[1],expiresAt,user:{id:u.id,fullName:u.name,email:u.email}});return;
+   }
    if(req.method==='GET'&&path==='/v1/wallet'){respond(res,200,wallet.view(u));return}
    if(req.method==='POST'&&path==='/v1/wallet/stripe/checkout'){rate('checkout:'+u.id,5);const b=await body(req);respond(res,200,await wallet.checkout(u,b.packageId));return}
    if(path.startsWith('/v1/wallet/'))fail(404,'This payment or redemption method is not enabled');
-   if(req.method==='POST'&&path==='/v1/auth/logout'){db.prepare('DELETE FROM sessions WHERE digest=?').run(d);respond(res,200,{ok:true});return}
+   if(req.method==='POST'&&path==='/v1/auth/logout'){db.prepare('DELETE FROM sessions WHERE digest=?').run(d);if(webClient(req))cookie(res,'',0);respond(res,200,{ok:true});return}
    if(req.method==='POST'&&path==='/v1/chat/invite'){
      const b=await body(req),email=emailOf(b.email);
      if(!email||email===u.email||!eligible(email))fail(400,'Recipient unavailable in this pilot');

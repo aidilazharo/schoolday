@@ -76,6 +76,7 @@ import java.util.UUID
     var challenge by remember{mutableStateOf("")}
     var code by remember{mutableStateOf("")}
     var session by remember{mutableStateOf<LiveSession?>(null)}
+    var restoring by remember{mutableStateOf(true)}
     var page by remember(session?.id){mutableStateOf("Chats")}
     var target by remember{mutableStateOf("")}
     var pairing by remember{mutableStateOf("")}
@@ -131,7 +132,27 @@ import java.util.UUID
         scope.launch{try{fn()}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Request failed"}finally{busy=false}}
     }
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
-    fun reset(){nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";adult=false;consent=false;status=""}
+    fun reset(){LiveSessionStore.clear(context);nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";adult=false;consent=false;status=""}
+    LaunchedEffect(Unit){
+        val token=LiveSessionStore.load(context)
+        if(token==null)restoring=false
+        else while(restoring){
+            try{val restored=parseLiveSession(LiveTransport.request("/v1/auth/session",token=token));if(restoring){session=restored;restoring=false}}
+            catch(e:CancellationException){throw e}
+            catch(e:LiveHttpError){if(e.status==401){if(restoring){reset();restoring=false}}else delay(60000)}
+            catch(_:Exception){delay(60000)}
+        }
+    }
+    LaunchedEffect(session?.token){
+        val s=session ?: return@LaunchedEffect
+        while(true){
+            delay(60000)
+            try{LiveTransport.request("/v1/auth/session",token=s.token)}
+            catch(e:CancellationException){throw e}
+            catch(e:LiveHttpError){if(e.status==401&&session===s){reset();break}}
+            catch(_:Exception){}
+        }
+    }
     suspend fun refresh(c:LiveChat,s:LiveSession){
         try {
             val v=LiveTransport.request("/v1/chat/"+c.id+"/messages",token=s.token)
@@ -179,7 +200,8 @@ import java.util.UUID
         if(capabilities!=null&&!authReady){Text(if(capabilities?.optBoolean("accountAuthentication")==true)"Authentication dependencies are unavailable." else "Account authentication is temporarily unavailable.");TextButton(onClick={scope.launch{refreshService()}},enabled=!checking){Text("Retry connection")}}
         if(capabilities?.optBoolean("accountAuthentication")==true&&capabilities?.optBoolean("accountRegistration")==false)Text("New registrations are currently closed. Existing users can sign in.")
         val s=session
-        if(s==null){
+        if(restoring&&s==null){Text("Checking your saved sign-in…");TextButton(onClick={LiveSessionStore.clear(context);restoring=false}){Text("Use another account")}}
+        else if(s==null){
             Text(if(registering)"Register" else "Sign in",style=MaterialTheme.typography.headlineSmall)
             if(challenge.isEmpty()){
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -207,7 +229,7 @@ import java.util.UUID
                 OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Login code")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Button(onClick={act{
                     val v=LiveTransport.request("/v1/auth/verify",JSONObject().put("requestId",challenge).put("code",code))
-                    val u=v.getJSONObject("user");session=LiveSession(v.getString("token"),u.getString("id"),u.getString("fullName"),u.getString("email"))
+                    val verified=parseLiveSession(v);LiveSessionStore.save(context,verified.token);session=verified
                     challenge="";code="";nric="";fullName="";email=""
                 }},enabled=!busy&&code.length==6){Text("Verify code")}
                 TextButton(onClick={challenge="";code="";status=""},enabled=!busy){Text("Use another email or request a new code")}
@@ -215,7 +237,7 @@ import java.util.UUID
         }else{
             if(page=="Profile"){
             Text(s.name,style=MaterialTheme.typography.headlineSmall);Text(s.email)
-            OutlinedButton(onClick={act{reset();LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}},enabled=!busy){Text("Sign out")}
+            OutlinedButton(onClick={act{try{LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}catch(e:LiveHttpError){if(e.status!=401)throw e};reset()}},enabled=!busy){Text("Sign out")}
             HorizontalDivider()
             if(capabilities?.optBoolean("walletSettlement")==true)LivePointsWallet(token=s.token)
             }

@@ -1,5 +1,13 @@
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
+const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
+const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
+const sessionMatch=req=>{
+  if(req.headers.authorization)return /^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization);
+  if(!webClient(req))return null;
+  return (req.headers.cookie||'').split(';').map(s=>s.trim()).map(s=>/^__Host-schoolday_session=([0-9a-f]{64})$/.exec(s)).find(Boolean)||null;
+};
+const cookie=(res,token,age)=>res.setHeader('Set-Cookie',COOKIE+'='+token+'; Max-Age='+age+'; Path=/; Secure; HttpOnly; SameSite=Strict');
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
 const nricOf=v=>typeof v==='string'&&/^(?:\d{12}|\d{6}-\d{2}-\d{4})$/.test(v.trim())?v.trim().replaceAll('-',''):null;
@@ -35,11 +43,11 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
   return async function route(req,res,path){
     try{
       const origin=req.headers.origin;
-      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS')}
+      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client');res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS')}
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
       if(path.startsWith('/v1/rooms/')){
         if(!institutionRoomsEnabled)fail(503,'Institution rooms are not enabled');
-        const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
+        const match=sessionMatch(req);
         if(!match)fail(401,'Please sign in again');
         const u=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
@@ -79,7 +87,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
       }
       if(path.startsWith('/v1/chat/')){
         if(!messagingEnabled)fail(503,'Private messaging is currently unavailable');
-        const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
+        const match=sessionMatch(req);
         if(!match)fail(401,'Please sign in again');
         const u=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
@@ -143,6 +151,12 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         }
         fail(405,'Method not allowed');
       }
+      if(path==='/v1/auth/session'&&req.method==='GET'){
+        const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
+        const u=await one(pool,'SELECT u.id,u.name,u.email,s.expires FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
+        if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
+        return send(res,200,{token:webClient(req)?'cookie':match[1],expiresAt:Number(u.expires),user:{id:u.id,fullName:u.name,email:u.email}});
+      }
       if(req.method!=='POST')fail(405,'Method not allowed');
       if(path==='/v1/auth/register'||path==='/v1/auth/login'){
         const b=await body(req),email=emailOf(b.email),kind=path.endsWith('register')?'register':'login';
@@ -183,15 +197,16 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
             if(!u.rowCount)return null;
           }
           const u=await one(db,'SELECT id,name,email FROM users WHERE email=$1',[r.email]);if(!u)return null;
-          const token=randomBytes(32).toString('hex');
-          await db.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest('session',token),u.id,clock()+7*DAY]);
-          return {token,user:{id:u.id,fullName:u.name,email:u.email}};
+          const token=randomBytes(32).toString('hex'),expiresAt=clock()+SESSION_AGE;
+          await db.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest('session',token),u.id,expiresAt]);
+          return {token,expiresAt,user:{id:u.id,fullName:u.name,email:u.email}};
         });
         if(!result)fail(400,'Invalid or expired code');
+        if(webClient(req)){cookie(res,result.token,SESSION_AGE/1000);result.token='cookie';}
         return send(res,200,result);
       }
       if(path==='/v1/auth/startup-quiz'||path==='/v1/auth/startup-quiz/answer'){
-        const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
+        const match=sessionMatch(req);
         if(!match)fail(401,'Please sign in again');
         const user=await one(pool,'SELECT user_id FROM sessions WHERE digest=$1 AND expires>$2',[digest('session',match[1]),clock()]);
         if(!user)fail(401,'Please sign in again');
@@ -227,9 +242,10 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         return send(res,200,result);
       }
       if(path==='/v1/auth/logout'){
-        const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
+        const match=sessionMatch(req);
         if(!match)fail(401,'Please sign in again');
         await pool.query('DELETE FROM sessions WHERE digest=$1',[digest('session',match[1])]);
+        if(webClient(req))cookie(res,'',0);
         return send(res,200,{ok:true});
       }
       fail(404,'Not found');

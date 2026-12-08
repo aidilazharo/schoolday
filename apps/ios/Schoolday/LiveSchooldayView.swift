@@ -1,6 +1,7 @@
 import SwiftUI
 import CryptoKit
 import UIKit
+import Security
 
 private struct LiveUser: Decodable { let id: String; let fullName: String; let email: String }
 private struct LiveSession: Decodable { let token: String; let user: LiveUser }
@@ -20,7 +21,24 @@ private struct LiveEnvelope: Decodable { let id: String; let sender: String; let
 private struct LiveInbox: Decodable { let accepted: Bool; let peerId: String?; let messages: [LiveEnvelope] }
 private struct LiveFailure: Decodable { let error: String }
 private struct LiveLine: Identifiable { let id: String; let own: Bool; let text: String }
-private struct LiveError: LocalizedError { let text: String; var errorDescription: String? { text } }
+private struct LiveError: LocalizedError { let text: String; var status: Int? = nil; var errorDescription: String? { text } }
+private enum LiveSessionStore {
+    private static var query: [String:Any] { [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:"schoolday.login-session.v1",kSecAttrAccount as String:liveBase] }
+    static func save(_ token:String) throws {
+        let attributes=query.merging([kSecValueData as String:Data(token.utf8),kSecAttrAccessible as String:kSecAttrAccessibleWhenUnlockedThisDeviceOnly]){_,new in new}
+        let result=SecItemAdd(attributes as CFDictionary,nil)
+        if result==errSecDuplicateItem {
+            guard SecItemUpdate(query as CFDictionary,[kSecValueData as String:Data(token.utf8)] as CFDictionary)==errSecSuccess else {throw LiveError(text:"Unable to save your sign-in securely.")}
+        }else if result != errSecSuccess {throw LiveError(text:"Unable to save your sign-in securely.")}
+    }
+    static func load()->String? {
+        var item:CFTypeRef?
+        let status=SecItemCopyMatching(query.merging([kSecReturnData as String:true,kSecMatchLimit as String:kSecMatchLimitOne]){_,new in new} as CFDictionary,&item)
+        guard status==errSecSuccess,let data=item as? Data else{return nil}
+        return String(data:data,encoding:.utf8)
+    }
+    static func clear(){SecItemDelete(query as CFDictionary)}
+}
 private let liveBase = Bundle.main.object(forInfoDictionaryKey: "SchooldayAPIBaseURL") as? String ?? ""
 private var liveURL: URL? {
     guard let url = URL(string: liveBase), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else { return nil }
@@ -38,7 +56,7 @@ private func liveRequest<T: Decodable>(_ path: String, _ body: [String: Any]? = 
     if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
     let (data, response) = try await liveNetwork.data(for: req)
     guard let response = response as? HTTPURLResponse else { throw LiveError(text: "Service unavailable.") }
-    guard (200..<300).contains(response.statusCode) else { throw LiveError(text: (try? JSONDecoder().decode(LiveFailure.self, from: data).error) ?? "Request failed.") }
+    guard (200..<300).contains(response.statusCode) else { throw LiveError(text: (try? JSONDecoder().decode(LiveFailure.self, from: data).error) ?? "Request failed.",status:response.statusCode) }
     return try JSONDecoder().decode(T.self, from: data)
 }
 private extension Data {
@@ -104,6 +122,7 @@ struct LiveSchooldayView: View {
     @State private var challenge: String?
     @State private var code = ""
     @State private var session: LiveSession?
+    @State private var restoring = true
     @State private var page = "Chats"
     @State private var target = ""
     @State private var pairing = ""
@@ -153,7 +172,7 @@ struct LiveSchooldayView: View {
                         Text(session.user.fullName).font(.headline)
                         Text(session.user.email).font(.caption)
                         if let learningBalance { Text("Learning points: \(learningBalance)") }
-                        Button("Sign out", role: .destructive) { perform { reset(); let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } }.disabled(busy)
+                        Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)
                     }
                     if service?.capabilities.walletSettlement == true { LivePointsSection(token: session.token) }
                     }
@@ -240,19 +259,20 @@ struct LiveSchooldayView: View {
                                 if registering { b["fullName"]=name; b["nric"]=nric; b["adult"]=adult; b["consent"]=consent }
                                 let r:LiveChallenge=try await liveRequest(registering ? "/v1/auth/register" : "/v1/auth/login",b)
                                 challenge=r.requestId; nric="";status="If eligible, a six-digit code has been sent."
-                            } }.disabled(busy || liveURL == nil || !authReady || email.isEmpty || (registering && (service?.capabilities.accountRegistration != true || !adult || !consent || name.isEmpty || nric.isEmpty)))
+                            } }.disabled(restoring || busy || liveURL == nil || !authReady || email.isEmpty || (registering && (service?.capabilities.accountRegistration != true || !adult || !consent || name.isEmpty || nric.isEmpty)))
                         } else {
                             Text("Check your email for the six-digit login code.")
                             TextField("Login code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
                             Button("Verify code") { perform {
                                 guard let challenge else { return }
-                                session=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]) as LiveSession
+                                let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);session=verified
                                 code="";self.challenge=nil;name="";nric="";email="";status=""
                             } }.disabled(busy || code.count != 6)
                             Button("Use another email or request a new code") { challenge=nil;code="";status="" }.disabled(busy)
                         }
                     }
                 }
+                if restoring && session == nil { Section { Text("Checking your saved sign-in…"); Button("Use another account") { LiveSessionStore.clear();restoring=false } } }
                 if serviceError { Section { Text("Unable to check account service availability."); Button("Retry connection") { Task { await refreshService() } } } }
                 if let service, !authReady { Section { Text(service.capabilities.accountAuthentication ? "Authentication dependencies are unavailable." : "Account authentication is temporarily unavailable.").font(.caption); Button("Retry connection") { Task { await refreshService() } }.disabled(checkingService) } }
                 if let service, service.capabilities.accountAuthentication && !service.capabilities.accountRegistration { Text("New registrations are currently closed. Existing users can sign in.").font(.caption) }
@@ -297,6 +317,7 @@ struct LiveSchooldayView: View {
         .task {
             do { try LiveLocalStore.prepare() } catch { localStoreWarning = true }
             while !Task.isCancelled {
+                await restoreOrValidateSession()
                 await refreshService()
                 do { try await Task.sleep(nanoseconds: 60_000_000_000) } catch { break }
             }
@@ -344,7 +365,19 @@ struct LiveSchooldayView: View {
         nearby=transport;transport.start()
     }
     private func open(_ id:String,_ k:SymmetricKey) { nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];conversationID=id;key=k;accepted=false;lines=[] }
-    private func reset() { page="Chats";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";adult=false;consent=false }
+    private func restoreOrValidateSession() async {
+        if let current=session {
+            do { let _:LiveSession=try await liveRequest("/v1/auth/session",token:current.token) }
+            catch let e as LiveError where e.status==401 {if session?.token==current.token{reset()}}
+            catch {}
+        }else if restoring {
+            guard let token=LiveSessionStore.load() else {restoring=false;return}
+            do {let restored:LiveSession=try await liveRequest("/v1/auth/session",token:token);if restoring{session=restored;restoring=false}}
+            catch let e as LiveError where e.status==401 {if restoring{reset();restoring=false}}
+            catch {}
+        }
+    }
+    private func reset() { LiveSessionStore.clear();page="Chats";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";adult=false;consent=false }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID

@@ -11,6 +11,40 @@ import javax.crypto.spec.SecretKeySpec
 import javax.net.ssl.HttpsURLConnection
 
 internal data class LiveSession(val token:String,val id:String,val name:String,val email:String)
+internal class LiveHttpError(val status:Int,message:String):IllegalStateException(message)
+internal fun parseLiveSession(v:JSONObject):LiveSession {
+    val u=v.getJSONObject("user")
+    return LiveSession(v.getString("token"),u.getString("id"),u.getString("fullName"),u.getString("email"))
+}
+internal object LiveSessionStore {
+    private const val alias="schoolday-login-session-v1"
+    private fun file(context:android.content.Context)=android.util.AtomicFile(java.io.File(context.noBackupFilesDir,"login-session-v1"))
+    private fun key():javax.crypto.SecretKey {
+        val store=java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
+        (store.getKey(alias,null) as? javax.crypto.SecretKey)?.let{return it}
+        val gen=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore")
+        gen.init(android.security.keystore.KeyGenParameterSpec.Builder(alias,android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT).setBlockModes("GCM").setEncryptionPaddings("NoPadding").build())
+        return gen.generateKey()
+    }
+    fun save(context:android.content.Context,token:String){
+        val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.ENCRYPT_MODE,key())
+        val value=cipher.iv+cipher.doFinal(token.toByteArray(Charsets.UTF_8))
+        val target=file(context);val out=target.startWrite()
+        try{out.write(value);target.finishWrite(out)}catch(e:Exception){target.failWrite(out);throw e}
+    }
+    fun load(context:android.content.Context):String? {
+        val target=file(context)
+        if(!target.baseFile.exists())return null
+        return try{
+            val b=target.readFully();require(b.size==92)
+            val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+            cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,b.copyOfRange(0,12)))
+            String(cipher.doFinal(b.copyOfRange(12,b.size)),Charsets.UTF_8).takeIf{it.matches(Regex("[0-9a-f]{64}"))}
+        }catch(_:Exception){target.delete();null}
+    }
+    fun clear(context:android.content.Context){file(context).delete()}
+}
 internal data class LiveChat(val id:String,val key:ByteArray)
 internal data class LiveLine(val id:String,val own:Boolean,val text:String)
 internal object LiveTransport {
@@ -36,7 +70,7 @@ internal object LiveTransport {
             val stream=if(status in 200..299)con.inputStream else con.errorStream
             val raw=stream?.bufferedReader(Charsets.UTF_8)?.use{it.readText()} ?: "{}"
             val v=JSONObject(raw)
-            if(status !in 200..299)throw IllegalStateException(v.optString("error","Request failed"))
+            if(status !in 200..299)throw LiveHttpError(status,v.optString("error","Request failed"))
             v
         }finally{con.disconnect()}
     }

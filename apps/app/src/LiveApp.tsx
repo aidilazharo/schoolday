@@ -6,7 +6,8 @@ import {Wallet} from './Wallet';
 import {prepareLiveStore} from './liveStore';
 import {queueEncryptedMessage,pendingEncryptedMessages,removeEncryptedMessage} from './encryptedOutbox';
 type User={id:string;fullName:string;email:string};
-type Session={token:string;user:User};
+type Session={token:string;expiresAt:number;user:User};
+class ApiError extends Error{constructor(message:string,readonly status:number){super(message)}}
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
 type Inbox={accepted:boolean;messages:Envelope[]};
 type Conversation={id:string;peerEmail:string;accepted:boolean;incoming:boolean;updated:number};
@@ -19,8 +20,8 @@ const bytes=(v:string)=>{if(!/^(?:[0-9a-f]{2})+$/i.test(v))throw Error('Invalid 
 const utf8=new TextEncoder();
 async function api<T>(path:string,body?:object,token?:string):Promise<T>{
  if(!base)throw Error('Account service is not configured.');
- let r:Response;try{r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{...(body===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'omit',redirect:'error',signal:AbortSignal.timeout(20000)});}catch{throw Error('Cannot connect to Schoolday. Check your internet connection or try again shortly.')}
- const v=await r.json().catch(()=>({error:'Schoolday service is temporarily unavailable.'}));if(!r.ok)throw Error(typeof v.error==='string'?v.error:'Request failed');return v as T;
+ let r:Response;try{r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'X-Schoolday-Client':'web',...(body===undefined?{}:{'Content-Type':'application/json'}),...(token&&token!=='cookie'?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'include',redirect:'error',signal:AbortSignal.timeout(20000)});}catch{throw Error('Cannot connect to Schoolday. Check your internet connection or try again shortly.')}
+ const v=await r.json().catch(()=>({error:'Schoolday service is temporarily unavailable.'}));if(!r.ok)throw new ApiError(typeof v.error==='string'?v.error:'Request failed',r.status);return v as T;
 }
 async function importKey(secret:string){const b=bytes(secret);if(b.length!==32)throw Error('Invalid pairing key');return crypto.subtle.importKey('raw',b,'AES-GCM',false,['encrypt','decrypt'])}
 async function seal(key:CryptoKey,id:string,sender:string,conversation:string,text:string){
@@ -43,6 +44,7 @@ export function LiveApp(){
  useEffect(()=>{void prepareLiveStore().catch(()=>setLocalStoreWarning(true))},[]);
  const [register,setRegister]=useState(false),[fullName,setName]=useState(''),[nric,setNric]=useState(''),[email,setEmail]=useState(''),[adult,setAdult]=useState(false),[consent,setConsent]=useState(false);
  const [challenge,setChallenge]=useState(''),[code,setCode]=useState(''),[session,setSession]=useState<Session|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
+ const [restoring,setRestoring]=useState(Boolean(base));
  const [pendingCount,setPendingCount]=useState(0);
  const [conversations,setConversations]=useState<Conversation[]>([]);
  const [rooms,setRooms]=useState<Room[]>([]),[roomId,setRoomId]=useState(''),[roomError,setRoomError]=useState(''),[roomsLoading,setRoomsLoading]=useState(false),[institution,setInstitution]=useState('');
@@ -113,6 +115,16 @@ export function LiveApp(){
  }
 
  function reset(){setRooms([]);setRoomId('');setInstitution('');setRoomError('');keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');setAdult(false);setConsent(false)}
+ useEffect(()=>{
+  if(!base||(!restoring&&!session))return;
+  let active=true, timer:number|undefined;
+  const check=async()=>{try{
+    const restored=await api<Session>('/v1/auth/session');
+    if(active){if(session&&session.user.id!==restored.user.id)reset();setSession(old=>old?.user.id===restored.user.id&&old.expiresAt===restored.expiresAt?old:restored);setRestoring(false)}
+  }catch(e){if(active&&e instanceof ApiError&&e.status===401){reset();setRestoring(false)}}
+  finally{if(active)timer=window.setTimeout(check,60000)}};
+  void check();return()=>{active=false;window.clearTimeout(timer)};
+ },[restoring,session?.user.id,session?.expiresAt]);
  return <main className={"live-shell"+(session?" live-workspace":"")}><header><strong>schoolday</strong><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small data-app-version>{version}</small></span></header>
  <StartupQuiz key={session?.token||'guest'} token={session?.token} request={api}/>
  {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
@@ -120,7 +132,7 @@ export function LiveApp(){
  {base&&serviceError&&<section className="live-card"><p role="alert">Unable to check account service availability. Try again shortly.</p><button onClick={()=>void refreshService()}>Retry connection</button></section>}
  {service&&!authReady&&<section className="live-card"><p role="status">{service.capabilities.accountAuthentication?'Authentication dependencies are unavailable.':'Account authentication is temporarily unavailable.'}</p><button disabled={checking} onClick={()=>void refreshService()}>Retry connection</button></section>}
  {service?.capabilities.accountAuthentication&&!service.capabilities.accountRegistration&&<p role="status">New registrations are currently closed. Existing users can sign in.</p>}
- {!session?<section className="live-card"><h1>{register?'Register':'Sign in'}</h1>
+ {restoring&&!session?<section className="live-card"><p role="status">Checking your saved sign-in…</p><button type="button" onClick={()=>{setRestoring(false)}}>Use another account</button></section>:!session?<section className="live-card"><h1>{register?'Register':'Sign in'}</h1>
  {!challenge?<><div className="live-actions"><button type="button" disabled={busy} onClick={()=>setRegister(false)} aria-pressed={!register}>Login</button><button type="button" disabled={busy||service?.capabilities.accountRegistration===false} onClick={()=>setRegister(true)} aria-pressed={register}>Register</button></div>
  <form onSubmit={e=>{e.preventDefault();void act(async()=>{const v=await api<{requestId:string}>(register?'/v1/auth/register':'/v1/auth/login',register?{fullName,nric,email,adult,consent}:{email});setChallenge(v.requestId);setNric('');setStatus('If eligible, a six-digit code has been sent.')})}}>
  {register&&<><label>Full name<input value={fullName} autoComplete="name" onChange={e=>setName(e.target.value)} required maxLength={120}/></label><label>NRIC (12 digits)<input value={nric} type="password" inputMode="numeric" autoComplete="off" onChange={e=>setNric(e.target.value)} required maxLength={14}/></label></>}
@@ -157,7 +169,7 @@ export function LiveApp(){
  </aside>
  <section className="live-chat-detail" aria-label="Chat workspace">
   <header className="live-detail-heading"><div className="live-room-heading">{panel==='room'&&activeRoom&&<InstitutionAvatar room={activeRoom} size={36}/>}<div><h2>{panel==='room'?activeRoom?.name||'Room':panel==='community'?'My institutions':panel==='profile'?'Profile':panel==='new'?'New chat':selected?.peerEmail||'Chats'}</h2><small>{panel==='chat'?(chat?(accepted?'Encrypted conversation':'Awaiting acceptance'):'Pairing code required'):panel==='new'?'Invite or join a conversation':panel==='room'?activeRoom?.institutionName||'Institution room':'Schoolday'}</small></div></div><button type="button" className="live-mobile-back" disabled={busy} onClick={()=>setMobileDetail(false)}>Back</button></header>
-  {panel==='room'?(activeRoom?<InstitutionRoomThread key={activeRoom.id} room={activeRoom} token={session.token} request={api}/>:<p className="live-thread-empty">Room unavailable or membership removed.</p>):panel==='community'?<div className="live-detail-scroll"><section className="live-card live-pair-card"><h2>My institutions</h2>{institutionOptions.map(([id,name])=><div key={id}><strong>{name}</strong><p>{Array.from(new Set(rooms.filter(r=>r.institutionId===id).map(r=>r.role))).join(' · ')}</p></div>)}{!institutionOptions.length&&<p>No verified institution membership yet.</p>}<p>Institution access is assigned by an authorized administrator.</p></section></div>:panel==='profile'?<div className="live-detail-scroll"><section className="live-card live-profile-card"><span className="live-contact-avatar" aria-hidden="true">{session.user.fullName.slice(0,1).toUpperCase()}</span><h1>{session.user.fullName}</h1><p>{session.user.email}</p><button disabled={busy} onClick={()=>void act(async()=>{reset();await api('/v1/auth/logout',{},session.token)})}>Sign out</button></section>{service?.capabilities.walletSettlement&&<Wallet token={session.token} request={api}/>}</div>:
+  {panel==='room'?(activeRoom?<InstitutionRoomThread key={activeRoom.id} room={activeRoom} token={session.token} request={api}/>:<p className="live-thread-empty">Room unavailable or membership removed.</p>):panel==='community'?<div className="live-detail-scroll"><section className="live-card live-pair-card"><h2>My institutions</h2>{institutionOptions.map(([id,name])=><div key={id}><strong>{name}</strong><p>{Array.from(new Set(rooms.filter(r=>r.institutionId===id).map(r=>r.role))).join(' · ')}</p></div>)}{!institutionOptions.length&&<p>No verified institution membership yet.</p>}<p>Institution access is assigned by an authorized administrator.</p></section></div>:panel==='profile'?<div className="live-detail-scroll"><section className="live-card live-profile-card"><span className="live-contact-avatar" aria-hidden="true">{session.user.fullName.slice(0,1).toUpperCase()}</span><h1>{session.user.fullName}</h1><p>{session.user.email}</p><button disabled={busy} onClick={()=>void act(async()=>{try{await api('/v1/auth/logout',{},session.token)}catch(e){if(!(e instanceof ApiError&&e.status===401))throw e}reset()})}>Sign out</button></section>{service?.capabilities.walletSettlement&&<Wallet token={session.token} request={api}/>}</div>:
   panel==='new'?<div className="live-detail-scroll"><section className="live-card live-pair-card"><h2>Invite a contact</h2><p>Enter their registered email address. Share the resulting private pairing code through a trusted channel.</p><label>Recipient email<input value={target} type="email" onChange={e=>setTarget(e.target.value)}/></label>
   <button disabled={busy||!target||!messagingAvailable} onClick={()=>void act(async()=>{const v=await api<{conversationId:string}>('/v1/chat/invite',{email:target},session.token);const secret=hex(crypto.getRandomValues(new Uint8Array(32)));const code=v.conversationId+'.'+secret;enter(v.conversationId,await importKey(secret),code);setConversations(old=>[{id:v.conversationId,peerEmail:target.trim().toLowerCase(),accepted:false,incoming:false,updated:Date.now()},...old]);setListRevision(n=>n+1)})}>Create invitation</button></section>
   <section className="live-card live-pair-card"><h2>Join a conversation</h2><label>Private pairing code<textarea value={pairing} onChange={e=>setPairing(e.target.value)}/></label><button disabled={busy||!pairing||!messagingAvailable} onClick={()=>void act(joinConversation)}>Join conversation</button></section></div>:
