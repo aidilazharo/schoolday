@@ -20,4 +20,9 @@ jobs:
       - run: npm install --no-audit --no-fund
       - run: npm test
       - run: npm run build
+      - run: npm run build:app-platform
+      - run: npm run check:runtime
+        env:
+          SCHOOLDAY_ENV: production
+          SCHOOLDAY_AUTH_ENABLED: 'false'
       - run: npx wrangler deploy --dry-run --outdir /tmp/schoolday-api-worker

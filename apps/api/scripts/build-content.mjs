@@ -1,15 +1,15 @@
 import { readFile, writeFile, mkdir, readdir, rm, rename } from "node:fs/promises";
-import { createHash, createPrivateKey, createPublicKey, sign } from "node:crypto";
+import { createHash, createPublicKey, sign } from "node:crypto";
 import { dirname, join, resolve } from "node:path";
 import { fileURLToPath } from "node:url";
 import { policySchema, quizSchema, quizPath } from "../src/schemas.mjs";
+import {contentSigningKey} from "../src/content-key.mjs";
 const root = fileURLToPath(new URL("../",import.meta.url));
 const encode = x => Buffer.from(JSON.stringify(x,null,2)+"\n");
 export const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
 export async function build({source=join(root,"content"),output=join(root,"public"),privateKey,production=false}={}) {
-  if (production && !privateKey) throw new Error("Production requires an Ed25519 content signing key");
-  const key = privateKey ? createPrivateKey(privateKey) : null;
-  if (key && key.asymmetricKeyType !== "ed25519") throw new Error("Expected Ed25519 key");
+  const key = contentSigningKey(privateKey);
+  if (production && !key) throw new Error("Production requires an Ed25519 content signing key");
   const read = async (folder,schema) => {
     const names=(await readdir(join(source,folder))).filter(n=>n.endsWith(".json")).sort();
     return Promise.all(names.map(async name=>schema.parse(JSON.parse(await readFile(join(source,folder,name),"utf8")))));
@@ -48,5 +48,14 @@ export async function build({source=join(root,"content"),output=join(root,"publi
   } catch(error){await rm(staging,{recursive:true,force:true});throw error;}
 }
 if(process.argv[1] && resolve(process.argv[1])===fileURLToPath(import.meta.url)){
-  await build({privateKey:process.env.CONTENT_SIGNING_KEY_PEM,production:process.argv.includes("--production")});
+  // App Platform builds public content fixtures without requiring runtime secrets.
+  // The Node server never exposes these unsigned fixtures as signed content.
+  const appPlatform=process.argv.includes("--app-platform");
+  try{
+    if(appPlatform&&process.argv.includes("--production"))throw Error("Conflicting build modes");
+    await build({privateKey:appPlatform?undefined:process.env.CONTENT_SIGNING_KEY_PEM,production:process.argv.includes("--production")});
+  }catch{
+    console.error("Schoolday API content build failed; check bundled content and Ed25519 key configuration.");
+    process.exitCode=1;
+  }
 }

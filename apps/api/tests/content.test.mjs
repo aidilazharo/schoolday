@@ -26,3 +26,14 @@ test("content package checksums and detached signature",async t=>{
   assert(!policySchema.safeParse({...policy,rules:{...policy.rules,correctSupportAnswer:2}}).success);
   await assert.rejects(build({output,production:true}),/requires/);
 });
+
+test("escaped signing key produces the same verified signature as multiline PEM",async t=>{
+  const dir=await mkdtemp(join(tmpdir(),"schoolday-key-"));t.after(()=>rm(dir,{recursive:true,force:true}));
+  const {privateKey,publicKey}=generateKeyPairSync("ed25519");
+  const pem=privateKey.export({type:"pkcs8",format:"pem"}).replace(/\n/g,"\\n");
+  const output=join(dir,"public");
+  await build({output,privateKey:pem,production:true});
+  const raw=await readFile(join(output,"v1/manifest.json"));
+  const sig=JSON.parse(await readFile(join(output,"v1/manifest.sig.json")));
+  assert(verify(null,raw,publicKey,Buffer.from(sig.signature,"base64")));
+});

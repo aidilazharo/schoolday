@@ -13,7 +13,8 @@
     "start": "node src/server.mjs",
     "migrate": "node scripts/migrate-postgres.mjs",
     "email:smoke": "node scripts/test-brevo-delivery.mjs",
-    "check:runtime": "node src/server.mjs --check-config"
+    "check:runtime": "node src/server.mjs --check-config",
+    "build:app-platform": "node scripts/build-content.mjs --app-platform"
   },
   "dependencies": {
     "hono": "^4.10.0",

@@ -1,8 +1,8 @@
 // Production Node runtime; capabilities remain independently gated.
 import { createServer } from 'node:http';
-import { createPrivateKey } from 'node:crypto';
 import { createSecureContext } from 'node:tls';
-import { readFile } from 'node:fs/promises';
+import { readFile, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
@@ -10,6 +10,8 @@ import { databaseConfig } from './database.mjs';
 import { createAccountRoutes } from './accounts.mjs';
 import { bankVersion, practiceBank } from './quick-quiz.mjs';
 import { loadDirectory } from './institution-directory.mjs';
+import { contentSigningKey } from './content-key.mjs';
+import { checkRuntimePrivileges } from './runtime-privileges.mjs';
 import { createBrevoSender } from './brevo.mjs';
 import { serviceConfig } from './service-config.mjs';
 import { build } from '../scripts/build-content.mjs';
@@ -19,9 +21,16 @@ const contentPath = /^\/v1\/(?:manifest(?:\.sig)?\.json|points\/(?:policy|versio
 
 export { databaseConfig } from './database.mjs';
 
-export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false, institutionRoomsEnabled = false } = {}) {
+// A broken optional catalogue must not prevent account services from starting.
+export function safeInstitutionDirectory(path=process.env.SCHOOLDAY_INSTITUTION_DIRECTORY_PATH,warn=console.warn){
+  try{return loadDirectory(path)}
+  catch{
+    warn('Schoolday API warning [institution-directory]: optional snapshot unavailable or invalid; using featured institutions.');
+    return loadDirectory('');
+  }
+}
+export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false, institutionRoomsEnabled = false, institutionDirectory = safeInstitutionDirectory() } = {}) {
   const allowedOrigins = new Set(origins);
-  const institutionDirectory=loadDirectory();
   const registrationOpen = Boolean(accountRoutes && registrationEnabled);
   const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,institutionRooms:Boolean(accountRoutes && institutionRoomsEnabled),privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
   // Keep public diagnostics coarse; never expose credentials, errors or account records.
@@ -154,13 +163,16 @@ export function startupDiagnostic(stage,error){
     'auth-secret':'SCHOOLDAY_AUTH_SECRET must be exactly 64 hexadecimal characters.',
     'email-config':'Check BREVO_API_KEY, BREVO_SENDER_EMAIL, BREVO_REPLY_TO and BREVO_SENDER_NAME.',
     'account-routes':'Check account registration mode and allowlist configuration.',
+    'institution-directory':'Institution directory initialization failed.',
+    'database-privileges':'Check runtime table and identity-sequence grants using the approved database role.',
     'http-port':'PORT must be a valid TCP port.',
     'http-listen':'HTTP listener could not bind; check HOST, PORT and port availability.'
   };
   return Object.hasOwn(hints,stage)?hints[stage]:'Unexpected startup failure.';
 }
 async function main({checkOnly=false}={}) {
-  let stage='service-config',pool=null;
+  let stage='service-config',pool=null,contentWorkspace=null;
+  const cleanContent=async()=>{if(contentWorkspace)await rm(contentWorkspace,{recursive:true,force:true}).catch(()=>{});};
   try {
     const service=serviceConfig(process.env);
     stage='database-config';
@@ -173,11 +185,19 @@ async function main({checkOnly=false}={}) {
     pool=config?new Pool(config):null;
     pool?.on('error',()=>console.error('PostgreSQL idle connection error'));
     stage='content-key';
-    const pem=process.env.CONTENT_SIGNING_KEY_PEM?.replace(/\\n/g,'\n').trim();
-    const signedContent=Boolean(pem);
-    if(signedContent&&createPrivateKey(pem).asymmetricKeyType!=='ed25519')throw Error('Invalid content key');
+    const key=contentSigningKey(process.env.CONTENT_SIGNING_KEY_PEM);
+    const signedContent=Boolean(key);
     stage='content-build';
-    if(signedContent&&!checkOnly)await build({privateKey:pem,production:true});
+    let contentRoot=publicDir;
+    if(signedContent){
+      // App Platform's deployed source may be read-only. Sign only at runtime,
+      // in a private temporary directory; no private key is written to disk.
+      contentWorkspace=await mkdtemp(join(tmpdir(),'schoolday-content-'));
+      contentRoot=join(contentWorkspace,'public');
+      await build({output:contentRoot,privateKey:key.export({type:'pkcs8',format:'pem'}),production:true});
+    }
+    stage='institution-directory';
+    const institutionDirectory=safeInstitutionDirectory();
     let accountRoutes=null;
     if(service.authEnabled){
       stage='auth-secret';
@@ -204,15 +224,23 @@ async function main({checkOnly=false}={}) {
     }else if(checkOnly&&pool){
       stage='database-connectivity';await pool.query('SELECT 1');
     }
+    // Explicit operator preflight checks write permissions without mutations.
+    // Normal startup keeps the existing schema/connection gates unchanged.
+    if(checkOnly&&service.authEnabled){
+      stage='database-privileges';
+      await checkRuntimePrivileges(pool,service);
+    }
     stage='http-port';
     const port=Number(process.env.PORT||8080);
     if(!Number.isInteger(port)||port<1||port>65535)throw Error('Invalid port');
     if(checkOnly){
       await pool?.end();
-      console.log('Schoolday API runtime configuration checks passed; no listener started. Email delivery and write privileges not tested.');
+      await cleanContent();
+      console.log('Schoolday API runtime configuration checks passed; no listener started. Configured database grants checked; email delivery not tested.');
       return;
     }
-    const server=createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins,emailConfigured:Boolean(accountRoutes),messagingEnabled:service.messagingEnabled,institutionRoomsEnabled:service.institutionRoomsEnabled});
+    stage='http-listen';
+    const server=createApi({pool,signedContent,contentRoot,institutionDirectory,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins,emailConfigured:Boolean(accountRoutes),messagingEnabled:service.messagingEnabled,institutionRoomsEnabled:service.institutionRoomsEnabled});
     server.requestTimeout=15000;server.headersTimeout=10000;
     stage='http-listen';
     await new Promise((resolve,reject)=>{
@@ -222,12 +250,13 @@ async function main({checkOnly=false}={}) {
     console.log('Schoolday API '+service.mode+' listening on port '+port);
     for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{
       const timeout=setTimeout(()=>process.exit(1),10000);timeout.unref();
-      server.close(async()=>{await pool?.end();process.exit(0)});
+      server.close(async()=>{await pool?.end();await cleanContent();process.exit(0)});
       server.closeIdleConnections();
     });
   }catch(error){
     console.error('Schoolday API startup failed ['+stage+']: '+startupDiagnostic(stage,error));
     await pool?.end().catch(()=>{});
+    await cleanContent();
     process.exitCode=1;
   }
 }

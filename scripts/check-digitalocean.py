@@ -17,12 +17,12 @@ APPS = {
 }
 SIGNALS = {
     "database-schema": r"\[database-schema\]|relation [^\n]{1,150} does not exist|\b42P01\b",
-    "database-privilege": r"lacks required privileges|permission denied for (?:relation|schema|sequence)|\b42501\b",
+    "database-privilege": r"\[database-privileges\]|lacks required privileges|permission denied for (?:relation|schema|sequence)|\b42501\b",
     "database-connection": r"ECONNREFUSED|database connection failed|password authentication failed|too many connections",
-    "service-config": r"\[service-config\]|\[content-key\]|CONTENT_SIGNING_KEY_PEM must contain",
+    "service-config": r"\[service-config\]|\[content-key\]|\[content-build\]|\[auth-secret\]|\[email-config\]|\[http-port\]|\[http-listen\]|CONTENT_SIGNING_KEY_PEM must contain",
     "email-delivery": r"email delivery unavailable|brevo.{0,80}(?:401|403|unauthorized|allowlist)",
     "runtime-exception": r"uncaught exception|unhandled rejection|fatal error|ERR_MODULE_NOT_FOUND|SyntaxError:",
-    "build-error": r"npm (?:ERR!|error) code|failed to build|error TS\d+|build failed",
+    "build-error": r"npm (?:ERR!|error) code|failed to build|error TS\d+|build failed|Schoolday API content build failed",
     "resource-limit": r"out of memory|OOMKilled|heap limit",
 }
 UUID = re.compile(r"^[0-9a-f-]{36}$")
@@ -73,7 +73,7 @@ def inspect_app(name, app_id, urls, inventory):
             if active and UUID.fullmatch(str(active)):
                 jobs.append((active, "run"))
             if failed and UUID.fullmatch(str(failed)):
-                jobs.extend((failed, kind) for kind in ("build", "deploy"))
+                jobs.extend((failed, kind) for kind in ("build", "deploy", "run"))
             for deployment, kind in jobs:
                 logs = cli("apps", "logs", app_id, "--deployment", deployment,
                            "--type", kind, "--tail", "120")

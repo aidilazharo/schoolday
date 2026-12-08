@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApi, databaseConfig, startupDiagnostic } from '../src/server.mjs';
+import { createApi, databaseConfig, startupDiagnostic, safeInstitutionDirectory } from '../src/server.mjs';
 async function serve(t, options) {
   const server = createApi(options);
   await new Promise((resolve,reject) => { server.once('error',reject);server.listen(0,'127.0.0.1',resolve); });
@@ -102,4 +102,17 @@ test('Malaysia institution directory serves featured institutions without member
  assert.ok(pack.institutions.some(i=>i.name==='SMK Cyberjaya'));
  assert.ok(pack.institutions.some(i=>i.name.includes('Universiti Malaya')));
  assert.equal((await fetch(url+'/v1/institutions/MY',{headers:{'If-None-Match':response.headers.get('etag')}})).status,304);
+});
+
+test('invalid optional institution snapshot falls back without leaking its path',async t=>{
+  const warnings=[];
+  const directory=safeInstitutionDirectory('/missing-private-directory/secret.json',message=>warnings.push(message));
+  assert.equal(directory.coverage,'featured-only');
+  assert.equal(directory.institutions.length,8);
+  assert.equal(warnings.length,1);
+  assert.match(warnings[0],/\[institution-directory\]/);
+  assert.ok(!warnings[0].includes('secret.json'));
+  const url=await serve(t,{institutionDirectory:directory});
+  assert.equal((await fetch(url+'/health')).status,200);
+  assert.equal((await fetch(url+'/v1/institutions/MY')).status,200);
 });
