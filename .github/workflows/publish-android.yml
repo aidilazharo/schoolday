@@ -146,9 +146,35 @@ jobs:
             recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/android/$GITHUB_SHA" --jq .object.sha)
             [[ "$recorded" == "$GITHUB_SHA" ]]
           fi
-  report:
+  store-listing:
     needs: [check, build, publish]
-    if: always() && (needs.check.result == 'failure' || needs.build.result == 'failure' || needs.publish.result == 'failure')
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.SCHOOLDAY_STORE_LISTINGS_ENABLED == 'true' && (needs.check.result == 'success' || needs.check.result == 'skipped') && (needs.build.result == 'success' || needs.build.result == 'skipped') && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/test-store-listings.py
+      - run: python -m pip install 'google-auth==2.40.3' 'requests==2.32.5'
+      - name: Synchronize reviewed store metadata
+        env:
+          SCHOOLDAY_STORE_LISTINGS_ENABLED: ${{ vars.SCHOOLDAY_STORE_LISTINGS_ENABLED }}
+          GH_TOKEN: ${{ github.token }}
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+        run: |
+          set -euo pipefail
+          current=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)
+          if [[ "$current" != "$GITHUB_SHA" ]]; then echo "Superseded main; skip listing updates"; exit 0; fi
+          python scripts/update-store-listings.py android
+  report:
+    needs: [check, build, publish, store-listing]
+    if: always() && (needs.check.result == 'failure' || needs.build.result == 'failure' || needs.publish.result == 'failure' || needs.store-listing.result == 'failure')
     runs-on: ubuntu-latest
     permissions:
       issues: write
@@ -156,13 +182,14 @@ jobs:
       GH_TOKEN: ${{ github.token }}
       BUILD_RESULT: ${{ needs.build.result }}
       PUBLISH_RESULT: ${{ needs.publish.result }}
+      LISTING_RESULT: ${{ needs.store-listing.result }}
     steps:
       - name: Report failure without credentials
         run: |
           set -euo pipefail
-          title="Android release failed: $GITHUB_SHA"
+          title="Android release or listing failed: $GITHUB_SHA"
           existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$GITHUB_SHA in:title" --json title,number --jq ".[] | select(.title == \"$title\") | .number" | head -1)
-          body=$(printf 'Build: %s\nPublish: %s\nCommit: %s\nWorkflow logs: %s/%s/actions/runs/%s\nInspect masked logs; never attach signing credentials.\n' "$BUILD_RESULT" "$PUBLISH_RESULT" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
+          body=$(printf 'Build: %s\nPublish: %s\nStore listing: %s\nCommit: %s\nWorkflow logs: %s/%s/actions/runs/%s\nInspect masked logs; never attach signing credentials.\n' "$BUILD_RESULT" "$PUBLISH_RESULT" "$LISTING_RESULT" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
           if [[ -n "$existing" ]]; then
             gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
           else

@@ -12,6 +12,7 @@ flock -n 8 || { echo 'Another Schoolday release check is active'; exit 0; }
 printf 'Schoolday release watchdog: server time %s\n' "$(date '+%F %T %Z %z')"
 case "${1:-all}" in
   all) workflows=(deploy-web.yml publish-android.yml publish-ios.yml);;
+  mobile) workflows=(publish-android.yml publish-ios.yml);;
   web) workflows=(deploy-web.yml);;
   android) workflows=(publish-android.yml);;
   ios) workflows=(publish-ios.yml);;

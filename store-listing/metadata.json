@@ -1,0 +1,32 @@
+{
+  "schema": 1,
+  "androidPackage": "com.schoolday.aidilazhar",
+  "appleAppId": "6842745633",
+  "appleBundleId": "com.schoolday.aidilazhar",
+  "content": {
+    "en": {
+      "title": "Schoolday",
+      "short": "A school and university communication workspace.",
+      "description": "Schoolday is a communication workspace for school and university communities. Sign in using your email and access the communication features available to your account. Available rooms and messaging features depend on institution access and service availability. Learn more at schoolday.my.",
+      "promo": "A communication workspace for school and university communities. Sign in with your email and explore the features available to your account."
+    },
+    "ms": {
+      "title": "Schoolday",
+      "short": "Ruang komunikasi untuk komuniti sekolah dan universiti.",
+      "description": "Schoolday ialah ruang komunikasi untuk komuniti sekolah dan universiti. Log masuk menggunakan e-mel anda dan akses ciri komunikasi yang tersedia untuk akaun anda. Bilik dan ciri pemesejan bergantung pada akses institusi serta ketersediaan perkhidmatan. Ketahui lebih lanjut di schoolday.my.",
+      "promo": "Ruang komunikasi untuk komuniti sekolah dan universiti. Log masuk dengan e-mel dan terokai ciri yang tersedia untuk akaun anda."
+    }
+  },
+  "androidLocales": {
+    "en-US": "en",
+    "en-GB": "en",
+    "ms-MY": "ms"
+  },
+  "iosLocales": {
+    "en-US": "en",
+    "en-GB": "en",
+    "en-AU": "en",
+    "en-CA": "en",
+    "ms": "ms"
+  }
+}

@@ -1,0 +1,50 @@
+import importlib.util
+from pathlib import Path
+import unittest
+from unittest.mock import patch
+
+spec = importlib.util.spec_from_file_location("listing", Path(__file__).with_name("update-store-listings.py"))
+listing = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(listing)
+
+
+class ListingTests(unittest.TestCase):
+    def test_manifest(self):
+        self.assertEqual(listing.load_manifest()["appleAppId"], "6842745633")
+
+    def test_google_no_change_discards_edit(self):
+        m = listing.load_manifest()
+        item = m["content"]["en"]
+        with patch.object(listing, "request", side_effect=[
+            {"id": "edit"}, {"listings": [{"language": "en-US", "shortDescription": item["short"], "fullDescription": item["description"]}]}, {}
+        ]) as req:
+            listing.google_sync(None, m)
+            self.assertEqual([c.args[1] for c in req.call_args_list], ["POST", "GET", "DELETE"])
+
+    def test_google_changes_validate_then_commit(self):
+        with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, {}, {}, {}]) as req:
+            listing.google_sync(None, listing.load_manifest())
+            self.assertEqual([c.args[1] for c in req.call_args_list], ["POST", "GET", "PATCH", "POST", "POST"])
+            self.assertEqual(set(req.call_args_list[2].kwargs["json"]), {"shortDescription", "fullDescription"})
+            self.assertTrue(req.call_args_list[-1].args[2].endswith(":commit"))
+
+    def test_google_failure_discards(self):
+        with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, listing.StoreError("failed"), {}]) as req:
+            with self.assertRaises(listing.StoreError):
+                listing.google_sync(None, listing.load_manifest())
+            self.assertEqual(req.call_args_list[-1].args[1], "DELETE")
+
+    def test_apple_live_only_promotion(self):
+        m = listing.load_manifest()
+        promo = m["content"]["en"]["promo"]
+        versions = [{"id": "live", "attributes": {"platform": "IOS", "appVersionState": "READY_FOR_DISTRIBUTION"}}, {"id": "review", "attributes": {"platform": "IOS", "appVersionState": "IN_REVIEW"}}]
+        localizations = [{"id": "loc", "attributes": {"locale": "en-US", "description": "Existing"}}]
+        with patch.object(listing, "apple_pages", side_effect=[versions, localizations]), patch.object(listing, "request", side_effect=[
+            {"data": {"attributes": {"bundleId": m["appleBundleId"]}}}, {}, {"data": {"attributes": {"promotionalText": promo}}}
+        ]) as req:
+            listing.apple_sync(None, m)
+            self.assertEqual(req.call_args_list[1].kwargs["json"]["data"]["attributes"], {"promotionalText": promo})
+
+
+if __name__ == "__main__":
+    unittest.main()
