@@ -60,7 +60,7 @@ jobs:
           INSERT INTO point_ledger VALUES('entry','fixture','order','credit',100,1);
           SQL
           bash scripts/database-migrate.sh
-          test "$(psql -X -Atc 'SELECT COUNT(*) FROM schema_migrations')" = 2
+          test "$(psql -X -Atc 'SELECT COUNT(*) FROM schema_migrations')" = 3
           test "$(psql -X -Atc 'SELECT SUM(delta) FROM point_ledger')" = 100
           psql -X -v ON_ERROR_STOP=1 <<'SQL'
           DO $ledger_check$ BEGIN
