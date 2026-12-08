@@ -15,10 +15,10 @@ const contentPath = /^\/v1\/(?:manifest(?:\.sig)?\.json|points\/(?:policy|versio
 
 export { databaseConfig } from './database.mjs';
 
-export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null } = {}) {
+export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false } = {}) {
   const allowedOrigins = new Set(origins);
   const registrationOpen = Boolean(accountRoutes && registrationEnabled);
-  const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateSync:false,accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
+  const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
   // Keep public diagnostics coarse; never expose credentials, errors or account records.
   let cachedHealth=null, healthAt=0, healthPending=null;
   async function serviceHealth(){
@@ -44,7 +44,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
-      if (path.startsWith('/v1/auth/')) {
+      if (path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/')) {
         const origin=req.headers.origin;
         if(origin){
           res.setHeader('Vary','Origin');
@@ -107,10 +107,11 @@ async function main() {
     await pool.query('SELECT id FROM schema_migrations WHERE id = $1', ['001-baseline.sql']).then(r=>{if(r.rowCount!==1)throw Error('Schema not initialized');});
     accountRoutes = createAccountRoutes({pool,secret:process.env.SCHOOLDAY_AUTH_SECRET,
       allowedEmails:service.registrationEmails, registrationEnabled:service.registrationEnabled, registrationMode:service.registrationMode, restrictLogin:service.restrictLogin,
+      messagingEnabled:service.messagingEnabled,
       origins:service.origins,
       sendCode:createBrevoSender(process.env)});
   }
-  const server = createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins,emailConfigured:Boolean(accountRoutes)});
+  const server = createApi({pool,signedContent,accountRoutes,mode:service.mode,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,origins:service.origins,emailConfigured:Boolean(accountRoutes),messagingEnabled:service.messagingEnabled});
   server.requestTimeout=15000; server.headersTimeout=10000;
   const port = Number(process.env.PORT || 8080);
   if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('Invalid HTTP port');
