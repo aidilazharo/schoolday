@@ -76,6 +76,7 @@ import java.util.UUID
     var challenge by remember{mutableStateOf("")}
     var code by remember{mutableStateOf("")}
     var session by remember{mutableStateOf<LiveSession?>(null)}
+    var page by remember(session?.id){mutableStateOf("Chats")}
     var target by remember{mutableStateOf("")}
     var pairing by remember{mutableStateOf("")}
     var chat by remember{mutableStateOf<LiveChat?>(null)}
@@ -156,13 +157,22 @@ import java.util.UUID
     }
     LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&accepted)))while(true){refresh(c,s);delay(3000)}}
     Surface(Modifier.fillMaxSize()){
-      Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-        Text("schoolday",style=MaterialTheme.typography.headlineLarge)
+      Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
+        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
+        Text("schoolday",style=MaterialTheme.typography.headlineLarge,fontFamily=androidx.compose.ui.text.font.FontFamily.Serif,fontStyle=androidx.compose.ui.text.font.FontStyle.Italic,fontWeight=androidx.compose.ui.text.font.FontWeight.Bold)
+        Spacer(Modifier.weight(1f))
         Row(Modifier.clickable(enabled=!checking){scope.launch{refreshService()}}.semantics{contentDescription=dotLabel+". Check again"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
             Box(Modifier.size(8.dp).background(dotColor,CircleShape))
             Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
         }
+        }
+        HorizontalDivider()
         key(session?.token){StartupQuiz(session?.token)}
+        val activeSession=session
+        if(activeSession!=null&&page=="Chats"){
+            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f))}
+        }else{
+        Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         if(localStoreWarning)Text("Local storage unavailable. Online features remain available.",style=MaterialTheme.typography.bodySmall)
         if(!LiveTransport.configured())Text("Account service is not configured. Ask the Schoolday administrator.",color=MaterialTheme.colorScheme.error)
         if(serviceError){Text("Unable to check account service availability.");TextButton(onClick={scope.launch{refreshService()}}){Text("Retry connection")}}
@@ -203,10 +213,13 @@ import java.util.UUID
                 TextButton(onClick={challenge="";code="";status=""},enabled=!busy){Text("Use another email or request a new code")}
             }
         }else{
+            if(page=="Profile"){
             Text(s.name,style=MaterialTheme.typography.headlineSmall);Text(s.email)
             OutlinedButton(onClick={act{reset();LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}},enabled=!busy){Text("Sign out")}
             HorizontalDivider()
             if(capabilities?.optBoolean("walletSettlement")==true)LivePointsWallet(token=s.token)
+            }
+            if(page=="Private"){
             if(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&chat!=null&&accepted)){
             Text("Private chat",style=MaterialTheme.typography.titleLarge)
             Text("Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.",style=MaterialTheme.typography.bodySmall)
@@ -258,11 +271,21 @@ import java.util.UUID
                 }},enabled=!busy&&accepted&&message.isNotBlank()){Text("Send")}
                 OutlinedButton(onClick={act{refresh(c,s)}},enabled=!busy){Text("Refresh messages")}
             }
-            }else Text("Messaging and points purchases are not yet available.")
+            }else Text("Private messaging is not currently available.")
+            }
         }
         if(status.isNotBlank())Text(status)
         HorizontalDivider()
-
+        }
+        }
+        if(activeSession!=null){
+            HorizontalDivider()
+            NavigationBar(containerColor=Color.White){
+                listOf("Chats" to "▤","Private" to "◉","Profile" to "○").forEach{(name,symbol)->
+                    NavigationBarItem(selected=page==name,onClick={if(!busy){page=name;if(name!="Private")nearbyEnabled=false}},icon={Text(symbol)},label={Text(name)},enabled=!busy)
+                }
+            }
+        }
       }
     }
 }
