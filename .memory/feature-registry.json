@@ -1,0 +1,2728 @@
+{
+  "schemaVersion": 1,
+  "project": "Schoolday",
+  "baseline": {
+    "sourceCommit": "292bdabcef8acbfdd8841320ba77e9079c42725a",
+    "date": "2026-12-08",
+    "sources": [
+      "shared/modules/catalog.json",
+      "shared/modules/destinations.json",
+      "shared/modules/group-settings.json",
+      ".memory/implementation-backlog.json",
+      "apps/app/src/LiveApp.tsx",
+      "apps/ios/Schoolday/LiveSchooldayView.swift",
+      "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt",
+      "apps/api/src/server.mjs",
+      "docs/production-messaging.md",
+      "docs/production-institution-rooms.md"
+    ]
+  },
+  "statuses": [
+    "not_assessed",
+    "not_started",
+    "partial",
+    "in_progress",
+    "blocked",
+    "implemented",
+    "verified",
+    "released",
+    "not_applicable"
+  ],
+  "platforms": [
+    "web",
+    "android",
+    "ios",
+    "api",
+    "database"
+  ],
+  "policy": {
+    "sourceOfTruth": "Demo module and group settings catalogues define scope; implementation-backlog.json defines technical task scheduling.",
+    "counting": "40 modules and 24 nested group functions are tracked separately. Group functions overlap modules and must not be counted as independent top-level modules.",
+    "statusMeaning": "not_assessed = no detailed production audit; partial = concrete source evidence but incomplete acceptance; implemented = code complete without verified acceptance; verified = feature-specific acceptance passed; released = deployment verified. Menu presence and successful general CI are not completion evidence.",
+    "maintenance": "After every feature implementation or repair, update only affected feature/platform statuses and backlog links; attach exact source commit, tests, deployment and blockers. Append history in implementation-log.json. Keep catalogues in sync. Do not mark unknown or missing evidence as success. Automatic updates require separate runner integration.",
+    "acceptanceGate": "Do not mark verified or released without evidence for each applicable platform and task-specific acceptance."
+  },
+  "summary": {
+    "moduleCount": 40,
+    "groupFunctionCount": 24,
+    "primaryDestinations": 23,
+    "menuEnabledModules": 4,
+    "moduleStatuses": {
+      "partial": 6,
+      "not_assessed": 34
+    },
+    "groupStatuses": {
+      "not_assessed": 24
+    },
+    "verifiedOrReleasedModules": 0
+  },
+  "modules": [
+    {
+      "id": "Chats",
+      "title": "Chats",
+      "category": "Connect",
+      "destination": "Chats",
+      "demoStatus": "local",
+      "role": "all",
+      "productionMenuEnabled": true,
+      "status": "partial",
+      "platforms": {
+        "web": "partial",
+        "android": "partial",
+        "ios": "partial",
+        "api": "partial",
+        "database": "partial"
+      },
+      "backlogIds": [
+        "SD-016",
+        "SD-017",
+        "SD-018",
+        "SD-020",
+        "SD-025",
+        "SD-028",
+        "SD-035"
+      ],
+      "evidence": [
+        "apps/app/src/LiveApp.tsx",
+        "apps/ios/Schoolday/LiveSchooldayView.swift",
+        "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt",
+        "docs/production-institution-rooms.md",
+        "docs/production-messaging.md"
+      ],
+      "remaining": "Verify institution-room capability, approved membership, private and group delivery across clients, moderation, notifications, durable history and real-device acceptance.",
+      "acceptance": {
+        "demoFields": [],
+        "demoRecords": [],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Games",
+      "title": "Games",
+      "category": "Connect",
+      "destination": "Games",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-039"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [],
+        "demoRecords": [
+          "Schoolday World",
+          "Chess",
+          "Tic-Tac-Toe"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Calls",
+      "title": "Voice & video calls",
+      "category": "Connect",
+      "destination": "Calls",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-038",
+        "SD-043"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Contact",
+          "Call type"
+        ],
+        "demoRecords": [
+          "Learning group",
+          "Educator"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Classroom",
+      "title": "Live classes",
+      "category": "Connect",
+      "destination": "Calls",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-038",
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Class title",
+          "Schedule",
+          "Meeting link"
+        ],
+        "demoRecords": [
+          "Mathematics lesson",
+          "Research seminar"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Files",
+      "title": "Files & media",
+      "category": "Learn",
+      "destination": "Materials",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-019"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "File name",
+          "Description"
+        ],
+        "demoRecords": [
+          "Lesson notes.pdf",
+          "Science project.jpg"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Alerts",
+      "title": "Emergency alerts",
+      "category": "Connect",
+      "destination": "Chats",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-020",
+        "SD-025"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Notice",
+          "Audience",
+          "Message"
+        ],
+        "demoRecords": [
+          "Institution closure drill",
+          "Weather advisory"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Offline",
+      "title": "Offline & LoRa",
+      "category": "Me",
+      "destination": "Security",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "partial",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "partial",
+        "ios": "partial",
+        "api": "partial",
+        "database": "partial"
+      },
+      "backlogIds": [
+        "SD-016",
+        "SD-027",
+        "SD-036",
+        "SD-037",
+        "SD-043"
+      ],
+      "evidence": [
+        "docs/production-messaging.md"
+      ],
+      "remaining": "Complete BLE, browser peer transport, LoRa bridge, offline identity and durable cross-device synchronization. Native nearby Wi-Fi requires controlled testing.",
+      "acceptance": {
+        "demoFields": [
+          "Device",
+          "Transport"
+        ],
+        "demoRecords": [
+          "Bluetooth",
+          "Wi-Fi",
+          "LoRa bridge"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Quiz",
+      "title": "Quiz",
+      "category": "Learn",
+      "destination": "Quiz",
+      "demoStatus": "local",
+      "role": "all",
+      "productionMenuEnabled": true,
+      "status": "partial",
+      "platforms": {
+        "web": "partial",
+        "android": "partial",
+        "ios": "partial",
+        "api": "partial",
+        "database": "partial"
+      },
+      "backlogIds": [
+        "SD-021",
+        "SD-022",
+        "SD-023"
+      ],
+      "evidence": [
+        "apps/api/src/quick-quiz.mjs",
+        "apps/api/src/accounts.mjs",
+        "apps/app/src/StartupQuiz.tsx"
+      ],
+      "remaining": "Complete age/curriculum question selection, verified offline downloads, progress and teacher publishing, anti-abuse and cross-platform acceptance.",
+      "acceptance": {
+        "demoFields": [],
+        "demoRecords": [],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Gate",
+      "title": "Quiz Unlock",
+      "category": "Learn",
+      "destination": "Quiz",
+      "demoStatus": "partial",
+      "role": "student",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-041",
+        "SD-045"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [],
+        "demoRecords": [],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Courses",
+      "title": "Subjects & courses",
+      "category": "Learn",
+      "destination": "Courses",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Course code",
+          "Title",
+          "Education level"
+        ],
+        "demoRecords": [
+          "Mathematics Year 5",
+          "Research methodology"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Materials",
+      "title": "Learning materials",
+      "category": "Learn",
+      "destination": "Materials",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-019",
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Resource",
+          "Subject",
+          "File"
+        ],
+        "demoRecords": [
+          "Workbook",
+          "Research guide"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Assignments",
+      "title": "Assignments",
+      "category": "Learn",
+      "destination": "Assignments",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Assignment",
+          "Due date",
+          "Submission"
+        ],
+        "demoRecords": [
+          "Science project",
+          "Essay draft"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "QuizDraft",
+      "title": "Quiz editor",
+      "category": "Learn",
+      "destination": "Quiz",
+      "demoStatus": "partial",
+      "role": "staff",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-022",
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [],
+        "demoRecords": [],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Assessment",
+      "title": "Assessment & exams",
+      "category": "Learn",
+      "destination": "Quiz",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-022",
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Assessment",
+          "Curriculum",
+          "Rubric"
+        ],
+        "demoRecords": [
+          "PBD mastery",
+          "UASA",
+          "Semester assessment"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Grades",
+      "title": "Grades & progress",
+      "category": "Learn",
+      "destination": "Grades",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Subject",
+          "Grade",
+          "Feedback"
+        ],
+        "demoRecords": [
+          "Mathematics",
+          "Science"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Research",
+      "title": "Research & supervision",
+      "category": "Learn",
+      "destination": "Research",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Research title",
+          "Milestone",
+          "Target date"
+        ],
+        "demoRecords": [
+          "Proposal defence",
+          "Literature review",
+          "Viva"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Internship",
+      "title": "Practical training & internship",
+      "category": "Achievements",
+      "destination": "Career",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Placement",
+          "Competency",
+          "Evidence"
+        ],
+        "demoRecords": [
+          "Workshop safety",
+          "Industry placement"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Calendar",
+      "title": "Calendar",
+      "category": "Campus",
+      "destination": "Calendar",
+      "demoStatus": "partial",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042",
+        "SD-025"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Event",
+          "Date",
+          "Venue"
+        ],
+        "demoRecords": [
+          "Science exhibition",
+          "Mathematics assessment"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "EventDraft",
+      "title": "Event planner",
+      "category": "Campus",
+      "destination": "Calendar",
+      "demoStatus": "partial",
+      "role": "staff",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [],
+        "demoRecords": [],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Attendance",
+      "title": "Attendance",
+      "category": "Campus",
+      "destination": "Attendance",
+      "demoStatus": "partial",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Session",
+          "Date",
+          "Student identity"
+        ],
+        "demoRecords": [
+          "Morning class",
+          "Online seminar"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Timetable",
+      "title": "Timetable",
+      "category": "Campus",
+      "destination": "Calendar",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Subject",
+          "Time",
+          "Room"
+        ],
+        "demoRecords": [
+          "Mathematics 08:00",
+          "Science 10:00"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Institutions",
+      "title": "Institutions & enrolment",
+      "category": "Campus",
+      "destination": "Institutions",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": true,
+      "status": "partial",
+      "platforms": {
+        "web": "partial",
+        "android": "partial",
+        "ios": "partial",
+        "api": "partial",
+        "database": "partial"
+      },
+      "backlogIds": [
+        "SD-002",
+        "SD-003",
+        "SD-004",
+        "SD-031",
+        "SD-047"
+      ],
+      "evidence": [
+        "apps/api/src/institution-directory.mjs",
+        "apps/api/src/server.mjs",
+        "docs/production-institution-rooms.md"
+      ],
+      "remaining": "Import and verify the national catalogue, preserve source identifiers, add verified onboarding and institution/role membership administration; confirm the deployed API.",
+      "acceptance": {
+        "demoFields": [
+          "Institution",
+          "Programme",
+          "Student ID"
+        ],
+        "demoRecords": [
+          "Sample primary school",
+          "Sample university"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Activities",
+      "title": "Clubs, sports & esports",
+      "category": "Campus",
+      "destination": "Activities",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-035",
+        "SD-039",
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Activity",
+          "Team",
+          "Date"
+        ],
+        "demoRecords": [
+          "Science club",
+          "Esports tournament"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Library",
+      "title": "Library & learning resources",
+      "category": "Learn",
+      "destination": "Materials",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Book title",
+          "Resource ID"
+        ],
+        "demoRecords": [
+          "SPBT textbook",
+          "Research handbook"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Services",
+      "title": "Student services",
+      "category": "Campus",
+      "destination": "Services",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Service",
+          "Request details"
+        ],
+        "demoRecords": [
+          "Transport",
+          "Hostel",
+          "Canteen"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Welfare",
+      "title": "Welfare & accessibility",
+      "category": "Campus",
+      "destination": "Services",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-004",
+        "SD-005",
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Support type",
+          "Preferred time"
+        ],
+        "demoRecords": [
+          "Counselling",
+          "Learning support",
+          "Financial aid"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Administration",
+      "title": "Institution administration",
+      "category": "Campus",
+      "destination": "Institutions",
+      "demoStatus": "preview",
+      "role": "staff",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-005",
+        "SD-035"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Record type",
+          "Title",
+          "Details"
+        ],
+        "demoRecords": [
+          "Institution roster",
+          "Community meeting",
+          "Group placement"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "University",
+      "title": "Academic administration",
+      "category": "Campus",
+      "destination": "Institutions",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Programme",
+          "Course code",
+          "Semester"
+        ],
+        "demoRecords": [
+          "Course registration",
+          "Final year project",
+          "Credits"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Rewards",
+      "title": "Rewards",
+      "category": "Achievements",
+      "destination": "Rewards",
+      "demoStatus": "local",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "partial",
+      "platforms": {
+        "web": "partial",
+        "android": "partial",
+        "ios": "partial",
+        "api": "partial",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-023",
+        "SD-040",
+        "SD-044",
+        "SD-045"
+      ],
+      "evidence": [
+        "apps/app/src/LiveApp.tsx",
+        "apps/api/src/accounts.mjs",
+        "apps/api/src/server.mjs"
+      ],
+      "remaining": "Wallet UI exists behind capability gating; walletSettlement is false in current API. Verify authoritative ledger, supported purchases, abuse protection and redemption before release.",
+      "acceptance": {
+        "demoFields": [],
+        "demoRecords": [],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Certificates",
+      "title": "Certificates",
+      "category": "Achievements",
+      "destination": "Certificates",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Certificate ID",
+          "Issuer"
+        ],
+        "demoRecords": [
+          "Science participation",
+          "Internship completion"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "CertificateDraft",
+      "title": "Certificate studio",
+      "category": "Achievements",
+      "destination": "Certificates",
+      "demoStatus": "partial",
+      "role": "staff",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [],
+        "demoRecords": [],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Portfolio",
+      "title": "Portfolio & co-curricular activities",
+      "category": "Achievements",
+      "destination": "Portfolio",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Achievement",
+          "Category",
+          "Evidence"
+        ],
+        "demoRecords": [
+          "Science project",
+          "Football club"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Credentials",
+      "title": "Micro-credentials & transcripts",
+      "category": "Achievements",
+      "destination": "Certificates",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Credential",
+          "Issuer",
+          "Reference"
+        ],
+        "demoRecords": [
+          "Digital literacy",
+          "Academic transcript"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Career",
+      "title": "Career & alumni",
+      "category": "Achievements",
+      "destination": "Career",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Interest",
+          "Programme",
+          "Details"
+        ],
+        "demoRecords": [
+          "Industry mentoring",
+          "Graduate placement"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Profile",
+      "title": "Profile & family",
+      "category": "Me",
+      "destination": "Profile",
+      "demoStatus": "local",
+      "role": "all",
+      "productionMenuEnabled": true,
+      "status": "partial",
+      "platforms": {
+        "web": "partial",
+        "android": "partial",
+        "ios": "partial",
+        "api": "partial",
+        "database": "partial"
+      },
+      "backlogIds": [
+        "SD-001",
+        "SD-003",
+        "SD-004",
+        "SD-006"
+      ],
+      "evidence": [
+        "apps/api/src/accounts.mjs",
+        "apps/app/src/LiveApp.tsx",
+        "apps/ios/Schoolday/LiveSchooldayView.swift",
+        "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt"
+      ],
+      "remaining": "Complete verified recovery, profile editing, multiple roles, guardians, family links, account deletion and real-device session validation.",
+      "acceptance": {
+        "demoFields": [],
+        "demoRecords": [],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "FamilyControls",
+      "title": "Family Controls",
+      "category": "Me",
+      "destination": "FamilyControls",
+      "demoStatus": "partial",
+      "role": "parent",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-004",
+        "SD-041",
+        "SD-045"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [],
+        "demoRecords": [],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Friends",
+      "title": "Friends & relationships",
+      "category": "Connect",
+      "destination": "Friends",
+      "demoStatus": "partial",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-004",
+        "SD-017"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Identity code",
+          "Relationship"
+        ],
+        "demoRecords": [
+          "Friend requests",
+          "Parent links"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Security",
+      "title": "Security & devices",
+      "category": "Me",
+      "destination": "Security",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-001",
+        "SD-011",
+        "SD-012",
+        "SD-013",
+        "SD-014",
+        "SD-015",
+        "SD-026"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Device",
+          "Verification method"
+        ],
+        "demoRecords": [
+          "This device",
+          "Other device"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Safety",
+      "title": "Safety & moderation",
+      "category": "Me",
+      "destination": "Support",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-004",
+        "SD-005",
+        "SD-006",
+        "SD-033"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Report category",
+          "Description"
+        ],
+        "demoRecords": [
+          "Blocked accounts",
+          "Report queue"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "Support",
+      "title": "Help & accessibility",
+      "category": "Me",
+      "destination": "Support",
+      "demoStatus": "preview",
+      "role": "all",
+      "productionMenuEnabled": false,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-033",
+        "SD-035"
+      ],
+      "evidence": [],
+      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "acceptance": {
+        "demoFields": [
+          "Topic",
+          "Message"
+        ],
+        "demoRecords": [
+          "Accessibility settings",
+          "Contact support"
+        ],
+        "required": [
+          "Required platform implementations and permissions verified",
+          "Task-specific integration and regression evidence linked to exact commit",
+          "Physical-device and accessibility acceptance where applicable",
+          "Production deployment and capability gates verified before released"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    }
+  ],
+  "groupFunctions": [
+    {
+      "id": "group-info",
+      "title": "Group information",
+      "parentModule": "Chats",
+      "demoFields": [
+        "Group name",
+        "Description",
+        "Visibility"
+      ],
+      "demoAction": "Save group information",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-members",
+      "title": "Members",
+      "parentModule": "Chats",
+      "demoFields": [],
+      "demoAction": null,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-invite",
+      "title": "Invitations & join requests",
+      "parentModule": "Chats",
+      "demoFields": [
+        "Member or invitation code",
+        "Invitation expiry",
+        "Join request note"
+      ],
+      "demoAction": "Send invitation",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-roles",
+      "title": "Administrators & roles",
+      "parentModule": "Administration",
+      "demoFields": [
+        "Member",
+        "Proposed role",
+        "Reason"
+      ],
+      "demoAction": "Assign role",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-election",
+      "title": "Admin election",
+      "parentModule": "Administration",
+      "demoFields": [],
+      "demoAction": null,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-recall",
+      "title": "Administrator recall",
+      "parentModule": "Administration",
+      "demoFields": [
+        "Administrator",
+        "Reason for recall"
+      ],
+      "demoAction": "Start recall vote",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-polls",
+      "title": "Group polls",
+      "parentModule": "Chats",
+      "demoFields": [
+        "Question",
+        "Option 1",
+        "Option 2",
+        "Closing date"
+      ],
+      "demoAction": "Publish poll",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-permissions",
+      "title": "Permissions",
+      "parentModule": "Administration",
+      "demoFields": [],
+      "demoAction": null,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-005",
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-rules",
+      "title": "Group rules",
+      "parentModule": "Administration",
+      "demoFields": [
+        "Rules",
+        "Member responsibilities"
+      ],
+      "demoAction": "Save rules",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-005",
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-announcements",
+      "title": "Announcements & pinned messages",
+      "parentModule": "Alerts",
+      "demoFields": [
+        "Announcement",
+        "Message reference"
+      ],
+      "demoAction": "Pin announcement",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-020",
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-calls",
+      "title": "Group calls",
+      "parentModule": "Calls",
+      "demoFields": [
+        "Meeting title",
+        "Start time"
+      ],
+      "demoAction": "Start call",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-038"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-files",
+      "title": "Media & documents",
+      "parentModule": "Files",
+      "demoFields": [
+        "File name",
+        "Description"
+      ],
+      "demoAction": "Share file",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-019"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-events",
+      "title": "Group events",
+      "parentModule": "Calendar",
+      "demoFields": [
+        "Event title",
+        "Date and time",
+        "Location"
+      ],
+      "demoAction": "Create event",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-tasks",
+      "title": "Group tasks",
+      "parentModule": "Assignments",
+      "demoFields": [
+        "Task",
+        "Assigned member",
+        "Due date"
+      ],
+      "demoAction": "Assign task",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-quizzes",
+      "title": "Group quizzes",
+      "parentModule": "Quiz",
+      "demoFields": [
+        "Quiz title",
+        "Question",
+        "Answer choices"
+      ],
+      "demoAction": "Assign quiz",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-022",
+        "SD-042"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-attendance",
+      "title": "Attendance",
+      "parentModule": "Attendance",
+      "demoFields": [
+        "Session",
+        "Date",
+        "Member reference"
+      ],
+      "demoAction": "Record attendance",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-certificates",
+      "title": "Certificates",
+      "parentModule": "Certificates",
+      "demoFields": [
+        "Recipient",
+        "Achievement",
+        "Issuer"
+      ],
+      "demoAction": "Issue certificate",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-042"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-notes",
+      "title": "Shared notes",
+      "parentModule": "Materials",
+      "demoFields": [
+        "Title",
+        "Note"
+      ],
+      "demoAction": "Save note",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-019",
+        "SD-042"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-search",
+      "title": "Search messages",
+      "parentModule": "Chats",
+      "demoFields": [
+        "Search text"
+      ],
+      "demoAction": "Search messages",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-028"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-notifications",
+      "title": "Notifications",
+      "parentModule": "Alerts",
+      "demoFields": [
+        "Notification preference",
+        "Mute duration"
+      ],
+      "demoAction": "Save preference",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-025"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-activity",
+      "title": "Activity log",
+      "parentModule": "Administration",
+      "demoFields": [],
+      "demoAction": null,
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-005",
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-safety",
+      "title": "Report & moderation",
+      "parentModule": "Safety",
+      "demoFields": [
+        "Member or message reference",
+        "Reason"
+      ],
+      "demoAction": "Submit report",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-005",
+        "SD-033",
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-archive",
+      "title": "Archive group",
+      "parentModule": "Chats",
+      "demoFields": [
+        "Reason"
+      ],
+      "demoAction": "Archive group",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    },
+    {
+      "id": "group-leave",
+      "title": "Leave group",
+      "parentModule": "Chats",
+      "demoFields": [
+        "Reason (optional)"
+      ],
+      "demoAction": "Leave group",
+      "status": "not_assessed",
+      "platforms": {
+        "web": "not_assessed",
+        "android": "not_assessed",
+        "ios": "not_assessed",
+        "api": "not_assessed",
+        "database": "not_assessed"
+      },
+      "backlogIds": [
+        "SD-003",
+        "SD-035"
+      ],
+      "evidence": [
+        "shared/modules/group-settings.json"
+      ],
+      "remaining": "Audit actual production support and complete authorized, institution-scoped behavior; do not infer functionality from the demo screen.",
+      "acceptance": {
+        "required": [
+          "Verify authorization, role boundaries and cross-institution isolation",
+          "Verify functional behavior and persistence on supported platforms",
+          "Link task-specific tests and release evidence"
+        ]
+      },
+      "verification": {
+        "commit": null,
+        "tests": [],
+        "deployment": null
+      }
+    }
+  ]
+}

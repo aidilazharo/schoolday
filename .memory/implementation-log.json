@@ -1,0 +1,521 @@
+{
+  "schemaVersion": 1,
+  "project": "Schoolday",
+  "baseline": {
+    "date": "2026-12-08",
+    "sourceCommit": "292bdabcef8acbfdd8841320ba77e9079c42725a",
+    "scope": "Recent 12 main-branch commits and available GitHub Actions observations; not a complete historical reconstruction.",
+    "source": "GitHub commit history and workflow runs"
+  },
+  "policy": {
+    "appendOnly": "Append uniquely identified implementation, repair, test, build and deployment events. Preserve existing entries. Do not invent outcomes.",
+    "requiredEventFields": [
+      "id",
+      "kind",
+      "recordedAt",
+      "sourceCommit",
+      "summary",
+      "featureIds",
+      "acceptanceStatus"
+    ],
+    "eventKinds": [
+      "source_change",
+      "implementation",
+      "repair",
+      "test",
+      "build",
+      "deployment",
+      "verification",
+      "blocker",
+      "audit"
+    ],
+    "evidenceRules": "Use actual commit SHA, task IDs, feature IDs, workflow/job/deployment IDs and observed outcomes. A build pass is not feature acceptance or release. Keep credentials, personal data and raw logs out of this file.",
+    "automation": "Codex and the server runner should append events after observed work and update the feature registry; these files establish the schema but do not install automatic writers."
+  },
+  "entries": [
+    {
+      "id": "commit-427ce15cf3645c54149aa50b0c7642b267f3c214",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T03:39:44Z",
+      "sourceCommit": "427ce15cf3645c54149aa50b0c7642b267f3c214",
+      "summary": "Verify additive table and index migrations in Android local store",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-2e1fd53a482b885eb1f6c39a2a96729c0728d741",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T03:40:18Z",
+      "sourceCommit": "2e1fd53a482b885eb1f6c39a2a96729c0728d741",
+      "summary": "Fix institution workspace native compile errors found in CI",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [
+        "Chats"
+      ],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-c7730dc01dda86227245727ee98d58626ff2341e",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T03:40:22Z",
+      "sourceCommit": "c7730dc01dda86227245727ee98d58626ff2341e",
+      "summary": "Fix institution workspace native compile errors found in CI",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [
+        "Chats"
+      ],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-ba6ec870253b48edfaabc9a0769da047e7b65429",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T03:40:50Z",
+      "sourceCommit": "ba6ec870253b48edfaabc9a0769da047e7b65429",
+      "summary": "Document controlled production institution room rollout and least privilege grants",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [
+        "Chats",
+        "Institutions"
+      ],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-12e65645643a77879861076d250261e3c4290d9f",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T03:41:09Z",
+      "sourceCommit": "12e65645643a77879861076d250261e3c4290d9f",
+      "summary": "Extend responsive browser checks to real institution workspace and read-only rooms",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [
+        "Chats"
+      ],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-7823eaaf4009a5259b6af6eefec7c179563191a8",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T05:25:41Z",
+      "sourceCommit": "7823eaaf4009a5259b6af6eefec7c179563191a8",
+      "summary": "Add read-only Schoolday DigitalOcean health and deployment diagnostics",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-69859e4da21376f638383d6257ca4caa55ef3429",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T05:25:50Z",
+      "sourceCommit": "69859e4da21376f638383d6257ca4caa55ef3429",
+      "summary": "Expose Schoolday DigitalOcean diagnostics through server-runner cloud-check",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [],
+      "testRuns": [
+        {
+          "workflow": "Publish numbered development release",
+          "runId": 48001876826,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T06:24:07Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48001876826"
+        },
+        {
+          "workflow": "Web test and Pages",
+          "runId": 48001325473,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T06:23:44Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48001325473"
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-8706f3b6e143da463b91d9c37618214d94ab1fff",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T07:35:56Z",
+      "sourceCommit": "8706f3b6e143da463b91d9c37618214d94ab1fff",
+      "summary": "Add hourly serialized Android and iOS store listing synchronization",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [],
+      "testRuns": [
+        {
+          "workflow": "Publish numbered development release",
+          "runId": 48012482901,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T07:39:22Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48012482901"
+        },
+        {
+          "workflow": "Native build checks",
+          "runId": 48012025135,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T07:39:08Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48012025135"
+        },
+        {
+          "workflow": "Account and messaging service",
+          "runId": 48012025111,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T07:36:11Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48012025111"
+        },
+        {
+          "workflow": "Release scheduler checks",
+          "runId": 48012024987,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T07:37:36Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48012024987"
+        },
+        {
+          "workflow": "Database migration checks",
+          "runId": 48012024952,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T07:36:52Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48012024952"
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-108094873add424e865bf9072028bf1bc48eb55d",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T08:12:54Z",
+      "sourceCommit": "108094873add424e865bf9072028bf1bc48eb55d",
+      "summary": "Keep verified Schoolday sessions signed in for 30 days securely",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [
+        "Profile",
+        "Security"
+      ],
+      "testRuns": [
+        {
+          "workflow": "Publish numbered development release",
+          "runId": 48017759721,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T08:14:58Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48017759721"
+        },
+        {
+          "workflow": "Account and messaging service",
+          "runId": 48017476728,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T08:13:10Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48017476728"
+        },
+        {
+          "workflow": "API CI",
+          "runId": 48017476624,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T08:13:22Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48017476624"
+        },
+        {
+          "workflow": "Release scheduler checks",
+          "runId": 48017476573,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T08:14:47Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48017476573"
+        },
+        {
+          "workflow": "Database migration checks",
+          "runId": 48017476568,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T08:13:49Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48017476568"
+        },
+        {
+          "workflow": "Native build checks",
+          "runId": 48017476405,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T08:14:46Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48017476405"
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-4ee3e0df50b1764f0449a22029cc9749d551910d",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T11:33:32Z",
+      "sourceCommit": "4ee3e0df50b1764f0449a22029cc9749d551910d",
+      "summary": "Improve quick quiz answer cards and download image questions from API",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [
+        "Quiz"
+      ],
+      "testRuns": [
+        {
+          "workflow": "Publish numbered development release",
+          "runId": 48051322702,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:36:13Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48051322702"
+        },
+        {
+          "workflow": "Account and messaging service",
+          "runId": 48050934031,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:33:48Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48050934031"
+        },
+        {
+          "workflow": "Native build checks",
+          "runId": 48050934017,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:35:56Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48050934017"
+        },
+        {
+          "workflow": "Database migration checks",
+          "runId": 48050933972,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:34:35Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48050933972"
+        },
+        {
+          "workflow": "Release scheduler checks",
+          "runId": 48050933947,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:35:31Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48050933947"
+        },
+        {
+          "workflow": "API CI",
+          "runId": 48050933876,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:34:02Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48050933876"
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-343eec62ba3f943cebce9461ef13c6963b4f56c1",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T11:41:59Z",
+      "sourceCommit": "343eec62ba3f943cebce9461ef13c6963b4f56c1",
+      "summary": "Simplify Schoolday sign-in and registration screens",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [
+        "Profile"
+      ],
+      "testRuns": [
+        {
+          "workflow": "Publish numbered development release",
+          "runId": 48052750685,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:45:07Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48052750685"
+        },
+        {
+          "workflow": "Database migration checks",
+          "runId": 48052284091,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:43:03Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48052284091"
+        },
+        {
+          "workflow": "Account and messaging service",
+          "runId": 48052284059,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:42:16Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48052284059"
+        },
+        {
+          "workflow": "Release scheduler checks",
+          "runId": 48052284023,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:43:44Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48052284023"
+        },
+        {
+          "workflow": "Native build checks",
+          "runId": 48052284019,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:44:57Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48052284019"
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": []
+    },
+    {
+      "id": "commit-292bdabcef8acbfdd8841320ba77e9079c42725a",
+      "kind": "source_change",
+      "recordedAt": "2026-12-08T11:52:57Z",
+      "sourceCommit": "292bdabcef8acbfdd8841320ba77e9079c42725a",
+      "summary": "Restore demo navigation and add Malaysia institution directory API",
+      "actor": null,
+      "actorNote": "Git commit metadata does not establish whether Codex performed the work.",
+      "featureIds": [
+        "Institutions"
+      ],
+      "testRuns": [
+        {
+          "workflow": "Publish numbered development release",
+          "runId": 48054364106,
+          "status": "completed",
+          "conclusion": "skipped",
+          "updatedAt": "2026-12-08T11:54:56Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48054364106"
+        },
+        {
+          "workflow": "Release scheduler checks",
+          "runId": 48054059679,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:54:22Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48054059679"
+        },
+        {
+          "workflow": "Native build checks",
+          "runId": 48054059655,
+          "status": "completed",
+          "conclusion": "failure",
+          "updatedAt": "2026-12-08T11:54:50Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48054059655",
+          "jobs": [
+            {
+              "name": "android",
+              "jobId": 147434859783,
+              "conclusion": "success"
+            },
+            {
+              "name": "ios",
+              "jobId": 147434860348,
+              "conclusion": "failure"
+            }
+          ]
+        },
+        {
+          "workflow": "API CI",
+          "runId": 48054059638,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:53:25Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48054059638"
+        },
+        {
+          "workflow": "Account and messaging service",
+          "runId": 48054059635,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:53:12Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48054059635"
+        },
+        {
+          "workflow": "Database migration checks",
+          "runId": 48054059529,
+          "status": "completed",
+          "conclusion": "success",
+          "updatedAt": "2026-12-08T11:53:59Z",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/48054059529"
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "iOS native build failed in GitHub Actions run 48054059655; diagnose and revalidate before release.",
+        "National Malaysia institution catalogue import remains pending; only featured entries are included by default.",
+        "Live DigitalOcean deployment and real-device acceptance were not verified in this audit."
+      ]
+    }
+  ]
+}
