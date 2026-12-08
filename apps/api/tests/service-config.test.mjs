@@ -26,3 +26,10 @@ test('public registration does not need an email allowlist and ignores it for el
  assert.deepEqual(c.registrationEmails,[]);
  assert.equal(serviceConfig({...env,SCHOOLDAY_REGISTRATION_ENABLED:'false'}).registrationMode,'closed');
 });
+
+test('explicit public production flags ignore invalid obsolete pilot settings',()=>{
+ const c=serviceConfig({SCHOOLDAY_ENV:'production',SCHOOLDAY_AUTH_ENABLED:'true',SCHOOLDAY_REGISTRATION_ENABLED:'true',SCHOOLDAY_REGISTRATION_MODE:'public',SCHOOLDAY_MESSAGING_ENABLED:'true',SCHOOLDAY_PILOT_ENABLED:'obsolete',SCHOOLDAY_PILOT_EMAILS:'obsolete'});
+ assert.equal(c.authEnabled,true);assert.equal(c.registrationEnabled,true);assert.equal(c.messagingEnabled,true);assert.deepEqual(c.registrationEmails,[]);
+ assert.throws(()=>serviceConfig({SCHOOLDAY_WEB_ORIGINS:'https://app.schoolday.my/'}),/SCHOOLDAY_WEB_ORIGINS/);
+ assert.throws(()=>serviceConfig({SCHOOLDAY_AUTH_ENABLED:'TRUE'}),/SCHOOLDAY_AUTH_ENABLED/);
+});
