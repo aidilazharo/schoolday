@@ -2,6 +2,10 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0">
 <dict>
+  <key>NSLocalNetworkUsageDescription</key>
+  <string>Schoolday uses your local Wi-Fi to find an already paired contact and exchange encrypted messages when internet access is unavailable.</string>
+  <key>NSBonjourServices</key>
+  <array><string>_schoolday._tcp</string></array>
   <key>SchooldayAPIBaseURL</key>
   <string>$(SCHOOLDAY_API_URL)</string>
   <!-- Current iOS app uses OS-provided cryptography only. Reassess if encryption implementation changes. -->
