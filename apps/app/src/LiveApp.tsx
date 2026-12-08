@@ -2,7 +2,6 @@ import {useState,useEffect,useRef} from 'react';
 import './live.css';
 import {StartupQuiz} from './StartupQuiz';
 import {Wallet} from './Wallet';
-import {StudyToPlay} from './StudyToPlay';
 import {prepareLiveStore} from './liveStore';
 import {queueEncryptedMessage,pendingEncryptedMessages,removeEncryptedMessage} from './encryptedOutbox';
 type User={id:string;fullName:string;email:string};
@@ -69,7 +68,6 @@ export function LiveApp(){
  function reset(){setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');setAdult(false);setConsent(false)}
  return <main className="live-shell"><header><strong>schoolday</strong><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small data-app-version>{version}</small></span></header>
  <StartupQuiz key={session?.token||'guest'} token={session?.token} request={api}/>
- <StudyToPlay/>
  {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
  {!base&&<p role="alert">Account service is not configured. Ask the Schoolday administrator.</p>}
  {base&&serviceError&&<section className="live-card"><p role="alert">Unable to check account service availability. Try again shortly.</p><button onClick={()=>void refreshService()}>Retry connection</button></section>}
