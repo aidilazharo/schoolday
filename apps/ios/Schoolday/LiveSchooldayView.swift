@@ -249,7 +249,7 @@ struct LiveSchooldayView: View {
                 if localStoreWarning { Text("Local storage unavailable. Online features remain available.").font(.caption) }
                 if liveURL == nil { Text("Account service is not configured. Ask the Schoolday administrator.").foregroundStyle(.red) }
                 if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
-                Section { Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required for sign-in and pairing; foreground nearby messaging is optional. Not an emergency service. Sessions and pairing keys are not saved on this device; pending encrypted messages are.").font(.caption);Button {
+                Section { Button {
                     Task { await refreshService() }
                 } label: {
                     HStack(spacing: 6) {
