@@ -93,3 +93,13 @@ test('quick practice API downloads non-rewarded questions with images and explan
  for(const q of pack.questions){assert.ok(q.options.some(o=>o.id===q.correctAnswer));assert.ok(q.explanation)}
  assert.equal((await fetch(url+'/v1/quiz/quick-practice',{headers:{Origin:'https://untrusted.example'}})).status,403);
 });
+
+test('Malaysia institution directory serves featured institutions without membership',async t=>{
+ const url=await serve(t,{});const response=await fetch(url+'/v1/institutions/MY');
+ assert.equal(response.status,200);const pack=await response.json();
+ assert.equal(pack.country,'MY');assert.equal(pack.coverage,'featured-only');
+ assert.equal(pack.institutions.filter(i=>i.featured).length,8);
+ assert.ok(pack.institutions.some(i=>i.name==='SMK Cyberjaya'));
+ assert.ok(pack.institutions.some(i=>i.name.includes('Universiti Malaya')));
+ assert.equal((await fetch(url+'/v1/institutions/MY',{headers:{'If-None-Match':response.headers.get('etag')}})).status,304);
+});

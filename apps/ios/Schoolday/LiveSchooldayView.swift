@@ -123,6 +123,8 @@ struct LiveSchooldayView: View {
     @State private var session: LiveSession?
     @State private var restoring = true
     @State private var page = "Chats"
+    @State private var menuCategory = "Connect"
+    @State private var menuOpen = false
     @State private var target = ""
     @State private var pairing = ""
     @State private var conversationID = ""
@@ -163,6 +165,21 @@ struct LiveSchooldayView: View {
             Group {
             if let session, page == "Chats" {
                 LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true).id(session.user.id)
+            } else if session != nil && page == "Institutions" {
+                LiveInstitutionDirectory()
+            } else if session != nil && page == "ModuleMenu" {
+                Form {
+                    Section(ModuleNavigation.label(menuCategory,"en")){
+                        ForEach(SchoolModules.destinations(menuCategory,"",minor:false,age:18)) { m in
+                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" {
+                                Button { if m.id == "Quiz" {showStartupQuiz=true} else {page=m.id} } label:{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id))}
+                            }else{
+                                HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text("In development").font(.caption).foregroundStyle(.secondary)}
+                            }
+                        }
+                        if menuCategory == "Connect" { Button {page="Private"} label:{Label("Private chat",systemImage:"lock.bubble")} }
+                    }
+                }
             } else {
             Form {
                 if let session {
@@ -294,11 +311,11 @@ struct LiveSchooldayView: View {
             .safeAreaInset(edge:.bottom){
                 if session != nil {
                     HStack(spacing:0){
-                        ForEach(["Chats","Private","Profile"],id:\.self){name in
-                            Button { if !busy { page=name;if name != "Private" { nearbyEnabled=false } } } label:{
-                                VStack(spacing:3){Image(systemName:name=="Chats" ? "bubble.left.and.bubble.right" : name=="Private" ? "lock.bubble" : "person.crop.circle");Text(name).font(.caption2)}
-                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(page==name ? Color.primary : Color.secondary)
-                            }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(page==name ? .isSelected:[])
+                        ForEach(SchoolModules.categories,id:\.self){name in
+                            Button { if !busy { menuCategory=name;page="ModuleMenu";nearbyEnabled=false } } label:{
+                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2");Text(ModuleNavigation.label(name,"en")).font(.caption2)}
+                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color.primary : Color.secondary)
+                            }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(menuCategory==name ? .isSelected:[])
                         }
                     }.padding(.top,5).background(.bar)
                 }
@@ -383,7 +400,7 @@ struct LiveSchooldayView: View {
             challenge=r.requestId; nric=""; status="If eligible, a six-digit code has been sent."
         }
     }
-    private func reset() { LiveSessionStore.clear();page="Chats";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";confirmRegistration=false }
+    private func reset() { LiveSessionStore.clear();page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";confirmRegistration=false }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
@@ -693,5 +710,31 @@ private struct LiveInstitutionThread:View {
             let _:LiveOK=try await liveRequest(path,["id":retryID,"text":text],token:token)
             draft="";retryID="";retryText="";try await refresh()
         } catch {status="Delivery not confirmed. Retry the same message."}
+    }
+}
+
+private struct PublicInstitution:Decodable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?}
+private struct PublicInstitutionPack:Decodable {let institutions:[PublicInstitution];let coverage:String}
+private struct LiveInstitutionDirectory:View {
+    @State private var pack:PublicInstitutionPack?
+    @State private var search=""
+    @State private var error=""
+    @State private var retry=0
+    var body:some View{
+        List {
+            Section("Malaysia institution directory"){
+                Text("Discover schools and universities. Directory listings do not grant access to institution rooms.").font(.caption)
+                if let pack {Text(pack.coverage == "featured-only" ? "Featured institutions only · Nationwide data pending" : "Imported directory · "+String(pack.institutions.count)+" institutions").font(.caption).foregroundStyle(.secondary)}
+                if pack == nil && error.isEmpty {ProgressView("Downloading directory…")}
+                if !error.isEmpty {Text(error).foregroundStyle(.secondary);Button("Retry"){retry += 1}}
+            }
+            if let pack{
+                let filtered=pack.institutions.filter{search.isEmpty || ($0.name+" "+($0.state ?? "")).localizedCaseInsensitiveContains(search)}
+                ForEach(filtered){item in
+                    VStack(alignment:.leading,spacing:4){Text(item.name).font(.headline);Text((item.featured ? "Featured · " : "")+item.kind.capitalized+(item.state.map{" · "+$0} ?? "")).font(.caption).foregroundStyle(.secondary)}
+                }
+            }
+        }.searchable(text:$search,prompt:"Search schools and universities")
+         .task(id:retry){error="";do{pack=try await liveRequest("/v1/institutions/MY")}catch{error="Directory unavailable. Try again."}}
     }
 }

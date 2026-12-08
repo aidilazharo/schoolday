@@ -1,0 +1,116 @@
+import {readFileSync} from 'node:fs';
+import {createHash} from 'node:crypto';
+// Public discovery only: directory entries never confer institutional membership.
+export const featuredInstitutions=[
+  {
+    "id": "my-smk-cyberjaya",
+    "name": "SMK Cyberjaya",
+    "kind": "school",
+    "level": "secondary",
+    "country": "MY",
+    "featured": true,
+    "source": "requested-default",
+    "verification": "pending"
+  },
+  {
+    "id": "my-sk-cyberjaya",
+    "name": "SK Cyberjaya",
+    "kind": "school",
+    "level": "primary",
+    "country": "MY",
+    "featured": true,
+    "source": "requested-default",
+    "verification": "pending"
+  },
+  {
+    "id": "my-sk-jerantut",
+    "name": "SK Jerantut",
+    "kind": "school",
+    "level": "primary",
+    "country": "MY",
+    "featured": true,
+    "source": "requested-default",
+    "verification": "pending"
+  },
+  {
+    "id": "my-um",
+    "name": "Universiti Malaya",
+    "kind": "university",
+    "level": "higher",
+    "country": "MY",
+    "featured": true,
+    "source": "requested-default",
+    "verification": "pending"
+  },
+  {
+    "id": "my-unikl",
+    "name": "Universiti Kuala Lumpur (UniKL)",
+    "kind": "university",
+    "level": "higher",
+    "country": "MY",
+    "featured": true,
+    "source": "requested-default",
+    "verification": "pending"
+  },
+  {
+    "id": "my-uia",
+    "name": "Universiti Islam Antarabangsa Malaysia (UIA / UIAM)",
+    "kind": "university",
+    "level": "higher",
+    "country": "MY",
+    "featured": true,
+    "source": "requested-default",
+    "verification": "pending"
+  },
+  {
+    "id": "my-perdana",
+    "name": "Perdana University",
+    "kind": "university",
+    "level": "higher",
+    "country": "MY",
+    "featured": true,
+    "source": "requested-default",
+    "verification": "pending"
+  },
+  {
+    "id": "my-upm",
+    "name": "Universiti Putra Malaysia (UPM)",
+    "kind": "university",
+    "level": "higher",
+    "country": "MY",
+    "featured": true,
+    "source": "requested-default",
+    "verification": "pending"
+  }
+];
+export const sources=[
+ {name:'KPM / MyGDX school directory',url:'https://www.mygdx.gov.my/en/landing-page/catalog-user/3e061c66-9c0c-480e-85ff-823a05bfeb91'},
+ {name:'JPT public universities',url:'https://jpt.mohe.gov.my/index.php/en/hei/public-hei/public-universities'},
+ {name:'MQA private universities',url:'https://www.mqa.gov.my/mqr/english/eakrbyipts.cfm'}
+];
+const validId=/^[a-zA-Z0-9_-]{1,100}$/;
+export function loadDirectory(path=process.env.SCHOOLDAY_INSTITUTION_DIRECTORY_PATH){
+ const merged=new Map(featuredInstitutions.map(x=>[x.id,x]));
+ let coverage='featured-only',asOf=null;
+ if(path){
+   const raw=readFileSync(path);if(raw.length>20_000_000)throw Error('Institution directory exceeds size limit');
+   const data=JSON.parse(raw);
+   if(data.schemaVersion!==1||!Array.isArray(data.institutions)||!data.institutions.length||data.institutions.length>30000||typeof data.asOf!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(data.asOf))throw Error('Invalid directory snapshot');
+   const seen=new Set();
+   for(const row of data.institutions){
+     if(!row||!validId.test(row.id)||seen.has(row.id)||typeof row.name!=='string'||!row.name.trim()||row.name.length>160||!['school','university','college','kindergarten'].includes(row.kind)||!['primary','secondary','higher','preschool','other'].includes(row.level)||row.country!=='MY'||!['KPM','JPT','MQA'].includes(row.source))throw Error('Invalid institution record');
+     seen.add(row.id);
+     const key=row.name.trim().toLowerCase().replace(/\s+/g,' ');
+     const featured=featuredInstitutions.find(d=>d.id===row.id||d.name.toLowerCase().replace(/\s+/g,' ')===key);
+     if(featured)merged.delete(featured.id);
+     const clean={id:row.id,name:row.name.trim(),kind:row.kind,level:row.level,country:'MY',featured:Boolean(featured),source:row.source,verification:'source-listed'};
+     if(typeof row.state==='string'&&row.state.length<=80)clean.state=row.state;
+     if(typeof row.code==='string'&&row.code.length<=40)clean.code=row.code;
+     merged.set(row.id,clean);
+   }
+   coverage='imported-snapshot';asOf=data.asOf;
+ }
+ const institutions=[...merged.values()].sort((a,b)=>Number(b.featured)-Number(a.featured)||a.name.localeCompare(b.name,'en-MY')||a.id.localeCompare(b.id));
+ const version=createHash('sha256').update(JSON.stringify({institutions,asOf,coverage})).digest('hex').slice(0,16);
+ return {schemaVersion:1,country:'MY',version,coverage,asOf,sources,institutions};
+}

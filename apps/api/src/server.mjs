@@ -9,6 +9,7 @@ import pg from 'pg';
 import { databaseConfig } from './database.mjs';
 import { createAccountRoutes } from './accounts.mjs';
 import { bankVersion, practiceBank } from './quick-quiz.mjs';
+import { loadDirectory } from './institution-directory.mjs';
 import { createBrevoSender } from './brevo.mjs';
 import { serviceConfig } from './service-config.mjs';
 import { build } from '../scripts/build-content.mjs';
@@ -20,6 +21,7 @@ export { databaseConfig } from './database.mjs';
 
 export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false, institutionRoomsEnabled = false } = {}) {
   const allowedOrigins = new Set(origins);
+  const institutionDirectory=loadDirectory();
   const registrationOpen = Boolean(accountRoutes && registrationEnabled);
   const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,institutionRooms:Boolean(accountRoutes && institutionRoomsEnabled),privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
   // Keep public diagnostics coarse; never expose credentials, errors or account records.
@@ -47,7 +49,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
-      if (path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/') || path.startsWith('/v1/rooms/') || path==='/v1/quiz/quick-practice') {
+      if (path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/') || path.startsWith('/v1/rooms/') || path==='/v1/quiz/quick-practice' || path==='/v1/institutions/MY') {
         const origin=req.headers.origin;
         if(origin){
           res.setHeader('Vary','Origin');
@@ -57,6 +59,13 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
           res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS');
         }
         if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
+        if(path==='/v1/institutions/MY'){
+          if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});
+          const etag='"'+institutionDirectory.version+'"';
+          res.setHeader('ETag',etag);
+          if(req.headers['if-none-match']===etag){res.writeHead(304);return res.end()}
+          return json(200,institutionDirectory);
+        }
         if(path==='/v1/quiz/quick-practice'){
           if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});
           return json(200,{bankVersion,mode:'practice',rewardPoints:0,questions:practiceBank});
