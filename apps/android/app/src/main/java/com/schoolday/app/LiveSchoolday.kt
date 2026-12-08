@@ -85,6 +85,14 @@ import java.util.UUID
     var nearbyStatus by remember{mutableStateOf("Nearby Wi-Fi off")}
     var nearby by remember{mutableStateOf<NearbyLan?>(null)}
     var pending by remember{mutableStateOf<Map<String,String>>(emptyMap())}
+    val outbox=remember(context){EncryptedOutbox(context)}
+    LaunchedEffect(chat,session){
+        val c=chat;val s=session
+        if(c!=null&&s!=null)try{
+            val saved=outbox.load(s.id,c.id)
+            if(chat===c&&session===s)pending=saved+pending
+        }catch(e:CancellationException){throw e}catch(_:Exception){localStoreWarning=true}
+    }
     var lines by remember{mutableStateOf<List<LiveLine>>(emptyList())}
     var message by remember{mutableStateOf("")}
     var status by remember{mutableStateOf("")}
@@ -139,6 +147,7 @@ import java.util.UUID
                     for((id,ciphertext) in pending.toMap()){
                         if(chat!==c||session!==s)break
                         LiveTransport.request("/v1/chat/"+c.id+"/messages",JSONObject().put("id",id).put("ciphertext",ciphertext),s.token)
+                        outbox.remove(s.id,c.id,id)
                         if(chat===c&&session===s)pending=pending-id
                     }
                 }
@@ -224,7 +233,7 @@ import java.util.UUID
                         Text("Nearby Wi-Fi (foreground)")
                     }
                     if(nearbyEnabled)Text(nearbyStatus,style=MaterialTheme.typography.bodySmall)
-                    Text("Keep both chats open on the same Wi-Fi. First pair online. Unsent messages remain in memory until this session ends.",style=MaterialTheme.typography.bodySmall)
+                    Text("Keep both chats open on the same Wi-Fi. First pair online. Encrypted pending messages are retained on this device and retried after reopening this chat.",style=MaterialTheme.typography.bodySmall)
                 }
                 if(pending.isNotEmpty())Text("Pending cloud sync: "+pending.size,style=MaterialTheme.typography.bodySmall)
                 lines.forEach{l->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(10.dp)){Text(if(l.own)"You" else "Contact",style=MaterialTheme.typography.labelSmall);Text(l.text)}}}
@@ -234,6 +243,8 @@ import java.util.UUID
                     val id=UUID.randomUUID().toString()
                     require(pending.size<100){"Too many pending messages. Reconnect first."}
                     val encrypted=LiveTransport.seal(c,id,s.id,text)
+                    outbox.put(s.id,c.id,id,encrypted)
+                    if(chat!==c||session!==s)return@act
                     pending=pending+(id to encrypted)
                     message=""
                     lines=(lines+LiveLine(id,true,text)).takeLast(500)
@@ -241,6 +252,7 @@ import java.util.UUID
                     if(direct){status="Nearby contact received the message. Cloud sync pending."}
                     else try{
                         LiveTransport.request("/v1/chat/"+c.id+"/messages",JSONObject().put("id",id).put("ciphertext",encrypted),s.token)
+                        outbox.remove(s.id,c.id,id)
                         if(chat===c&&session===s)pending=pending-id
                         status="Message saved to relay."
                     }catch(e:kotlinx.coroutines.CancellationException){throw e}catch(_:Exception){status="Message pending. Reconnect or keep both nearby chats open."}
@@ -251,7 +263,7 @@ import java.util.UUID
         }
         if(status.isNotBlank())Text(status)
         HorizontalDivider()
-        Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required for sign-in and pairing; foreground nearby messaging is optional. Not an emergency service. Sessions and pairing keys are not saved on this device.",style=MaterialTheme.typography.bodySmall)
+        Text("Schoolday account service. Adult accounts only until guardian authorization and school access are available. Internet required for sign-in and pairing; foreground nearby messaging is optional. Not an emergency service. Sessions and pairing keys are not saved on this device; pending encrypted messages are.",style=MaterialTheme.typography.bodySmall)
       }
     }
 }
