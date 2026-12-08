@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { createApi, databaseConfig } from '../src/server.mjs';
+import { createApi, databaseConfig, startupDiagnostic } from '../src/server.mjs';
 async function serve(t, options) {
   const server = createApi(options);
   await new Promise((resolve,reject) => { server.once('error',reject);server.listen(0,'127.0.0.1',resolve); });
@@ -72,4 +72,14 @@ test('service status distinguishes disabled auth and database readiness without 
  const ready=await serve(t,{mode:'production',pool:{async query(){return {rows:[]}}},accountRoutes:async()=>{},emailConfigured:true});
  const healthy=await(await fetch(ready+'/v1/auth/status')).json();
  assert.deepEqual(healthy.serviceHealth,{database:'ready',authentication:'ready',email:'configured'});
+});
+
+test('startup diagnostics identify safe categories without leaking secrets',()=>{
+ const e=Object.assign(new Error('postgres://private:secret@host/database'),{code:'28P01'});
+ assert.equal(startupDiagnostic('database-connectivity',e),'Database credentials rejected.');
+ assert.match(startupDiagnostic('database-schema',{code:'42501'}),/privileges/);
+ assert.match(startupDiagnostic('database-schema',{code:'SCHOOLDAY_BASELINE_MISSING'}),/001-baseline/);
+ assert.match(startupDiagnostic('content-key',e),/Ed25519/);
+ assert.match(startupDiagnostic('auth-secret',e),/64 hexadecimal/);
+ assert.equal(startupDiagnostic('database-connectivity',new Error('private secret')).includes('private secret'),false);
 });
