@@ -13,7 +13,7 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,clock=Date.now}){
+export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,clock=Date.now}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
@@ -35,8 +35,58 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
   return async function route(req,res,path){
     try{
       const origin=req.headers.origin;
-      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');res.setHeader('Access-Control-Allow-Methods','POST, OPTIONS')}
+      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization');res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS')}
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
+      if(path.startsWith('/v1/chat/')){
+        if(!messagingEnabled)fail(503,'Private messaging is currently unavailable');
+        const match=/^Bearer ([0-9a-f]{64})$/.exec(req.headers.authorization||'');
+        if(!match)fail(401,'Please sign in again');
+        const u=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
+        if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
+        if(path==='/v1/chat/invite'&&req.method==='POST'){
+          const b=await body(req),email=emailOf(b.email);
+          if(!email||email===u.email)fail(400,'Invalid recipient');
+          await rate('chat:invite:'+u.id,20);
+          const id=randomUUID();
+          // A pending invitation does not reveal whether an email is registered.
+          await pool.query('INSERT INTO conversations(id,creator,target_email,created) VALUES($1,$2,$3,$4)',[id,u.id,email,clock()]);
+          return send(res,200,{conversationId:id});
+        }
+        if(path==='/v1/chat/join'&&req.method==='POST'){
+          const b=await body(req),id=b.conversationId;
+          if(typeof id!=='string'||!uuid.test(id))fail(404,'Conversation unavailable');
+          await rate('chat:join:'+u.id,60);
+          await transaction(async db=>{
+            const c=await one(db,'SELECT * FROM conversations WHERE id=$1 FOR UPDATE',[id]);
+            if(!c||!(c.creator===u.id||c.recipient===u.id||c.target_email===u.email)||(!c.recipient&&Number(c.created)<clock()-DAY))fail(404,'Conversation unavailable');
+            if(c.target_email===u.email&&!c.recipient)await db.query('UPDATE conversations SET recipient=$1 WHERE id=$2',[u.id,id]);
+          });
+          return send(res,200,{conversationId:id});
+        }
+        const m=/^\/v1\/chat\/([0-9a-f-]+)\/messages$/.exec(path);
+        if(!m||!uuid.test(m[1]))fail(404,'Conversation unavailable');
+        const c=await one(pool,'SELECT id,creator,recipient FROM conversations WHERE id=$1 AND (creator=$2 OR recipient=$2)',[m[1],u.id]);
+        if(!c)fail(404,'Conversation unavailable');
+        if(req.method==='GET'){
+          await rate('chat:read:'+u.id,1800);
+          if(!c.recipient)return send(res,200,{accepted:false,messages:[]});
+          const rows=(await pool.query('SELECT id,sender,ciphertext,created FROM messages WHERE conversation=$1 ORDER BY seq DESC LIMIT 200',[c.id])).rows.reverse();
+          return send(res,200,{accepted:true,peerId:c.creator===u.id?c.recipient:c.creator,messages:rows.map(r=>({...r,created:Number(r.created)}))});
+        }
+        if(req.method==='POST'){
+          if(!c.recipient)fail(409,'Recipient has not joined');
+          const b=await body(req);
+          if(typeof b.id!=='string'||!uuid.test(b.id)||typeof b.ciphertext!=='string'||!/^[0-9a-f]{58,8248}$/.test(b.ciphertext)||b.ciphertext.length%2)fail(400,'Invalid encrypted message');
+          await rate('chat:send:'+u.id,240);
+          await transaction(async db=>{
+            await db.query('INSERT INTO messages(id,conversation,sender,ciphertext,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING',[b.id,c.id,u.id,b.ciphertext,clock()]);
+            const old=await one(db,'SELECT conversation,sender,ciphertext FROM messages WHERE id=$1',[b.id]);
+            if(!old||old.conversation!==c.id||old.sender!==u.id||old.ciphertext!==b.ciphertext)fail(409,'Message ID conflict');
+          });
+          return send(res,200,{ok:true});
+        }
+        fail(405,'Method not allowed');
+      }
       if(req.method!=='POST')fail(405,'Method not allowed');
       if(path==='/v1/auth/register'||path==='/v1/auth/login'){
         const b=await body(req),email=emailOf(b.email),kind=path.endsWith('register')?'register':'login';
