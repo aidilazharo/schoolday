@@ -1,35 +1,49 @@
 import {createHash} from 'node:crypto';
 export const communityRoomId=id=>'community-'+createHash('sha256').update(id).digest('hex');
-export async function communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory}){
+export async function communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory,stage=()=>{}}){
  const joining=path==='/v1/rooms/community/join';
  const match=/^\/v1\/rooms\/(community-[a-f0-9]{64})\/community$/.exec(path);
  if(!joining&&!match)return false;
+ stage('migration-check');
  const installed=await one(pool,'SELECT id FROM schema_migrations WHERE id=$1',['005-community-groups.sql']);
  if(!installed)fail(503,'Group joining unavailable: database migration 005 has not been applied.');
+ stage('rate-limit');
  await rate('community:'+u.id,120);
  if(joining){
    if(req.method!=='POST')fail(405,'Method not allowed');
+   stage('request-body');
    const b=await body(req);
    const item=directory?.institutions.find(x=>x.id===b.institutionId);
    if(!item)fail(404,'Institution not found');
    const id=communityRoomId(item.id);
    let role;
+   stage('transaction-connect');
    try {role=await transaction(async db=>{
+     stage('transaction-timeouts');
+     await db.query("SET LOCAL lock_timeout = '1500ms'");
+     await db.query("SET LOCAL statement_timeout = '2500ms'");
+     stage('group-lock');
      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[id]);
+     stage('institution-upsert');
      await db.query('INSERT INTO institutions(id,name,kind) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING',[item.id,item.name,item.kind]);
      const institution=await one(db,'SELECT active FROM institutions WHERE id=$1',[item.id]);
      if(!institution?.active)fail(404,'Group unavailable');
+     stage('room-upsert');
      await db.query("INSERT INTO institution_rooms(id,institution_id,name,kind,community_group) VALUES($1,$2,$3,'wall',true) ON CONFLICT(id) DO NOTHING",[id,item.id,item.name.slice(0,120)]);
      const room=await one(db,'SELECT active,community_group,institution_id FROM institution_rooms WHERE id=$1',[id]);
      if(!room?.active||!room.community_group||room.institution_id!==item.id)fail(404,'Group unavailable');
+     stage('membership-check');
      const existing=await one(db,'SELECT role,active FROM institution_room_members WHERE room_id=$1 AND user_id=$2',[id,u.id]);
      if(existing){if(!existing.active)fail(403,'Membership unavailable');return existing.role}
      const count=await one(db,"SELECT count(*)::int AS n FROM institution_room_members WHERE room_id=$1 AND active AND role='administrator'",[id]);
      const role=count.n<5?'administrator':'member';
+     stage('membership-insert');
      await db.query('INSERT INTO institution_room_members(room_id,user_id,role,can_post,community_joined) VALUES($1,$2,$3,true,$4)',[id,u.id,role,clock()]);
+     stage('administrator-votes');
      if(role==='administrator')await db.query('DELETE FROM community_admin_votes WHERE room_id=$1',[id]);
      return role;
    });} catch(error){if(error?.code==='42501')fail(503,'Group joining unavailable: database permissions are not configured.');throw error}
+   stage('response');
    send(res,200,{roomId:id,role});return true;
  }
  const id=match[1];
