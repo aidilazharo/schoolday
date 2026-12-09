@@ -178,7 +178,7 @@ struct LiveSchooldayView: View {
                                 HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text("In development").font(.caption).foregroundStyle(.secondary)}
                             }
                         }
-                        if menuCategory == "Connect" { Button {page="Private"} label:{Label("Private chat",systemImage:"lock.bubble")} }
+                        if menuCategory == "Connect" { Button {joinedRoomID=nil;page="Institutions"} label:{Label("Join group",systemImage:"person.2.badge.plus")};Button {page="Private"} label:{Label("Private chat",systemImage:"lock.bubble")} }
                     }
                 }
             } else {
@@ -313,7 +313,7 @@ struct LiveSchooldayView: View {
                 if session != nil {
                     HStack(spacing:0){
                         ForEach(SchoolModules.categories,id:\.self){name in
-                            Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Connect" ? "Chats":name=="Campus" ? "Institutions":"ModuleMenu";nearbyEnabled=false } } label:{
+                            Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Campus" ? "Institutions":"ModuleMenu";nearbyEnabled=false } } label:{
                                 VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2");Text(ModuleNavigation.label(name,"en")).font(.caption2)}
                                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color.primary : Color.secondary)
                             }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(menuCategory==name ? .isSelected:[])

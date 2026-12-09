@@ -213,7 +213,7 @@ import java.util.UUID
                         Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)
                     }
                 }
-                if(menuCategory=="Connect")OutlinedButton(onClick={page="Private"},modifier=Modifier.fillMaxWidth()){Text("Private chat")}
+                if(menuCategory=="Connect"){OutlinedButton(onClick={joinedRoomId="";page="Institutions"},modifier=Modifier.fillMaxWidth()){Text("Join group")};OutlinedButton(onClick={page="Private"},modifier=Modifier.fillMaxWidth()){Text("Private chat")}}
             }
         }else{
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -326,7 +326,7 @@ import java.util.UUID
             HorizontalDivider()
             NavigationBar(containerColor=Color.White){
                 listOf("Connect" to "▤","Learn" to "▧","Campus" to "▦","Achievements" to "★","Me" to "○").forEach{(name,symbol)->
-                    NavigationBarItem(selected=menuCategory==name,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=when(name){"Connect"->"Chats";"Campus"->"Institutions";else->"ModuleMenu"};nearbyEnabled=false}},icon={Text(symbol)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1)},enabled=!busy)
+                    NavigationBarItem(selected=menuCategory==name,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Campus")"Institutions" else "ModuleMenu";nearbyEnabled=false}},icon={Text(symbol)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1)},enabled=!busy)
                 }
             }
         }

@@ -18,7 +18,7 @@ try{
    await page.route(base+'/v1/auth/**',async route=>{
     const p=route.request().url();
     if(p.endsWith('/verify')&&route.request().method()==='POST')signedIn=true;
-    const data=p.endsWith('/session')?(signedIn?fixtureSession:{error:'Please sign in again'}):p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:true,institutionRooms:true,walletSettlement:false},registrationMode:'public'}:p.endsWith('/startup-quiz')?{slot:1,prompt:'2 + 2 = ?',options:[3,4,5,6],settled:true,balance:0}:p.endsWith('/verify')?fixtureSession:{requestId:'fixture-challenge'};
+    const data=p.endsWith('/session')?(signedIn?fixtureSession:{error:'Please sign in again'}):p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:true,institutionRooms:true,walletSettlement:false},registrationMode:'public'}:p.endsWith('/startup-quiz/v2')?{id:'fixture-quiz',subject:'Mathematics',bankVersion:1,slot:1,prompt:'2 + 2 = ?',options:[{id:'a',text:'3'},{id:'b',text:'4'},{id:'c',text:'5'},{id:'d',text:'6'}],settled:false,balance:0}:p.endsWith('/verify')?fixtureSession:{requestId:'fixture-challenge'};
     const method=route.request().method();
     await route.fulfill({status:method==='OPTIONS'?204:p.endsWith('/session')&&!signedIn?401:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
@@ -44,10 +44,15 @@ try{
     const data=p.endsWith('/list')?{conversations:[{id,peerEmail:'contact@example.invalid',accepted:true,incoming:false,updated:Date.now()}]}:p.endsWith('/join')?{conversationId:id}:method==='GET'?{accepted:true,messages:[]}:{ok:true};
     await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
+   let joined=false;
+   const communityId='community-'+'a'.repeat(64);
+   await page.route(base+'/v1/institutions/MY',route=>route.fulfill({json:{coverage:'featured-only',institutions:[{id:'fixture-community',name:'Fixture Community',kind:'school',level:'primary',featured:true}]},headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}}));
    await page.route(base+'/v1/rooms/**',async route=>{
     const p=route.request().url(),method=route.request().method();
     const rooms=[{id:'school-fixture-class',name:'Class 5 Ruby',kind:'class',institutionId:'school-fixture',institutionName:'Fixture School',institutionKind:'school',logoKey:null,role:'teacher',canPost:true},{id:'uni-fixture-course',name:'Research Methods',kind:'course',institutionId:'uni-fixture',institutionName:'Fixture University',institutionKind:'university',logoKey:null,role:'student',canPost:false}];
-    const data=p.endsWith('/list')?{rooms}:method==='GET'?{messages:[{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}]}:{ok:true};
+    if(p.endsWith('/community/join')&&method==='POST')joined=true;
+    if(joined)rooms.push({id:communityId,name:'Fixture Community',kind:'wall',institutionId:'fixture-community',institutionName:'Fixture Community',institutionKind:'school',logoKey:null,role:'administrator',canPost:true});
+    const data=p.endsWith('/community/join')?{roomId:communityId,role:'administrator'}:p.endsWith('/list')?{rooms}:method==='GET'?{messages:[{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}]}:{ok:true};
     await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
    await page.getByRole('button',{name:'Login',exact:true}).click();
@@ -64,6 +69,11 @@ try{
    assert.ok(await sidebar.isVisible());
    assert.equal(await detail.isVisible(),width>=768);
    await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-chat-list.png'});
+   await sidebar.getByRole('button',{name:'Join group',exact:true}).click();
+   await detail.getByRole('button',{name:/Fixture Community/}).click();
+   await detail.getByRole('heading',{name:'Fixture Community',exact:true}).waitFor();
+   await detail.getByLabel('Room message',{exact:true}).waitFor();
+   if(width<768)await detail.getByRole('button',{name:'Back',exact:true}).click();
    await sidebar.getByRole('button',{name:/Class 5 Ruby/}).click();
    await page.getByText('Welcome to the class',{exact:true}).waitFor();
    assert.ok(await page.getByLabel('Room message',{exact:true}).isVisible());
