@@ -301,6 +301,17 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         return send(res,200,{ok:true});
       }
       fail(404,'Not found');
-    }catch(error){if(!res.headersSent)send(res,error instanceof Problem?error.status:500,{error:error instanceof Problem?error.message:'Service unavailable'});else res.end()}
+    }catch(error){
+      // Never record request bodies, account identifiers, SQL text or tokens.
+      const communityJoin=path==='/v1/rooms/community/join';
+      if(communityJoin&&(!(error instanceof Problem)||error.status>=500)){
+        const reference=randomUUID();
+        const code=typeof error?.code==='string'&&/^[0-9A-Z]{5}$/.test(error.code)?error.code:'unknown';
+        const category=code==='42501'?'database-privilege':['42P01','42703'].includes(code)?'database-schema':['57014','55P03'].includes(code)?'database-timeout':'runtime-exception';
+        console.error('Schoolday community join failed ['+category+'] code='+code+' reference='+reference);
+        if(!res.headersSent)return send(res,error instanceof Problem?error.status:503,{error:error instanceof Problem?error.message:'Group joining temporarily unavailable. Retry or contact support.',reference});
+      }
+      if(!res.headersSent)send(res,error instanceof Problem?error.status:500,{error:error instanceof Problem?error.message:'Service unavailable'});else res.end()
+    }
   };
 }
