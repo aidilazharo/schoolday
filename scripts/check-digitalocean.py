@@ -97,14 +97,95 @@ def inspect_app(name, app_id, urls, inventory):
             emit("endpoint-unreachable", scope)
     return name, sorted(events)
 
+API_BASE = "https://api.schoolday.my"
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+def probe_json(path, data=None):
+    headers = {"User-Agent": "Schoolday-watchdog/1", "Accept": "application/json"}
+    if data is not None:
+        headers["Content-Type"] = "application/json"
+    req = urllib.request.Request(API_BASE + path, data=data, headers=headers)
+    try:
+        with urllib.request.build_opener(NoRedirect()).open(req, timeout=8) as response:
+            return response.status, decode(response.read(65536))
+    except urllib.error.HTTPError as exc:
+        try:
+            return exc.code, decode(exc.read(65536))
+        finally:
+            exc.close()
+    except (OSError, ValueError):
+        return None, None
+
+def check_community_api():
+    # The join probe is deliberately unauthenticated: it must never create
+    # a membership, consume an administrator seat or use a real user's token.
+    probes = [("/health", None), ("/health/ready", None),
+              ("/v1/auth/status", None), ("/v1/rooms/community/join", b"{}")]
+    failed = False
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        results = list(pool.map(lambda p: probe_json(*p), probes))
+    for (path, _), (code, data) in zip(probes, results):
+        expected = 401 if path.endswith("/join") else 200
+        valid = isinstance(data, dict)
+        if path == "/health":
+            valid = valid and data.get("status") == "ok"
+        elif path == "/health/ready":
+            valid = valid and data.get("status") == "ready"
+        elif path == "/v1/auth/status":
+            caps = data.get("capabilities", {}) if valid else {}
+            valid = isinstance(caps, dict) and all(caps.get(k) is True for k in
+                    ("accountAuthentication", "privateSync", "institutionRooms"))
+        elif path.endswith("/join"):
+            valid = valid and isinstance(data.get("error"), str)
+        ok = code == expected and valid
+        print(f"Schoolday API {path}: HTTP {code if code is not None else 'unreachable'}; {'PASS' if ok else 'FAIL'}", flush=True)
+        if not ok:
+            failed = True
+            label = "endpoint-unreachable" if code is None else "http-server-error" if code >= 500 else "http-unhealthy"
+            if path == "/v1/auth/status" and code == 200:
+                label = "service-config"
+            print(f"SCHOOLDAY_CLOUD api readiness {label}", flush=True)
+    print("Schoolday community join probe checks authentication gate only; authenticated joining is not verified.", flush=True)
+    return int(failed)
+
+def check_community_db():
+    if not os.environ.get("DATABASE_URL"):
+        print("Schoolday community DB: SKIPPED (runtime DATABASE_URL not configured)", flush=True)
+        return 0
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "apps", "api", "scripts", "check-community-db.mjs")
+    try:
+        # Only fixed diagnostic lines from the trusted local script are emitted.
+        result = subprocess.run(["node", script], capture_output=True, text=True, timeout=25)
+        for line in result.stdout.splitlines():
+            if re.fullmatch(r"SCHOOLDAY_CLOUD api readiness (database-schema|database-privilege|database-connection)", line) or re.fullmatch(r"Schoolday community DB: (migration 005 installed|read-only checks passed|missing (SELECT|INSERT|UPDATE|DELETE) on [a-z_]+)", line):
+                print(line, flush=True)
+        if result.returncode:
+            print("SCHOOLDAY_CLOUD api readiness database-connection" if not result.stdout else "Schoolday community DB: checks failed", flush=True)
+        return int(result.returncode != 0)
+    except (OSError, subprocess.TimeoutExpired):
+        print("SCHOOLDAY_CLOUD api readiness database-connection", flush=True)
+        return 1
+
 def main():
     print("Schoolday DigitalOcean read-only diagnostic; context=schoolday", flush=True)
+    api_only = sys.argv[1:] == ["--api-only"]
+    if sys.argv[1:] and not api_only:
+        return 2
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as executor:
+        api_result = executor.submit(check_community_api)
+        db_result = executor.submit(check_community_db)
+        diagnostic_failed = bool(api_result.result() | db_result.result())
+    if api_only:
+        return int(diagnostic_failed)
     if not shutil.which("doctl"):
         print("SCHOOLDAY_CLOUD api inventory cli-unavailable", flush=True)
         return 1
     raw = decode(cli("apps", "list", "--output", "json"))
     inventory = {a.get("id"): a for a in raw if isinstance(a, dict)} if isinstance(raw, list) else {}
-    failed = False
+    failed = diagnostic_failed
     with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
         futures = [pool.submit(inspect_app, name, app_id, urls, inventory)
                    for name, (app_id, urls) in APPS.items()]
