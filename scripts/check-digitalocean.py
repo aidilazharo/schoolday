@@ -70,10 +70,14 @@ def inspect_app(name, app_id, urls, inventory):
             if not active and not (app.get("in_progress_deployment") or {}).get("id"):
                 emit("no-active-deployment", "deployment")
             jobs = []
-            if active and UUID.fullmatch(str(active)):
+            spec = app.get("spec", {})
+            # Static sites have build/deploy logs but no running service process.
+            static_only = bool(spec.get("static_sites")) and not any(spec.get(k) for k in ("services", "workers", "jobs", "functions"))
+            if active and UUID.fullmatch(str(active)) and not static_only:
                 jobs.append((active, "run"))
             if failed and UUID.fullmatch(str(failed)):
-                jobs.extend((failed, kind) for kind in ("build", "deploy", "run"))
+                kinds = ("build", "deploy") if static_only else ("build", "deploy", "run")
+                jobs.extend((failed, kind) for kind in kinds)
             for deployment, kind in jobs:
                 logs = cli("apps", "logs", app_id, "--deployment", deployment,
                            "--type", kind, "--tail", "120")
