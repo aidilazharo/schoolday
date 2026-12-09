@@ -1,14 +1,14 @@
 import {useEffect,useState,useRef} from 'react';
-import {GroupAvatar} from './GroupAvatar';
+import {GroupAvatar,institutionLogoChannel} from './GroupAvatar';
 export type Room={id:string;name:string;kind:string;institutionId:string;institutionName:string;institutionKind:string;logoKey:string|null;role:string;canPost:boolean};
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 type RoomMessage={id:string;senderName:string;own:boolean;text:string;created:number};
 const logoChannel=(key:string|null)=>key==='sk'?'school':key==='smk'?'secondary':key==='um'?'university':'';
-export function InstitutionAvatar({room,size=44}:{room:Room;size?:number}){return <GroupAvatar channel={logoChannel(room.logoKey)} title={room.institutionName} size={size}/>}
+export function InstitutionAvatar({room,size=44}:{room:Room;size?:number}){return <GroupAvatar channel={logoChannel(room.logoKey)||institutionLogoChannel(room.institutionId)} title={room.institutionName} size={size}/>}
 export function InstitutionRoomList({rooms,selected,search,onSelect}:{rooms:Room[];selected:string;search:string;onSelect:(r:Room)=>void}){
  const visible=rooms.filter(r=>(r.name+' '+r.institutionName+' '+r.role).toLowerCase().includes(search.trim().toLowerCase()));
  const institutions=Array.from(new Map(visible.map(r=>[r.institutionId,r.institutionName])).entries());
- return <>{institutions.map(([id,name])=><section key={id} className="live-institution-group"><h2>{name}</h2>{visible.filter(r=>r.institutionId===id).map(r=><button type="button" key={r.id} className={'live-chat-row'+(r.id===selected?' selected':'')} aria-pressed={r.id===selected} onClick={()=>onSelect(r)}><InstitutionAvatar room={r}/><span className="live-contact-label"><strong>{r.name}</strong><small>{r.role} · {r.canPost?'Group room':'Read only'}</small></span><span aria-hidden="true">›</span></button>)}</section>)}</>;
+ return <>{institutions.map(([id,name])=><section key={id} className="live-institution-group"><h2>{name.toUpperCase()}</h2>{visible.filter(r=>r.institutionId===id).map(r=><button type="button" key={r.id} className={'live-chat-row'+(r.id===selected?' selected':'')} aria-pressed={r.id===selected} onClick={()=>onSelect(r)}><InstitutionAvatar room={r}/><span className="live-contact-label"><strong>{r.id.startsWith('community-')?r.name.toUpperCase():r.name}</strong><small>{r.role} · {r.canPost?'Group room':'Read only'}</small></span><span aria-hidden="true">›</span></button>)}</section>)}</>;
 }
 export function InstitutionRoomThread({room,token,request}:{room:Room;token:string;request:Request}){
  const [messages,setMessages]=useState<RoomMessage[]>([]),[draft,setDraft]=useState(''),[error,setError]=useState(''),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false);
