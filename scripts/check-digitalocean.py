@@ -5,6 +5,8 @@ import json
 import os
 import re
 import shutil
+import secrets
+import time
 import subprocess
 import sys
 import urllib.error
@@ -113,11 +115,11 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
     def redirect_request(self, req, fp, code, msg, headers, newurl):
         return None
 
-def probe_json(path, data=None):
-    headers = {"User-Agent": "Schoolday-watchdog/1", "Accept": "application/json"}
+def probe_json(path, data=None, base=API_BASE, extra=None):
+    headers = {"User-Agent": "Schoolday-watchdog/1", "Accept": "application/json", **(extra or {})}
     if data is not None:
         headers["Content-Type"] = "application/json"
-    req = urllib.request.Request(API_BASE + path, data=data, headers=headers)
+    req = urllib.request.Request(base + path, data=data, headers=headers)
     try:
         with urllib.request.build_opener(NoRedirect()).open(req, timeout=8) as response:
             return response.status, decode(response.read(65536))
@@ -133,7 +135,7 @@ def check_community_api():
     # The join probe is deliberately unauthenticated: it must never create
     # a membership, consume an administrator seat or use a real user's token.
     probes = [("/health", None), ("/health/ready", None),
-              ("/v1/auth/status", None), ("/v1/rooms/community/join", b"{}")]
+              ("/v1/auth/status", None), ("/health/community", None), ("/v1/rooms/community/join", b"{}")]
     failed = False
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         results = list(pool.map(lambda p: probe_json(*p), probes))
@@ -142,7 +144,7 @@ def check_community_api():
         valid = isinstance(data, dict)
         if path == "/health":
             valid = valid and data.get("status") == "ok"
-        elif path == "/health/ready":
+        elif path in ("/health/ready", "/health/community"):
             valid = valid and data.get("status") == "ready"
         elif path == "/v1/auth/status":
             caps = data.get("capabilities", {}) if valid else {}
@@ -157,9 +159,28 @@ def check_community_api():
             label = "endpoint-unreachable" if code is None else "http-server-error" if code >= 500 else "http-unhealthy"
             if path == "/v1/auth/status" and code == 200:
                 label = "service-config"
+            if path == "/health/community" and isinstance(data, dict):
+                label = {"migration":"database-schema","permissions":"database-privilege","database":"database-connection","disabled":"service-config"}.get(data.get("reason"),label)
             print(f"SCHOOLDAY_CLOUD api readiness {label}", flush=True)
-    print("Schoolday community join probe checks authentication gate only; authenticated joining is not verified.", flush=True)
-    return int(failed)
+    # Random invalid credential exercises actual database session lookup,
+    # without using real users or allowing a successful membership write.
+    def lookup(label, base):
+        started = time.monotonic()
+        code, data = probe_json("/v1/rooms/community/join", b"{}", base,
+            {"Authorization": "Bearer " + secrets.token_hex(32),
+             "Origin": "https://app.schoolday.my", "X-Schoolday-Client": "web"})
+        ok = code == 401 and isinstance(data, dict)
+        elapsed = round((time.monotonic() - started) * 1000)
+        print(f"Schoolday API {label} session lookup: HTTP {code if code is not None else 'unreachable'}; {elapsed}ms; {'PASS' if ok else 'FAIL'}", flush=True)
+        if not ok:
+            print("SCHOOLDAY_CLOUD api readiness " + ("endpoint-unreachable" if code is None else "http-server-error" if code >= 500 else "http-unhealthy"), flush=True)
+        return ok
+    with concurrent.futures.ThreadPoolExecutor(max_workers=2) as pool:
+        custom = pool.submit(lookup, "custom domain", API_BASE)
+        direct = pool.submit(lookup, "DigitalOcean ingress", "https://schoolday-api-c7gv8.ondigitalocean.app")
+        lookup_results = [custom.result(), direct.result()]
+    print("Schoolday community probes verify readiness and session rejection only; authenticated joining is not verified.", flush=True)
+    return int(failed or not all(lookup_results))
 
 def check_community_db():
     if not os.environ.get("DATABASE_URL"):
