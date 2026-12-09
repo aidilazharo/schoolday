@@ -11,10 +11,10 @@
     "released"
   ],
   "policy": {
-    "selection": "Repair exact-current-main platform CI failures first; otherwise choose one dependency-ready, auto-eligible P0/P1 task from web, Android or iOS queues; no implementation while an open PR exists",
+    "selection": "24-hour current-main platform CI repair first, independently of unrelated project test failures; otherwise one explicitly eligible dependency-ready P0/P1 task. No automatic source push while an open PR exists.",
     "completed": "retain commit and test evidence; regression-passing changes are partial with implementationStatus=acceptance_pending until task-specific acceptance is verified; only verified or released prerequisites unlock work",
     "autoMerge": true,
-    "automaticImplementation": "Central run.sh operates all day, prioritizing ATGV VSIX and retained repairs. Schoolday source proposals use independent Linux regression and platform-specific credential-free candidate CI before fast-forwarding main. One shared repository candidate is serialized to avoid conflicts.",
+    "automaticImplementation": "ATGV VSIX attempt first; Schoolday build-only checks on every main revision at any hour and watchdog recovery of missing checks. Central controller reviews platform CI failures and eligible backlog separately from other project checkpoints. Independent Linux regression and exact-SHA candidate CI before fast-forwarding main. Store/Pages publication remains hourly.",
     "scope": "Explicitly eligible web tasks SD-007, SD-008, SD-010, SD-026, SD-028 and SD-029 and native presentation-only tasks SD-048 (Android), SD-049 (iOS). Exact-main CI source repairs use the failing platform only. Security, identity, safeguarding, payments, data migrations, native signing, and physical-device acceptance remain gated; no automatic task acceptance.",
     "platformCiRepair": true,
     "platformCandidateValidation": true

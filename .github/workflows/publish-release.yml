@@ -1,7 +1,7 @@
 name: Publish numbered development release
 on:
   workflow_run:
-    workflows: ["Web test and Pages", "Native build checks"]
+    workflows: ["Web test and Pages"]
     branches: [main]
     types: [completed]
 permissions:

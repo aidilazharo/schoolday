@@ -15,3 +15,7 @@ The authenticated web app is published to schoolday.my domain hosting by the ena
 ## Independent server watchdog
 
 The central `aidilazharo/run` launcher checks Web, Android and iOS publishing before acquiring ATGV build or launcher locks. `bash /root/run/run.sh --schoolday-publishing` checks only remote publishing. Both the central and repository watchdogs share `$HOME/.schoolday-publishing/` dispatch receipts and an exclusive lock when run under the same account. Existing hourly schedules and source-change gates are unchanged; queued or active workflows are never duplicated. For runner status inspect Actions job logs; self-hosted runners are visible under Settings > Actions > Runners. GitHub-hosted macOS availability is confirmed by the actual iOS job starting, not by the self-hosted runner inventory.
+
+## 24-hour development and hourly publishing
+
+Every main revision triggers credential-free Web development checks and Android/iOS native build and unit-test checks. The server checks for missing current-main CI and repairs actual source/test failures without waiting for an hourly release. Web and Android use Ubuntu; iOS uses macOS with Xcode. Development workflows do not publish to stores or Pages. Signed store release builds and deployment remain in the hourly publishing workflows, with existing source-change gates. The numbered development release is triggered only after the hourly Web publishing workflow and still requires successful exact-SHA native CI. Manual publishing dispatch remains available for maintenance.

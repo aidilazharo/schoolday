@@ -15,3 +15,7 @@ An independently tested automatic source implementation stays partial / acceptan
 Adults testing fictional data can use Profile > Report a technical issue. This opens a public GitHub issue form; no logs or user data are uploaded automatically. Never report real student data, names, messages, credentials or safeguarding concerns in public issues. The controller accepts bounded diagnostics rather than instructions embedded in issues or logs.
 
 Server prerequisites: the dedicated Codex review account, GitHub CLI authorization to create/delete validation refs and dispatch/read Actions runs, and the independent Linux regression environment. If these prerequisites fail, the controller must defer rather than push unverified source.
+
+## Continuous platform repair
+
+The central launcher attempts ATGV VSIX first, then checks Schoolday platform development CI independently of unrelated project test results. Missing exact-main development builds are dispatched without waiting for hourly publication. Platform source fixes still require independent candidate regression and CI; publishing remains a separate hourly activity.
