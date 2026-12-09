@@ -64,7 +64,7 @@ function App(){
     <small>{t("Local test accounts only. Do not enter real credentials.")}</small><small data-app-version>{appVersion}</small>{pilotMode&&<small role="status">First-release pilot · Fictional data only · No live message delivery or real points.</small>}{error&&<p role="alert">{t(error)}</p>}
   </section></main>;
 }
-const appVersion='v'+(import.meta.env.VITE_SCHOOLDAY_VERSION||'0.0.1');
+const appVersion=(()=>{const declared=import.meta.env.VITE_SCHOOLDAY_VERSION;const source=import.meta.env.VITE_SCHOOLDAY_SOURCE_COMMIT;const expected=import.meta.env.VITE_SCHOOLDAY_VERSION_COMMIT;if(source&&(!/^[a-f0-9]{40}$/.test(source)||source!==expected||!/^0\.0\.[1-9]\d*$/.test(declared||'')))return 'Version pending verification';return 'v'+(declared||'0.0.1')})();
 const wideWorkspaceQuery='(min-width: 768px) and (min-height: 480px)';
 function Workspace({db,user,logout}:{db:Database;user:User;logout:()=>void}){
   const [displayName,setDisplayName]=useState(()=>nickname(db,user));
