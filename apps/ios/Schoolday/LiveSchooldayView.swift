@@ -659,6 +659,7 @@ private struct LiveInstitutionThread:View {
     @State private var busy=false
     @State private var retryID=""
     @State private var retryText=""
+    @State private var showMembers=false
     private var path:String { "/v1/rooms/"+room.id+"/messages" }
     var body:some View {
         VStack(spacing:0){
@@ -666,6 +667,7 @@ private struct LiveInstitutionThread:View {
                 GroupAvatar(channel:room.logoChannel,title:room.institutionName,size:36)
                 VStack(alignment:.leading){Text(room.name).font(.headline);Text(room.institutionName).font(.caption).foregroundStyle(.secondary)}
                 Spacer()
+                if room.id.hasPrefix("community-"){Button("Members"){showMembers=true}}
                 if let back{Button("Back",action:back)}
             }.padding(12)
             Divider()
@@ -688,6 +690,7 @@ private struct LiveInstitutionThread:View {
                 HStack(alignment:.bottom){TextField("Write a message…",text:$draft,axis:.vertical).textFieldStyle(.roundedBorder).lineLimit(1...4).disabled(!loaded || busy);Button("Send"){Task{await send()}}.buttonStyle(.borderedProminent).disabled(!loaded || busy || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)}.padding(12)
             }else{Text("Read-only room").font(.caption).padding(12)}
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
+        .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
         .task(id:room.id){
             while !Task.isCancelled{
                 do {if !busy {try await refresh()}}catch{if Task.isCancelled{return};messages=[];loaded=false;status="Room unavailable. Check access or connection."}
@@ -815,5 +818,46 @@ private struct LiveInstitutionDirectoryRow: View {
                 .font(.caption)
                 .foregroundStyle(.secondary)
         }
+    }
+}
+
+private struct CommunityMemberRecord:Decodable,Identifiable {let id:String;let name:String;let role:String}
+private struct CommunityRosterResponse:Decodable {let members:[CommunityMemberRecord];let ownId:String}
+private struct CommunityActionResponse:Decodable {let removed:Bool;let votes:Int?}
+private struct CommunityMembersView:View {
+    let roomID:String
+    let token:String
+    @Environment(\.dismiss) private var dismiss
+    @State private var roster:CommunityRosterResponse?
+    @State private var status=""
+    @State private var busy=false
+    @State private var target:CommunityMemberRecord?
+    private var path:String {"/v1/rooms/"+roomID+"/community"}
+    private var admin:Bool {guard let roster else{return false};return roster.members.contains{$0.id==roster.ownId && $0.role=="administrator"}}
+    var body:some View {
+        NavigationStack {
+            List {
+                if !status.isEmpty {Text(status).font(.caption)}
+                if let roster {
+                    ForEach(roster.members){m in
+                        HStack {VStack(alignment:.leading){Text(m.name);Text((m.role=="administrator" ? "Admin":"Member")+(m.id==roster.ownId ? " · You":"")).font(.caption).foregroundStyle(.secondary)};Spacer()
+                            if admin && m.role=="administrator" {Button(m.id==roster.ownId ? "Resign":"Vote to remove"){target=m}.disabled(busy)}
+                        }
+                    }
+                }
+                Button("Refresh"){Task{await refresh()}}.disabled(busy)
+            }.navigationTitle("Members & admins").toolbar {ToolbarItem(placement:.cancellationAction){Button("Done"){dismiss()}}}
+            .task{await refresh()}
+            .confirmationDialog("Confirm administrator action",isPresented:Binding(get:{target != nil},set:{if !$0 {target=nil}}),titleVisibility:.visible){
+                if let m=target {Button(m.id==roster?.ownId ? "Resign":"Vote to remove",role:.destructive){Task{await act(m)}}}
+                Button("Cancel",role:.cancel){target=nil}
+            }
+        }
+    }
+    @MainActor private func refresh() async {do{let v:CommunityRosterResponse=try await liveRequest(path,token:token);if !Task.isCancelled {roster=v}}catch{if !Task.isCancelled {roster=nil;status="Unable to load group members."}}}
+    @MainActor private func act(_ m:CommunityMemberRecord) async {
+        guard !busy else{return};busy=true;defer{busy=false}
+        do {let v:CommunityActionResponse=try await liveRequest(path,["action":m.id==roster?.ownId ? "resign":"removeVote","targetId":m.id],token:token);status=v.removed ? "Administrator role updated.":"Removal votes: \(v.votes ?? 0)/4";await refresh()}
+        catch{status="Action unavailable. Refresh members and try again."}
     }
 }

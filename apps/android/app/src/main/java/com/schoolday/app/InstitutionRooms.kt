@@ -66,7 +66,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     if(!enabled)Text("Institution rooms are not currently enabled.",modifier=Modifier.padding(16.dp))
                     else if(loading)Text("Loading rooms…",modifier=Modifier.padding(16.dp))
                     else if(error.isNotEmpty())Text(error,modifier=Modifier.padding(16.dp))
-                    else if(rooms.isEmpty())Text("No verified institution rooms assigned yet. Contact your school or university administrator.",modifier=Modifier.padding(16.dp))
+                    else if(rooms.isEmpty())Text("No institution chats yet. Open Community to join a group.",modifier=Modifier.padding(16.dp))
                     LazyColumn(Modifier.weight(1f)){
                         visible.groupBy{it.institutionId}.forEach{(_,list)->
                             val name=list.first().institutionName
@@ -99,6 +99,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var retryId by remember{mutableStateOf("")}
     var retryText by remember{mutableStateOf("")}
     val scope=rememberCoroutineScope()
+    var showMembers by remember{mutableStateOf(false)}
+    if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
     suspend fun refresh(){
         val a=LiveTransport.request(path,token=token).getJSONArray("messages")
@@ -113,6 +115,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
             GroupAvatar(room.logoChannel,room.institutionName,36.dp)
             Column(Modifier.weight(1f)){Text(room.name,fontWeight=FontWeight.Bold);Text(room.institutionName,style=MaterialTheme.typography.labelSmall)}
+            if(room.id.startsWith("community-"))TextButton(onClick={showMembers=true}){Text("Members")}
             if(onBack!=null)TextButton(onClick=onBack){Text("Back")}
         }
         HorizontalDivider()
@@ -140,4 +143,32 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             }){Text("Send")}
         }else Text("Read-only room",modifier=Modifier.padding(12.dp))
     }
+}
+
+@Composable private fun CommunityMembersDialog(roomId:String,token:String,onDismiss:()->Unit){
+    val scope=rememberCoroutineScope()
+    var roster by remember{mutableStateOf<JSONObject?>(null)}
+    var status by remember{mutableStateOf("")}
+    var busy by remember{mutableStateOf(false)}
+    var target by remember{mutableStateOf<JSONObject?>(null)}
+    val path="/v1/rooms/"+roomId+"/community"
+    suspend fun refresh(){try{roster=LiveTransport.request(path,token=token)}catch(e:CancellationException){throw e}catch(_:Exception){roster=null;status="Unable to load group members."}}
+    LaunchedEffect(roomId,token){refresh()}
+    val data=roster
+    val own=data?.optString("ownId")?:""
+    val rows=data?.optJSONArray("members")
+    val members=if(rows==null)emptyList() else (0 until rows.length()).map{rows.getJSONObject(it)}
+    val admin=members.any{it.optString("id")==own&&it.optString("role")=="administrator"}
+    AlertDialog(onDismissRequest=onDismiss,title={Text("Members & admins")},text={
+        Column{
+            if(status.isNotEmpty())Text(status)
+            LazyColumn(Modifier.heightIn(max=320.dp)){items(members,key={it.getString("id")}){m->
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    Column(Modifier.weight(1f)){Text(m.getString("name"));Text((if(m.getString("role")=="administrator")"Admin" else "Member")+(if(m.getString("id")==own)" · You" else ""),style=MaterialTheme.typography.labelSmall)}
+                    if(admin&&m.getString("role")=="administrator")TextButton(enabled=!busy,onClick={target=m}){Text(if(m.getString("id")==own)"Resign" else "Vote to remove")}
+                }
+            }}
+        }
+    },confirmButton={TextButton(onClick=onDismiss){Text("Done")}},dismissButton={TextButton(enabled=!busy,onClick={scope.launch{refresh()}}){Text("Refresh")}})
+    target?.let{m->AlertDialog(onDismissRequest={target=null},title={Text("Confirm administrator action")},text={Text(if(m.getString("id")==own)"Resign as administrator?" else "Vote to remove this administrator?")},confirmButton={TextButton(enabled=!busy,onClick={target=null;busy=true;scope.launch{try{val v=LiveTransport.request(path,JSONObject().put("action",if(m.getString("id")==own)"resign" else "removeVote").put("targetId",m.getString("id")),token);status=if(v.optBoolean("removed"))"Administrator role updated." else "Removal votes: "+v.optInt("votes")+"/4";refresh()}catch(e:CancellationException){throw e}catch(_:Exception){status="Action unavailable. Refresh members and try again."}finally{busy=false}}}){Text("Confirm")}},dismissButton={TextButton(onClick={target=null}){Text("Cancel")}})}
 }

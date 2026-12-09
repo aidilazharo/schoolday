@@ -25,9 +25,20 @@ export function InstitutionRoomThread({room,token,request}:{room:Room;token:stri
   const revision=generation.current;lock.current=true;setBusy(true);
   try{await request(path,row,token);if(generation.current!==revision)return;retry.current=null;setDraft('');const v=await request<{messages:RoomMessage[]}>(path,undefined,token);if(generation.current===revision){setMessages(v.messages);setError('')}}catch{if(generation.current===revision)setError('Send not confirmed. Retry the same message.')}finally{lock.current=false;if(generation.current===revision)setBusy(false)}
  }
- return <><div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div><div className="live-chat-thread" aria-live="polite">
+ return <>{room.id.startsWith('community-')&&<CommunityMembers roomId={room.id} token={token} request={request}/>}<div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div><div className="live-chat-thread" aria-live="polite">
  {error&&<p role="status">{error}</p>}
  {loaded&&!messages.length&&<p className="live-thread-empty">No messages yet.</p>}
  {messages.map(m=><div key={m.id} className={'live-chat-bubble'+(m.own?' own':'')}><small>{m.own?'You':m.senderName}</small><p>{m.text}</p></div>)}
  </div>{room.canPost?<form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void send()}}><textarea aria-label="Room message" placeholder="Write a message…" rows={1} value={draft} onChange={e=>setDraft(e.target.value)} disabled={!loaded||busy}/><button disabled={!loaded||busy||!draft.trim()}>Send</button></form>:<p className="live-room-notice">You have read-only access to this room.</p>}</>;
+}
+
+type CommunityMember={id:string;name:string;role:string};
+type CommunityRoster={members:CommunityMember[];ownId:string};
+function CommunityMembers({roomId,token,request}:{roomId:string;token:string;request:Request}){
+ const [open,setOpen]=useState(false),[roster,setRoster]=useState<CommunityRoster|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
+ const path='/v1/rooms/'+encodeURIComponent(roomId)+'/community';
+ async function refresh(){try{setRoster(await request<CommunityRoster>(path,undefined,token))}catch{setRoster(null);setStatus('Unable to load group members.')}}
+ async function action(action:string,targetId?:string){if(busy)return;setBusy(true);setStatus('');try{const v=await request<{removed:boolean;votes?:number}>(path,{action,targetId},token);setStatus(v.removed?'Administrator role updated.':`Removal votes: ${v.votes}/4`);await refresh()}catch{setStatus('Action unavailable. Refresh members and try again.')}finally{setBusy(false)}}
+ const admin=roster?.members.some(m=>m.id===roster.ownId&&m.role==='administrator');
+ return <div className="live-room-notice"><button type="button" aria-expanded={open} onClick={()=>{setOpen(!open);if(!open){setStatus('');void refresh()}else setRoster(null)}}>Members &amp; admins</button>{open&&<><button type="button" disabled={busy} onClick={()=>void refresh()}>Refresh</button>{status&&<p role="status">{status}</p>}{roster&&<div style={{maxHeight:240,overflowY:'auto'}}>{roster.members.map(m=><div key={m.id} className="live-chat-row"><span className="live-contact-label"><strong>{m.name}</strong><small>{m.role==='administrator'?'Admin':'Member'}{m.id===roster.ownId?' · You':''}</small></span>{admin&&m.role==='administrator'&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(m.id===roster.ownId?'Resign as administrator?':'Vote to remove this administrator?'))void action(m.id===roster.ownId?'resign':'removeVote',m.id)}}>{m.id===roster.ownId?'Resign':'Vote to remove'}</button>}</div>)}</div>}</>}</div>
 }

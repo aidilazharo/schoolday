@@ -187,3 +187,46 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   assert.equal(inbox.data.messages[0].ciphertext,payload.ciphertext);
   assert.equal(inbox.data.messages[0].sender,a.user.id);
 });
+
+test('self-join community groups serialize first five admins and require four unique removal votes',async t=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+  const mail=new Map(),directory={institutions:[{id:'synthetic-community',name:'Synthetic community test',kind:'school'}]};
+  const routes=createAccountRoutes({pool,secret:'c'.repeat(64),registrationMode:'public',restrictLogin:false,institutionRoomsEnabled:true,directory,sendCode:async(e,c)=>mail.set(e,c)});
+  const server=createApi({pool,accountRoutes:routes,institutionRoomsEnabled:true,registrationEnabled:true,registrationMode:'public',mode:'production'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
+  const base='http://127.0.0.1:'+server.address().port;
+  async function call(path,data,token){
+    const r=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(data===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});
+    return {status:r.status,data:await r.json()};
+  }
+  const accounts=[];
+  for(let i=0;i<7;i++){
+    const email='community-'+i+'@example.invalid';
+    const start=await call('/v1/auth/register',{email,nric:'9001010101'+String(i).padStart(2,'0'),fullName:'Synthetic adult '+i,adult:true,consent:true});
+    assert.equal(start.status,200);
+    const verified=await call('/v1/auth/verify',{requestId:start.data.requestId,code:mail.get(email)});
+    assert.equal(verified.status,200);accounts.push(verified.data);
+  }
+  const join='/v1/rooms/community/join';
+  assert.equal((await call(join,{institutionId:'unlisted'},accounts[0].token)).status,404);
+  const joined=await Promise.all(accounts.slice(0,6).map(a=>call(join,{institutionId:'synthetic-community'},a.token)));
+  assert.ok(joined.every(r=>r.status===200));assert.equal(joined.filter(r=>r.data.role==='administrator').length,5);
+  const id=joined[0].data.roomId,path='/v1/rooms/'+id+'/community';
+  assert.equal((await call(path,undefined,accounts[6].token)).status,404);
+  const admins=accounts.filter((_,i)=>joined[i]?.data.role==='administrator');
+  const member=accounts.find((_,i)=>joined[i]?.data.role==='member');
+  assert.equal((await call(join,{institutionId:'synthetic-community'},member.token)).data.role,'member');
+  assert.equal((await call(path,{action:'removeVote',targetId:admins[0].user.id},member.token)).status,403);
+  for(let i=1;i<5;i++){
+    const action={action:'removeVote',targetId:admins[0].user.id};
+    const r=await call(path,action,admins[i].token);assert.equal(r.status,200);assert.equal(r.data.removed,i===4);
+    if(i===1)assert.equal((await call(path,action,admins[i].token)).data.votes,1);
+  }
+  const roster=(await call(path,undefined,member.token)).data.members;
+  assert.equal(roster.find(m=>m.id===admins[0].user.id).role,'member');
+  assert.equal(roster.find(m=>m.id===member.user.id).role,'administrator');
+  assert.equal((await call(path,{action:'resign'},member.token)).status,200);
+  assert.equal((await call(join,{institutionId:'synthetic-community'},member.token)).data.role,'member');
+});
