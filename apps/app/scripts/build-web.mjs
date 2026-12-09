@@ -1,0 +1,26 @@
+// Derive the release label from the actual checked-out commit whenever full history exists.
+import {execFileSync,spawnSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+const base='d99a6aafc6a71a00fee199893964148ea863985c';
+const cwd=fileURLToPath(new URL('..',import.meta.url));
+function git(...args){try{return execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:5000}).trim()}catch{return ''}}
+const env={...process.env};
+const head=git('rev-parse','HEAD');
+const source=env.VITE_SCHOOLDAY_SOURCE_COMMIT||head;
+if(/^[a-f0-9]{40}$/.test(head)&&(!source||source===head)&&git('rev-parse','--is-shallow-repository')==='false'){
+ const chain=git('rev-list','--first-parent',head).split('\n');
+ const distance=chain.indexOf(base);
+ if(distance>0){
+  env.VITE_SCHOOLDAY_VERSION='0.0.'+distance;
+  env.VITE_SCHOOLDAY_SOURCE_COMMIT=head;
+  env.VITE_SCHOOLDAY_VERSION_COMMIT=head;
+ }
+}
+if(env.VITE_SCHOOLDAY_SOURCE_COMMIT&&env.VITE_SCHOOLDAY_SOURCE_COMMIT!==env.VITE_SCHOOLDAY_VERSION_COMMIT){
+ console.log('Schoolday build: commit-bound release number unavailable; display actual commit until reconciled.');
+}else{
+ console.log('Schoolday build release: '+(/^[0-9]+\.[0-9]+\.[0-9]+$/.test(env.VITE_SCHOOLDAY_VERSION||'')?env.VITE_SCHOOLDAY_VERSION:'local default'));
+}
+const vite=fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url));
+const result=spawnSync(process.execPath,[vite,'build',...process.argv.slice(2)],{cwd,env,stdio:'inherit'});
+process.exitCode=result.status??1;
