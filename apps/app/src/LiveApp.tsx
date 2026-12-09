@@ -26,7 +26,12 @@ const utf8=new TextEncoder();
 async function api<T>(path:string,body?:object,token?:string):Promise<T>{
  if(!base)throw Error('Account service is not configured.');
  let r:Response;try{r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'X-Schoolday-Client':'web',...(body===undefined?{}:{'Content-Type':'application/json'}),...(token&&token!=='cookie'?{Authorization:'Bearer '+token}:{})},body:body===undefined?undefined:JSON.stringify(body),cache:'no-store',credentials:'include',redirect:'error',signal:AbortSignal.timeout(20000)});}catch{throw Error('Cannot connect to Schoolday. Check your internet connection or try again shortly.')}
- const v=await r.json().catch(()=>({error:'Schoolday service is temporarily unavailable.'}));if(!r.ok)throw new ApiError(typeof v.error==='string'?v.error:'Request failed',r.status);return v as T;
+ const v=await r.json().catch(()=>null);
+ if(!r.ok||!v||typeof v!=='object'){
+   const reference=typeof v?.reference==='string'&&/^[a-f0-9-]{36}$/.test(v.reference)?' · Reference '+v.reference:'';
+   const message=typeof v?.error==='string'?v.error:'Schoolday service returned an unexpected response.';
+   throw new ApiError(message+' (HTTP '+r.status+')'+reference,r.status);
+ }return v as T;
 }
 async function importKey(secret:string){const b=bytes(secret);if(b.length!==32)throw Error('Invalid pairing key');return crypto.subtle.importKey('raw',b,'AES-GCM',false,['encrypt','decrypt'])}
 async function seal(key:CryptoKey,id:string,sender:string,conversation:string,text:string){
@@ -194,7 +199,7 @@ export function LiveApp(){
 type PublicInstitution={id:string;name:string;kind:string;level:string;featured:boolean;state?:string;code?:string};
 function LiveInstitutionDirectory({token,enabled,onJoined}:{token:string;enabled:boolean;onJoined:(id:string)=>Promise<void>}){
  const [joining,setJoining]=useState(''),[joinError,setJoinError]=useState('');
- async function join(id:string){if(joining)return;setJoining(id);setJoinError('');try{const v=await api<{roomId:string}>('/v1/rooms/community/join',{institutionId:id},token);await onJoined(v.roomId)}catch(e){setJoinError(e instanceof ApiError?(e.status===404&&e.message==='Room unavailable'?'Group joining is not available on this server. Update the Schoolday API and retry.':e.message):'Unable to join group. Check connection and retry.')}finally{setJoining('')}}
+ async function join(id:string){if(joining)return;setJoining(id);setJoinError('');let joined=false;try{const v=await api<{roomId:string}>('/v1/rooms/community/join',{institutionId:id},token);if(typeof v.roomId!=='string'||!/^community-[a-f0-9]{64}$/.test(v.roomId))throw Error('Invalid group response');joined=true;await onJoined(v.roomId)}catch(e){const detail=e instanceof ApiError?(e.status===404&&e.message.startsWith('Room unavailable')?'Group joining is not available on this server (HTTP 404).':e.message):'Check connection and retry.';setJoinError((joined?'Group joined, but opening the room failed: ':'Unable to join group: ')+detail)}finally{setJoining('')}}
  const [pack,setPack]=useState<{institutions:PublicInstitution[];coverage:string}|null>(null),[search,setSearch]=useState(''),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  useEffect(()=>{let active=true;setError('');api<{institutions:PublicInstitution[];coverage:string}>('/v1/institutions/MY').then(p=>{if(active)setPack(p)}).catch(()=>{if(active)setError('Directory unavailable. Try again.')});return()=>{active=false}},[retry]);
  const query=search.trim().toLowerCase();const matching=query.length<2?[]:pack?.institutions.filter(x=>{const name=x.name.toLowerCase();const alias=name.replace(/^sekolah menengah kebangsaan /,'smk ').replace(/^sekolah kebangsaan /,'sk ').replace(/^sekolah jenis kebangsaan \(c\) /,'sjkc ').replace(/^sekolah jenis kebangsaan \(t\) /,'sjkt ');return [name,alias,x.state||'',x.code||''].join(' ').toLowerCase().includes(query)})??[];
