@@ -201,9 +201,9 @@ import java.util.UUID
         key(session?.token,quizRevision){StartupQuiz(session?.token)}
         val activeSession=session
         if(activeSession!=null&&page=="Chats"){
-            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{joinedRoomId="";page="Institutions"})}
+            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{joinedRoomId="";menuCategory="Campus";page="Institutions"})}
         }else if(activeSession!=null&&page=="Institutions"){
-            LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;page="Chats"},Modifier.weight(1f))
+            LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Games"){
             LiveTicTacToe(activeSession.token,Modifier.weight(1f))
         }else if(activeSession!=null&&page=="ModuleMenu"){
@@ -215,7 +215,7 @@ import java.util.UUID
                         Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)
                     }
                 }
-                if(menuCategory=="Connect"){OutlinedButton(onClick={joinedRoomId="";page="Institutions"},modifier=Modifier.fillMaxWidth()){Text("Join group")};OutlinedButton(onClick={page="Private"},modifier=Modifier.fillMaxWidth()){Text("Private chat")}}
+                if(menuCategory=="Connect"){OutlinedButton(onClick={joinedRoomId="";menuCategory="Campus";page="Institutions"},modifier=Modifier.fillMaxWidth()){Text("Join group")};OutlinedButton(onClick={page="Private"},modifier=Modifier.fillMaxWidth()){Text("Private chat")}}
             }
         }else{
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -331,7 +331,7 @@ import java.util.UUID
             HorizontalDivider()
             NavigationBar(containerColor=Color.White){
                 listOf("Connect" to "▤","Learn" to "▧","Campus" to "▦","Achievements" to "★","Me" to "○").forEach{(name,symbol)->
-                    NavigationBarItem(selected=menuCategory==name,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Campus")"Chats" else "ModuleMenu";nearbyEnabled=false}},icon={Text(symbol)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1)},enabled=!busy)
+                    NavigationBarItem(selected=menuCategory==name,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Campus")"Institutions" else "ModuleMenu";nearbyEnabled=false}},icon={Text(symbol)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1)},enabled=!busy)
                 }
             }
         }
@@ -481,15 +481,18 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
     val scope=rememberCoroutineScope()
     var joining by remember{mutableStateOf("")}
     var joinError by remember{mutableStateOf("")}
+    var joinedGroups by remember(token){mutableStateOf<List<JSONObject>>(emptyList())}
+    var membershipError by remember(token){mutableStateOf("")}
     var pack by remember{mutableStateOf<JSONObject?>(null)}
     var search by remember{mutableStateOf("")}
     var retry by remember{mutableStateOf(0)}
     var error by remember{mutableStateOf("")}
     LaunchedEffect(retry){error="";try{pack=LiveTransport.request("/v1/institutions/MY")}catch(e:CancellationException){throw e}catch(_:Exception){error="Directory unavailable. Try again."}}
+    LaunchedEffect(token,enabled,retry){membershipError="";if(enabled){try{val rows=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms");joinedGroups=(0 until rows.length()).map{rows.getJSONObject(it)}}catch(e:CancellationException){throw e}catch(_:Exception){membershipError="Unable to load your groups."}}else{joinedGroups=emptyList();membershipError="Group service unavailable."}}
     val data=pack
     val institutions=remember(data,search){val rows=data?.optJSONArray("institutions");if(rows==null||search.trim().length<2)emptyList() else (0 until rows.length()).asSequence().map{rows.getJSONObject(it)}.filter{val name=it.optString("name");val alias=name.lowercase().replace("sekolah menengah kebangsaan ","smk ").replace("sekolah kebangsaan ","sk ");(name+" "+alias+" "+it.optString("state")+" "+it.optString("code")).contains(search.trim(),ignoreCase=true)}.take(250).toList()}
     Column(modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Text("Find a group",style=MaterialTheme.typography.titleLarge)
+        Text("Community",style=MaterialTheme.typography.titleLarge)
         if(search.trim().length<2)Text("Enter at least 2 characters to find a group.",style=MaterialTheme.typography.bodySmall)
         Text("Join a school or university community chat. Membership does not verify affiliation.",style=MaterialTheme.typography.bodySmall)
         if(!enabled)Text("Group joining is unavailable. The API must enable institution rooms.")
@@ -498,7 +501,7 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
         if(data==null&&error.isEmpty())CircularProgressIndicator()
         if(error.isNotEmpty()){Text(error);TextButton(onClick={retry++}){Text("Retry")}}
         if(data!=null)Text(if(data.optString("coverage")=="featured-only")"Featured institutions only · Nationwide data pending" else "Imported directory · "+data.getJSONArray("institutions").length()+" institutions",style=MaterialTheme.typography.bodySmall)
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(item.getString("name"),style=MaterialTheme.typography.titleMedium);Text(item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall);TextButton(enabled=enabled&&joining.isEmpty(),onClick={joining=item.getString("id");joinError="";scope.launch{try{val result=LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",item.getString("id")),token);onJoined(result.getString("roomId"))}catch(e:CancellationException){throw e}catch(e:LiveHttpError){joinError=e.message?:"Group joining unavailable."}catch(_:Exception){joinError="Unable to join group. Check connection and retry."}finally{joining=""}}}){Text(if(joining==item.getString("id"))"Joining…" else "Join / open chat")}};HorizontalDivider()}}
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){item{Text("My groups",style=MaterialTheme.typography.titleMedium);if(membershipError.isNotEmpty()){Text(membershipError);TextButton(onClick={retry++}){Text("Retry")}}else if(joinedGroups.isEmpty())Text("No joined groups yet.")};items(joinedGroups.size){i->val room=joinedGroups[i];TextButton(onClick={onJoined(room.getString("id"))}){Text(room.getString("name")+" · Open")}};item{Text("Find a group",style=MaterialTheme.typography.titleMedium)};items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(item.getString("name"),style=MaterialTheme.typography.titleMedium);Text(item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall);TextButton(enabled=enabled&&joining.isEmpty(),onClick={joining=item.getString("id");joinError="";scope.launch{try{val result=LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",item.getString("id")),token);onJoined(result.getString("roomId"))}catch(e:CancellationException){throw e}catch(e:LiveHttpError){joinError=if(e.status==404&&e.message=="Room unavailable")"Group joining is not available on this server. Update the Schoolday API and retry." else e.message?:"Group joining unavailable."}catch(_:Exception){joinError="Unable to join group. Check connection and retry."}finally{joining=""}}}){Text(if(joining==item.getString("id"))"Joining…" else "Join / open chat")}};HorizontalDivider()}}
     }
 }
 
