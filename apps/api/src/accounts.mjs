@@ -43,8 +43,10 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
     if(!r.rowCount)fail(429,'Too many requests. Try again later.');
   };
   const one=async(db,sql,args)=>(await db.query(sql,args)).rows[0];
-  const send=(res,status,data)=>{res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))};
+  const send=(res,status,data)=>{if(res.headersSent||res.destroyed||res.writableEnded)return;res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))};
   return async function route(req,res,path){
+    let joinTrace=null,joinTimer;
+    const stage=name=>{if(!joinTrace)return;if(joinTrace.expired)fail(503,'Group joining timed out. Retry safely.');joinTrace.stage=name;};
     try{
       const origin=req.headers.origin;
       if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client, X-Schoolday-Filename');res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS')}
@@ -61,6 +63,15 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!institutionRoomsEnabled)fail(503,'Institution rooms are not enabled');
         const match=sessionMatch(req);
         if(!match)fail(401,'Please sign in again');
+        if(path==='/v1/rooms/community/join'&&req.method==='POST'){
+          joinTrace={reference:randomUUID(),stage:'session-lookup',started:Date.now(),expired:false};
+          joinTimer=setTimeout(()=>{
+            joinTrace.expired=true;
+            console.error('Schoolday community join failed [database-timeout] stage='+joinTrace.stage+' elapsed_ms='+(Date.now()-joinTrace.started)+' reference='+joinTrace.reference);
+            send(res,503,{error:'Group joining timed out. Retry safely.',reference:joinTrace.reference});
+          },7000);
+          joinTimer.unref();
+        }
         const u=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
         if(path==='/v1/rooms/list'&&req.method==='GET'){
@@ -69,7 +80,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
             'SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY i.name,r.kind,r.name,r.id LIMIT 500',[u.id])).rows;
           return send(res,200,{rooms:rows.map(r=>({id:r.id,name:r.name,kind:r.kind,institutionId:r.institution_id,institutionName:r.institution_name,institutionKind:r.institution_kind,logoKey:r.logo_key,role:r.role,canPost:r.can_post}))});
         }
-        if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory}))return;
+        if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory,stage}))return;
         const matchRoom=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages$/.exec(path);
         if(!matchRoom)fail(404,'Room unavailable');
         const id=matchRoom[1];
@@ -305,13 +316,13 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
       // Never record request bodies, account identifiers, SQL text or tokens.
       const communityJoin=path==='/v1/rooms/community/join';
       if(communityJoin&&(!(error instanceof Problem)||error.status>=500)){
-        const reference=randomUUID();
+        const reference=joinTrace?.reference||randomUUID();
         const code=typeof error?.code==='string'&&/^[0-9A-Z]{5}$/.test(error.code)?error.code:'unknown';
         const category=code==='42501'?'database-privilege':['42P01','42703'].includes(code)?'database-schema':['57014','55P03'].includes(code)?'database-timeout':'runtime-exception';
-        console.error('Schoolday community join failed ['+category+'] code='+code+' reference='+reference);
+        if(!joinTrace?.expired)console.error('Schoolday community join failed ['+category+'] code='+code+' stage='+(joinTrace?.stage||'request')+' elapsed_ms='+(joinTrace?Date.now()-joinTrace.started:0)+' reference='+reference);
         if(!res.headersSent)return send(res,error instanceof Problem?error.status:503,{error:error instanceof Problem?error.message:'Group joining temporarily unavailable. Retry or contact support.',reference});
       }
       if(!res.headersSent)send(res,error instanceof Problem?error.status:500,{error:error instanceof Problem?error.message:'Service unavailable'});else res.end()
-    }
+    }finally{clearTimeout(joinTimer)}
   };
 }
