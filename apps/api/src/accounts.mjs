@@ -65,6 +65,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!match)fail(401,'Please sign in again');
         if(path==='/v1/rooms/community/join'&&req.method==='POST'){
           joinTrace={reference:randomUUID(),stage:'session-lookup',started:Date.now(),expired:false};
+          console.info('Schoolday community join received reference='+joinTrace.reference);
           joinTimer=setTimeout(()=>{
             joinTrace.expired=true;
             console.error('Schoolday community join failed [database-timeout] stage='+joinTrace.stage+' elapsed_ms='+(Date.now()-joinTrace.started)+' reference='+joinTrace.reference);
@@ -323,6 +324,6 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!res.headersSent)return send(res,error instanceof Problem?error.status:503,{error:error instanceof Problem?error.message:'Group joining temporarily unavailable. Retry or contact support.',reference});
       }
       if(!res.headersSent)send(res,error instanceof Problem?error.status:500,{error:error instanceof Problem?error.message:'Service unavailable'});else res.end()
-    }finally{clearTimeout(joinTimer)}
+    }finally{clearTimeout(joinTimer);if(joinTrace)console.info('Schoolday community join finished status='+res.statusCode+' elapsed_ms='+(Date.now()-joinTrace.started)+' reference='+joinTrace.reference)}
   };
 }
