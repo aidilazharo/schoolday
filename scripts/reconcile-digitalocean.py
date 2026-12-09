@@ -69,13 +69,15 @@ def env_value(spec, component, key):
 def set_env(component, key, value):
     envs = component.setdefault("envs", [])
     old = [e for e in envs if e.get("key") == key]
-    if len(old) > 1 or any(e.get("type") == "SECRET" for e in old):
+    # These three allowlisted metadata keys are public Vite build inputs.
+    # Replace a mistakenly encrypted version value without touching other secrets.
+    if key not in {"VITE_SCHOOLDAY_VERSION", "VITE_SCHOOLDAY_VERSION_COMMIT", "VITE_SCHOOLDAY_SOURCE_COMMIT"} or len(old) > 1:
         raise ValueError("unsafe environment entry")
     envs[:] = [e for e in envs if e.get("key") != key]
     envs.append({"key": key, "value": value, "scope": "BUILD_TIME", "type": "GENERAL"})
 
 def read_app(app_id):
-    return obj(watch.cli("apps", "get", app_id, "--output", "json"))
+    return obj(watch.cli("apps", "get", app_id, "--output", "json", "--show"))
 
 def inspect(kind, app_id, repair, target):
     def fail(label="deployment-query-unavailable"):
@@ -124,9 +126,8 @@ def inspect(kind, app_id, repair, target):
     if not current:
         print("Schoolday app: repair deferred until latest source deployment is active", flush=True)
         return fail("service-config")
-    if active_spec != spec:
-        print("Schoolday app: configuration differs from active deployment; repair deferred", flush=True)
-        return fail("service-config")
+    # Preserve the current desired spec, not the historic deployment spec.
+    # The fresh read below protects against a concurrent configuration change.
     fresh = read_app(app_id)
     if not fresh or fresh.get("spec") != spec or (fresh.get("active_deployment") or {}).get("id") != active or (fresh.get("in_progress_deployment") or {}).get("id"):
         return fail("service-config")
@@ -138,6 +139,20 @@ def inspect(kind, app_id, repair, target):
         set_env(selected, "VITE_SCHOOLDAY_SOURCE_COMMIT", "${_self.COMMIT_HASH}")
     except (TypeError, ValueError):
         return fail("service-config")
+    # Refuse to round-trip a redacted unrelated secret.
+    def has_redacted(value):
+        if isinstance(value, dict):
+            if value.get("type") == "SECRET":
+                secret = value.get("value")
+                if not isinstance(secret, str) or not secret or re.fullmatch(r"[*•]+|<redacted>|REDACTED", secret, re.I):
+                    return True
+            return any(has_redacted(v) for v in value.values())
+        if isinstance(value, list):
+            return any(has_redacted(v) for v in value)
+        return False
+    if has_redacted(updated):
+        print("Schoolday app: unrelated secret is redacted; version correction deferred", flush=True)
+        return fail("service-config")
     # doctl accepts JSON via stdin. The complete spec stays in memory and
     # stdout/stderr are never printed; unrelated secret values are unchanged.
     env = dict(os.environ)
@@ -146,6 +161,7 @@ def inspect(kind, app_id, repair, target):
     try:
         result = subprocess.run(["doctl", "--context", "schoolday", "apps", "update", app_id, "--spec", "-", "--output", "json"], input=json.dumps(updated), capture_output=True, text=True, env=env, timeout=20)
         if result.returncode:
+            print("Schoolday app: doctl update rejected; verify app:update permission and app spec", flush=True)
             return fail("service-config")
     except (OSError, subprocess.TimeoutExpired):
         return fail("service-config")
