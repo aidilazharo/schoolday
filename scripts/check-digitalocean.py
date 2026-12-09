@@ -21,7 +21,7 @@ SIGNALS = {
     "database-connection": r"ECONNREFUSED|database connection failed|password authentication failed|too many connections",
     "service-config": r"\[service-config\]|\[content-key\]|\[content-build\]|\[auth-secret\]|\[email-config\]|\[http-port\]|\[http-listen\]|CONTENT_SIGNING_KEY_PEM must contain",
     "email-delivery": r"email delivery unavailable|brevo.{0,80}(?:401|403|unauthorized|allowlist)",
-    "runtime-exception": r"uncaught exception|unhandled rejection|fatal error|ERR_MODULE_NOT_FOUND|SyntaxError:",
+    "runtime-exception": r"uncaught exception|unhandled rejection|fatal error|ERR_MODULE_NOT_FOUND|SyntaxError:|Schoolday community join failed \\[(?:runtime-exception|database-timeout)\\]",
     "build-error": r"npm (?:ERR!|error) code|failed to build|error TS\d+|build failed|Schoolday API content build failed",
     "resource-limit": r"out of memory|OOMKilled|heap limit",
 }
