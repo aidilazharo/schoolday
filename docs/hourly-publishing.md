@@ -11,3 +11,7 @@ Run the finite watchdog from Ubuntu every five minutes: bash scripts/server-runn
 GitHub CLI authentication with Actions write access is required on Ubuntu. No new secrets are needed. The watchdog never builds locally or starts a persistent server. Do not configure duplicate cron jobs if the central launcher already invokes this check.
 
 The authenticated web app is published to schoolday.my domain hosting by the enabled server-side artifact installer. GitHub Pages serves the public landing page mirror. See [domain deployment](domain-deployment.md).
+
+## Independent server watchdog
+
+The central `aidilazharo/run` launcher checks Web, Android and iOS publishing before acquiring ATGV build or launcher locks. `bash /root/run/run.sh --schoolday-publishing` checks only remote publishing. Both the central and repository watchdogs share `$HOME/.schoolday-publishing/` dispatch receipts and an exclusive lock when run under the same account. Existing hourly schedules and source-change gates are unchanged; queued or active workflows are never duplicated. For runner status inspect Actions job logs; self-hosted runners are visible under Settings > Actions > Runners. GitHub-hosted macOS availability is confirmed by the actual iOS job starting, not by the self-hosted runner inventory.

@@ -38,7 +38,8 @@ elif [[ "$1 $2" == "workflow run" ]]; then
 else exit 1; fi
 MOCK
 chmod +x bin/gh
-export PATH="$tmp/bin:$PATH" MOCK_DISPATCHES="$tmp/dispatches"
+mkdir -m 700 "$tmp/watchdog-home"
+export HOME="$tmp/watchdog-home" PATH="$tmp/bin:$PATH" MOCK_DISPATCHES="$tmp/dispatches"
 bash scripts/check-publishing.sh all
 bash scripts/check-publishing.sh all
 [[ "$(cat "$MOCK_DISPATCHES")" == deploy-web.yml ]]
