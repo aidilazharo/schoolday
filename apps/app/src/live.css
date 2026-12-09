@@ -145,3 +145,7 @@
  .live-chat-list-heading{padding-block:6px}
  .live-workspace .live-detail-heading{min-height:44px}
 }
+
+/* Institution discovery: one aligned crest or neutral avatar per result. */
+.live-module-menu button.live-directory-row{display:grid;grid-template-columns:40px minmax(0,1fr) minmax(0,112px);align-items:center;gap:12px;padding:10px 12px;min-height:64px}.live-directory-row strong{overflow-wrap:anywhere}.live-directory-row small{text-align:right;overflow-wrap:anywhere}.live-directory-row .group-avatar{flex:none}.live-directory-row .group-avatar img{object-fit:contain}
+@media(max-width:480px){.live-module-menu button.live-directory-row{grid-template-columns:40px minmax(0,1fr);gap:4px 10px}.live-directory-row .group-avatar{grid-row:span 2}.live-directory-row small{text-align:left;grid-column:2}}
