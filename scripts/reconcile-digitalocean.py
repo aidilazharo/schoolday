@@ -17,7 +17,7 @@ ROOT = Path(__file__).resolve().parents[1]
 BASE = "d99a6aafc6a71a00fee199893964148ea863985c"
 SHA = re.compile(r"^[a-f0-9]{40}$")
 REPO = "aidilazharo/schoolday"
-EXPECTED = {"api": ("schoolday-api", "apps/api"), "app": ("schoolday-apps", "apps/app"), "web": ("schoolday-web", "apps/web")}
+EXPECTED = {"api": (("schoolday-api",), "apps/api"), "app": (("schoolday-app", "schoolday-apps"), "apps/app"), "web": (("schoolday-web",), "apps/web")}
 
 def git(*args):
     try:
@@ -45,8 +45,8 @@ def obj(raw):
     return value if isinstance(value, dict) else None
 
 def source_component(spec, kind):
-    expected_name, directory = EXPECTED[kind]
-    if not isinstance(spec, dict) or spec.get("name") != expected_name:
+    expected_names, directory = EXPECTED[kind]
+    if not isinstance(spec, dict) or spec.get("name") not in expected_names:
         return None
     components = [c for key in ("services", "static_sites", "workers", "jobs", "functions") for c in spec.get(key, []) if isinstance(c, dict)]
     matches = [c for c in components if c.get("source_dir", "").strip("/") == directory and c.get("github", {}).get("repo") == REPO and c.get("github", {}).get("branch") == "main"]
