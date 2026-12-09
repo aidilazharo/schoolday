@@ -254,6 +254,12 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal(await bal(a),101);assert.equal(await bal(b),99);
  assert.equal((await call(root+'/move',{id,index:8,revision:5},a)).status,409);
  assert.equal(await bal(a),101);assert.equal(await bal(b),99);
+ const draw='ac1d0000-0000-4000-8000-000000000002';
+ assert.equal((await call(root+'/create',{id:draw},a)).status,200);
+ assert.equal((await call(root+'/join',{id:draw},b)).status,200);
+ for(const [rev,index,token] of [[0,0,a],[1,1,b],[2,2,a],[3,4,b],[4,3,a],[5,5,b],[6,7,a],[7,6,b],[8,8,a]])assert.equal((await call(root+'/move',{id:draw,index,revision:rev},token)).status,200);
+ assert.equal((await call(root+'/'+draw,undefined,a)).data.game.result,'draw');
+ assert.equal(await bal(a),101);assert.equal(await bal(b),99);
  const login=await call('/v1/auth/login',{email:'tic-1@example.invalid'});
  const re=await call('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get('tic-1@example.invalid')});
  assert.equal(await bal(re.data.token),101);

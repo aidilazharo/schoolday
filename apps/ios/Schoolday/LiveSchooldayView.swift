@@ -190,7 +190,8 @@ struct LiveSchooldayView: View {
                     Section("Account") {
                         Text(session.user.fullName).font(.headline)
                         Text(session.user.email).font(.caption)
-                        if let learningBalance { Text("Learning points: \(learningBalance)") }
+                        if let learningBalance { Text("Activity points: \(learningBalance)") }
+                        else { Text("Activity points: —") }
                         Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)
                     }
                     if service?.capabilities.walletSettlement == true { LivePointsSection(token: session.token) }
@@ -326,6 +327,9 @@ struct LiveSchooldayView: View {
         }
         .sheet(isPresented: $showStartupQuiz) {
             StartupQuizSheet(token: session?.token, showing: $showStartupQuiz, balance: $learningBalance)
+        }
+        .task(id:page == "Profile" ? session?.token : nil) {
+            if page=="Profile",let session {do {let v:LiveActivityPoints=try await liveRequest("/v1/auth/activity-points",token:session.token);if !Task.isCancelled {learningBalance=v.balance}}catch{}}
         }
         .onChange(of: session?.token) { _, _ in learningBalance = nil; showStartupQuiz = true; updateNearby() }
         .onChange(of: scenePhase) { _, _ in updateNearby() }
@@ -922,3 +926,5 @@ private struct LiveTicTacToeView:View {
         catch{status=error.localizedDescription}
     }
 }
+
+private struct LiveActivityPoints:Decodable {let balance:Int}

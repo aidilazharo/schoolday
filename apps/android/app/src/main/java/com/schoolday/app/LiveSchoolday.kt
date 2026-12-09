@@ -255,6 +255,9 @@ import java.util.UUID
         }else{
             if(page=="Profile"){
             Text(s.name,style=MaterialTheme.typography.headlineSmall);Text(s.email)
+            var activityPoints by remember(s.token){mutableStateOf<Int?>(null)}
+            LaunchedEffect(s.token){try{activityPoints=LiveTransport.request("/v1/auth/activity-points",token=s.token).getInt("balance")}catch(e:CancellationException){throw e}catch(_:Exception){activityPoints=null}}
+            Text("Activity points: "+(activityPoints?.toString()?:"—"))
             OutlinedButton(onClick={act{try{LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}catch(e:LiveHttpError){if(e.status!=401)throw e};reset()}},enabled=!busy){Text("Sign out")}
             HorizontalDivider()
             if(capabilities?.optBoolean("walletSettlement")==true)LivePointsWallet(token=s.token)
@@ -406,7 +409,7 @@ private fun StartupQuiz(token:String?) {
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){error="Unable to download the quiz. Retry or skip."}
     }
-    if(balance!=null)Text("Learning points: "+balance)
+    if(open&&balance!=null)Text("Activity points: "+balance)
     if(open) AlertDialog(
         onDismissRequest={if(!busy)open=false},
         title={Text("Quick quiz",style=MaterialTheme.typography.headlineSmall)},
@@ -498,4 +501,4 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(item.getString("name"),style=MaterialTheme.typography.titleMedium);Text(item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall);TextButton(enabled=enabled&&joining.isEmpty(),onClick={joining=item.getString("id");joinError="";scope.launch{try{val result=LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",item.getString("id")),token);onJoined(result.getString("roomId"))}catch(e:CancellationException){throw e}catch(e:LiveHttpError){joinError=e.message?:"Group joining unavailable."}catch(_:Exception){joinError="Unable to join group. Check connection and retry."}finally{joining=""}}}){Text(if(joining==item.getString("id"))"Joining…" else "Join / open chat")}};HorizontalDivider()}}
     }
 }
-\n
+
