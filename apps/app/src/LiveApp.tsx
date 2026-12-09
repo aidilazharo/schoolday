@@ -20,7 +20,7 @@ type Conversation={id:string;peerEmail:string;accepted:boolean;incoming:boolean;
 type ServiceStatus={mode:string;capabilities:{accountAuthentication:boolean;accountRegistration:boolean;privateSync:boolean;institutionRooms?:boolean;walletSettlement:boolean};registrationMode:string;serviceHealth?:{database:string;authentication:string;email:string}};
 const config=(import.meta.env.VITE_SCHOOLDAY_API_URL||(location.origin==='https://app.schoolday.my'?'https://api.schoolday.my':'')).replace(/\/+$/,'');
 const base=(()=>{try{const u=new URL(config);return u.protocol==='https:'&&!u.username&&!u.password&&!u.search&&!u.hash?config:''}catch{return ''}})();
-const version=(()=>{const declared=import.meta.env.VITE_SCHOOLDAY_VERSION;const source=import.meta.env.VITE_SCHOOLDAY_SOURCE_COMMIT;const expected=import.meta.env.VITE_SCHOOLDAY_VERSION_COMMIT;if(source&&(!/^[a-f0-9]{40}$/.test(source)||source!==expected||!/^0\.0\.[1-9]\d*$/.test(declared||'')))return 'Version pending verification';return 'v'+(declared||'0.0.1')})();
+const version=(()=>{const declared=import.meta.env.VITE_SCHOOLDAY_VERSION;const source=import.meta.env.VITE_SCHOOLDAY_SOURCE_COMMIT;const expected=import.meta.env.VITE_SCHOOLDAY_VERSION_COMMIT;if(source&&(!/^[a-f0-9]{40}$/.test(source)||source!==expected||!/^0\.0\.[1-9]\d*$/.test(declared||'')))return /^[a-f0-9]{40}$/.test(source)?'Build '+source.slice(0,8):'Version unavailable';return 'v'+(declared||'0.0.1')})();
 const hex=(v:Uint8Array)=>Array.from(v,b=>b.toString(16).padStart(2,'0')).join('');
 const bytes=(v:string)=>{if(!/^(?:[0-9a-f]{2})+$/i.test(v))throw Error('Invalid pairing or ciphertext');return Uint8Array.from(v.match(/../g)!,x=>parseInt(x,16))};
 const utf8=new TextEncoder();
