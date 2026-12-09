@@ -95,6 +95,24 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
       if (path === '/health' || path === '/v1/health' || path === '/') {
         return json(200, {status:'ok', apiVersion:1, mode, capabilities});
       }
+      if (path === '/health/community') {
+        if(!pool||!capabilities.institutionRooms)return json(503,{status:'not_ready',reason:'disabled'});
+        try{
+          const migration=await pool.query("SELECT EXISTS(SELECT 1 FROM schema_migrations WHERE id='005-community-groups.sql') AS installed");
+          if(!migration.rows[0]?.installed)return json(503,{status:'not_ready',reason:'migration'});
+          const check=await pool.query(`SELECT
+            has_table_privilege(current_user,'public.institutions','SELECT') AND has_table_privilege(current_user,'public.institutions','INSERT')
+            AND has_table_privilege(current_user,'public.institution_rooms','SELECT') AND has_table_privilege(current_user,'public.institution_rooms','INSERT')
+            AND has_table_privilege(current_user,'public.institution_room_members','SELECT') AND has_table_privilege(current_user,'public.institution_room_members','INSERT')
+            AND has_table_privilege(current_user,'public.community_admin_votes','SELECT') AND has_table_privilege(current_user,'public.community_admin_votes','DELETE')
+            AND has_table_privilege(current_user,'public.limits','INSERT') AND has_table_privilege(current_user,'public.limits','UPDATE') AS allowed`);
+          if(!check.rows[0]?.allowed)return json(503,{status:'not_ready',reason:'permissions'});
+          return json(200,{status:'ready',communityJoin:true,check:'read-only'});
+        }catch(error){
+          const reason=['42P01','42703'].includes(error?.code)?'migration':error?.code==='42501'?'permissions':'database';
+          return json(503,{status:'not_ready',reason});
+        }
+      }
       if (path === '/health/ready') {
         if (!pool) return json(503, {status:'not_ready',database:'not_configured'});
         try {
