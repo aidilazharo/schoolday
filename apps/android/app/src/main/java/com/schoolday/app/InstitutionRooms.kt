@@ -22,9 +22,9 @@ private data class InstitutionRoom(val id:String,val name:String,val institution
     val logoChannel:String get()=when(logoKey){"sk"->"school";"smk"->"secondary";"um"->"university";else->""}
 }
 private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String)
-@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier){
+@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onBrowse:()->Unit={}){
     var rooms by remember(token){mutableStateOf(emptyList<InstitutionRoom>())}
-    var selected by remember(token){mutableStateOf("")}
+    var selected by remember(token,initialRoomId){mutableStateOf(initialRoomId)}
     var filter by remember(token){mutableStateOf("")}
     var search by remember(token){mutableStateOf("")}
     var error by remember(token){mutableStateOf("")}
@@ -52,7 +52,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         Row(Modifier.fillMaxSize()){
             if(wide||current==null){
                 Column(if(wide)Modifier.width(sidebarWidth).fillMaxHeight() else Modifier.fillMaxSize()){
-                    Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text("Chats",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));Text(rooms.size.toString())}
+                    Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Text("Chats",style=MaterialTheme.typography.headlineMedium,fontWeight=FontWeight.Bold);Spacer(Modifier.weight(1f));TextButton(onClick=onBrowse){Text("+ Join group")}}
                     if(rooms.isNotEmpty()){
                         Box(Modifier.fillMaxWidth().padding(horizontal=12.dp)){
                             OutlinedButton(onClick={menu=true},modifier=Modifier.fillMaxWidth()){Text((rooms.firstOrNull{it.institutionId==filter}?.institutionName?:"All my institutions")+" ▾")}

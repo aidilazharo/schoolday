@@ -13,6 +13,17 @@ export async function checkRuntimePrivileges(pool,service){
     required.institutions=['SELECT'];required.institution_rooms=['SELECT'];
     required.institution_room_members=['SELECT'];required.institution_room_messages=['SELECT','INSERT'];
   }
+  if(service.institutionRoomsEnabled){
+    const community=await pool.query("SELECT to_regclass('community_admin_votes') IS NOT NULL AS installed");
+    if(community.rows[0]?.installed){
+      required.institutions.push('INSERT');required.institution_rooms.push('INSERT');required.institution_room_members.push('INSERT');
+      required.community_admin_votes=['SELECT','INSERT','DELETE'];
+      for(const column of ['role','community_admin_retired']){
+        const result=await pool.query("SELECT has_column_privilege(current_user,'institution_room_members',$1,'UPDATE') AS allowed",[column]);
+        if(result.rows[0]?.allowed!==true)throw Error('Required community membership column privilege missing');
+      }
+    }
+  }
   // The quiz migration is intentionally optional for legacy installs.
   const quiz=await pool.query("SELECT to_regclass('startup_quiz_attempts') IS NOT NULL AS installed");
   if(quiz.rows[0]?.installed){required.startup_quiz_attempts=['SELECT','INSERT'];required.users.push('UPDATE')}

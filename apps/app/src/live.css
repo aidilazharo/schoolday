@@ -89,3 +89,5 @@
 .live-auth-version{background:white;border:1px solid #ddd;border-radius:12px;padding:10px 14px;min-height:44px;box-sizing:border-box;display:flex;align-items:center}
 
 .live-chat-navigation{grid-template-columns:repeat(5,minmax(0,1fr))}.live-chat-navigation button{font-size:10px;min-width:0;overflow-wrap:normal;padding:5px 1px}.live-module-menu{width:min(100%,640px);box-sizing:border-box}.live-module-menu button{display:flex;justify-content:space-between;align-items:center;text-align:left;gap:8px}.live-module-menu button small{font-size:11px}.live-directory-row{display:grid;gap:4px;padding:12px 0;border-bottom:1px solid #ddd}.live-directory-row small{color:#666}
+
+.live-workspace>header.live-status-header{min-height:0;padding:2px 16px;justify-content:flex-end;flex-shrink:0}.live-chat-list-heading{flex-wrap:wrap}

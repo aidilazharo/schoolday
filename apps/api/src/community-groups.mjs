@@ -5,7 +5,7 @@ export async function communityRoute({req,res,path,u,pool,transaction,rate,one,s
  const match=/^\/v1\/rooms\/(community-[a-f0-9]{64})\/community$/.exec(path);
  if(!joining&&!match)return false;
  const installed=await one(pool,'SELECT id FROM schema_migrations WHERE id=$1',['005-community-groups.sql']);
- if(!installed)fail(503,'Community groups are not available yet');
+ if(!installed)fail(503,'Group joining unavailable: database migration 005 has not been applied.');
  await rate('community:'+u.id,120);
  if(joining){
    if(req.method!=='POST')fail(405,'Method not allowed');
@@ -13,7 +13,8 @@ export async function communityRoute({req,res,path,u,pool,transaction,rate,one,s
    const item=directory?.institutions.find(x=>x.id===b.institutionId);
    if(!item)fail(404,'Institution not found');
    const id=communityRoomId(item.id);
-   const role=await transaction(async db=>{
+   let role;
+   try {role=await transaction(async db=>{
      await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[id]);
      await db.query('INSERT INTO institutions(id,name,kind) VALUES($1,$2,$3) ON CONFLICT(id) DO NOTHING',[item.id,item.name,item.kind]);
      const institution=await one(db,'SELECT active FROM institutions WHERE id=$1',[item.id]);
@@ -28,7 +29,7 @@ export async function communityRoute({req,res,path,u,pool,transaction,rate,one,s
      await db.query('INSERT INTO institution_room_members(room_id,user_id,role,can_post,community_joined) VALUES($1,$2,$3,true,$4)',[id,u.id,role,clock()]);
      if(role==='administrator')await db.query('DELETE FROM community_admin_votes WHERE room_id=$1',[id]);
      return role;
-   });
+   });} catch(error){if(error?.code==='42501')fail(503,'Group joining unavailable: database permissions are not configured.');throw error}
    send(res,200,{roomId:id,role});return true;
  }
  const id=match[1];

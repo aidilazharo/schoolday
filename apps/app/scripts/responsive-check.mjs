@@ -13,10 +13,14 @@ try{
  for(const [width,height] of sizes){
   const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
   if(base){
+   let signedIn=false;
+   const fixtureSession={token:'fictional-test-session',expiresAt:Date.now()+86400000,user:{id:'fictional-test-user',fullName:'Fixture Tester',email:'fixture@example.invalid'}};
    await page.route(base+'/v1/auth/**',async route=>{
     const p=route.request().url();
-    const data=p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:true,institutionRooms:true,walletSettlement:false},registrationMode:'public'}:p.endsWith('/startup-quiz')?{slot:1,prompt:'2 + 2 = ?',options:[3,4,5,6],settled:true,balance:0}:p.endsWith('/verify')?{token:'fictional-test-session',user:{id:'fictional-test-user',fullName:'Fixture Tester',email:'fixture@example.invalid'}}:{requestId:'fixture-challenge'};
-    await route.fulfill({json:data,headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'GET,POST,OPTIONS'}});
+    if(p.endsWith('/verify')&&route.request().method()==='POST')signedIn=true;
+    const data=p.endsWith('/session')?(signedIn?fixtureSession:{error:'Please sign in again'}):p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:true,institutionRooms:true,walletSettlement:false},registrationMode:'public'}:p.endsWith('/startup-quiz')?{slot:1,prompt:'2 + 2 = ?',options:[3,4,5,6],settled:true,balance:0}:p.endsWith('/verify')?fixtureSession:{requestId:'fixture-challenge'};
+    const method=route.request().method();
+    await route.fulfill({status:method==='OPTIONS'?204:p.endsWith('/session')&&!signedIn?401:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
   }
   await page.goto(url);const startup=page.getByRole('dialog',{name:'Quick quiz'});await startup.waitFor();assert.ok(await startup.getByRole('button',{name:'Skip',exact:true}).isVisible());await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-startup-quiz.png'});await startup.getByRole('button',{name:'Skip',exact:true}).click();await page.getByRole('heading',{name:'Sign in'}).waitFor();
@@ -38,13 +42,13 @@ try{
    await page.route(base+'/v1/chat/**',async route=>{
     const p=route.request().url(),method=route.request().method();
     const data=p.endsWith('/list')?{conversations:[{id,peerEmail:'contact@example.invalid',accepted:true,incoming:false,updated:Date.now()}]}:p.endsWith('/join')?{conversationId:id}:method==='GET'?{accepted:true,messages:[]}:{ok:true};
-    await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'GET,POST,OPTIONS'}});
+    await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
    await page.route(base+'/v1/rooms/**',async route=>{
     const p=route.request().url(),method=route.request().method();
     const rooms=[{id:'school-fixture-class',name:'Class 5 Ruby',kind:'class',institutionId:'school-fixture',institutionName:'Fixture School',institutionKind:'school',logoKey:null,role:'teacher',canPost:true},{id:'uni-fixture-course',name:'Research Methods',kind:'course',institutionId:'uni-fixture',institutionName:'Fixture University',institutionKind:'university',logoKey:null,role:'student',canPost:false}];
     const data=p.endsWith('/list')?{rooms}:method==='GET'?{messages:[{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}]}:{ok:true};
-    await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':'*','access-control-allow-headers':'content-type,authorization','access-control-allow-methods':'GET,POST,OPTIONS'}});
+    await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
    await page.getByRole('button',{name:'Login',exact:true}).click();
    await page.getByLabel('Email',{exact:true}).fill('fixture@example.invalid');
