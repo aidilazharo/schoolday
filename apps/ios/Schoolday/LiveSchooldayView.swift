@@ -168,11 +168,13 @@ struct LiveSchooldayView: View {
                 LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onBrowse:{joinedRoomID=nil;page="Institutions"}).id(session.user.id)
             } else if let session, page == "Institutions" {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;page="Chats"}).id(session.user.id)
+            } else if let session, page == "Games" {
+                LiveTicTacToeView(token:session.token,balance:$learningBalance)
             } else if session != nil && page == "ModuleMenu" {
                 Form {
                     Section(ModuleNavigation.label(menuCategory,"en")){
                         ForEach(SchoolModules.destinations(menuCategory,"",minor:false,age:18)) { m in
-                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" {
+                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" || m.id == "Games" {
                                 Button { if m.id == "Quiz" {showStartupQuiz=true} else {page=m.id} } label:{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id))}
                             }else{
                                 HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text("In development").font(.caption).foregroundStyle(.secondary)}
@@ -868,5 +870,55 @@ private struct CommunityMembersView:View {
         guard !busy else{return};busy=true;defer{busy=false}
         do {let v:CommunityActionResponse=try await liveRequest(path,["action":m.id==roster?.ownId ? "resign":"removeVote","targetId":m.id],token:token);status=v.removed ? "Administrator role updated.":"Removal votes: \(v.votes ?? 0)/4";await refresh()}
         catch{status="Action unavailable. Refresh members and try again."}
+    }
+}
+
+private struct LiveTicGame:Decodable,Identifiable {
+    let id:String;let board:[String];let turn:String;let result:String?;let revision:Int;let ready:Bool;let mark:String
+}
+private struct LiveTicList:Decodable {let games:[LiveTicGame];let balance:Int}
+private struct LiveTicResponse:Decodable {let game:LiveTicGame;let balance:Int}
+private struct LiveTicTacToeView:View {
+    let token:String
+    @Binding var balance:Int?
+    @State private var games:[LiveTicGame]=[]
+    @State private var selected=""
+    @State private var code=""
+    @State private var pendingCreate=""
+    @State private var busy=false
+    @State private var status=""
+    private let root="/v1/auth/games/tic"
+    private var game:LiveTicGame? {games.first{$0.id==selected}}
+    var body:some View {
+        Form {
+            Section("Tic-tac-toe") {
+                Text("Win +1 · Lose −1 · Draw 0 activity points. No purchased credits are used.").font(.caption)
+                if let balance {Text("Activity points: \(balance)")}
+                Button("Create game"){if pendingCreate.isEmpty{pendingCreate=UUID().uuidString.lowercased()};Task{await act("create",id:pendingCreate)}}.disabled(busy)
+                TextField("Invitation code",text:$code).textInputAutocapitalization(.never).autocorrectionDisabled()
+                Button("Join game"){Task{await act("join",id:code.trimmingCharacters(in:.whitespacesAndNewlines).lowercased())}}.disabled(busy || code.isEmpty)
+                Picker("My games",selection:$selected){Text("Select a game").tag("");ForEach(games){g in Text((g.result != nil ? "Completed":g.ready ? "In progress":"Waiting")+" · "+String(g.id.prefix(8))).tag(g.id)}}
+            }
+            if let game {
+                Section("You are "+game.mark){
+                    if !game.ready {Text("Share this code with another registered player.");Text(game.id).textSelection(.enabled);Button("Copy code"){UIPasteboard.general.string=game.id}}
+                    else {Text(game.result.map{$0=="draw" ? "Draw · 0 points":$0==game.mark ? "You won · +1 point":"You lost · −1 point"} ?? (game.turn==game.mark ? "Your turn":"Opponent’s turn"))}
+                    LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:3),spacing:8){
+                        ForEach(0..<game.board.count,id:\.self){i in
+                            Button {Task{await act("move",id:game.id,index:i,revision:game.revision)}} label:{Text(game.board[i].isEmpty ? " ":game.board[i]).font(.largeTitle.bold()).frame(maxWidth:.infinity,minHeight:64).background(.quaternary,in:RoundedRectangle(cornerRadius:8))}
+                            .buttonStyle(.plain).disabled(busy || !game.ready || game.result != nil || game.turn != game.mark || !game.board[i].isEmpty).accessibilityLabel("Square \(i+1)")
+                        }
+                    }
+                }
+            }
+            if !status.isEmpty{Text(status).foregroundStyle(.secondary)}
+        }.task(id:token){while !Task.isCancelled {if !busy{await refresh()};do{try await Task.sleep(nanoseconds:4_000_000_000)}catch{return}}}
+    }
+    @MainActor private func refresh() async {do{let r:LiveTicList=try await liveRequest(root+"/list",token:token);if !Task.isCancelled && !busy{games=r.games;balance=r.balance}}catch{if !Task.isCancelled{status=error.localizedDescription}}}
+    @MainActor private func act(_ action:String,id:String,index:Int?=nil,revision:Int?=nil) async {
+        guard !busy else{return};busy=true;status="";defer{busy=false}
+        var payload:[String:Any]=["id":id];if let index,let revision{payload["index"]=index;payload["revision"]=revision}
+        do{let r:LiveTicResponse=try await liveRequest(root+"/"+action,payload,token:token);games=[r.game]+games.filter{$0.id != r.game.id};selected=r.game.id;balance=r.balance;if action=="create"{pendingCreate=""}}
+        catch{status=error.localizedDescription}
     }
 }

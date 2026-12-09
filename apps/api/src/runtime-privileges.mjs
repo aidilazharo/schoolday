@@ -24,6 +24,8 @@ export async function checkRuntimePrivileges(pool,service){
       }
     }
   }
+  const games=await pool.query("SELECT to_regclass('tic_tac_toe_games') IS NOT NULL AS installed");
+  if(games.rows[0]?.installed)required.tic_tac_toe_games=['SELECT','INSERT','UPDATE'];
   // The quiz migration is intentionally optional for legacy installs.
   const quiz=await pool.query("SELECT to_regclass('startup_quiz_attempts') IS NOT NULL AS installed");
   if(quiz.rows[0]?.installed){required.startup_quiz_attempts=['SELECT','INSERT'];required.users.push('UPDATE')}

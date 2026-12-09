@@ -21,7 +21,7 @@ export function StartupQuiz({token,request}:{token?:string;request:Request}){
    else{const correct=q.options.find(o=>o.id===q.correctAnswer);setResult(selected===q.correctAnswer?'Correct!':'Incorrect.');setDetail('Correct answer: '+(correct?.text??'')+' · '+(q.explanation??'')+' Sign in to earn points.')}
   }catch{setError('Score not confirmed. Retry or skip.')}finally{lock.current=false;setBusy(false)}
  }
- return <>{token&&balance!==null&&<p role="status">Learning points: {balance}</p>}<dialog ref={dialog} className="startup-quiz live-card" aria-labelledby="startup-title" onCancel={e=>{e.preventDefault();if(!busy)setOpen(false)}} onClose={()=>setOpen(false)}>
+ return <>{token&&balance!==null&&open&&<p role="status">Activity points: {balance}</p>}<dialog ref={dialog} className="startup-quiz live-card" aria-labelledby="startup-title" onCancel={e=>{e.preventDefault();if(!busy)setOpen(false)}} onClose={()=>setOpen(false)}>
  <div className="startup-header"><h2 id="startup-title">Quick quiz</h2><span>{token?'Learning points':'Practice'}</span></div>
  <p className="startup-rules">{token?'Correct +1 · Incorrect −1 · Skip 0':'Practice mode · Sign in to earn points'}</p>
  {q&&!q.settled&&<><p className="startup-subject">{q.subject}</p><h3>{q.prompt}</h3>{q.image&&<img className="startup-image" src={q.image.data} alt={q.image.alt}/>}

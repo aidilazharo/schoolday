@@ -30,23 +30,23 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   assert.equal((await call('/v1/auth/register',{...register,email:other})).status,200);assert.equal(mail.has(other),false);
   assert.equal((await call('/v1/auth/startup-quiz',{})).status,401);
   const quiz=await call('/v1/auth/startup-quiz',{},session.token);
-  assert.equal(quiz.status,200);assert.equal(quiz.data.balance,0);
+  assert.equal(quiz.status,200);assert.equal(quiz.data.balance,100);
   assert.equal(quiz.data.settled,false);assert.equal('correct' in quiz.data,false);
   const [a,b]=quiz.data.prompt.match(/\d+/g).map(Number);
   const answer=a+b;
   const attempt={slot:quiz.data.slot,answer};
   const scored=await Promise.all([call('/v1/auth/startup-quiz/answer',attempt,session.token),call('/v1/auth/startup-quiz/answer',attempt,session.token)]);
-  for(const v of scored){assert.equal(v.status,200);assert.equal(v.data.delta,1);assert.equal(v.data.balance,1);}
+  for(const v of scored){assert.equal(v.status,200);assert.equal(v.data.delta,1);assert.equal(v.data.balance,101);}
   assert.equal((await call('/v1/auth/startup-quiz',{},session.token)).data.settled,true);
   now+=300000;
   const next=await call('/v1/auth/startup-quiz',{},session.token);
-  assert.equal(next.data.balance,1);assert.equal(next.data.settled,false);
+  assert.equal(next.data.balance,101);assert.equal(next.data.settled,false);
   const [x,y]=next.data.prompt.match(/\d+/g).map(Number);
   const wrong=await call('/v1/auth/startup-quiz/answer',{slot:next.data.slot,answer:next.data.options.find(n=>n!==x+y)},session.token);
-  assert.equal(wrong.status,200);assert.equal(wrong.data.correct,false);assert.equal(wrong.data.delta,-1);assert.equal(wrong.data.balance,0);
+  assert.equal(wrong.status,200);assert.equal(wrong.data.correct,false);assert.equal(wrong.data.delta,-1);assert.equal(wrong.data.balance,100);
   now+=300000;
   const skipped=await call('/v1/auth/startup-quiz',{},session.token);
-  assert.equal(skipped.data.balance,0);assert.equal(skipped.data.settled,false);
+  assert.equal(skipped.data.balance,100);assert.equal(skipped.data.settled,false);
   assert.equal((await pool.query('SELECT COUNT(*) FROM startup_quiz_attempts WHERE user_id=$1',[session.user.id])).rows[0].count,'2');
   assert.equal((await pool.query('SELECT COUNT(*) FROM point_ledger WHERE user_id=$1',[session.user.id])).rows[0].count,'0');
   const richer=await call('/v1/auth/startup-quiz/v2',{},session.token);
@@ -229,4 +229,32 @@ test('self-join community groups serialize first five admins and require four un
   assert.equal(roster.find(m=>m.id===member.user.id).role,'administrator');
   assert.equal((await call(path,{action:'resign'},member.token)).status,200);
   assert.equal((await call(join,{institutionId:'synthetic-community'},member.token)).data.role,'member');
+});
+
+test('welcome points granted once and two-player tic-tac-toe settles exactly one point per account',async t=>{
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+ const mail=new Map(),routes=createAccountRoutes({pool,secret:'d'.repeat(64),registrationMode:'public',restrictLogin:false,sendCode:async(e,c)=>mail.set(e,c)});
+ const server=createApi({pool,accountRoutes:routes,registrationEnabled:true,registrationMode:'public',mode:'production'});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
+ async function call(path,data,token){const r=await fetch('http://127.0.0.1:'+server.address().port+path,{method:data===undefined?'GET':'POST',headers:{...(data===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});return {status:r.status,data:await r.json()}}
+ async function register(i){const email='tic-'+i+'@example.invalid';const start=await call('/v1/auth/register',{email,nric:'9001010102'+String(i).padStart(2,'0'),fullName:'Game tester '+i,adult:true,consent:true});const v=await call('/v1/auth/verify',{requestId:start.data.requestId,code:mail.get(email)});assert.equal(v.status,200);return v.data.token}
+ const a=await register(1),b=await register(2),c=await register(3);
+ const root='/v1/auth/games/tic',id='ac1d0000-0000-4000-8000-000000000001';
+ const bal=async token=>(await call('/v1/auth/activity-points',undefined,token)).data.balance;
+ assert.equal(await bal(a),100);assert.equal(await bal(b),100);
+ assert.equal((await call(root+'/create',{id},a)).status,200);
+ assert.equal((await call(root+'/join',{id},a)).status,400);
+ assert.equal((await call(root+'/join',{id},b)).status,200);
+ assert.equal((await call(root+'/'+id,undefined,c)).status,404);
+ assert.equal((await call(root+'/move',{id,index:0,revision:0},b)).status,409);
+ for(const [rev,index,token] of [[0,0,a],[1,3,b],[2,1,a],[3,4,b],[4,2,a]])assert.equal((await call(root+'/move',{id,index,revision:rev},token)).status,200);
+ assert.equal((await call(root+'/'+id,undefined,a)).data.game.result,'X');
+ assert.equal(await bal(a),101);assert.equal(await bal(b),99);
+ assert.equal((await call(root+'/move',{id,index:8,revision:5},a)).status,409);
+ assert.equal(await bal(a),101);assert.equal(await bal(b),99);
+ const login=await call('/v1/auth/login',{email:'tic-1@example.invalid'});
+ const re=await call('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get('tic-1@example.invalid')});
+ assert.equal(await bal(re.data.token),101);
 });

@@ -1,0 +1,2 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {ticMove} from '../src/activity-games.mjs';
+test('rejects occupied squares and invalid moves; detects win and draw',()=>{assert.equal(ticMove('X--------','O',0),null);assert.equal(ticMove('---------','X',9),null);assert.equal(ticMove('XX-OO----','X',2).result,'X');assert.equal(ticMove('XOXOXOOX-','O',8).result,'draw')});

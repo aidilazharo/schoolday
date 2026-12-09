@@ -204,11 +204,13 @@ import java.util.UUID
             key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{joinedRoomId="";page="Institutions"})}
         }else if(activeSession!=null&&page=="Institutions"){
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;page="Chats"},Modifier.weight(1f))
+        }else if(activeSession!=null&&page=="Games"){
+            LiveTicTacToe(activeSession.token,Modifier.weight(1f))
         }else if(activeSession!=null&&page=="ModuleMenu"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(ModuleNavigation.label(menuCategory,"en"),style=MaterialTheme.typography.headlineSmall)
                 SchoolModules.destinations(menuCategory,"",false,age=18).forEach{m->
-                    val available=m.id in listOf("Chats","Institutions","Profile","Quiz")
+                    val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games")
                     OutlinedButton(onClick={if(m.id=="Quiz")quizRevision++ else page=m.id},enabled=available,modifier=Modifier.fillMaxWidth()){
                         Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)
                     }
@@ -496,3 +498,4 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(item.getString("name"),style=MaterialTheme.typography.titleMedium);Text(item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall);TextButton(enabled=enabled&&joining.isEmpty(),onClick={joining=item.getString("id");joinError="";scope.launch{try{val result=LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",item.getString("id")),token);onJoined(result.getString("roomId"))}catch(e:CancellationException){throw e}catch(e:LiveHttpError){joinError=e.message?:"Group joining unavailable."}catch(_:Exception){joinError="Unable to join group. Check connection and retry."}finally{joining=""}}}){Text(if(joining==item.getString("id"))"Joining…" else "Join / open chat")}};HorizontalDivider()}}
     }
 }
+\n

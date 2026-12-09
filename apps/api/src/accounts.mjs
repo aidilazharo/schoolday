@@ -2,6 +2,7 @@ import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
 import {storageRoute,disabledStorage} from './storage.mjs';
 import {communityRoute} from './community-groups.mjs';
+import {activityBalance,activityRoute} from './activity-games.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
@@ -217,6 +218,12 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(webClient(req)){cookie(res,result.token,SESSION_AGE/1000);result.token='cookie';}
         return send(res,200,result);
       }
+      if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')){
+        const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
+        const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
+        if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
+        return await activityRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock});
+      }
       // v2 supports text and image questions while keeping the v1 arithmetic contract.
       if(path==='/v1/auth/startup-quiz/v2'||path==='/v1/auth/startup-quiz/v2/answer'){
         const match=sessionMatch(req);
@@ -227,7 +234,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!installed?.name)fail(503,'Quiz points are temporarily unavailable');
         const slot=Math.floor(clock()/300000);
         const question=s=>scoredQuestion(Buffer.from(digest('startup-quiz-v2:'+bankVersion,user.user_id+':'+s),'hex'));
-        const balance=async db=>Number((await one(db,'SELECT COALESCE(SUM(delta),0) AS total FROM startup_quiz_attempts WHERE user_id=$1',[user.user_id])).total);
+        const balance=async db=>activityBalance(db,user.user_id);
         if(path==='/v1/auth/startup-quiz/v2'){
           await rate('startup-quiz:read:'+user.user_id,60);
           const old=await one(pool,'SELECT correct,delta FROM startup_quiz_attempts WHERE user_id=$1 AND slot=$2',[user.user_id,slot]);
@@ -265,7 +272,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           for(let i=options.length-1;i>0;i--){const j=seed[2+i]%(i+1);[options[i],options[j]]=[options[j],options[i]];}
           return {slot:s,prompt:a+' + '+b+' = ?',options,correct};
         };
-        const balance=async db=>Number((await one(db,'SELECT COALESCE(SUM(delta),0) AS total FROM startup_quiz_attempts WHERE user_id=$1',[user.user_id])).total);
+        const balance=async db=>activityBalance(db,user.user_id);
         if(path==='/v1/auth/startup-quiz'){
           await rate('startup-quiz:read:'+user.user_id,60);
           const q=question(slot),old=await one(pool,'SELECT correct,delta FROM startup_quiz_attempts WHERE user_id=$1 AND slot=$2',[user.user_id,slot]);
