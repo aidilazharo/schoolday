@@ -170,6 +170,12 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
         return send(res,200,{token:webClient(req)?'cookie':match[1],expiresAt:Number(u.expires),user:{id:u.id,fullName:u.name,email:u.email}});
       }
+      if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')){
+        const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
+        const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
+        if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
+        return await activityRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock});
+      }
       if(req.method!=='POST')fail(405,'Method not allowed');
       if(path==='/v1/auth/register'||path==='/v1/auth/login'){
         const b=await body(req),email=emailOf(b.email),kind=path.endsWith('register')?'register':'login';
@@ -217,12 +223,6 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!result)fail(400,'Invalid or expired code');
         if(webClient(req)){cookie(res,result.token,SESSION_AGE/1000);result.token='cookie';}
         return send(res,200,result);
-      }
-      if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')){
-        const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
-        const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
-        if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
-        return await activityRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock});
       }
       // v2 supports text and image questions while keeping the v1 arithmetic contract.
       if(path==='/v1/auth/startup-quiz/v2'||path==='/v1/auth/startup-quiz/v2/answer'){

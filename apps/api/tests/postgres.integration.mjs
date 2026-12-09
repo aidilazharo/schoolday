@@ -242,7 +242,7 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  async function register(i){const email='tic-'+i+'@example.invalid';const start=await call('/v1/auth/register',{email,nric:'9001010102'+String(i).padStart(2,'0'),fullName:'Game tester '+i,adult:true,consent:true});const v=await call('/v1/auth/verify',{requestId:start.data.requestId,code:mail.get(email)});assert.equal(v.status,200);return v.data.token}
  const a=await register(1),b=await register(2),c=await register(3);
  const root='/v1/auth/games/tic',id='ac1d0000-0000-4000-8000-000000000001';
- const bal=async token=>(await call('/v1/auth/activity-points',undefined,token)).data.balance;
+ const bal=async token=>{const r=await call('/v1/auth/activity-points',undefined,token);assert.equal(r.status,200,JSON.stringify(r.data));return r.data.balance};
  assert.equal(await bal(a),100);assert.equal(await bal(b),100);
  assert.equal((await call(root+'/create',{id},a)).status,200);
  assert.equal((await call(root+'/join',{id},a)).status,400);
