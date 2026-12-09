@@ -567,7 +567,7 @@ private struct StartupQuizSheet: View {
 private struct InstitutionRoomRecord: Decodable, Identifiable {
     let id:String; let name:String; let kind:String; let institutionId:String; let institutionName:String
     let institutionKind:String; let logoKey:String?; let role:String; let canPost:Bool
-    var logoChannel:String { switch logoKey {case "sk":return "school";case "smk":return "secondary";case "um":return "university";default:return ""} }
+    var logoChannel:String { switch logoKey {case "sk":return "school";case "smk":return "secondary";case "um":return "university";default:return liveInstitutionLogoChannel(institutionId)} }
 }
 private struct InstitutionRoomListResponse:Decodable {let rooms:[InstitutionRoomRecord]}
 private struct InstitutionRoomMessage:Decodable,Identifiable {
@@ -631,7 +631,7 @@ private struct LiveInstitutionRooms:View {
             if !rooms.isEmpty {
                 Picker("Education workspace",selection:$institution){
                     Text("All my institutions").tag("")
-                    ForEach(institutionIDs,id:\.self){ id in Text(rooms.first{$0.institutionId==id}?.institutionName ?? id).tag(id) }
+                    ForEach(institutionIDs,id:\.self){ id in Text((rooms.first{$0.institutionId==id}?.institutionName ?? id).uppercased()).tag(id) }
                 }.pickerStyle(.menu).padding(.horizontal,12).onChange(of:institution){_,_ in selected=nil}
             }
             HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField("Search rooms",text:$search);if !search.isEmpty{Button{search=""}label:{Image(systemName:"xmark.circle.fill")}}}.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
@@ -644,10 +644,10 @@ private struct LiveInstitutionRooms:View {
                     ForEach(institutionIDs,id:\.self){ id in
                         let group=visible.filter{$0.institutionId==id}
                         if !group.isEmpty{
-                            Text(group[0].institutionName).font(.caption.bold()).foregroundStyle(.secondary).frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary)
+                            Text(group[0].institutionName.uppercased()).font(.caption.bold()).foregroundStyle(.secondary).frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary)
                             ForEach(group){r in
                                 Button {selected=r.id} label:{
-                                    HStack(spacing:12){GroupAvatar(channel:r.logoChannel,title:r.institutionName,size:48);VStack(alignment:.leading,spacing:4){Text(r.name).font(.subheadline.bold());Text(r.role+" · "+(r.canPost ? "Group room":"Read only")).font(.caption).foregroundStyle(.secondary)};Spacer();Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}
+                                    HStack(spacing:12){GroupAvatar(channel:r.logoChannel,title:r.institutionName,size:48);VStack(alignment:.leading,spacing:4){Text(r.id.hasPrefix("community-") ? r.name.uppercased() : r.name).font(.subheadline.bold());Text(r.role+" · "+(r.canPost ? "Group room":"Read only")).font(.caption).foregroundStyle(.secondary)};Spacer();Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}
                                         .padding(10).frame(minHeight:68).background(selected==r.id ? Color.primary.opacity(0.10):Color.clear,in:RoundedRectangle(cornerRadius:12))
                                 }.buttonStyle(.plain)
                             }
@@ -675,7 +675,7 @@ private struct LiveInstitutionThread:View {
         VStack(spacing:0){
             HStack(spacing:10){
                 GroupAvatar(channel:room.logoChannel,title:room.institutionName,size:36)
-                VStack(alignment:.leading){Text(room.name).font(.headline);Text(room.institutionName).font(.caption).foregroundStyle(.secondary)}
+                VStack(alignment:.leading){Text(room.id.hasPrefix("community-") ? room.name.uppercased() : room.name).font(.headline);Text(room.institutionName.uppercased()).font(.caption).foregroundStyle(.secondary)}
                 Spacer()
                 if room.id.hasPrefix("community-"){Button("Members"){showMembers=true}}
                 if let back{Button("Back",action:back)}
@@ -773,7 +773,7 @@ private struct LiveInstitutionDirectory: View {
             Section("My groups") {
                 if !membershipError.isEmpty { Text(membershipError).foregroundStyle(.secondary); Button("Retry"){Task{await loadMemberships()}} }
                 else if joinedGroups.isEmpty { Text("No joined groups yet.").foregroundStyle(.secondary) }
-                ForEach(joinedGroups){room in Button{onJoined(room.id)} label:{HStack{GroupAvatar(channel:room.logoChannel,title:room.institutionName,size:36);Text(room.name);Spacer();Text("Open").font(.caption)}}}
+                ForEach(joinedGroups){room in Button{onJoined(room.id)} label:{HStack{GroupAvatar(channel:room.logoChannel,title:room.institutionName,size:36);Text(room.id.hasPrefix("community-") ? room.name.uppercased() : room.name);Spacer();Text("Open").font(.caption)}}}
             }
             directoryStatus
             ForEach(Array(filteredInstitutions.prefix(250))) { item in
@@ -831,6 +831,9 @@ private struct LiveInstitutionDirectory: View {
     }
 }
 
+private func liveInstitutionLogoChannel(_ id:String)->String {
+    switch id {case "my-sk-cyberjaya":return "school";case "my-smk-cyberjaya":return "secondary";case "my-um":return "university";default:return ""}
+}
 private struct LiveInstitutionDirectoryRow: View {
     let item: PublicInstitution
 
@@ -842,11 +845,12 @@ private struct LiveInstitutionDirectoryRow: View {
     }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 4) {
-            Text(item.name).font(.headline)
-            Text(subtitle)
-                .font(.caption)
-                .foregroundStyle(.secondary)
+        HStack(spacing:12) {
+            GroupAvatar(channel:liveInstitutionLogoChannel(item.id),title:item.name,size:40)
+            VStack(alignment: .leading, spacing: 4) {
+                Text(item.name.uppercased()).font(.headline)
+                Text(subtitle).font(.caption).foregroundStyle(.secondary)
+            }
         }
     }
 }
