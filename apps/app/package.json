@@ -8,16 +8,16 @@
   },
   "scripts": {
     "dev": "vite",
-    "build": "tsc --noEmit && vite build && node scripts/build-precache.mjs",
+    "build": "tsc --noEmit && node scripts/build-web.mjs && node scripts/build-precache.mjs",
     "test": "node --experimental-strip-types --test tests/*.test.mts",
     "preview": "vite preview",
-    "build:pilot": "tsc --noEmit && vite build --mode pilot && node scripts/build-precache.mjs",
+    "build:pilot": "tsc --noEmit && node scripts/build-web.mjs --mode pilot && node scripts/build-precache.mjs",
     "generate:logos": "node scripts/generate-logos.mjs",
     "predev": "npm run generate:logos",
     "prebuild": "npm run generate:logos",
     "prebuild:pilot": "npm run generate:logos",
     "pretest": "npm run generate:logos",
-    "build:production": "tsc --noEmit && vite build --mode production-site && node scripts/build-precache.mjs",
+    "build:production": "tsc --noEmit && node scripts/build-web.mjs --mode production-site && node scripts/build-precache.mjs",
     "prebuild:production": "npm run generate:logos"
   },
   "dependencies": {
