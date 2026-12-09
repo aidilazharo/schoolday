@@ -1,6 +1,7 @@
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
 import {storageRoute,disabledStorage} from './storage.mjs';
+import {communityRoute} from './community-groups.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
@@ -23,7 +24,7 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,storage=disabledStorage,clock=Date.now}){
+export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
@@ -67,6 +68,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
             'SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY i.name,r.kind,r.name,r.id LIMIT 500',[u.id])).rows;
           return send(res,200,{rooms:rows.map(r=>({id:r.id,name:r.name,kind:r.kind,institutionId:r.institution_id,institutionName:r.institution_name,institutionKind:r.institution_kind,logoKey:r.logo_key,role:r.role,canPost:r.can_post}))});
         }
+        if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory}))return;
         const matchRoom=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages$/.exec(path);
         if(!matchRoom)fail(404,'Room unavailable');
         const id=matchRoom[1];

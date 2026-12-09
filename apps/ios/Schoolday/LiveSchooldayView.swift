@@ -166,7 +166,7 @@ struct LiveSchooldayView: View {
             if let session, page == "Chats" {
                 LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true).id(session.user.id)
             } else if session != nil && page == "Institutions" {
-                LiveInstitutionDirectory()
+                LiveInstitutionDirectory(token:session!.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{page="Chats"}).id(session!.user.id)
             } else if session != nil && page == "ModuleMenu" {
                 Form {
                     Section(ModuleNavigation.label(menuCategory,"en")){
@@ -628,7 +628,7 @@ private struct LiveInstitutionRooms:View {
             if !enabled { Text("Institution rooms are not currently enabled.").foregroundStyle(.secondary).padding(16) }
             else if loading { ProgressView().padding(16) }
             else if !error.isEmpty { Text(error).padding(16) }
-            else if rooms.isEmpty { Text("No verified institution rooms assigned yet. Contact your school or university administrator.").foregroundStyle(.secondary).padding(16) }
+            else if rooms.isEmpty { Text("No institution chats yet. Open Community to join a group.").foregroundStyle(.secondary).padding(16) }
             ScrollView{
                 LazyVStack(alignment:.leading,spacing:2){
                     ForEach(institutionIDs,id:\.self){ id in
@@ -715,7 +715,19 @@ private struct LiveInstitutionThread:View {
 
 private struct PublicInstitution:Decodable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?}
 private struct PublicInstitutionPack:Decodable {let institutions:[PublicInstitution];let coverage:String}
+private struct CommunityJoinResult:Decodable {let roomId:String;let role:String}
 private struct LiveInstitutionDirectory: View {
+    let token:String
+    let enabled:Bool
+    let onJoined:()->Void
+    @State private var joining:String? = nil
+    @State private var joinError = ""
+    @MainActor private func join(_ item:PublicInstitution) async {
+        guard enabled,joining == nil else{return};joining=item.id;joinError=""
+        defer{joining=nil}
+        do { let _:CommunityJoinResult = try await liveRequest("/v1/rooms/community/join",["institutionId":item.id],token:token); if !Task.isCancelled {onJoined()} }
+        catch {if !Task.isCancelled {joinError="Unable to join group. Check connection or service availability."}}
+    }
     @State private var pack: PublicInstitutionPack?
     @State private var search = ""
     @State private var loadError = ""
@@ -742,7 +754,9 @@ private struct LiveInstitutionDirectory: View {
         List {
             directoryStatus
             ForEach(filteredInstitutions) { item in
-                LiveInstitutionDirectoryRow(item: item)
+                Button {Task {await join(item)}} label: {
+                    HStack {LiveInstitutionDirectoryRow(item:item);Spacer();Text(joining==item.id ? "Joining…" : "Join / open").font(.caption)}
+                }.disabled(!enabled || joining != nil)
             }
         }
         .searchable(text: $search, prompt: "Search schools and universities")
@@ -752,8 +766,9 @@ private struct LiveInstitutionDirectory: View {
     }
 
     private var directoryStatus: some View {
-        Section("Malaysia institution directory") {
-            Text("Discover schools and universities. Directory listings do not grant access to institution rooms.")
+        Section("Institution chat groups") {
+            if !joinError.isEmpty {Text(joinError).foregroundStyle(.secondary)}
+            Text("Join a school or university community chat. Membership does not verify affiliation.")
                 .font(.caption)
             if let coverageText {
                 Text(coverageText)

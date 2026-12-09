@@ -203,7 +203,7 @@ import java.util.UUID
         if(activeSession!=null&&page=="Chats"){
             key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f))}
         }else if(activeSession!=null&&page=="Institutions"){
-            LiveInstitutionDirectory(Modifier.weight(1f))
+            LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&page=="ModuleMenu"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(ModuleNavigation.label(menuCategory,"en"),style=MaterialTheme.typography.headlineSmall)
@@ -472,7 +472,10 @@ private fun StartupQuiz(token:String?) {
 }
 
 @Composable
-private fun LiveInstitutionDirectory(modifier:Modifier=Modifier){
+private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:()->Unit,modifier:Modifier=Modifier){
+    val scope=rememberCoroutineScope()
+    var joining by remember{mutableStateOf("")}
+    var joinError by remember{mutableStateOf("")}
     var pack by remember{mutableStateOf<JSONObject?>(null)}
     var search by remember{mutableStateOf("")}
     var retry by remember{mutableStateOf(0)}
@@ -481,12 +484,13 @@ private fun LiveInstitutionDirectory(modifier:Modifier=Modifier){
     val data=pack
     val institutions=remember(data,search){val rows=data?.optJSONArray("institutions");if(rows==null)emptyList() else (0 until rows.length()).map{rows.getJSONObject(it)}.filter{(it.optString("name")+" "+it.optString("state")).contains(search,ignoreCase=true)}}
     Column(modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Text("Malaysia institution directory",style=MaterialTheme.typography.titleLarge)
-        Text("Directory listings do not grant membership or room access.",style=MaterialTheme.typography.bodySmall)
+        Text("Institution chat groups",style=MaterialTheme.typography.titleLarge)
+        Text("Join a school or university community chat. Membership does not verify affiliation.",style=MaterialTheme.typography.bodySmall)
+        if(joinError.isNotEmpty())Text(joinError)
         OutlinedTextField(search,{search=it},label={Text("Search schools and universities")},singleLine=true,modifier=Modifier.fillMaxWidth())
         if(data==null&&error.isEmpty())CircularProgressIndicator()
         if(error.isNotEmpty()){Text(error);TextButton(onClick={retry++}){Text("Retry")}}
         if(data!=null)Text(if(data.optString("coverage")=="featured-only")"Featured institutions only · Nationwide data pending" else "Imported directory · "+data.getJSONArray("institutions").length()+" institutions",style=MaterialTheme.typography.bodySmall)
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(item.getString("name"),style=MaterialTheme.typography.titleMedium);Text((if(item.optBoolean("featured"))"Featured · " else "")+item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall)};HorizontalDivider()}}
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Text(item.getString("name"),style=MaterialTheme.typography.titleMedium);Text(item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall);TextButton(enabled=enabled&&joining.isEmpty(),onClick={joining=item.getString("id");joinError="";scope.launch{try{LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",item.getString("id")),token);onJoined()}catch(e:CancellationException){throw e}catch(_:Exception){joinError="Unable to join group. Check connection or service availability."}finally{joining=""}}}){Text(if(joining==item.getString("id"))"Joining…" else "Join / open chat")}};HorizontalDivider()}}
     }
 }
