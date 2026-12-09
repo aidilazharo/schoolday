@@ -53,7 +53,7 @@ def inspect_app(name, app_id, urls, inventory):
     def emit(category, scope):
         events.add((category, scope))
     app = inventory.get(app_id)
-    if not app or app.get("spec", {}).get("name") != "schoolday-" + name:
+    if not app or app.get("spec", {}).get("name") not in ({"app": ("schoolday-apps", "schoolday-app")}.get(name, ("schoolday-" + name,))):
         emit("inventory-unavailable", "inventory")
     else:
         active = (app.get("active_deployment") or {}).get("id")
@@ -169,6 +169,23 @@ def check_community_db():
         print("SCHOOLDAY_CLOUD api readiness database-connection", flush=True)
         return 1
 
+def check_deployment_versions():
+    script = os.path.join(os.path.dirname(os.path.abspath(__file__)), "reconcile-digitalocean.py")
+    args = ["python3", script]
+    if os.environ.get("SCHOOLDAY_DO_VERSION_REPAIR") == "yes":
+        args.append("--repair")
+    try:
+        result = subprocess.run(args, capture_output=True, text=True, timeout=65)
+        for line in result.stdout.splitlines():
+            if re.fullmatch(r"SCHOOLDAY_CLOUD (api|app|web) deployment (service-config|deployment-query-unavailable|inventory-unavailable|no-active-deployment)", line) or line.startswith(("Schoolday latest source: ", "Schoolday api: ", "Schoolday app: ", "Schoolday web: ", "Schoolday deployment versions:", "Schoolday version correction")):
+                print(line, flush=True)
+        if result.returncode:
+            print("SCHOOLDAY_CLOUD app deployment service-config", flush=True)
+        return int(result.returncode != 0)
+    except (OSError, subprocess.TimeoutExpired):
+        print("SCHOOLDAY_CLOUD app deployment deployment-query-unavailable", flush=True)
+        return 1
+
 def main():
     print("Schoolday DigitalOcean read-only diagnostic; context=schoolday", flush=True)
     api_only = sys.argv[1:] == ["--api-only"]
@@ -186,7 +203,8 @@ def main():
     raw = decode(cli("apps", "list", "--output", "json"))
     inventory = {a.get("id"): a for a in raw if isinstance(a, dict)} if isinstance(raw, list) else {}
     failed = diagnostic_failed
-    with concurrent.futures.ThreadPoolExecutor(max_workers=3) as pool:
+    with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+        versions = pool.submit(check_deployment_versions)
         futures = [pool.submit(inspect_app, name, app_id, urls, inventory)
                    for name, (app_id, urls) in APPS.items()]
         for future in futures:
@@ -197,6 +215,7 @@ def main():
                     print(f"SCHOOLDAY_CLOUD {name} {scope} {category}", flush=True)
             else:
                 print(f"Schoolday DigitalOcean {name}: checks passed", flush=True)
+        failed = bool(versions.result()) or failed
     return int(failed)
 
 if __name__ == "__main__":
