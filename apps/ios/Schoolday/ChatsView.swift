@@ -126,7 +126,6 @@ private struct Workspace:View {
     private func sidebar(wide:Bool)->some View {
         VStack(alignment:.leading,spacing:0){
             HStack{
-                Text("schoolday").font(.system(size:26,weight:.bold,design:.serif)).italic()
                 Spacer()
                 if !wide{Button(EducationContext.label(tab,level,lang,ModuleNavigation.label(tab,lang))+" ▾"){choosing.toggle()}.font(.caption)}
                 Button{category="Me";moduleId="Profile";record="";choosing=false;opened=true}label:{Image(systemName:"person.crop.circle").frame(width:44,height:44)}.accessibilityLabel(t("Profile"))
