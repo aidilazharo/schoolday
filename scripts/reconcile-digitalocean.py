@@ -108,12 +108,14 @@ def inspect(kind, app_id, repair, target):
     current = sha == target
     print(f"Schoolday {kind}: active {number} ({sha[:12]}); {'current' if current else 'behind main'}; deployment {'in progress' if pending else 'idle'}", flush=True)
     if kind != "app":
-        return 0
+        return 0 if current or pending else fail("service-config")
     configured = env_value(active_spec, active_component, "VITE_SCHOOLDAY_VERSION")
     desired = env_value(spec, component, "VITE_SCHOOLDAY_VERSION")
-    if configured == number and desired == number:
+    expected_sha = env_value(active_spec, active_component, "VITE_SCHOOLDAY_VERSION_COMMIT")
+    binding = env_value(active_spec, active_component, "VITE_SCHOOLDAY_SOURCE_COMMIT")
+    if configured == number and desired == number and expected_sha == sha and binding == "${_self.COMMIT_HASH}":
         print("Schoolday app: active web version configuration matches source", flush=True)
-        return 0
+        return 0 if current or pending else fail("service-config")
     print("Schoolday app: version configuration mismatch", flush=True)
     if not repair or pending:
         return fail("service-config")
