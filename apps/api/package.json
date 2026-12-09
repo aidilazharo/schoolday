@@ -14,12 +14,15 @@
     "migrate": "node scripts/migrate-postgres.mjs",
     "email:smoke": "node scripts/test-brevo-delivery.mjs",
     "check:runtime": "node src/server.mjs --check-config",
-    "build:app-platform": "node scripts/build-content.mjs --app-platform"
+    "build:app-platform": "node scripts/build-content.mjs --app-platform",
+    "storage:smoke": "node scripts/test-spaces.mjs"
   },
   "dependencies": {
     "hono": "^4.10.0",
     "zod": "^4.1.0",
-    "pg": "^8.16.3"
+    "pg": "^8.16.3",
+    "@aws-sdk/client-s3": "^3.900.0",
+    "@aws-sdk/s3-request-presigner": "^3.900.0"
   },
   "devDependencies": {
     "wrangler": "^4.0.0"

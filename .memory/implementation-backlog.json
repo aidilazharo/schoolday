@@ -347,7 +347,7 @@
       "area": "Messaging",
       "title": "Private attachments and media",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-003",
         "SD-005",
@@ -355,9 +355,16 @@
       ],
       "platform": "all",
       "acceptance": "Private object storage, signed access, limits, scanning and safe preview.",
-      "evidence": [],
+      "evidence": [
+        "apps/api/src/spaces.mjs",
+        "apps/api/src/storage.mjs",
+        "apps/api/migrations/004-file-storage.sql",
+        "apps/api/tests/storage.test.mjs",
+        "docs/production-spaces.md"
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending"
     },
     {
       "id": "SD-020",
@@ -567,10 +574,16 @@
         "apps/api/src/service-config.mjs",
         "apps/api/tests/service-config.test.mjs",
         "apps/api/tests/server.test.mjs",
-        "apps/app/src/LiveApp.tsx"
+        "apps/app/src/LiveApp.tsx",
+        "apps/api/src/spaces.mjs",
+        "apps/api/src/storage.mjs",
+        "apps/api/migrations/004-file-storage.sql",
+        "apps/api/tests/storage.test.mjs",
+        "docs/production-spaces.md"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending"
     },
     {
       "id": "SD-032",

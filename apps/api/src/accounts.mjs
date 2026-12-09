@@ -1,5 +1,6 @@
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
+import {storageRoute,disabledStorage} from './storage.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
@@ -22,7 +23,7 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,clock=Date.now}){
+export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,storage=disabledStorage,clock=Date.now}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
@@ -44,8 +45,16 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
   return async function route(req,res,path){
     try{
       const origin=req.headers.origin;
-      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client');res.setHeader('Access-Control-Allow-Methods','GET, POST, OPTIONS')}
+      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client, X-Schoolday-Filename');res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS')}
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
+      if(path.startsWith('/v1/storage/')){
+        if(!storage.available)fail(503,'Private storage is unavailable');
+        const match=sessionMatch(req);
+        if(!match)fail(401,'Please sign in again');
+        const u=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
+        if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
+        return await storageRoute({req,res,path,storage,user:u,pool,transaction,rate,one,send,fail,clock});
+      }
       if(path.startsWith('/v1/rooms/')){
         if(!institutionRoomsEnabled)fail(503,'Institution rooms are not enabled');
         const match=sessionMatch(req);

@@ -49,8 +49,8 @@
     "primaryDestinations": 23,
     "menuEnabledModules": 4,
     "moduleStatuses": {
-      "partial": 6,
-      "not_assessed": 34
+      "partial": 7,
+      "not_assessed": 33
     },
     "groupStatuses": {
       "not_assessed": 24
@@ -245,19 +245,24 @@
       "demoStatus": "preview",
       "role": "all",
       "productionMenuEnabled": false,
-      "status": "not_assessed",
+      "status": "partial",
       "platforms": {
         "web": "not_assessed",
         "android": "not_assessed",
         "ios": "not_assessed",
-        "api": "not_assessed",
-        "database": "not_assessed"
+        "api": "partial",
+        "database": "partial"
       },
       "backlogIds": [
         "SD-019"
       ],
-      "evidence": [],
-      "remaining": "Audit existing code against the demo design, implement or integrate missing production behavior, and record platform-specific acceptance evidence. A disabled menu is not proof that no implementation exists.",
+      "evidence": [
+        "apps/api/src/storage.mjs",
+        "apps/api/src/spaces.mjs",
+        "apps/api/migrations/004-file-storage.sql",
+        "docs/production-spaces.md"
+      ],
+      "remaining": "Private owner-only quarantine API and migration prepared. Verify live bucket, migration and restricted role, implement scanner/reconciliation and institution sharing, then native/web attachment workflows.",
       "acceptance": {
         "demoFields": [
           "File name",

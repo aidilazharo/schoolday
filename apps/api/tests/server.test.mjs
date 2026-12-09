@@ -116,3 +116,11 @@ test('invalid optional institution snapshot falls back without leaking its path'
   assert.equal((await fetch(url+'/health')).status,200);
   assert.equal((await fetch(url+'/v1/institutions/MY')).status,200);
 });
+
+test('storage status is independently gated; disabled storage does not block health',async t=>{
+  const url=await serve(t,{});
+  assert.equal((await fetch(url+'/health')).status,200);
+  const status=await (await fetch(url+'/v1/storage/status')).json();
+  assert.equal(status.available,false);assert.equal(status.uploadsEnabled,false);assert.equal(status.scanPipelineReady,false);
+  assert.equal((await fetch(url+'/v1/storage/files')).status,503);
+});
