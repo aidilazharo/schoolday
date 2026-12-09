@@ -8,8 +8,9 @@ HOST="${SCHOOLDAY_HOST:-127.0.0.1}"
 PORT="${SCHOOLDAY_PORT:-4173}"
 fail() { printf 'Schoolday: %s\n' "$*" >&2; exit 1; }
 case "$MODE" in
-  -h|--help) echo 'Usage: server-runner.sh [release-check|cloud-check|store-listings|release|release-ios|release-web|deploy-domains|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
+  -h|--help) echo 'Usage: server-runner.sh [release-check|cloud-check|api-check|store-listings|release|release-ios|release-web|deploy-domains|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
   cloud-check) exec python3 "$ROOT/scripts/check-digitalocean.py" ;;
+  api-check) exec python3 "$ROOT/scripts/check-digitalocean.py" --api-only ;;
   release-check) exec bash "$ROOT/scripts/check-publishing.sh" all ;;
   store-listings) exec bash "$ROOT/scripts/check-publishing.sh" mobile ;;
   release) exec bash "$ROOT/scripts/check-publishing.sh" android ;;
@@ -18,7 +19,7 @@ case "$MODE" in
   deploy-domains) exec bash "$ROOT/scripts/deploy-domain-web.sh" ;;
 
   dev|pilot) ;;
-  *) fail 'Expected release-check, cloud-check, store-listings, release, release-ios, release-web, deploy-domains, dev or pilot mode' ;;
+  *) fail 'Expected release-check, cloud-check, api-check, store-listings, release, release-ios, release-web, deploy-domains, dev or pilot mode' ;;
 esac
 [[ "$PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$PORT >= 1 && 10#$PORT <= 65535 )) || fail 'Invalid port'
 for tool in node npm python3; do command -v "$tool" >/dev/null || fail "$tool is required"; done
