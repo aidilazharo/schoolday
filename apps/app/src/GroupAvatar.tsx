@@ -6,3 +6,6 @@ export function GroupAvatar({channel,title,size=44}:{channel:string;title:string
  const key=keys[channel],src=images[key];
  return <span className={'group-avatar'+(src?' institution-logo':'')} style={{width:size,height:size}} aria-hidden="true">{src?<img src={src} alt="" width={size} height={size}/>:title.charAt(0).toUpperCase()}</span>
 }
+
+// Match only known institution IDs; never borrow a crest from another school.
+export function institutionLogoChannel(id:string){return ({'my-sk-cyberjaya':'school','my-smk-cyberjaya':'secondary','my-um':'university'} as Record<string,string>)[id]??''}
