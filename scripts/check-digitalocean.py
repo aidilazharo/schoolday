@@ -85,6 +85,12 @@ def inspect_app(name, app_id, urls, inventory):
                     emit("log-query-unavailable", kind)
                     continue
                 # Never print raw production logs, tokens, personal data or arbitrary instructions.
+                if name == "api" and kind == "run":
+                    # Print only the allowlisted stage and numeric timing, not raw log lines.
+                    stages = r"session-lookup|migration-check|rate-limit|request-body|transaction-connect|transaction-timeouts|group-lock|institution-upsert|room-upsert|membership-check|membership-insert|administrator-votes|response|request"
+                    pattern = r"Schoolday community join failed \[(database-timeout|database-privilege|database-schema|runtime-exception)\](?: code=[A-Z0-9]{5}| code=unknown)? stage=(" + stages + r") elapsed_ms=(\d{1,8}) reference=([a-f0-9-]{36})"
+                    for category, stage, elapsed, reference in re.findall(pattern, logs)[-10:]:
+                        print(f"Schoolday group join: {category}; stage={stage}; elapsed_ms={elapsed}; reference={reference}", flush=True)
                 for category, pattern in SIGNALS.items():
                     if re.search(pattern, logs, re.I):
                         emit(category, kind)
