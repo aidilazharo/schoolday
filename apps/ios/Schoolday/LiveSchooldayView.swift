@@ -165,9 +165,9 @@ struct LiveSchooldayView: View {
         NavigationStack {
             Group {
             if let session, page == "Chats" {
-                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onBrowse:{joinedRoomID=nil;page="Institutions"}).id(session.user.id)
+                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onBrowse:{joinedRoomID=nil;menuCategory="Campus";page="Institutions"}).id(session.user.id)
             } else if let session, page == "Institutions" {
-                LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;page="Chats"}).id(session.user.id)
+                LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Games" {
                 LiveTicTacToeView(token:session.token,balance:$learningBalance)
             } else if session != nil && page == "ModuleMenu" {
@@ -180,7 +180,7 @@ struct LiveSchooldayView: View {
                                 HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text("In development").font(.caption).foregroundStyle(.secondary)}
                             }
                         }
-                        if menuCategory == "Connect" { Button {joinedRoomID=nil;page="Institutions"} label:{Label("Join group",systemImage:"person.2.badge.plus")};Button {page="Private"} label:{Label("Private chat",systemImage:"lock.bubble")} }
+                        if menuCategory == "Connect" { Button {joinedRoomID=nil;menuCategory="Campus";page="Institutions"} label:{Label("Join group",systemImage:"person.2.badge.plus")};Button {page="Private"} label:{Label("Private chat",systemImage:"lock.bubble")} }
                     }
                 }
             } else {
@@ -316,7 +316,7 @@ struct LiveSchooldayView: View {
                 if session != nil {
                     HStack(spacing:0){
                         ForEach(SchoolModules.categories,id:\.self){name in
-                            Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Campus" ? "Chats":"ModuleMenu";nearbyEnabled=false } } label:{
+                            Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Campus" ? "Institutions":"ModuleMenu";nearbyEnabled=false } } label:{
                                 VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2");Text(ModuleNavigation.label(name,"en")).font(.caption2)}
                                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color.primary : Color.secondary)
                             }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(menuCategory==name ? .isSelected:[])
@@ -739,9 +739,11 @@ private struct LiveInstitutionDirectory: View {
         guard enabled,joining == nil else{return};joining=item.id;joinError=""
         defer{joining=nil}
         do { let result:CommunityJoinResult = try await liveRequest("/v1/rooms/community/join",["institutionId":item.id],token:token); if !Task.isCancelled {onJoined(result.roomId)} }
-        catch let error as LiveError {if !Task.isCancelled {joinError=error.text}}
+        catch let error as LiveError {if !Task.isCancelled {joinError=error.status == 404 && error.text == "Room unavailable" ? "Group joining is not available on this server. Update the Schoolday API and retry." : error.text}}
         catch {if !Task.isCancelled {joinError="Unable to join group. Check connection and retry."}}
     }
+    @State private var joinedGroups:[InstitutionRoomRecord]=[]
+    @State private var membershipError=""
     @State private var pack: PublicInstitutionPack?
     @State private var search = ""
     @State private var loadError = ""
@@ -768,6 +770,11 @@ private struct LiveInstitutionDirectory: View {
 
     var body: some View {
         List {
+            Section("My groups") {
+                if !membershipError.isEmpty { Text(membershipError).foregroundStyle(.secondary); Button("Retry"){Task{await loadMemberships()}} }
+                else if joinedGroups.isEmpty { Text("No joined groups yet.").foregroundStyle(.secondary) }
+                ForEach(joinedGroups){room in Button{onJoined(room.id)} label:{HStack{GroupAvatar(channel:room.logoChannel,title:room.institutionName,size:36);Text(room.name);Spacer();Text("Open").font(.caption)}}}
+            }
             directoryStatus
             ForEach(Array(filteredInstitutions.prefix(250))) { item in
                 Button {Task {await join(item)}} label: {
@@ -779,6 +786,8 @@ private struct LiveInstitutionDirectory: View {
         .task(id: retry) {
             await loadDirectory()
         }
+        .task(id: enabled) { await loadMemberships() }
+        .refreshable { await loadMemberships(); await loadDirectory() }
     }
 
     private var directoryStatus: some View {
@@ -803,6 +812,12 @@ private struct LiveInstitutionDirectory: View {
         }
     }
 
+    @MainActor private func loadMemberships() async {
+        guard enabled else {joinedGroups=[];membershipError="Group service unavailable.";return}
+        membershipError=""
+        do {let result:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token);if !Task.isCancelled {joinedGroups=result.rooms}}
+        catch {if !Task.isCancelled {membershipError="Unable to load your groups. Pull to refresh."}}
+    }
     @MainActor private func loadDirectory() async {
         loadError = ""
         do {
