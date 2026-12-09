@@ -313,7 +313,7 @@ struct LiveSchooldayView: View {
                 if session != nil {
                     HStack(spacing:0){
                         ForEach(SchoolModules.categories,id:\.self){name in
-                            Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Campus" ? "Institutions":"ModuleMenu";nearbyEnabled=false } } label:{
+                            Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Campus" ? "Chats":"ModuleMenu";nearbyEnabled=false } } label:{
                                 VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2");Text(ModuleNavigation.label(name,"en")).font(.caption2)}
                                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color.primary : Color.secondary)
                             }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(menuCategory==name ? .isSelected:[])
@@ -720,7 +720,7 @@ private struct LiveInstitutionThread:View {
     }
 }
 
-private struct PublicInstitution:Decodable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?}
+private struct PublicInstitution:Decodable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?;let code:String?}
 private struct PublicInstitutionPack:Decodable {let institutions:[PublicInstitution];let coverage:String}
 private struct CommunityJoinResult:Decodable {let roomId:String;let role:String}
 private struct LiveInstitutionDirectory: View {
@@ -743,10 +743,12 @@ private struct LiveInstitutionDirectory: View {
 
     private var filteredInstitutions: [PublicInstitution] {
         guard let pack else { return [] }
-        guard !search.isEmpty else { return pack.institutions }
+        let query=search.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard query.count>=2 else {return []}
         return pack.institutions.filter { item in
-            let searchableText = item.name + " " + (item.state ?? "")
-            return searchableText.localizedCaseInsensitiveContains(search)
+            let alias=item.name.lowercased().replacingOccurrences(of:"sekolah menengah kebangsaan ",with:"smk ").replacingOccurrences(of:"sekolah kebangsaan ",with:"sk ")
+            let searchableText = item.name + " " + alias + " " + (item.state ?? "") + " " + (item.code ?? "")
+            return searchableText.localizedCaseInsensitiveContains(query)
         }
     }
 
@@ -761,7 +763,7 @@ private struct LiveInstitutionDirectory: View {
     var body: some View {
         List {
             directoryStatus
-            ForEach(filteredInstitutions) { item in
+            ForEach(Array(filteredInstitutions.prefix(250))) { item in
                 Button {Task {await join(item)}} label: {
                     HStack {LiveInstitutionDirectoryRow(item:item);Spacer();Text(joining==item.id ? "Joining…" : "Join / open").font(.caption)}
                 }.disabled(!enabled || joining != nil)
@@ -774,7 +776,8 @@ private struct LiveInstitutionDirectory: View {
     }
 
     private var directoryStatus: some View {
-        Section("Institution chat groups") {
+        Section("Find a group") {
+            if search.trimmingCharacters(in:.whitespacesAndNewlines).count<2 {Text("Enter at least 2 characters to find a group.").font(.caption)}
             if !enabled {Text("Group joining is unavailable. The API must enable institution rooms.").foregroundStyle(.secondary)}
             if !joinError.isEmpty {Text(joinError).foregroundStyle(.secondary)}
             Text("Join a school or university community chat. Membership does not verify affiliation.")

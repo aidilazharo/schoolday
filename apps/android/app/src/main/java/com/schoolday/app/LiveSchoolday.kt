@@ -326,7 +326,7 @@ import java.util.UUID
             HorizontalDivider()
             NavigationBar(containerColor=Color.White){
                 listOf("Connect" to "▤","Learn" to "▧","Campus" to "▦","Achievements" to "★","Me" to "○").forEach{(name,symbol)->
-                    NavigationBarItem(selected=menuCategory==name,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Campus")"Institutions" else "ModuleMenu";nearbyEnabled=false}},icon={Text(symbol)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1)},enabled=!busy)
+                    NavigationBarItem(selected=menuCategory==name,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Campus")"Chats" else "ModuleMenu";nearbyEnabled=false}},icon={Text(symbol)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1)},enabled=!busy)
                 }
             }
         }
@@ -482,9 +482,10 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
     var error by remember{mutableStateOf("")}
     LaunchedEffect(retry){error="";try{pack=LiveTransport.request("/v1/institutions/MY")}catch(e:CancellationException){throw e}catch(_:Exception){error="Directory unavailable. Try again."}}
     val data=pack
-    val institutions=remember(data,search){val rows=data?.optJSONArray("institutions");if(rows==null)emptyList() else (0 until rows.length()).map{rows.getJSONObject(it)}.filter{(it.optString("name")+" "+it.optString("state")).contains(search,ignoreCase=true)}}
+    val institutions=remember(data,search){val rows=data?.optJSONArray("institutions");if(rows==null||search.trim().length<2)emptyList() else (0 until rows.length()).asSequence().map{rows.getJSONObject(it)}.filter{val name=it.optString("name");val alias=name.lowercase().replace("sekolah menengah kebangsaan ","smk ").replace("sekolah kebangsaan ","sk ");(name+" "+alias+" "+it.optString("state")+" "+it.optString("code")).contains(search.trim(),ignoreCase=true)}.take(250).toList()}
     Column(modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-        Text("Institution chat groups",style=MaterialTheme.typography.titleLarge)
+        Text("Find a group",style=MaterialTheme.typography.titleLarge)
+        if(search.trim().length<2)Text("Enter at least 2 characters to find a group.",style=MaterialTheme.typography.bodySmall)
         Text("Join a school or university community chat. Membership does not verify affiliation.",style=MaterialTheme.typography.bodySmall)
         if(!enabled)Text("Group joining is unavailable. The API must enable institution rooms.")
         if(joinError.isNotEmpty())Text(joinError)

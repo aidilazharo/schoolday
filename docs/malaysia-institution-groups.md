@@ -1,0 +1,7 @@
+# Malaysia institution group catalogue
+
+Bundled snapshot: 10230 unique KPM school codes from June 2022 (all 16 states/territories), 20 JPT public universities, 70 private university-level institutions and 36 university colleges reviewed against the MQA register on 2026-12-09. The MQA register includes historical qualifications and campuses; obvious campus duplicates are consolidated into parent institutions. These are not verified current operating-status records. New schools, private/international schools and kindergartens require an updated authorized KPM snapshot. No personal contact details are imported.
+
+Sources: https://github.com/apitlekays/MySchoolList/tree/967adfcd992af8c2660d2009514de00f3929e346 (KPM June 2022 data mirror); https://jpt.mohe.gov.my/portal/index.php/ms/ipt/ipt-awam/universiti-awam; https://www.mqa.gov.my/mqr/english/eakrbyipts.cfm; https://www2.mqa.gov.my/mqr/english/eakrbyiptsku.cfm.
+
+The catalog is bundled inside API src, so Docker and App Platform deployments include it. Optional SCHOOLDAY_INSTITUTION_DIRECTORY_PATH overrides it using the existing snapshot format. The existing eight group IDs are preserved, and other school IDs are derived from KPM school codes. Join requests materialize the actual chat group and membership transactionally; no fake members or admins are seeded. Community displays only joined groups, and Join group requires search. Search by institution name, common SK/SMK abbreviation, state, or school code. Apply migration 005 and enable institution rooms before deployment.

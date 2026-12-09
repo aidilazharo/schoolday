@@ -97,7 +97,11 @@ test('quick practice API downloads non-rewarded questions with images and explan
 test('Malaysia institution directory serves featured institutions without membership',async t=>{
  const url=await serve(t,{});const response=await fetch(url+'/v1/institutions/MY');
  assert.equal(response.status,200);const pack=await response.json();
- assert.equal(pack.country,'MY');assert.equal(pack.coverage,'featured-only');
+ assert.equal(pack.country,'MY');assert.equal(pack.coverage,'bundled-snapshot');
+ assert.equal(pack.institutions.filter(i=>i.kind==='school').length,10230);
+ assert.equal(pack.institutions.filter(i=>i.source==='JPT').length,20);
+ assert.equal(new Set(pack.institutions.map(i=>i.id)).size,pack.institutions.length);
+ assert.equal(new Set(pack.institutions.filter(i=>i.kind==='school').map(i=>i.state)).size,16);
  assert.equal(pack.institutions.filter(i=>i.featured).length,8);
  assert.ok(pack.institutions.some(i=>i.name==='SMK Cyberjaya'));
  assert.ok(pack.institutions.some(i=>i.name.includes('Universiti Malaya')));

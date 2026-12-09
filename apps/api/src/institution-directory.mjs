@@ -84,6 +84,7 @@ export const featuredInstitutions=[
   }
 ];
 export const sources=[
+ {name:'KPM June 2022 school snapshot (MySchoolList mirror)',url:'https://github.com/apitlekays/MySchoolList/tree/967adfcd992af8c2660d2009514de00f3929e346'},
  {name:'KPM / MyGDX school directory',url:'https://www.mygdx.gov.my/en/landing-page/catalog-user/3e061c66-9c0c-480e-85ff-823a05bfeb91'},
  {name:'JPT public universities',url:'https://jpt.mohe.gov.my/index.php/en/hei/public-hei/public-universities'},
  {name:'MQA private universities',url:'https://www.mqa.gov.my/mqr/english/eakrbyipts.cfm'}
@@ -92,6 +93,12 @@ const validId=/^[a-zA-Z0-9_-]{1,100}$/;
 export function loadDirectory(path=process.env.SCHOOLDAY_INSTITUTION_DIRECTORY_PATH){
  const merged=new Map(featuredInstitutions.map(x=>[x.id,x]));
  let coverage='featured-only',asOf=null;
+ if(path===undefined){
+   const bundled=JSON.parse(readFileSync(new URL('./malaysia-institutions.json',import.meta.url),'utf8'));
+   for(const [id,name,code,level,state] of bundled.schools){merged.set(id,{id,name,code,level,state,kind:'school',country:'MY',featured:merged.has(id),source:'KPM',verification:'historical-source'});}
+   for(const [id,name,kind,source] of bundled.universities){merged.set(id,{id,name,kind,level:'higher',country:'MY',featured:merged.has(id),source,verification:'source-listed'});}
+   coverage='bundled-snapshot';asOf=bundled.schoolAsOf+'-01';
+ }
  if(path){
    const raw=readFileSync(path);if(raw.length>20_000_000)throw Error('Institution directory exceeds size limit');
    const data=JSON.parse(raw);

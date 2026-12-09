@@ -70,6 +70,7 @@ try{
    assert.equal(await detail.isVisible(),width>=768);
    await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-chat-list.png'});
    await sidebar.getByRole('button',{name:'Join group',exact:true}).click();
+   await detail.getByRole('searchbox').fill('Fixture Community');
    await detail.getByRole('button',{name:/Fixture Community/}).click();
    await detail.getByRole('heading',{name:'Fixture Community',exact:true}).waitFor();
    await detail.getByLabel('Room message',{exact:true}).waitFor();
