@@ -206,3 +206,5 @@
 .live-attachment-menu{left:8px;right:auto;top:auto;bottom:100%}
 .live-chat-composer .live-chat-feature-notice{top:auto;bottom:100%}
 @media(max-width:400px){.live-workspace .live-detail-heading{padding:5px;gap:3px}.live-chat-header-actions{gap:0}.live-workspace .live-chat-header-actions>button{width:32px;min-width:32px}.live-detail-heading .live-room-heading{gap:4px}.live-composer-controls{gap:3px}.live-workspace .live-chat-composer .live-composer-tool{min-width:32px;width:32px}}
+
+.live-rankings{display:grid;gap:8px;border-bottom:1px solid #ddd;padding-bottom:14px;margin-bottom:8px}.live-module-menu .live-rank-row{display:flex;align-items:center;gap:10px;width:100%;padding:12px 8px;text-align:left;background:white;color:#171717;border-bottom:1px solid #eee}.live-rank-number{font-weight:750;font-size:18px;min-width:22px}.live-rank-name{flex:1;min-width:0;overflow-wrap:anywhere}.live-rank-name small{display:block;line-height:1.4;white-space:normal}.live-rank-row>strong{white-space:nowrap}.live-rankings h3{margin:0}
