@@ -37,3 +37,6 @@ xcuserdata/
 # Python diagnostic imports must not dirty the managed server checkout.
 __pycache__/
 *.py[cod]
+
+# Derived store listing artwork; never commit generated store output.
+/store-listing/generated/
