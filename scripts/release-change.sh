@@ -8,7 +8,7 @@ case "$platform" in
     ;;
   android)
     baseline=7ae383a969f40e8188354d93934de126807127b4
-    inputs=(apps/android shared database/contracts scripts/generate-database-schema.py scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh scripts/publish-android-internal.py)
+    inputs=(apps/android shared database/contracts scripts/generate-database-schema.py scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh scripts/publish-android-internal.py .github/workflows/publish-android.yml)
     ;;
   ios)
     baseline=7ae383a969f40e8188354d93934de126807127b4
