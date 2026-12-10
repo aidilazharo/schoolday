@@ -1,0 +1,97 @@
+package com.schoolday.app
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import android.content.Intent
+import android.net.Uri
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.text.DateFormat
+import java.util.Date
+import java.util.UUID
+
+internal val liveMeModules=setOf("FamilyControls","Security","Support")
+private const val root="/v1/auth/me"
+private val categories=listOf("technical","safety","account","privacy","feedback")
+@Composable internal fun LiveMe(module:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit){
+ val scope=rememberCoroutineScope()
+ val context=LocalContext.current
+ var data by remember{mutableStateOf<JSONObject?>(null)}
+ var email by remember{mutableStateOf("")}
+ var category by remember{mutableStateOf("technical")}
+ var subject by remember{mutableStateOf("")}
+ var details by remember{mutableStateOf("")}
+ var ticketId by remember{mutableStateOf("")}
+ var loading by remember{mutableStateOf(true)}
+ var busy by remember{mutableStateOf(false)}
+ var error by remember{mutableStateOf("")}
+ var notice by remember{mutableStateOf("")}
+ var revision by remember{mutableIntStateOf(0)}
+ var revoke by remember{mutableStateOf(false)}
+ fun date(n:Long)=DateFormat.getDateTimeInstance().format(Date(n))
+ fun open(uri:String){try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(uri)))}catch(_:Exception){error="Unable to open link"}}
+ LaunchedEffect(module,token,revision){
+  loading=true;error=""
+  try{data=LiveTransport.request(root+when(module){"FamilyControls"->"/family";"Security"->"/settings";else->"/support"},token=token)}
+  catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to load account settings"}finally{loading=false}
+ }
+ fun run(action:suspend ()->Unit){if(busy)return;busy=true;error="";notice="";scope.launch{try{action();revision++}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Request failed"}finally{busy=false}}}
+ fun respond(id:String,action:String){run{LiveTransport.request(root+"/family/respond",JSONObject().put("id",id).put("action",action),token);if(action=="accept")notice="Sharing enabled for 30 days."}}
+ Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+  TextButton(onClick=onBack,enabled=!busy){Text("‹ Me")}
+  Text(when(module){"FamilyControls"->"Family";"Security"->"Settings";else->"Help & safety"},style=MaterialTheme.typography.headlineSmall)
+  if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+  if(notice.isNotBlank())Text(notice)
+  if(module=="FamilyControls"){
+   Text("Invite another adult to share joined institution names for 30 days. They must accept in Schoolday. No messages, grades, points or device control are shared. No email is sent.")
+   OutlinedTextField(email,{email=it.take(254)},label={Text("Family member email")},singleLine=true,modifier=Modifier.fillMaxWidth(),enabled=!busy)
+   Button(onClick={run{LiveTransport.request(root+"/family/invite",JSONObject().put("email",email),token);email="";notice="Request saved. Ask your family member to open Family in Schoolday."}},enabled=!busy&&email.isNotBlank()){Text("Send request")}
+   Text("Family requests",style=MaterialTheme.typography.titleMedium)
+   val links=data?.optJSONArray("links")
+   if(loading)CircularProgressIndicator() else if(links==null||links.length()==0)Text("No family requests yet.") else for(i in 0 until links.length()){
+    val r=links.getJSONObject(i);val id=r.getString("id");val outgoing=r.getBoolean("outgoing");val status=r.getString("status");val contact=r.getString("contact")
+    Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+     Text(r.optString("name").ifBlank{contact},style=MaterialTheme.typography.titleMedium)
+     Text((if(outgoing)"Sent" else "Received")+" · "+status)
+     if(status in listOf("pending","accepted"))Text("Expires "+date(r.getLong("expiresAt")))
+     if(!outgoing&&status=="pending"){Text("Accepting shares your joined institution names with "+contact+" for 30 days.");Row{TextButton(onClick={respond(id,"accept")},enabled=!busy){Text("Accept sharing")};TextButton(onClick={respond(id,"decline")},enabled=!busy){Text("Decline")}}}
+     if(outgoing&&status=="accepted"){Text("Shared institutions");val institutions=r.getJSONArray("institutions");if(institutions.length()==0)Text("No active memberships shared.");for(j in 0 until institutions.length())Text(institutions.getString(j))}
+     if(status in listOf("pending","accepted"))TextButton(onClick={respond(id,"revoke")},enabled=!busy){Text(if(status=="accepted")"Stop sharing" else "Cancel request")}
+    }}
+   }
+  }else if(module=="Security"){
+   Text("Login sessions last 30 days after verification. Never share your login code.")
+   Text("Active sessions",style=MaterialTheme.typography.titleMedium)
+   val sessions=data?.optJSONArray("sessions")
+   if(loading)CircularProgressIndicator() else if(sessions!=null){
+    Text(sessions.length().toString()+" active sessions")
+    var other=false
+    for(i in 0 until sessions.length()){val r=sessions.getJSONObject(i);val current=r.getBoolean("current");if(!current)other=true;Text((if(current)"This session" else "Other session")+" · Expires "+date(r.getLong("expiresAt")))}
+    Button(onClick={revoke=true},enabled=!busy&&other){Text("Sign out other sessions")}
+   }
+   TextButton(onClick={open("https://schoolday.my/privacy/")}){Text("Privacy policy and account deletion")}
+  }else{
+   Text("For immediate danger, contact local emergency services. Do not include passwords, login codes, NRIC or private messages.")
+   TextButton(onClick={open("mailto:cs@schoolday.my")}){Text("Contact cs@schoolday.my")}
+   Text("Requests are stored privately for review; this is not a live emergency or moderation service.")
+   Text("Category")
+   categories.forEach{c->Row{RadioButton(selected=category==c,onClick={category=c},enabled=!busy);Text(c,modifier=Modifier.padding(top=12.dp))}}
+   OutlinedTextField(subject,{subject=it.take(160)},label={Text("Subject")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
+   OutlinedTextField(details,{details=it.take(2000)},label={Text("Description")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
+   Button(onClick={if(ticketId.isEmpty())ticketId=UUID.randomUUID().toString();run{val r=LiveTransport.request(root+"/support/create",JSONObject().put("id",ticketId).put("category",category).put("subject",subject).put("details",details),token);notice="Request recorded. Reference: "+r.getString("reference");subject="";details="";ticketId=""}},enabled=!busy&&subject.isNotBlank()&&details.isNotBlank()){Text("Submit request")}
+   Text("My requests",style=MaterialTheme.typography.titleMedium)
+   val tickets=data?.optJSONArray("requests")
+   if(loading)CircularProgressIndicator() else if(tickets==null||tickets.length()==0)Text("No support requests yet.") else for(i in 0 until tickets.length()){
+    val r=tickets.getJSONObject(i);Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(r.getString("subject"),style=MaterialTheme.typography.titleMedium);Text(r.getString("category")+" · "+r.getString("status")+" · "+date(r.getLong("created")));Text(r.getString("details"));Text("Reference: "+r.getString("id"),style=MaterialTheme.typography.bodySmall)}}
+   }
+  }
+  OutlinedButton(onClick={revision++},enabled=!busy&&!loading){Text("Refresh")}
+ }
+ if(revoke)AlertDialog(onDismissRequest={revoke=false},title={Text("Sign out every other session?")},confirmButton={TextButton(onClick={revoke=false;run{val r=LiveTransport.request(root+"/sessions/revoke-others",JSONObject(),token);notice="Revoked "+r.getInt("revoked")+" other sessions."}}){Text("Sign out others")}},dismissButton={TextButton(onClick={revoke=false}){Text("Cancel")}})
+}
