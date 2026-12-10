@@ -73,6 +73,11 @@ try{
    await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-chat-list.png'});
    const navigation=sidebar.getByRole('navigation',{name:'Main navigation'});
    assert.equal(await navigation.getByRole('button').count(),4);
+   const activeStyle=await navigation.getByRole('button',{name:'Connect',exact:true}).evaluate(b=>({background:getComputedStyle(b).backgroundColor,stroke:parseFloat(getComputedStyle(b.querySelector('svg')).strokeWidth)}));
+   const idleStroke=await navigation.getByRole('button',{name:'Learn',exact:true}).evaluate(b=>parseFloat(getComputedStyle(b.querySelector('svg')).strokeWidth));
+   assert.equal(activeStyle.background,'rgba(0, 0, 0, 0)');
+   assert.ok(activeStyle.stroke>idleStroke);
+
    assert.equal(await navigation.getByRole('button',{name:'Community',exact:true}).count(),0);
    assert.equal(await page.getByRole('heading',{name:'Chats',exact:true}).count(),0);
    await sidebar.getByRole('button',{name:'Join group',exact:true}).click();
