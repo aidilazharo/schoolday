@@ -16,11 +16,18 @@ def load(name, filename):
 do = load("reconcile", "reconcile-digitalocean.py")
 schema = load("schema_gate", "check-production-schema.py")
 
+def autodeploy_disabled(component):
+    # doctl uses godo's GitHubSourceSpec DeployOnPush bool with json omitempty.
+    # A verified GitHub component with no deploy_on_push field represents false.
+    # Explicit true, null, strings or malformed source data are never accepted.
+    github = component.get("github") if isinstance(component, dict) else None
+    return isinstance(github, dict) and github.get("deploy_on_push", False) is False
+
 def main():
     head = do.git("rev-parse", "HEAD")
     def current():
         remote = do.git("ls-remote", "origin", "refs/heads/main")
-        return bool(head and do.SHA.fullmatch(head) and remote and remote.split()[0] == head
+        return bool(head and do.SHA.fullmatch(head) and remote and remote.split() and remote.split()[0] == head
                     and do.git("branch", "--show-current") == "main"
                     and do.git("status", "--porcelain") == "")
     if not current():
@@ -30,11 +37,18 @@ def main():
     items = {}
     for kind in ("api", "app"):
         app_id = do.watch.APPS[kind][0]
-        app = do.obj(do.watch.cli("apps", "get", app_id, "--output", "json"))
+        app = do.read_app(app_id)
         component = do.source_component((app or {}).get("spec"), kind)
-        if not component or component.get("github", {}).get("deploy_on_push") is not False:
-            print(f"Schoolday release: {kind} source unverified or Autodeploy not explicitly off")
+        if not app:
+            print(f"Schoolday release: {kind} app inventory unavailable; check doctl context")
             return 1
+        if not component:
+            print(f"Schoolday release: {kind} repository, branch or source directory unverified")
+            return 1
+        if not autodeploy_disabled(component):
+            print(f"Schoolday release: {kind} Autodeploy enabled or invalid; disable in DigitalOcean")
+            return 1
+        print(f"Schoolday release: {kind} source verified; Autodeploy off")
         items[kind] = (app_id, app, component)
     result = subprocess.run(["node", str(ROOT / "apps/api/scripts/production-db.mjs"), "verify"], timeout=60)
     if result.returncode:
@@ -42,7 +56,7 @@ def main():
         return 1
     for kind in ("api", "app"):
         app_id, app, component = items[kind]
-        fresh = do.obj(do.watch.cli("apps", "get", app_id, "--output", "json"))
+        fresh = do.read_app(app_id)
         if not fresh or fresh.get("spec") != app.get("spec") or not current():
             print("Schoolday release: source or configuration changed; retry")
             return 1
