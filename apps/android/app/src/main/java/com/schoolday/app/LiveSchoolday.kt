@@ -192,16 +192,6 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&accepted)))while(true){refresh(c,s);delay(3000)}}
     Surface(Modifier.fillMaxSize()){
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
-        if(session!=null){
-        Row(Modifier.fillMaxWidth().padding(horizontal=16.dp,vertical=8.dp),verticalAlignment=Alignment.CenterVertically){
-        Spacer(Modifier.weight(1f))
-        Row(Modifier.clickable(enabled=!checking){scope.launch{refreshService()}}.semantics{contentDescription=dotLabel+". Check again"},verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-            Box(Modifier.size(8.dp).background(dotColor,CircleShape))
-            Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
-        }
-        }
-        HorizontalDivider()
-        }
         key(session?.token,quizRevision){StartupQuiz(session?.token)}
         val activeSession=session
         if(activeSession!=null&&page=="Chats"){

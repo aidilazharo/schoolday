@@ -151,3 +151,23 @@
 @media(max-width:480px){.live-module-menu button.live-directory-row{grid-template-columns:40px minmax(0,1fr);gap:4px 10px}.live-directory-row .group-avatar{grid-row:span 2}.live-directory-row small{text-align:left;grid-column:2}}
 
 .schoolday-update-notice{position:fixed;z-index:40;right:12px;bottom:calc(88px + env(safe-area-inset-bottom,0px));width:min(460px,calc(100vw - 24px));box-sizing:border-box;display:flex;align-items:center;gap:8px;flex-wrap:wrap;padding:12px;background:#fff;color:#171717;border:1px solid #bdbdbd;border-radius:12px;box-shadow:0 4px 18px #0002}.schoolday-update-notice div{flex:1 1 180px}.schoolday-update-notice small{display:block;margin-top:4px}.schoolday-update-notice button{border-radius:8px;padding:8px 12px;border:1px solid #171717;background:#171717;color:#fff;cursor:pointer}.schoolday-update-notice button:last-child{background:#fff;color:#171717}
+
+/* Schoolday compact group conversation design; no fabricated delivery status. */
+.schoolday-room-detail .live-detail-heading{min-height:58px;padding:8px 12px}
+.schoolday-room-detail .live-mobile-back{order:-1;color:#087a54;font-size:30px;line-height:1;min-width:44px;min-height:44px;background:transparent}
+.schoolday-room-detail .live-room-heading{flex:1}
+.schoolday-room-detail .live-room-heading h2{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.schoolday-room-detail .live-room-notice{background:#fff5db;color:#343434;font-size:12px;border:0;padding:8px 12px}
+.schoolday-room-detail .schoolday-room-thread{background-color:#f0ebe3;background-image:radial-gradient(#d9d2c5 .7px,transparent .7px);background-size:20px 20px;gap:6px;padding:12px;scrollbar-gutter:stable}
+.schoolday-message-row{display:flex;align-items:flex-end;gap:6px;justify-content:flex-start;min-width:0}
+.schoolday-message-row.own{justify-content:flex-end}
+.schoolday-sender-avatar{flex:none;display:grid;place-items:center;width:30px;height:30px;border-radius:50%;background:#e8d9fa;color:#522680;font-size:11px;font-weight:700}
+.schoolday-room-thread .live-chat-bubble{background:#fff;color:#171717;border:0;padding:7px 11px;max-width:min(78%,520px);border-radius:12px 12px 12px 4px;box-shadow:0 1px 2px #00000012}
+.schoolday-room-thread .live-chat-bubble.own{background:#d9f7ca;color:#171717;border-radius:12px 12px 4px 12px}
+.schoolday-room-thread .live-chat-bubble small{color:#572890;font-weight:650;overflow-wrap:anywhere}
+.schoolday-room-thread .live-chat-bubble p{margin:0;white-space:pre-wrap;overflow-wrap:anywhere}
+.schoolday-room-thread .live-chat-bubble time{display:block;text-align:right;color:#595959;font-size:10px;margin-top:3px}
+.schoolday-room-detail .live-chat-composer{background:#f0ebe3;border:0;padding:8px;gap:8px;align-items:flex-end}
+.schoolday-room-detail .live-chat-composer textarea{background:white;border:1px solid #dedbd5;border-radius:24px;resize:none}
+.schoolday-room-detail .live-chat-composer button{display:grid;place-items:center;background:#087a54;border-radius:50%;min-width:46px;width:46px;height:46px;padding:0;flex:none}
+.schoolday-room-detail .live-chat-composer button:disabled{opacity:.45}

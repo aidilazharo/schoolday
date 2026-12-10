@@ -308,19 +308,14 @@ struct LiveSchooldayView: View {
             }
             }
             }.navigationTitle("").navigationBarTitleDisplayMode(.inline)
-            .toolbar(session != nil && page == "Chats" ? .visible : .hidden,for:.navigationBar)
-            .toolbar {
-                if session != nil && page == "Chats" {
-                    ToolbarItem(placement:.topBarTrailing){Button { Task { await refreshService() } } label:{HStack(spacing:5){Circle().fill(serviceDotColor).frame(width:8,height:8);Text("v"+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption)}}.buttonStyle(.plain).accessibilityLabel(serviceDotLabel)}
-                }
-            }
+            .toolbar(.hidden,for:.navigationBar)
             .safeAreaInset(edge:.bottom){
                 if session != nil {
                     HStack(spacing:0){
                         ForEach(SchoolModules.categories,id:\.self){name in
                             Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Campus" ? "Institutions":"ModuleMenu";nearbyEnabled=false } } label:{
                                 VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2");Text(ModuleNavigation.label(name,"en")).font(.caption2)}
-                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color.primary : Color.secondary)
+                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color(red:0.04,green:0.48,blue:0.33) : Color.secondary)
                             }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(menuCategory==name ? .isSelected:[])
                         }
                     }.padding(.top,5).background(.bar)
@@ -649,7 +644,7 @@ private struct LiveInstitutionRooms:View {
     }
     private var sidebar:some View {
         VStack(alignment:.leading,spacing:10){
-            HStack { Text("Chats").font(.largeTitle.bold());Spacer();Button(action:onBrowse){Label("Join group",systemImage:"plus.circle")}.font(.subheadline) }.padding(.horizontal,16)
+            HStack { Spacer();Button(action:onBrowse){Label("Join group",systemImage:"plus.circle")}.font(.subheadline).tint(Color(red:0.04,green:0.48,blue:0.33)) }.padding(.horizontal,16).padding(.vertical,4)
             if !rooms.isEmpty {
                 Picker("Education workspace",selection:$institution){
                     Text("All my institutions").tag("")
@@ -695,31 +690,54 @@ private struct LiveInstitutionThread:View {
     private var path:String { "/v1/rooms/"+room.id+"/messages" }
     var body:some View {
         VStack(spacing:0){
-            HStack(spacing:10){
-                GroupAvatar(channel:room.logoChannel,title:room.institutionName,size:36)
-                VStack(alignment:.leading){Text(room.id.hasPrefix("community-") ? room.name.uppercased() : room.name).font(.headline);Text(room.institutionName.uppercased()).font(.caption).foregroundStyle(.secondary)}
-                Spacer()
-                if room.id.hasPrefix("community-"){Button("Members"){showMembers=true}}
-                if let back{Button("Back",action:back)}
-            }.padding(12)
+            HStack(spacing:8){
+                if let back{Button(action:back){Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel("Back")}
+                GroupAvatar(channel:room.logoChannel,title:room.institutionName,size:40)
+                VStack(alignment:.leading,spacing:2){Text(room.id.hasPrefix("community-") ? room.name.uppercased() : room.name).font(.headline).lineLimit(1);Text("Group chat").font(.caption).foregroundStyle(.secondary)}
+                Spacer(minLength:4)
+                if room.id.hasPrefix("community-"){Button{showMembers=true}label:{Image(systemName:"person.2").frame(width:44,height:44)}.accessibilityLabel("Members & admins")}
+            }.padding(.horizontal,10).padding(.vertical,4).foregroundStyle(Color.primary).tint(Color(red:0.04,green:0.48,blue:0.33)).background(Color(uiColor:.systemBackground))
             Divider()
-            Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.").font(.caption).foregroundStyle(.secondary).padding(10)
-            ScrollView{
-                LazyVStack(spacing:10){
-                    if loaded && messages.isEmpty { Text("No messages yet.").foregroundStyle(.secondary).padding() }
-                    ForEach(messages){m in
-                        HStack{if m.own{Spacer(minLength:36)}
-                            VStack(alignment:.leading,spacing:4){Text(m.own ? "You":m.senderName).font(.caption).foregroundStyle(.secondary);Text(m.text)}
-                                .padding(12).background(m.own ? Color.primary.opacity(0.10):Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:12))
-                            if !m.own{Spacer(minLength:36)}
+            ScrollViewReader{proxy in
+                ScrollView{
+                    LazyVStack(spacing:7){
+                        Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.")
+                            .font(.caption).foregroundStyle(Color(white:0.20)).multilineTextAlignment(.center).padding(9)
+                            .background(Color(red:1,green:0.96,blue:0.83),in:RoundedRectangle(cornerRadius:10)).padding(.horizontal,12)
+                        if loaded && messages.isEmpty { Text("No messages yet.").foregroundStyle(.secondary).padding() }
+                        ForEach(messages){m in
+                            HStack(alignment:.bottom,spacing:6){
+                                if m.own{Spacer(minLength:42)}
+                                else{
+                                    Text(m.senderName.split(separator:" ").prefix(2).map{String($0.prefix(1))}.joined().uppercased())
+                                        .font(.caption.bold()).foregroundStyle(Color(red:0.25,green:0.13,blue:0.45)).frame(width:30,height:30)
+                                        .background(Color(red:0.91,green:0.85,blue:0.98),in:Circle()).accessibilityHidden(true)
+                                }
+                                VStack(alignment:.leading,spacing:3){
+                                    if !m.own{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}
+                                    Text(m.text).font(.body).foregroundStyle(.black).textSelection(.enabled)
+                                    HStack{Spacer(minLength:12);Text(Date(timeIntervalSince1970:Double(m.created)/1000),style:.time).font(.caption2).foregroundStyle(Color(white:0.35))}
+                                }.padding(.horizontal,11).padding(.vertical,7)
+                                    .frame(minWidth:86,maxWidth:300,alignment:.leading).fixedSize(horizontal:false,vertical:true)
+                                    .background(m.own ? Color(red:0.85,green:0.97,blue:0.79):Color.white,in:RoundedRectangle(cornerRadius:12))
+                                    .shadow(color:.black.opacity(0.05),radius:1,y:1)
+                                if !m.own{Spacer(minLength:32)}
+                            }.id(m.id)
                         }
-                    }
-                }.padding(12)
+                    }.padding(10)
+                }
+                .background(Color(red:0.94,green:0.92,blue:0.88))
+                .onChange(of:messages.last?.id){old,new in
+                    if let new,old == nil || messages.last?.own == true {proxy.scrollTo(new,anchor:.bottom)}
+                }
             }
             if !status.isEmpty{Text(status).font(.caption).foregroundStyle(.secondary).padding(8)}
-            Divider()
             if room.canPost{
-                HStack(alignment:.bottom){TextField("Write a message…",text:$draft,axis:.vertical).textFieldStyle(.roundedBorder).lineLimit(1...4).disabled(!loaded || busy);Button("Send"){Task{await send()}}.buttonStyle(.borderedProminent).disabled(!loaded || busy || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)}.padding(12)
+                HStack(alignment:.bottom,spacing:8){
+                    TextField("Write a message…",text:$draft,axis:.vertical).lineLimit(1...4).padding(.horizontal,14).padding(.vertical,10).background(Color(uiColor:.systemBackground),in:Capsule()).disabled(!loaded || busy)
+                    Button{Task{await send()}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.04,green:0.48,blue:0.33),in:Circle())}
+                        .buttonStyle(.plain).accessibilityLabel("Send").disabled(!loaded || busy || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty).opacity(!loaded || busy || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? 0.45 : 1)
+                }.padding(8).background(Color(red:0.94,green:0.92,blue:0.88))
             }else{Text("Read-only room").font(.caption).padding(12)}
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}

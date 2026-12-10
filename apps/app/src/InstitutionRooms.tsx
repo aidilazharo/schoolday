@@ -13,6 +13,8 @@ export function InstitutionRoomList({rooms,selected,search,onSelect}:{rooms:Room
 export function InstitutionRoomThread({room,token,request}:{room:Room;token:string;request:Request}){
  const [messages,setMessages]=useState<RoomMessage[]>([]),[draft,setDraft]=useState(''),[error,setError]=useState(''),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false);
  const generation=useRef(0),lock=useRef(false),retry=useRef<{id:string;text:string}|null>(null);
+ const thread=useRef<HTMLDivElement>(null),last=useRef<string|undefined>(undefined);
+ useEffect(()=>{const el=thread.current,m=messages[messages.length-1];if(el&&m&&m.id!==last.current&&(!last.current||m.own||el.scrollHeight-el.scrollTop-el.clientHeight<160))el.scrollTop=el.scrollHeight;last.current=m?.id},[messages]);
  const path='/v1/rooms/'+encodeURIComponent(room.id)+'/messages';
  useEffect(()=>{let active=true,timer:number|undefined;const revision=generation.current;
   const poll=async()=>{try{const v=await request<{messages:RoomMessage[]}>(path,undefined,token);if(active&&revision===generation.current){setMessages(v.messages);setLoaded(true);setError('')}}catch{if(active&&revision===generation.current){setMessages([]);setLoaded(false);setError('Room unavailable. Check access or connection.')}}finally{if(active)timer=window.setTimeout(poll,8000)}};
@@ -25,11 +27,11 @@ export function InstitutionRoomThread({room,token,request}:{room:Room;token:stri
   const revision=generation.current;lock.current=true;setBusy(true);
   try{await request(path,row,token);if(generation.current!==revision)return;retry.current=null;setDraft('');const v=await request<{messages:RoomMessage[]}>(path,undefined,token);if(generation.current===revision){setMessages(v.messages);setError('')}}catch{if(generation.current===revision)setError('Send not confirmed. Retry the same message.')}finally{lock.current=false;if(generation.current===revision)setBusy(false)}
  }
- return <>{room.id.startsWith('community-')&&<CommunityMembers roomId={room.id} token={token} request={request}/>}<div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div><div className="live-chat-thread" aria-live="polite">
+ return <>{room.id.startsWith('community-')&&<CommunityMembers roomId={room.id} token={token} request={request}/>}<div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div><div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
  {error&&<p role="status">{error}</p>}
  {loaded&&!messages.length&&<p className="live-thread-empty">No messages yet.</p>}
- {messages.map(m=><div key={m.id} className={'live-chat-bubble'+(m.own?' own':'')}><small>{m.own?'You':m.senderName}</small><p>{m.text}</p></div>)}
- </div>{room.canPost?<form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void send()}}><textarea aria-label="Room message" placeholder="Write a message…" rows={1} value={draft} onChange={e=>setDraft(e.target.value)} disabled={!loaded||busy}/><button disabled={!loaded||busy||!draft.trim()}>Send</button></form>:<p className="live-room-notice">You have read-only access to this room.</p>}</>;
+ {messages.map(m=><div key={m.id} className={"schoolday-message-row"+(m.own?" own":"")}>{!m.own&&<span className="schoolday-sender-avatar" aria-hidden="true">{m.senderName.trim().split(/\s+/).slice(0,2).map(n=>n.slice(0,1)).join("").toUpperCase()}</span>}<div className={'live-chat-bubble'+(m.own?' own':'')}>{!m.own&&<small>{m.senderName}</small>}<p>{m.text}</p>{Number.isFinite(m.created)&&m.created>0&&<time dateTime={new Date(m.created).toISOString()}>{new Date(m.created).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</time>}</div></div>)}
+ </div>{room.canPost?<form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void send()}}><textarea aria-label="Room message" placeholder="Write a message…" rows={1} value={draft} onChange={e=>setDraft(e.target.value)} disabled={!loaded||busy}/><button aria-label="Send" disabled={!loaded||busy||!draft.trim()}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3l19 9-19 9 3-8 10-1-10-1z"/></svg></button></form>:<p className="live-room-notice">You have read-only access to this room.</p>}</>;
 }
 
 type CommunityMember={id:string;name:string;role:string};
