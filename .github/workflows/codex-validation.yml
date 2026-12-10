@@ -79,6 +79,8 @@ jobs:
         with:
           persist-credentials: false
       - run: python3 scripts/generate-database-schema.py --check
+      - name: Test iOS SDK validation rules
+        run: python3 scripts/test-ios-sdk.py
       - name: Select stable Xcode and verify iOS 27 SDK
         run: python3 scripts/ios-sdk.py select
       - name: Verify selected SDK
