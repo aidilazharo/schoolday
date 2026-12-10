@@ -7,9 +7,26 @@ MODE="${1:-${SCHOOLDAY_MODE:-release-check}}"
 HOST="${SCHOOLDAY_HOST:-127.0.0.1}"
 PORT="${SCHOOLDAY_PORT:-4173}"
 fail() { printf 'Schoolday: %s\n' "$*" >&2; exit 1; }
+db_manager() {
+  command -v node >/dev/null || fail 'Node.js is required'
+  [[ -f "$ROOT/apps/api/node_modules/pg/package.json" || -f "$ROOT/node_modules/pg/package.json" ]] || fail 'Install API dependencies first: cd apps/api && npm ci'
+  node "$ROOT/apps/api/scripts/production-db.mjs" "$1"
+}
 case "$MODE" in
-  -h|--help) echo 'Usage: server-runner.sh [release-check|cloud-check|api-check|deployment-check|deployment-fix|store-listings|release|release-ios|release-web|deploy-domains|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
-  cloud-check) exec python3 "$ROOT/scripts/check-digitalocean.py" ;;
+  -h|--help) echo 'Usage: server-runner.sh [release-check|cloud-check|api-check|db-check|db-migrate|db-permissions|db-verify|db-auto|deployment-check|deployment-fix|store-listings|release|release-ios|release-web|deploy-domains|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
+  cloud-check)
+    db_rc=0
+    if [[ -n "${SCHOOLDAY_MIGRATION_DATABASE_URL:-}" || -e /etc/schoolday/migration.env ]]; then
+      db_manager auto || db_rc=$?
+    fi
+    cloud_rc=0
+    python3 "$ROOT/scripts/check-digitalocean.py" || cloud_rc=$?
+    (( db_rc == 0 && cloud_rc == 0 )); exit $? ;;
+  db-check) db_manager check; exit $? ;;
+  db-migrate) db_manager migrate; exit $? ;;
+  db-permissions) db_manager permissions; exit $? ;;
+  db-verify) db_manager verify; exit $? ;;
+  db-auto) db_manager auto; exit $? ;;
   api-check) exec python3 "$ROOT/scripts/check-digitalocean.py" --api-only ;;
   deployment-check) exec python3 "$ROOT/scripts/reconcile-digitalocean.py" ;;
   deployment-fix) exec python3 "$ROOT/scripts/reconcile-digitalocean.py" --repair ;;
@@ -21,7 +38,7 @@ case "$MODE" in
   deploy-domains) exec bash "$ROOT/scripts/deploy-domain-web.sh" ;;
 
   dev|pilot) ;;
-  *) fail 'Expected release-check, cloud-check, api-check, deployment-check, deployment-fix, store-listings, release, release-ios, release-web, deploy-domains, dev or pilot mode' ;;
+  *) fail 'Expected release-check, cloud-check, api-check, db-check, db-migrate, db-permissions, db-verify, db-auto, deployment-check, deployment-fix, store-listings, release, release-ios, release-web, deploy-domains, dev or pilot mode' ;;
 esac
 [[ "$PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$PORT >= 1 && 10#$PORT <= 65535 )) || fail 'Invalid port'
 for tool in node npm python3; do command -v "$tool" >/dev/null || fail "$tool is required"; done
