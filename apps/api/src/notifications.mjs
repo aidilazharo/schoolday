@@ -1,0 +1,77 @@
+import {createHash,randomUUID} from 'node:crypto';
+const root='/v1/auth/notifications';
+const hash=x=>createHash('sha256').update(x).digest('hex');
+const hostAllowed=h=>h==='fcm.googleapis.com'||h==='updates.push.services.mozilla.com'||h==='push.services.mozilla.com'||h==='web.push.apple.com'||h.endsWith('.push.apple.com')||h==='wns.notify.windows.com'||h.endsWith('.notify.windows.com');
+export function validDevice(b){
+ if(!b||typeof b!=='object')return null;
+ if(b.platform==='web'){
+  const s=b.subscription;if(!s||typeof s.endpoint!=='string'||s.endpoint.length>2048||typeof s.keys?.p256dh!=='string'||typeof s.keys?.auth!=='string')return null;
+  try{const u=new URL(s.endpoint);if(u.protocol!=='https:'||u.port||u.username||u.password||u.hash||!hostAllowed(u.hostname))return null}catch{return null}
+  if(!/^[A-Za-z0-9_-]{87}$/.test(s.keys.p256dh)||!/^[A-Za-z0-9_-]{22}$/.test(s.keys.auth))return null;
+  return {id:hash('web:'+s.endpoint),platform:'web',subscription:JSON.stringify({endpoint:s.endpoint,keys:{p256dh:s.keys.p256dh,auth:s.keys.auth}})};
+ }
+ if(b.platform==='android'&&typeof b.token==='string'&&/^[A-Za-z0-9_:\-]{20,4096}$/.test(b.token))return {id:hash('android:'+b.token),platform:'android',subscription:b.token};
+ if(b.platform==='ios'&&typeof b.token==='string'&&/^(?:[a-f0-9]{2}){16,256}$/.test(b.token))return {id:hash('ios:'+b.token),platform:'ios',subscription:b.token};
+ return null;
+}
+export function pushConfig(env=process.env){
+ return {web:!!(env.SCHOOLDAY_VAPID_PUBLIC_KEY&&env.SCHOOLDAY_VAPID_PRIVATE_KEY&&env.SCHOOLDAY_VAPID_SUBJECT),android:!!(env.SCHOOLDAY_FCM_SERVICE_ACCOUNT_JSON&&env.SCHOOLDAY_FCM_PROJECT_ID),ios:!!(env.SCHOOLDAY_APNS_KEY_PEM&&env.SCHOOLDAY_APNS_KEY_ID&&env.SCHOOLDAY_APNS_TEAM_ID&&env.SCHOOLDAY_APNS_TOPIC&&['production','sandbox'].includes(env.SCHOOLDAY_APNS_ENV)),vapidPublicKey:env.SCHOOLDAY_VAPID_PUBLIC_KEY||''};
+}
+// Called only after a newly inserted, authorized message, inside the same transaction.
+export async function enqueueMessage(db,kind,sourceId,sender,context,now){
+ const {rows:[ready]}=await db.query("SELECT to_regclass('notifications') IS NOT NULL AS ready");
+ if(!ready.ready)return; // backwards-compatible migration-first rollout
+ const recipients=kind==='group'?`SELECT DISTINCT m.user_id FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$4 AND m.user_id<>$3 AND m.active AND r.active AND i.active`:`SELECT CASE WHEN c.creator=$3 THEN c.recipient ELSE c.creator END AS user_id FROM conversations c WHERE c.id=$4 AND c.recipient IS NOT NULL AND (c.creator=$3 OR c.recipient=$3)`;
+ await db.query(`WITH recipients AS (${recipients}), inserted AS (
+ INSERT INTO notifications(id,user_id,kind,source_id,created)
+ SELECT gen_random_uuid()::text,user_id,$1,$2,$5 FROM recipients WHERE user_id IS NOT NULL
+ ON CONFLICT(user_id,kind,source_id) DO NOTHING RETURNING id,user_id
+ ) INSERT INTO notification_deliveries(id,notification_id,device_id,next_attempt)
+ SELECT gen_random_uuid()::text,n.id,d.id,$5 FROM inserted n JOIN notification_devices d ON d.user_id=n.user_id JOIN sessions s ON s.digest=d.session_digest AND s.user_id=d.user_id AND s.expires>$5 ON CONFLICT DO NOTHING`,[kind,sourceId,sender,context,now]);
+}
+export async function notificationRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest}){
+ const id=user.id; const now=clock();
+ const installed=await one(pool,"SELECT to_regclass('notifications') IS NOT NULL AS ready",[]);
+ if(!installed?.ready)fail(503,'Notifications require database migration 011');
+ if(path===root&&req.method==='GET'){
+  await rate('notify:read:'+id,720);
+  const {rows}=await pool.query('SELECT id,kind,created,read_at FROM notifications WHERE user_id=$1 AND created>$2 ORDER BY created DESC,id LIMIT 100',[id,now-30*86400000]);
+  const n=await one(pool,'SELECT count(*) AS n FROM notifications WHERE user_id=$1 AND read_at IS NULL AND created>$2',[id,now-30*86400000]);
+  const d=await one(pool,'SELECT count(*) AS n FROM notification_devices WHERE user_id=$1 AND session_digest=$2',[id,currentDigest]);
+  return send(res,200,{items:rows.map(r=>({id:r.id,kind:r.kind,created:Number(r.created),read:r.read_at!==null})),unread:Number(n.n),devices:Number(d.n),providers:pushConfig()});
+ }
+ if(req.method!=='POST')fail(404,'Notification action unavailable');
+ await rate('notify:write:'+id,120);
+ const b=await body(req);
+ if(path===root+'/register'){
+  const d=validDevice(b);if(!d)fail(400,'Invalid push device');
+  if(!pushConfig()[d.platform])fail(503,'Push provider is not configured');
+  await transaction(async db=>{
+   await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[id]);
+   const n=await one(db,'SELECT count(*) AS n FROM notification_devices WHERE user_id=$1 AND id<>$2',[id,d.id]);
+   if(Number(n.n)>=20)fail(409,'Device limit reached; sign out unused sessions');
+   // Remove previous account's deliveries before rebinding the physical device.
+   await db.query('DELETE FROM notification_deliveries WHERE device_id=$1 AND EXISTS(SELECT 1 FROM notification_devices WHERE id=$1 AND (user_id<>$2 OR session_digest<>$3))',[d.id,id,currentDigest]);
+   await db.query('INSERT INTO notification_devices(id,user_id,session_digest,platform,subscription,updated) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,session_digest=excluded.session_digest,subscription=excluded.subscription,updated=excluded.updated',[d.id,id,currentDigest,d.platform,d.subscription,now]);
+  });
+  return send(res,200,{ok:true});
+ }
+ if(path===root+'/disable'){
+  await pool.query('DELETE FROM notification_devices WHERE user_id=$1 AND session_digest=$2',[id,currentDigest]);
+  return send(res,200,{ok:true});
+ }
+ if(path===root+'/read'){
+  await pool.query('UPDATE notifications SET read_at=$2 WHERE user_id=$1 AND read_at IS NULL',[id,now]);
+  return send(res,200,{ok:true});
+ }
+ if(path===root+'/test'){
+  await rate('notify:test:'+id,5);
+  const nid=randomUUID();
+  await transaction(async db=>{
+   await db.query("INSERT INTO notifications(id,user_id,kind,source_id,created) VALUES($1,$2,'test',$1,$3)",[nid,id,now]);
+   await db.query('INSERT INTO notification_deliveries(id,notification_id,device_id,next_attempt) SELECT gen_random_uuid()::text,$1,d.id,$3 FROM notification_devices d JOIN sessions s ON s.digest=d.session_digest AND s.expires>$3 WHERE d.user_id=$2 AND d.session_digest=$4',[nid,id,now,currentDigest]);
+  });
+  return send(res,200,{ok:true});
+ }
+ fail(404,'Notification action unavailable');
+}
