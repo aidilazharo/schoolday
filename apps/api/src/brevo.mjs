@@ -4,7 +4,7 @@ export function createBrevoSender(env, fetcher=fetch) {
   if (!key || !email(sender) || (reply && !email(reply)) || name.length>100 || /[\r\n]/.test(name)) throw Error('Brevo configuration invalid');
   return async (recipient,code) => {
     if(!email(recipient)||!/^\d{6}$/.test(code)) throw Error('Invalid email request');
-    const text='Your Schoolday login code is '+code+'. It expires in 10 minutes. Do not share it.';
+    const text='Your Schoolday login code is '+code+'. It expires in 10 minutes. After verification, your sign-in is valid for up to 30 days. Do not share the code.';
     try {
       const response=await fetcher('https://api.brevo.com/v3/smtp/email',{
         method:'POST',headers:{'api-key':key,'Content-Type':'application/json','Accept':'application/json'},
