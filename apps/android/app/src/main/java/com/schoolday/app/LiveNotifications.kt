@@ -1,0 +1,100 @@
+package com.schoolday.app
+import android.Manifest
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.content.Context
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.unit.dp
+import com.google.firebase.FirebaseApp
+import com.google.firebase.messaging.FirebaseMessaging
+import com.google.firebase.messaging.FirebaseMessagingService
+import com.google.firebase.messaging.RemoteMessage
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.suspendCancellableCoroutine
+import org.json.JSONObject
+import java.util.Date
+import java.text.DateFormat
+import kotlin.coroutines.resume
+import kotlin.coroutines.resumeWithException
+
+private const val root="/v1/auth/notifications"
+private const val channel="schoolday_messages"
+private fun prefs(c:Context)=c.getSharedPreferences("schoolday.push",Context.MODE_PRIVATE)
+private fun permitted(c:Context)=Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
+private fun configured(c:Context)=FirebaseApp.getApps(c).isNotEmpty()
+private fun notificationsAllowed(c:Context)=permitted(c)&&c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+private fun makeChannel(c:Context){c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(channel,"Schoolday notifications",NotificationManager.IMPORTANCE_DEFAULT))}
+internal fun clearSchooldayPush(c:Context){prefs(c).edit().clear().apply();c.getSystemService(NotificationManager::class.java).cancel(141);if(configured(c))FirebaseMessaging.getInstance().isAutoInitEnabled=false}
+private suspend fun fcmToken():String=suspendCancellableCoroutine{continuation->FirebaseMessaging.getInstance().token.addOnSuccessListener{if(continuation.isActive)continuation.resume(it)}.addOnFailureListener{if(continuation.isActive)continuation.resumeWithException(it)}}
+private fun sessionKey(token:String)=java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString(""){"%02x".format(it.toInt() and 255)}
+internal suspend fun refreshSchooldayPush(c:Context,token:String){
+ if(!configured(c)||prefs(c).getString("session",null)!=sessionKey(token))return
+ if(!notificationsAllowed(c)){LiveTransport.request(root+"/disable",JSONObject(),token);clearSchooldayPush(c);return}
+ val value=fcmToken();LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value),token)
+}
+class SchooldayMessagingService:FirebaseMessagingService(){
+ override fun onMessageReceived(message:RemoteMessage){
+  if(!notificationsAllowed(this)||prefs(this).getString("session",null)==null)return
+  makeChannel(this)
+  val target=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+  val n=Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Schoolday").setContentText("You have a new notification. Open Schoolday to view it.").setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(target).build()
+  getSystemService(NotificationManager::class.java).notify(141,n)
+ }
+ override fun onNewToken(token:String){/* Re-register on the next authenticated foreground refresh. Never store a session token here. */}
+}
+@Composable internal fun NotificationEntry(token:String,onOpen:()->Unit){
+ var unread by remember(token){mutableIntStateOf(0)}
+ LaunchedEffect(token){while(true){try{unread=LiveTransport.request(root,token=token).getInt("unread")}catch(e:CancellationException){throw e}catch(_:Exception){};kotlinx.coroutines.delay(30000)}}
+ TextButton(onClick=onOpen){Text(if(unread>0)"Notifications ($unread)" else "Notifications")}
+}
+@Composable internal fun LiveNotifications(token:String,modifier:Modifier=Modifier,onBack:()->Unit){
+ val c=LocalContext.current;val scope=rememberCoroutineScope()
+ var data by remember(token){mutableStateOf<JSONObject?>(null)}
+ var busy by remember{mutableStateOf(false)}
+ var notice by remember{mutableStateOf("")}
+ suspend fun load(){data=LiveTransport.request(root,token=token)}
+ fun run(action:suspend ()->Unit){if(busy)return;busy=true;notice="";scope.launch{try{action();load()}catch(e:CancellationException){throw e}catch(e:Exception){notice=e.message?:"Notification request failed"}finally{busy=false}}}
+ fun enable(){run{
+  if(!configured(c))error("Firebase Android configuration missing from this build")
+  if(!notificationsAllowed(c))error("Enable notifications in Android settings")
+  makeChannel(c)
+  val value=fcmToken()
+  LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value),token)
+  prefs(c).edit().putString("session",sessionKey(token)).apply();FirebaseMessaging.getInstance().isAutoInitEnabled=true
+  notice="Registered. Send a test notification to verify delivery."
+ }}
+ val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted)enable()else notice="Notification permission not granted"}
+ LaunchedEffect(token){while(true){try{load()}catch(e:CancellationException){throw e}catch(e:Exception){notice=e.message?:"Notifications unavailable"};kotlinx.coroutines.delay(20000)}}
+ Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
+  TextButton(onClick=onBack){Text("‹ Back")}
+  Text("Notifications",style=MaterialTheme.typography.headlineSmall)
+  Text("Alerts never include message text or sender names.")
+  if(notice.isNotEmpty())Text(notice)
+  data?.let{d->
+   Text(d.getInt("unread").toString()+" unread")
+   Text(if(!configured(c))"Firebase build configuration missing" else if(!d.getJSONObject("providers").getBoolean("android"))"FCM server not configured" else if(d.getInt("devices")>0)"Push registered for this session" else "Push not registered")
+   Button(enabled=!busy&&configured(c)&&d.getJSONObject("providers").getBoolean("android"),onClick={if(Build.VERSION.SDK_INT>=33&&!permitted(c))permission.launch(Manifest.permission.POST_NOTIFICATIONS)else enable()}){Text("Enable / refresh push")}
+   TextButton(enabled=!busy,onClick={run{LiveTransport.request(root+"/disable",JSONObject(),token);clearSchooldayPush(c);notice="Push disabled"}}){Text("Disable push")}
+   TextButton(enabled=!busy&&d.getInt("devices")>0,onClick={run{LiveTransport.request(root+"/test",JSONObject(),token);notice="Test queued; check device"}}){Text("Send test notification")}
+   TextButton(enabled=!busy&&d.getInt("unread")>0,onClick={run{LiveTransport.request(root+"/read",JSONObject(),token)}}){Text("Mark all read")}
+   val items=d.getJSONArray("items")
+   if(items.length()==0)Text("No notifications yet.")
+   for(i in 0 until items.length()){val n=items.getJSONObject(i);Text(when(n.getString("kind")){"group"->"New group message";"private"->"New private message";else->"Test notification"}+(if(n.getBoolean("read"))" · Read" else " · Unread"));Text(DateFormat.getDateTimeInstance().format(Date(n.getLong("created"))),style=MaterialTheme.typography.bodySmall);HorizontalDivider()}
+  }
+  TextButton(enabled=!busy,onClick={run{load()}}){Text("Refresh")}
+ }
+}
