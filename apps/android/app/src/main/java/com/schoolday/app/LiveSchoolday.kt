@@ -4,11 +4,19 @@ import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -325,8 +333,9 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         if(activeSession!=null){
             HorizontalDivider()
             NavigationBar(containerColor=Color.White){
-                listOf("Connect" to "▤","Learn" to "▧","Achievements" to "★","Me" to "○").forEach{(name,symbol)->
-                    NavigationBarItem(selected=menuCategory==name,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Connect")"Chats" else "ModuleMenu";nearbyEnabled=false}},icon={Text(symbol)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1)},enabled=!busy)
+                listOf("Connect","Learn","Achievements","Me").forEach{name->
+                    val selected=menuCategory==name
+                    NavigationBarItem(selected=selected,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Connect")"Chats" else "ModuleMenu";nearbyEnabled=false}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color(0xFF171717),selectedTextColor=Color(0xFF171717),unselectedIconColor=Color(0xFF666666),unselectedTextColor=Color(0xFF666666),indicatorColor=Color.Transparent))
                 }
             }
         }
@@ -506,3 +515,20 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
     }
 }
 
+
+/** Outline icons share the live navigation's visual grammar. Selection changes weight, not a container. */
+@Composable private fun LiveNavigationIcon(name:String,selected:Boolean){
+    val data=when(name){
+        "Connect"->"M4 4H14Q16 4 16 6V11Q16 13 14 13H8L4 17V13H3V6Q3 4 4 4ZM19 9H20Q22 9 22 11V17H20V21L16 17H12Q10 17 10 15"
+        "Learn"->"M12 6Q7 3 3 4V18Q7 17 12 20Q17 17 21 18V4Q17 3 12 6V20"
+        "Achievements"->"M18 9A6 6 0 1 1 6 9A6 6 0 1 1 18 9ZM8 14L6 21L12 18L18 21L16 14"
+        else->"M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8ZM4 21V20A8 8 0 0 1 20 20V21"
+    }
+    val path=remember(data){PathParser().parsePathString(data).toPath()}
+    val ink=if(selected)Color(0xFF171717) else Color(0xFF666666)
+    Canvas(Modifier.size(24.dp)){
+        scale(size.width/24f,size.height/24f,pivot=Offset.Zero){
+            drawPath(path,ink,style=Stroke(width=if(selected)2.6f else 1.6f,cap=StrokeCap.Round,join=StrokeJoin.Round))
+        }
+    }
+}
