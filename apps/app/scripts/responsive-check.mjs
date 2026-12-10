@@ -46,12 +46,12 @@ try{
    });
    let joined=false;
    const communityId='community-'+'a'.repeat(64);
-   await page.route(base+'/v1/institutions/MY',route=>route.fulfill({json:{coverage:'featured-only',institutions:[{id:'fixture-community',name:'Fixture Community',kind:'school',level:'primary',featured:true}]},headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}}));
+   await page.route(base+'/v1/institutions/MY',route=>route.fulfill({json:{coverage:'featured-only',institutions:[{id:'fixture-community',name:'Fixture Community (FC)',kind:'school',level:'primary',featured:true}]},headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}}));
    await page.route(base+'/v1/rooms/**',async route=>{
     const p=route.request().url(),method=route.request().method();
     const rooms=[{id:'school-fixture-class',name:'Class 5 Ruby',kind:'class',institutionId:'school-fixture',institutionName:'Fixture School',institutionKind:'school',logoKey:null,role:'teacher',canPost:true,lastMessage:{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}},{id:'uni-fixture-course',name:'Research Methods',kind:'course',institutionId:'uni-fixture',institutionName:'Fixture University',institutionKind:'university',logoKey:null,role:'student',canPost:false}];
     if(p.endsWith('/community/join')&&method==='POST')joined=true;
-    if(joined)rooms.push({id:communityId,name:'Fixture Community',kind:'wall',institutionId:'fixture-community',institutionName:'Fixture Community',institutionKind:'school',logoKey:null,role:'administrator',canPost:true});
+    if(joined)rooms.push({id:communityId,name:'Fixture Community (FC)',kind:'wall',institutionId:'fixture-community',institutionName:'Fixture Community (FC)',institutionKind:'school',logoKey:null,role:'administrator',canPost:true});
     const data=p.endsWith('/community/join')?{roomId:communityId,role:'administrator'}:p.endsWith('/list')?{rooms}:method==='GET'?{messages:[{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}]}:{ok:true};
     await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
@@ -65,7 +65,9 @@ try{
    const sidebar=page.getByRole('complementary',{name:'Chats',exact:true});
    const detail=page.getByRole('region',{name:'Chat workspace'});
    await sidebar.getByRole('button',{name:/contact@example.invalid/}).waitFor();
-   await sidebar.getByText('Fixture teacher: Welcome to the class',{exact:true}).waitFor();
+   await sidebar.getByText('Fixture School · Fixture teacher: Welcome to the class',{exact:true}).waitFor();
+   assert.equal(await sidebar.getByLabel('Education workspace').count(),0);
+   assert.equal(await sidebar.locator('.live-institution-group').count(),0);
    assert.equal(await page.locator('[data-app-version]').count(),0);
    assert.equal(await page.getByText('Study to Play · preview').count(),0);
    assert.ok(await sidebar.isVisible());
@@ -84,11 +86,18 @@ try{
    const search=sidebar.getByRole('searchbox',{name:'Search groups, institutions or contacts'});
    assert.ok(await search.evaluate(el=>document.activeElement===el));
    await search.fill('Fixture Community');
-   await sidebar.locator('.live-inline-directory').getByRole('button',{name:/FIXTURE COMMUNITY/}).click();
+   const groupResult=sidebar.locator('.live-inline-directory').getByRole('button',{name:/FIXTURE COMMUNITY/});
+   assert.ok(!(await groupResult.textContent()).includes('(FC)'));
+   await groupResult.click();
    await detail.getByRole('heading',{name:'FIXTURE COMMUNITY',exact:true}).waitFor();
    await detail.getByLabel('Room message',{exact:true}).waitFor();
    if(width<768)await detail.getByRole('button',{name:'Back',exact:true}).click();
    assert.equal(await search.inputValue(),'');
+   await search.fill('FC');
+   const joinedGroup=sidebar.getByRole('button',{name:/FIXTURE COMMUNITY/});
+   await joinedGroup.waitFor();
+   assert.ok(!(await joinedGroup.textContent()).includes('(FC)'));
+   await search.fill('');
    await sidebar.getByRole('button',{name:/Class 5 Ruby/}).click();
    await page.getByText('Welcome to the class',{exact:true}).waitFor();
    assert.ok(await page.getByLabel('Room message',{exact:true}).isVisible());
