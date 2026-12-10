@@ -103,7 +103,7 @@ async function main(){
   const url=process.env.SCHOOLDAY_MIGRATION_DATABASE_URL;
   if(!url&&mode==='auto'){console.log('Schoolday DB: migration connection not configured; no schema changes');return 0}
   if(!url)throw Error('Dedicated SCHOOLDAY_MIGRATION_DATABASE_URL required');
-  if(mode==='auto')mode=process.env.SCHOOLDAY_DB_AUTO_MIGRATE==='yes'?'migrate':'check';
+  if(mode==='auto')mode=process.env.SCHOOLDAY_DB_AUTO_MIGRATE==='yes'?'migrate':'verify';
   const config=databaseConfig({DATABASE_URL:url,DATABASE_CA_CERT:process.env.SCHOOLDAY_MIGRATION_DATABASE_CA_CERT});
   if(config.database!=='schoolday'||config.user===ROLE||!config.ssl)throw Error('Expected schoolday database and distinct administrator with verified TLS');
   const rows=await manifest(),hash=planHash(rows);
@@ -141,7 +141,9 @@ async function main(){
   }
   if(apply||mode==='permissions'||mode==='verify'){
    active='none';stage='permissions';
-   if(await permissions(db,apply))throw Error('Runtime grant verification failed');
+   // Avoid repeatedly writing GRANT statements when a scheduled check finds a healthy database.
+   if(apply&&!pending.length){if(await permissions(db,false)&&await permissions(db,true))throw Error('Runtime grant verification failed')}
+   else if(await permissions(db,apply))throw Error('Runtime grant verification failed');
   }
   stage='commit';
   await db.query(apply?'COMMIT':'ROLLBACK');
@@ -150,6 +152,8 @@ async function main(){
  }catch(e){
   if(db)await db.query('ROLLBACK').catch(()=>{});
   const code=safeCode(e);
+  const mismatch=/^Migration ledger mismatch: (\d{3}-[a-z0-9-]+\.sql)$/.exec(e?.message||'');
+  if(mismatch)active=mismatch[1];
   console.error('Schoolday DB failed: stage='+stage+' migration='+active+' SQLSTATE='+code);
   // Only fixed policy errors (no PostgreSQL messages or connection data).
   if(stage==='configuration')console.error('Check protected migration configuration, approved manifest and backup confirmation.');
