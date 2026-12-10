@@ -3,6 +3,7 @@ import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz
 import {storageRoute,disabledStorage} from './storage.mjs';
 import {communityRoute} from './community-groups.mjs';
 import {activityBalance,activityRoute} from './activity-games.mjs';
+import {awardsRoute} from './awards.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
@@ -182,11 +183,11 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
         return send(res,200,{token:webClient(req)?'cookie':match[1],expiresAt:Number(u.expires),user:{id:u.id,fullName:u.name,email:u.email}});
       }
-      if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')){
+      if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')||path.startsWith('/v1/auth/awards/')){
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
         const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
-        return await activityRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock});
+        return await (path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock});
       }
       if(req.method!=='POST')fail(405,'Method not allowed');
       if(path==='/v1/auth/register'||path==='/v1/auth/login'){
