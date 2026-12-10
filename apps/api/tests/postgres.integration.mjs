@@ -299,6 +299,9 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal((await call(me+'/settings',undefined,a)).data.sessions.length,1);
  assert.equal((await call(me+'/settings',undefined,b)).status,200);
  assert.equal((await call(me+'/family/invite',{email:'tic-1@example.invalid'},a)).status,400);
+ await pool.query("INSERT INTO institutions(id,name,kind) VALUES('family-fixture-school','Family Fixture School','school')");
+ await pool.query("INSERT INTO institution_rooms(id,institution_id,name,kind) VALUES('family-fixture-class','family-fixture-school','Family Fixture Class','class')");
+ await pool.query("INSERT INTO institution_room_members(room_id,user_id,role,can_post) SELECT 'family-fixture-class',id,'student',true FROM users WHERE email='tic-2@example.invalid'");
  assert.equal((await call(me+'/family/invite',{email:'tic-2@example.invalid'},a)).status,200);
  const outgoing=(await call(me+'/family',undefined,a)).data.links[0];
  assert.equal(outgoing.status,'pending');assert.equal(outgoing.outgoing,true);
@@ -309,7 +312,9 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal((await call(me+'/family/respond',{id:outgoing.id,action:'accept'},a)).status,409);
  assert.equal((await call(me+'/family/respond',{id:outgoing.id,action:'accept'},c)).status,404);
  assert.equal((await call(me+'/family/respond',{id:outgoing.id,action:'accept'},b)).status,200);
- assert.equal((await call(me+'/family',undefined,a)).data.links[0].status,'accepted');
+ const approved=(await call(me+'/family',undefined,a)).data.links[0];
+ assert.equal(approved.status,'accepted');assert.deepEqual(approved.institutions,['Family Fixture School']);
+ assert.deepEqual((await call(me+'/family',undefined,b)).data.links[0].institutions,[]);
  assert.equal((await call(me+'/family/respond',{id:outgoing.id,action:'revoke'},b)).status,200);
  assert.equal((await call(me+'/family',undefined,a)).data.links[0].status,'revoked');
  assert.deepEqual((await call(me+'/family',undefined,a)).data.links[0].institutions,[]);
