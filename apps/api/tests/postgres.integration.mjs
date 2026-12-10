@@ -239,7 +239,7 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
  async function call(path,data,token){const r=await fetch('http://127.0.0.1:'+server.address().port+path,{method:data===undefined?'GET':'POST',headers:{...(data===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});return {status:r.status,data:await r.json()}}
- async function register(i){const email='tic-'+i+'@example.invalid';const start=await call('/v1/auth/register',{email,nric:'9001010102'+String(i).padStart(2,'0'),fullName:'Game tester '+i,adult:true,consent:true});const v=await call('/v1/auth/verify',{requestId:start.data.requestId,code:mail.get(email)});assert.equal(v.status,200);return v.data.token}
+ async function register(i){const email='tic-'+i+'@example.invalid';const start=await call('/v1/auth/register',{email,nric:'9001010102'+String(i).padStart(2,'0'),fullName:'Game tester '+i,adult:true,consent:true});const v=await call('/v1/auth/verify',{requestId:start.data.requestId,code:mail.get(email)});assert.equal(v.status,200);assert.equal(v.data.welcomePointsGranted,100);return v.data.token}
  const a=await register(1),b=await register(2),c=await register(3);
  const root='/v1/auth/games/tic',id='ac1d0000-0000-4000-8000-000000000001';
  const bal=async token=>{const r=await call('/v1/auth/activity-points',undefined,token);assert.equal(r.status,200,JSON.stringify(r.data));return r.data.balance};
@@ -262,5 +262,5 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal(await bal(a),101);assert.equal(await bal(b),99);
  const login=await call('/v1/auth/login',{email:'tic-1@example.invalid'});
  const re=await call('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get('tic-1@example.invalid')});
- assert.equal(await bal(re.data.token),101);
+ assert.equal(re.data.welcomePointsGranted,0);assert.equal(await bal(re.data.token),101);
 });
