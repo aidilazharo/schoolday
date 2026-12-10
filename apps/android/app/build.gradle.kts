@@ -11,6 +11,13 @@ android {
         val apiUrl = providers.environmentVariable("SCHOOLDAY_API_URL").orElse("").get()
         require(apiUrl.isEmpty() || (apiUrl.startsWith("https://") && apiUrl.none { it == '"' || it == '\\' || it.isWhitespace() })) { "Invalid Schoolday API URL" }
         buildConfigField("String", "SCHOOLDAY_API_URL", "\"$apiUrl\"")
+        // Public Firebase application identifiers only; server credentials never enter the APK.
+        val firebaseValues = mapOf("google_app_id" to "SCHOOLDAY_FIREBASE_APP_ID", "google_api_key" to "SCHOOLDAY_FIREBASE_API_KEY", "gcm_defaultSenderId" to "SCHOOLDAY_FIREBASE_SENDER_ID", "project_id" to "SCHOOLDAY_FIREBASE_PROJECT_ID")
+        val configured = firebaseValues.mapValues { providers.environmentVariable(it.value).orElse("").get() }
+        if (configured.values.any { it.isNotEmpty() }) {
+            require(configured.values.all { it.isNotEmpty() && it.matches(Regex("[A-Za-z0-9:_-]+")) }) { "Incomplete Firebase Android configuration" }
+            configured.forEach { (name,value) -> resValue("string", name, value) }
+        }
         minSdk = 26
         targetSdk = 36
         versionCode = providers.environmentVariable("SCHOOLDAY_BUILD_NUMBER").orElse("1").get().toInt()
@@ -45,6 +52,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.android.play:app-update:2.1.0")
+    implementation("com.google.firebase:firebase-messaging:24.1.2")
     implementation("androidx.print:print:1.0.0")
     testImplementation("junit:junit:4.13.2")
 }
