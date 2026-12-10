@@ -1,6 +1,7 @@
 import SwiftUI
 import CryptoKit
 import UIKit
+import UserNotifications
 import Security
 
 private struct LiveUser: Decodable { let id: String; let fullName: String; let email: String }
@@ -107,6 +108,7 @@ private struct LivePointsSection: View {
 }
 
 struct LiveSchooldayView: View {
+    @ObservedObject private var pushState=SchooldayPushState.shared
     @State private var showStartupQuiz = true
     @State private var learningBalance: Int?
     @State private var registering = false
@@ -171,6 +173,8 @@ struct LiveSchooldayView: View {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Games" {
                 LiveTicTacToeView(token:session.token,balance:$learningBalance)
+            } else if let session, page=="Notifications" {
+                LiveNotificationsView(token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id)
             } else if let session, liveLearnModules.contains(page) {
                 LiveLearningView(module:page,token:session.token,onBack:{page="ModuleMenu"},onQuiz:{showStartupQuiz=true}).id(session.user.id+page)
             } else if let session, liveMeModules.contains(page) {
@@ -179,6 +183,7 @@ struct LiveSchooldayView: View {
                 LiveAwardsView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
             } else if let session, page == "ModuleMenu" {
                 Form {
+                    if menuCategory=="Me" || menuCategory=="Connect"{NotificationEntryView(token:session.token,onOpen:{page="Notifications"})}
                     if menuCategory=="Achievements"{LiveLeaderboardSection(token:session.token)}
                     Section(ModuleNavigation.label(menuCategory,"en")){
                         ForEach(SchoolModules.destinations(menuCategory,"",minor:false,age:18)) { m in
@@ -335,6 +340,24 @@ struct LiveSchooldayView: View {
         }
         .onChange(of: session?.token) { _, _ in learningBalance = nil; showStartupQuiz = true; updateNearby() }
         .onChange(of: scenePhase) { _, _ in updateNearby() }
+        .task(id: (session?.token ?? "")+String(describing:scenePhase)) {
+            guard scenePhase == .active,let session,UserDefaults.standard.string(forKey:"schoolday.push.session")==notificationSessionKey(session.token) else{return}
+            let settings=await UNUserNotificationCenter.current().notificationSettings()
+            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else{
+                let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/disable",[:],token:session.token)
+                SchooldayPushState.shared.reset();return
+            }
+            UIApplication.shared.registerForRemoteNotifications()
+            while !Task.isCancelled {
+                if !pushState.token.isEmpty {let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/register",["platform":"ios","token":pushState.token],token:session.token)}
+                do{try await Task.sleep(nanoseconds:300_000_000_000)}catch{return}
+                guard UserDefaults.standard.string(forKey:"schoolday.push.session")==notificationSessionKey(session.token) else{return}
+            }
+        }
+        .task(id:pushState.token) {
+            guard let session,!pushState.token.isEmpty,UserDefaults.standard.string(forKey:"schoolday.push.session")==notificationSessionKey(session.token) else{return}
+            let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/register",["platform":"ios","token":pushState.token],token:session.token)
+        }
         .onChange(of: nearbyEnabled) { _, _ in updateNearby() }
         .onChange(of: peerId) { _, _ in updateNearby() }
         .onDisappear { nearby?.stop();nearby=nil }
@@ -416,7 +439,7 @@ struct LiveSchooldayView: View {
             }
         }
     }
-    private func reset() { LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
+    private func reset() { SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
@@ -1407,4 +1430,56 @@ private struct LiveLearningView:View {
     }
     @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;error="";Task{defer{busy=false};do{try await action()}catch{self.error=error.localizedDescription}}}
     @MainActor private func save(_ r:LearningItem){perform{let _:LearningSaved=try await liveRequest(root+"/save",["id":r.id,"kind":r.kind,"title":r.title,"subject":r.subject,"notes":r.notes,"link":r.link,"dueDate":r.dueDate,"status":r.status],token:token);draft=nil;await load()}}
+}
+
+private func notificationSessionKey(_ token:String)->String{SHA256.hash(data:Data(token.utf8)).map{String(format:"%02x",$0)}.joined()}
+private struct NotificationInbox:Decodable {
+    struct Item:Decodable,Identifiable {let id:String;let kind:String;let created:Int64;let read:Bool}
+    struct Providers:Decodable {let ios:Bool}
+    let items:[Item];let unread:Int;let devices:Int;let providers:Providers
+}
+private struct NotificationEntryView:View {
+    let token:String;let onOpen:()->Void
+    @State private var unread=0
+    var body:some View{
+        Section{Button(action:onOpen){Label(unread>0 ? "Notifications ("+String(unread)+")":"Notifications",systemImage:"bell")}}
+        .task(id:token){while !Task.isCancelled{if let data:NotificationInbox=try? await liveRequest("/v1/auth/notifications",token:token){unread=data.unread};do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}}}
+    }
+}
+private struct LiveNotificationsView:View {
+    let token:String;let onBack:()->Void
+    @ObservedObject private var push=SchooldayPushState.shared
+    @State private var data:NotificationInbox?
+    @State private var notice=""
+    @State private var busy=false
+    private let root="/v1/auth/notifications"
+    var body:some View{
+        Form{
+            Section{Button("‹ Back",action:onBack);Text("Notifications").font(.title2.bold());Text("Alerts never include sender names or message content.").font(.caption)}
+            if !notice.isEmpty{Section{Text(notice)}}
+            if !push.failure.isEmpty{Section{Text(push.failure).foregroundStyle(.red)}}
+            if let data {
+                Section("Push notifications"){
+                    Text(data.providers.ios ? (data.devices>0 ? "Registered for this session":"Not registered"):"APNs server not configured")
+                    Button("Enable / refresh push"){perform{
+                        guard try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) else{notice="Allow notifications in iOS Settings.";return}
+                        UserDefaults.standard.set(notificationSessionKey(token),forKey:"schoolday.push.session")
+                        UIApplication.shared.registerForRemoteNotifications()
+                        if !push.token.isEmpty {let _:LiveOK=try await liveRequest(root+"/register",["platform":"ios","token":push.token],token:token)}
+                        notice="Registration requested. Refresh and send a test after registration."
+                    }}.disabled(busy || !data.providers.ios)
+                    Button("Disable push"){perform{let _:LiveOK=try await liveRequest(root+"/disable",[:],token:token);push.reset();notice="Push disabled."}}.disabled(busy)
+                    Button("Send test notification"){perform{let _:LiveOK=try await liveRequest(root+"/test",[:],token:token);notice="Test queued. Check device notifications."}}.disabled(busy || data.devices==0)
+                }
+                Section("Inbox · "+String(data.unread)+" unread"){
+                    Button("Mark all read"){perform{let _:LiveOK=try await liveRequest(root+"/read",[:],token:token)}}.disabled(busy || data.unread==0)
+                    if data.items.isEmpty{Text("No notifications yet.")}
+                    ForEach(data.items){n in VStack(alignment:.leading){Text((n.kind=="group" ? "New group message":n.kind=="private" ? "New private message":"Test notification")+(n.read ? " · Read":" · Unread"));Text(Date(timeIntervalSince1970:Double(n.created)/1000).formatted()).font(.caption)}}
+                }
+            }
+            Section{Button("Refresh"){Task{await load()}}.disabled(busy)}
+        }.task(id:token){while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
+    }
+    @MainActor private func load() async{do{data=try await liveRequest(root,token:token)}catch{if !Task.isCancelled{notice=error.localizedDescription}}}
+    @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;notice="";Task{defer{busy=false};do{try await action();await load()}catch{notice=error.localizedDescription}}}
 }
