@@ -1,0 +1,98 @@
+import {randomUUID} from 'node:crypto';
+const root='/v1/auth/me',DAY=86400000;
+const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const clean=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)?v.trim():null;
+const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
+const categories=new Set(['technical','safety','account','privacy','feedback']);
+export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest}){
+ const id=user.id,now=clock();
+ if(path===root+'/settings'&&req.method==='GET'){
+  await rate('me:settings:'+id,120);
+  const {rows}=await pool.query('SELECT expires,(digest=$2) AS current FROM sessions WHERE user_id=$1 AND expires>$3 ORDER BY (digest=$2) DESC,expires DESC LIMIT 100',[id,currentDigest,now]);
+  return send(res,200,{sessions:rows.map(r=>({expiresAt:Number(r.expires),current:r.current})),sessionDays:30});
+ }
+ if(path===root+'/sessions/revoke-others'&&req.method==='POST'){
+  await rate('me:revoke:'+id,15);
+  const result=await pool.query('DELETE FROM sessions WHERE user_id=$1 AND digest<>$2',[id,currentDigest]);
+  return send(res,200,{ok:true,revoked:result.rowCount});
+ }
+ const installed=await one(pool,"SELECT to_regclass('family_links') IS NOT NULL AND to_regclass('support_requests') IS NOT NULL AS ready",[]);
+ if(!installed?.ready)fail(503,'Family and support require database migration 008');
+ if(path===root+'/family'&&req.method==='GET'){
+  await rate('me:family:'+id,120);
+  const {rows}=await pool.query(`SELECT f.id,f.requester_id=$1 AS outgoing,f.status,f.expires,f.target_email,u.name AS requester_name,u.email AS requester_email,f.recipient_id
+    FROM family_links f JOIN users u ON u.id=f.requester_id
+    WHERE f.requester_id=$1 OR (f.target_email=$2 AND (f.recipient_id IS NULL OR f.recipient_id=$1))
+    ORDER BY f.updated DESC LIMIT 200`,[id,user.email]);
+  // Query only the explicitly consenting adult's active institution memberships.
+  const records=[];
+  for(const r of rows){
+   const status=Number(r.expires)<=now&&['pending','accepted'].includes(r.status)?'expired':r.status;
+   let institutions=[];
+   if(r.outgoing&&status==='accepted'&&r.recipient_id){
+    const result=await pool.query(`SELECT DISTINCT i.name FROM family_links f JOIN institution_room_members m ON m.user_id=f.recipient_id
+      JOIN institution_rooms rm ON rm.id=m.room_id JOIN institutions i ON i.id=rm.institution_id
+      WHERE f.id=$1 AND f.requester_id=$2 AND f.status='accepted' AND f.expires>$3 AND m.active AND rm.active AND i.active ORDER BY i.name LIMIT 100`,[r.id,id,clock()]);
+    institutions=result.rows.map(x=>x.name);
+   }
+   records.push({id:r.id,outgoing:r.outgoing,contact:r.outgoing?r.target_email:r.requester_email,name:r.outgoing?'':r.requester_name,status,expiresAt:Number(r.expires),institutions});
+  }
+  return send(res,200,{links:records});
+ }
+ if(path===root+'/family/invite'&&req.method==='POST'){
+  await rate('me:invite:'+id,10,DAY);
+  const b=await body(req),email=emailOf(b.email);
+  if(!email||email===user.email)fail(400,'Enter a different adult family member’s email');
+  await transaction(async db=>{
+   await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[id]);
+   const old=await one(db,'SELECT id,status,expires FROM family_links WHERE requester_id=$1 AND target_email=$2',[id,email]);
+   if(old&&['pending','accepted'].includes(old.status)&&Number(old.expires)>now)return;
+   if(!old){
+    const count=await one(db,'SELECT count(*) AS n FROM family_links WHERE requester_id=$1',[id]);
+    if(Number(count.n)>=50)fail(409,'Family request limit reached');
+   }
+   await db.query(`INSERT INTO family_links(id,requester_id,target_email,status,expires,created,updated)
+     VALUES($1,$2,$3,'pending',$4,$5,$5)
+     ON CONFLICT(requester_id,target_email) DO UPDATE SET recipient_id=NULL,status='pending',expires=excluded.expires,updated=excluded.updated`,[randomUUID(),id,email,now+30*DAY,now]);
+  });
+  // No email delivery or account-existence disclosure.
+  return send(res,200,{ok:true});
+ }
+ if(path===root+'/family/respond'&&req.method==='POST'){
+  await rate('me:respond:'+id,60);
+  const b=await body(req);if(typeof b.id!=='string'||!uuid.test(b.id)||!['accept','decline','revoke'].includes(b.action))fail(400,'Invalid family action');
+  const r=await transaction(async db=>{
+   const link=await one(db,'SELECT * FROM family_links WHERE id=$1 AND (requester_id=$2 OR (target_email=$3 AND (recipient_id IS NULL OR recipient_id=$2))) FOR UPDATE',[b.id,id,user.email]);
+   if(!link)fail(404,'Family request unavailable');
+   const outgoing=link.requester_id===id;
+   if(b.action==='revoke'){
+    if(!['pending','accepted'].includes(link.status))return true;
+    await db.query("UPDATE family_links SET status='revoked',updated=$2 WHERE id=$1",[link.id,now]);return true;
+   }
+   if(outgoing||link.target_email!==user.email||link.status!=='pending'||Number(link.expires)<=now)fail(409,'Family request is no longer pending');
+   await db.query('UPDATE family_links SET recipient_id=$2,status=$3,expires=$4,updated=$5 WHERE id=$1',[link.id,id,b.action==='accept'?'accepted':'declined',now+30*DAY,now]);return true;
+  });
+  return send(res,200,{ok:r});
+ }
+ if(path===root+'/support'&&req.method==='GET'){
+  await rate('me:support:'+id,120);
+  const {rows}=await pool.query('SELECT id,category,subject,details,status,created FROM support_requests WHERE user_id=$1 ORDER BY created DESC,id LIMIT 100',[id]);
+  return send(res,200,{requests:rows.map(r=>({...r,created:Number(r.created)}))});
+ }
+ if(path===root+'/support/create'&&req.method==='POST'){
+  await rate('me:support-create:'+id,5,DAY);
+  const b=await body(req),subject=clean(b.subject,160),details=clean(b.details,2000);
+  if(typeof b.id!=='string'||!uuid.test(b.id)||!categories.has(b.category)||!subject||!details)fail(400,'Enter a category, subject and description');
+  await transaction(async db=>{
+   await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[id]);
+   const previous=await one(db,'SELECT id FROM support_requests WHERE id=$1 AND user_id=$2',[b.id,id]);
+   if(previous)return;
+   const count=await one(db,'SELECT count(*) AS n FROM support_requests WHERE user_id=$1',[id]);
+   if(Number(count.n)>=100)fail(409,'Support history limit reached; contact cs@schoolday.my');
+   const result=await db.query('INSERT INTO support_requests(id,user_id,category,subject,details,created) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING',[b.id,id,b.category,subject,details,now]);
+   if(!result.rowCount)fail(409,'Request unavailable');
+  });
+  return send(res,200,{ok:true,reference:b.id});
+ }
+ fail(404,'Account feature unavailable');
+}
