@@ -1,0 +1,7 @@
+# Learn and Awards rankings
+
+Learn has private course plans, resource bookmarks, task tracking, research notes, quiz access and a progress dashboard based on real completed records and recorded quiz attempts. Records sync through authenticated API routes. These are personal records, not institutional course delivery, official assignments or verified grades. HTTPS links are external; Schoolday does not fetch them.
+
+Awards displays up to five consenting members ranked by existing server-calculated activity points (welcome points, quiz deltas and completed Tic-Tac-Toe results). Ties use account ID as a stable secondary ordering. Only the name, points, rank and active joined institution names are exposed. Tap a member to open their limited profile. Membership does not verify affiliation. Existing accounts are opted out by default; a signed-in member must explicitly join rankings and can leave at any time. No email, NRIC, private records or messages are disclosed. Profiles are fetched on selection and withdrawn profiles are unavailable on subsequent requests.
+
+Rollout: review migrations 009 and 010, verify a recoverable backup, approve the new plan hash from db-check and run db-migrate, db-verify and db-release. Do not reuse the previous 008 approval hash. Verify production schema before store publication. Integration tests cover owner isolation, input validation, point ranking and withdrawal. Native device verification remains required.
