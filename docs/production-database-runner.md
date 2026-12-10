@@ -4,7 +4,7 @@ The production API continues to use `schoolday_runtime`. Never give it ownership
 
 ## Configure once
 
-Back up the correct DigitalOcean PostgreSQL database `schoolday` and verify the backup. Use an authorized migration owner (e.g. doadmin if it owns the current objects). A newly created migrator may need ownership transferred by an administrator; do not blindly transfer or drop objects. Restrict database trusted sources to the server. In the server checkout, install API dependencies using the lockfile (`cd apps/api && npm ci --omit=dev`; if there is no lockfile use `npm install --omit=dev --no-package-lock`). Run commands from the repository root.
+Back up the correct DigitalOcean PostgreSQL database `schoolday` and verify the backup. Use an authorized migration owner (e.g. doadmin if it owns the current objects). A newly created migrator may need ownership transferred by an administrator; do not blindly transfer or drop objects. Restrict database trusted sources to the server. In the server checkout, use `cd apps/api && npm install --omit=dev --no-package-lock --no-audit --no-fund` until a synchronized lockfile is committed. A stale local lockfile can cause npm ci to fail with EUSAGE; do not generate or commit lockfiles from the managed production checkout. Check `git status --short` and move any untracked stale lockfile outside the checkout before managed synchronization. Once a synchronized lockfile is committed and tested, use `npm ci --omit=dev`. Run commands from the repository root.
 
 Create /etc/schoolday/migration.env, owner-only mode 600, owned by the Linux user running the commands. Do not put it in Git or share its contents. Use an editor rather than writing secrets into shell history:
 ```
