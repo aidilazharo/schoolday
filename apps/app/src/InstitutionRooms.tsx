@@ -1,4 +1,5 @@
 import {useEffect,useState,useRef} from 'react';
+import {ChatComposerControls} from './ChatChrome';
 import {GroupAvatar,institutionLogoChannel} from './GroupAvatar';
 export type Room={id:string;name:string;kind:string;institutionId:string;institutionName:string;institutionKind:string;logoKey:string|null;role:string;canPost:boolean;lastMessage?:RoomMessage|null};
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
@@ -36,16 +37,16 @@ export function InstitutionRoomThread({room,token,request}:{room:Room;token:stri
   const revision=generation.current;lock.current=true;setBusy(true);
   try{await request(path,row,token);if(generation.current!==revision)return;retry.current=null;setDraft('');try{const v=await request<{messages:RoomMessage[]}>(path,undefined,token);if(generation.current===revision){setMessages(v.messages);setError('')}}catch{if(generation.current===revision)setError('Message accepted by server. Refreshing conversation…')}}catch{if(generation.current===revision)setError('Send not confirmed. Retry the same message.')}finally{lock.current=false;if(generation.current===revision)setBusy(false)}
  }
- return <>{room.id.startsWith('community-')&&<CommunityMembers roomId={room.id} token={token} request={request}/>}<div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div><div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
+ return <><div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div><div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
  {error&&<p role="status">{error}</p>}
  {loaded&&!messages.length&&<p className="live-thread-empty">No messages yet.</p>}
  {messages.map(m=><div key={m.id} className={"schoolday-message-row"+(m.own?" own":"")}>{!m.own&&<span className="schoolday-sender-avatar" aria-hidden="true">{m.senderName.trim().split(/\s+/).slice(0,2).map(n=>n.slice(0,1)).join("").toUpperCase()}</span>}<div className={'live-chat-bubble'+(m.own?' own':'')}>{!m.own&&<small>{m.senderName}</small>}<p>{m.text}</p>{Number.isFinite(m.created)&&m.created>0&&<time dateTime={new Date(m.created).toISOString()}>{new Date(m.created).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</time>}</div></div>)}
- </div>{room.canPost?<form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void send()}}><textarea aria-label="Room message" placeholder="Write a message…" rows={1} value={draft} onChange={e=>setDraft(e.target.value)} disabled={!loaded||busy}/><button aria-label="Send" disabled={!loaded||busy||!draft.trim()}><svg width="22" height="22" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 3l19 9-19 9 3-8 10-1-10-1z"/></svg></button></form>:<p className="live-room-notice">You have read-only access to this room.</p>}</>;
+ </div>{room.canPost?<form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void send()}}><ChatComposerControls hasText={!!draft.trim()} canSend={loaded&&!busy&&!!draft.trim()}><textarea aria-label="Room message" placeholder="Write a message…" rows={1} value={draft} onChange={e=>setDraft(e.target.value)} disabled={!loaded||busy}/></ChatComposerControls></form>:<p className="live-room-notice">You have read-only access to this room.</p>}</>;
 }
 
 type CommunityMember={id:string;name:string;role:string};
 type CommunityRoster={members:CommunityMember[];ownId:string};
-function CommunityMembers({roomId,token,request}:{roomId:string;token:string;request:Request}){
+export function CommunityMembers({roomId,token,request}:{roomId:string;token:string;request:Request}){
  const [open,setOpen]=useState(false),[roster,setRoster]=useState<CommunityRoster|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
  const path='/v1/rooms/'+encodeURIComponent(roomId)+'/community';
  async function refresh(){try{setRoster(await request<CommunityRoster>(path,undefined,token))}catch{setRoster(null);setStatus('Unable to load group members.')}}
