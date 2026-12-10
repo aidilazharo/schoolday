@@ -1,7 +1,10 @@
 import SwiftUI
+import UIKit
+import UserNotifications
 
 @main
 struct SchooldayApp: App {
+    @UIApplicationDelegateAdaptor(SchooldayPushDelegate.self) private var pushDelegate
     var body: some Scene { WindowGroup { LiveSchooldayView().modifier(StoreUpdateNotice()) } }
 }
 
@@ -57,5 +60,28 @@ private struct StoreUpdateNotice: ViewModifier {
                   release.version.compare(installed, options: .numeric) == .orderedDescending else { return }
             candidate = release
         } catch { /* Offline or unpublished: never show an unverified update. */ }
+    }
+}
+
+@MainActor final class SchooldayPushState:ObservableObject {
+    static let shared=SchooldayPushState()
+    @Published var token=""
+    @Published var failure=""
+    func reset(){token="";failure="";UserDefaults.standard.removeObject(forKey:"schoolday.push.session");UIApplication.shared.unregisterForRemoteNotifications();UNUserNotificationCenter.current().removeAllDeliveredNotifications()}
+}
+final class SchooldayPushDelegate:NSObject,UIApplicationDelegate,UNUserNotificationCenterDelegate {
+    func application(_ application:UIApplication,didFinishLaunchingWithOptions launchOptions:[UIApplication.LaunchOptionsKey:Any]?=nil)->Bool {
+        UNUserNotificationCenter.current().delegate=self
+        return true
+    }
+    func application(_ application:UIApplication,didRegisterForRemoteNotificationsWithDeviceToken deviceToken:Data){
+        let value=deviceToken.map{String(format:"%02x",$0)}.joined()
+        Task{@MainActor in SchooldayPushState.shared.failure="";SchooldayPushState.shared.token=value}
+    }
+    func application(_ application:UIApplication,didFailToRegisterForRemoteNotificationsWithError error:Error){
+        Task{@MainActor in SchooldayPushState.shared.failure="APNs registration failed. Check signing entitlement and network."}
+    }
+    func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification) async -> UNNotificationPresentationOptions {
+        return [.banner,.sound]
     }
 }
