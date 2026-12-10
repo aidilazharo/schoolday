@@ -27,7 +27,7 @@ jobs:
   build:
     needs: check
     if: needs.check.outputs.changed == 'true'
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 45
     steps:
       - uses: actions/checkout@v4
@@ -41,12 +41,10 @@ jobs:
           set -euo pipefail
           version=$(bash scripts/release-version.sh)
           printf 'SCHOOLDAY_VERSION=%s\nSCHOOLDAY_BUILD_NUMBER=%s\n' "$version" "${version##*.}" >> "$GITHUB_ENV"
-      - name: Verify Xcode and SDK
-        run: |
-          set -euo pipefail
-          xcodebuild -version
-          sdk=$(xcrun --sdk iphoneos --show-sdk-version)
-          [[ "${sdk%%.*}" =~ ^[0-9]+$ ]] && (( ${sdk%%.*} >= 26 ))
+      - name: Select stable Xcode and verify iOS 27 SDK
+        run: python3 scripts/ios-sdk.py select
+      - name: Verify selected SDK
+        run: python3 scripts/ios-sdk.py check
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -79,15 +77,31 @@ jobs:
   publish:
     needs: build
     if: vars.IOS_TESTFLIGHT_ENABLED == 'true' && vars.SCHOOLDAY_API_URL != ''
-    runs-on: macos-26
+    runs-on: xcode-27
     timeout-minutes: 30
     permissions:
       contents: write
     steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - name: Select stable Xcode for upload
+        run: python3 scripts/ios-sdk.py select
       - uses: actions/download-artifact@v4
         with:
           name: schoolday-ios-signed
           path: release-assets
+      - name: Verify uploaded artifact uses iOS SDK 27 or later
+        run: |
+          set -euo pipefail
+          version=$(bash scripts/release-version.sh)
+          export SCHOOLDAY_VERSION="$version" SCHOOLDAY_BUILD_NUMBER="${version##*.}"
+          shopt -s nullglob
+          ipas=(release-assets/*.ipa)
+          [[ ${#ipas[@]} == 1 ]]
+          python3 scripts/ios-sdk.py check
+          python3 scripts/ios-sdk.py validate "${ipas[0]}"
       - name: Upload to App Store Connect for TestFlight
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
