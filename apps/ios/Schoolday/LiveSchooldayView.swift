@@ -170,11 +170,13 @@ struct LiveSchooldayView: View {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Games" {
                 LiveTicTacToeView(token:session.token,balance:$learningBalance)
+            } else if let session, liveAwardModules.contains(page) {
+                LiveAwardsView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
             } else if session != nil && page == "ModuleMenu" {
                 Form {
                     Section(ModuleNavigation.label(menuCategory,"en")){
                         ForEach(SchoolModules.destinations(menuCategory,"",minor:false,age:18)) { m in
-                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" || m.id == "Games" {
+                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" || m.id == "Games" || liveAwardModules.contains(m.id) {
                                 Button { if m.id == "Quiz" {showStartupQuiz=true} else {page=m.id} } label:{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id))}
                             }else{
                                 HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text("In development").font(.caption).foregroundStyle(.secondary)}
@@ -988,3 +990,107 @@ private struct LiveTicTacToeView:View {
 }
 
 private struct LiveActivityPoints:Decodable {let balance:Int}
+
+private let liveAwardModules:Set<String>=["Rewards","Certificates","Portfolio","Career"]
+private struct LiveAwardRecord:Codable,Identifiable {
+    let id:String
+    let kind:String
+    var title:String
+    var organization:String
+    var details:String
+    var status:String
+}
+private struct LiveAwardRecords:Decodable {let records:[LiveAwardRecord]}
+private struct LiveAwardSaved:Decodable {let record:LiveAwardRecord}
+private struct LiveAwardWallet:Decodable {
+    struct Entry:Decodable,Identifiable {
+        let kind:String;let id:String;let delta:Int;let created:Int64
+        var historyKey:String {kind+":"+id}
+        var label:String {kind=="welcome" ? "Welcome points":kind=="quiz" ? "Startup quiz":"Tic-Tac-Toe"}
+    }
+    let balance:Int;let history:[Entry]
+}
+private struct LiveAwardsView:View {
+    let module:String
+    let token:String
+    let onBack:()->Void
+    @State private var wallet:LiveAwardWallet?
+    @State private var records:[LiveAwardRecord]=[]
+    @State private var draft:LiveAwardRecord?
+    @State private var error=""
+    @State private var loading=true
+    @State private var busy=false
+    @State private var deleteRecord:LiveAwardRecord?
+    private let root="/v1/auth/awards"
+    private var kind:String? {["Certificates":"credentials","Portfolio":"portfolio","Career":"career"][module]}
+    private var options:[String] {
+        switch kind {case "credentials":return ["recorded"];case "portfolio":return ["planned","in_progress","completed"];default:return ["planned","applied","interview","offer","closed"]}
+    }
+    private var title:String {module=="Rewards" ? "Wallet":module=="Certificates" ? "Credentials":module}
+    var body:some View {
+        Form {
+            Section {Button("‹ Awards",action:onBack).disabled(busy);Text(title).font(.title2.bold())}
+            if !error.isEmpty {Section{Text(error).foregroundStyle(.red)}}
+            if loading {Section{ProgressView()}}
+            else if let kind {
+                Section {
+                    Text(kind=="credentials" ? "Private, self-reported qualifications and certificates. Not institution verified.":kind=="portfolio" ? "Private projects and achievements.":"Private career goals and application tracker.").font(.caption)
+                    Button("Add record"){draft=LiveAwardRecord(id:UUID().uuidString.lowercased(),kind:kind,title:"",organization:"",details:"",status:options[0])}.disabled(busy)
+                }
+                if let value=draft {
+                    Section("Edit record") {
+                        TextField(kind=="career" ? "Role or goal":"Title",text:Binding(get:{draft?.title ?? ""},set:{draft?.title=String($0.prefix(160))}))
+                        TextField(kind=="credentials" ? "Issuer":kind=="career" ? "Employer":"Organization",text:Binding(get:{draft?.organization ?? ""},set:{draft?.organization=String($0.prefix(160))}))
+                        TextField("Details",text:Binding(get:{draft?.details ?? ""},set:{draft?.details=String($0.prefix(2000))}),axis:.vertical)
+                        Picker("Status",selection:Binding(get:{draft?.status ?? options[0]},set:{draft?.status=$0})){ForEach(options,id:\.self){s in Text(s.replacingOccurrences(of:"_",with:" ")).tag(s)}}
+                        Button("Save"){if let current=draft {Task{await save(current)}}}.disabled(busy || value.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                        Button("Cancel",role:.cancel){draft=nil}.disabled(busy)
+                    }
+                }
+                Section("Saved records"){
+                    if records.isEmpty {Text("No records yet.")}
+                    ForEach(records){record in
+                        VStack(alignment:.leading,spacing:6){
+                            Text(record.title).font(.headline)
+                            Text(record.organization);Text(record.details)
+                            Text(record.status.replacingOccurrences(of:"_",with:" ")).font(.caption)
+                            HStack{Button("Edit"){draft=record}.buttonStyle(.borderless);Button("Delete",role:.destructive){deleteRecord=record}.buttonStyle(.borderless)}.disabled(busy)
+                        }
+                    }
+                }
+            } else if let wallet {
+                Section("Activity points"){
+                    Text("\(wallet.balance) points").font(.largeTitle.bold())
+                    Text("Non-cash, not redeemable. Purchased credits are not enabled.").font(.caption)
+                }
+                Section("Recent activity"){
+                    if wallet.history.isEmpty{Text("No activity yet.")}
+                    ForEach(wallet.history,id:\.historyKey){r in
+                        VStack(alignment:.leading){Text(r.label+": "+(r.delta>0 ? "+":"")+String(r.delta));Text(Date(timeIntervalSince1970:Double(r.created)/1000).formatted()).font(.caption)}
+                    }
+                }
+            }
+            Section{Button("Refresh"){Task{await load()}}.disabled(busy || loading)}
+        }
+        .task(id:token+module){await load()}
+        .alert("Delete private record?",isPresented:Binding(get:{deleteRecord != nil},set:{if !$0{deleteRecord=nil}}),presenting:deleteRecord){r in
+            Button("Delete",role:.destructive){Task{await remove(r)}}
+            Button("Cancel",role:.cancel){}
+        }
+    }
+    @MainActor private func load() async {
+        loading=true;error="";defer{loading=false}
+        do {if let kind {let result:LiveAwardRecords=try await liveRequest(root+"/records",token:token);records=result.records.filter{$0.kind==kind}}else{wallet=try await liveRequest(root+"/wallet",token:token)}}
+        catch {if !Task.isCancelled {self.error=error.localizedDescription}}
+    }
+    @MainActor private func save(_ value:LiveAwardRecord) async {
+        guard !busy else{return};busy=true;error="";defer{busy=false}
+        do{let r:LiveAwardSaved=try await liveRequest(root+"/save",["id":value.id,"kind":value.kind,"title":value.title,"organization":value.organization,"details":value.details,"status":value.status],token:token);records=[r.record]+records.filter{$0.id != r.record.id};draft=nil}
+        catch{self.error=error.localizedDescription}
+    }
+    @MainActor private func remove(_ value:LiveAwardRecord) async {
+        guard !busy else{return};busy=true;error="";defer{busy=false}
+        do{let _:LiveOK=try await liveRequest(root+"/delete",["id":value.id],token:token);records.removeAll{$0.id==value.id};if draft?.id==value.id{draft=nil}}
+        catch{self.error=error.localizedDescription}
+    }
+}
