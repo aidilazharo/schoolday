@@ -68,6 +68,8 @@ jobs:
           echo "VITE_SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
           echo "SCHOOLDAY_BUILD_NUMBER=${version##*.}" >> "$GITHUB_ENV"
           echo "Building v$version" >> "$GITHUB_STEP_SUMMARY"
+      - name: Test iOS SDK validation rules
+        run: python3 scripts/test-ios-sdk.py
       - name: Select stable Xcode and verify iOS 27 SDK
         run: python3 scripts/ios-sdk.py select
       - name: Verify selected SDK
