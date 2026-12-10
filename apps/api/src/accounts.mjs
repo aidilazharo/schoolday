@@ -5,6 +5,7 @@ import {communityRoute} from './community-groups.mjs';
 import {activityBalance,activityRoute} from './activity-games.mjs';
 import {awardsRoute} from './awards.mjs';
 import {meRoute} from './me.mjs';
+import {notificationRoute,enqueueMessage} from './notifications.mjs';
 import {learnRoute} from './learn.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
@@ -104,10 +105,11 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
             const member=await one(db,'SELECT m.can_post FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active',[u.id,id]);
             if(!member)fail(404,'Room unavailable');
             if(!member.can_post)fail(403,'This room is read-only for your account');
-            await db.query('INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) SELECT $1,$2,$3,$4,$5 FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$2 AND m.user_id=$3 AND m.active AND m.can_post AND r.active AND i.active ON CONFLICT(id) DO NOTHING',[b.id,id,u.id,text,clock()]);
+            const inserted=await db.query('INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) SELECT $1,$2,$3,$4,$5 FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$2 AND m.user_id=$3 AND m.active AND m.can_post AND r.active AND i.active ON CONFLICT(id) DO NOTHING',[b.id,id,u.id,text,clock()]);
             const old=await one(db,'SELECT room_id,sender_id,body FROM institution_room_messages WHERE id=$1',[b.id]);
             if(!old)fail(404,'Room unavailable');
             if(old.room_id!==id||old.sender_id!==u.id||old.body!==text)fail(409,'Message ID conflict');
+            if(inserted.rowCount)await enqueueMessage(db,'group',b.id,u.id,id,clock());
           });
           return send(res,200,{ok:true});
         }
@@ -171,9 +173,10 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           if(typeof b.id!=='string'||!uuid.test(b.id)||typeof b.ciphertext!=='string'||!/^[0-9a-f]{58,8248}$/.test(b.ciphertext)||b.ciphertext.length%2)fail(400,'Invalid encrypted message');
           await rate('chat:send:'+u.id,240);
           await transaction(async db=>{
-            await db.query('INSERT INTO messages(id,conversation,sender,ciphertext,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING',[b.id,c.id,u.id,b.ciphertext,clock()]);
+            const inserted=await db.query('INSERT INTO messages(id,conversation,sender,ciphertext,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING',[b.id,c.id,u.id,b.ciphertext,clock()]);
             const old=await one(db,'SELECT conversation,sender,ciphertext FROM messages WHERE id=$1',[b.id]);
             if(!old||old.conversation!==c.id||old.sender!==u.id||old.ciphertext!==b.ciphertext)fail(409,'Message ID conflict');
+            if(inserted.rowCount)await enqueueMessage(db,'private',b.id,u.id,c.id,clock());
           });
           return send(res,200,{ok:true});
         }
@@ -185,11 +188,11 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
         return send(res,200,{token:webClient(req)?'cookie':match[1],expiresAt:Number(u.expires),user:{id:u.id,fullName:u.name,email:u.email}});
       }
-      if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')||path.startsWith('/v1/auth/awards/')||path.startsWith('/v1/auth/me/')||path.startsWith('/v1/auth/learn/')){
+      if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')||path.startsWith('/v1/auth/awards/')||path.startsWith('/v1/auth/me/')||path.startsWith('/v1/auth/learn/')||path.startsWith('/v1/auth/notifications')){
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
         const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
-        return await (path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest:digest('session',match[1])});
+        return await (path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest:digest('session',match[1])});
       }
       if(req.method!=='POST')fail(405,'Method not allowed');
       if(path==='/v1/auth/register'||path==='/v1/auth/login'){
