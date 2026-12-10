@@ -53,7 +53,7 @@ jobs:
   ios:
     if: github.ref == 'refs/heads/main'
     timeout-minutes: 40
-    runs-on: macos-26
+    runs-on: xcode-27
     steps:
       - uses: actions/checkout@v4
         with:
@@ -68,6 +68,10 @@ jobs:
           echo "VITE_SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
           echo "SCHOOLDAY_BUILD_NUMBER=${version##*.}" >> "$GITHUB_ENV"
           echo "Building v$version" >> "$GITHUB_STEP_SUMMARY"
+      - name: Select stable Xcode and verify iOS 27 SDK
+        run: python3 scripts/ios-sdk.py select
+      - name: Verify selected SDK
+        run: python3 scripts/ios-sdk.py check
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
