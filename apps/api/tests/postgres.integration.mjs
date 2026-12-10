@@ -152,6 +152,16 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   assert.deepEqual((await call(roomList,undefined,stranger.token)).data.rooms,[]);
   const history=(await call(roomPath,undefined,b.token)).data.messages;
   assert.equal(history.length,1);assert.equal(history[0].text,groupMessage.text);assert.equal(history[0].own,false);
+  const notifications='/v1/auth/notifications';
+  assert.equal((await call(notifications)).status,401);
+  const groupAlerts=await call(notifications,undefined,b.token);
+  assert.equal(groupAlerts.status,200);assert.equal(groupAlerts.data.unread,1);
+  assert.equal(groupAlerts.data.items[0].kind,'group');
+  assert.deepEqual(Object.keys(groupAlerts.data.items[0]).sort(),['created','id','kind','read']);
+  assert.equal((await call(notifications,undefined,a.token)).data.unread,0);
+  assert.equal((await call(notifications,undefined,stranger.token)).data.unread,0);
+  assert.equal((await call(notifications+'/read',{},b.token)).status,200);
+  assert.equal((await call(notifications,undefined,b.token)).data.unread,0);
   await pool.query("UPDATE institution_room_messages SET hidden=true WHERE id=$1",[groupMessage.id]);
   assert.equal((await call(roomList,undefined,b.token)).data.rooms[0].lastMessage,null);
   assert.deepEqual((await call(roomPath,undefined,b.token)).data.messages,[]);
@@ -191,6 +201,11 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   assert.equal(inbox.data.peerId,a.user.id);assert.equal(inbox.data.messages.length,1);
   assert.equal(inbox.data.messages[0].ciphertext,payload.ciphertext);
   assert.equal(inbox.data.messages[0].sender,a.user.id);
+  const alerts=await call(notifications,undefined,b.token);
+  assert.equal(alerts.data.unread,1);assert.equal(alerts.data.items.filter(x=>x.kind==='private').length,1);
+  assert.equal((await call(notifications,undefined,stranger.token)).data.items.length,0);
+  assert.equal((await call(notifications+'/test',{},b.token)).status,200);
+  assert.equal((await call(notifications,undefined,b.token)).data.unread,2);
 });
 
 test('self-join community groups serialize first five admins and require four unique removal votes',async t=>{
