@@ -45,6 +45,12 @@ class ListingTests(unittest.TestCase):
             self.assertIn("/upload/androidpublisher/", req.call_args_list[4].args[2])
             self.assertEqual(req.call_args_list[4].kwargs["data"], icon)
 
+    def test_google_bootstraps_primary_listing(self):
+        with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": []}, {}, {}, {}]) as req:
+            listing.google_sync(None, listing.load_manifest())
+            self.assertEqual([c.args[1] for c in req.call_args_list], ["POST", "GET", "PUT", "POST", "POST"])
+            self.assertEqual(req.call_args_list[2].kwargs["json"]["title"], "Schoolday")
+
     def test_google_icon_unchanged(self):
         icon = b"\x89PNG\r\n\x1a\nsynthetic"
         m = listing.load_manifest()

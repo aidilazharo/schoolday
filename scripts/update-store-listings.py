@@ -64,6 +64,13 @@ def google_sync(session, manifest, icon=None):
         rows = request(session, "GET", path + "/listings").get("listings", [])
         existing = {item["language"]: item for item in rows}
         changed = 0
+        if not existing:
+            # Bootstrap the approved primary English listing if Play has no localization yet.
+            item = manifest["content"][manifest["androidLocales"]["en-US"]]
+            wanted = {"title": item["title"], "shortDescription": item["short"], "fullDescription": item["description"]}
+            request(session, "PUT", path + "/listings/en-US", json={**wanted, "language": "en-US"})
+            existing["en-US"] = wanted
+            changed += 1
         for locale, language in manifest["androidLocales"].items():
             item = manifest["content"][language]
             # Only update existing localizations; preserve video, screenshots and other images.

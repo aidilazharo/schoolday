@@ -76,6 +76,8 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     var email by remember{mutableStateOf("")}
     var confirmRegistration by remember{mutableStateOf(false)}
     var challenge by remember{mutableStateOf("")}
+    var resendSeconds by remember{mutableStateOf(0)}
+    LaunchedEffect(resendSeconds){if(resendSeconds>0){delay(1000);resendSeconds--}}
     var code by remember{mutableStateOf("")}
     var session by remember{mutableStateOf<LiveSession?>(null)}
     var restoring by remember{mutableStateOf(true)}
@@ -136,11 +138,11 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         busy=true;status=""
         scope.launch{try{fn()}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Request failed"}finally{busy=false}}
     }
-    fun sendLoginCode(registration:Boolean){act{
+    fun sendLoginCode(registration:Boolean){if(resendSeconds>0)return;act{
         val b=JSONObject().put("email",email)
         if(registration)b.put("fullName",fullName).put("nric",nric).put("adult",true).put("consent",true)
         val v=LiveTransport.request(if(registration)"/v1/auth/register" else "/v1/auth/login",b)
-        challenge=v.getString("requestId");nric="";status="If eligible, a six-digit code has been sent."
+        challenge=v.getString("requestId");nric="";resendSeconds=60;status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
     fun reset(){LiveSessionStore.clear(context);nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";confirmRegistration=false;status=""}
@@ -240,7 +242,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     OutlinedTextField(nric,{nric=it},label={Text("NRIC (12 digits)")},visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
                 }
                 OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                Button(onClick={if(registering)confirmRegistration=true else sendLoginCode(false)},enabled=!busy&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(capabilities?.optBoolean("accountRegistration")==true&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text("Send login code")}
+                Button(onClick={if(registering)confirmRegistration=true else sendLoginCode(false)},enabled=!busy&&resendSeconds==0&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(capabilities?.optBoolean("accountRegistration")==true&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text(if(resendSeconds>0)"Request code in ${resendSeconds}s" else "Send login code")}
                 if(confirmRegistration)AlertDialog(onDismissRequest={confirmRegistration=false},title={Text("Confirm registration")},text={Text("Registration is currently for adults aged 18 or older. Your name and email identify your account. NRIC is used for duplicate detection; only a keyed digest is stored. By confirming, you declare that you are 18 or older and consent to this processing. Privacy policy: https://schoolday.my/privacy/")},
                     confirmButton={TextButton(onClick={confirmRegistration=false;sendLoginCode(true)}){Text("Confirm and send code")}},
                     dismissButton={TextButton(onClick={confirmRegistration=false}){Text("Cancel")}})
@@ -252,7 +254,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     val verified=parseLiveSession(v);LiveSessionStore.save(context,verified.token);session=verified
                     challenge="";code="";nric="";fullName="";email="";if(v.optInt("welcomePointsGranted",0)==100)status="Welcome to Schoolday! You received 100 activity points."
                 }},enabled=!busy&&code.length==6){Text("Verify code")}
-                TextButton(onClick={challenge="";code="";status=""},enabled=!busy){Text("Use another email or request a new code")}
+                TextButton(onClick={challenge="";code="";status=""},enabled=!busy){Text(if(resendSeconds>0)"Change email · resend in ${resendSeconds}s" else "Use another email or request a new code")}
             }
         }else{
             if(page=="Profile"){

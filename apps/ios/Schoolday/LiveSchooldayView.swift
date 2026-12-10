@@ -119,6 +119,7 @@ struct LiveSchooldayView: View {
     @State private var email = ""
     @State private var confirmRegistration = false
     @State private var challenge: String?
+    @State private var resendSeconds = 0
     @State private var code = ""
     @State private var session: LiveSession?
     @State private var restoring = true
@@ -270,9 +271,9 @@ struct LiveSchooldayView: View {
                                 SecureField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad)
                             }
                             TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            Button("Send login code") {
+                            Button(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : "Send login code") {
                                 if registering { confirmRegistration=true } else { sendLoginCode(registration:false) }
-                            }.disabled(restoring || busy || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
+                            }.disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
                             .alert("Confirm registration",isPresented:$confirmRegistration){
                                 Button("Confirm and send code"){sendLoginCode(registration:true)}
                                 Button("Cancel",role:.cancel){}
@@ -285,7 +286,7 @@ struct LiveSchooldayView: View {
                                 let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);session=verified
                                 code="";self.challenge=nil;name="";nric="";email="";status=verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : ""
                             } }.disabled(busy || code.count != 6)
-                            Button("Use another email or request a new code") { challenge=nil;code="";status="" }.disabled(busy)
+                            Button(resendSeconds > 0 ? "Change email · resend in \(resendSeconds)s" : "Use another email or request a new code") { challenge=nil;code="";status="" }.disabled(busy)
                         }
                     }
                 }
@@ -401,11 +402,18 @@ struct LiveSchooldayView: View {
         }
     }
     private func sendLoginCode(registration:Bool) {
+        guard resendSeconds == 0 else { return }
         perform {
             var b:[String:Any]=["email":email]
             if registration { b["fullName"]=name; b["nric"]=nric; b["adult"]=true; b["consent"]=true }
             let r:LiveChallenge=try await liveRequest(registration ? "/v1/auth/register" : "/v1/auth/login",b)
-            challenge=r.requestId; nric=""; status="If eligible, a six-digit code has been sent."
+            challenge=r.requestId; nric=""; resendSeconds=60; status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
+            Task { @MainActor in
+                while resendSeconds > 0 {
+                    do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }
+                    resendSeconds -= 1
+                }
+            }
         }
     }
     private func reset() { LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";confirmRegistration=false }
