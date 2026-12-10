@@ -87,8 +87,8 @@ try{
    await sidebar.locator('.live-inline-directory').getByRole('button',{name:/FIXTURE COMMUNITY/}).click();
    await detail.getByRole('heading',{name:'FIXTURE COMMUNITY',exact:true}).waitFor();
    await detail.getByLabel('Room message',{exact:true}).waitFor();
-   assert.equal(await search.inputValue(),'');
    if(width<768)await detail.getByRole('button',{name:'Back',exact:true}).click();
+   assert.equal(await search.inputValue(),'');
    await sidebar.getByRole('button',{name:/Class 5 Ruby/}).click();
    await page.getByText('Welcome to the class',{exact:true}).waitFor();
    assert.ok(await page.getByLabel('Room message',{exact:true}).isVisible());
