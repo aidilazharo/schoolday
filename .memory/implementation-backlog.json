@@ -901,6 +901,58 @@
       "evidence": [],
       "source": "Platform-specific production UI parity and accessibility audit; remaining-work phase 3",
       "autoEligible": true
+    },
+    {
+      "id": "SD-050",
+      "area": "Messaging",
+      "title": "Encrypted local-first inbox and community history",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-011",
+        "SD-016",
+        "SD-017",
+        "SD-018"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Persist authorized sent and received direct/group messages, edits, reactions and tombstones locally by account and conversation; paginate incremental sync, deduplicate IDs and resume after interruption; offline history opens after restart; access revocation, logout, account switch and deletion purge tests; no unauthorized community/global data or plaintext private records.",
+      "evidence": [],
+      "source": "Local-first communication storage requirement",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-051",
+      "area": "Messaging",
+      "title": "Offline media downloads and encrypted attachment cache",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-011",
+        "SD-019",
+        "SD-050"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Download authorized images, video, audio, voice notes and documents to app-private storage with scoped access, verified content hashes, resumable transfers, encrypted storage, quotas, scanner and moderation gates; default Wi-Fi auto-download, opt-in cellular, storage control, safe thumbnails, offline viewing and deletion/revocation reconciliation; actual device tests.",
+      "evidence": [],
+      "source": "Local-first communication storage requirement",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-052",
+      "area": "Messaging",
+      "title": "Device storage management and reliable relay retention",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-006",
+        "SD-050",
+        "SD-051"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Show per-account/per-conversation storage and download progress, adjustable media policy and clear-media controls; retain server ciphertext/authorized objects until recipient sync and defined recovery window, then apply reviewed retention; test multi-device delivery, reinstall, offline access, low storage, revoked accounts and privacy deletion. Never remove shared data solely because one device downloaded it.",
+      "evidence": [],
+      "source": "Local-first communication storage requirement",
+      "autoEligible": false
     }
   ]
 }
