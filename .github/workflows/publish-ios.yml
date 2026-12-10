@@ -5,6 +5,7 @@ on:
   workflow_dispatch:
 env:
   SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
+  SCHOOLDAY_IOS_PUSH_ENABLED: ${{ vars.SCHOOLDAY_IOS_PUSH_ENABLED }}
 permissions:
   contents: read
 concurrency:
