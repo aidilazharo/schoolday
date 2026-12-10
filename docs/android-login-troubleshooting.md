@@ -1,0 +1,7 @@
+# Android branding and login delivery
+
+The Google Play listing job synchronizes the approved title and a generated 512px PNG for existing localizations. Enable SCHOOLDAY_STORE_LISTINGS_ENABLED=true and grant the Play service account listing permissions. Changes are committed without sending for review; submit them from Play Console. Internal testing may show temporary unreviewed branding. Native adaptive launcher resources are separate from the store icon.
+
+Run `bash scripts/server-runner.sh auth-check` for public readiness. From the deployed API environment, run `BREVO_TEST_RECIPIENT=<your test mailbox> SCHOOLDAY_ALLOW_EMAIL_SMOKE=yes npm run email:smoke` for a real delivery smoke test. Do not use an actual login code for monitoring. The API logs only sanitized Brevo categories: http_401/403 (credentials, access or IP policy), http_429 (rate limit), other HTTP statuses, transport and invalid_receipt. Confirm acceptance/delivery using Brevo transaction logs. Configured is not delivered. A login request for an unregistered email intentionally returns a generic response; use registration first. Never expose account existence or OTPs in logs. Login codes remain valid for ten minutes; verified sessions up to 30 days.
+
+Before publishing, test registration, existing-account login, resend, wrong and expired code and session restoration on web, Android and iOS using controlled test accounts. Production release stays manually controlled. No automatic emails are sent by hourly readiness checks.

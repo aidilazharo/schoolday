@@ -6,6 +6,11 @@ from pathlib import Path
 import re
 import sys
 import urllib.request
+import importlib.util
+
+_auth_spec = importlib.util.spec_from_file_location("auth_health", Path(__file__).with_name("check-auth-health.py"))
+_auth = importlib.util.module_from_spec(_auth_spec)
+_auth_spec.loader.exec_module(_auth)
 
 ROOT = Path(__file__).resolve().parents[1]
 API = "https://api.schoolday.my"
@@ -28,7 +33,8 @@ def verify():
         health = get_json("/health/ready")
         return (schema.get("status") == "ready" and schema.get("schemaPlan") == expected_plan()
                 and community.get("status") == "ready" and community.get("communityJoin") is True
-                and health.get("status") == "ready")
+                and health.get("status") == "ready"
+                and _auth.verify(get_json("/v1/auth/status")) )
     except (OSError, ValueError, TypeError, AttributeError):
         return False
 if __name__ == "__main__":

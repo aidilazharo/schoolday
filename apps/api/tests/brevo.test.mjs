@@ -12,8 +12,10 @@ test('Brevo OTP uses scoped HTTPS request and reply-to',async()=>{
   await assert.rejects(send('test@example.invalid','<bad>'),/Invalid/);
 });
 test('Brevo errors never expose upstream response or credentials',async()=>{
-  const send=createBrevoSender(env,async()=>new Response('secret-provider-response',{status:401}));
+  const logs=[];
+  const send=createBrevoSender(env,async()=>new Response('secret-provider-response',{status:401}),line=>logs.push(line));
   await assert.rejects(send('test@example.invalid','123456'),{message:'Email delivery unavailable'});
+  assert.deepEqual(logs,['Schoolday email delivery failed [brevo:http_401]']);
 });
 
 test('Brevo defaults to Schoolday customer service sender and reply-to',async()=>{

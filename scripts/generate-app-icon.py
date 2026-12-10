@@ -1,4 +1,4 @@
-"""Generate opaque iOS app icon and web favicon from a shared vector design."""
+"""Generate native and Google Play icons from the shared vector design."""
 from pathlib import Path
 from PIL import Image, ImageDraw
 
@@ -25,5 +25,11 @@ for x in [48,57,66]:
 icon=im.resize((1024,1024),Image.Resampling.LANCZOS)
 assert icon.mode=="RGB" and icon.size==(1024,1024)
 dest=ROOT/"apps/ios/Schoolday/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+dest.parent.mkdir(parents=True,exist_ok=True)
 icon.save(dest,format="PNG",optimize=True)
+play=ROOT/"store-listing/generated/icon.png"
+play.parent.mkdir(parents=True,exist_ok=True)
+icon.resize((512,512),Image.Resampling.LANCZOS).convert("RGBA").save(play,format="PNG",optimize=True)
+assert play.stat().st_size <= 1024*1024
+print("Generated 512px Google Play icon")
 print("Generated opaque 1024px Schoolday app icon")

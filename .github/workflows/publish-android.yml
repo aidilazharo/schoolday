@@ -21,6 +21,8 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
+      - name: Verify production API URL
+        run: test "${SCHOOLDAY_API_URL%/}" = 'https://api.schoolday.my'
       - name: Check unpublished android changes
         id: check
         run: bash scripts/release-change.sh android
@@ -163,7 +165,8 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/test-store-listings.py
-      - run: python -m pip install 'google-auth==2.40.3' 'requests==2.32.5'
+      - run: python -m pip install 'google-auth==2.40.3' 'requests==2.32.5' -r scripts/logo-requirements.txt
+      - run: python scripts/generate-app-icon.py
       - name: Synchronize reviewed store metadata
         env:
           SCHOOLDAY_STORE_LISTINGS_ENABLED: ${{ vars.SCHOOLDAY_STORE_LISTINGS_ENABLED }}

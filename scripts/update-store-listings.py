@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""Synchronize reviewed text only; run inside serialized native release workflows."""
+"""Synchronize approved store branding and text inside serialized release workflows."""
 import argparse
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -49,7 +50,10 @@ def delta(current, wanted):
     return {key: value for key, value in wanted.items() if current.get(key) != value}
 
 
-def google_sync(session, manifest):
+def google_sync(session, manifest, icon=None):
+    if icon is not None and (not icon.startswith(b"\x89PNG\r\n\x1a\n") or len(icon)>1024*1024):
+        raise StoreError("Invalid Google Play icon")
+    icon_hash = hashlib.sha256(icon).hexdigest() if icon is not None else None
     base = PLAY + manifest["androidPackage"] + "/edits"
     edit = request(session, "POST", base, json={})["id"]
     if not isinstance(edit, str) or not edit:
@@ -62,15 +66,24 @@ def google_sync(session, manifest):
         changed = 0
         for locale, language in manifest["androidLocales"].items():
             item = manifest["content"][language]
-            # Do not create or rename listings automatically. Existing title, video and images remain intact.
+            # Only update existing localizations; preserve video, screenshots and other images.
             if locale not in existing:
                 print(f"Android {locale}: localization not present; skipped")
                 continue
-            wanted = {"shortDescription": item["short"], "fullDescription": item["description"]}
+            wanted = {"title": item["title"], "shortDescription": item["short"], "fullDescription": item["description"]}
             patch = delta(existing[locale], wanted)
             if patch:
                 request(session, "PATCH", path + "/listings/" + quote(locale, safe=""), json=patch)
                 changed += 1
+            if icon is not None:
+                image_path = path + "/listings/" + quote(locale, safe="") + "/icon"
+                images = request(session, "GET", image_path).get("images", [])
+                if not any(str(img.get("sha256", "")).lower() == icon_hash for img in images):
+                    if images:
+                        request(session, "DELETE", image_path)
+                    upload_path = image_path.replace("https://androidpublisher.googleapis.com/", "https://androidpublisher.googleapis.com/upload/", 1)
+                    request(session, "POST", upload_path, params={"uploadType": "media"}, data=icon, headers={"Content-Type": "image/png"})
+                    changed += 1
         if not changed:
             print("Android store listing: no changes")
             return
@@ -156,7 +169,7 @@ def main():
             scopes=["https://www.googleapis.com/auth/androidpublisher"],
         )
         with AuthorizedSession(credentials) as session:
-            google_sync(session, manifest)
+            google_sync(session, manifest, (ROOT / "store-listing/generated/icon.png").read_bytes())
     else:
         import jwt
         import requests

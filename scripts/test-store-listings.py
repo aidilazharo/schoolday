@@ -16,7 +16,7 @@ class ListingTests(unittest.TestCase):
         m = listing.load_manifest()
         item = m["content"]["en"]
         with patch.object(listing, "request", side_effect=[
-            {"id": "edit"}, {"listings": [{"language": "en-US", "shortDescription": item["short"], "fullDescription": item["description"]}]}, {}
+            {"id": "edit"}, {"listings": [{"language": "en-US", "title": item["title"], "shortDescription": item["short"], "fullDescription": item["description"]}]}, {}
         ]) as req:
             listing.google_sync(None, m)
             self.assertEqual([c.args[1] for c in req.call_args_list], ["POST", "GET", "DELETE"])
@@ -25,7 +25,7 @@ class ListingTests(unittest.TestCase):
         with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, {}, {}, {}]) as req:
             listing.google_sync(None, listing.load_manifest())
             self.assertEqual([c.args[1] for c in req.call_args_list], ["POST", "GET", "PATCH", "POST", "POST"])
-            self.assertEqual(set(req.call_args_list[2].kwargs["json"]), {"shortDescription", "fullDescription"})
+            self.assertEqual(set(req.call_args_list[2].kwargs["json"]), {"title", "shortDescription", "fullDescription"})
             self.assertTrue(req.call_args_list[-1].args[2].endswith(":commit"))
 
     def test_google_failure_discards(self):
@@ -33,6 +33,26 @@ class ListingTests(unittest.TestCase):
             with self.assertRaises(listing.StoreError):
                 listing.google_sync(None, listing.load_manifest())
             self.assertEqual(req.call_args_list[-1].args[1], "DELETE")
+
+    def test_google_icon_upload_and_commit(self):
+        icon = b"\x89PNG\r\n\x1a\nsynthetic"
+        m = listing.load_manifest()
+        item = m["content"]["en"]
+        rows = {"listings": [{"language": "en-US", "title": item["title"], "shortDescription": item["short"], "fullDescription": item["description"]}]}
+        with patch.object(listing, "request", side_effect=[{"id": "edit"}, rows, {"images": [{"sha256": "old"}]}, {}, {}, {}, {}]) as req:
+            listing.google_sync(None, m, icon)
+            self.assertEqual([c.args[1] for c in req.call_args_list], ["POST", "GET", "GET", "DELETE", "POST", "POST", "POST"])
+            self.assertIn("/upload/androidpublisher/", req.call_args_list[4].args[2])
+            self.assertEqual(req.call_args_list[4].kwargs["data"], icon)
+
+    def test_google_icon_unchanged(self):
+        icon = b"\x89PNG\r\n\x1a\nsynthetic"
+        m = listing.load_manifest()
+        item = m["content"]["en"]
+        rows = {"listings": [{"language": "en-US", "title": item["title"], "shortDescription": item["short"], "fullDescription": item["description"]}]}
+        with patch.object(listing, "request", side_effect=[{"id": "edit"}, rows, {"images": [{"sha256": listing.hashlib.sha256(icon).hexdigest()}]}, {}]) as req:
+            listing.google_sync(None, m, icon)
+            self.assertEqual([c.args[1] for c in req.call_args_list], ["POST", "GET", "GET", "DELETE"])
 
     def test_apple_live_only_promotion(self):
         m = listing.load_manifest()

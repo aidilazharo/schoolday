@@ -13,7 +13,7 @@ db_manager() {
   node "$ROOT/apps/api/scripts/production-db.mjs" "$1"
 }
 case "$MODE" in
-  -h|--help) echo 'Usage: server-runner.sh [release-check|cloud-check|api-check|db-check|db-migrate|db-permissions|db-verify|db-auto|db-release|db-rollout|deployment-check|deployment-fix|store-listings|release|release-ios|release-web|deploy-domains|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
+  -h|--help) echo 'Usage: server-runner.sh [release-check|cloud-check|api-check|auth-check|email-smoke|db-check|db-migrate|db-permissions|db-verify|db-auto|db-release|db-rollout|deployment-check|deployment-fix|store-listings|release|release-ios|release-web|deploy-domains|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
   cloud-check)
     db_rc=0
     if [[ -n "${SCHOOLDAY_MIGRATION_DATABASE_URL:-}" || -e /etc/schoolday/migration.env ]]; then
@@ -30,9 +30,14 @@ case "$MODE" in
   db-release) exec python3 "$ROOT/scripts/deploy-migrated.py" ;;
   db-rollout) db_manager auto; exec python3 "$ROOT/scripts/deploy-migrated.py" ;;
   api-check) exec python3 "$ROOT/scripts/check-digitalocean.py" --api-only ;;
+  auth-check) exec python3 "$ROOT/scripts/check-auth-health.py" ;;
+  email-smoke) cd "$ROOT/apps/api"; exec npm run email:smoke ;;
   deployment-check) exec python3 "$ROOT/scripts/reconcile-digitalocean.py" ;;
   deployment-fix) exec python3 "$ROOT/scripts/reconcile-digitalocean.py" --repair ;;
-  release-check) exec bash "$ROOT/scripts/check-publishing.sh" all ;;
+  release-check)
+    auth_rc=0; python3 "$ROOT/scripts/check-auth-health.py" || auth_rc=$?
+    release_rc=0; bash "$ROOT/scripts/check-publishing.sh" all || release_rc=$?
+    (( auth_rc == 0 && release_rc == 0 )); exit $? ;;
   store-listings) exec bash "$ROOT/scripts/check-publishing.sh" mobile ;;
   release) exec bash "$ROOT/scripts/check-publishing.sh" android ;;
   release-ios) exec bash "$ROOT/scripts/check-publishing.sh" ios ;;
@@ -40,7 +45,7 @@ case "$MODE" in
   deploy-domains) exec bash "$ROOT/scripts/deploy-domain-web.sh" ;;
 
   dev|pilot) ;;
-  *) fail 'Expected release-check, cloud-check, api-check, db-check, db-migrate, db-permissions, db-verify, db-auto, db-release, db-rollout, deployment-check, deployment-fix, store-listings, release, release-ios, release-web, deploy-domains, dev or pilot mode' ;;
+  *) fail 'Expected release-check, cloud-check, api-check, auth-check, email-smoke, db-check, db-migrate, db-permissions, db-verify, db-auto, db-release, db-rollout, deployment-check, deployment-fix, store-listings, release, release-ios, release-web, deploy-domains, dev or pilot mode' ;;
 esac
 [[ "$PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$PORT >= 1 && 10#$PORT <= 65535 )) || fail 'Invalid port'
 for tool in node npm python3; do command -v "$tool" >/dev/null || fail "$tool is required"; done
