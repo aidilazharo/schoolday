@@ -173,3 +173,6 @@
 .schoolday-room-detail .live-chat-composer button:disabled{opacity:.45}
 
 .schoolday-room-preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}.schoolday-room-preview-time{font-size:10px;color:#666;max-width:65px;flex:none;text-align:right;line-height:1.2}
+
+/* Live Connect combines Community and Chats; four primary destinations. */
+.live-chat-navigation{grid-template-columns:repeat(4,minmax(0,1fr))}.live-inline-directory{min-width:0;padding:8px}.live-inline-directory .live-card{width:100%;padding:10px;margin:0;box-sizing:border-box}.live-inline-directory .live-directory-row{width:100%;min-width:0}.live-inline-directory .live-directory-row strong{overflow-wrap:anywhere}.live-detail-heading h2:empty{display:none}
