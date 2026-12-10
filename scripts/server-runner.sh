@@ -13,7 +13,7 @@ db_manager() {
   node "$ROOT/apps/api/scripts/production-db.mjs" "$1"
 }
 case "$MODE" in
-  -h|--help) echo 'Usage: server-runner.sh [release-check|cloud-check|api-check|auth-check|email-smoke|db-check|db-migrate|db-permissions|db-verify|db-auto|db-release|db-rollout|deployment-check|deployment-fix|store-listings|release|release-ios|release-web|deploy-domains|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
+  -h|--help) echo 'Usage: server-runner.sh [release-check|release-status|release-recover|cloud-check|api-check|auth-check|email-smoke|db-check|db-migrate|db-permissions|db-verify|db-auto|db-release|db-rollout|deployment-check|deployment-fix|store-listings|release|release-ios|release-web|deploy-domains|dev|pilot] (SCHOOLDAY_HOST, SCHOOLDAY_PORT)'; exit 0 ;;
   cloud-check)
     db_rc=0
     if [[ -n "${SCHOOLDAY_MIGRATION_DATABASE_URL:-}" || -e /etc/schoolday/migration.env ]]; then
@@ -21,6 +21,7 @@ case "$MODE" in
     fi
     cloud_rc=0
     python3 "$ROOT/scripts/check-digitalocean.py" || cloud_rc=$?
+    printf 'Schoolday runner summary: database=%s cloud=%s\n' "$db_rc" "$cloud_rc"
     (( db_rc == 0 && cloud_rc == 0 )); exit $? ;;
   db-check) db_manager check; exit $? ;;
   db-migrate) db_manager migrate; exit $? ;;
@@ -34,9 +35,26 @@ case "$MODE" in
   email-smoke) cd "$ROOT/apps/api"; exec npm run email:smoke ;;
   deployment-check) exec python3 "$ROOT/scripts/reconcile-digitalocean.py" ;;
   deployment-fix) exec python3 "$ROOT/scripts/reconcile-digitalocean.py" --repair ;;
+  release-status)
+    printf 'Schoolday checkout: %s · %s\n' "$(git -C "$ROOT" branch --show-current)" "$(git -C "$ROOT" rev-parse --short HEAD)"
+    if [[ -n "$(git -C "$ROOT" status --porcelain --untracked-files=normal)" ]]; then
+      echo 'Schoolday checkout: local changes present; synchronization may be blocked'
+    fi
+    exec python3 "$ROOT/scripts/check-production-schema.py" ;;
+  release-recover)
+    # No approval or backup attestation is manufactured. The existing manager
+    # verifies the reviewed manifest and requires the operator's configuration.
+    db_manager auto
+    python3 "$ROOT/scripts/deploy-migrated.py"
+    if python3 "$ROOT/scripts/check-production-schema.py"; then
+      exec bash "$ROOT/scripts/check-publishing.sh" all
+    fi
+    echo 'Schoolday release: API deployment/schema not ready; retry recovery after deployment finishes.'
+    exit 1 ;;
   release-check)
     auth_rc=0; python3 "$ROOT/scripts/check-auth-health.py" || auth_rc=$?
     release_rc=0; bash "$ROOT/scripts/check-publishing.sh" all || release_rc=$?
+    printf 'Schoolday runner summary: auth=%s publishing=%s\n' "$auth_rc" "$release_rc"
     (( auth_rc == 0 && release_rc == 0 )); exit $? ;;
   store-listings) exec bash "$ROOT/scripts/check-publishing.sh" mobile ;;
   release) exec bash "$ROOT/scripts/check-publishing.sh" android ;;
@@ -45,7 +63,7 @@ case "$MODE" in
   deploy-domains) exec bash "$ROOT/scripts/deploy-domain-web.sh" ;;
 
   dev|pilot) ;;
-  *) fail 'Expected release-check, cloud-check, api-check, auth-check, email-smoke, db-check, db-migrate, db-permissions, db-verify, db-auto, db-release, db-rollout, deployment-check, deployment-fix, store-listings, release, release-ios, release-web, deploy-domains, dev or pilot mode' ;;
+  *) fail 'Expected release-check, release-status, release-recover, cloud-check, api-check, auth-check, email-smoke, db-check, db-migrate, db-permissions, db-verify, db-auto, db-release, db-rollout, deployment-check, deployment-fix, store-listings, release, release-ios, release-web, deploy-domains, dev or pilot mode' ;;
 esac
 [[ "$PORT" =~ ^[0-9]{1,5}$ ]] && (( 10#$PORT >= 1 && 10#$PORT <= 65535 )) || fail 'Invalid port'
 for tool in node npm python3; do command -v "$tool" >/dev/null || fail "$tool is required"; done
