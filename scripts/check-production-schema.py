@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import sys
 import urllib.request
+import urllib.error
 import importlib.util
 
 _auth_spec = importlib.util.spec_from_file_location("auth_health", Path(__file__).with_name("check-auth-health.py"))
@@ -26,18 +27,45 @@ def get_json(path):
     req = urllib.request.Request(API + path, headers={"Accept":"application/json"})
     with urllib.request.build_opener(NoRedirect()).open(req, timeout=10) as r:
         return json.loads(r.read(65536))
-def verify():
+def diagnostics():
+    """Only fixed status labels and validated manifest hashes; never log raw responses."""
     try:
-        schema = get_json("/health/schema")
-        community = get_json("/health/community")
-        health = get_json("/health/ready")
-        return (schema.get("status") == "ready" and schema.get("schemaPlan") == expected_plan()
-                and community.get("status") == "ready" and community.get("communityJoin") is True
-                and health.get("status") == "ready"
-                and _auth.verify(get_json("/v1/auth/status")) )
-    except (OSError, ValueError, TypeError, AttributeError):
-        return False
+        expected = expected_plan()
+    except (OSError, ValueError):
+        return {"manifest": "invalid"}
+    out = {"expectedPlan": expected}
+    for name, path in (("schema", "/health/schema"), ("community", "/health/community"),
+                       ("readiness", "/health/ready"), ("auth", "/v1/auth/status")):
+        try:
+            data = get_json(path)
+            if not isinstance(data, dict):
+                raise ValueError("invalid health response")
+            if name == "schema":
+                actual = data.get("schemaPlan")
+                if isinstance(actual, str) and re.fullmatch(r"[a-f0-9]{64}", actual):
+                    out["deployedPlan"] = actual
+                out[name] = ("not-ready" if data.get("status") != "ready"
+                             else "plan-mismatch" if actual != expected else "PASS")
+            elif name == "community":
+                out[name] = "PASS" if data.get("status") == "ready" and data.get("communityJoin") is True else "not-ready"
+            elif name == "readiness":
+                out[name] = "PASS" if data.get("status") == "ready" else "not-ready"
+            else:
+                out[name] = "PASS" if _auth.verify(data) else "not-ready"
+        except urllib.error.HTTPError as exc:
+            out[name] = "HTTP-" + str(exc.code)
+        except (OSError, ValueError, TypeError, AttributeError):
+            out[name] = "unavailable"
+    return out
+
+def verify():
+    result = diagnostics()
+    return all(result.get(name) == "PASS" for name in ("schema", "community", "readiness", "auth"))
+
 if __name__ == "__main__":
-    ok = verify()
+    result = diagnostics()
+    for key, value in result.items():
+        print(f"Schoolday production {key}: {value}")
+    ok = all(result.get(name) == "PASS" for name in ("schema", "community", "readiness", "auth"))
     print("Schoolday production schema gate: " + ("PASS" if ok else "BLOCKED; synchronize database and API first"))
     sys.exit(0 if ok else 1)
