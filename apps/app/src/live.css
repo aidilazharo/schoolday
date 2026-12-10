@@ -182,3 +182,27 @@
 /* Keep search results reachable when compact landscape headers consume the viewport. */
 .live-chat-sidebar{overflow:hidden}.live-chat-sidebar>.live-sidebar-top,.live-chat-sidebar>.live-chat-list-heading,.live-chat-sidebar>.live-chat-search,.live-chat-sidebar>.live-institution-filter{flex-shrink:0}.live-chat-list{position:relative;min-height:0;overflow-y:auto;overflow-x:hidden}
 @media(max-height:479px){.live-chat-sidebar{overflow-y:auto;overflow-x:hidden}.live-chat-sidebar>.live-chat-list{flex:1 0 auto;min-height:120px;overflow:visible}.live-chat-sidebar>.live-chat-navigation{flex-shrink:0}}
+
+/* Conversation-only chrome: no global tabs; all placeholder actions remain explicit. */
+.conversation-open .live-chat-navigation{display:none}
+.conversation-open .live-mobile-back{display:grid;place-items:center;flex:none}
+.live-workspace .live-detail-heading{display:flex;align-items:center;justify-content:flex-start;gap:8px}
+.live-detail-heading .live-room-heading{flex:1;min-width:0;overflow:hidden}
+.live-detail-heading .live-room-heading>div{min-width:0}
+.live-detail-heading h2{white-space:nowrap;text-overflow:ellipsis;overflow:hidden}
+.live-chat-header-actions{display:flex;align-items:center;gap:2px;position:relative;flex:none}
+.live-workspace .live-chat-header-actions>button,.live-workspace .live-mobile-back{background:transparent;border:0;color:#171717;min-width:36px;width:36px;height:44px;padding:0;box-shadow:none}
+.live-chat-menu{position:absolute;right:0;top:100%;z-index:20;background:white;color:#171717;border:1px solid #ddd;border-radius:12px;box-shadow:0 5px 20px #0002;padding:6px;width:min(260px,80vw);display:grid;gap:3px}
+.live-workspace .live-chat-menu button{background:white;color:#171717;text-align:left;min-height:36px;width:100%;padding:8px;border:0}
+.live-chat-menu .live-room-notice{max-height:45vh;overflow:auto;background:white;margin:0;padding:0}
+.live-chat-feature-notice{position:absolute;right:0;top:100%;z-index:21;background:#fff;border:1px solid #ddd;border-radius:10px;padding:8px;color:#171717;min-width:160px;max-width:250px;font-size:13px}
+.live-workspace .live-chat-feature-notice button{background:transparent;color:#171717;min-width:30px;width:auto;height:auto;padding:4px;display:inline}
+.live-chat-composer,.schoolday-room-detail .live-chat-composer{position:relative;display:block;padding:8px 8px max(8px,env(safe-area-inset-bottom));background:#f0ebe3;border:0}
+.live-composer-controls{display:flex;gap:6px;align-items:center;width:100%;min-width:0}
+.live-composer-field{flex:1;min-width:0;display:flex;align-items:center;background:white;border:1px solid #dedbd5;border-radius:24px;padding-right:3px}
+.live-chat-composer .live-composer-field textarea,.schoolday-room-detail .live-chat-composer .live-composer-field textarea{background:transparent;border:0;min-width:0;min-height:40px;padding:10px;resize:none;outline-offset:-2px}
+.live-workspace .live-chat-composer .live-composer-tool,.live-workspace .schoolday-room-detail .live-chat-composer .live-composer-tool{display:grid;place-items:center;background:transparent;color:#171717;border:0;border-radius:50%;padding:0;min-width:36px;width:36px;height:44px;flex:none;box-shadow:none}
+.live-workspace .live-chat-composer .live-composer-primary,.live-workspace .schoolday-room-detail .live-chat-composer .live-composer-primary{display:grid;place-items:center;background:#129b60;color:#fff;border:0;border-radius:50%;min-width:44px;width:44px;height:44px;padding:0;flex:none}
+.live-attachment-menu{left:8px;right:auto;top:auto;bottom:100%}
+.live-chat-composer .live-chat-feature-notice{top:auto;bottom:100%}
+@media(max-width:400px){.live-workspace .live-detail-heading{padding:5px;gap:3px}.live-chat-header-actions{gap:0}.live-workspace .live-chat-header-actions>button{width:32px;min-width:32px}.live-detail-heading .live-room-heading{gap:4px}.live-composer-controls{gap:3px}.live-workspace .live-chat-composer .live-composer-tool{min-width:32px;width:32px}}
