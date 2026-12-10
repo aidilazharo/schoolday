@@ -1,3 +1,4 @@
+import {leaderboardRoute} from './leaderboard.mjs';
 import {activityBalance} from './activity-games.mjs';
 const kinds=new Set(['credentials','portfolio','career']);
 const statuses={credentials:new Set(['recorded']),portfolio:new Set(['planned','in_progress','completed']),career:new Set(['planned','applied','interview','offer','closed'])};
@@ -12,6 +13,7 @@ export function validAward(input){
 const present=r=>({id:r.id,kind:r.kind,title:r.title,organization:r.organization,details:r.details,status:r.status,created:Number(r.created),updated:Number(r.updated)});
 export async function awardsRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock}){
  const root='/v1/auth/awards',id=user.id;
+ if(path===root+'/leaderboard'||path.startsWith(root+'/leaderboard/'))return leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock});
  if(path===root+'/wallet'&&req.method==='GET'){
   await rate('awards:wallet:'+id,360);
   const installed=await one(pool,"SELECT to_regclass('tic_tac_toe_games') IS NOT NULL AS ready",[]);
