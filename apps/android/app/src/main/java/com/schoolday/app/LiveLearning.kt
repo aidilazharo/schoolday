@@ -47,7 +47,8 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
   }}
   Text("Optional: share your full name, activity points and joined institution names with signed-in members. Withdraw anytime.",style=MaterialTheme.typography.bodySmall)
   TextButton(onClick={if(v.getBoolean("enabled"))run{LiveTransport.request(root+"/visibility",JSONObject().put("enabled",false),token);revision++}else consent=true},enabled=!busy){Text(if(v.getBoolean("enabled"))"Leave rankings" else "Join rankings")}
- }?:run{if(error.isBlank())CircularProgressIndicator()}
+ }
+ if(profile==null&&data==null&&error.isBlank())CircularProgressIndicator()
  TextButton(onClick={revision++},enabled=!busy){Text("Refresh rankings")}
  if(consent)AlertDialog(onDismissRequest={consent=false},title={Text("Join rankings?")},text={Text("Share your full name, total activity points and joined institution names with signed-in Schoolday members.")},confirmButton={TextButton(onClick={consent=false;run{LiveTransport.request(root+"/visibility",JSONObject().put("enabled",true),token);revision++}}){Text("Join")}},dismissButton={TextButton(onClick={consent=false}){Text("Cancel")}})
  HorizontalDivider()
@@ -62,7 +63,7 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
  var error by remember{mutableStateOf("")}
  var busy by remember{mutableStateOf(false)}
  var loading by remember{mutableStateOf(true)}
- LaunchedEffect(module,token,revision){loading=true;error="";try{data=LiveTransport.request(root+if(kind==null)"/progress" else "/records",token=token)}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Learning unavailable"}finally{loading=false}}
+ LaunchedEffect(module,token,revision){loading=true;error="";try{data=LiveTransport.request(root+(if(kind==null)"/progress" else "/records"),token=token)}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Learning unavailable"}finally{loading=false}}
  fun run(action:suspend ()->Unit){if(busy)return;busy=true;error="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to save"}finally{busy=false}}}
  fun field(k:String,v:String){draft=draft?.let{JSONObject(it.toString()).put(k,v)}}
  Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
