@@ -593,6 +593,16 @@ private struct InstitutionRoomMessage:Decodable,Identifiable {
 }
 private struct InstitutionRoomHistory:Decodable {let messages:[InstitutionRoomMessage]}
 
+// Display only. Keep canonical names/IDs unchanged for search and API operations.
+private func liveInstitutionDisplayName(_ name:String)->String {
+    guard let range=name.range(of:#"\s+\(([A-Za-z0-9]{2,12})\)\s*$"#,options:.regularExpression) else{return name}
+    let suffix=String(name[range]).trimmingCharacters(in:.whitespacesAndNewlines)
+    let short=String(suffix.dropFirst().dropLast()).uppercased()
+    let base=String(name[..<range.lowerBound]).trimmingCharacters(in:.whitespacesAndNewlines)
+    let initials=base.components(separatedBy:CharacterSet.alphanumerics.inverted).compactMap{$0.first}.map{String($0)}.joined().uppercased()
+    let known:Set<String>=["UITM","UTEM","UNIMAP","UNISZA","UNIMAS","UMK","UPNM","UPSI","USIM","UUM","UMS","UTHM","UMT","UTAR","IIUM","UIAM","MMU"]
+    return short==initials || known.contains(short) ? base:name
+}
 private struct LiveInstitutionRooms:View {
     let token:String
     let enabled:Bool
@@ -601,7 +611,6 @@ private struct LiveInstitutionRooms:View {
     @State private var rooms:[InstitutionRoomRecord]=[]
     @State private var selected:String?
     @State private var search=""
-    @State private var institution=""
     @State private var loading=true
     @State private var error=""
     @State private var directory:PublicInstitutionPack?
@@ -621,17 +630,10 @@ private struct LiveInstitutionRooms:View {
     }
     private var visible:[InstitutionRoomRecord] {
         rooms.filter { r in
-            (institution.isEmpty || institution==r.institutionId) &&
             (search.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (r.name+" "+r.institutionName+" "+r.role).localizedCaseInsensitiveContains(search))
         }
     }
     private var current:InstitutionRoomRecord? { rooms.first{$0.id==selected} }
-    private var institutionIDs:[String] { Array(Set(rooms.map(\.institutionId))).sorted { a,b in
-        let left=rooms.filter{$0.institutionId==a}.compactMap{$0.lastMessage?.created}.max() ?? 0
-        let right=rooms.filter{$0.institutionId==b}.compactMap{$0.lastMessage?.created}.max() ?? 0
-        if left != right{return left > right}
-        return (rooms.first{$0.institutionId==a}?.institutionName ?? a) < (rooms.first{$0.institutionId==b}?.institutionName ?? b)
-    }}
     var body:some View {
         GeometryReader { geo in
             let wide=geo.size.width>=768
@@ -652,7 +654,6 @@ private struct LiveInstitutionRooms:View {
                     guard !Task.isCancelled else{return}
                     rooms=result.rooms;error=""
                     if let selected,!rooms.contains(where:{$0.id==selected}){self.selected=nil}
-                    if !institution.isEmpty,!rooms.contains(where:{$0.institutionId==institution}){institution=""}
                 } catch {
                     if Task.isCancelled{return}
                     rooms=[];selected=nil;self.error="Unable to load institution rooms."
@@ -664,13 +665,7 @@ private struct LiveInstitutionRooms:View {
     }
     private var sidebar:some View {
         VStack(alignment:.leading,spacing:10){
-            HStack { Button(action:onMore){Image(systemName:"ellipsis.circle")}.accessibilityLabel("Connect options");Spacer();Button{institution="";searchFocused=true}label:{Label("Join group",systemImage:"plus.circle")}.font(.subheadline) }.padding(.horizontal,16).padding(.vertical,4)
-            if !rooms.isEmpty {
-                Picker("Education workspace",selection:$institution){
-                    Text("All my institutions").tag("")
-                    ForEach(institutionIDs,id:\.self){ id in Text((rooms.first{$0.institutionId==id}?.institutionName ?? id).uppercased()).tag(id) }
-                }.pickerStyle(.menu).padding(.horizontal,12).onChange(of:institution){_,_ in selected=nil}
-            }
+            HStack { Button(action:onMore){Image(systemName:"ellipsis.circle")}.accessibilityLabel("Connect options");Spacer();Button{searchFocused=true}label:{Label("Join group",systemImage:"plus.circle")}.font(.subheadline) }.padding(.horizontal,16).padding(.vertical,4)
             HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField("Search groups or institutions",text:$search).focused($searchFocused);if !search.isEmpty{Button{search=""}label:{Image(systemName:"xmark.circle.fill")}}}.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
             if !enabled { Text("Institution rooms are not currently enabled.").foregroundStyle(.secondary).padding(16) }
             else if loading { ProgressView().padding(16) }
@@ -678,17 +673,26 @@ private struct LiveInstitutionRooms:View {
             else if rooms.isEmpty { Text("No joined groups yet. Search for a school or university to join.").foregroundStyle(.secondary).padding(16) }
             ScrollView{
                 LazyVStack(alignment:.leading,spacing:2){
-                    ForEach(institutionIDs,id:\.self){ id in
-                        let group=visible.filter{$0.institutionId==id}
-                        if !group.isEmpty{
-                            Text(group[0].institutionName.uppercased()).font(.caption.bold()).foregroundStyle(.secondary).frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary)
-                            ForEach(group){r in
-                                Button {selected=r.id} label:{
-                                    HStack(spacing:12){GroupAvatar(channel:r.logoChannel,title:r.institutionName,size:48);VStack(alignment:.leading,spacing:4){Text(r.id.hasPrefix("community-") ? r.name.uppercased() : r.name).font(.subheadline.bold());Text(r.lastMessage.map{($0.own ? "You":$0.senderName)+": "+$0.text} ?? (r.role+" · "+(r.canPost ? "Group room":"Read only"))).font(.caption).foregroundStyle(.secondary).lineLimit(1)};Spacer(minLength:4);if let last=r.lastMessage{Text(Date(timeIntervalSince1970:Double(last.created)/1000).formatted(date:.abbreviated,time:.shortened)).font(.caption2).foregroundStyle(.secondary).lineLimit(2)}else{Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}}
-                                        .padding(10).frame(minHeight:68).background(selected==r.id ? Color.primary.opacity(0.10):Color.clear,in:RoundedRectangle(cornerRadius:12))
-                                }.buttonStyle(.plain)
-                            }
-                        }
+                    ForEach(visible.sorted{a,b in
+                        let left=a.lastMessage?.created ?? 0,right=b.lastMessage?.created ?? 0
+                        if left != right{return left>right}
+                        if a.institutionName != b.institutionName{return a.institutionName<b.institutionName}
+                        if a.name != b.name{return a.name<b.name}
+                        return a.id<b.id
+                    }){r in
+                        Button {selected=r.id} label:{
+                            HStack(spacing:12){
+                                GroupAvatar(channel:r.logoChannel,title:liveInstitutionDisplayName(r.institutionName),size:48)
+                                VStack(alignment:.leading,spacing:4){
+                                    Text(r.id.hasPrefix("community-") ? liveInstitutionDisplayName(r.name).uppercased() : r.name).font(.subheadline.bold())
+                                    Text((!r.id.hasPrefix("community-") && r.name != r.institutionName ? liveInstitutionDisplayName(r.institutionName)+" · " : "") + (r.lastMessage.map{($0.own ? "You":$0.senderName)+": "+$0.text} ?? (r.role+" · "+(r.canPost ? "Group room":"Read only")))).font(.caption).foregroundStyle(.secondary).lineLimit(1)
+                                }
+                                Spacer(minLength:4)
+                                if let last=r.lastMessage{Text(Date(timeIntervalSince1970:Double(last.created)/1000).formatted(date:.abbreviated,time:.shortened)).font(.caption2).foregroundStyle(.secondary).lineLimit(2)}
+                                else{Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}
+                            }.padding(10).frame(minHeight:68).background(selected==r.id ? Color.primary.opacity(0.10):Color.clear,in:RoundedRectangle(cornerRadius:12))
+                        }.buttonStyle(.plain)
+                        Divider().padding(.leading,70)
                     }
                     if search.trimmingCharacters(in:.whitespacesAndNewlines).count>=2 {
                         Text("Find a group").font(.caption.bold()).foregroundStyle(.secondary).padding(10)
@@ -719,7 +723,7 @@ private struct LiveInstitutionRooms:View {
             let result:CommunityJoinResult=try await liveRequest("/v1/rooms/community/join",["institutionId":item.id],token:token)
             let list:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token)
             guard !Task.isCancelled else{return}
-            rooms=list.rooms;institution="";search="";searchFocused=false;selected=result.roomId;refreshID+=1
+            rooms=list.rooms;search="";searchFocused=false;selected=result.roomId;refreshID+=1
         }catch{if !Task.isCancelled{joinError="Unable to open group. Check connection and retry."}}
     }
 }
@@ -740,8 +744,8 @@ private struct LiveInstitutionThread:View {
         VStack(spacing:0){
             HStack(spacing:8){
                 if let back{Button(action:back){Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel("Back")}
-                GroupAvatar(channel:room.logoChannel,title:room.institutionName,size:40)
-                VStack(alignment:.leading,spacing:2){Text(room.id.hasPrefix("community-") ? room.name.uppercased() : room.name).font(.headline).lineLimit(1);Text("Group chat").font(.caption).foregroundStyle(.secondary)}
+                GroupAvatar(channel:room.logoChannel,title:liveInstitutionDisplayName(room.institutionName),size:40)
+                VStack(alignment:.leading,spacing:2){Text(room.id.hasPrefix("community-") ? liveInstitutionDisplayName(room.name).uppercased() : room.name).font(.headline).lineLimit(1);Text("Group chat").font(.caption).foregroundStyle(.secondary)}
                 Spacer(minLength:4)
                 if room.id.hasPrefix("community-"){Button{showMembers=true}label:{Image(systemName:"person.2").frame(width:44,height:44)}.accessibilityLabel("Members & admins")}
             }.padding(.horizontal,10).padding(.vertical,4).foregroundStyle(Color.primary).tint(Color(red:0.04,green:0.48,blue:0.33)).background(Color(uiColor:.systemBackground))
@@ -862,7 +866,7 @@ private struct LiveInstitutionDirectory: View {
             Section("My groups") {
                 if !membershipError.isEmpty { Text(membershipError).foregroundStyle(.secondary); Button("Retry"){Task{await loadMemberships()}} }
                 else if joinedGroups.isEmpty { Text("No joined groups yet.").foregroundStyle(.secondary) }
-                ForEach(joinedGroups){room in Button{onJoined(room.id)} label:{HStack{GroupAvatar(channel:room.logoChannel,title:room.institutionName,size:36);Text(room.id.hasPrefix("community-") ? room.name.uppercased() : room.name);Spacer();Text("Open").font(.caption)}}}
+                ForEach(joinedGroups){room in Button{onJoined(room.id)} label:{HStack{GroupAvatar(channel:room.logoChannel,title:liveInstitutionDisplayName(room.institutionName),size:36);Text(room.id.hasPrefix("community-") ? liveInstitutionDisplayName(room.name).uppercased() : room.name);Spacer();Text("Open").font(.caption)}}}
             }
             directoryStatus
             ForEach(Array(filteredInstitutions.prefix(250))) { item in
@@ -937,7 +941,7 @@ private struct LiveInstitutionDirectoryRow: View {
         HStack(spacing:12) {
             GroupAvatar(channel:liveInstitutionLogoChannel(item.id),title:item.name,size:40)
             VStack(alignment: .leading, spacing: 4) {
-                Text(item.name.uppercased()).font(.headline)
+                Text(liveInstitutionDisplayName(item.name).uppercased()).font(.headline)
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
             }
         }
