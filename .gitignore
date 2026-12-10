@@ -33,3 +33,7 @@ xcuserdata/
 *.sqlite3-shm
 
 /database/postgresql/generated/
+
+# Python diagnostic imports must not dirty the managed server checkout.
+__pycache__/
+*.py[cod]
