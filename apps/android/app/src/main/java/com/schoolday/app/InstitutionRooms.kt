@@ -13,6 +13,8 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.focus.FocusRequester
+import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
@@ -26,7 +28,7 @@ private data class InstitutionRoom(val id:String,val name:String,val institution
     val logoChannel:String get()=when(logoKey){"sk"->"school";"smk"->"secondary";"um"->"university";else->liveInstitutionLogoChannel(institutionId)}
 }
 private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String,val created:Long)
-@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onBrowse:()->Unit={}){
+@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onMore:()->Unit={}){
     var rooms by remember(token){mutableStateOf(emptyList<InstitutionRoom>())}
     var selected by remember(token,initialRoomId){mutableStateOf(initialRoomId)}
     var filter by remember(token){mutableStateOf("")}
@@ -34,7 +36,25 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var error by remember(token){mutableStateOf("")}
     var loading by remember(token){mutableStateOf(true)}
     var menu by remember{mutableStateOf(false)}
-    LaunchedEffect(token,enabled){
+    val scope=rememberCoroutineScope()
+    val focus=remember{FocusRequester()}
+    var directory by remember{mutableStateOf<JSONObject?>(null)}
+    var directoryError by remember{mutableStateOf("")}
+    var joining by remember{mutableStateOf("")}
+    var joinError by remember{mutableStateOf("")}
+    var retry by remember{mutableStateOf(0)}
+    var refresh by remember{mutableStateOf(0)}
+    LaunchedEffect(retry){directoryError="";try{directory=LiveTransport.request("/v1/institutions/MY")}catch(e:CancellationException){throw e}catch(_:Exception){directoryError="Directory unavailable. Try again."}}
+    val matches=remember(directory,search,rooms){
+        val rows=directory?.optJSONArray("institutions")
+        val joined=rooms.filter{it.id.startsWith("community-")}.map{it.institutionId}.toSet()
+        if(rows==null||search.trim().length<2)emptyList() else (0 until rows.length()).asSequence().map{rows.getJSONObject(it)}.filter{
+            val name=it.optString("name")
+            val alias=name.lowercase().replace("sekolah menengah kebangsaan ","smk ").replace("sekolah kebangsaan ","sk ").replace("sekolah jenis kebangsaan (c) ","sjkc ").replace("sekolah jenis kebangsaan (t) ","sjkt ")
+            it.optString("id") !in joined && (name+" "+alias+" "+it.optString("state")+" "+it.optString("code")).contains(search.trim(),ignoreCase=true)
+        }.take(250).toList()
+    }
+    LaunchedEffect(token,enabled,refresh){
         if(!enabled){rooms=emptyList();selected="";loading=false;return@LaunchedEffect}
         while(true){
             try{
@@ -56,7 +76,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         Row(Modifier.fillMaxSize()){
             if(wide||current==null){
                 Column(if(wide)Modifier.width(sidebarWidth).fillMaxHeight() else Modifier.fillMaxSize()){
-                    Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){Spacer(Modifier.weight(1f));TextButton(onClick=onBrowse){Text("+ Join group",color=Color(0xFF087A54))}}
+                    Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onMore){Text("More")};Spacer(Modifier.weight(1f));TextButton(onClick={filter="";focus.requestFocus()}){Text("+ Join group",color=Color(0xFF087A54))}}
                     if(rooms.isNotEmpty()){
                         Box(Modifier.fillMaxWidth().padding(horizontal=12.dp)){
                             OutlinedButton(onClick={menu=true},modifier=Modifier.fillMaxWidth()){Text((rooms.firstOrNull{it.institutionId==filter}?.institutionName?.uppercase()?:"All my institutions")+" ▾")}
@@ -66,11 +86,11 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                             }
                         }
                     }
-                    OutlinedTextField(search,{search=it},placeholder={Text("Search rooms")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp),shape=RoundedCornerShape(12.dp))
+                    OutlinedTextField(search,{search=it},placeholder={Text("Search groups or institutions")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),shape=RoundedCornerShape(12.dp))
                     if(!enabled)Text("Institution rooms are not currently enabled.",modifier=Modifier.padding(16.dp))
                     else if(loading)Text("Loading rooms…",modifier=Modifier.padding(16.dp))
                     else if(error.isNotEmpty())Text(error,modifier=Modifier.padding(16.dp))
-                    else if(rooms.isEmpty())Text("No institution chats yet. Open Community to join a group.",modifier=Modifier.padding(16.dp))
+                    else if(rooms.isEmpty())Text("No joined groups yet. Search for a school or university to join.",modifier=Modifier.padding(16.dp))
                     LazyColumn(Modifier.weight(1f)){
                         visible.groupBy{it.institutionId}.forEach{(_,list)->
                             val name=list.first().institutionName.uppercase()
@@ -84,6 +104,33 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                                     }
                                 }
                             }
+                        }
+                        if(search.trim().length>=2){
+                            item{
+                                Text("Find a group",modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.titleSmall)
+                                if(joinError.isNotEmpty())Text(joinError,modifier=Modifier.padding(12.dp))
+                                if(directoryError.isNotEmpty()){Text(directoryError);TextButton(onClick={retry++}){Text("Retry")}}
+                                else if(directory==null)CircularProgressIndicator()
+                                else if(matches.isEmpty())Text("No new matching institutions.",modifier=Modifier.padding(12.dp))
+                            }
+                            items(matches,key={"directory-"+it.getString("id")}){item->
+                                val id=item.getString("id")
+                                TextButton(enabled=enabled&&joining.isEmpty(),onClick={
+                                    joining=id;joinError=""
+                                    scope.launch{try{
+                                        val result=LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",id),token)
+                                        // The room list is refreshed before selecting the new room.
+                                        val a=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms")
+                                        rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optString("logoKey",""),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
+                                        filter="";search="";selected=result.getString("roomId");refresh++
+                                    }catch(e:CancellationException){throw e}catch(e:Exception){joinError=e.message?:"Unable to join group. Try again."}finally{joining=""}}
+                                },modifier=Modifier.fillMaxWidth().padding(8.dp)){
+                                    GroupAvatar(liveInstitutionLogoChannel(id),item.getString("name"),40.dp)
+                                    Column(Modifier.weight(1f).padding(horizontal=8.dp)){Text(item.getString("name").uppercase());Text(item.optString("kind"),style=MaterialTheme.typography.labelSmall)}
+                                    Text(if(joining==id)"Joining…" else "Join")
+                                }
+                            }
+                            item{Text("Membership does not verify affiliation.",modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.bodySmall)}
                         }
                     }
                 }
