@@ -245,7 +245,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     confirmButton={TextButton(onClick={confirmRegistration=false;sendLoginCode(true)}){Text("Confirm and send code")}},
                     dismissButton={TextButton(onClick={confirmRegistration=false}){Text("Cancel")}})
             }else{
-                Text("Check your email for the six-digit login code.")
+                Text("Check your email for the six-digit login code. It expires in 10 minutes. After verification, stay signed in for up to 30 days.")
                 OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Login code")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Button(onClick={act{
                     val v=LiveTransport.request("/v1/auth/verify",JSONObject().put("requestId",challenge).put("code",code))
