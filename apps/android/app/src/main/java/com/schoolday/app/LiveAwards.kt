@@ -1,0 +1,74 @@
+package com.schoolday.app
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.*
+import androidx.compose.runtime.*
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.unit.dp
+import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.launch
+import org.json.JSONObject
+import java.text.DateFormat
+import java.util.Date
+import java.util.UUID
+
+internal val liveAwardModules=setOf("Rewards","Certificates","Portfolio","Career")
+private val kinds=mapOf("Certificates" to "credentials","Portfolio" to "portfolio","Career" to "career")
+private val statuses=mapOf("credentials" to listOf("recorded"),"portfolio" to listOf("planned","in_progress","completed"),"career" to listOf("planned","applied","interview","offer","closed"))
+private const val root="/v1/auth/awards"
+private data class Award(val id:String,val title:String,val organization:String,val details:String,val status:String)
+private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"),r.getString("organization"),r.getString("details"),r.getString("status"))
+@Composable internal fun LiveAwards(module:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit){
+ val kind=kinds[module]
+ val scope=rememberCoroutineScope()
+ var wallet by remember{mutableStateOf<JSONObject?>(null)}
+ var records by remember{mutableStateOf(emptyList<Award>())}
+ var draft by remember{mutableStateOf<Award?>(null)}
+ var delete by remember{mutableStateOf<String?>(null)}
+ var loading by remember{mutableStateOf(true)}
+ var busy by remember{mutableStateOf(false)}
+ var error by remember{mutableStateOf("")}
+ var revision by remember{mutableIntStateOf(0)}
+ LaunchedEffect(module,token,revision){
+  loading=true;error=""
+  try{
+   if(kind==null)wallet=LiveTransport.request(root+"/wallet",token=token)
+   else{val a=LiveTransport.request(root+"/records",token=token).getJSONArray("records");records=(0 until a.length()).map{a.getJSONObject(it)}.filter{it.getString("kind")==kind}.map(::parseAward)}
+  }catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to load Awards"}finally{loading=false}
+ }
+ fun run(action:suspend ()->Unit){if(busy)return;busy=true;error="";scope.launch{try{action()}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to save record"}finally{busy=false}}}
+ Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+  TextButton(onClick=onBack,enabled=!busy){Text("‹ Awards")}
+  Text(when(module){"Rewards"->"Wallet";"Certificates"->"Credentials";else->module},style=MaterialTheme.typography.headlineSmall)
+  if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+  if(loading)CircularProgressIndicator()
+  else if(kind==null){
+   wallet?.let{w->
+    Text(w.getInt("balance").toString()+" points",style=MaterialTheme.typography.headlineMedium)
+    Text("Activity points · Non-cash, not redeemable. Purchased credits are not enabled.")
+    Text("Recent activity",style=MaterialTheme.typography.titleMedium)
+    val h=w.getJSONArray("history");if(h.length()==0)Text("No activity yet.")
+    for(i in 0 until h.length()){val r=h.getJSONObject(i);val d=r.getInt("delta");val label=when(r.getString("kind")){"welcome"->"Welcome points";"quiz"->"Startup quiz";else->"Tic-Tac-Toe"};Text(label+": "+(if(d>0)"+" else "")+d+" · "+DateFormat.getDateTimeInstance().format(Date(r.getLong("created"))))}
+   }
+  }else{
+   Text(when(kind){"credentials"->"Private, self-reported qualifications and certificates. Not institution verified.";"portfolio"->"Private projects and achievements.";else->"Private career goals and application tracker."})
+   Button(onClick={draft=Award(UUID.randomUUID().toString(),"","","",statuses.getValue(kind).first())},enabled=!busy){Text("Add record")}
+   draft?.let{d->
+    OutlinedTextField(d.title,{draft=d.copy(title=it.take(160))},label={Text(if(kind=="career")"Role or goal" else "Title")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
+    OutlinedTextField(d.organization,{draft=d.copy(organization=it.take(160))},label={Text(if(kind=="career")"Employer" else if(kind=="credentials")"Issuer" else "Organization")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
+    OutlinedTextField(d.details,{draft=d.copy(details=it.take(2000))},label={Text("Details")},modifier=Modifier.fillMaxWidth(),enabled=!busy)
+    Text("Status")
+    statuses.getValue(kind).forEach{s->Row{RadioButton(selected=d.status==s,onClick={draft=d.copy(status=s)},enabled=!busy);Text(s.replace('_',' '),modifier=Modifier.padding(top=12.dp))}}
+    Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
+     Button(onClick={run{val r=LiveTransport.request(root+"/save",JSONObject().put("id",d.id).put("kind",kind).put("title",d.title).put("organization",d.organization).put("details",d.details).put("status",d.status),token);val saved=parseAward(r.getJSONObject("record"));records=listOf(saved)+records.filter{it.id!=saved.id};draft=null}},enabled=!busy&&d.title.isNotBlank()){Text("Save")}
+     TextButton(onClick={draft=null},enabled=!busy){Text("Cancel")}
+    }
+   }
+   if(records.isEmpty())Text("No records yet.")
+   records.forEach{r->Card(Modifier.fillMaxWidth()){Column(Modifier.padding(12.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){Text(r.title,style=MaterialTheme.typography.titleMedium);Text(r.organization);Text(r.details);Text(r.status.replace('_',' '));Row{TextButton(onClick={draft=r},enabled=!busy){Text("Edit")};TextButton(onClick={delete=r.id},enabled=!busy){Text("Delete")}}}}}
+  }
+  OutlinedButton(onClick={revision++},enabled=!busy&&!loading){Text("Refresh")}
+ }
+ delete?.let{id->AlertDialog(onDismissRequest={delete=null},title={Text("Delete private record?")},confirmButton={TextButton(onClick={delete=null;run{LiveTransport.request(root+"/delete",JSONObject().put("id",id),token);records=records.filter{it.id!=id};if(draft?.id==id)draft=null}}){Text("Delete")}},dismissButton={TextButton(onClick={delete=null}){Text("Cancel")}})}
+}
