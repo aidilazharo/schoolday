@@ -29,10 +29,13 @@ cat > bin/gh <<'MOCK'
 set -eu
 if [[ "$1 $2" == "run list" ]]; then
   case "$*" in
-    *deploy-web.yml*) printf '[{"status":"completed","createdAt":"2000-01-01T00:00:00Z"}]' ;;
-    *publish-android.yml*) printf '[{"status":"in_progress","createdAt":"2000-01-01T00:00:00Z"}]' ;;
-    *publish-ios.yml*) printf '[{"status":"completed","createdAt":"%s"}]' "$(date -u +%FT%TZ)" ;;
+    *deploy-web.yml*) printf '[{"status":"completed","createdAt":"2000-01-01T00:00:00Z","databaseId":101,"conclusion":"success"}]' ;;
+    *publish-android.yml*) printf '[{"status":"in_progress","createdAt":"2000-01-01T00:00:00Z","databaseId":102}]' ;;
+    *publish-ios.yml*) printf '[{"status":"completed","createdAt":"%s","databaseId":103,"conclusion":"success"}]' "$(date -u +%FT%TZ)" ;;
   esac
+elif [[ "$1 $2" == "run view" ]]; then
+  [[ "$3" =~ ^10[123]$ ]]
+  printf '{"jobs":[{"name":"build","status":"completed","conclusion":"skipped"},{"name":"publish","status":"completed","conclusion":"skipped"}]}'
 elif [[ "$1 $2" == "workflow run" ]]; then
   echo "$3" >> "$MOCK_DISPATCHES"
 else exit 1; fi
@@ -40,7 +43,10 @@ MOCK
 chmod +x bin/gh
 mkdir -m 700 "$tmp/watchdog-home"
 export HOME="$tmp/watchdog-home" PATH="$tmp/bin:$PATH" MOCK_DISPATCHES="$tmp/dispatches"
-bash scripts/check-publishing.sh all
+report=$(bash scripts/check-publishing.sh all 2>&1)
+printf '%s\n' "$report"
+grep -Fq 'run 102:' <<< "$report"
+grep -Fq 'publish: completed / skipped' <<< "$report"
 bash scripts/check-publishing.sh all
 [[ "$(cat "$MOCK_DISPATCHES")" == deploy-web.yml ]]
 echo "Release change gate and watchdog tests passed"
