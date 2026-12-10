@@ -9,7 +9,7 @@ PORT="${SCHOOLDAY_PORT:-4173}"
 fail() { printf 'Schoolday: %s\n' "$*" >&2; exit 1; }
 db_manager() {
   command -v node >/dev/null || fail 'Node.js is required'
-  [[ -f "$ROOT/apps/api/node_modules/pg/package.json" || -f "$ROOT/node_modules/pg/package.json" ]] || fail 'Install API dependencies first: cd apps/api && npm ci'
+  [[ -f "$ROOT/apps/api/node_modules/pg/package.json" || -f "$ROOT/node_modules/pg/package.json" ]] || fail 'Install API dependencies first: cd apps/api && npm install --omit=dev --no-package-lock --no-audit --no-fund (until a synchronized lockfile is committed)'
   node "$ROOT/apps/api/scripts/production-db.mjs" "$1"
 }
 case "$MODE" in
