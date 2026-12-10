@@ -113,8 +113,8 @@
 .live-chat-row{min-height:68px;padding:10px 14px;border-bottom:1px solid #eee;gap:10px}
 .live-chat-row.selected{background:#ededeb;box-shadow:inset 3px 0 var(--live-ink)}
 .live-chat-navigation{padding:5px 5px max(5px,env(safe-area-inset-bottom));gap:3px;flex:none}
-.live-chat-navigation button{background:transparent;border-radius:12px;min-height:52px;justify-content:center;gap:3px;color:#595959}
-.live-chat-navigation button[aria-current=page]{background:var(--live-ink);color:#fff}
+.live-chat-navigation button{background:transparent;border:0;box-shadow:none;border-radius:0;min-height:52px;justify-content:center;gap:3px;color:#666;font-weight:400}
+.live-chat-navigation button[aria-current=page]{background:transparent;color:var(--live-ink);font-weight:700}
 .live-chat-navigation button span{font-size:10px;line-height:1.2;text-align:center}
 .live-chat-navigation button svg{width:21px;height:21px;flex:none}
 .live-workspace .live-detail-heading{border-bottom:1px solid var(--live-border);min-height:66px}
@@ -176,3 +176,5 @@
 
 /* Live Connect combines Community and Chats; four primary destinations. */
 .live-chat-navigation{grid-template-columns:repeat(4,minmax(0,1fr))}.live-inline-directory{min-width:0;padding:8px}.live-inline-directory .live-card{width:100%;padding:10px;margin:0;box-sizing:border-box}.live-inline-directory .live-directory-row{width:100%;min-width:0}.live-inline-directory .live-directory-row strong{overflow-wrap:anywhere}.live-detail-heading h2:empty{display:none}
+
+.live-chat-navigation button[aria-current=page] svg{stroke-width:2.6}.live-chat-navigation button:not([aria-current=page]) svg{stroke-width:1.6}.live-chat-navigation button:hover,.live-chat-navigation button:active{background:transparent;box-shadow:none}
