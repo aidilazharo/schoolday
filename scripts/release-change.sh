@@ -12,7 +12,7 @@ case "$platform" in
     ;;
   ios)
     baseline=7ae383a969f40e8188354d93934de126807127b4
-    inputs=(apps/ios shared database/contracts scripts/generate-database-schema.py scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh scripts/build-ios-signed.sh)
+    inputs=(apps/ios shared database/contracts scripts/generate-database-schema.py scripts/generate-logos.py scripts/generate-app-icon.py scripts/logo-requirements.txt scripts/release-version.sh scripts/build-ios-signed.sh scripts/ios-sdk.py .github/workflows/publish-ios.yml)
     ;;
   *) echo "Invalid release platform" >&2; exit 2 ;;
 esac
