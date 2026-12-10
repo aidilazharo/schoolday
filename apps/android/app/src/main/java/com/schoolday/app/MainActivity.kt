@@ -34,6 +34,45 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity:ComponentActivity(){
+    private var updateCheckRunning=false
+    private var lastUpdateCheck=0L
+    private var notifiedVersion=0
+    override fun onResume(){
+        super.onResume()
+        val now=android.os.SystemClock.elapsedRealtime()
+        if(updateCheckRunning || (lastUpdateCheck!=0L && now-lastUpdateCheck<60_000))return
+        lastUpdateCheck=now
+        updateCheckRunning=true
+        try {
+            com.google.android.play.core.appupdate.AppUpdateManagerFactory.create(this).appUpdateInfo
+                .addOnSuccessListener(this){info->
+                    updateCheckRunning=false
+                    if(isFinishing || isDestroyed || !lifecycle.currentState.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED))return@addOnSuccessListener
+                    if(info.updateAvailability()==com.google.android.play.core.install.model.UpdateAvailability.UPDATE_AVAILABLE &&
+                        info.availableVersionCode()>BuildConfig.VERSION_CODE && info.availableVersionCode()!=notifiedVersion){
+                        notifiedVersion=info.availableVersionCode()
+                        android.app.AlertDialog.Builder(this)
+                            .setTitle("Schoolday update available")
+                            .setMessage("A newer version is available for your Google Play account. Update to get the latest improvements.")
+                            .setPositiveButton("Update now"){_,_->openPlayStore()}
+                            .setNegativeButton("Later",null)
+                            .show()
+                    }
+                }
+                .addOnFailureListener(this){updateCheckRunning=false}
+        }catch(_:Exception){updateCheckRunning=false}
+    }
+    override fun onStop(){
+        updateCheckRunning=false
+        super.onStop()
+    }
+    private fun openPlayStore(){
+        val id=packageName
+        try{startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("market://details?id="+id)))}
+        catch(_:android.content.ActivityNotFoundException){
+            try{startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,android.net.Uri.parse("https://play.google.com/store/apps/details?id="+id)))}catch(_:android.content.ActivityNotFoundException){}
+        }
+    }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState);enableEdgeToEdge()
         setContent{MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF171717),background=Color.White,surface=Color.White)){LiveSchoolday()}}
