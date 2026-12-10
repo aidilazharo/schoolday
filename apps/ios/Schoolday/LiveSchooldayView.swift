@@ -314,8 +314,8 @@ struct LiveSchooldayView: View {
                     HStack(spacing:0){
                         ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
                             Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Connect" ? "Chats":"ModuleMenu";nearbyEnabled=false } } label:{
-                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2");Text(ModuleNavigation.label(name,"en")).font(.caption2)}
-                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color(red:0.04,green:0.48,blue:0.33) : Color.secondary)
+                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.system(size:22,weight:menuCategory==name ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(menuCategory==name ? .semibold : .regular))}
+                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color.primary : Color.secondary).contentShape(Rectangle())
                             }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(menuCategory==name ? .isSelected:[])
                         }
                     }.padding(.top,5).background(.bar)
