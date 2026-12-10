@@ -223,14 +223,17 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
             await db.query('UPDATE challenges SET attempts=attempts+1 WHERE id=$1',[r.id]);return null;
           }
           await db.query('DELETE FROM challenges WHERE id=$1',[r.id]);
+          let welcomePointsGranted=0;
           if(r.kind==='register'){
-            const u=await db.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id',[randomUUID(),r.name,r.email,r.nric_digest,clock()]);
+            // Read the actual database default from the newly inserted row. Legacy schemas report zero; never invent or re-award points on login.
+            const u=await db.query("INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING RETURNING id, COALESCE((to_jsonb(users)->>'welcome_points')::integer,0) AS welcome_points",[randomUUID(),r.name,r.email,r.nric_digest,clock()]);
             if(!u.rowCount)return null;
+            welcomePointsGranted=Number(u.rows[0].welcome_points);
           }
           const u=await one(db,'SELECT id,name,email FROM users WHERE email=$1',[r.email]);if(!u)return null;
           const token=randomBytes(32).toString('hex'),expiresAt=clock()+SESSION_AGE;
           await db.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest('session',token),u.id,expiresAt]);
-          return {token,expiresAt,user:{id:u.id,fullName:u.name,email:u.email}};
+          return {token,expiresAt,welcomePointsGranted,user:{id:u.id,fullName:u.name,email:u.email}};
         });
         if(!result)fail(400,'Invalid or expired code');
         if(webClient(req)){cookie(res,result.token,SESSION_AGE/1000);result.token='cookie';}
