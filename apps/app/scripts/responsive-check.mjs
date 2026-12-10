@@ -49,7 +49,7 @@ try{
    await page.route(base+'/v1/institutions/MY',route=>route.fulfill({json:{coverage:'featured-only',institutions:[{id:'fixture-community',name:'Fixture Community',kind:'school',level:'primary',featured:true}]},headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}}));
    await page.route(base+'/v1/rooms/**',async route=>{
     const p=route.request().url(),method=route.request().method();
-    const rooms=[{id:'school-fixture-class',name:'Class 5 Ruby',kind:'class',institutionId:'school-fixture',institutionName:'Fixture School',institutionKind:'school',logoKey:null,role:'teacher',canPost:true},{id:'uni-fixture-course',name:'Research Methods',kind:'course',institutionId:'uni-fixture',institutionName:'Fixture University',institutionKind:'university',logoKey:null,role:'student',canPost:false}];
+    const rooms=[{id:'school-fixture-class',name:'Class 5 Ruby',kind:'class',institutionId:'school-fixture',institutionName:'Fixture School',institutionKind:'school',logoKey:null,role:'teacher',canPost:true,lastMessage:{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}},{id:'uni-fixture-course',name:'Research Methods',kind:'course',institutionId:'uni-fixture',institutionName:'Fixture University',institutionKind:'university',logoKey:null,role:'student',canPost:false}];
     if(p.endsWith('/community/join')&&method==='POST')joined=true;
     if(joined)rooms.push({id:communityId,name:'Fixture Community',kind:'wall',institutionId:'fixture-community',institutionName:'Fixture Community',institutionKind:'school',logoKey:null,role:'administrator',canPost:true});
     const data=p.endsWith('/community/join')?{roomId:communityId,role:'administrator'}:p.endsWith('/list')?{rooms}:method==='GET'?{messages:[{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}]}:{ok:true};
@@ -65,6 +65,8 @@ try{
    const sidebar=page.getByRole('complementary',{name:'Chats',exact:true});
    const detail=page.getByRole('region',{name:'Chat workspace'});
    await sidebar.getByRole('button',{name:/contact@example.invalid/}).waitFor();
+   await sidebar.getByText('Fixture teacher: Welcome to the class',{exact:true}).waitFor();
+   assert.equal(await page.locator('[data-app-version]').count(),0);
    assert.equal(await page.getByText('Study to Play · preview').count(),0);
    assert.ok(await sidebar.isVisible());
    assert.equal(await detail.isVisible(),width>=768);

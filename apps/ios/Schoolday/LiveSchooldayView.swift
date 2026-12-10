@@ -584,6 +584,7 @@ private struct StartupQuizSheet: View {
 private struct InstitutionRoomRecord: Decodable, Identifiable {
     let id:String; let name:String; let kind:String; let institutionId:String; let institutionName:String
     let institutionKind:String; let logoKey:String?; let role:String; let canPost:Bool
+    let lastMessage:InstitutionRoomMessage?
     var logoChannel:String { switch logoKey {case "sk":return "school";case "smk":return "secondary";case "um":return "university";default:return liveInstitutionLogoChannel(institutionId)} }
 }
 private struct InstitutionRoomListResponse:Decodable {let rooms:[InstitutionRoomRecord]}
@@ -611,7 +612,10 @@ private struct LiveInstitutionRooms:View {
     }
     private var current:InstitutionRoomRecord? { rooms.first{$0.id==selected} }
     private var institutionIDs:[String] { Array(Set(rooms.map(\.institutionId))).sorted { a,b in
-        (rooms.first{$0.institutionId==a}?.institutionName ?? a) < (rooms.first{$0.institutionId==b}?.institutionName ?? b)
+        let left=rooms.filter{$0.institutionId==a}.compactMap{$0.lastMessage?.created}.max() ?? 0
+        let right=rooms.filter{$0.institutionId==b}.compactMap{$0.lastMessage?.created}.max() ?? 0
+        if left != right{return left > right}
+        return (rooms.first{$0.institutionId==a}?.institutionName ?? a) < (rooms.first{$0.institutionId==b}?.institutionName ?? b)
     }}
     var body:some View {
         GeometryReader { geo in
@@ -664,7 +668,7 @@ private struct LiveInstitutionRooms:View {
                             Text(group[0].institutionName.uppercased()).font(.caption.bold()).foregroundStyle(.secondary).frame(maxWidth:.infinity,alignment:.leading).padding(10).background(.quaternary)
                             ForEach(group){r in
                                 Button {selected=r.id} label:{
-                                    HStack(spacing:12){GroupAvatar(channel:r.logoChannel,title:r.institutionName,size:48);VStack(alignment:.leading,spacing:4){Text(r.id.hasPrefix("community-") ? r.name.uppercased() : r.name).font(.subheadline.bold());Text(r.role+" · "+(r.canPost ? "Group room":"Read only")).font(.caption).foregroundStyle(.secondary)};Spacer();Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}
+                                    HStack(spacing:12){GroupAvatar(channel:r.logoChannel,title:r.institutionName,size:48);VStack(alignment:.leading,spacing:4){Text(r.id.hasPrefix("community-") ? r.name.uppercased() : r.name).font(.subheadline.bold());Text(r.lastMessage.map{($0.own ? "You":$0.senderName)+": "+$0.text} ?? (r.role+" · "+(r.canPost ? "Group room":"Read only"))).font(.caption).foregroundStyle(.secondary).lineLimit(1)};Spacer(minLength:4);if let last=r.lastMessage{Text(Date(timeIntervalSince1970:Double(last.created)/1000).formatted(date:.abbreviated,time:.shortened)).font(.caption2).foregroundStyle(.secondary).lineLimit(2)}else{Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}}
                                         .padding(10).frame(minHeight:68).background(selected==r.id ? Color.primary.opacity(0.10):Color.clear,in:RoundedRectangle(cornerRadius:12))
                                 }.buttonStyle(.plain)
                             }
@@ -761,7 +765,8 @@ private struct LiveInstitutionThread:View {
         busy=true;defer{busy=false}
         do {
             let _:LiveOK=try await liveRequest(path,["id":retryID,"text":text],token:token)
-            draft="";retryID="";retryText="";try await refresh()
+            draft="";retryID="";retryText=""
+            do {try await refresh()} catch {status="Message accepted by server. Refreshing conversation…"}
         } catch {status="Delivery not confirmed. Retry the same message."}
     }
 }

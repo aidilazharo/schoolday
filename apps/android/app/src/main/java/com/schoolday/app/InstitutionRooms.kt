@@ -22,7 +22,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.UUID
 
-private data class InstitutionRoom(val id:String,val name:String,val institutionId:String,val institutionName:String,val role:String,val canPost:Boolean,val logoKey:String){
+private data class InstitutionRoom(val id:String,val name:String,val institutionId:String,val institutionName:String,val role:String,val canPost:Boolean,val logoKey:String,val lastMessage:RoomLine?=null){
     val logoChannel:String get()=when(logoKey){"sk"->"school";"smk"->"secondary";"um"->"university";else->liveInstitutionLogoChannel(institutionId)}
 }
 private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String,val created:Long)
@@ -39,7 +39,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         while(true){
             try{
                 val a=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms")
-                rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optString("logoKey",""))}
+                rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optString("logoKey",""),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
                 if(rooms.none{it.id==selected})selected=""
                 if(rooms.none{it.institutionId==filter})filter=""
                 error=""
@@ -79,8 +79,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                                 Surface(color=if(r.id==selected)Color(0xFFEAEAEA) else Color.White,modifier=Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),shape=RoundedCornerShape(12.dp)){
                                     TextButton(onClick={selected=r.id},modifier=Modifier.fillMaxWidth().heightIn(min=68.dp)){
                                         GroupAvatar(r.logoChannel,r.institutionName,48.dp)
-                                        Column(Modifier.weight(1f).padding(horizontal=10.dp)){Text(if(r.id.startsWith("community-"))r.name.uppercase() else r.name,fontWeight=FontWeight.Bold);Text(r.role+" · "+if(r.canPost)"Group room" else "Read only",style=MaterialTheme.typography.labelSmall)}
-                                        Text("›")
+                                        Column(Modifier.weight(1f).padding(horizontal=10.dp)){Text(if(r.id.startsWith("community-"))r.name.uppercase() else r.name,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis);Text(r.lastMessage?.let{(if(it.own)"You" else it.sender)+": "+it.text} ?: (r.role+" · "+if(r.canPost)"Group room" else "Read only"),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)}
+                                        r.lastMessage?.let{Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(it.created)),style=MaterialTheme.typography.labelSmall,maxLines=2)}
                                     }
                                 }
                             }
@@ -153,7 +153,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 busy=true
                 scope.launch{try{
                     LiveTransport.request(path,JSONObject().put("id",retryId).put("text",text),token)
-                    draft="";retryId="";retryText="";refresh()
+                    draft="";retryId="";retryText=""
+                    try{refresh()}catch(e:CancellationException){throw e}catch(_:Exception){status="Message accepted by server. Refreshing conversation…"}
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Delivery not confirmed. Retry the same message."}finally{busy=false}}
             }){Text("➤",style=MaterialTheme.typography.titleLarge)}
         }else Text("Read-only room",modifier=Modifier.padding(12.dp))

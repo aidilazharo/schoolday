@@ -146,9 +146,14 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   const posts=await Promise.all([call(roomPath,groupMessage,a.token),call(roomPath,groupMessage,a.token)]);
   assert.deepEqual(posts.map(r=>r.status),[200,200]);
   assert.equal((await call(roomPath,{...groupMessage,text:'changed'},a.token)).status,409);
+  const preview=(await call(roomList,undefined,b.token)).data.rooms[0].lastMessage;
+  assert.equal(preview.id,groupMessage.id);assert.equal(preview.text,groupMessage.text);assert.equal(preview.own,false);assert.ok(Number.isSafeInteger(preview.created));
+  assert.equal((await call(roomList,undefined,a.token)).data.rooms.find(r=>r.id==='test-class').lastMessage.own,true);
+  assert.deepEqual((await call(roomList,undefined,stranger.token)).data.rooms,[]);
   const history=(await call(roomPath,undefined,b.token)).data.messages;
   assert.equal(history.length,1);assert.equal(history[0].text,groupMessage.text);assert.equal(history[0].own,false);
   await pool.query("UPDATE institution_room_messages SET hidden=true WHERE id=$1",[groupMessage.id]);
+  assert.equal((await call(roomList,undefined,b.token)).data.rooms[0].lastMessage,null);
   assert.deepEqual((await call(roomPath,undefined,b.token)).data.messages,[]);
   await pool.query("UPDATE institution_room_members SET active=false WHERE room_id='test-class' AND user_id=$1",[b.user.id]);
   assert.equal((await call(roomPath,undefined,b.token)).status,404);

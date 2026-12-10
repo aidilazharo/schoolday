@@ -171,3 +171,5 @@
 .schoolday-room-detail .live-chat-composer textarea{background:white;border:1px solid #dedbd5;border-radius:24px;resize:none}
 .schoolday-room-detail .live-chat-composer button{display:grid;place-items:center;background:#087a54;border-radius:50%;min-width:46px;width:46px;height:46px;padding:0;flex:none}
 .schoolday-room-detail .live-chat-composer button:disabled{opacity:.45}
+
+.schoolday-room-preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}.schoolday-room-preview-time{font-size:10px;color:#666;max-width:65px;flex:none;text-align:right;line-height:1.2}
