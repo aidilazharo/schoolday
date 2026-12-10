@@ -16,6 +16,7 @@ import {initializeStorage,disabledStorage} from './storage.mjs';
 import { createBrevoSender } from './brevo.mjs';
 import { serviceConfig } from './service-config.mjs';
 import { build } from '../scripts/build-content.mjs';
+import {manifest,planHash,pendingMigrations} from '../scripts/production-db.mjs';
 const { Pool } = pg;
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const contentPath = /^\/v1\/(?:manifest(?:\.sig)?\.json|points\/(?:policy|versions\/v[1-9][0-9]*)\.json|quizzes\/[A-Z]{2}\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\/[a-zA-Z0-9-]+\/v[1-9][0-9]*\.json)$/;
@@ -94,6 +95,16 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
       if (!['GET','HEAD'].includes(req.method)) return json(405, {error:'method_not_allowed'});
       if (path === '/health' || path === '/v1/health' || path === '/') {
         return json(200, {status:'ok', apiVersion:1, mode, capabilities});
+      }
+      if (path === '/health/schema') {
+        if(!pool)return json(503,{status:'not_ready',reason:'database'});
+        try {
+          const rows=await manifest();
+          const installed=(await pool.query('SELECT id,checksum FROM public.schema_migrations ORDER BY id')).rows;
+          const pending=pendingMigrations(rows,installed);
+          if(pending.length)return json(503,{status:'not_ready',reason:'migration',pending:pending.map(r=>r.id)});
+          return json(200,{status:'ready',schemaPlan:planHash(rows)});
+        } catch {return json(503,{status:'not_ready',reason:'schema'});}
       }
       if (path === '/health/community') {
         if(!pool||!capabilities.institutionRooms)return json(503,{status:'not_ready',reason:'disabled'});
