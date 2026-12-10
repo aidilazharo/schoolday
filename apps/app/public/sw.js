@@ -18,3 +18,6 @@ self.addEventListener('fetch',event=>{
  if(event.request.mode==='navigate')event.respondWith((async()=>{const c=await caches.open(CACHE);try{const response=await fetch(event.request,{cache:'no-store'});if(response.ok)return response}catch{}return (await c.match(scope.href))||Response.error()})());
  else if(u.pathname.startsWith(scope.pathname+'assets/'))event.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(event.request))||fetch(event.request)})());
 });
+
+self.addEventListener('push',event=>{event.waitUntil(self.registration.showNotification('Schoolday',{body:'You have a new notification. Open Schoolday to view it.',tag:'schoolday',data:{url:scope.href}}))});
+self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const target=windows.find(c=>c.url.startsWith(scope.href));if(target)await target.focus();else await self.clients.openWindow(scope.href)})())});
