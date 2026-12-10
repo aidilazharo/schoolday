@@ -288,6 +288,37 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  const re=await call('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get('tic-1@example.invalid')});
  assert.equal(re.data.welcomePointsGranted,0);assert.equal(await bal(re.data.token),101);
 
+
+ const rank=awards+'/leaderboard';
+ assert.equal((await call(rank,undefined)).status,401);
+ assert.deepEqual((await call(rank,undefined,a)).data.leaders,[]);
+ assert.equal((await call(rank+'/visibility',{enabled:'true'},a)).status,400);
+ assert.equal((await call(rank+'/visibility',{enabled:true},a)).status,200);
+ assert.equal((await call(rank+'/visibility',{enabled:true},b)).status,200);
+ const leaders=(await call(rank,undefined,c)).data.leaders;
+ assert.deepEqual(leaders.map(r=>r.points),[101,99]);
+ assert.deepEqual(leaders.map(r=>r.rank),[1,2]);
+ assert.equal(leaders[0].fullName,'Game tester 1');
+ assert.deepEqual(Object.keys(leaders[0]).sort(),['fullName','id','institutions','points','rank']);
+ assert.equal((await call(rank+'/profile/'+leaders[0].id,undefined,c)).data.profile.points,101);
+ assert.equal((await call(rank+'/visibility',{enabled:false},a)).status,200);
+ assert.equal((await call(rank+'/profile/'+leaders[0].id,undefined,c)).status,404);
+ assert.equal((await call(rank,undefined,c)).data.leaders.length,1);
+ const learn='/v1/auth/learn';
+ const study={id:'ac1d0000-0000-4000-8000-000000000077',kind:'tasks',title:'Synthetic task',subject:'Science',notes:'Private note',link:'https://example.invalid/resource',dueDate:'2027-01-01',status:'pending'};
+ assert.equal((await call(learn+'/records',undefined)).status,401);
+ assert.equal((await call(learn+'/save',{...study,link:'javascript:alert(1)'},a)).status,400);
+ assert.equal((await call(learn+'/save',{...study,dueDate:'2027-02-30'},a)).status,400);
+ assert.equal((await call(learn+'/save',study,a)).status,200);
+ assert.equal((await call(learn+'/save',{...study,status:'completed'},a)).status,200);
+ assert.equal((await call(learn+'/save',study,b)).status,409);
+ assert.deepEqual((await call(learn+'/records',undefined,b)).data.records,[]);
+ assert.equal((await call(learn+'/delete',{id:study.id},b)).status,200);
+ assert.equal((await call(learn+'/records',undefined,a)).data.records.length,1);
+ assert.deepEqual((await call(learn+'/progress',undefined,a)).data.counts.find(r=>r.kind==='tasks'),{kind:'tasks',total:1,done:1});
+ assert.equal((await call(learn+'/delete',{id:study.id},a)).status,200);
+ assert.deepEqual((await call(learn+'/records',undefined,a)).data.records,[]);
+
  const me='/v1/auth/me';
  assert.equal((await call(me+'/settings',undefined)).status,401);
  const settings=await call(me+'/settings',undefined,a);
