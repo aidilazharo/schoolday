@@ -199,13 +199,15 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Games"){
             LiveTicTacToe(activeSession.token,Modifier.weight(1f))
+        }else if(activeSession!=null&&page in liveMeModules){
+            key(activeSession.id,page){LiveMe(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
         }else if(activeSession!=null&&page in liveAwardModules){
             key(activeSession.id,page){LiveAwards(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
         }else if(activeSession!=null&&page=="ModuleMenu"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(ModuleNavigation.label(menuCategory,"en"),style=MaterialTheme.typography.headlineSmall)
                 SchoolModules.destinations(menuCategory,"",false,age=18).forEach{m->
-                    val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games") || m.id in liveAwardModules
+                    val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games") || m.id in liveAwardModules || m.id in liveMeModules
                     OutlinedButton(onClick={if(m.id=="Quiz")quizRevision++ else page=m.id},enabled=available,modifier=Modifier.fillMaxWidth()){
                         Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)
                     }
