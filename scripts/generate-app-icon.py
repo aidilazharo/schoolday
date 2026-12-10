@@ -1,5 +1,6 @@
 """Generate native and Google Play icons from the shared vector design."""
 from pathlib import Path
+import sys
 from PIL import Image, ImageDraw
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -26,10 +27,21 @@ icon=im.resize((1024,1024),Image.Resampling.LANCZOS)
 assert icon.mode=="RGB" and icon.size==(1024,1024)
 dest=ROOT/"apps/ios/Schoolday/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
 dest.parent.mkdir(parents=True,exist_ok=True)
-icon.save(dest,format="PNG",optimize=True)
+# The committed iOS icon is the release asset. Ordinary logo/store generation
+# must not rewrite it (PNG encoders can produce different bytes across hosts).
+# Fresh build contexts without the asset may generate it; deliberate branding
+# changes can explicitly refresh it and commit the result.
+if not dest.exists() or "--refresh-ios" in sys.argv[1:]:
+    icon.save(dest,format="PNG",optimize=True)
+    print("Generated opaque 1024px Schoolday app icon")
+else:
+    with Image.open(dest) as existing:
+        if existing.size != (1024,1024) or existing.mode != "RGB":
+            raise ValueError("Committed iOS icon must be opaque RGB 1024x1024; review branding asset")
+        existing.verify()
+    print("Preserved committed iOS app icon")
 play=ROOT/"store-listing/generated/icon.png"
 play.parent.mkdir(parents=True,exist_ok=True)
 icon.resize((512,512),Image.Resampling.LANCZOS).convert("RGBA").save(play,format="PNG",optimize=True)
 assert play.stat().st_size <= 1024*1024
 print("Generated 512px Google Play icon")
-print("Generated opaque 1024px Schoolday app icon")
