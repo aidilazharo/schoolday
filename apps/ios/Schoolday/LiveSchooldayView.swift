@@ -165,7 +165,7 @@ struct LiveSchooldayView: View {
         NavigationStack {
             Group {
             if let session, page == "Chats" {
-                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onBrowse:{joinedRoomID=nil;menuCategory="Campus";page="Institutions"}).id(session.user.id)
+                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onMore:{page="ModuleMenu"}).id(session.user.id)
             } else if let session, page == "Institutions" {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Games" {
@@ -184,7 +184,7 @@ struct LiveSchooldayView: View {
                                 HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text("In development").font(.caption).foregroundStyle(.secondary)}
                             }
                         }
-                        if menuCategory == "Connect" { Button {joinedRoomID=nil;menuCategory="Campus";page="Institutions"} label:{Label("Join group",systemImage:"person.2.badge.plus")};Button {page="Private"} label:{Label("Private chat",systemImage:"lock.bubble")} }
+                        if menuCategory == "Connect" { Button {joinedRoomID=nil;menuCategory="Connect";page="Chats"} label:{Label("Join group",systemImage:"person.2.badge.plus")};Button {page="Private"} label:{Label("Private chat",systemImage:"lock.bubble")} }
                     }
                 }
             } else {
@@ -302,7 +302,7 @@ struct LiveSchooldayView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Circle().fill(serviceDotColor).frame(width: 8, height: 8)
-                        Text("v" + (Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "0.0.1")).font(.caption).foregroundStyle(.primary)
+                        Text("Service status").font(.caption).foregroundStyle(.primary)
                     }
                 }.buttonStyle(.plain).disabled(checkingService).accessibilityLabel(serviceDotLabel + ". Check again") }
             }
@@ -312,8 +312,8 @@ struct LiveSchooldayView: View {
             .safeAreaInset(edge:.bottom){
                 if session != nil {
                     HStack(spacing:0){
-                        ForEach(SchoolModules.categories,id:\.self){name in
-                            Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Campus" ? "Institutions":"ModuleMenu";nearbyEnabled=false } } label:{
+                        ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
+                            Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Connect" ? "Chats":"ModuleMenu";nearbyEnabled=false } } label:{
                                 VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2");Text(ModuleNavigation.label(name,"en")).font(.caption2)}
                                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color(red:0.04,green:0.48,blue:0.33) : Color.secondary)
                             }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(menuCategory==name ? .isSelected:[])
@@ -597,13 +597,28 @@ private struct LiveInstitutionRooms:View {
     let token:String
     let enabled:Bool
     let initialRoomID:String?
-    let onBrowse:()->Void
+    let onMore:()->Void
     @State private var rooms:[InstitutionRoomRecord]=[]
     @State private var selected:String?
     @State private var search=""
     @State private var institution=""
     @State private var loading=true
     @State private var error=""
+    @State private var directory:PublicInstitutionPack?
+    @State private var directoryError=""
+    @State private var joining:String?
+    @State private var joinError=""
+    @State private var refreshID=0
+    @FocusState private var searchFocused:Bool
+    private var matches:[PublicInstitution] {
+        let q=search.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard q.count>=2,let directory else{return []}
+        let joined=Set(rooms.filter{$0.id.hasPrefix("community-")}.map(\.institutionId))
+        return Array(directory.institutions.lazy.filter{item in
+            let alias=item.name.lowercased().replacingOccurrences(of:"sekolah menengah kebangsaan ",with:"smk ").replacingOccurrences(of:"sekolah kebangsaan ",with:"sk ").replacingOccurrences(of:"sekolah jenis kebangsaan (c) ",with:"sjkc ").replacingOccurrences(of:"sekolah jenis kebangsaan (t) ",with:"sjkt ")
+            return !joined.contains(item.id) && (item.name+" "+alias+" "+(item.state ?? "")+" "+(item.code ?? "")).localizedCaseInsensitiveContains(q)
+        }.prefix(250))
+    }
     private var visible:[InstitutionRoomRecord] {
         rooms.filter { r in
             (institution.isEmpty || institution==r.institutionId) &&
@@ -626,8 +641,9 @@ private struct LiveInstitutionRooms:View {
                 if let current { LiveInstitutionThread(room:current,token:token,back:wide ? nil : {selected=nil}).id(current.id) }
                 else if wide { Text("Select a school or university room").foregroundStyle(.secondary).frame(maxWidth:.infinity,maxHeight:.infinity) }
             }
-        }.task(id:enabled){
-            selected=initialRoomID
+        }.task(id:token){await loadDirectory()}
+        .task(id:"\(enabled)-\(refreshID)"){
+            if refreshID==0{selected=initialRoomID}
             if !enabled { rooms=[];selected=nil;loading=false;return }
             loading=true
             while !Task.isCancelled {
@@ -648,18 +664,18 @@ private struct LiveInstitutionRooms:View {
     }
     private var sidebar:some View {
         VStack(alignment:.leading,spacing:10){
-            HStack { Spacer();Button(action:onBrowse){Label("Join group",systemImage:"plus.circle")}.font(.subheadline).tint(Color(red:0.04,green:0.48,blue:0.33)) }.padding(.horizontal,16).padding(.vertical,4)
+            HStack { Button(action:onMore){Image(systemName:"ellipsis.circle")}.accessibilityLabel("Connect options");Spacer();Button{institution="";searchFocused=true}label:{Label("Join group",systemImage:"plus.circle")}.font(.subheadline) }.padding(.horizontal,16).padding(.vertical,4)
             if !rooms.isEmpty {
                 Picker("Education workspace",selection:$institution){
                     Text("All my institutions").tag("")
                     ForEach(institutionIDs,id:\.self){ id in Text((rooms.first{$0.institutionId==id}?.institutionName ?? id).uppercased()).tag(id) }
                 }.pickerStyle(.menu).padding(.horizontal,12).onChange(of:institution){_,_ in selected=nil}
             }
-            HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField("Search rooms",text:$search);if !search.isEmpty{Button{search=""}label:{Image(systemName:"xmark.circle.fill")}}}.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
+            HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField("Search groups or institutions",text:$search).focused($searchFocused);if !search.isEmpty{Button{search=""}label:{Image(systemName:"xmark.circle.fill")}}}.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
             if !enabled { Text("Institution rooms are not currently enabled.").foregroundStyle(.secondary).padding(16) }
             else if loading { ProgressView().padding(16) }
             else if !error.isEmpty { Text(error).padding(16) }
-            else if rooms.isEmpty { Text("No institution chats yet. Open Community to join a group.").foregroundStyle(.secondary).padding(16) }
+            else if rooms.isEmpty { Text("No joined groups yet. Search for a school or university to join.").foregroundStyle(.secondary).padding(16) }
             ScrollView{
                 LazyVStack(alignment:.leading,spacing:2){
                     ForEach(institutionIDs,id:\.self){ id in
@@ -674,9 +690,37 @@ private struct LiveInstitutionRooms:View {
                             }
                         }
                     }
+                    if search.trimmingCharacters(in:.whitespacesAndNewlines).count>=2 {
+                        Text("Find a group").font(.caption.bold()).foregroundStyle(.secondary).padding(10)
+                        if !joinError.isEmpty{Text(joinError).font(.caption).padding(8)}
+                        if !directoryError.isEmpty{Text(directoryError).font(.caption);Button("Retry"){Task{await loadDirectory()}}}
+                        else if directory==nil{ProgressView("Loading institutions…")}
+                        else if matches.isEmpty{Text("No new matching institutions.").font(.caption).padding(8)}
+                        ForEach(matches){item in
+                            Button{Task{await join(item)}}label:{
+                                HStack{LiveInstitutionDirectoryRow(item:item);Spacer();Text(joining==item.id ? "Joining…" : "Join").font(.caption)}
+                                    .padding(10)
+                            }.disabled(!enabled || joining != nil)
+                        }
+                        Text("Membership does not verify affiliation.").font(.caption2).foregroundStyle(.secondary).padding(8)
+                    }
                 }.padding(.horizontal,8)
             }
         }.padding(.top,8)
+    }
+    @MainActor private func loadDirectory() async {
+        directoryError=""
+        do {let p:PublicInstitutionPack=try await liveRequest("/v1/institutions/MY");if !Task.isCancelled{directory=p}}
+        catch {if !Task.isCancelled{directoryError="Directory unavailable. Try again."}}
+    }
+    @MainActor private func join(_ item:PublicInstitution) async {
+        guard enabled,joining==nil else{return};joining=item.id;joinError="";defer{joining=nil}
+        do {
+            let result:CommunityJoinResult=try await liveRequest("/v1/rooms/community/join",["institutionId":item.id],token:token)
+            let list:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token)
+            guard !Task.isCancelled else{return}
+            rooms=list.rooms;institution="";search="";searchFocused=false;selected=result.roomId;refreshID+=1
+        }catch{if !Task.isCancelled{joinError="Unable to open group. Check connection and retry."}}
     }
 }
 private struct LiveInstitutionThread:View {
