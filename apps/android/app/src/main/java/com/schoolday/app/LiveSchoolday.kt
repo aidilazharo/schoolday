@@ -194,7 +194,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         key(session?.token,quizRevision){StartupQuiz(session?.token)}
         val activeSession=session
         if(activeSession!=null&&page=="Chats"){
-            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{joinedRoomId="";menuCategory="Campus";page="Institutions"})}
+            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{page="ModuleMenu"})}
         }else if(activeSession!=null&&page=="Institutions"){
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Games"){
@@ -212,7 +212,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                         Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)
                     }
                 }
-                if(menuCategory=="Connect"){OutlinedButton(onClick={joinedRoomId="";menuCategory="Campus";page="Institutions"},modifier=Modifier.fillMaxWidth()){Text("Join group")};OutlinedButton(onClick={page="Private"},modifier=Modifier.fillMaxWidth()){Text("Private chat")}}
+                if(menuCategory=="Connect"){OutlinedButton(onClick={joinedRoomId="";menuCategory="Connect";page="Chats"},modifier=Modifier.fillMaxWidth()){Text("Join group")};OutlinedButton(onClick={page="Private"},modifier=Modifier.fillMaxWidth()){Text("Private chat")}}
             }
         }else{
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -316,7 +316,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         if(s==null){
             Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){
                 Row(Modifier.clickable(enabled=!checking){scope.launch{refreshService()}}.semantics{contentDescription=dotLabel+". Check again"}.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
-                    Box(Modifier.size(8.dp).background(dotColor,CircleShape));Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
+                    Box(Modifier.size(8.dp).background(dotColor,CircleShape));Text("Service status",style=MaterialTheme.typography.labelSmall)
                 }
             }
         }else HorizontalDivider()
@@ -325,8 +325,8 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         if(activeSession!=null){
             HorizontalDivider()
             NavigationBar(containerColor=Color.White){
-                listOf("Connect" to "▤","Learn" to "▧","Campus" to "▦","Achievements" to "★","Me" to "○").forEach{(name,symbol)->
-                    NavigationBarItem(selected=menuCategory==name,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Campus")"Institutions" else "ModuleMenu";nearbyEnabled=false}},icon={Text(symbol)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1)},enabled=!busy)
+                listOf("Connect" to "▤","Learn" to "▧","Achievements" to "★","Me" to "○").forEach{(name,symbol)->
+                    NavigationBarItem(selected=menuCategory==name,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Connect")"Chats" else "ModuleMenu";nearbyEnabled=false}},icon={Text(symbol)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1)},enabled=!busy)
                 }
             }
         }
