@@ -64,6 +64,19 @@ with open(sys.argv[1], "wb") as f:
     }, f)
 PY
 cd "$ROOT/apps/ios"
+# Signing runs in an isolated checkout. Normalize opaque grayscale/palette assets
+# to RGB without changing appearance or rewriting the managed server checkout.
+python3 - <<'PY'
+from pathlib import Path
+from PIL import Image
+p=Path("Schoolday/Assets.xcassets/AppIcon.appiconset/AppIcon.png")
+with Image.open(p) as im:
+    if im.size != (1024,1024) or im.convert("RGBA").getchannel("A").getextrema() != (255,255):
+        raise SystemExit("Invalid iOS app icon")
+    if im.mode != "RGB":
+        rgb=im.convert("RGB")
+        rgb.save(p,format="PNG",optimize=True)
+PY
 push_args=()
 if [[ "${SCHOOLDAY_IOS_PUSH_ENABLED:-false}" == true ]]; then push_args=(CODE_SIGN_ENTITLEMENTS=Schoolday-Push.entitlements); fi
 xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -configuration Release \
