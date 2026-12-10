@@ -50,3 +50,17 @@ grep -Fq 'publish: completed / skipped' <<< "$report"
 bash scripts/check-publishing.sh all
 [[ "$(cat "$MOCK_DISPATCHES")" == deploy-web.yml ]]
 echo "Release change gate and watchdog tests passed"
+
+# godo serializes false deploy_on_push as an omitted key. Preserve strict source
+# validation while accepting that representation and rejecting true/malformed values.
+python3 - "$src/scripts/deploy-migrated.py" <<'PY'
+import importlib.util, sys
+spec=importlib.util.spec_from_file_location("deployment_guard",sys.argv[1])
+module=importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+for github,expected in [({},True),({"deploy_on_push":False},True),({"deploy_on_push":True},False),({"deploy_on_push":None},False),({"deploy_on_push":"false"},False),({"deploy_on_push":0},False),(None,False)]:
+    assert module.autodeploy_disabled({"github":github}) is expected
+assert not module.autodeploy_disabled(None)
+assert not module.autodeploy_disabled({})
+print("DigitalOcean Autodeploy guard tests passed")
+PY
