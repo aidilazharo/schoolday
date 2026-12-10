@@ -170,13 +170,15 @@ struct LiveSchooldayView: View {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Games" {
                 LiveTicTacToeView(token:session.token,balance:$learningBalance)
+            } else if let session, liveMeModules.contains(page) {
+                LiveMeView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
             } else if let session, liveAwardModules.contains(page) {
                 LiveAwardsView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
             } else if session != nil && page == "ModuleMenu" {
                 Form {
                     Section(ModuleNavigation.label(menuCategory,"en")){
                         ForEach(SchoolModules.destinations(menuCategory,"",minor:false,age:18)) { m in
-                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" || m.id == "Games" || liveAwardModules.contains(m.id) {
+                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" || m.id == "Games" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) {
                                 Button { if m.id == "Quiz" {showStartupQuiz=true} else {page=m.id} } label:{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id))}
                             }else{
                                 HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text("In development").font(.caption).foregroundStyle(.secondary)}
@@ -1092,5 +1094,121 @@ private struct LiveAwardsView:View {
         guard !busy else{return};busy=true;error="";defer{busy=false}
         do{let _:LiveOK=try await liveRequest(root+"/delete",["id":value.id],token:token);records.removeAll{$0.id==value.id};if draft?.id==value.id{draft=nil}}
         catch{self.error=error.localizedDescription}
+    }
+}
+
+private let liveMeModules:Set<String>=["FamilyControls","Security","Support"]
+private struct LiveFamilyLink:Decodable,Identifiable {
+    let id:String;let outgoing:Bool;let contact:String;let name:String;let status:String;let expiresAt:Int64;let institutions:[String]
+}
+private struct LiveFamilyList:Decodable {let links:[LiveFamilyLink]}
+private struct LiveSecurityState:Decodable {
+    struct Session:Decodable {let expiresAt:Int64;let current:Bool}
+    let sessions:[Session];let sessionDays:Int
+}
+private struct LiveSupportTicket:Decodable,Identifiable {let id:String;let category:String;let subject:String;let details:String;let status:String;let created:Int64}
+private struct LiveSupportList:Decodable {let requests:[LiveSupportTicket]}
+private struct LiveSupportCreated:Decodable {let reference:String}
+private struct LiveRevoked:Decodable {let revoked:Int}
+private struct LiveMeView:View {
+    let module:String
+    let token:String
+    let onBack:()->Void
+    @State private var family:[LiveFamilyLink]=[]
+    @State private var security:LiveSecurityState?
+    @State private var tickets:[LiveSupportTicket]=[]
+    @State private var email=""
+    @State private var category="technical"
+    @State private var subject=""
+    @State private var details=""
+    @State private var ticketId=""
+    @State private var loading=true
+    @State private var busy=false
+    @State private var error=""
+    @State private var notice=""
+    @State private var confirmRevoke=false
+    private let root="/v1/auth/me"
+    private let categories=["technical","safety","account","privacy","feedback"]
+    private var title:String {module=="FamilyControls" ? "Family":module=="Security" ? "Settings":"Help & safety"}
+    private func date(_ n:Int64)->String{Date(timeIntervalSince1970:Double(n)/1000).formatted()}
+    var body:some View {
+        Form {
+            Section{Button("‹ Me",action:onBack).disabled(busy);Text(title).font(.title2.bold())}
+            if !error.isEmpty{Section{Text(error).foregroundStyle(.red)}}
+            if !notice.isEmpty{Section{Text(notice)}}
+            if module=="FamilyControls" {
+                Section("Invite family") {
+                    Text("Invite another adult to share joined institution names for 30 days. They must accept in Schoolday. No messages, grades, points or device control are shared. No email is sent.").font(.caption)
+                    TextField("Family member email",text:$email).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                    Button("Send request"){perform {let _:LiveOK=try await liveRequest(root+"/family/invite",["email":email],token:token);email="";notice="Request saved. Ask your family member to open Family in Schoolday."}}.disabled(busy || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                }
+                Section("Family requests") {
+                    if loading{ProgressView()}else if family.isEmpty{Text("No family requests yet.")}
+                    ForEach(family){r in
+                        VStack(alignment:.leading,spacing:8){
+                            Text(r.name.isEmpty ? r.contact:r.name).font(.headline)
+                            Text((r.outgoing ? "Sent":"Received")+" · "+r.status)
+                            if ["pending","accepted"].contains(r.status){Text("Expires "+date(r.expiresAt)).font(.caption)}
+                            if !r.outgoing && r.status=="pending" {
+                                Text("Accepting shares your joined institution names with "+r.contact+" for 30 days.").font(.caption)
+                                HStack{Button("Accept sharing"){respond(r,"accept")}.buttonStyle(.borderless);Button("Decline"){respond(r,"decline")}.buttonStyle(.borderless)}.disabled(busy)
+                            }
+                            if r.outgoing && r.status=="accepted"{
+                                Text("Shared institutions").font(.headline)
+                                if r.institutions.isEmpty{Text("No active memberships shared.")}
+                                ForEach(r.institutions,id:\.self){name in Text(name)}
+                            }
+                            if ["pending","accepted"].contains(r.status){Button(r.status=="accepted" ? "Stop sharing":"Cancel request",role:.destructive){respond(r,"revoke")}.buttonStyle(.borderless).disabled(busy)}
+                        }
+                    }
+                }
+            } else if module=="Security" {
+                Section("Account security"){Text("Login sessions last 30 days after verification. Never share your login code.")}
+                Section("Active sessions"){
+                    if loading{ProgressView()}else if let security {
+                        Text("\(security.sessions.count) active sessions")
+                        ForEach(Array(security.sessions.enumerated()),id:\.offset){entry in Text((entry.element.current ? "This session":"Other session")+" · Expires "+date(entry.element.expiresAt))}
+                        Button("Sign out other sessions",role:.destructive){confirmRevoke=true}.disabled(busy || !security.sessions.contains(where:{!$0.current}))
+                    }
+                }
+                Section{Link("Privacy policy and account deletion",destination:URL(string:"https://schoolday.my/privacy/")!)}
+            } else {
+                Section("Support"){
+                    Link("Contact cs@schoolday.my",destination:URL(string:"mailto:cs@schoolday.my")!)
+                    Text("For immediate danger, contact local emergency services. Do not include passwords, login codes, NRIC or private messages. Requests are stored privately for review; this is not a live emergency or moderation service.").font(.caption)
+                }
+                Section("New request"){
+                    Picker("Category",selection:$category){ForEach(categories,id:\.self){c in Text(c).tag(c)}}
+                    TextField("Subject",text:$subject)
+                    TextField("Description",text:$details,axis:.vertical)
+                    Button("Submit request"){
+                        if ticketId.isEmpty{ticketId=UUID().uuidString.lowercased()}
+                        perform{let r:LiveSupportCreated=try await liveRequest(root+"/support/create",["id":ticketId,"category":category,"subject":subject,"details":details],token:token);notice="Request recorded. Reference: "+r.reference;subject="";details="";ticketId=""}
+                    }.disabled(busy || subject.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || details.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || subject.count>160 || details.count>2000)
+                }
+                Section("My requests"){
+                    if loading{ProgressView()}else if tickets.isEmpty{Text("No support requests yet.")}
+                    ForEach(tickets){r in VStack(alignment:.leading,spacing:6){Text(r.subject).font(.headline);Text(r.category+" · "+r.status+" · "+date(r.created));Text(r.details);Text("Reference: "+r.id).font(.caption)}}
+                }
+            }
+            Section{Button("Refresh"){Task{await load()}}.disabled(busy || loading)}
+        }
+        .task(id:token+module){await load()}
+        .alert("Sign out every other session?",isPresented:$confirmRevoke){Button("Sign out others",role:.destructive){perform{let r:LiveRevoked=try await liveRequest(root+"/sessions/revoke-others",[:],token:token);notice="Revoked \(r.revoked) other sessions."}};Button("Cancel",role:.cancel){}}
+    }
+    @MainActor private func load() async {
+        loading=true;error="";defer{loading=false}
+        do{
+            if module=="FamilyControls"{let r:LiveFamilyList=try await liveRequest(root+"/family",token:token);family=r.links}
+            else if module=="Security"{security=try await liveRequest(root+"/settings",token:token)}
+            else{let r:LiveSupportList=try await liveRequest(root+"/support",token:token);tickets=r.requests}
+        }catch{if !Task.isCancelled{self.error=error.localizedDescription}}
+    }
+    @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){
+        guard !busy else{return};busy=true;error="";notice=""
+        Task{defer{busy=false};do{try await action();await load()}catch{self.error=error.localizedDescription}}
+    }
+    @MainActor private func respond(_ r:LiveFamilyLink,_ action:String){
+        perform{let _:LiveOK=try await liveRequest(root+"/family/respond",["id":r.id,"action":action],token:token);if action=="accept"{notice="Sharing enabled for 30 days."}}
     }
 }
