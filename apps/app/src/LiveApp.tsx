@@ -1,6 +1,7 @@
 import {useState,useEffect,useRef} from 'react';
 import './live.css';
 import {StartupQuiz} from './StartupQuiz';
+import {UpdateNotice} from './UpdateNotice';
 import {LiveTicTacToe} from './LiveTicTacToe';
 import {categories,destinations} from './moduleCatalog';
 import {navLabel,modulePaths} from './moduleNavigation';
@@ -139,6 +140,7 @@ export function LiveApp(){
   void check();return()=>{active=false;window.clearTimeout(timer)};
  },[restoring,session?.user.id,session?.expiresAt]);
  return <main className={"live-shell"+(session?" live-workspace":"")}>{session&&<header className="live-status-header"><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small data-app-version>{version}</small></span></header>}
+ <UpdateNotice installed={version.startsWith('v')?version.slice(1):''}/>
  <StartupQuiz key={(session?.token||'guest')+':'+quizRevision} token={session?.token} request={api}/>
  {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
  {!base&&<p role="alert">Account service is not configured. Ask the Schoolday administrator.</p>}
