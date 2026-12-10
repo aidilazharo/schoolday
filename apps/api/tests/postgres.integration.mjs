@@ -249,6 +249,25 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  const root='/v1/auth/games/tic',id='ac1d0000-0000-4000-8000-000000000001';
  const bal=async token=>{const r=await call('/v1/auth/activity-points',undefined,token);assert.equal(r.status,200,JSON.stringify(r.data));return r.data.balance};
  assert.equal(await bal(a),100);assert.equal(await bal(b),100);
+ const awards='/v1/auth/awards';
+ assert.equal((await call(awards+'/wallet',undefined)).status,401);
+ const wallet=await call(awards+'/wallet',undefined,a);assert.equal(wallet.status,200);assert.equal(wallet.data.balance,100);assert.equal(wallet.data.history[0].kind,'welcome');assert.equal(wallet.data.history[0].delta,100);
+ const record={id:'ac1d0000-0000-4000-8000-000000000099',kind:'credentials',title:'Example certificate',organization:'Example institution',details:'Self-reported',status:'recorded'};
+ assert.equal((await call(awards+'/save',{...record,status:'verified'},a)).status,400);
+ assert.equal((await call(awards+'/save',record,a)).status,200);
+ assert.equal((await call(awards+'/save',{...record,title:'Edited certificate'},a)).status,200);
+ assert.equal((await call(awards+'/records',undefined,a)).data.records[0].title,'Edited certificate');
+ assert.deepEqual((await call(awards+'/records',undefined,b)).data.records,[]);
+ assert.equal((await call(awards+'/save',record,b)).status,409);
+ assert.equal((await call(awards+'/delete',{id:record.id},b)).status,200);
+ assert.equal((await call(awards+'/records',undefined,a)).data.records.length,1);
+ assert.equal((await call(awards+'/delete',{id:record.id},a)).status,200);
+ assert.deepEqual((await call(awards+'/records',undefined,a)).data.records,[]);
+ for(const [i,kind,status] of [[1,'portfolio','completed'],[2,'career','applied']]){
+  const item={...record,id:'ac1d0000-0000-4000-8000-00000000009'+i,kind,status};assert.equal((await call(awards+'/save',item,a)).status,200);
+ }
+ assert.equal((await call(awards+'/records',undefined,a)).data.records.length,2);
+
  assert.equal((await call(root+'/create',{id},a)).status,200);
  assert.equal((await call(root+'/join',{id},a)).status,400);
  assert.equal((await call(root+'/join',{id},b)).status,200);
