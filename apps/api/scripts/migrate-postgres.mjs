@@ -20,7 +20,7 @@ export async function migrate(pool,{directory=new URL('../migrations/',import.me
         if(existing && existing.checksum!==checksum)throw Error('Migration checksum mismatch: '+id);
         if(!existing){await db.query(raw.toString('utf8'));await db.query('INSERT INTO schema_migrations(id,checksum) VALUES($1,$2)',[id,checksum]);}
         await db.query('COMMIT');
-      }catch(error){await db.query('ROLLBACK').catch(()=>{});throw error}
+      }catch(error){await db.query('ROLLBACK').catch(()=>{});const code=/^[0-9A-Z]{5}$/.test(error?.code||'')?error.code:'unknown';console.error('PostgreSQL migration failed: '+id+' SQLSTATE='+code);throw error}
     }
   }finally{db.release()}
 }
@@ -28,5 +28,5 @@ if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1]){
   if(process.env.SCHOOLDAY_ALLOW_DATABASE_MIGRATION!=='yes')throw Error('Migration approval required');
   const config=databaseConfig(process.env,{allowLocalTest:true});if(!config)throw Error('Database configuration required');
   const pool=new pg.Pool({...config,query_timeout:30000});
-  try{await migrate(pool);console.log('PostgreSQL migrations verified/applied')}catch{console.error('PostgreSQL migration failed; inspect permissions, connectivity and checksums');process.exitCode=1}finally{await pool.end()}
+  try{await migrate(pool);console.log('PostgreSQL migrations verified/applied')}catch(error){const code=/^[0-9A-Z]{5}$/.test(error?.code||'')?error.code:'unknown';console.error('PostgreSQL migration failed; SQLSTATE='+code+'; inspect permissions, connectivity and checksums');process.exitCode=1}finally{await pool.end()}
 }
