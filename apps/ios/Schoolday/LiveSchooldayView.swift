@@ -124,6 +124,7 @@ struct LiveSchooldayView: View {
     @State private var restoring = true
     @State private var page = "Chats"
     @State private var joinedRoomID:String?
+    @State private var groupThreadOpen=false
     @State private var menuCategory = "Connect"
     @State private var menuOpen = false
     @State private var target = ""
@@ -165,7 +166,7 @@ struct LiveSchooldayView: View {
         NavigationStack {
             Group {
             if let session, page == "Chats" {
-                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onMore:{page="ModuleMenu"}).id(session.user.id)
+                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onMore:{page="ModuleMenu"},onThreadChanged:{groupThreadOpen=$0}).id(session.user.id)
             } else if let session, page == "Institutions" {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Games" {
@@ -310,7 +311,7 @@ struct LiveSchooldayView: View {
             }.navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden,for:.navigationBar)
             .safeAreaInset(edge:.bottom){
-                if session != nil {
+                if session != nil && !(page=="Chats" && groupThreadOpen) {
                     HStack(spacing:0){
                         ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
                             Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Connect" ? "Chats":"ModuleMenu";nearbyEnabled=false } } label:{
@@ -608,6 +609,7 @@ private struct LiveInstitutionRooms:View {
     let enabled:Bool
     let initialRoomID:String?
     let onMore:()->Void
+    let onThreadChanged:(Bool)->Void
     @State private var rooms:[InstitutionRoomRecord]=[]
     @State private var selected:String?
     @State private var search=""
@@ -640,10 +642,12 @@ private struct LiveInstitutionRooms:View {
             HStack(spacing:0){
                 if wide || current==nil { sidebar.frame(width:wide ? min(max(geo.size.width*0.30,250),390):geo.size.width) }
                 if wide { Divider() }
-                if let current { LiveInstitutionThread(room:current,token:token,back:wide ? nil : {selected=nil}).id(current.id) }
+                if let current { LiveInstitutionThread(room:current,token:token,back:{selected=nil}).id(current.id) }
                 else if wide { Text("Select a school or university room").foregroundStyle(.secondary).frame(maxWidth:.infinity,maxHeight:.infinity) }
             }
-        }.task(id:token){await loadDirectory()}
+        }.onChange(of:current?.id,initial:true){_,value in onThreadChanged(value != nil)}
+        .onDisappear{onThreadChanged(false)}
+        .task(id:token){await loadDirectory()}
         .task(id:"\(enabled)-\(refreshID)"){
             if refreshID==0{selected=initialRoomID}
             if !enabled { rooms=[];selected=nil;loading=false;return }
@@ -739,16 +743,26 @@ private struct LiveInstitutionThread:View {
     @State private var retryID=""
     @State private var retryText=""
     @State private var showMembers=false
+    @State private var unavailable=""
+    @State private var showUnavailable=false
+    private func placeholder(_ feature:String){unavailable=feature;showUnavailable=true}
+    private var hasText:Bool{!draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty}
     private var path:String { "/v1/rooms/"+room.id+"/messages" }
     var body:some View {
         VStack(spacing:0){
-            HStack(spacing:8){
-                if let back{Button(action:back){Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel("Back")}
-                GroupAvatar(channel:room.logoChannel,title:liveInstitutionDisplayName(room.institutionName),size:40)
+            HStack(spacing:3){
+                if let back{Button(action:back){Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:34,height:44)}.accessibilityLabel("Back")}
+                GroupAvatar(channel:room.logoChannel,title:liveInstitutionDisplayName(room.institutionName),size:36)
                 VStack(alignment:.leading,spacing:2){Text(room.id.hasPrefix("community-") ? liveInstitutionDisplayName(room.name).uppercased() : room.name).font(.headline).lineLimit(1);Text("Group chat").font(.caption).foregroundStyle(.secondary)}
                 Spacer(minLength:4)
-                if room.id.hasPrefix("community-"){Button{showMembers=true}label:{Image(systemName:"person.2").frame(width:44,height:44)}.accessibilityLabel("Members & admins")}
-            }.padding(.horizontal,10).padding(.vertical,4).foregroundStyle(Color.primary).tint(Color(red:0.04,green:0.48,blue:0.33)).background(Color(uiColor:.systemBackground))
+                Button{placeholder("Voice calls")}label:{Image(systemName:"phone").frame(width:34,height:44)}.accessibilityLabel("Voice call")
+                Button{placeholder("Video calls")}label:{Image(systemName:"video").frame(width:34,height:44)}.accessibilityLabel("Video call")
+                Menu{
+                    if room.id.hasPrefix("community-"){Button("Members & admins",systemImage:"person.2"){showMembers=true}}
+                    Button("Search messages",systemImage:"magnifyingglass"){placeholder("Message search")}
+                    Button("Mute notifications",systemImage:"bell.slash"){placeholder("Mute notifications")}
+                }label:{Image(systemName:"ellipsis").rotationEffect(.degrees(90)).frame(width:30,height:44)}.accessibilityLabel("Chat menu")
+            }.padding(.horizontal,5).padding(.vertical,4).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
             Divider()
             ScrollViewReader{proxy in
                 ScrollView{
@@ -785,13 +799,25 @@ private struct LiveInstitutionThread:View {
             }
             if !status.isEmpty{Text(status).font(.caption).foregroundStyle(.secondary).padding(8)}
             if room.canPost{
-                HStack(alignment:.bottom,spacing:8){
-                    TextField("Write a message…",text:$draft,axis:.vertical).lineLimit(1...4).padding(.horizontal,14).padding(.vertical,10).background(Color(uiColor:.systemBackground),in:Capsule()).disabled(!loaded || busy)
-                    Button{Task{await send()}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.04,green:0.48,blue:0.33),in:Circle())}
-                        .buttonStyle(.plain).accessibilityLabel("Send").disabled(!loaded || busy || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty).opacity(!loaded || busy || draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? 0.45 : 1)
-                }.padding(8).background(Color(red:0.94,green:0.92,blue:0.88))
+                HStack(alignment:.center,spacing:4){
+                    Menu{
+                        ForEach(["Photos","Documents","Camera","Location","Contact"],id:\.self){feature in Button(feature){placeholder(feature)}}
+                    }label:{Image(systemName:"plus").font(.title2).frame(width:36,height:44)}.accessibilityLabel("Add attachment")
+                    HStack(spacing:0){
+                        TextField("Write a message…",text:$draft,axis:.vertical).lineLimit(1...4).padding(.leading,12).padding(.vertical,10).disabled(!loaded || busy)
+                        Button{placeholder("Stickers")}label:{Image(systemName:"face.smiling").frame(width:32,height:44)}.accessibilityLabel("Stickers")
+                    }.background(Color(uiColor:.systemBackground),in:Capsule())
+                    Button{placeholder("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:36,height:44)}.accessibilityLabel("Camera")
+                    if hasText{
+                        Button{Task{await send()}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
+                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(!loaded || busy).opacity(!loaded || busy ? 0.45 : 1)
+                    }else{
+                        Button{placeholder("Voice messages")}label:{Image(systemName:"mic.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}.buttonStyle(.plain).accessibilityLabel("Voice message")
+                    }
+                }.padding(8).tint(.primary).background(Color(red:0.94,green:0.92,blue:0.88))
             }else{Text("Read-only room").font(.caption).padding(12)}
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
+        .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
         .task(id:room.id){
             while !Task.isCancelled{
