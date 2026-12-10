@@ -20,23 +20,18 @@ export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,
  if(!installed?.ready)fail(503,'Family and support require database migration 008');
  if(path===root+'/family'&&req.method==='GET'){
   await rate('me:family:'+id,120);
-  const {rows}=await pool.query(`SELECT f.id,f.requester_id=$1 AS outgoing,f.status,f.expires,f.target_email,u.name AS requester_name,u.email AS requester_email,f.recipient_id
+  // One snapshot, one bounded query: no membership exposure before explicit consent or after expiry.
+  const {rows}=await pool.query(`SELECT f.id,f.requester_id=$1 AS outgoing,
+    CASE WHEN f.expires<=$3 AND f.status IN ('pending','accepted') THEN 'expired' ELSE f.status END AS status,
+    f.expires,f.target_email,u.name AS requester_name,u.email AS requester_email,
+    ARRAY(SELECT DISTINCT i.name FROM institution_room_members m
+      JOIN institution_rooms rm ON rm.id=m.room_id JOIN institutions i ON i.id=rm.institution_id
+      WHERE f.requester_id=$1 AND f.status='accepted' AND f.expires>$3
+      AND m.user_id=f.recipient_id AND m.active AND rm.active AND i.active ORDER BY i.name LIMIT 100) AS institutions
     FROM family_links f JOIN users u ON u.id=f.requester_id
     WHERE f.requester_id=$1 OR (f.target_email=$2 AND (f.recipient_id IS NULL OR f.recipient_id=$1))
-    ORDER BY f.updated DESC LIMIT 200`,[id,user.email]);
-  // Query only the explicitly consenting adult's active institution memberships.
-  const records=[];
-  for(const r of rows){
-   const status=Number(r.expires)<=now&&['pending','accepted'].includes(r.status)?'expired':r.status;
-   let institutions=[];
-   if(r.outgoing&&status==='accepted'&&r.recipient_id){
-    const result=await pool.query(`SELECT DISTINCT i.name FROM family_links f JOIN institution_room_members m ON m.user_id=f.recipient_id
-      JOIN institution_rooms rm ON rm.id=m.room_id JOIN institutions i ON i.id=rm.institution_id
-      WHERE f.id=$1 AND f.requester_id=$2 AND f.status='accepted' AND f.expires>$3 AND m.active AND rm.active AND i.active ORDER BY i.name LIMIT 100`,[r.id,id,clock()]);
-    institutions=result.rows.map(x=>x.name);
-   }
-   records.push({id:r.id,outgoing:r.outgoing,contact:r.outgoing?r.target_email:r.requester_email,name:r.outgoing?'':r.requester_name,status,expiresAt:Number(r.expires),institutions});
-  }
+    ORDER BY f.updated DESC LIMIT 200`,[id,user.email,now]);
+  const records=rows.map(r=>({id:r.id,outgoing:r.outgoing,contact:r.outgoing?r.target_email:r.requester_email,name:r.outgoing?'':r.requester_name,status:r.status,expiresAt:Number(r.expires),institutions:r.institutions}));
   return send(res,200,{links:records});
  }
  if(path===root+'/family/invite'&&req.method==='POST'){
