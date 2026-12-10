@@ -4,7 +4,7 @@ import UIKit
 import Security
 
 private struct LiveUser: Decodable { let id: String; let fullName: String; let email: String }
-private struct LiveSession: Decodable { let token: String; let user: LiveUser }
+private struct LiveSession: Decodable { let token: String; let user: LiveUser; let welcomePointsGranted: Int? }
 private struct LiveChallenge: Decodable { let requestId: String }
 private struct LiveCapabilities: Decodable {
     let accountAuthentication: Bool
@@ -283,7 +283,7 @@ struct LiveSchooldayView: View {
                             Button("Verify code") { perform {
                                 guard let challenge else { return }
                                 let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);session=verified
-                                code="";self.challenge=nil;name="";nric="";email="";status=""
+                                code="";self.challenge=nil;name="";nric="";email="";status=verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : ""
                             } }.disabled(busy || code.count != 6)
                             Button("Use another email or request a new code") { challenge=nil;code="";status="" }.disabled(busy)
                         }
