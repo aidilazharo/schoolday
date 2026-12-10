@@ -2,6 +2,7 @@
 """Synchronize approved store branding and text inside serialized release workflows."""
 import argparse
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
@@ -19,6 +20,10 @@ LIVE = {"READY_FOR_DISTRIBUTION", "READY_FOR_SALE"}
 
 class StoreError(Exception):
     pass
+
+_assets_spec = importlib.util.spec_from_file_location("store_media", ROOT / "scripts/store-media.py")
+assets = importlib.util.module_from_spec(_assets_spec)
+_assets_spec.loader.exec_module(assets)
 
 
 def load_manifest():
@@ -50,7 +55,8 @@ def delta(current, wanted):
     return {key: value for key, value in wanted.items() if current.get(key) != value}
 
 
-def google_sync(session, manifest, icon=None):
+def google_sync(session, manifest, icon=None, screenshots=None):
+    screenshots = screenshots or {}
     if icon is not None and (not icon.startswith(b"\x89PNG\r\n\x1a\n") or len(icon)>1024*1024):
         raise StoreError("Invalid Google Play icon")
     icon_hash = hashlib.sha256(icon).hexdigest() if icon is not None else None
@@ -91,6 +97,20 @@ def google_sync(session, manifest, icon=None):
                     upload_path = image_path.replace("https://androidpublisher.googleapis.com/", "https://androidpublisher.googleapis.com/upload/", 1)
                     request(session, "POST", upload_path, params={"uploadType": "media"}, data=icon, headers={"Content-Type": "image/png"})
                     changed += 1
+            media = screenshots.get(locale, {})
+            for image_type, files in media.items():
+                image_path = path + "/listings/" + quote(locale, safe="") + "/" + image_type
+                existing_images = request(session, "GET", image_path).get("images", [])
+                desired = [hashlib.sha256(raw).hexdigest() for _, raw in files]
+                if [str(img.get("sha256", "")).lower() for img in existing_images] == desired:
+                    continue
+                # Google edits are transactional: do not commit a partial replacement.
+                if existing_images:
+                    request(session, "DELETE", image_path)
+                upload_path = image_path.replace("https://androidpublisher.googleapis.com/", "https://androidpublisher.googleapis.com/upload/", 1)
+                for _, raw in files:
+                    request(session, "POST", upload_path, params={"uploadType": "media"}, data=raw, headers={"Content-Type": "image/png"})
+                changed += 1
         if not changed:
             print("Android store listing: no changes")
             return
@@ -119,7 +139,77 @@ def apple_pages(session, path, params=None):
     raise StoreError("Apple pagination limit exceeded")
 
 
-def apple_sync(session, manifest):
+def apple_upload_screenshot(session, set_id, filename, raw):
+    import requests
+    checksum = hashlib.md5(raw).hexdigest()
+    payload = {"data": {"type": "appScreenshots", "attributes": {"fileName": filename, "fileSize": len(raw)},
+                         "relationships": {"appScreenshotSet": {"data": {"type": "appScreenshotSets", "id": set_id}}}}}
+    data = request(session, "POST", APPLE + "/v1/appScreenshots", json=payload)["data"]
+    sid = quote(data["id"], safe="")
+    operations = data["attributes"]["uploadOperations"]
+    spans = []
+    for operation in operations:
+        offset, length = operation["offset"], operation["length"]
+        url = operation["url"]
+        parsed = urlparse(url)
+        if (type(offset) is not int or type(length) is not int or offset < 0 or length <= 0
+                or offset + length > len(raw) or parsed.scheme != "https" or not parsed.hostname
+                or parsed.username or parsed.password or operation["method"] != "PUT"):
+            raise StoreError("Invalid screenshot upload operation")
+        spans.append((offset, offset + length))
+    end = 0
+    for start, stop in sorted(spans):
+        if start != end:
+            raise StoreError("Invalid screenshot upload range")
+        end = stop
+    if end != len(raw):
+        raise StoreError("Incomplete screenshot upload range")
+    try:
+        for operation in operations:
+            offset, length = operation["offset"], operation["length"]
+            headers = {h["name"]: h["value"] for h in operation["requestHeaders"]}
+            # Never forward the App Store Connect bearer token to signed asset URLs.
+            response = requests.put(operation["url"], data=raw[offset:offset+length], headers=headers,
+                                    timeout=60, allow_redirects=False)
+            if not 200 <= response.status_code < 300:
+                raise StoreError("Screenshot asset upload failed")
+        request(session, "PATCH", APPLE + "/v1/appScreenshots/" + sid,
+                json={"data": {"type": "appScreenshots", "id": data["id"],
+                               "attributes": {"uploaded": True, "sourceFileChecksum": checksum}}})
+    except Exception:
+        # Clean up only our new reservation, not existing approved screenshots.
+        request(session, "DELETE", APPLE + "/v1/appScreenshots/" + sid)
+        raise
+
+def apple_sync_media(session, loc_id, media):
+    loc = quote(loc_id, safe="")
+    sets = {row["attributes"]["screenshotDisplayType"]: row["id"]
+            for row in apple_pages(session, "/v1/appStoreVersionLocalizations/" + loc + "/appScreenshotSets")}
+    for display, files in media.items():
+        set_id = sets.get(display)
+        if set_id is None:
+            payload = {"data": {"type": "appScreenshotSets", "attributes": {"screenshotDisplayType": display},
+                                 "relationships": {"appStoreVersionLocalization": {"data": {"type": "appStoreVersionLocalizations", "id": loc_id}}}}}
+            set_id = request(session, "POST", APPLE + "/v1/appScreenshotSets", json=payload)["data"]["id"]
+        rows = list(apple_pages(session, "/v1/appScreenshotSets/" + quote(set_id, safe="") + "/appScreenshots"))
+        # Preserve existing unrelated media. Never erase a complete approved set to upload an unverified one.
+        desired = {name: hashlib.md5(raw).hexdigest() for name, raw in files}
+        present = {}
+        for row in rows:
+            attrs = row["attributes"]
+            name = attrs.get("fileName")
+            if name not in desired or attrs.get("sourceFileChecksum") != desired[name]:
+                raise StoreError("Existing Apple screenshot set differs; review and replace it in App Store Connect")
+            if attrs.get("assetDeliveryState", {}).get("state") == "FAILED":
+                raise StoreError("Apple screenshot processing failed; inspect the asset in App Store Connect")
+            present[name] = attrs
+        for name, raw in files:
+            if name not in present:
+                apple_upload_screenshot(session, set_id, name, raw)
+        print("Apple screenshot set synchronized; verify asset processing in App Store Connect")
+
+def apple_sync(session, manifest, screenshots=None):
+    screenshots = screenshots or {}
     app_path = "/v1/apps/" + manifest["appleAppId"]
     app = request(session, "GET", APPLE + app_path)["data"]
     if app["attributes"]["bundleId"] != manifest["appleBundleId"]:
@@ -143,10 +233,12 @@ def apple_sync(session, manifest):
             wanted = {"promotionalText": item["promo"]}
             if state in DRAFT:
                 wanted["description"] = item["description"]
+            loc_id = localization["id"]
+            if state in DRAFT and current["locale"] in screenshots:
+                apple_sync_media(session, loc_id, screenshots[current["locale"]])
             patch = delta(current, wanted)
             if not patch:
                 continue
-            loc_id = localization["id"]
             payload = {"data": {"type": "appStoreVersionLocalizations", "id": loc_id, "attributes": patch}}
             url = APPLE + "/v1/appStoreVersionLocalizations/" + quote(loc_id, safe="")
             request(session, "PATCH", url, json=payload)
@@ -163,7 +255,9 @@ def main():
     args = parser.parse_args()
     manifest = load_manifest()
     if args.platform == "validate":
-        print("Store listing metadata validated")
+        assets.load("android", manifest)
+        assets.load("ios", manifest)
+        print("Store listing metadata and any supplied screenshot sets validated")
         return
     # Enforce explicit workflow approval; do not use production credentials on arbitrary runs.
     if os.environ.get("SCHOOLDAY_STORE_LISTINGS_ENABLED") != "true":
@@ -176,7 +270,7 @@ def main():
             scopes=["https://www.googleapis.com/auth/androidpublisher"],
         )
         with AuthorizedSession(credentials) as session:
-            google_sync(session, manifest, (ROOT / "store-listing/generated/icon.png").read_bytes())
+            google_sync(session, manifest, (ROOT / "store-listing/generated/icon.png").read_bytes(), assets.load("android", manifest))
     else:
         import jwt
         import requests
@@ -188,7 +282,7 @@ def main():
         )
         with requests.Session() as session:
             session.headers["Authorization"] = "Bearer " + token
-            apple_sync(session, manifest)
+            apple_sync(session, manifest, assets.load("ios", manifest))
 
 
 if __name__ == "__main__":

@@ -6,15 +6,15 @@
   "content": {
     "en": {
       "title": "Schoolday",
-      "short": "A school and university communication workspace.",
-      "description": "Schoolday is a communication workspace for school and university communities. Sign in using your email and access the communication features available to your account. Available rooms and messaging features depend on institution access and service availability. Learn more at schoolday.my.",
-      "promo": "A communication workspace for school and university communities. Sign in with your email and explore the features available to your account."
+      "short": "Connect with your campus, chat with your community and learn every day.",
+      "description": "Your campus. Your community. Your Schoolday.\n\nSchoolday brings school and university communities together in one communication workspace.\n\n• Find and join available school or university community chats.\n• Keep in touch with your contacts through private messaging.\n• Take a quick quiz and make learning part of your day.\n• Sign in with an email verification code, without having to remember a password.\n\nFeatures depend on your account, community access and service availability. Internet access is required for online messaging. Schoolday is not an emergency communication service.\n\nLearn more at schoolday.my.",
+      "promo": "Your campus, connected. Join community chats, keep in touch with your contacts, and take a quick learning break with Schoolday."
     },
     "ms": {
       "title": "Schoolday",
-      "short": "Ruang komunikasi untuk komuniti sekolah dan universiti.",
-      "description": "Schoolday ialah ruang komunikasi untuk komuniti sekolah dan universiti. Log masuk menggunakan e-mel anda dan akses ciri komunikasi yang tersedia untuk akaun anda. Bilik dan ciri pemesejan bergantung pada akses institusi serta ketersediaan perkhidmatan. Ketahui lebih lanjut di schoolday.my.",
-      "promo": "Ruang komunikasi untuk komuniti sekolah dan universiti. Log masuk dengan e-mel dan terokai ciri yang tersedia untuk akaun anda."
+      "short": "Hubungkan komuniti kampus, bersembang dan belajar setiap hari.",
+      "description": "Kampus anda. Komuniti anda. Schoolday anda.\n\nSchoolday menghimpunkan komuniti sekolah dan universiti dalam satu ruang komunikasi.\n\n• Cari dan sertai sembang komuniti sekolah atau universiti yang tersedia.\n• Kekal berhubung dengan kenalan melalui mesej peribadi.\n• Jawab kuiz ringkas dan jadikan pembelajaran sebahagian daripada hari anda.\n• Log masuk menggunakan kod pengesahan e-mel tanpa perlu mengingati kata laluan.\n\nCiri bergantung pada akaun, akses komuniti dan ketersediaan perkhidmatan. Sambungan Internet diperlukan untuk mesej dalam talian. Schoolday bukan perkhidmatan komunikasi kecemasan.\n\nKetahui lebih lanjut di schoolday.my.",
+      "promo": "Kampus anda, sentiasa terhubung. Sertai sembang komuniti, kekal berhubung dengan kenalan dan luangkan masa untuk belajar bersama Schoolday."
     }
   },
   "androidLocales": {

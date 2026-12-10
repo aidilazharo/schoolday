@@ -1,6 +1,22 @@
 # Store listing synchronization
-The hourly Android and iOS release workflows compare existing English and Malay text against store-listing/metadata.json even when native source is unchanged. To authorize store writes, set repository Actions variable SCHOOLDAY_STORE_LISTINGS_ENABLED=true after reviewing the manifest and confirming there are no pending unrelated Google Play Console changes. Set false to stop. Use existing GitHub Actions credentials (App Store Connect and Google Play service account with store presence permission); no Ubuntu credential files are transferred.
+The hourly Android and iOS release workflows synchronize approved English and Malay marketing text, Google Play title/icon, and any reviewed native screenshots in store-listing/screenshots. Set Actions variable SCHOOLDAY_STORE_LISTINGS_ENABLED=true to authorize store writes. Credentials stay in Actions secrets. Do not run manual Google edits concurrently. The workflow commits Google edits without sending for review; submit from Play Console. Apple updates promotional text on live versions and description/screenshots on editable draft versions only. Production releases and review submission remain manual.
 
-Run bash scripts/server-runner.sh store-listings for a mobile-only hourly watchdog check. The default release-check already includes both workflows. Jobs share the native release concurrency groups and run after successful/skipped build and publishing jobs. No new edit is created outside the Android workflow. Do not create manual Google edits concurrently; Google commit can send unrelated console changes for review despite changesNotSentForReview being set. Coordinate console operations before enabling. No production track changes, review submission to Apple, screenshots, icons, new localizations, pricing or privacy declarations are made. iOS updates existing live promotional text and editable draft descriptions; other states are skipped. Google patches existing localized descriptions, validates and commits only changes. Missing localizations must be created in the console. Keep approved metadata accurate for released capabilities. Review status and visible product pages must be verified in each console; a committed edit does not guarantee immediate public publication.
+## Capture real native app screenshots
+Use fictional test accounts and inspect every image for personal data, credentials, notifications, misleading content or unreleased features. Do not upload web screenshots as native app screenshots. Use actual native builds on an Android emulator/device and iPhone/iPad simulators. Capture each screen after navigating to it. Install Python dependencies with `python3 -m pip install -r scripts/logo-requirements.txt`.
 
-Local validation: python3 scripts/test-store-listings.py. Failed jobs create the existing sanitized release issue with a listing status. The Codex account is not given store credentials. No automatic rewriting by Codex is authorized.
+Recommended sequence: 01-community-chats (joined fictional campus), 02-private-messages (fictional conversation), 03-quick-quiz, 04-campus-directory, 05-email-sign-in. Use only screens accessible in the current build. The first image should showcase the core value, not login.
+
+Android example: configure portrait 1080x1920 emulator, open the app, then:
+`python3 scripts/capture-store-screenshot.py android en-US phoneScreenshots 01-community-chats --confirm-fictional-data`
+
+iPhone example: boot an iPhone 16/17 Pro Max simulator, install and open the app, then:
+`python3 scripts/capture-store-screenshot.py ios en-US APP_IPHONE_67 01-community-chats --confirm-fictional-data`
+
+iPad example: boot a 13-inch iPad Pro simulator:
+`python3 scripts/capture-store-screenshot.py ios en-US APP_IPAD_PRO_3GEN_129 01-community-chats --confirm-fictional-data`
+
+Repeat for all screens, with ordered filenames. Use locale-specific captures for Malay where available. The scripts validate PNG format, dimensions and count; the operator must review visual accuracy. Commit reviewed screenshots to main. No empty or fabricated assets will be uploaded.
+
+Google replaces only supplied screenshot categories in a transactional edit; missing categories are preserved. Apple uploads missing screenshots in editable sets. Existing different Apple screenshots are preserved and reported as a conflict; inspect and replace them in App Store Connect before rerunning. Apple screenshot processing and review are separate from API upload. Use the console to verify order and visible product page. The scripts never change pricing, privacy declarations or release tracks.
+
+Run `python3 scripts/test-store-listings.py` and `python3 scripts/update-store-listings.py validate` before committing. Trigger `bash scripts/server-runner.sh store-listings` or dispatch the native workflows. Confirm store-listing job success and console review status.

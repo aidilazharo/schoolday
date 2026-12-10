@@ -60,6 +60,24 @@ class ListingTests(unittest.TestCase):
             listing.google_sync(None, m, icon)
             self.assertEqual([c.args[1] for c in req.call_args_list], ["POST", "GET", "GET", "DELETE"])
 
+    def test_google_screenshot_replacement(self):
+        m = listing.load_manifest()
+        item = m["content"]["en"]
+        rows = {"listings": [{"language": "en-US", "title": item["title"], "shortDescription": item["short"], "fullDescription": item["description"]}]}
+        media = {"en-US": {"phoneScreenshots": [("01-chat.png", b"one"), ("02-quiz.png", b"two")]}}
+        with patch.object(listing, "request", side_effect=[{"id":"edit"}, rows, {"images":[{"sha256":"old"}]}, {}, {}, {}, {}, {}]) as req:
+            listing.google_sync(None, m, screenshots=media)
+            self.assertEqual([c.args[1] for c in req.call_args_list], ["POST","GET","GET","DELETE","POST","POST","POST","POST"])
+
+    def test_apple_existing_screenshots_preserved(self):
+        media = {"APP_IPHONE_67":[("01-chat.png",b"fictional")]}
+        sets = [{"id":"set","attributes":{"screenshotDisplayType":"APP_IPHONE_67"}}]
+        rows = [{"id":"existing","attributes":{"fileName":"other.png","sourceFileChecksum":"other"}}]
+        with patch.object(listing, "apple_pages", side_effect=[sets, rows]), patch.object(listing,"request") as req:
+            with self.assertRaises(listing.StoreError):
+                listing.apple_sync_media(None,"locale",media)
+            req.assert_not_called()
+
     def test_apple_live_only_promotion(self):
         m = listing.load_manifest()
         promo = m["content"]["en"]["promo"]

@@ -152,7 +152,7 @@ jobs:
         with:
           python-version: '3.12'
       - run: python scripts/test-store-listings.py
-      - run: python -m pip install 'PyJWT[crypto]==2.10.1' 'requests==2.32.5'
+      - run: python -m pip install 'PyJWT[crypto]==2.10.1' 'requests==2.32.5' -r scripts/logo-requirements.txt
       - name: Synchronize reviewed store metadata
         env:
           SCHOOLDAY_STORE_LISTINGS_ENABLED: ${{ vars.SCHOOLDAY_STORE_LISTINGS_ENABLED }}
