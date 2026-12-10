@@ -4,6 +4,7 @@ set -euo pipefail
 : "${APPLE_CERTIFICATE_BASE64:?Missing distribution certificate}" "${APPLE_CERTIFICATE_PASSWORD:?Missing certificate password}" "${APPLE_PROVISIONING_PROFILE_BASE64:?Missing provisioning profile}" "${APPLE_TEAM_ID:?Missing team ID}" "${SCHOOLDAY_VERSION:?Missing version}" "${SCHOOLDAY_BUILD_NUMBER:?Missing build number}"
 ROOT="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 BUNDLE_ID=com.schoolday.aidilazhar
+python3 "$ROOT/scripts/ios-sdk.py" check
 umask 077
 work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/schoolday-sign.XXXXXXXX")
 keychain="$work/signing.keychain-db"
@@ -67,6 +68,7 @@ xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -configuration Release
   CURRENT_PROJECT_VERSION="$SCHOOLDAY_BUILD_NUMBER" SCHOOLDAY_API_URL="${SCHOOLDAY_API_URL:-}" archive
 app="$work/Schoolday.xcarchive/Products/Applications/Schoolday.app"
 codesign --verify --deep --strict "$app"
+python3 "$ROOT/scripts/ios-sdk.py" validate "$app"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = "$BUNDLE_ID"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")" = "$SCHOOLDAY_BUILD_NUMBER"
 # App Store validation 90474: universal iPad apps need all four orientations.
@@ -83,5 +85,6 @@ PY
 xcodebuild -exportArchive -archivePath "$work/Schoolday.xcarchive" -exportPath "$work/export" -exportOptionsPlist "$work/export.plist"
 ipa=$(find "$work/export" -maxdepth 1 -name '*.ipa' -type f -print -quit)
 test -s "$ipa"
+python3 "$ROOT/scripts/ios-sdk.py" validate "$ipa"
 mkdir -p "$ROOT/release-assets"
 cp "$ipa" "$ROOT/release-assets/schoolday-$SCHOOLDAY_VERSION.ipa"
