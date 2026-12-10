@@ -250,7 +250,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                 Button(onClick={act{
                     val v=LiveTransport.request("/v1/auth/verify",JSONObject().put("requestId",challenge).put("code",code))
                     val verified=parseLiveSession(v);LiveSessionStore.save(context,verified.token);session=verified
-                    challenge="";code="";nric="";fullName="";email=""
+                    challenge="";code="";nric="";fullName="";email="";if(v.optInt("welcomePointsGranted",0)==100)status="Welcome to Schoolday! You received 100 activity points."
                 }},enabled=!busy&&code.length==6){Text("Verify code")}
                 TextButton(onClick={challenge="";code="";status=""},enabled=!busy){Text("Use another email or request a new code")}
             }
