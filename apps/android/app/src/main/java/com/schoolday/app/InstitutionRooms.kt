@@ -1,5 +1,6 @@
 package com.schoolday.app
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -16,6 +17,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.StrokeJoin
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.graphics.drawscope.scale
+import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
@@ -37,7 +44,7 @@ private data class InstitutionRoom(val id:String,val name:String,val institution
     val logoChannel:String get()=when(logoKey){"sk"->"school";"smk"->"secondary";"um"->"university";else->liveInstitutionLogoChannel(institutionId)}
 }
 private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String,val created:Long)
-@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onMore:()->Unit={}){
+@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onMore:()->Unit={},onThreadChanged:(Boolean)->Unit={}){
     var rooms by remember(token){mutableStateOf(emptyList<InstitutionRoom>())}
     var selected by remember(token,initialRoomId){mutableStateOf(initialRoomId)}
     var search by remember(token){mutableStateOf("")}
@@ -74,6 +81,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         }
     }
     val current=rooms.firstOrNull{it.id==selected}
+    LaunchedEffect(current?.id){onThreadChanged(current!=null)}
+    DisposableEffect(Unit){onDispose{onThreadChanged(false)}}
     val visible=rooms.filter{(it.name+" "+it.institutionName+" "+it.role).contains(search.trim(),ignoreCase=true)}.sortedWith(compareByDescending<InstitutionRoom>{it.lastMessage?.created?:0L}.thenBy{it.institutionName}.thenBy{it.name}.thenBy{it.id})
     BoxWithConstraints(modifier.fillMaxWidth()){
         val wide=maxWidth>=768.dp
@@ -130,7 +139,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 }
             }
             if(wide)VerticalDivider()
-            if(current!=null)key(current.id){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),if(wide)null else { {selected=""} })}
+            if(current!=null)key(current.id){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),{selected=""})}
             else if(wide)Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center){Text("Select a school or university room")}
         }
     }
@@ -145,6 +154,10 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var retryText by remember{mutableStateOf("")}
     val scope=rememberCoroutineScope()
     var showMembers by remember{mutableStateOf(false)}
+    var chatMenu by remember{mutableStateOf(false)}
+    var attachments by remember{mutableStateOf(false)}
+    var unavailable by remember{mutableStateOf<String?>(null)}
+    unavailable?.let{feature->AlertDialog(onDismissRequest={unavailable=null},title={Text(feature)},text={Text("This feature is not available yet.")},confirmButton={TextButton(onClick={unavailable=null}){Text("OK")}})}
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
     suspend fun refresh(){
@@ -160,11 +173,20 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var initialScroll by remember{mutableStateOf(true)}
     LaunchedEffect(messages.lastOrNull()?.id){if(messages.isNotEmpty()&&(initialScroll||messages.last().own)){listState.scrollToItem(messages.lastIndex+1);initialScroll=false}}
     Column(modifier.background(Color(0xFFF0EBE3))){
-        Row(Modifier.fillMaxWidth().background(Color.White).padding(12.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            if(onBack!=null)TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp),modifier=Modifier.width(48.dp).semantics{contentDescription="Back"}){Text("‹",color=Color(0xFF087A54),style=MaterialTheme.typography.headlineMedium)}
-            GroupAvatar(room.logoChannel,room.institutionName,40.dp)
+        Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=4.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
+            if(onBack!=null)TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp),modifier=Modifier.width(36.dp).semantics{contentDescription="Back"}){Text("‹",color=Color(0xFF087A54),style=MaterialTheme.typography.headlineMedium)}
+            GroupAvatar(room.logoChannel,institutionDisplayName(room.institutionName),36.dp)
             Column(Modifier.weight(1f)){Text(if(room.id.startsWith("community-"))institutionDisplayName(room.name).uppercase() else room.name,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis);Text("Group chat",style=MaterialTheme.typography.labelSmall)}
-            if(room.id.startsWith("community-"))TextButton(onClick={showMembers=true}){Text("Members",color=Color(0xFF087A54))}
+            ChatTool("phone","Voice call",onClick={unavailable="Voice calls"})
+            ChatTool("video","Video call",onClick={unavailable="Video calls"})
+            Box{
+                ChatTool("more","Chat menu",onClick={chatMenu=true})
+                DropdownMenu(expanded=chatMenu,onDismissRequest={chatMenu=false}){
+                    if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Members & admins")},onClick={chatMenu=false;showMembers=true})
+                    DropdownMenuItem(text={Text("Search messages")},onClick={chatMenu=false;unavailable="Message search"})
+                    DropdownMenuItem(text={Text("Mute notifications")},onClick={chatMenu=false;unavailable="Mute notifications"})
+                }
+            }
         }
         HorizontalDivider()
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
@@ -185,9 +207,19 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             }}
         }
         if(status.isNotEmpty())Text(status,modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.labelSmall)
-        if(room.canPost)Row(Modifier.fillMaxWidth().background(Color(0xFFF0EBE3)).padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
-            OutlinedTextField(draft,{draft=it},placeholder={Text("Write a message…")},enabled=loaded&&!busy,modifier=Modifier.weight(1f),maxLines=4,shape=RoundedCornerShape(24.dp),colors=OutlinedTextFieldDefaults.colors(focusedContainerColor=Color.White,unfocusedContainerColor=Color.White))
-            Button(enabled=loaded&&!busy&&draft.isNotBlank(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087A54)),shape=CircleShape,modifier=Modifier.size(48.dp).semantics{contentDescription="Send"},contentPadding=PaddingValues(0.dp),onClick={
+        if(room.canPost)Row(Modifier.fillMaxWidth().background(Color(0xFFF0EBE3)).padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)){
+            Box{
+                ChatTool("plus","Add attachment",onClick={attachments=true})
+                DropdownMenu(expanded=attachments,onDismissRequest={attachments=false}){
+                    listOf("Photos","Documents","Camera","Location","Contact").forEach{feature->
+                        DropdownMenuItem(text={Text(feature)},onClick={attachments=false;unavailable=feature})
+                    }
+                }
+            }
+            OutlinedTextField(draft,{draft=it},placeholder={Text("Write a message…")},enabled=loaded&&!busy,modifier=Modifier.weight(1f),maxLines=4,shape=RoundedCornerShape(24.dp),trailingIcon={ChatTool("sticker","Stickers",onClick={unavailable="Stickers"})},colors=OutlinedTextFieldDefaults.colors(focusedContainerColor=Color.White,unfocusedContainerColor=Color.White))
+            ChatTool("camera","Camera",onClick={unavailable="Camera"})
+            if(draft.isBlank())ChatTool("mic","Voice message",primary=true,onClick={unavailable="Voice messages"})
+            else Button(enabled=loaded&&!busy&&draft.isNotBlank(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087A54)),shape=CircleShape,modifier=Modifier.size(48.dp).semantics{contentDescription="Send"},contentPadding=PaddingValues(0.dp),onClick={
                 val text=draft.trim()
                 if(text.toByteArray(Charsets.UTF_8).size>4096){status="Enter up to 4096 UTF-8 bytes.";return@Button}
                 if(retryText!=text||retryId.isEmpty()){retryId=UUID.randomUUID().toString();retryText=text}
@@ -197,7 +229,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     draft="";retryId="";retryText=""
                     try{refresh()}catch(e:CancellationException){throw e}catch(_:Exception){status="Message accepted by server. Refreshing conversation…"}
                 }catch(e:CancellationException){throw e}catch(_:Exception){status="Delivery not confirmed. Retry the same message."}finally{busy=false}}
-            }){Text("➤",style=MaterialTheme.typography.titleLarge)}
+            }){ChatToolGlyph("send",Color.White)}
         }else Text("Read-only room",modifier=Modifier.padding(12.dp))
     }
 }
@@ -228,4 +260,29 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         }
     },confirmButton={TextButton(onClick=onDismiss){Text("Done")}},dismissButton={TextButton(enabled=!busy,onClick={scope.launch{refresh()}}){Text("Refresh")}})
     target?.let{m->AlertDialog(onDismissRequest={target=null},title={Text("Confirm administrator action")},text={Text(if(m.getString("id")==own)"Resign as administrator?" else "Vote to remove this administrator?")},confirmButton={TextButton(enabled=!busy,onClick={target=null;busy=true;scope.launch{try{val v=LiveTransport.request(path,JSONObject().put("action",if(m.getString("id")==own)"resign" else "removeVote").put("targetId",m.getString("id")),token);status=if(v.optBoolean("removed"))"Administrator role updated." else "Removal votes: "+v.optInt("votes")+"/4";refresh()}catch(e:CancellationException){throw e}catch(_:Exception){status="Action unavailable. Refresh members and try again."}finally{busy=false}}}){Text("Confirm")}},dismissButton={TextButton(onClick={target=null}){Text("Cancel")}})}
+}
+
+@Composable private fun ChatToolGlyph(name:String,ink:Color){
+    val data=when(name){
+        "phone"->"M5 3H9L11 8L8 10Q10 14 14 16L16 13L21 15V19Q21 22 17 21Q6 18 3 7Q2 3 5 3Z"
+        "video"->"M3 5H15Q17 5 17 7V17Q17 19 15 19H3Q1 19 1 17V7Q1 5 3 5ZM17 9L23 5V19L17 15"
+        "plus"->"M12 4V20M4 12H20"
+        "camera"->"M3 6H7L9 3H15L17 6H21V21H3ZM16 13A4 4 0 1 1 8 13A4 4 0 0 1 16 13"
+        "sticker"->"M6 3H18Q21 3 21 6V14L14 21H6Q3 21 3 18V6Q3 3 6 3ZM14 21V16Q14 14 16 14H21"
+        "mic"->"M9 5A3 3 0 0 1 15 5V12A3 3 0 0 1 9 12ZM5 11V12A7 7 0 0 0 19 12V11M12 19V22M8 22H16"
+        "send"->"M3 3L22 12L3 21L6 12L3 3ZM6 12H22"
+        else->"M12 4H12.01M12 12H12.01M12 20H12.01"
+    }
+    val path=remember(data){PathParser().parsePathString(data).toPath()}
+    Canvas(Modifier.size(22.dp)){
+        scale(size.width/24f,size.height/24f,pivot=Offset.Zero){
+            drawPath(path,ink,style=Stroke(width=if(name=="more")3.5f else 1.8f,cap=StrokeCap.Round,join=StrokeJoin.Round))
+        }
+    }
+}
+@Composable private fun ChatTool(name:String,label:String,primary:Boolean=false,onClick:()->Unit){
+    IconButton(onClick=onClick,modifier=Modifier.size(if(primary)48.dp else 36.dp).semantics{contentDescription=label}){
+        if(primary)Box(Modifier.fillMaxSize().background(Color(0xFF129B60),CircleShape),contentAlignment=Alignment.Center){ChatToolGlyph(name,Color.White)}
+        else ChatToolGlyph(name,Color(0xFF171717))
+    }
 }
