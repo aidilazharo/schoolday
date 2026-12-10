@@ -26,9 +26,12 @@ import datetime, plistlib, sys
 with open(sys.argv[1], "rb") as f:
     p = plistlib.load(f)
 team, bundle = sys.argv[2:]
+import os
 if team not in p.get("TeamIdentifier", []):
     raise SystemExit("Provisioning profile team mismatch")
 entitlements = p["Entitlements"]
+if os.environ.get("SCHOOLDAY_IOS_PUSH_ENABLED") == "true" and entitlements.get("aps-environment") != "production":
+    raise SystemExit("Push-enabled iOS builds require a refreshed production APNs provisioning profile")
 if entitlements.get("application-identifier") != f"{team}.{bundle}":
     raise SystemExit("Provisioning profile bundle ID mismatch")
 if p.get("ProvisionedDevices") or p.get("ProvisionsAllDevices") or entitlements.get("get-task-allow"):
@@ -61,11 +64,13 @@ with open(sys.argv[1], "wb") as f:
     }, f)
 PY
 cd "$ROOT/apps/ios"
+push_args=()
+if [[ "${SCHOOLDAY_IOS_PUSH_ENABLED:-false}" == true ]]; then push_args=(CODE_SIGN_ENTITLEMENTS=Schoolday-Push.entitlements); fi
 xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$work/Schoolday.xcarchive" \
   DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
   PROVISIONING_PROFILE_SPECIFIER="$name" MARKETING_VERSION="$SCHOOLDAY_VERSION" \
-  CURRENT_PROJECT_VERSION="$SCHOOLDAY_BUILD_NUMBER" SCHOOLDAY_API_URL="${SCHOOLDAY_API_URL:-}" archive
+  CURRENT_PROJECT_VERSION="$SCHOOLDAY_BUILD_NUMBER" SCHOOLDAY_API_URL="${SCHOOLDAY_API_URL:-}" "${push_args[@]}" archive
 app="$work/Schoolday.xcarchive/Products/Applications/Schoolday.app"
 codesign --verify --deep --strict "$app"
 python3 "$ROOT/scripts/ios-sdk.py" validate "$app"
