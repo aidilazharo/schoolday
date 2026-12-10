@@ -36,9 +36,9 @@ if not dest.exists() or "--refresh-ios" in sys.argv[1:]:
     print("Generated opaque 1024px Schoolday app icon")
 else:
     with Image.open(dest) as existing:
-        if existing.size != (1024,1024) or existing.mode != "RGB":
-            raise ValueError("Committed iOS icon must be opaque RGB 1024x1024; review branding asset")
-        existing.verify()
+        if existing.size != (1024,1024) or existing.convert("RGBA").getchannel("A").getextrema() != (255,255):
+            raise ValueError("Committed iOS icon must be opaque 1024x1024; review branding asset")
+        existing.load()
     print("Preserved committed iOS app icon")
 play=ROOT/"store-listing/generated/icon.png"
 play.parent.mkdir(parents=True,exist_ok=True)
