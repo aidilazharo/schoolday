@@ -117,7 +117,6 @@ struct LiveSchooldayView: View {
     @State private var name = ""
     @State private var nric = ""
     @State private var email = ""
-    @State private var confirmRegistration = false
     @State private var challenge: String?
     @State private var resendSeconds = 0
     @State private var code = ""
@@ -271,13 +270,10 @@ struct LiveSchooldayView: View {
                                 SecureField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad)
                             }
                             TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
+                            if registering { Text("By requesting a code, you confirm you are 18 or older and consent to processing your name, email and NRIC for registration and duplicate detection. Only a keyed NRIC digest is stored.").font(.caption); Link("Privacy policy",destination:URL(string:"https://schoolday.my/privacy/")!).font(.caption) }
                             Button(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : "Send login code") {
-                                if registering { confirmRegistration=true } else { sendLoginCode(registration:false) }
+                                sendLoginCode(registration:registering)
                             }.disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
-                            .alert("Confirm registration",isPresented:$confirmRegistration){
-                                Button("Confirm and send code"){sendLoginCode(registration:true)}
-                                Button("Cancel",role:.cancel){}
-                            } message: { Text("Registration is currently for adults aged 18 or older. Your name and email identify your account. NRIC is used for duplicate detection; only a keyed digest is stored. By confirming, you declare that you are 18 or older and consent to this processing. Privacy policy: https://schoolday.my/privacy/") }
                         } else {
                             Text("Check your email for the six-digit login code.")
                             TextField("Login code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
@@ -412,7 +408,7 @@ struct LiveSchooldayView: View {
             }
         }
     }
-    private func reset() { LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="";confirmRegistration=false }
+    private func reset() { LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
