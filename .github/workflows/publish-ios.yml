@@ -41,6 +41,8 @@ jobs:
           set -euo pipefail
           version=$(bash scripts/release-version.sh)
           printf 'SCHOOLDAY_VERSION=%s\nSCHOOLDAY_BUILD_NUMBER=%s\n' "$version" "${version##*.}" >> "$GITHUB_ENV"
+      - name: Test iOS SDK validation rules
+        run: python3 scripts/test-ios-sdk.py
       - name: Select stable Xcode and verify iOS 27 SDK
         run: python3 scripts/ios-sdk.py select
       - name: Verify selected SDK
