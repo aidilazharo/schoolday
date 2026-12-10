@@ -90,6 +90,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     var restoring by remember{mutableStateOf(true)}
     var page by remember(session?.id){mutableStateOf("Chats")}
     var joinedRoomId by remember(session?.id){mutableStateOf("")}
+    var groupThreadOpen by remember(session?.id){mutableStateOf(false)}
     var menuCategory by remember(session?.id){mutableStateOf("Connect")}
     var quizRevision by remember(session?.id){mutableStateOf(0)}
     var target by remember{mutableStateOf("")}
@@ -202,7 +203,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         key(session?.token,quizRevision){StartupQuiz(session?.token)}
         val activeSession=session
         if(activeSession!=null&&page=="Chats"){
-            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{page="ModuleMenu"})}
+            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{page="ModuleMenu"},{groupThreadOpen=it})}
         }else if(activeSession!=null&&page=="Institutions"){
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Games"){
@@ -330,7 +331,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         }else HorizontalDivider()
         }
         }
-        if(activeSession!=null){
+        if(activeSession!=null&&!(page=="Chats"&&groupThreadOpen)){
             HorizontalDivider()
             NavigationBar(containerColor=Color.White){
                 listOf("Connect","Learn","Achievements","Me").forEach{name->
