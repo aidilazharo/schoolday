@@ -178,3 +178,7 @@
 .live-chat-navigation{grid-template-columns:repeat(4,minmax(0,1fr))}.live-inline-directory{min-width:0;padding:8px}.live-inline-directory .live-card{width:100%;padding:10px;margin:0;box-sizing:border-box}.live-inline-directory .live-directory-row{width:100%;min-width:0}.live-inline-directory .live-directory-row strong{overflow-wrap:anywhere}.live-detail-heading h2:empty{display:none}
 
 .live-chat-navigation button[aria-current=page] svg{stroke-width:2.6}.live-chat-navigation button:not([aria-current=page]) svg{stroke-width:1.6}.live-chat-navigation button:hover,.live-chat-navigation button:active{background:transparent;box-shadow:none}
+
+/* Keep search results reachable when compact landscape headers consume the viewport. */
+.live-chat-sidebar{overflow:hidden}.live-chat-sidebar>.live-sidebar-top,.live-chat-sidebar>.live-chat-list-heading,.live-chat-sidebar>.live-chat-search,.live-chat-sidebar>.live-institution-filter{flex-shrink:0}.live-chat-list{position:relative;min-height:0;overflow-y:auto;overflow-x:hidden}
+@media(max-height:479px){.live-chat-sidebar{overflow-y:auto;overflow-x:hidden}.live-chat-sidebar>.live-chat-list{flex:1 0 auto;min-height:120px;overflow:visible}.live-chat-sidebar>.live-chat-navigation{flex-shrink:0}}
