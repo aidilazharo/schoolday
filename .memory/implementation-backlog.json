@@ -450,7 +450,7 @@
       "area": "Notifications",
       "title": "Push notifications and permission management",
       "priority": "P1",
-      "status": "not_started",
+      "status": "in_progress",
       "dependsOn": [
         "SD-001",
         "SD-017",
@@ -458,9 +458,18 @@
       ],
       "platform": "all",
       "acceptance": "FCM/APNs/Web Push, opt-in, no sensitive lock-screen content, supported-browser fallback.",
-      "evidence": [],
+      "evidence": [
+        "apps/api/migrations/011-notifications.sql",
+        "apps/api/src/notifications.mjs",
+        "apps/api/src/push-worker.mjs",
+        "apps/app/src/LiveNotifications.tsx",
+        "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt",
+        "apps/ios/Schoolday/SchooldayApp.swift",
+        "docs/production-notifications.md"
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "remaining": "Production provider credentials, push-enabled signed builds, end-to-end delivery and permission/revocation tests on devices; per-group mute and additional event triggers remain open."
     },
     {
       "id": "SD-026",
