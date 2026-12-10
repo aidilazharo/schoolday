@@ -153,7 +153,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         challenge=v.getString("requestId");nric="";resendSeconds=60;status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
-    fun reset(){LiveSessionStore.clear(context);nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
+    fun reset(){clearSchooldayPush(context);LiveSessionStore.clear(context);nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
     LaunchedEffect(Unit){
         val token=LiveSessionStore.load(context)
         if(token==null)restoring=false
@@ -200,6 +200,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&accepted)))while(true){refresh(c,s);delay(3000)}}
     Surface(Modifier.fillMaxSize()){
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
+        LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){try{refreshSchooldayPush(context,token)}catch(e:CancellationException){throw e}catch(_:Exception){};delay(300000)}}
         key(session?.token,quizRevision){StartupQuiz(session?.token)}
         val activeSession=session
         if(activeSession!=null&&page=="Chats"){
@@ -208,6 +209,8 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Games"){
             LiveTicTacToe(activeSession.token,Modifier.weight(1f))
+        }else if(activeSession!=null&&page=="Notifications"){
+            key(activeSession.id){LiveNotifications(activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
         }else if(activeSession!=null&&page in liveLearnModules){
             key(activeSession.id,page){LiveLearning(page,activeSession.token,Modifier.weight(1f),{page="ModuleMenu"},{quizRevision++})}
         }else if(activeSession!=null&&page in liveMeModules){
@@ -217,6 +220,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         }else if(activeSession!=null&&page=="ModuleMenu"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(ModuleNavigation.label(menuCategory,"en"),style=MaterialTheme.typography.headlineSmall)
+                if(menuCategory=="Me"||menuCategory=="Connect")NotificationEntry(activeSession.token){page="Notifications"}
                 if(menuCategory=="Achievements")LiveLeaderboard(activeSession.token)
                 SchoolModules.destinations(menuCategory,"",false,age=18).forEach{m->
                     val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
