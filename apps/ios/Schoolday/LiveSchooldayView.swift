@@ -571,7 +571,7 @@ private struct StartupQuizSheet: View {
                     detail=r.alreadySettled ? "" : "Correct answer: "+(r.correctAnswer ?? "")+" · "+(r.explanation ?? "")
                 }catch let e as LiveError where e.status == 400 {
                     self.error="This question is no longer valid. Load a new question; no new score was recorded."
-                    question=nil;selected=nil
+                    question=nil;self.selected=nil
                 }catch{self.error="Score not confirmed. Retry the answer or reload the question to check its status."}
             }else if token == nil,let correct=q.correctAnswer{
                 result=selected == correct ? "Correct!" : "Incorrect."
