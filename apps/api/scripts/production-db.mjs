@@ -6,7 +6,7 @@ import {fileURLToPath} from 'node:url';
 import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 const ROLE='schoolday_runtime';
-const REVIEWED=['001-baseline.sql','002-startup-quiz.sql','003-institution-rooms.sql','004-file-storage.sql','005-community-groups.sql','006-welcome-and-tic-tac-toe.sql','007-awards-records.sql','008-account-family-support.sql','009-learning-records.sql','010-awards-leaderboard.sql'];
+const REVIEWED=['001-baseline.sql','002-startup-quiz.sql','003-institution-rooms.sql','004-file-storage.sql','005-community-groups.sql','006-welcome-and-tic-tac-toe.sql','007-awards-records.sql','008-account-family-support.sql','009-learning-records.sql','010-awards-leaderboard.sql','011-notifications.sql'];
 const DIR=new URL('../migrations/',import.meta.url);
 const digest=v=>createHash('sha256').update(v).digest('hex');
 const safeCode=e=>/^[0-9A-Z]{5}$/.test(e?.code||'')?e.code:'unknown';
@@ -19,9 +19,9 @@ const grants=[
  ['institutions',['SELECT','INSERT']],['institution_rooms',['SELECT','INSERT']],
  ['institution_room_members',['SELECT','INSERT']],['institution_room_messages',['SELECT','INSERT']],
  ['storage_files',['SELECT','INSERT','DELETE']],['community_admin_votes',['SELECT','INSERT','DELETE']],
- ['tic_tac_toe_games',['SELECT','INSERT','UPDATE']],['award_records',['SELECT','INSERT','DELETE']],['family_links',['SELECT','INSERT']],['support_requests',['SELECT','INSERT']],['learning_records',['SELECT','INSERT','DELETE']],['leaderboard_members',['SELECT','INSERT']]
+ ['tic_tac_toe_games',['SELECT','INSERT','UPDATE']],['award_records',['SELECT','INSERT','DELETE']],['family_links',['SELECT','INSERT']],['support_requests',['SELECT','INSERT']],['learning_records',['SELECT','INSERT','DELETE']],['leaderboard_members',['SELECT','INSERT']],['notifications',['SELECT','INSERT','DELETE']],['notification_devices',['SELECT','INSERT','DELETE']],['notification_deliveries',['SELECT','INSERT','DELETE']]
 ];
-const columns=[['leaderboard_members','enabled'],['leaderboard_members','updated'],...['title','subject','notes','link','due_date','status','updated'].map(c=>['learning_records',c]),['family_links','recipient_id'],['family_links','status'],['family_links','expires'],['family_links','updated'],['award_records','title'],['award_records','organization'],['award_records','details'],['award_records','status'],['award_records','updated'],['institution_room_members','role'],['institution_room_members','community_admin_retired'],['storage_files','state'],['storage_files','updated']];
+const columns=[['notifications','read_at'],...['user_id','session_digest','subscription','updated'].map(c=>['notification_devices',c]),['notification_deliveries','attempts'],['notification_deliveries','next_attempt'],['leaderboard_members','enabled'],['leaderboard_members','updated'],...['title','subject','notes','link','due_date','status','updated'].map(c=>['learning_records',c]),['family_links','recipient_id'],['family_links','status'],['family_links','expires'],['family_links','updated'],['award_records','title'],['award_records','organization'],['award_records','details'],['award_records','status'],['award_records','updated'],['institution_room_members','role'],['institution_room_members','community_admin_retired'],['storage_files','state'],['storage_files','updated']];
 const identities=['messages','institution_room_messages'];
 export async function manifest(directory=DIR){
  const names=(await readdir(directory)).filter(n=>n.endsWith('.sql')).sort();
