@@ -1,0 +1,7 @@
+# Quick Quiz session and stale question recovery
+
+The iOS sheet formerly loaded only when its retry counter changed. A saved session could restore while a practice question was displayed, changing the token without resetting the question. The scored submission then found no slot/bankVersion and displayed "Unable to validate this question. Skip and try again." Key the sheet identity to its session token so guest, restored, and changed sessions cannot reuse one another's question state. Validate the required question payload before showing it.
+
+All clients now clear selection and feedback on reload, filter invalid practice questions, and provide explicit question reload on submission failures. An HTTP 400 rejects the submitted attempt and permits a fresh download; uncertain transport/server failures remain unconfirmed and can be retried idempotently. Do not calculate scored points locally or award points to guests. The existing server per-account slot uniqueness remains unchanged.
+
+Manual regression: launch iOS while signed out and answer practice; launch with a saved session and slow restoration while practice question is visible, confirm the sheet replaces it with a scored question; submit after expiry and reload; disconnect after submission, reconnect and retry/reload without duplicate points; skip without submitting; repeat on Android and web. Also check invalid practice answer IDs and malformed scored metadata. Verify on actual device builds before declaring production fixed.

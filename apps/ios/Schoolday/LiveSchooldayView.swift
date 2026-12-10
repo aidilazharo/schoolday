@@ -329,6 +329,7 @@ struct LiveSchooldayView: View {
         }
         .sheet(isPresented: $showStartupQuiz) {
             StartupQuizSheet(token: session?.token, showing: $showStartupQuiz, balance: $learningBalance)
+                .id(session?.token)
         }
         .task(id:page == "Profile" ? session?.token : nil) {
             if page=="Profile",let session {do {let v:LiveActivityPoints=try await liveRequest("/v1/auth/activity-points",token:session.token);if !Task.isCancelled {learningBalance=v.balance}}catch{}}
@@ -463,6 +464,12 @@ private struct StartupQuizQuestion: Decodable {
     let balance:Int?
     let correctAnswer:String?
     let explanation:String?
+    func valid(forScoring:Bool) -> Bool {
+        let ids=Set(options.map(\.id))
+        guard !id.isEmpty, !prompt.isEmpty, options.count >= 2, ids.count == options.count, options.allSatisfy({!$0.id.isEmpty && !$0.text.isEmpty}) else { return false }
+        if forScoring { return slot != nil && bankVersion != nil && balance != nil && settled != nil }
+        return correctAnswer.map{ids.contains($0)} == true
+    }
 }
 private struct StartupQuizPack: Decodable { let questions:[StartupQuizQuestion] }
 private struct StartupQuizResult: Decodable {
@@ -525,7 +532,7 @@ private struct StartupQuizSheet: View {
                     VStack(alignment:.leading,spacing:6){Text(result).font(.headline);if !detail.isEmpty{Text(detail).font(.subheadline)}}
                         .frame(maxWidth:.infinity,alignment:.leading).padding(14).background(Color.secondary.opacity(0.10),in:RoundedRectangle(cornerRadius:12))
                 }
-                if !error.isEmpty {Text(error).foregroundStyle(.red);if question == nil{Button("Retry download"){retry += 1}}}
+                if !error.isEmpty {Text(error).foregroundStyle(.red);Button(question == nil ? "Retry download" : "Load question again"){retry += 1}.disabled(busy)}
             }.padding(24).frame(maxWidth:560).frame(maxWidth:.infinity)
         }
         .safeAreaInset(edge:.bottom){
@@ -540,14 +547,17 @@ private struct StartupQuizSheet: View {
         }
         .interactiveDismissDisabled(busy)
         .task(id:retry){
-            error="";question=nil
+            error="";question=nil;selected=nil;result=nil;detail=""
             do{
                 if let token {
                     let q:StartupQuizQuestion=try await liveRequest("/v1/auth/startup-quiz/v2",[:],token:token)
+                    guard !Task.isCancelled else{return}
+                    guard q.valid(forScoring:true) else{throw LiveError(text:"Invalid scored question")}
                     question=q;balance=q.balance
                 }else{
                     let pack:StartupQuizPack=try await liveRequest("/v1/quiz/quick-practice")
-                    guard let q=pack.questions.randomElement() else {throw LiveError(text:"No questions available")}
+                    guard !Task.isCancelled else{return}
+                    guard let q=pack.questions.filter({$0.valid(forScoring:false)}).randomElement() else {throw LiveError(text:"No valid practice questions available")}
                     question=q
                 }
             }catch{if !Task.isCancelled{self.error="Unable to download the quiz. Retry or skip."}}
@@ -564,11 +574,14 @@ private struct StartupQuizSheet: View {
                     balance=r.balance
                     result=r.alreadySettled ? "Points already recorded." : r.correct ? "Correct! +1 point" : "Incorrect. −1 point"
                     detail=r.alreadySettled ? "" : "Correct answer: "+(r.correctAnswer ?? "")+" · "+(r.explanation ?? "")
-                }catch{self.error="Score not confirmed. Retry or skip."}
+                }catch let e as LiveError where e.status == 400 {
+                    self.error="This question is no longer valid. Load a new question; no new score was recorded."
+                    question=nil;selected=nil
+                }catch{self.error="Score not confirmed. Retry the answer or reload the question to check its status."}
             }else if token == nil,let correct=q.correctAnswer{
                 result=selected == correct ? "Correct!" : "Incorrect."
                 detail="Correct answer: "+(q.options.first{$0.id == correct}?.text ?? "")+" · "+(q.explanation ?? "")
-            }else{error="Unable to validate this question. Skip and try again."}
+            }else{question=nil;self.selected=nil;error="The quiz changed while signing in. Load a new question."}
         }
     }
 }

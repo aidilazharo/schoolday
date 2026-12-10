@@ -402,13 +402,19 @@ private fun StartupQuiz(token:String?) {
     var retry by remember(token){mutableStateOf(0)}
     val scope=rememberCoroutineScope()
     LaunchedEffect(token,retry){
-        error="";question=null
+        error="";question=null;selected="";result=null;detail=""
         try {
             if(token==null){
                 val pack=LiveTransport.request("/v1/quiz/quick-practice").getJSONArray("questions")
-                question=pack.getJSONObject((0 until pack.length()).random())
+                val valid=(0 until pack.length()).map{pack.getJSONObject(it)}.filter{q->
+                    val choices=q.optJSONArray("options")
+                    val ids=if(choices==null)emptyList() else (0 until choices.length()).map{choices.getJSONObject(it).optString("id")}
+                    q.optString("id").isNotBlank()&&q.optString("prompt").isNotBlank()&&ids.size>=2&&ids.none{it.isBlank()}&&ids.toSet().size==ids.size&&q.optString("correctAnswer") in ids
+                }
+                question=valid.random()
             }else{
                 val q=LiveTransport.request("/v1/auth/startup-quiz/v2",JSONObject(),token)
+                require(q.has("slot")&&q.has("bankVersion")&&q.has("balance")&&q.has("settled")&&q.optJSONArray("options")!=null)
                 question=q;balance=q.getInt("balance")
             }
         }catch(e:CancellationException){throw e}catch(_:Exception){error="Unable to download the quiz. Retry or skip."}
@@ -453,7 +459,7 @@ private fun StartupQuiz(token:String?) {
                 }
                 result?.let{Text(it,style=MaterialTheme.typography.titleMedium);if(detail.isNotEmpty())Text(detail)}
                 if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
-                if(q==null&&error.isNotEmpty())TextButton(onClick={retry++}){Text("Retry download")}
+                if(error.isNotEmpty())TextButton(onClick={retry++},enabled=!busy){Text(if(q==null)"Retry download" else "Load question again")}
                 if(q!=null&&!q.optBoolean("settled")&&result==null)Button(onClick={
                     if(!busy&&selected.isNotEmpty()){
                         busy=true;error=""
@@ -470,7 +476,7 @@ private fun StartupQuiz(token:String?) {
                                     result=if(r.optBoolean("alreadySettled"))"Points already recorded." else if(r.getBoolean("correct"))"Correct! +1 point" else "Incorrect. −1 point"
                                     detail=if(r.optBoolean("alreadySettled"))"" else "Correct answer: "+r.getString("correctAnswer")+" · "+r.getString("explanation")
                                 }
-                            }catch(e:CancellationException){throw e}catch(_:Exception){error="Score not confirmed. Retry or skip."}finally{busy=false}
+                            }catch(e:CancellationException){throw e}catch(e:LiveHttpError){if(e.status==400){question=null;selected="";error="This question is no longer valid. Load a new question; no new score was recorded."}else error="Score not confirmed. Retry the answer or reload the question to check its status."}catch(_:Exception){error="Score not confirmed. Retry the answer or reload the question to check its status."}finally{busy=false}
                         }
                     }
                 },enabled=!busy&&selected.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(busy)"Checking…" else "Submit answer")}
