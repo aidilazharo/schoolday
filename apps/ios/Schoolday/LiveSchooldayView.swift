@@ -262,6 +262,7 @@ struct LiveSchooldayView: View {
                     }
                 } else {
                     Section(registering ? "Register" : "Sign in") {
+                        Text("Verify your email once to stay signed in for up to 30 days. Login codes expire after 10 minutes.").font(.caption).foregroundStyle(.secondary)
                         if challenge == nil {
                             Picker("Action", selection: $registering) { Text("Login").tag(false); if service?.capabilities.accountRegistration == true { Text("Register").tag(true) } }.pickerStyle(.segmented).disabled(busy)
                             if registering {
