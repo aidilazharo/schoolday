@@ -1,0 +1,22 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import {manifest,pendingMigrations,planHash} from '../scripts/production-db.mjs';
+
+test('production plan reports exact missing migrations and stable checksum',async()=>{
+ const rows=await manifest();
+ assert.ok(rows.length>=6);
+ const installed=rows.slice(0,3).map(({id,checksum})=>({id,checksum}));
+ const pending=pendingMigrations(rows,installed);
+ assert.deepEqual(pending.map(x=>x.id),rows.slice(3).map(x=>x.id));
+ assert.match(planHash(rows),/^[a-f0-9]{64}$/);
+ assert.equal(planHash(rows),planHash(await manifest()));
+ assert.notEqual(planHash(rows),planHash(rows.slice(0,-1)));
+ assert.deepEqual(pendingMigrations(rows,rows),[]);
+});
+test('production migration rejects checksum drift, unknown history and gaps',async()=>{
+ const rows=await manifest();
+ assert.throws(()=>pendingMigrations(rows,[{id:rows[0].id,checksum:'0'.repeat(64)}]),/ledger mismatch/);
+ assert.throws(()=>pendingMigrations(rows,[{id:'999-unknown.sql',checksum:'x'}]),/ledger mismatch/);
+ assert.throws(()=>pendingMigrations(rows,[rows[1]]),/gap/);
+ assert.throws(()=>pendingMigrations(rows,[rows[0],rows[0]]),/Duplicate/);
+});
