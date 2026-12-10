@@ -7,6 +7,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import pg from 'pg';
 import { databaseConfig } from './database.mjs';
+import {startPushWorker} from './push-worker.mjs';
 import { createAccountRoutes } from './accounts.mjs';
 import { bankVersion, practiceBank } from './quick-quiz.mjs';
 import { loadDirectory } from './institution-directory.mjs';
@@ -287,8 +288,10 @@ async function main({checkOnly=false}={}) {
       server.once('error',reject);
       server.listen(port,process.env.HOST||'0.0.0.0',()=>{server.removeListener('error',reject);resolve()});
     });
+    const stopPush=startPushWorker(pool);
     console.log('Schoolday API '+service.mode+' listening on port '+port);
     for(const signal of ['SIGTERM','SIGINT'])process.once(signal,()=>{
+      stopPush();
       const timeout=setTimeout(()=>process.exit(1),10000);timeout.unref();
       server.close(async()=>{await pool?.end();storage.spaces?.close();await cleanContent();process.exit(0)});
       server.closeIdleConnections();
