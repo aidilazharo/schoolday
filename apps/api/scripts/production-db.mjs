@@ -1,0 +1,162 @@
+// Production schema management: reviewed SQL, no runtime DDL, no raw error logging.
+import {readFile,readdir,open} from 'node:fs/promises';
+import {constants} from 'node:fs';
+import {createHash} from 'node:crypto';
+import {fileURLToPath} from 'node:url';
+import pg from 'pg';
+import {databaseConfig} from '../src/database.mjs';
+const ROLE='schoolday_runtime';
+const REVIEWED=['001-baseline.sql','002-startup-quiz.sql','003-institution-rooms.sql','004-file-storage.sql','005-community-groups.sql','006-welcome-and-tic-tac-toe.sql'];
+const DIR=new URL('../migrations/',import.meta.url);
+const digest=v=>createHash('sha256').update(v).digest('hex');
+const safeCode=e=>/^[0-9A-Z]{5}$/.test(e?.code||'')?e.code:'unknown';
+const quote=x=>'"'+x.replaceAll('"','""')+'"';
+const grants=[
+ ['schema_migrations',['SELECT']],['users',['SELECT','INSERT','UPDATE']],
+ ['sessions',['SELECT','INSERT','DELETE']],['challenges',['SELECT','INSERT','UPDATE','DELETE']],
+ ['limits',['SELECT','INSERT','UPDATE']],['conversations',['SELECT','INSERT','UPDATE']],
+ ['messages',['SELECT','INSERT']],['startup_quiz_attempts',['SELECT','INSERT']],
+ ['institutions',['SELECT','INSERT']],['institution_rooms',['SELECT','INSERT']],
+ ['institution_room_members',['SELECT','INSERT']],['institution_room_messages',['SELECT','INSERT']],
+ ['storage_files',['SELECT','INSERT','DELETE']],['community_admin_votes',['SELECT','INSERT','DELETE']],
+ ['tic_tac_toe_games',['SELECT','INSERT','UPDATE']]
+];
+const columns=[['institution_room_members','role'],['institution_room_members','community_admin_retired'],['storage_files','state'],['storage_files','updated']];
+const identities=['messages','institution_room_messages'];
+export async function manifest(directory=DIR){
+ const names=(await readdir(directory)).filter(n=>n.endsWith('.sql')).sort();
+ if(!names.length||names.some(n=>!/^\d{3}-[a-z0-9-]+\.sql$/.test(n)))throw Error('Invalid migration manifest');
+ return Promise.all(names.map(async id=>{const sql=await readFile(new URL(id,directory),'utf8');return {id,sql,checksum:digest(sql)}}));
+}
+export const planHash=rows=>digest(rows.map(r=>r.id+':'+r.checksum+'\n').join(''));
+export function pendingMigrations(rows,installed){
+ const map=new Map(installed.map(r=>[r.id,r.checksum]));
+ if(map.size!==installed.length)throw Error('Duplicate migration ledger');
+ for(const [id,checksum] of map){
+  const row=rows.find(x=>x.id===id);
+  if(!row||row.checksum!==checksum)throw Error('Migration ledger mismatch: '+(row?.id||'unknown migration'));
+ }
+ const pending=rows.filter(r=>!map.has(r.id));
+ if(pending.length&&rows.slice(rows.indexOf(pending[0])).some(r=>map.has(r.id)))throw Error('Migration ledger has a gap');
+ return pending;
+}
+async function ledger(db){
+ const exists=(await db.query("SELECT to_regclass('public.schema_migrations') IS NOT NULL AS present")).rows[0].present;
+ return exists?(await db.query('SELECT id,checksum FROM public.schema_migrations ORDER BY id')).rows:[];
+}
+async function permissions(db,apply){
+ let missing=0;
+ const check=async(sql,args,label)=>{
+  if((await db.query(sql,args)).rows[0]?.allowed!==true){console.log('Missing runtime grant: '+label);missing++}
+ };
+ const role=(await db.query('SELECT rolname,rolsuper,rolcreaterole,rolcreatedb,rolcanlogin FROM pg_roles WHERE rolname=$1',[ROLE])).rows[0];
+ if(!role||!role.rolcanlogin||role.rolsuper||role.rolcreaterole||role.rolcreatedb)throw Error('Runtime role missing or elevated');
+ if(apply)await db.query('GRANT USAGE ON SCHEMA public TO '+quote(ROLE));
+ await check("SELECT has_schema_privilege($1,'public','USAGE') AS allowed",[ROLE],'public USAGE');
+ for(const [table,privileges] of grants){
+  const relation='public.'+table;
+  if(apply)await db.query('GRANT '+privileges.join(', ')+' ON '+relation+' TO '+quote(ROLE));
+  for(const privilege of privileges)await check('SELECT has_table_privilege($1,$2,$3) AS allowed',[ROLE,relation,privilege],table+' '+privilege);
+ }
+ for(const [table,column] of columns){
+  if(apply)await db.query('GRANT UPDATE ('+quote(column)+') ON public.'+table+' TO '+quote(ROLE));
+  await check("SELECT has_column_privilege($1,$2,$3,'UPDATE') AS allowed",[ROLE,'public.'+table,column],table+'.'+column+' UPDATE');
+ }
+ for(const table of identities){
+  const seq=(await db.query("SELECT pg_get_serial_sequence($1,'seq') AS seq",['public.'+table])).rows[0]?.seq;
+  if(!seq){console.log('Missing identity sequence: '+table);missing++;continue}
+  // Resolve the server's actual sequence name and quote both identifiers safely.
+  const name=(await db.query('SELECT n.nspname AS schema,c.relname AS name FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE c.oid=$1::regclass AND c.relkind=\'S\'',[seq])).rows[0];
+  if(!name||name.schema!=='public')throw Error('Unexpected identity sequence');
+  if(apply)await db.query('GRANT USAGE ON SEQUENCE '+quote(name.schema)+'.'+quote(name.name)+' TO '+quote(ROLE));
+  await check("SELECT has_sequence_privilege($1,$2,'USAGE') AS allowed",[ROLE,seq],table+' identity USAGE');
+ }
+ // The runtime may never approve a malware scan or modify migration history.
+ for(const [sql,args,label] of [
+  ["SELECT has_column_privilege($1,'public.storage_files','scan_status','UPDATE') AS allowed",[ROLE],'storage scan approval'],
+  ["SELECT has_table_privilege($1,'public.schema_migrations','INSERT,UPDATE,DELETE,TRUNCATE') AS allowed",[ROLE],'migration ledger write'],
+  ["SELECT has_schema_privilege($1,'public','CREATE') AS allowed",[ROLE],'schema CREATE']
+ ]){
+  if((await db.query(sql,args)).rows[0]?.allowed===true)throw Error('Unsafe runtime privilege: '+label);
+ }
+ return missing;
+}
+async function loadConfig(){
+ // No shell sourcing and no admin URL fallback to the API's DATABASE_URL.
+ const filename='/etc/schoolday/migration.env';
+ let fd;
+ try{
+  fd=await open(filename,constants.O_RDONLY|constants.O_NOFOLLOW);
+  const st=await fd.stat();
+  if(!st.isFile()||st.uid!==process.getuid?.()||(st.mode&0o077))throw Error('Migration config must be owner-only');
+  // Parse the exact opened file, avoiding a symlink/race on re-open.
+  const {parseEnv}=await import('node:util');
+  const values=parseEnv(await fd.readFile('utf8'));
+  for(const [k,v] of Object.entries(values))if(k.startsWith('SCHOOLDAY_MIGRATION_')||k.startsWith('SCHOOLDAY_DB_')){if(process.env[k]===undefined)process.env[k]=v}
+ }catch(e){if(e.code!=='ENOENT')throw e}finally{await fd?.close()}
+}
+async function main(){
+ let mode=process.argv[2]||'check',pool,db,stage='configuration',active='none';
+ try{
+  if(!['check','migrate','permissions','verify','auto'].includes(mode))throw Error('Invalid database command');
+  await loadConfig();
+  const url=process.env.SCHOOLDAY_MIGRATION_DATABASE_URL;
+  if(!url&&mode==='auto'){console.log('Schoolday DB: migration connection not configured; no schema changes');return 0}
+  if(!url)throw Error('Dedicated SCHOOLDAY_MIGRATION_DATABASE_URL required');
+  if(mode==='auto')mode=process.env.SCHOOLDAY_DB_AUTO_MIGRATE==='yes'?'migrate':'check';
+  const config=databaseConfig({DATABASE_URL:url,DATABASE_CA_CERT:process.env.SCHOOLDAY_MIGRATION_DATABASE_CA_CERT});
+  if(config.database!=='schoolday'||config.user===ROLE||!config.ssl)throw Error('Expected schoolday database and distinct administrator with verified TLS');
+  const rows=await manifest(),hash=planHash(rows);
+  console.log('Schoolday DB plan SHA256: '+hash);
+  const apply=mode==='migrate';
+  if(apply&&(process.env.SCHOOLDAY_DB_BACKUP_CONFIRMED!=='yes'||process.env.SCHOOLDAY_DB_APPROVED_PLAN!==hash))throw Error('Backup confirmation and exact migration plan approval required');
+  if(apply&&JSON.stringify(rows.map(r=>r.id))!==JSON.stringify(REVIEWED))throw Error('New migration requires reviewed grant policy before apply');
+  stage='connect';
+  pool=new pg.Pool({...config,max:1,query_timeout:35000,connectionTimeoutMillis:5000});
+  db=await pool.connect();
+  const identity=(await db.query('SELECT current_database() AS db,current_user AS role')).rows[0];
+  if(identity.db!=='schoolday'||identity.role===ROLE)throw Error('Unexpected database identity');
+  stage='lock';
+  await db.query(apply?'BEGIN':'BEGIN READ ONLY');
+  await db.query("SET LOCAL lock_timeout='5s'");
+  await db.query("SET LOCAL statement_timeout='25s'");
+  await db.query("SET LOCAL search_path=public,pg_catalog");
+  if(apply)await db.query('SELECT pg_advisory_xact_lock(723914202)');
+  stage='ledger';
+  const pending=pendingMigrations(rows,await ledger(db));
+  for(const r of rows)console.log('Schoolday DB '+r.id+': '+(pending.includes(r)?'PENDING':'APPLIED'));
+  if(apply){
+   await db.query('CREATE TABLE IF NOT EXISTS public.schema_migrations(id text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())');
+   stage='migration';
+   for(const r of pending){
+    active=r.id;
+    await db.query(r.sql);
+    await db.query('INSERT INTO public.schema_migrations(id,checksum) VALUES($1,$2)',[r.id,r.checksum]);
+    console.log('Schoolday DB '+r.id+': staged');
+   }
+  }else if(pending.length){
+   await db.query('ROLLBACK');
+   console.log('SCHOOLDAY_CLOUD api readiness database-schema');
+   return 1;
+  }
+  if(apply||mode==='permissions'||mode==='verify'){
+   active='none';stage='permissions';
+   if(await permissions(db,apply))throw Error('Runtime grant verification failed');
+  }
+  stage='commit';
+  await db.query(apply?'COMMIT':'ROLLBACK');
+  console.log(apply?'Schoolday DB: migrations and runtime grants committed atomically':'Schoolday DB: requested checks passed');
+  return 0;
+ }catch(e){
+  if(db)await db.query('ROLLBACK').catch(()=>{});
+  const code=safeCode(e);
+  console.error('Schoolday DB failed: stage='+stage+' migration='+active+' SQLSTATE='+code);
+  // Only fixed policy errors (no PostgreSQL messages or connection data).
+  if(stage==='configuration')console.error('Check protected migration configuration, approved manifest and backup confirmation.');
+  if(code==='42501')console.error('Migration administrator must own or have the required rights on existing objects.');
+  if(['55P03','57014','40P01'].includes(code))console.error('Database lock or statement timeout; inspect blockers before retrying.');
+  console.error('SCHOOLDAY_CLOUD api readiness '+(code==='42501'||stage==='permissions'?'database-privilege':stage==='connect'?'database-connection':'database-schema'));
+  return 1;
+ }finally{db?.release();await pool?.end().catch(()=>{})}
+}
+if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1])process.exitCode=await main();
