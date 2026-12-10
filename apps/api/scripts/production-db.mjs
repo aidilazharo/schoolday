@@ -109,8 +109,20 @@ async function main(){
   const rows=await manifest(),hash=planHash(rows);
   console.log('Schoolday DB plan SHA256: '+hash);
   const apply=mode==='migrate';
-  if(apply&&(process.env.SCHOOLDAY_DB_BACKUP_CONFIRMED!=='yes'||process.env.SCHOOLDAY_DB_APPROVED_PLAN!==hash))throw Error('Backup confirmation and exact migration plan approval required');
-  if(apply&&JSON.stringify(rows.map(r=>r.id))!==JSON.stringify(REVIEWED))throw Error('New migration requires reviewed grant policy before apply');
+  if(apply){
+   const issues=[];
+   if(process.env.SCHOOLDAY_DB_BACKUP_CONFIRMED!=='yes')issues.push('SCHOOLDAY_DB_BACKUP_CONFIRMED must be yes after backup verification');
+   if(process.env.SCHOOLDAY_DB_APPROVED_PLAN!==hash)issues.push('SCHOOLDAY_DB_APPROVED_PLAN must match the displayed SHA256');
+   if(JSON.stringify(rows.map(r=>r.id))!==JSON.stringify(REVIEWED)){
+    issues.push('Migration manifest differs from reviewed grant policy; maintainer review required');
+    console.error('Local migration manifest: '+rows.map(r=>r.id).join(', '));
+    console.error('Reviewed migration manifest: '+REVIEWED.join(', '));
+   }
+   if(issues.length){
+    for(const issue of issues)console.error('Schoolday DB configuration: '+issue);
+    throw Error('Migration approval blocked');
+   }
+  }
   stage='connect';
   pool=new pg.Pool({...config,max:1,query_timeout:35000,connectionTimeoutMillis:5000});
   db=await pool.connect();
