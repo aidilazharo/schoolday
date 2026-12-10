@@ -171,16 +171,19 @@ struct LiveSchooldayView: View {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Games" {
                 LiveTicTacToeView(token:session.token,balance:$learningBalance)
+            } else if let session, liveLearnModules.contains(page) {
+                LiveLearningView(module:page,token:session.token,onBack:{page="ModuleMenu"},onQuiz:{showStartupQuiz=true}).id(session.user.id+page)
             } else if let session, liveMeModules.contains(page) {
                 LiveMeView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
             } else if let session, liveAwardModules.contains(page) {
                 LiveAwardsView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
-            } else if session != nil && page == "ModuleMenu" {
+            } else if let session, page == "ModuleMenu" {
                 Form {
+                    if menuCategory=="Achievements"{LiveLeaderboardSection(token:session.token)}
                     Section(ModuleNavigation.label(menuCategory,"en")){
                         ForEach(SchoolModules.destinations(menuCategory,"",minor:false,age:18)) { m in
-                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" || m.id == "Games" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) {
-                                Button { if m.id == "Quiz" {showStartupQuiz=true} else {page=m.id} } label:{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id))}
+                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" || m.id == "Games" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id) {
+                                Button { page=m.id } label:{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id))}
                             }else{
                                 HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text("In development").font(.caption).foregroundStyle(.secondary)}
                             }
@@ -1285,4 +1288,123 @@ private struct LiveMeView:View {
     @MainActor private func respond(_ r:LiveFamilyLink,_ action:String){
         perform{let _:LiveOK=try await liveRequest(root+"/family/respond",["id":r.id,"action":action],token:token);if action=="accept"{notice="Sharing enabled for 30 days."}}
     }
+}
+
+private let liveLearnModules:Set<String>=["Quiz","Courses","Materials","Assignments","Grades","Research"]
+private struct LiveRankMember:Decodable,Identifiable {
+    let id:String;let fullName:String;let points:Int;let rank:Int;let institutions:[String]
+}
+private struct LiveRankings:Decodable {let leaders:[LiveRankMember];let enabled:Bool}
+private struct LiveRankProfile:Decodable {let profile:LiveRankMember}
+private struct LiveRankVisibility:Decodable {let enabled:Bool}
+private struct LiveLeaderboardSection:View {
+    let token:String
+    @State private var data:LiveRankings?
+    @State private var profile:LiveRankMember?
+    @State private var error=""
+    @State private var busy=false
+    @State private var consent=false
+    private let root="/v1/auth/awards/leaderboard"
+    var body:some View{
+        Section("Top 5 rankings"){
+            if !error.isEmpty{Text(error).foregroundStyle(.red)}
+            if let data{
+                if data.leaders.isEmpty{Text("No participants yet.")}
+                ForEach(data.leaders){r in
+                    Button{perform{let v:LiveRankProfile=try await liveRequest(root+"/profile/"+r.id,token:token);profile=v.profile}}label:{
+                        HStack(spacing:10){Text(String(r.rank)).font(.headline);VStack(alignment:.leading){Text(r.fullName).font(.headline);Text(r.institutions.isEmpty ? "No joined institutions":r.institutions.map(liveInstitutionDisplayName).joined(separator:" · ")).font(.caption).foregroundStyle(.secondary)};Spacer();Text(String(r.points)+" pts").font(.subheadline.bold())}
+                    }.disabled(busy)
+                }
+                Text("Optional: share your full name, activity points and joined institution names with signed-in members. Withdraw anytime.").font(.caption)
+                Button(data.enabled ? "Leave rankings":"Join rankings"){if data.enabled{change(false)}else{consent=true}}.disabled(busy)
+            }else if error.isEmpty{ProgressView()}
+            Button("Refresh rankings"){Task{await load()}}.disabled(busy)
+        }
+        .task(id:token){await load()}
+        .confirmationDialog("Share your full name, total activity points and joined institution names with signed-in members?",isPresented:$consent,titleVisibility:.visible){Button("Join rankings"){change(true)};Button("Cancel",role:.cancel){}}
+        .sheet(item:$profile){r in
+            NavigationStack{
+                Form{
+                    Section{Text(r.fullName).font(.title.bold());Text("Rank "+String(r.rank)+" · "+String(r.points)+" activity points")}
+                    Section("Institutions"){if r.institutions.isEmpty{Text("No joined institutions.")};ForEach(r.institutions,id:\.self){name in Text(liveInstitutionDisplayName(name))};Text("Joined groups do not verify affiliation.").font(.caption)}
+                }.navigationTitle("Public profile").toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){profile=nil}}}
+            }
+        }
+    }
+    @MainActor private func load() async {error="";do{data=try await liveRequest(root,token:token)}catch{if !Task.isCancelled{self.error=error.localizedDescription}}}
+    @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;error="";Task{defer{busy=false};do{try await action()}catch{self.error=error.localizedDescription}}}
+    @MainActor private func change(_ enabled:Bool){perform{let _:LiveRankVisibility=try await liveRequest(root+"/visibility",["enabled":enabled],token:token);await load()}}
+}
+private struct LearningItem:Codable,Identifiable {
+    let id:String;let kind:String
+    var title:String;var subject:String;var notes:String;var link:String;var dueDate:String;var status:String
+}
+private struct LearningItems:Decodable {let records:[LearningItem]}
+private struct LearningSaved:Decodable {let record:LearningItem}
+private struct LearningProgress:Decodable {
+    struct Count:Decodable {let kind:String;let total:Int;let done:Int}
+    struct Attempt:Decodable {let slot:String;let correct:Bool;let delta:Int;let created:Int64}
+    let attempts:Int;let correct:Int;let quizPoints:Int;let counts:[Count];let history:[Attempt]
+}
+private struct LiveLearningView:View {
+    let module:String;let token:String;let onBack:()->Void;let onQuiz:()->Void
+    @State private var records:[LearningItem]=[]
+    @State private var progress:LearningProgress?
+    @State private var draft:LearningItem?
+    @State private var deleting:LearningItem?
+    @State private var loading=true
+    @State private var busy=false
+    @State private var error=""
+    private let root="/v1/auth/learn"
+    private var kind:String? {["Courses":"courses","Materials":"resources","Assignments":"tasks","Research":"research"][module]}
+    private var title:String {["Quiz":"Assessments","Materials":"Resources","Assignments":"Tasks","Grades":"Progress"][module] ?? module}
+    private var options:[String]{switch kind{case "courses":return ["planned","studying","completed"];case "resources":return ["saved","reviewed"];case "tasks":return ["pending","in_progress","completed"];default:return ["idea","researching","completed"]}}
+    private func field(_ key:WritableKeyPath<LearningItem,String>,_ limit:Int)->Binding<String>{Binding(get:{draft?[keyPath:key] ?? ""},set:{draft?[keyPath:key]=String($0.prefix(limit))})}
+    var body:some View{
+        Form{
+            Section{Button("‹ Learn",action:onBack);Text(title).font(.title2.bold())}
+            if !error.isEmpty{Section{Text(error).foregroundStyle(.red)}}
+            if module=="Quiz"{Section{Button("Open quiz",action:onQuiz)}}
+            if loading{Section{ProgressView()}}
+            else if let kind{
+                Section{Text("Private personal learning records, not official school records.").font(.caption);Button("Add record"){draft=LearningItem(id:UUID().uuidString.lowercased(),kind:kind,title:"",subject:"",notes:"",link:"",dueDate:"",status:options[0])}.disabled(busy)}
+                if let d=draft{
+                    Section("Edit record"){
+                        TextField("Title",text:field(\.title,160))
+                        TextField("Subject",text:field(\.subject,160))
+                        TextField("Notes",text:field(\.notes,4000),axis:.vertical)
+                        TextField("HTTPS resource or reference",text:field(\.link,2048)).keyboardType(.URL).textInputAutocapitalization(.never)
+                        TextField("Due date (YYYY-MM-DD)",text:field(\.dueDate,10))
+                        Picker("Status",selection:field(\.status,20)){ForEach(options,id:\.self){v in Text(v.replacingOccurrences(of:"_",with:" ")).tag(v)}}
+                        Button("Save"){save(d)}.disabled(busy || d.title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                        Button("Cancel",role:.cancel){draft=nil}.disabled(busy)
+                    }
+                }
+                Section("Saved records"){
+                    if records.isEmpty{Text("No records yet.")}
+                    ForEach(records){r in VStack(alignment:.leading,spacing:6){
+                        Text(r.title).font(.headline);Text(r.subject+" · "+r.status.replacingOccurrences(of:"_",with:" "));if !r.dueDate.isEmpty{Text("Due "+r.dueDate)};Text(r.notes)
+                        if let url=URL(string:r.link),url.scheme=="https"{Link("Open external resource",destination:url)}
+                        HStack{Button("Edit"){draft=r}.buttonStyle(.borderless);Button("Delete",role:.destructive){deleting=r}.buttonStyle(.borderless)}.disabled(busy)
+                    }}
+                }
+            }else if let progress{
+                Section("Quiz performance"){
+                    Text(String(progress.correct)+" correct out of "+String(progress.attempts)+" attempts · "+String(progress.quizPoints)+" quiz points")
+                    if progress.attempts>0{Text("Accuracy: "+String(Int(100*Double(progress.correct)/Double(progress.attempts)))+"%")}
+                }
+                if module=="Grades"{Section("Completion"){ForEach(progress.counts,id:\.kind){r in VStack(alignment:.leading){Text(r.kind+": "+String(r.done)+"/"+String(r.total));ProgressView(value:Double(r.done),total:Double(max(1,r.total)))}}}}
+                Section("Recent quiz attempts"){if progress.history.isEmpty{Text("No attempts yet.")};ForEach(progress.history,id:\.slot){r in VStack(alignment:.leading){Text((r.correct ? "Correct":"Incorrect")+" · "+String(r.delta)+" point");Text(Date(timeIntervalSince1970:Double(r.created)/1000).formatted()).font(.caption)}}}
+            }
+            Section{Button("Refresh"){Task{await load()}}.disabled(busy || loading)}
+        }
+        .task(id:token+module){await load()}
+        .alert("Delete private record?",isPresented:Binding(get:{deleting != nil},set:{if !$0{deleting=nil}}),presenting:deleting){r in Button("Delete",role:.destructive){perform{let _:LiveOK=try await liveRequest(root+"/delete",["id":r.id],token:token);draft=nil;await load()}};Button("Cancel",role:.cancel){}}
+    }
+    @MainActor private func load() async{
+        loading=true;error="";defer{loading=false}
+        do{if let kind{let v:LearningItems=try await liveRequest(root+"/records",token:token);records=v.records.filter{$0.kind==kind}}else{progress=try await liveRequest(root+"/progress",token:token)}}catch{if !Task.isCancelled{self.error=error.localizedDescription}}
+    }
+    @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;error="";Task{defer{busy=false};do{try await action()}catch{self.error=error.localizedDescription}}}
+    @MainActor private func save(_ r:LearningItem){perform{let _:LearningSaved=try await liveRequest(root+"/save",["id":r.id,"kind":r.kind,"title":r.title,"subject":r.subject,"notes":r.notes,"link":r.link,"dueDate":r.dueDate,"status":r.status],token:token);draft=nil;await load()}}
 }
