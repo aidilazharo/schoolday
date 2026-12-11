@@ -61,7 +61,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
-      if (path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/') || path.startsWith('/v1/rooms/') || path.startsWith('/v1/storage/') || path==='/v1/quiz/quick-practice' || path==='/v1/institutions/MY') {
+      if (path==='/v1/payments/stripe/webhook' || path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/') || path.startsWith('/v1/rooms/') || path.startsWith('/v1/storage/') || path==='/v1/quiz/quick-practice' || path==='/v1/institutions/MY') {
         const origin=req.headers.origin;
         if(origin){
           res.setHeader('Vary','Origin');
