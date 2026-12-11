@@ -264,6 +264,14 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  const root='/v1/auth/games/tic',id='ac1d0000-0000-4000-8000-000000000001';
  const bal=async token=>{const r=await call('/v1/auth/activity-points',undefined,token);assert.equal(r.status,200,JSON.stringify(r.data));return r.data.balance};
  assert.equal(await bal(a),100);assert.equal(await bal(b),100);
+
+ const paymentRoot='/v1/auth/payments';
+ assert.equal((await call(paymentRoot)).status,401);
+ const paymentView=await call(paymentRoot,undefined,a);
+ assert.equal(paymentView.status,200);assert.equal(paymentView.data.balance,0);assert.equal(paymentView.data.packages.length,10);
+ assert.equal((await call(paymentRoot+'/stripe/checkout',{productId:'points_100',orderId:'ac1d0000-0000-4000-8000-000000000021'},a)).status,403);
+ assert.equal((await call(paymentRoot+'/google/verify',{productId:'points_100',token:'fake_token'},a)).status,403);
+ assert.equal((await call(paymentRoot+'/apple/verify',{productId:'points_100',transactionId:'123'},a)).status,403);
  const awards='/v1/auth/awards';
  assert.equal((await call(awards+'/wallet',undefined)).status,401);
  const wallet=await call(awards+'/wallet',undefined,a);assert.equal(wallet.status,200);assert.equal(wallet.data.balance,100);assert.equal(wallet.data.history[0].kind,'welcome');assert.equal(wallet.data.history[0].delta,100);
