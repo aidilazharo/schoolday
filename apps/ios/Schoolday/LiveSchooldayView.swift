@@ -1,4 +1,5 @@
 import SwiftUI
+import StoreKit
 import CryptoKit
 import UIKit
 import UserNotifications
@@ -1163,8 +1164,9 @@ private struct LiveAwardsView:View {
             } else if let wallet {
                 Section("Activity points"){
                     Text("\(wallet.balance) points").font(.largeTitle.bold())
-                    Text("Non-cash, not redeemable. Purchased credits are not enabled.").font(.caption)
+                    Text("Non-cash, not redeemable.").font(.caption)
                 }
+                LivePaymentSections(token:token)
                 Section("Recent activity"){
                     if wallet.history.isEmpty{Text("No activity yet.")}
                     ForEach(wallet.history,id:\.historyKey){r in
@@ -1482,4 +1484,84 @@ private struct LiveNotificationsView:View {
     }
     @MainActor private func load() async{do{data=try await liveRequest(root,token:token)}catch{if !Task.isCancelled{notice=error.localizedDescription}}}
     @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;notice="";Task{defer{busy=false};do{try await action();await load()}catch{notice=error.localizedDescription}}}
+}
+
+private struct SandboxPaymentView:Decodable {
+    struct Providers:Decodable{let stripe:Bool;let google:Bool;let apple:Bool}
+    struct Package:Decodable,Identifiable{let id:String;let points:Int;let amountSen:Int}
+    struct Order:Decodable,Identifiable{let id:String;let credits:Int;let amountSen:Int;let provider:String;let status:String;let created:Int64}
+    let mode:String;let balance:Int;let accountId:String;let providers:Providers;let packages:[Package];let orders:[Order]
+}
+private struct SandboxSettlement:Decodable{let settled:Bool;let finished:Bool}
+private struct LivePaymentSections:View {
+    let token:String
+    @State private var wallet:SandboxPaymentView?
+    @State private var products:[Product]=[]
+    @State private var sandbox=false
+    @State private var busy=false
+    @State private var status=""
+    @State private var selected:Product?
+    private let root="/v1/auth/payments"
+    var body:some View{
+        Section("Sandbox purchase wallet"){
+            Text("Test credits only. No real payments, spending, cash-out, transfers or ranking benefits.").font(.caption)
+            if !status.isEmpty{Text(status).font(.caption)}
+            if let wallet {
+                Text(String(wallet.balance)+" test credits").font(.title2.bold())
+                if sandbox && wallet.providers.apple {
+                    Text("Approved parent testers only. Apple sandbox purchases.").font(.caption)
+                    ForEach(products,id:\.id){product in Button(product.id.replacingOccurrences(of:"points_",with:"")+" credits · "+product.displayPrice){selected=product}.disabled(busy)}
+                    Button("Recover unfinished purchases"){Task{await recover()}}.disabled(busy)
+                }else{
+                    Text("StoreKit purchasing requires an approved sandbox account and debug build.").font(.caption)
+                    ForEach(wallet.packages){p in Text(String(p.points)+" credits · RM "+String(format:"%.2f",Double(p.amountSen)/100)+" test")}
+                }
+            }
+            Button("Refresh purchases"){Task{await load()}}.disabled(busy)
+        }
+        .task(id:token){await load();if sandbox{await recover()}}
+        .alert("Apple sandbox purchase",isPresented:Binding(get:{selected != nil},set:{if !$0{selected=nil}}),presenting:selected){p in Button("Open test checkout"){selected=nil;Task{await purchase(p)}};Button("Cancel",role:.cancel){selected=nil}} message:{_ in Text("Use an approved sandbox account. No real or usable credits are issued.")}
+        if let wallet{
+            Section("Purchase history"){
+                if wallet.orders.isEmpty{Text("No purchases.")}
+                ForEach(wallet.orders){o in VStack(alignment:.leading){Text(String(o.credits)+" credits · "+o.provider+" · "+o.status);Text(Date(timeIntervalSince1970:Double(o.created)/1000).formatted()).font(.caption)}}
+            }
+        }
+    }
+    @MainActor private func load() async{
+        do{
+            let value:SandboxPaymentView=try await liveRequest(root,token:token)
+            wallet=value
+            #if DEBUG
+            if value.providers.apple,case .verified(let app)=try await AppTransaction.shared,app.environment == .sandbox{
+                sandbox=true
+                products=try await Product.products(for:value.packages.map(\.id)).sorted{(Int($0.id.replacingOccurrences(of:"points_",with:"")) ?? 0)<(Int($1.id.replacingOccurrences(of:"points_",with:"")) ?? 0)}
+            }else{sandbox=false;products=[]}
+            #else
+            sandbox=false
+            #endif
+        }catch{if !Task.isCancelled{status="Purchase wallet unavailable or sandbox not verified. Activity points are unaffected.";sandbox=false}}
+    }
+    @MainActor private func settle(_ result:VerificationResult<StoreKit.Transaction>) async throws {
+        guard case .verified(let t)=result,t.environment == .sandbox,let owner=wallet?.accountId,t.appAccountToken?.uuidString.lowercased()==owner.lowercased(),t.revocationDate==nil else{status="Purchase not verified for this sandbox account.";return}
+        let r:SandboxSettlement=try await liveRequest(root+"/apple/verify",["productId":t.productID,"transactionId":String(t.id)],token:token)
+        if r.settled && r.finished{await t.finish();status="Sandbox purchase verified."}
+    }
+    @MainActor private func purchase(_ p:Product) async{
+        guard sandbox,!busy,let owner=wallet?.accountId,let account=UUID(uuidString:owner) else{return}
+        busy=true;defer{busy=false}
+        do{
+            switch try await p.purchase(options:[.appAccountToken(account)]){
+            case .success(let result):try await settle(result);await load()
+            case .pending:status="Purchase pending; credits are not granted yet."
+            case .userCancelled:status="Purchase cancelled."
+            @unknown default:status="Purchase unavailable."
+            }
+        }catch{status="Verification unavailable. Recover unfinished purchases to retry."}
+    }
+    @MainActor private func recover() async{
+        guard sandbox,!busy else{return};busy=true;defer{busy=false}
+        do{for await result in StoreKit.Transaction.unfinished{try await settle(result)};await load()}
+        catch{status="Unable to recover purchases. Retry later."}
+    }
 }
