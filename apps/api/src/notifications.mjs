@@ -1,4 +1,5 @@
 import {createHash,randomUUID} from 'node:crypto';
+import {fcmCredentials} from './fcm-credentials.mjs';
 const root='/v1/auth/notifications';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const hostAllowed=h=>h==='fcm.googleapis.com'||h==='updates.push.services.mozilla.com'||h==='push.services.mozilla.com'||h==='web.push.apple.com'||h.endsWith('.push.apple.com')||h==='wns.notify.windows.com'||h.endsWith('.notify.windows.com');
@@ -15,7 +16,7 @@ export function validDevice(b){
  return null;
 }
 export function pushConfig(env=process.env){
- return {web:!!(env.SCHOOLDAY_VAPID_PUBLIC_KEY&&env.SCHOOLDAY_VAPID_PRIVATE_KEY&&env.SCHOOLDAY_VAPID_SUBJECT),android:!!(env.SCHOOLDAY_FCM_SERVICE_ACCOUNT_JSON&&env.SCHOOLDAY_FCM_PROJECT_ID),ios:!!(env.SCHOOLDAY_APNS_KEY_PEM&&env.SCHOOLDAY_APNS_KEY_ID&&env.SCHOOLDAY_APNS_TEAM_ID&&env.SCHOOLDAY_APNS_TOPIC&&['production','sandbox'].includes(env.SCHOOLDAY_APNS_ENV)),vapidPublicKey:env.SCHOOLDAY_VAPID_PUBLIC_KEY||''};
+ return {web:!!(env.SCHOOLDAY_VAPID_PUBLIC_KEY&&env.SCHOOLDAY_VAPID_PRIVATE_KEY&&env.SCHOOLDAY_VAPID_SUBJECT),android:!!fcmCredentials(env),ios:!!(env.SCHOOLDAY_APNS_KEY_PEM&&env.SCHOOLDAY_APNS_KEY_ID&&env.SCHOOLDAY_APNS_TEAM_ID&&env.SCHOOLDAY_APNS_TOPIC&&['production','sandbox'].includes(env.SCHOOLDAY_APNS_ENV)),vapidPublicKey:env.SCHOOLDAY_VAPID_PUBLIC_KEY||''};
 }
 // Called only after a newly inserted, authorized message, inside the same transaction.
 export async function enqueueMessage(db,kind,sourceId,sender,context,now){
