@@ -7,6 +7,7 @@ android {
     namespace = "com.schoolday.app"
     compileSdk = 36
     defaultConfig {
+        buildConfigField("boolean", "SCHOOLDAY_BILLING_SANDBOX", (providers.environmentVariable("SCHOOLDAY_BILLING_SANDBOX").orNull == "true").toString())
         applicationId = "com.schoolday.aidilazhar"
         val apiUrl = providers.environmentVariable("SCHOOLDAY_API_URL").orElse("").get()
         require(apiUrl.isEmpty() || (apiUrl.startsWith("https://") && apiUrl.none { it == '"' || it == '\\' || it.isWhitespace() })) { "Invalid Schoolday API URL" }
@@ -52,6 +53,7 @@ dependencies {
     implementation("androidx.compose.foundation:foundation")
     implementation("com.google.zxing:core:3.5.3")
     implementation("com.google.android.play:app-update:2.1.0")
+    implementation("com.android.billingclient:billing:8.1.0")
     implementation("com.google.firebase:firebase-messaging:24.1.2")
     implementation("androidx.print:print:1.0.0")
     testImplementation("junit:junit:4.13.2")
