@@ -46,7 +46,8 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
   else if(kind==null){
    wallet?.let{w->
     Text(w.getInt("balance").toString()+" points",style=MaterialTheme.typography.headlineMedium)
-    Text("Activity points · Non-cash, not redeemable. Purchased credits are not enabled.")
+    Text("Activity points · Non-cash, not redeemable.")
+    LivePayments(token)
     Text("Recent activity",style=MaterialTheme.typography.titleMedium)
     val h=w.getJSONArray("history");if(h.length()==0)Text("No activity yet.")
     for(i in 0 until h.length()){val r=h.getJSONObject(i);val d=r.getInt("delta");val label=when(r.getString("kind")){"welcome"->"Welcome points";"quiz"->"Startup quiz";else->"Tic-Tac-Toe"};Text(label+": "+(if(d>0)"+" else "")+d+" · "+DateFormat.getDateTimeInstance().format(Date(r.getLong("created"))))}
