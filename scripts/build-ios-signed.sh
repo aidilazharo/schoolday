@@ -77,13 +77,14 @@ with Image.open(p) as im:
         rgb=im.convert("RGB")
         rgb.save(p,format="PNG",optimize=True)
 PY
-push_args=()
-if [[ "${SCHOOLDAY_IOS_PUSH_ENABLED:-false}" == true ]]; then push_args=(CODE_SIGN_ENTITLEMENTS=Schoolday-Push.entitlements); fi
+# Keep the array nonempty under set -u, including macOS Bash 3.2.
+push_args=(archive)
+if [[ "${SCHOOLDAY_IOS_PUSH_ENABLED:-false}" == true ]]; then push_args=(CODE_SIGN_ENTITLEMENTS=Schoolday-Push.entitlements archive); fi
 xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$work/Schoolday.xcarchive" \
   DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
   PROVISIONING_PROFILE_SPECIFIER="$name" MARKETING_VERSION="$SCHOOLDAY_VERSION" \
-  CURRENT_PROJECT_VERSION="$SCHOOLDAY_BUILD_NUMBER" SCHOOLDAY_API_URL="${SCHOOLDAY_API_URL:-}" "${push_args[@]}" archive
+  CURRENT_PROJECT_VERSION="$SCHOOLDAY_BUILD_NUMBER" SCHOOLDAY_API_URL="${SCHOOLDAY_API_URL:-}" "${push_args[@]}"
 app="$work/Schoolday.xcarchive/Products/Applications/Schoolday.app"
 codesign --verify --deep --strict "$app"
 python3 "$ROOT/scripts/ios-sdk.py" validate "$app"
