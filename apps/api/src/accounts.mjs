@@ -6,6 +6,7 @@ import {activityBalance,activityRoute} from './activity-games.mjs';
 import {awardsRoute} from './awards.mjs';
 import {meRoute} from './me.mjs';
 import {notificationRoute,enqueueMessage} from './notifications.mjs';
+import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
@@ -55,6 +56,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
       const origin=req.headers.origin;
       if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client, X-Schoolday-Filename');res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS')}
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
+      if(path==='/v1/payments/stripe/webhook')return await paymentWebhook({req,res,pool,one,transaction,send,fail,clock});
       if(path.startsWith('/v1/storage/')){
         if(!storage.available)fail(503,'Private storage is unavailable');
         const match=sessionMatch(req);
@@ -188,11 +190,11 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
         return send(res,200,{token:webClient(req)?'cookie':match[1],expiresAt:Number(u.expires),user:{id:u.id,fullName:u.name,email:u.email}});
       }
-      if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')||path.startsWith('/v1/auth/awards/')||path.startsWith('/v1/auth/me/')||path.startsWith('/v1/auth/learn/')||path.startsWith('/v1/auth/notifications')){
+      if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')||path.startsWith('/v1/auth/awards/')||path.startsWith('/v1/auth/me/')||path.startsWith('/v1/auth/learn/')||path.startsWith('/v1/auth/notifications')||path.startsWith('/v1/auth/payments')){
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
         const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
-        return await (path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest:digest('session',match[1])});
+        return await (path.startsWith('/v1/auth/payments')?paymentRoute:path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest:digest('session',match[1])});
       }
       if(req.method!=='POST')fail(405,'Method not allowed');
       if(path==='/v1/auth/register'||path==='/v1/auth/login'){
