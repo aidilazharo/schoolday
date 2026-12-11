@@ -3,11 +3,13 @@ import webpush from 'web-push';
 import {connect} from 'node:http2';
 import {createPrivateKey,sign} from 'node:crypto';
 import {pushConfig,validDevice} from './notifications.mjs';
+import {fcmCredentials} from './fcm-credentials.mjs';
 const generic={title:'Schoolday',body:'You have a new notification. Open Schoolday to view it.'};
 const ttl=300;
 const invalid=(error)=>Object.assign(new Error('Push device invalid'),{permanent:error===true});
 export function makeSender(env=process.env){
  const config=pushConfig(env);
+ const credentials=fcmCredentials(env);
  let auth,apnsToken='',apnsTime=0;
  const apnsJWT=()=>{
   const now=Math.floor(Date.now()/1000);
@@ -26,7 +28,7 @@ export function makeSender(env=process.env){
    catch(e){throw invalid([404,410].includes(e.statusCode))}
   }else if(row.platform==='android'){
    if(!validDevice({platform:'android',token:row.subscription}))throw invalid(true);
-   auth??=new GoogleAuth({credentials:JSON.parse(env.SCHOOLDAY_FCM_SERVICE_ACCOUNT_JSON),scopes:['https://www.googleapis.com/auth/firebase.messaging']});
+   auth??=new GoogleAuth({credentials,scopes:['https://www.googleapis.com/auth/firebase.messaging']});
    const token=await auth.getAccessToken();
    const response=await fetch('https://fcm.googleapis.com/v1/projects/'+encodeURIComponent(env.SCHOOLDAY_FCM_PROJECT_ID)+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({message:{token:row.subscription,data:generic,android:{priority:'high',ttl:ttl+'s',collapse_key:'schoolday'}}}),signal:AbortSignal.timeout(10000),redirect:'error'});
    if(!response.ok){const b=await response.json().catch(()=>null);throw invalid(response.status===404&&b?.error?.details?.some(d=>d.errorCode==='UNREGISTERED'))}
