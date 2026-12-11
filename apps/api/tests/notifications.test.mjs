@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import {fcmCredentials} from '../src/fcm-credentials.mjs';
 import {validDevice,pushConfig,enqueueMessage} from '../src/notifications.mjs';
 test('push device validation rejects arbitrary URL hosts, credentials and invalid tokens',()=>{
  const keys={p256dh:'A'.repeat(87),auth:'A'.repeat(22)};
@@ -22,4 +23,23 @@ test('message enqueue is migration-compatible and binds recipients, source and s
  await enqueueMessage(db,'group','message','sender','room',123);
  assert.equal(calls.length,2);assert.deepEqual(calls[1].args,['group','message','sender','room',123]);assert.match(calls[1].sql,/m.user_id<>\$3/);assert.match(calls[1].sql,/ON CONFLICT\(user_id,kind,source_id\) DO NOTHING/);
  let count=0;await enqueueMessage({query:async()=>{count++;return {rows:[{ready:false}]}}},'private','m','s','c',1);assert.equal(count,1);
+});
+
+test('FCM supports Base64 and legacy JSON without exposing secrets',()=>{
+ const fixture={type:'service_account',project_id:'synthetic-project',client_email:'fixture@synthetic-project.iam.gserviceaccount.com',private_key:'-----BEGIN PRIVATE KEY-----\nTEST-ONLY\n-----END PRIVATE KEY-----\n',token_uri:'https://oauth2.googleapis.com/token'};
+ const raw=JSON.stringify(fixture),encoded=Buffer.from(raw).toString('base64');
+ const project={SCHOOLDAY_FCM_PROJECT_ID:fixture.project_id};
+ const base64={...project,SCHOOLDAY_FCM_SERVICE_ACCOUNT_BASE64:encoded};
+ const legacy={...project,SCHOOLDAY_FCM_SERVICE_ACCOUNT_JSON:raw};
+ assert.deepEqual(fcmCredentials(base64),fixture);
+ assert.deepEqual(fcmCredentials(legacy),fixture);
+ assert.equal(pushConfig(base64).android,true);
+ assert.equal(pushConfig(legacy).android,true);
+ assert.ok(!JSON.stringify(pushConfig(base64)).includes('TEST-ONLY'));
+ for(const bad of ['not base64!','e30=',Buffer.from(JSON.stringify({...fixture,project_id:'wrong-project'})).toString('base64'),Buffer.from(JSON.stringify({...fixture,token_uri:'https://example.invalid/token'})).toString('base64')]){
+  const env={...legacy,SCHOOLDAY_FCM_SERVICE_ACCOUNT_BASE64:bad};
+  assert.equal(fcmCredentials(env),null);assert.equal(pushConfig(env).android,false);
+ }
+ assert.equal(fcmCredentials({...base64,SCHOOLDAY_FCM_PROJECT_ID:''}),null);
+ assert.equal(fcmCredentials({...project,SCHOOLDAY_FCM_SERVICE_ACCOUNT_JSON:'{invalid'}),null);
 });
