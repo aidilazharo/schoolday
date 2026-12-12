@@ -801,6 +801,15 @@ private struct LiveInstitutionThread:View {
             else{attachmentError="Camera is unavailable on this device."}
         case "Photos":showPhotos=true
         case "Documents","Videos":showDocuments=true
+        case "Quiz","Event","Poll":
+            let template:String
+            switch feature{
+            case "Quiz":template="Quiz\nQuestion: \nA. \nB. \nC. \nD. "
+            case "Event":template="Event\nTitle: \nDate and time: \nLocation: \nDetails: "
+            default:template="Poll\nQuestion: \n1. \n2. "
+            }
+            draft=draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? template : draft+"\n\n"+template
+            attachmentError="Edit the draft before sending. Interactive "+feature.lowercased()+" features are not available yet."
         default:placeholder(feature)
         }
     }
@@ -870,7 +879,7 @@ private struct LiveInstitutionThread:View {
                 if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
                 HStack(alignment:.center,spacing:4){
                     Menu{
-                        ForEach(["Photos","Videos","Documents","Camera","Location","Contact"],id:\.self){feature in Button(feature){chooseAttachment(feature)}}
+                        ForEach(["Photos","Videos","Documents","Camera","Location","Contact","Quiz","Event","Poll"],id:\.self){feature in Button(feature+(["Photos","Videos","Camera"].contains(feature) ? " · Points on send":" · Free")){chooseAttachment(feature)}}
                     }label:{Image(systemName:"plus").font(.title2).frame(width:36,height:44)}.accessibilityLabel("Add attachment")
                     HStack(spacing:0){
                         TextField("Write a message…",text:$draft,axis:.vertical).lineLimit(1...4).padding(.leading,12).padding(.vertical,10).disabled(!loaded || busy)

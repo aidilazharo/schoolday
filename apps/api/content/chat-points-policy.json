@@ -1,0 +1,59 @@
+{
+  "schemaVersion": 1,
+  "version": 1,
+  "scope": "chat",
+  "settlementEnabled": false,
+  "actions": {
+    "text": {
+      "points": 0
+    },
+    "image": {
+      "points": null,
+      "chargeable": true
+    },
+    "video": {
+      "points": null,
+      "chargeable": true
+    },
+    "document": {
+      "points": 0
+    },
+    "voice": {
+      "points": 0
+    },
+    "contact": {
+      "points": 0
+    },
+    "location": {
+      "points": 0
+    },
+    "quiz": {
+      "points": 0
+    },
+    "event": {
+      "points": 0
+    },
+    "poll": {
+      "points": 0
+    },
+    "sticker": {
+      "points": 0
+    },
+    "voice_call": {
+      "points": 0
+    },
+    "video_call": {
+      "points": 0
+    }
+  },
+  "rules": {
+    "chargeOn": "confirmed_new_send",
+    "selectionFree": true,
+    "downloadFree": true,
+    "retryFree": true,
+    "replicationFree": true,
+    "failedSendFree": true,
+    "unknownAction": "reject",
+    "rateApprovalRequired": true
+  }
+}

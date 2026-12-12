@@ -1509,6 +1509,76 @@
       ],
       "autoEligible": false,
       "source": "2026-12-12 permission request"
+    },
+    {
+      "id": "SD-083",
+      "area": "Messaging",
+      "title": "Interactive chat quizzes",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [
+        "SD-022",
+        "SD-019"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Free authoring and participation; structured question options, answer validation, authorized group publication, offline sync and no unsolicited point deductions; text draft only implemented, interactive card and API pending.",
+      "evidence": [
+        "Chat composer quiz draft templates"
+      ],
+      "source": "2026-12-12 chat quiz/event/poll and media points requirement",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-084",
+      "area": "Messaging",
+      "title": "Chat events and RSVP",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [
+        "SD-019"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Free event creation and participation; date/time/timezone, optional location, invitations, RSVP, cancellation, authorization, calendar integration and notifications; text draft only implemented.",
+      "evidence": [
+        "Chat composer event draft templates"
+      ],
+      "source": "2026-12-12 chat quiz/event/poll and media points requirement",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-085",
+      "area": "Messaging",
+      "title": "Chat polls and voting",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [
+        "SD-019"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Free group poll creation and voting; options, single/multiple choice, close date, idempotent votes, authorized results, optional anonymity and sync; text draft only implemented.",
+      "evidence": [
+        "Chat composer poll draft templates"
+      ],
+      "source": "2026-12-12 chat quiz/event/poll and media points requirement",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-086",
+      "area": "Messaging",
+      "title": "Configurable media send points policy and atomic debit",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [
+        "SD-019",
+        "SD-023"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Only new image/video sends charge points; explicit approved rates and wallet source, server-authoritative versioned quote, user confirmation, atomic idempotent commit with message and authorized media, insufficient balance handling, no charges for preview, failed send, retry, receiving/download or peer replication; all other chat actions free initially. Rates unset and settlement disabled until approved, tested and activated; do not change unrelated quiz/game reward rules.",
+      "evidence": [
+        "Versioned chat-points-policy.json and quote helper, synthetic unit tests; no live debit or API integration"
+      ],
+      "source": "2026-12-12 chat quiz/event/poll and media points requirement",
+      "autoEligible": false
     }
   ]
 }

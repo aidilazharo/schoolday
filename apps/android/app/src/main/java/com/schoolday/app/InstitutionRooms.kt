@@ -228,6 +228,15 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             "Videos"->galleryPicker.launch("video/*")
             "Documents"->documentPicker.launch("application/pdf")
             "Camera"->cameraPicker.launch(null)
+            "Quiz","Event","Poll"->{
+                val template=when(feature){
+                    "Quiz"->"Quiz\nQuestion: \nA. \nB. \nC. \nD. "
+                    "Event"->"Event\nTitle: \nDate and time: \nLocation: \nDetails: "
+                    else->"Poll\nQuestion: \n1. \n2. "
+                }
+                draft=if(draft.isBlank())template else draft+"\n\n"+template
+                attachmentError="Edit the draft before sending. Interactive ${feature.lowercase()} features are not available yet."
+            }
             else->unavailable=feature
         }}catch(_:Exception){attachmentError="No compatible picker or camera is available."}
     }
@@ -295,8 +304,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             Box{
                 ChatTool("plus","Add attachment",onClick={attachments=true})
                 DropdownMenu(expanded=attachments,onDismissRequest={attachments=false}){
-                    listOf("Photos","Videos","Documents","Camera","Location","Contact").forEach{feature->
-                        DropdownMenuItem(text={Text(feature)},onClick={chooseAttachment(feature)})
+                    listOf("Photos","Videos","Documents","Camera","Location","Contact","Quiz","Event","Poll").forEach{feature->
+                        DropdownMenuItem(text={Text(feature+if(feature in listOf("Photos","Videos","Camera")) " · Points on send" else " · Free")},onClick={chooseAttachment(feature)})
                     }
                 }
             }
