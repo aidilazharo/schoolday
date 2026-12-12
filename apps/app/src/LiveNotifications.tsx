@@ -23,12 +23,17 @@ export function PushPermissionOnboarding({token,account,request}:{token:string;a
  const [permission,setPermission]=useState(()=>typeof Notification==='undefined'?'unsupported':Notification.permission);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState('');
  async function register(){
+  const disabled=()=>{try{return localStorage.getItem(key)==='yes'}catch{return dismissed}};
+  if(disabled())return;
   const inbox=await request<Inbox>(root,undefined,token);
+  if(disabled())return;
   if(!inbox.providers.web)throw Error('Web push is not configured.');
   const reg=await navigator.serviceWorker.getRegistration();
   if(!reg?.active)throw Error('Notification service is still loading.');
   const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(inbox.providers.vapidPublicKey)});
+  if(disabled())return;
   await request(root+'/register',{platform:'web',subscription:sub.toJSON()},token);
+  if(disabled())await request(root+'/disable',{},token);
  }
  useEffect(()=>{
   let active=true;

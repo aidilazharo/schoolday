@@ -77,7 +77,7 @@ export function LiveApp(){
  useEffect(()=>{
   if(!session||!roomCapability){setRooms([]);setRoomId('');return}
   let active=true,timer:number|undefined;setRoomsLoading(true);
-  const poll=async()=>{try{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);if(active){setRooms(v.rooms);setRoomError('')}}catch{if(active){setRoomError('Connection unavailable. Retrying…')}}finally{if(active){setRoomsLoading(false);timer=window.setTimeout(poll,20000)}}};
+  const poll=async()=>{try{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);if(active){setRooms(v.rooms);setRoomError('')}}catch(e){if(active){if(e instanceof ApiError&&(e.status===401||e.status===403)){setRooms([]);setRoomId('')}setRoomError('Connection unavailable. Retrying…')}}finally{if(active){setRoomsLoading(false);timer=window.setTimeout(poll,20000)}}};
   void poll();return()=>{active=false;window.clearTimeout(timer)};
  },[session,roomCapability]);
  const activeRoom=rooms.find(r=>r.id===roomId);
