@@ -51,12 +51,12 @@ export async function notificationRoute({path,req,res,user,pool,one,body,transac
   const branding=await one(pool,"SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='notification_devices' AND column_name='show_institution') AS ready",[]);
   await transaction(async db=>{
    await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[id]);
-   if(branding?.ready)await db.query('UPDATE notification_devices SET show_institution=false WHERE id=$1 AND (user_id<>$2 OR session_digest<>$3)',[d.id,id,currentDigest]);
+   
    const n=await one(db,'SELECT count(*) AS n FROM notification_devices WHERE user_id=$1 AND id<>$2',[id,d.id]);
    if(Number(n.n)>=20)fail(409,'Device limit reached; sign out unused sessions');
    // Remove previous account's deliveries before rebinding the physical device.
    await db.query('DELETE FROM notification_deliveries WHERE device_id=$1 AND EXISTS(SELECT 1 FROM notification_devices WHERE id=$1 AND (user_id<>$2 OR session_digest<>$3))',[d.id,id,currentDigest]);
-   await db.query('INSERT INTO notification_devices(id,user_id,session_digest,platform,subscription,updated) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,session_digest=excluded.session_digest,subscription=excluded.subscription,updated=excluded.updated',[d.id,id,currentDigest,d.platform,d.subscription,now]);
+   await db.query('INSERT INTO notification_devices(id,user_id,session_digest,platform,subscription,updated) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,session_digest=excluded.session_digest,subscription=excluded.subscription,updated=excluded.updated'+(branding?.ready?',show_institution=CASE WHEN notification_devices.user_id=excluded.user_id AND notification_devices.session_digest=excluded.session_digest THEN notification_devices.show_institution ELSE false END':''),[d.id,id,currentDigest,d.platform,d.subscription,now]);
   });
   return send(res,200,{ok:true});
  }

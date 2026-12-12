@@ -57,7 +57,7 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   val title=message.data["title"]?.takeIf{it.isNotBlank()&&it.length<=120&&it.none{c->c.isISOControl()}}?:"Schoolday"
   val key=message.data["logoKey"]
   val builder=Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle(title).setContentText("You have a new notification.").setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(target)
-  if(key in setOf("sk","smk","um"))InstitutionLogoData.images[key]?.let{builder.setLargeIcon(it.asAndroidBitmap())}
+  if(key!=null && key in setOf("sk","smk","um"))InstitutionLogoData.images[key]?.let{builder.setLargeIcon(it.asAndroidBitmap())}
   builder.setPublicVersion(Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Schoolday").setContentText("You have a new notification.").build())
   val n=builder.build()
   getSystemService(NotificationManager::class.java).notify(141,n)
