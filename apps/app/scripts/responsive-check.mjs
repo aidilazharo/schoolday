@@ -18,12 +18,19 @@ try{
    await page.route(base+'/v1/auth/**',async route=>{
     const p=route.request().url();
     if(p.endsWith('/verify')&&route.request().method()==='POST')signedIn=true;
-    const data=p.endsWith('/session')?(signedIn?fixtureSession:{error:'Please sign in again'}):p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:true,institutionRooms:true,walletSettlement:false},registrationMode:'public'}:p.endsWith('/startup-quiz/v2')?{id:'fixture-quiz',subject:'Mathematics',bankVersion:1,slot:1,prompt:'2 + 2 = ?',options:[{id:'a',text:'3'},{id:'b',text:'4'},{id:'c',text:'5'},{id:'d',text:'6'}],settled:false,balance:0}:p.endsWith('/verify')?fixtureSession:{requestId:'fixture-challenge'};
+    const data=p.endsWith('/session')?(signedIn?fixtureSession:{error:'Please sign in again'}):p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:true,institutionRooms:true,walletSettlement:false},registrationMode:'public'}:p.endsWith('/startup-quiz/v2')?{id:'fixture-quiz',subject:'Mathematics',bankVersion:2,slot:1,prompt:'2 + 2 = ?',options:[{id:'a',text:'3'},{id:'b',text:'4'},{id:'c',text:'5'},{id:'d',text:'6'}],settled:false,balance:0}:p.endsWith('/verify')?fixtureSession:{requestId:'fixture-challenge'};
     const method=route.request().method();
     await route.fulfill({status:method==='OPTIONS'?204:p.endsWith('/session')&&!signedIn?401:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
   }
-  await page.goto(url);const startup=page.getByRole('dialog',{name:'Quick quiz'});await startup.waitFor();assert.ok(await startup.getByRole('button',{name:'Skip',exact:true}).isVisible());await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-startup-quiz.png'});await startup.getByRole('button',{name:'Skip',exact:true}).click();await page.getByRole('heading',{name:'Sign in'}).waitFor();
+  await page.goto(url);
+  const manifestURL=await page.locator('link[rel="manifest"]').getAttribute('href');
+  assert.ok(manifestURL);
+  const manifestResponse=await page.request.get(new URL(manifestURL,url).href);
+  assert.ok(manifestResponse.ok());
+  const pwa=await manifestResponse.json();assert.equal(pwa.scope,'./');assert.equal(pwa.start_url,'./');assert.equal(pwa.display,'standalone');
+  for(const icon of pwa.icons){const r=await page.request.get(new URL(icon.src,new URL(manifestURL,url)).href);assert.ok(r.ok());}
+  const startup=page.getByRole('dialog',{name:'Quick quiz'});await startup.waitFor();assert.ok(await startup.getByRole('button',{name:'Skip',exact:true}).isVisible());await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-startup-quiz.png'});await startup.getByRole('button',{name:'Skip',exact:true}).click();await page.getByRole('heading',{name:'Sign in'}).waitFor();
   assert.equal(await page.locator('#sample').count(),0);
   assert.equal(await page.getByLabel('Password',{exact:true}).count(),0);
   assert.equal(await page.locator('[data-app-version]').count(),0);
@@ -46,7 +53,7 @@ try{
    });
    let joined=false;
    const communityId='community-'+'a'.repeat(64);
-   await page.route(base+'/v1/institutions/MY',route=>route.fulfill({json:{coverage:'featured-only',institutions:[{id:'fixture-community',name:'Fixture Community (FC)',kind:'school',level:'primary',featured:true}]},headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}}));
+   await page.route(base+'/v1/institutions/MY*',route=>route.fulfill({status:route.request().method()==='OPTIONS'?204:200,...(route.request().method()==='OPTIONS'?{}:{json:{schemaVersion:1,country:'MY',version:'0123456789abcdef',coverage:'featured-only',institutions:[{id:'fixture-community',name:'Fixture Community (FC)',kind:'school',level:'primary',featured:true}]}}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}}));
    await page.route(base+'/v1/rooms/**',async route=>{
     const p=route.request().url(),method=route.request().method();
     const rooms=[{id:'school-fixture-class',name:'Class 5 Ruby',kind:'class',institutionId:'school-fixture',institutionName:'Fixture School',institutionKind:'school',logoKey:null,role:'teacher',canPost:true,lastMessage:{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}},{id:'uni-fixture-course',name:'Research Methods',kind:'course',institutionId:'uni-fixture',institutionName:'Fixture University',institutionKind:'university',logoKey:null,role:'student',canPost:false}];

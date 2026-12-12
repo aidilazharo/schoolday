@@ -8,7 +8,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  const files=await manifest.json();
  if(!Array.isArray(files)||files.some(p=>typeof p!=='string'||!/^assets\/[a-zA-Z0-9_./-]+$/.test(p)||p.includes('..')))throw Error('Invalid offline manifest');
  const shell=await fetch(scope,{cache:'reload'});if(!shell.ok)throw Error('Shell unavailable');
- await cache.addAll(files.map(p=>new URL(p,scope).href));await cache.put(scope,shell);
+ await cache.addAll([...files,'manifest.webmanifest','schoolday-icon.svg'].map(p=>new URL(p,scope).href));await cache.put(scope,shell);
  await self.skipWaiting();
 })()));
 self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('schoolday-shell-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
@@ -16,7 +16,7 @@ self.addEventListener('fetch',event=>{
  const u=new URL(event.request.url);
  if(event.request.method!=='GET'||u.origin!==scope.origin||!u.pathname.startsWith(scope.pathname))return;
  if(event.request.mode==='navigate')event.respondWith((async()=>{const c=await caches.open(CACHE);try{const response=await fetch(event.request,{cache:'no-store'});if(response.ok)return response}catch{}return (await c.match(scope.href))||Response.error()})());
- else if(u.pathname.startsWith(scope.pathname+'assets/'))event.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(event.request))||fetch(event.request)})());
+ else if(u.pathname.startsWith(scope.pathname+'assets/')||u.href===new URL('manifest.webmanifest',scope).href||u.href===new URL('schoolday-icon.svg',scope).href)event.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(event.request))||fetch(event.request)})());
 });
 
 self.addEventListener('push',event=>{
