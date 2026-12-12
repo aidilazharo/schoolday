@@ -743,6 +743,62 @@
       "outstanding": [
         "Server synchronization and real Codex execution-to-publication verification. Publication markers do not prove public store availability or DigitalOcean active web deployment."
       ]
+    },
+    {
+      "id": "chatgpt-SD-007-f3e9d402021af0bb4ac2317a3a035426ccc40608",
+      "kind": "source_change",
+      "recordedAt": "2026-12-12T18:54:50Z",
+      "sourceCommit": "f3e9d402021af0bb4ac2317a3a035426ccc40608",
+      "summary": "Correct offline PWA recovery acceptance test and cache fingerprint",
+      "actor": "chatgpt",
+      "taskId": "SD-007",
+      "featureIds": [],
+      "changedPaths": [
+        "apps/app/scripts/pwa-offline-check.mjs",
+        "apps/app/scripts/build-precache.mjs"
+      ],
+      "testRuns": [
+        {
+          "workflow": "Web development",
+          "runId": 49012097896,
+          "status": "completed",
+          "conclusion": "failure",
+          "sourceCommit": "2376d4046a1a2df201700da2af057550f30d56af",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/49012097896",
+          "note": "Offline session recovery expectation failed; unit/build/responsive passed."
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "New CI and task-specific acceptance pending."
+      ]
+    },
+    {
+      "id": "chatgpt-SD-024-59ac95c1848dc461ace2dfc69d3b9f8f9265c275",
+      "kind": "source_change",
+      "recordedAt": "2026-12-12T18:54:50Z",
+      "sourceCommit": "59ac95c1848dc461ace2dfc69d3b9f8f9265c275",
+      "summary": "Add source-level native pilot release scope regression guard",
+      "actor": "chatgpt",
+      "taskId": "SD-024",
+      "featureIds": [],
+      "changedPaths": [
+        "scripts/test-native-pilot-scope.py",
+        ".github/workflows/release-scheduler-ci.yml"
+      ],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "New CI and task-specific acceptance pending."
+      ]
     }
   ]
 }

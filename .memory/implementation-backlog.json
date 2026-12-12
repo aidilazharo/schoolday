@@ -135,7 +135,8 @@
       "acceptance": "Installable manifest, correct scope for Pages and root host, offline launch tests.",
       "evidence": [
         "Source 9773a24680968e1f653e4b2e30a0e86fc6e762f9: relative-scope install manifest, 192/512 PNG generation, offline asset caching and manifest checks; browser/physical device acceptance pending.",
-        "3752e6a1d0f5a152fc3bd78431a63fc55b6a2cbb: web unit, build and responsive browser steps passed (Actions 49011295212). efbbf343fde9d4e9b5d6ca535e250f1837a7c82e: offline launch checks for root and /schoolday/ and scoped cache cleanup; execution pending."
+        "3752e6a1d0f5a152fc3bd78431a63fc55b6a2cbb: web unit, build and responsive browser steps passed (Actions 49011295212). efbbf343fde9d4e9b5d6ca535e250f1837a7c82e: offline launch checks for root and /schoolday/ and scoped cache cleanup; execution pending.",
+        "CI 49012097896 passed unit/build and responsive checks; failed offline test after successful cached navigation because signed-out session recovery needs explicit Use another account. f3e9d402021af0bb4ac2317a3a035426ccc40608: test explicit recovery, disabled authentication submission, no chat access, cached assets; include service worker in cache fingerprint. Revised CI pending."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
@@ -455,9 +456,13 @@
       "dependsOn": [],
       "platform": "native",
       "acceptance": "Match web pilot scope; prevent voting, escrow and experimental controls in release UI.",
-      "evidence": [],
+      "evidence": [
+        "59ac95c1848dc461ace2dfc69d3b9f8f9265c275: source regression guards for native release live entrypoints, disabled OS enforcement and legacy peer punishment/escrow controls not wired directly into live UI. Existing group administrator removal workflow retained."
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending",
+      "remaining": "Verify regression CI, full native pilot scope against current approved live modules and UI acceptance. Source-level checks alone are insufficient."
     },
     {
       "id": "SD-025",
@@ -658,7 +663,8 @@
       "platform": "CI",
       "acceptance": "Approved reports and ready tasks selected; patch/test/PR; status tracks merge and release.",
       "evidence": [
-        "Central runner f971980429ae498e3156354c688bbb50d9657e2a: private Codex lifecycle audit; server status CI 49008084497 passed. Central runner 848a148a100c6d0064c01e59095c582d83c1e9da: release tracking by versioned, commit-bound successful publication markers, including skipped latest workflow handling; new runner CI pending."
+        "Central runner f971980429ae498e3156354c688bbb50d9657e2a: private Codex lifecycle audit; server status CI 49008084497 passed. Central runner 848a148a100c6d0064c01e59095c582d83c1e9da: release tracking by versioned, commit-bound successful publication markers, including skipped latest workflow handling; new runner CI pending.",
+        "Central runner 848a148a100c6d0064c01e59095c582d83c1e9da: Server status checks 49012353009 and daily reporting 49012353003 passed; live automation verification pending."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
