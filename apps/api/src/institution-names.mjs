@@ -9,7 +9,7 @@ const schoolPrefixes=[
 ];
 export function normalizeInstitutionName(name,kind){
  const trimmed=name.trim();
- if(kind==='university'&&/^UNIVERSITI\s+ISLAM\s+ANTARABANGSA\s+MALAYSIA\s*\(\s*UIA\s*/\s*UIAM\s*\)\s*$/i.test(trimmed))return 'UNIVERSITI ISLAM ANTARABANGSA MALAYSIA';
+ if(kind==='university'&&/^UNIVERSITI\s+ISLAM\s+ANTARABANGSA\s+MALAYSIA\s*\(\s*UIA\s*\/\s*UIAM\s*\)\s*$/i.test(trimmed))return 'UNIVERSITI ISLAM ANTARABANGSA MALAYSIA';
  if(kind==='school')for(const [pattern,short] of schoolPrefixes){if(pattern.test(trimmed))return trimmed.replace(pattern,short).replace(/\s+/g,' ');}
  return trimmed;
 }
