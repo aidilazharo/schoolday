@@ -13,9 +13,29 @@ SCHOOLDAY_PARENT_TEST_EMAILS=comma-separated independently verified adult parent
 
 Stripe: STRIPE_SECRET_KEY=sk_test_... and STRIPE_WEBHOOK_SECRET=whsec_... (both encrypted). Enable test card and FPX in Malaysian MYR checkout. Register https://api.schoolday.my/v1/payments/stripe/webhook for checkout.session.completed, checkout.session.async_payment_succeeded, charge.refunded, charge.dispute.created. Stripe live keys and events are rejected. Signed test events must match the provider-created checkout session, amount, currency, order and payment reference; return URLs never grant credits. Duplicate events cannot credit twice. Any partial or full refund/dispute conservatively reverses the full test order; manual reconciliation for corrections. No real refunds are initiated.
 
-Google: create ten one-time consumable product IDs, points_100 ... points_1000, with Malaysian price tiers, configure license testing and give a restricted Google Play service account permission to read and consume purchases. SCHOOLDAY_GOOGLE_BILLING_SERVICE_ACCOUNT_JSON is the encrypted full service account JSON. The server accepts only completed test purchases bound to the Schoolday account ID; it consumes after ledger commit and supports retry. Debug builds only: SCHOOLDAY_BILLING_SANDBOX=true when building; explicitly verify Google license tester account and test payment method before proceeding. Cancel if a real payment method appears. Production signed builds do not launch purchases.
-
 Apple: create ten consumable IAPs with matching IDs and configure sandbox testers. SCHOOLDAY_APPLE_IAP_KEY_PEM (encrypted In-App Purchase key, NOT APNs key), SCHOOLDAY_APPLE_IAP_KEY_ID, SCHOOLDAY_APPLE_IAP_ISSUER_ID. Debug build must verify AppTransaction sandbox environment before launching StoreKit. The API retrieves transaction info directly from Apple's authenticated sandbox API, checks bundle, product, transaction, account token, type, quantity and revocation. Never accept a client-supplied JWS as proof. Finish only after API settlement. Native test credit reconciliation/refund event ingestion is not implemented yet; sandbox balances have no fulfillment value.
+
+### Google Play Billing
+
+Create the ten one-time products from `points_100` through `points_1000` with Malaysian price tiers. Configure license testing and give a restricted Google Play service account permission to read and consume purchases.
+
+On macOS, copy the entire downloaded service account JSON file as a single Base64 string. Replace the filename with your own.
+
+```sh
+base64 < "$HOME/Downloads/schoolday-billing.json" | tr -d '\r\n' | pbcopy
+```
+
+In DigitalOcean, set `SCHOOLDAY_GOOGLE_BILLING_B64` on the `schoolday-api` service. Paste the clipboard contents without quotes, select **Run time** and enable **Encrypt**. Keep the key out of source control and client builds. The API decodes it directly with the standard `npm start` run command.
+
+Existing deployments can keep the full JSON in `SCHOOLDAY_GOOGLE_BILLING_SERVICE_ACCOUNT_JSON`. A nonblank Base64 value takes priority. Invalid Base64 or an invalid service account disables Google billing even if an older JSON value is present. Push notification credentials are separate.
+
+After deploying, run this in the API console from the directory containing `src/server.mjs`. It prints only a boolean.
+
+```sh
+node --input-type=module -e 'import {config} from "./src/payments.mjs"; console.log(config().google)'
+```
+
+`true` confirms sandbox mode and a locally readable service account key. Verify Play Console permissions with a license test purchase. Use a debug build with `SCHOOLDAY_BILLING_SANDBOX=true`, an approved parent account and a Google license tester. Cancel if a real payment method appears. Release builds cannot start purchases. The API accepts only completed test purchases bound to the Schoolday account ID and consumes them after ledger commit. Consumption supports retries.
 
 ## Acceptance and production gate
 

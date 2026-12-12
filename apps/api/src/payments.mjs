@@ -1,13 +1,31 @@
 import {createHash,createHmac,timingSafeEqual,randomUUID,createPrivateKey,sign} from 'node:crypto';
 import {GoogleAuth} from 'google-auth-library';
+import {googleServiceAccount} from './google-service-account.mjs';
 const root='/v1/auth/payments',bundle='com.schoolday.aidilazhar';
 export const packages=Array.from({length:10},(_,i)=>({id:'points_'+(i+1)*100,points:(i+1)*100,amountSen:(i+1)*1000}));
 const pack=id=>packages.find(p=>p.id===id);
 const uuid=/^[a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12}$/;
 const hash=v=>createHash('sha256').update(v).digest('hex');
-export function config(env=process.env){
+const stripeEnabled=env=>env.SCHOOLDAY_PAYMENTS_MODE==='sandbox'&&/^sk_test_/.test(env.STRIPE_SECRET_KEY||'')&&/^whsec_/.test(env.STRIPE_WEBHOOK_SECRET||'');
+function googleBillingCredentials(env){
+ const account=googleServiceAccount(env.SCHOOLDAY_GOOGLE_BILLING_B64,env.SCHOOLDAY_GOOGLE_BILLING_SERVICE_ACCOUNT_JSON);
+ if(!account)return null;
+ try{
+  return createPrivateKey(account.private_key).asymmetricKeyType==='rsa'?account:null;
+ }catch{return null}
+}
+function paymentSettings(env){
  const enabled=env.SCHOOLDAY_PAYMENTS_MODE==='sandbox';
- return {stripe:enabled&&/^sk_test_/.test(env.STRIPE_SECRET_KEY||'')&&/^whsec_/.test(env.STRIPE_WEBHOOK_SECRET||''),google:enabled&&!!env.SCHOOLDAY_GOOGLE_BILLING_SERVICE_ACCOUNT_JSON,apple:enabled&&!!(env.SCHOOLDAY_APPLE_IAP_KEY_PEM&&env.SCHOOLDAY_APPLE_IAP_KEY_ID&&env.SCHOOLDAY_APPLE_IAP_ISSUER_ID)};
+ const googleCredentials=enabled?googleBillingCredentials(env):null;
+ const providers={
+  stripe:stripeEnabled(env),
+  google:!!googleCredentials,
+  apple:enabled&&!!(env.SCHOOLDAY_APPLE_IAP_KEY_PEM&&env.SCHOOLDAY_APPLE_IAP_KEY_ID&&env.SCHOOLDAY_APPLE_IAP_ISSUER_ID)
+ };
+ return {providers,googleCredentials};
+}
+export function config(env=process.env){
+ return paymentSettings(env).providers;
 }
 const approved=(user,env)=>new Set((env.SCHOOLDAY_PARENT_TEST_EMAILS||'').split(',').map(e=>e.trim().toLowerCase()).filter(Boolean)).has(user.email.toLowerCase());
 export function stripeEvent(raw,signature,secret,now){
@@ -41,7 +59,7 @@ async function credit(db,one,order,receipt,now,fail){
 const lockReceipt=(db,receipt)=>db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[receipt]);
 export async function paymentWebhook({req,res,pool,one,transaction,send,fail,clock,env=process.env}){
  if(req.method!=='POST')fail(405,'Method not allowed');
- if(!config(env).stripe)fail(503,'Sandbox Stripe disabled');
+ if(!stripeEnabled(env))fail(503,'Sandbox Stripe disabled');
  let length=0;const chunks=[];for await(const chunk of req){length+=chunk.length;if(length>262144)fail(413,'Event too large');chunks.push(chunk)}
  const event=stripeEvent(Buffer.concat(chunks),req.headers['stripe-signature'],env.STRIPE_WEBHOOK_SECRET,clock());
  if(!event)fail(400,'Invalid test event signature');
@@ -76,7 +94,8 @@ function appleJWT(env,now){
 export async function paymentRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,env=process.env}){
  const ready=await one(pool,"SELECT to_regclass('sandbox_payment_orders') IS NOT NULL AS ready",[]);
  if(!ready?.ready)fail(503,'Payment module requires migration 012');
- const allowed=approved(user,env),providers=config(env),id=user.id;
+ const allowed=approved(user,env),id=user.id;
+ const {providers,googleCredentials}=paymentSettings(env);
  if(path===root&&req.method==='GET'){
   await rate('payments:read:'+id,120);
   const {rows}=await pool.query('SELECT id,product_id,credits,amount_sen,provider,status,created FROM sandbox_payment_orders WHERE user_id=$1 ORDER BY created DESC,id LIMIT 100',[id]);
@@ -109,7 +128,7 @@ export async function paymentRoute({path,req,res,user,pool,one,body,transaction,
  if(path===root+'/google/verify'){
   if(!providers.google)fail(503,'Sandbox Google disabled');
   if(typeof b.token!=='string'||!/^[A-Za-z0-9_.~:/+=-]{10,4096}$/.test(b.token))fail(400,'Invalid purchase token');
-  const auth=new GoogleAuth({credentials:JSON.parse(env.SCHOOLDAY_GOOGLE_BILLING_SERVICE_ACCOUNT_JSON),scopes:['https://www.googleapis.com/auth/androidpublisher']});
+  const auth=new GoogleAuth({credentials:googleCredentials,scopes:['https://www.googleapis.com/auth/androidpublisher']});
   const access=await auth.getAccessToken();
   const url='https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'+bundle+'/purchases/products/'+encodeURIComponent(p.id)+'/tokens/'+encodeURIComponent(b.token);
   const data=await providerJSON(url,{headers:{Authorization:'Bearer '+access}},fail);
