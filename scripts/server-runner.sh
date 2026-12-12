@@ -35,7 +35,7 @@ db_self_check() {
   fi
   # Do not trigger a deployment for a generic network/authentication outage.
   # A verified local database and the existing exact-main deployment gate are mandatory.
-  if [[ "$configured" != yes ]] || ! grep -Eq '^Schoolday production schema: (plan-mismatch|not-ready|HTTP-503)$' <<< "$gate_output"; then
+  if [[ "$configured" != yes ]] || ! grep -Eq '^Schoolday production schema: (plan-mismatch|not-ready|HTTP-503|HTTP-504)$' <<< "$gate_output"; then
     echo 'Schoolday DB self-check: recovery deferred; no deployment requested'
     echo 'SCHOOLDAY_CLOUD api readiness database-schema'
     return 1

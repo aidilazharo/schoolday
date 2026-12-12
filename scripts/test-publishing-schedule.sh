@@ -134,6 +134,8 @@ runner_case 1 plan-mismatch 0 1 yes db-self-check
 ! grep -qx deploy "$RUNNER_TRACE"
 runner_case 0 plan-mismatch 0 0 yes db-self-check
 [[ "$(cat "$RUNNER_TRACE")" == $'db:auto\ngate\ndb:verify\ndeploy\ngate' ]]
+runner_case 0 HTTP-504 0 0 yes db-self-check
+[[ "$(cat "$RUNNER_TRACE")" == $'db:auto\ngate\ndb:verify\ndeploy\ngate' ]]
 runner_case 1 plan-mismatch 0 0 no cloud-check
 grep -qx cloud "$RUNNER_TRACE"
 runner_case 0 PASS 0 0 no db-check

@@ -17,7 +17,7 @@ import {initializeStorage,disabledStorage} from './storage.mjs';
 import { createBrevoSender } from './brevo.mjs';
 import { serviceConfig } from './service-config.mjs';
 import { build } from '../scripts/build-content.mjs';
-import {manifest,planHash,pendingMigrations} from '../scripts/production-db.mjs';
+import {createSchemaHealth} from './schema-health.mjs';
 const { Pool } = pg;
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const contentPath = /^\/v1\/(?:manifest(?:\.sig)?\.json|points\/(?:policy|versions\/v[1-9][0-9]*)\.json|quizzes\/[A-Z]{2}\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\/[a-zA-Z0-9-]+\/v[1-9][0-9]*\.json)$/;
@@ -32,8 +32,9 @@ export function safeInstitutionDirectory(path=process.env.SCHOOLDAY_INSTITUTION_
     return loadDirectory('');
   }
 }
-export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false, institutionRoomsEnabled = false, institutionDirectory = safeInstitutionDirectory(), storage = disabledStorage } = {}) {
+export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false, institutionRoomsEnabled = false, institutionDirectory = safeInstitutionDirectory(), storage = disabledStorage, schemaHealthTimeoutMs = 4000 } = {}) {
   const allowedOrigins = new Set(origins);
+  const schemaHealth=createSchemaHealth(pool,{timeoutMs:schemaHealthTimeoutMs});
   const registrationOpen = Boolean(accountRoutes && registrationEnabled);
   const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateStorage:Boolean(accountRoutes&&storage.available),storageUploads:Boolean(accountRoutes&&storage.available&&storage.uploadsEnabled),institutionRooms:Boolean(accountRoutes && institutionRoomsEnabled),privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
   // Keep public diagnostics coarse; never expose credentials, errors or account records.
@@ -100,15 +101,9 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
       if (path === '/health' || path === '/v1/health' || path === '/') {
         return json(200, {status:'ok', apiVersion:1, mode, capabilities});
       }
-      if (path === '/health/schema') {
-        if(!pool)return json(503,{status:'not_ready',reason:'database'});
-        try {
-          const rows=await manifest();
-          const installed=(await pool.query('SELECT id,checksum FROM public.schema_migrations ORDER BY id')).rows;
-          const pending=pendingMigrations(rows,installed);
-          if(pending.length)return json(503,{status:'not_ready',reason:'migration',pending:pending.map(r=>r.id)});
-          return json(200,{status:'ready',schemaPlan:planHash(rows)});
-        } catch {return json(503,{status:'not_ready',reason:'schema'});}
+      if (path === '/health/schema' || path === '/v1/health/schema') {
+        const result=await schemaHealth();
+        return json(result.status,result.body);
       }
       if (path === '/health/community') {
         if(!pool||!capabilities.institutionRooms)return json(503,{status:'not_ready',reason:'disabled'});

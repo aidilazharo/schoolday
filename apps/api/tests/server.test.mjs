@@ -134,3 +134,31 @@ test('storage status is independently gated; disabled storage does not block hea
   assert.equal(status.available,false);assert.equal(status.uploadsEnabled,false);assert.equal(status.scanPipelineReady,false);
   assert.equal((await fetch(url+'/v1/storage/files')).status,503);
 });
+
+test('schema health checks live ledger and rejects missing or altered migrations',async t=>{
+ const {manifest,planHash}=await import('../scripts/production-db.mjs');
+ const rows=await manifest();let installed=rows.map(({id,checksum})=>({id,checksum})),calls=0;
+ const url=await serve(t,{pool:{async query(sql){assert.match(sql,/public\.schema_migrations/);calls++;return {rows:installed}}}});
+ for(const path of ['/health/schema','/v1/health/schema']){
+  const response=await fetch(url+path);assert.equal(response.status,200);
+  assert.deepEqual(await response.json(),{status:'ready',schemaPlan:planHash(rows)});
+ }
+ assert.equal(calls,2);
+ installed=installed.slice(0,-1);
+ let response=await fetch(url+'/health/schema');assert.equal(response.status,503);assert.equal((await response.json()).reason,'migration');
+ installed=[{id:rows[0].id,checksum:'invalid'}];
+ response=await fetch(url+'/v1/health/schema');assert.equal(response.status,503);assert.equal((await response.json()).reason,'schema');
+});
+test('schema health times out safely, coalesces stalled probes and recovers',async t=>{
+ const {createSchemaHealth}=await import('../src/schema-health.mjs');
+ const rows=[{id:'001-baseline.sql',checksum:'fixture'}];let release,calls=0,loads=0;
+ const pool={query(){calls++;return new Promise(resolve=>{release=resolve})}};
+ const probe=createSchemaHealth(pool,{timeoutMs:20,loadManifest:async()=>{loads++;return rows}});
+ const [a,b]=await Promise.all([probe(),probe()]);
+ for(const result of [a,b])assert.deepEqual(result,{status:503,body:{status:'not_ready',reason:'timeout'}});
+ assert.equal(calls,1);assert.equal(loads,1);
+ assert.equal((await probe()).body.reason,'timeout');assert.equal(calls,1);
+ release({rows});await new Promise(resolve=>setImmediate(resolve));
+ const fresh=probe();await new Promise(resolve=>setImmediate(resolve));release({rows});
+ assert.equal((await fresh).status,200);assert.equal(calls,2);assert.equal(loads,1);
+});
