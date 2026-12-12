@@ -70,7 +70,7 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
   TextButton(onClick=onBack){Text("‹ Learn")}
   Text(when(module){"Quiz"->"Assessments";"Materials"->"Resources";"Assignments"->"Tasks";"Grades"->"Progress";else->module},style=MaterialTheme.typography.headlineSmall)
   if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
-  if(module=="Quiz")Button(onClick=onQuiz){Text("Open quiz")}
+  if(module=="Quiz"){Button(onClick=onQuiz){Text("General knowledge quiz")};SubjectPractice()}
   if(loading)CircularProgressIndicator()
   else if(kind==null)data?.let{v->
    val attempts=v.getLong("attempts");val correct=v.getLong("correct")
@@ -94,4 +94,35 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
   TextButton(onClick={revision++},enabled=!busy&&!loading){Text("Refresh")}
  }
  delete?.let{id->AlertDialog(onDismissRequest={delete=null},title={Text("Delete private record?")},confirmButton={TextButton(onClick={delete=null;run{LiveTransport.request(root+"/delete",JSONObject().put("id",id),token);draft=null;revision++}}){Text("Delete")}},dismissButton={TextButton(onClick={delete=null}){Text("Cancel")}})}
+}
+
+@Composable private fun SubjectPractice(){
+ var pack by remember{mutableStateOf<JSONObject?>(null)}
+ var error by remember{mutableStateOf("")}
+ var level by remember{mutableIntStateOf(1)}
+ var subject by remember{mutableStateOf("Matematik")}
+ var index by remember{mutableIntStateOf(0)}
+ var answer by remember{mutableStateOf("")}
+ var yearsOpen by remember{mutableStateOf(false)}
+ var subjectsOpen by remember{mutableStateOf(false)}
+ LaunchedEffect(Unit){try{pack=LiveTransport.request("/v1/quiz/subject-practice")}catch(e:CancellationException){throw e}catch(_:Exception){error="Subject practice unavailable."}}
+ Text("School subject practice",style=MaterialTheme.typography.titleLarge)
+ Text("Choose your actual school year. Practice does not change points.")
+ if(error.isNotEmpty())Text(error)
+ pack?.let{p->
+  val levels=p.getJSONArray("levels").objects()
+  val available=p.getJSONArray("questions").objects().filter{it.getInt("minLevel")<=level&&it.getInt("maxLevel")>=level}
+  val subjects=available.map{it.getString("subject")}.distinct().sorted()
+  Box{OutlinedButton(onClick={yearsOpen=true}){Text(levels.first{it.getInt("id")==level}.getString("label"))};DropdownMenu(expanded=yearsOpen,onDismissRequest={yearsOpen=false}){levels.forEach{l->DropdownMenuItem(text={Text(l.getString("label")+" (age "+l.getInt("typicalAge")+")")},onClick={level=l.getInt("id");subject="Matematik";index=0;answer="";yearsOpen=false})}}}
+  Box{OutlinedButton(onClick={subjectsOpen=true}){Text(subject)};DropdownMenu(expanded=subjectsOpen,onDismissRequest={subjectsOpen=false}){subjects.forEach{s->DropdownMenuItem(text={Text(s)},onClick={subject=s;index=0;answer="";subjectsOpen=false})}}}
+  val qs=available.filter{it.getString("subject")==subject}
+  if(qs.isNotEmpty()){
+   val q=qs[index%qs.size]
+   Text((index%qs.size+1).toString()+"/"+qs.size)
+   Text(q.getString("prompt"),style=MaterialTheme.typography.titleMedium)
+   q.getJSONArray("options").objects().forEach{o->OutlinedButton(onClick={answer=o.getString("id")},enabled=answer.isEmpty(),modifier=Modifier.fillMaxWidth()){Text(o.getString("text"))}}
+   if(answer.isNotEmpty()){Text((if(answer==q.getString("correctAnswer"))"Correct! " else "Not quite. ")+q.getString("explanation"));TextButton(onClick={index++;answer=""}){Text("Next question")}}
+  }
+ }
+ HorizontalDivider()
 }

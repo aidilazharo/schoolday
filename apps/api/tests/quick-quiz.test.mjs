@@ -16,3 +16,6 @@ test('valid independent practice and scored questions, stable selection and no p
   assert.equal('correctAnswer' in publicQuestion(q),false);assert.equal('explanation' in publicQuestion(q),false);
  }
 });
+
+import {levels,subjectBank} from '../src/malaysia-quiz-bank.mjs';
+test('curriculum practice bank has unique ids, valid answers and year coverage',()=>{assert.equal(levels.length,11);assert.equal(new Set(subjectBank.map(q=>q.id)).size,subjectBank.length);for(const q of subjectBank){assert.ok(q.minLevel>=1&&q.maxLevel<=11&&q.minLevel<=q.maxLevel);assert.equal(new Set(q.options.map(o=>o.text)).size,4);assert.ok(answerText(q));assert.ok(q.explanation)}for(const level of levels){const available=subjectBank.filter(q=>q.minLevel<=level.id&&q.maxLevel>=level.id);for(const name of ['Bahasa Melayu','English','Matematik','Sains'])assert.ok(available.some(q=>q.subject===name));}});

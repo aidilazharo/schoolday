@@ -10,6 +10,7 @@ import { databaseConfig } from './database.mjs';
 import {startPushWorker} from './push-worker.mjs';
 import { createAccountRoutes } from './accounts.mjs';
 import { bankVersion, practiceBank } from './quick-quiz.mjs';
+import {levels,subjectBank} from './malaysia-quiz-bank.mjs';
 import { loadDirectory } from './institution-directory.mjs';
 import { contentSigningKey } from './content-key.mjs';
 import { checkRuntimePrivileges } from './runtime-privileges.mjs';
@@ -62,7 +63,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
     };
     try {
       const path = new URL(req.url, 'http://localhost').pathname;
-      if (path==='/v1/payments/stripe/webhook' || path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/') || path.startsWith('/v1/rooms/') || path.startsWith('/v1/storage/') || path==='/v1/quiz/quick-practice' || path==='/v1/institutions/MY') {
+      if (path==='/v1/payments/stripe/webhook' || path.startsWith('/v1/auth/') || path.startsWith('/v1/chat/') || path.startsWith('/v1/rooms/') || path.startsWith('/v1/storage/') || path==='/v1/quiz/quick-practice' || path==='/v1/quiz/subject-practice' || path==='/v1/institutions/MY') {
         const origin=req.headers.origin;
         if(origin){
           res.setHeader('Vary','Origin');
@@ -85,6 +86,10 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
           const known=new URL(req.url,'http://localhost').searchParams.get('version');
           if(known===institutionDirectory.version)return json(200,{unchanged:true,version:institutionDirectory.version});
           return json(200,institutionDirectory);
+        }
+        if(path==='/v1/quiz/subject-practice'){
+          if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});
+          return json(200,{version:1,mode:'practice',rewardPoints:0,levels,questions:subjectBank});
         }
         if(path==='/v1/quiz/quick-practice'){
           if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});

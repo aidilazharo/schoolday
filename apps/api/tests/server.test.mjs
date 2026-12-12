@@ -84,12 +84,12 @@ test('startup diagnostics identify safe categories without leaking secrets',()=>
  assert.equal(startupDiagnostic('database-connectivity',new Error('private secret')).includes('private secret'),false);
 });
 
-test('quick practice API downloads non-rewarded questions with images and explanations',async t=>{
+test('quick practice API downloads non-rewarded general knowledge questions with explanations',async t=>{
  const origin='https://app.schoolday.my',url=await serve(t,{origins:[origin]});
  const response=await fetch(url+'/v1/quiz/quick-practice',{headers:{Origin:origin}});
  assert.equal(response.status,200);assert.equal(response.headers.get('access-control-allow-origin'),origin);
  const pack=await response.json();assert.equal(pack.rewardPoints,0);assert.equal(pack.mode,'practice');
- assert.ok(pack.questions.some(q=>q.image?.data.startsWith('data:image/png;base64,')));
+ assert.ok(pack.questions.some(q=>q.subject==='Malaysia'));assert.ok(pack.questions.some(q=>q.subject==='World'));
  for(const q of pack.questions){assert.ok(q.options.some(o=>o.id===q.correctAnswer));assert.ok(q.explanation)}
  assert.equal((await fetch(url+'/v1/quiz/quick-practice',{headers:{Origin:'https://untrusted.example'}})).status,403);
 });
@@ -162,3 +162,5 @@ test('schema health times out safely, coalesces stalled probes and recovers',asy
  const fresh=probe();await new Promise(resolve=>setImmediate(resolve));release({rows});
  assert.equal((await fresh).status,200);assert.equal(calls,2);assert.equal(loads,1);
 });
+
+test('subject practice API covers every school year without points',async t=>{const url=await serve(t,{});const response=await fetch(url+'/v1/quiz/subject-practice');assert.equal(response.status,200);const p=await response.json();assert.equal(p.rewardPoints,0);assert.equal(p.levels.length,11);for(const level of p.levels){assert.ok(p.questions.some(q=>q.minLevel<=level.id&&q.maxLevel>=level.id&&q.subject==='Matematik'))}});

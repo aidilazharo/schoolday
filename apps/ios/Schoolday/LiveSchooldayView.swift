@@ -1589,7 +1589,7 @@ private struct LiveLearningView:View {
         Form{
             Section{Button("‹ Learn",action:onBack);Text(title).font(.title2.bold())}
             if !error.isEmpty{Section{Text(error).foregroundStyle(.red)}}
-            if module=="Quiz"{Section{Button("Open quiz",action:onQuiz)}}
+            if module=="Quiz"{Section{Button("General knowledge quiz",action:onQuiz)};SchoolSubjectPractice()}
             if loading{Section{ProgressView()}}
             else if let kind{
                 Section{Text("Private personal learning records, not official school records.").font(.caption);Button("Add record"){draft=LearningItem(id:UUID().uuidString.lowercased(),kind:kind,title:"",subject:"",notes:"",link:"",dueDate:"",status:options[0])}.disabled(busy)}
@@ -1961,5 +1961,41 @@ private struct SchooldayActivityCreator:View{
             }.navigationTitle(kind == .poll ? "Create poll":"Create event").navigationBarTitleDisplayMode(.inline)
             .toolbar{ToolbarItem(placement:.cancellationAction){Button{dismiss()}label:{Image(systemName:"xmark")}.accessibilityLabel("Close")};ToolbarItem(placement:.confirmationAction){Button("Add draft",action:addDraft).disabled(!valid)}}
         }.tint(.green)
+    }
+}
+
+private struct SubjectPracticePack:Decodable {
+    struct Level:Decodable,Identifiable {let id:Int;let label:String;let typicalAge:Int}
+    struct Question:Decodable,Identifiable {let id:String;let subject:String;let prompt:String;let options:[StartupQuizOption];let correctAnswer:String;let explanation:String;let minLevel:Int;let maxLevel:Int}
+    let levels:[Level];let questions:[Question]
+}
+private struct SchoolSubjectPractice:View {
+    @State private var pack:SubjectPracticePack?
+    @State private var level=1
+    @State private var subject="Matematik"
+    @State private var index=0
+    @State private var answer=""
+    @State private var error=""
+    var body:some View {
+        Section("School subject practice"){
+            Text("Choose your actual school year. Practice does not change points.").font(.caption)
+            if !error.isEmpty{Text(error)}
+            if let pack {
+                let available=pack.questions.filter{$0.minLevel<=level && $0.maxLevel>=level}
+                let subjects=Array(Set(available.map{$0.subject})).sorted()
+                Picker("Year / Form",selection:$level){ForEach(pack.levels){l in Text(l.label+" (age "+String(l.typicalAge)+")").tag(l.id)}}
+                    .onChange(of:level){_,_ in subject="Matematik";index=0;answer=""}
+                Picker("Subject",selection:$subject){ForEach(subjects,id:\.self){Text($0).tag($0)}}
+                    .onChange(of:subject){_,_ in index=0;answer=""}
+                let questions=available.filter{$0.subject==subject}
+                if !questions.isEmpty {
+                    let q=questions[index%questions.count]
+                    Text(String(index%questions.count+1)+"/"+String(questions.count)).font(.caption)
+                    Text(q.prompt).font(.headline)
+                    ForEach(q.options){o in Button(o.text){answer=o.id}.disabled(!answer.isEmpty)}
+                    if !answer.isEmpty{Text((answer==q.correctAnswer ? "Correct! ":"Not quite. ")+q.explanation);Button("Next question"){index+=1;answer=""}}
+                }
+            }else if error.isEmpty{ProgressView()}
+        }.task{do{pack=try await liveRequest("/v1/quiz/subject-practice")}catch{if !Task.isCancelled{self.error="Subject practice unavailable."}}}
     }
 }
