@@ -657,6 +657,8 @@ private struct LiveInstitutionRooms:View {
     @State private var joining:String?
     @State private var joinError=""
     @State private var refreshID=0
+    @State private var refreshingRooms=false
+    @State private var refreshingDirectory=false
     @FocusState private var searchFocused:Bool
     private var matches:[PublicInstitution] {
         let q=search.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -690,23 +692,31 @@ private struct LiveInstitutionRooms:View {
             if !enabled { rooms=[];selected=nil;loading=false;return }
             loading=true
             while !Task.isCancelled {
-                do {
-                    let result:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token)
-                    guard !Task.isCancelled else{return}
-                    rooms=result.rooms;error=""
-                    if let selected,!rooms.contains(where:{$0.id==selected}){self.selected=nil}
-                } catch {
-                    if Task.isCancelled{return}
-                    if let e=error as? LiveError,e.status==401 || e.status==403{rooms=[];selected=nil};self.error="Connection unavailable. Retrying…"
-                }
-                loading=false
+                await reloadRooms()
                 do { try await Task.sleep(nanoseconds:self.error.isEmpty ? 20_000_000_000 : 5_000_000_000) } catch { return }
             }
         }
     }
+    @MainActor private func reloadRooms() async {
+        guard enabled,!refreshingRooms else{return}
+        refreshingRooms=true;defer{refreshingRooms=false;loading=false}
+        do {
+            let result:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token)
+            guard !Task.isCancelled else{return}
+            rooms=result.rooms;error=""
+            if let selected,!rooms.contains(where:{$0.id==selected}){self.selected=nil}
+        } catch {
+            if Task.isCancelled{return}
+            if let e=error as? LiveError,e.status==401 || e.status==403{rooms=[];selected=nil};self.error="Connection unavailable. Retrying…"
+        }
+    }
+    @MainActor private func refreshList() async {
+        await reloadRooms()
+        await loadDirectory(force:true)
+    }
     private var sidebar:some View {
         VStack(alignment:.leading,spacing:10){
-            HStack { Button(action:onMore){Image(systemName:"ellipsis.circle")}.accessibilityLabel("Connect options");Spacer();Button{searchFocused=true}label:{Label("Join group",systemImage:"plus.circle")}.font(.subheadline) }.padding(.horizontal,16).padding(.vertical,4)
+            HStack { Button(action:onMore){Image(systemName:"ellipsis.circle")}.accessibilityLabel("Connect options");Button{Task{await refreshList()}}label:{Image(systemName:"arrow.clockwise")}.accessibilityLabel("Refresh chats").disabled(refreshingRooms || refreshingDirectory);Spacer();Button{searchFocused=true}label:{Label("Join group",systemImage:"plus.circle")}.font(.subheadline) }.padding(.horizontal,16).padding(.vertical,4)
             HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField("Search groups or institutions",text:$search).focused($searchFocused);if !search.isEmpty{Button{search=""}label:{Image(systemName:"xmark.circle.fill")}}}.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
             if !enabled { Text("Institution rooms are not currently enabled.").foregroundStyle(.secondary).padding(16) }
             else if loading { ProgressView().padding(16) }
@@ -751,10 +761,12 @@ private struct LiveInstitutionRooms:View {
                         Text("Membership does not verify affiliation.").font(.caption2).foregroundStyle(.secondary).padding(8)
                     }
                 }.padding(.horizontal,8)
-            }
+            }.refreshable { await refreshList() }
         }.padding(.top,8)
     }
     @MainActor private func loadDirectory(force:Bool=false) async {
+        guard !refreshingDirectory else{return}
+        refreshingDirectory=true;defer{refreshingDirectory=false}
         directoryError=""
         let cached=InstitutionDirectoryCache.read()
         if let cached{directory=cached.pack}
