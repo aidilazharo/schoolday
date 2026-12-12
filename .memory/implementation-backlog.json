@@ -151,7 +151,8 @@
       "platform": "web",
       "acceptance": "UI no longer executes SQL on main thread; worker lifecycle and error tests.",
       "evidence": [
-        "8cb8c7e2c0f38c44827ecd3471cda008ea614476 Live IndexedDB storage worker, fixed asynchronous operations for catalogue and ciphertext outbox; lifecycle/error tests added, browser and SQLite demo migration pending."
+        "8cb8c7e2c0f38c44827ecd3471cda008ea614476 Live IndexedDB storage worker, fixed asynchronous operations for catalogue and ciphertext outbox; lifecycle/error tests added, browser and SQLite demo migration pending.",
+        "e149ed41644034f3335130d2231a4e976d2c06e7 Correct Node strip-only TypeScript syntax; add real bundled worker browser smoke test for ciphertext queue, account isolation, invalid ciphertext and removal. CI pending."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,

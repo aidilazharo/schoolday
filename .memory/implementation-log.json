@@ -617,6 +617,41 @@
       "outstanding": [
         "Native browser worker and offline acceptance, full legacy SQLite async conversion, CI pending."
       ]
+    },
+    {
+      "id": "chatgpt-SD-008-e149ed41644034f3335130d2231a4e976d2c06e7",
+      "kind": "repair",
+      "recordedAt": "2026-12-12T18:39:03Z",
+      "sourceCommit": "e149ed41644034f3335130d2231a4e976d2c06e7",
+      "baseCommit": "df7a01c0dd8ff5475af57d971e76e2533371d5f3",
+      "summary": "Repair Node strip-only TypeScript worker test failure and add real browser worker acceptance smoke test",
+      "actor": "chatgpt",
+      "platform": "web",
+      "taskId": "SD-008",
+      "featureIds": [],
+      "changedPaths": [
+        "apps/app/src/liveRepositoryClient.ts",
+        "apps/app/scripts/responsive-check.mjs"
+      ],
+      "testRuns": [
+        {
+          "workflow": "Web development",
+          "runId": 49010974712,
+          "status": "completed",
+          "conclusion": "failure",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/49010974712",
+          "sourceCommit": "df7a01c0dd8ff5475af57d971e76e2533371d5f3",
+          "note": "Prior source failed with ERR_UNSUPPORTED_TYPESCRIPT_SYNTAX; repair not yet verified."
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Run exact-main web CI and browser checks; complete legacy SQLite conversion."
+      ]
     }
   ]
 }
