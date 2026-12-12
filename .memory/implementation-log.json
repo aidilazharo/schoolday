@@ -596,6 +596,27 @@
       "outstanding": [
         "Native CI and physical-device accessibility acceptance pending."
       ]
+    },
+    {
+      "id": "chatgpt-SD-008-8cb8c7e2c0f38c44827ecd3471cda008ea614476",
+      "kind": "source_change",
+      "recordedAt": "2026-12-12T18:35:58Z",
+      "sourceCommit": "8cb8c7e2c0f38c44827ecd3471cda008ea614476",
+      "baseCommit": "0720405338b8b3f2f42a6e0c0b0238ba7ab49c25",
+      "summary": "Move live web IndexedDB catalogue and encrypted message outbox into dedicated storage worker",
+      "actor": "chatgpt",
+      "platform": "web",
+      "taskId": "SD-008",
+      "featureIds": [],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Native browser worker and offline acceptance, full legacy SQLite async conversion, CI pending."
+      ]
     }
   ]
 }
