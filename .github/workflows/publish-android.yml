@@ -48,7 +48,7 @@ jobs:
         id: version
         run: |
           set -euo pipefail
-          version=$(bash scripts/release-version.sh)
+          version=$(bash scripts/release-version.sh android)
           code=${version##*.}
           [[ "$code" =~ ^[1-9][0-9]*$ ]] && (( code <= 2100000000 ))
           printf 'version=%s\ncode=%s\n' "$version" "$code" >> "$GITHUB_OUTPUT"
@@ -146,12 +146,13 @@ jobs:
       - name: Record successful android publication
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.build.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          ref="refs/tags/schoolday-published/android/$GITHUB_SHA"
+          ref="refs/tags/schoolday-published/android/v$VERSION_NAME/$GITHUB_SHA"
           if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" --silent; then
-            recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/android/$GITHUB_SHA" --jq .object.sha)
+            recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/android/v$VERSION_NAME/$GITHUB_SHA" --jq .object.sha)
             [[ "$recorded" == "$GITHUB_SHA" ]]
           fi
   store-listing:

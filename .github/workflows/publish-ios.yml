@@ -30,6 +30,8 @@ jobs:
     if: needs.check.outputs.changed == 'true'
     runs-on: xcode-27
     timeout-minutes: 45
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,9 +40,11 @@ jobs:
       - name: Validate database migration definitions
         run: python3 scripts/generate-database-schema.py --check
       - name: Determine immutable version
+        id: version
         run: |
           set -euo pipefail
-          version=$(bash scripts/release-version.sh)
+          version=$(bash scripts/release-version.sh ios)
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
           printf 'SCHOOLDAY_VERSION=%s\nSCHOOLDAY_BUILD_NUMBER=%s\n' "$version" "${version##*.}" >> "$GITHUB_ENV"
       - name: Test iOS SDK validation rules
         run: |
@@ -98,9 +102,11 @@ jobs:
           name: schoolday-ios-signed
           path: release-assets
       - name: Verify uploaded artifact uses iOS SDK 27 or later
+        env:
+          VERSION_NAME: ${{ needs.build.outputs.version }}
         run: |
           set -euo pipefail
-          version=$(bash scripts/release-version.sh)
+          version=$VERSION_NAME
           export SCHOOLDAY_VERSION="$version" SCHOOLDAY_BUILD_NUMBER="${version##*.}"
           shopt -s nullglob
           ipas=(release-assets/*.ipa)
@@ -132,12 +138,13 @@ jobs:
       - name: Record successful ios publication
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.build.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          ref="refs/tags/schoolday-published/ios/$GITHUB_SHA"
+          ref="refs/tags/schoolday-published/ios/v$VERSION_NAME/$GITHUB_SHA"
           if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" --silent; then
-            recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/ios/$GITHUB_SHA" --jq .object.sha)
+            recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/ios/v$VERSION_NAME/$GITHUB_SHA" --jq .object.sha)
             [[ "$recorded" == "$GITHUB_SHA" ]]
           fi
   store-listing:

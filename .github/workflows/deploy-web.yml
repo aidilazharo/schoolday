@@ -29,6 +29,8 @@ jobs:
     needs: check
     if: needs.check.outputs.changed == 'true'
     runs-on: ubuntu-24.04
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -38,9 +40,11 @@ jobs:
       - name: Validate database migration definitions
         run: python3 scripts/generate-database-schema.py --check
       - name: Determine release version
+        id: version
         shell: bash
         run: |
-          version=$(bash scripts/release-version.sh)
+          version=$(bash scripts/release-version.sh web)
+          printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
           echo "SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
           echo "VITE_SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
           echo "SCHOOLDAY_BUILD_NUMBER=${version##*.}" >> "$GITHUB_ENV"
@@ -116,11 +120,12 @@ jobs:
       - name: Record successful web publication
         env:
           GH_TOKEN: ${{ github.token }}
+          VERSION_NAME: ${{ needs.build.outputs.version }}
         shell: bash
         run: |
           set -euo pipefail
-          ref="refs/tags/schoolday-published/web/$GITHUB_SHA"
+          ref="refs/tags/schoolday-published/web/v$VERSION_NAME/$GITHUB_SHA"
           if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" --silent; then
-            recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/web/$GITHUB_SHA" --jq .object.sha)
+            recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/web/v$VERSION_NAME/$GITHUB_SHA" --jq .object.sha)
             [[ "$recorded" == "$GITHUB_SHA" ]]
           fi

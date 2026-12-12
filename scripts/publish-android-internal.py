@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Upload a signed bundle to internal testing only. Never publish production."""
+import hashlib
 import json
 import os
 import sys
@@ -33,13 +34,20 @@ def main():
         releases = track.get("releases", [])
         versions = [int(v) for release in releases for v in release.get("versionCodes", [])]
         if any(v > code for v in versions):
-            print("Newer internal release exists; skipping stale build.")
-            return
-        if any(str(code) in release.get("versionCodes", []) and release.get("status") == "completed" for release in releases):
-            print("Version already released internally.")
-            return
+            raise RuntimeError("Newer internal release exists; reconcile publication marker before retrying.")
         existing = request("GET", f"{path}/bundles").get("bundles", [])
-        if not any(int(b["versionCode"]) == code for b in existing):
+        matches = [b for b in existing if int(b["versionCode"]) == code]
+        if matches:
+            with open(bundle, "rb") as data:
+                digest = hashlib.file_digest(data, "sha256").hexdigest()
+            if len(matches) != 1 or matches[0].get("sha256", "").lower() != digest:
+                raise RuntimeError("Version already consumed by a different or unverified bundle; reconcile store publication before retrying.")
+        if any(str(code) in release.get("versionCodes", []) and release.get("status") == "completed" for release in releases):
+            if not matches:
+                raise RuntimeError("Published bundle could not be verified; reconcile publication marker.")
+            print("Identical version already released internally.")
+            return
+        if not matches:
             with open(bundle, "rb") as data:
                 result = request("POST", f"{UPLOAD}/{edit}/bundles", params={"uploadType": "media"}, headers={"Content-Type": "application/octet-stream"}, data=data, timeout=600)
             if int(result["versionCode"]) != code:

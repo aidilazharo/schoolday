@@ -23,6 +23,22 @@ git tag "schoolday-published/web/$(git rev-parse HEAD)"
 check web false
 echo c > shared/common; git add .; git commit -qm shared
 check web true; check android true; check ios true
+# Version allocation must not depend on repair commits.
+mkdir -p scripts
+cp "$src/scripts/release-version.sh" scripts/
+version(){ bash scripts/release-version.sh "$1" "$baseline"; }
+# Web has one legacy successful marker two commits after baseline.
+[[ "$(version web)" == 0.0.3 ]]
+[[ "$(version android)" == 0.0.1 ]]
+git commit --allow-empty -qm failed-publishing-repair
+[[ "$(version web)" == 0.0.3 ]]
+[[ "$(version android)" == 0.0.1 ]]
+git tag "schoolday-published/android/v0.0.1/$(git rev-parse HEAD)"
+[[ "$(version android)" == 0.0.1 ]]
+git commit --allow-empty -qm next-candidate
+[[ "$(version android)" == 0.0.2 ]]
+[[ "$(version web)" == 0.0.3 ]]
+[[ "$(version ios)" == 0.0.1 ]]
 mkdir bin
 cat > bin/gh <<'MOCK'
 #!/usr/bin/env bash

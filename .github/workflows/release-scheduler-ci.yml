@@ -10,7 +10,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
-      - run: for f in scripts/server-runner.sh scripts/check-publishing.sh scripts/release-change.sh scripts/deploy-domain-web.sh; do bash -n "$f"; done
+      - run: for f in scripts/server-runner.sh scripts/check-publishing.sh scripts/release-change.sh scripts/release-version.sh scripts/deploy-domain-web.sh; do bash -n "$f"; done
       - run: bash scripts/test-publishing-schedule.sh
 
       - run: node scripts/test-backlog.mjs && node scripts/backlog.mjs --next
