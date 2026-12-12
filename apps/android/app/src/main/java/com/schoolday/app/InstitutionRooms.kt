@@ -1,6 +1,13 @@
 package com.schoolday.app
 
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.net.Uri
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
@@ -178,6 +185,53 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var chatMenu by remember{mutableStateOf(false)}
     var attachments by remember{mutableStateOf(false)}
     var unavailable by remember{mutableStateOf<String?>(null)}
+    val attachmentContext=LocalContext.current
+    var attachmentPreview by remember(room.id,token){mutableStateOf<Bitmap?>(null)}
+    var attachmentLabel by remember(room.id,token){mutableStateOf("")}
+    var attachmentError by remember(room.id,token){mutableStateOf("")}
+    fun pick(uri:Uri?){
+        if(uri==null)return
+        scope.launch{
+            try{
+                val result=withContext(Dispatchers.IO){
+                    val resolver=attachmentContext.contentResolver
+                    val type=resolver.getType(uri)?:throw IllegalArgumentException()
+                    require(type.startsWith("image/")||type=="video/mp4"||type=="video/quicktime"||type=="application/pdf")
+                    val bytes=resolver.openInputStream(uri)?.use{input->
+                        val out=java.io.ByteArrayOutputStream();val buf=ByteArray(16384)
+                        while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=10*1024*1024);out.write(buf,0,n)}
+                        out.toByteArray()
+                    }?:throw IllegalArgumentException()
+                    require(bytes.isNotEmpty())
+                    val image=if(type.startsWith("image/")){
+                        val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
+                        BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
+                        require(bounds.outWidth>0&&bounds.outHeight>0)
+                        var sample=1;while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1024)sample*=2
+                        BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=sample})?:throw IllegalArgumentException()
+                    }else null
+                    Pair(image,(if(type.startsWith("image/"))"Photo" else if(type.startsWith("video/"))"Video" else "PDF document")+" · "+((bytes.size+1023)/1024)+" KB")
+                }
+                attachmentPreview=result.first;attachmentLabel=result.second;attachmentError=""
+            }catch(e:CancellationException){throw e}catch(_:Exception){attachmentError="Unable to preview this file. Select a supported file up to 10 MB."}
+        }
+    }
+    val galleryPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->pick(uri)}
+    val documentPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->pick(uri)}
+    val cameraPicker=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap->
+        if(bitmap!=null){attachmentPreview=bitmap;attachmentLabel="Camera photo";attachmentError=""}
+    }
+    fun chooseAttachment(feature:String){
+        attachments=false
+        try{when(feature){
+            "Photos"->galleryPicker.launch("image/*")
+            "Videos"->galleryPicker.launch("video/*")
+            "Documents"->documentPicker.launch("application/pdf")
+            "Camera"->cameraPicker.launch(null)
+            else->unavailable=feature
+        }}catch(_:Exception){attachmentError="No compatible picker or camera is available."}
+    }
+
     unavailable?.let{feature->AlertDialog(onDismissRequest={unavailable=null},title={Text(feature)},text={Text("This feature is not available yet.")},confirmButton={TextButton(onClick={unavailable=null}){Text("OK")}})}
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
@@ -228,17 +282,26 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             }}
         }
         if(status.isNotEmpty())Text(status,modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.labelSmall)
+        if(room.canPost&&attachmentLabel.isNotEmpty()){
+            Column(Modifier.fillMaxWidth().background(Color.White).padding(8.dp)){
+                Text("Attachment preview · not sent",fontWeight=FontWeight.Bold)
+                attachmentPreview?.let{Image(bitmap=it.asImageBitmap(),contentDescription="Selected photo",modifier=Modifier.heightIn(max=160.dp).fillMaxWidth())}
+                Text(attachmentLabel);Text("Secure attachment sending is not available yet.",style=MaterialTheme.typography.bodySmall)
+                TextButton(onClick={attachmentPreview=null;attachmentLabel="";attachmentError=""}){Text("Remove attachment")}
+            }
+        }
+        if(attachmentError.isNotEmpty())Text(attachmentError,modifier=Modifier.padding(8.dp))
         if(room.canPost)Row(Modifier.fillMaxWidth().background(Color(0xFFF0EBE3)).padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)){
             Box{
                 ChatTool("plus","Add attachment",onClick={attachments=true})
                 DropdownMenu(expanded=attachments,onDismissRequest={attachments=false}){
-                    listOf("Photos","Documents","Camera","Location","Contact").forEach{feature->
-                        DropdownMenuItem(text={Text(feature)},onClick={attachments=false;unavailable=feature})
+                    listOf("Photos","Videos","Documents","Camera","Location","Contact").forEach{feature->
+                        DropdownMenuItem(text={Text(feature)},onClick={chooseAttachment(feature)})
                     }
                 }
             }
             OutlinedTextField(draft,{draft=it},placeholder={Text("Write a message…")},enabled=loaded&&!busy,modifier=Modifier.weight(1f),maxLines=4,shape=RoundedCornerShape(24.dp),trailingIcon={ChatTool("sticker","Stickers",onClick={unavailable="Stickers"})},colors=OutlinedTextFieldDefaults.colors(focusedContainerColor=Color.White,unfocusedContainerColor=Color.White))
-            ChatTool("camera","Camera",onClick={unavailable="Camera"})
+            ChatTool("camera","Camera",onClick={chooseAttachment("Camera")})
             if(draft.isBlank())ChatTool("mic","Voice message",primary=true,onClick={unavailable="Voice messages"})
             else Button(enabled=loaded&&!busy&&draft.isNotBlank(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087A54)),shape=CircleShape,modifier=Modifier.size(48.dp).semantics{contentDescription="Send"},contentPadding=PaddingValues(0.dp),onClick={
                 val text=draft.trim()

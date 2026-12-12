@@ -2,6 +2,9 @@ import SwiftUI
 import StoreKit
 import CryptoKit
 import UIKit
+import PhotosUI
+import UniformTypeIdentifiers
+import ImageIO
 import UserNotifications
 import Security
 
@@ -783,6 +786,24 @@ private struct LiveInstitutionThread:View {
     @State private var showMembers=false
     @State private var unavailable=""
     @State private var showUnavailable=false
+    @State private var showCamera=false
+    @State private var showPhotos=false
+    @State private var photoItem:PhotosPickerItem?
+    @State private var showDocuments=false
+    @State private var previewImage:UIImage?
+    @State private var attachmentLabel=""
+    @State private var attachmentError=""
+    private func chooseAttachment(_ feature:String){
+        attachmentError=""
+        switch feature {
+        case "Camera":
+            if UIImagePickerController.isSourceTypeAvailable(.camera){showCamera=true}
+            else{attachmentError="Camera is unavailable on this device."}
+        case "Photos":showPhotos=true
+        case "Documents","Videos":showDocuments=true
+        default:placeholder(feature)
+        }
+    }
     private func placeholder(_ feature:String){unavailable=feature;showUnavailable=true}
     private var hasText:Bool{!draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty}
     private var path:String { "/v1/rooms/"+room.id+"/messages" }
@@ -837,15 +858,25 @@ private struct LiveInstitutionThread:View {
             }
             if !status.isEmpty{Text(status).font(.caption).foregroundStyle(.secondary).padding(8)}
             if room.canPost{
+                if !attachmentLabel.isEmpty {
+                    VStack(alignment:.leading,spacing:4){
+                        Text("Attachment preview · not sent").font(.headline)
+                        if let previewImage{Image(uiImage:previewImage).resizable().scaledToFit().frame(maxHeight:160)}
+                        Text(attachmentLabel).font(.caption)
+                        Text("Secure attachment sending is not available yet.").font(.caption)
+                        Button("Remove attachment"){previewImage=nil;attachmentLabel="";photoItem=nil}
+                    }.padding(8)
+                }
+                if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
                 HStack(alignment:.center,spacing:4){
                     Menu{
-                        ForEach(["Photos","Documents","Camera","Location","Contact"],id:\.self){feature in Button(feature){placeholder(feature)}}
+                        ForEach(["Photos","Videos","Documents","Camera","Location","Contact"],id:\.self){feature in Button(feature){chooseAttachment(feature)}}
                     }label:{Image(systemName:"plus").font(.title2).frame(width:36,height:44)}.accessibilityLabel("Add attachment")
                     HStack(spacing:0){
                         TextField("Write a message…",text:$draft,axis:.vertical).lineLimit(1...4).padding(.leading,12).padding(.vertical,10).disabled(!loaded || busy)
                         Button{placeholder("Stickers")}label:{Image(systemName:"face.smiling").frame(width:32,height:44)}.accessibilityLabel("Stickers")
                     }.background(Color(uiColor:.systemBackground),in:Capsule())
-                    Button{placeholder("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:36,height:44)}.accessibilityLabel("Camera")
+                    Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:36,height:44)}.accessibilityLabel("Camera")
                     if hasText{
                         Button{Task{await send()}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
                             .buttonStyle(.plain).accessibilityLabel("Send").disabled(!loaded || busy).opacity(!loaded || busy ? 0.45 : 1)
@@ -857,6 +888,38 @@ private struct LiveInstitutionThread:View {
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
+        .sheet(isPresented:$showCamera){SchooldayChatCamera{image in
+            showCamera=false
+            if let image {
+                let ratio=min(1,1024/max(image.size.width,image.size.height,1))
+                let size=CGSize(width:image.size.width*ratio,height:image.size.height*ratio)
+                let format=UIGraphicsImageRendererFormat();format.scale=1
+                previewImage=UIGraphicsImageRenderer(size:size,format:format).image{_ in image.draw(in:CGRect(origin:.zero,size:size))}
+                attachmentLabel="Camera photo";attachmentError=""
+            }
+        }.ignoresSafeArea()}
+        .photosPicker(isPresented:$showPhotos,selection:$photoItem,matching:.images)
+        .task(id:photoItem){
+            guard let item=photoItem else{return}
+            do{
+                guard let data=try await item.loadTransferable(type:Data.self),data.count<=10*1024*1024,
+                      let source=CGImageSourceCreateWithData(data as CFData,nil),
+                      let thumbnail=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary)
+                else{throw LiveError(text:"Select a supported photo up to 10 MB.")}
+                guard !Task.isCancelled else{return}
+                previewImage=UIImage(cgImage:thumbnail);attachmentLabel="Photo · "+String((data.count+1023)/1024)+" KB";attachmentError=""
+            }catch{if !Task.isCancelled{attachmentError="Unable to preview this photo. Select a photo up to 10 MB."}}
+        }
+        .fileImporter(isPresented:$showDocuments,allowedContentTypes:[.pdf,.movie]){result in
+            do{
+                let url=try result.get()
+                let scoped=url.startAccessingSecurityScopedResource()
+                defer{if scoped{url.stopAccessingSecurityScopedResource()}}
+                let values=try url.resourceValues(forKeys:[.fileSizeKey,.contentTypeKey,.isRegularFileKey])
+                guard values.isRegularFile==true,let size=values.fileSize,size>0,size<=10*1024*1024,let type=values.contentType,type.conforms(to:.pdf)||type.conforms(to:.movie) else{throw LiveError(text:"Unsupported file or size.")}
+                previewImage=nil;attachmentLabel=(type.conforms(to:.pdf) ? "PDF document":"Video")+" · "+String((size+1023)/1024)+" KB";attachmentError=""
+            }catch{attachmentError="Unable to select file. Choose a PDF or video up to 10 MB."}
+        }
         .task(id:room.id){
             while !Task.isCancelled{
                 do {if !busy {try await refresh()}}catch{if Task.isCancelled{return};messages=[];loaded=false;status="Room unavailable. Check access or connection."}
@@ -1626,5 +1689,24 @@ private struct LivePaymentSections:View {
         guard sandbox,!busy else{return};busy=true;defer{busy=false}
         do{for await result in StoreKit.Transaction.unfinished{try await settle(result)};await load()}
         catch{status="Unable to recover purchases. Retry later."}
+    }
+}
+
+// UIKit's system camera is presented only after the user taps Camera.
+private struct SchooldayChatCamera:UIViewControllerRepresentable {
+    let completion:(UIImage?)->Void
+    func makeCoordinator()->Coordinator{Coordinator(completion)}
+    func makeUIViewController(context:Context)->UIImagePickerController{
+        let controller=UIImagePickerController()
+        controller.sourceType = .camera
+        controller.delegate=context.coordinator
+        return controller
+    }
+    func updateUIViewController(_ uiViewController:UIImagePickerController,context:Context){}
+    final class Coordinator:NSObject,UIImagePickerControllerDelegate,UINavigationControllerDelegate{
+        let completion:(UIImage?)->Void
+        init(_ completion:@escaping(UIImage?)->Void){self.completion=completion}
+        func imagePickerControllerDidCancel(_ picker:UIImagePickerController){completion(nil)}
+        func imagePickerController(_ picker:UIImagePickerController,didFinishPickingMediaWithInfo info:[UIImagePickerController.InfoKey:Any]){completion(info[.originalImage] as? UIImage)}
     }
 }

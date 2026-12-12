@@ -3,7 +3,7 @@
 <plist version="1.0">
 <dict>
   <key>NSCameraUsageDescription</key>
-  <string>Schoolday uses the camera to scan a private conversation pairing QR code. Images are not uploaded.</string>
+  <string>Schoolday uses the camera to scan pairing QR codes and capture photos that you choose to preview or share.</string>
   <key>NSLocalNetworkUsageDescription</key>
   <string>Schoolday uses your local Wi-Fi to find an already paired contact and exchange encrypted messages when internet access is unavailable.</string>
   <key>NSBonjourServices</key>
