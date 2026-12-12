@@ -212,3 +212,31 @@
 .live-notification-bell{position:relative;margin-left:auto;display:flex;gap:4px;align-items:center;background:transparent!important;color:inherit!important;padding:4px!important}.live-notification-bell small{font-weight:700;color:#b91c1c}
 
 .live-purchase-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(135px,1fr));gap:8px}.live-purchase-grid button{white-space:normal;min-height:44px}
+
+
+/* Rounded, in-composer attachment panel and native modal activity creators. */
+.schoolday-attachment-sheet{margin-top:8px;padding:10px 8px;background:#f3f3f3;color:#171717;border-radius:24px 24px 12px 12px;max-height:45vh;overflow:auto}
+.schoolday-sheet-handle{width:44px;height:4px;border-radius:4px;margin:0 auto 12px;background:#b8b8b8}
+.schoolday-attachment-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px 4px}
+.live-workspace .live-chat-composer .schoolday-attachment-grid button{display:flex;flex-direction:column;align-items:center;justify-content:flex-start;gap:4px;width:100%;min-width:0;height:auto;background:transparent;color:#171717;box-shadow:none;border:0;border-radius:12px;padding:4px;font-size:12px}
+.schoolday-attachment-icon{display:grid;place-items:center;width:56px;height:44px;border-radius:28px;background:white}
+.schoolday-attachment-grid small{font-size:10px;color:#666}
+.live-workspace .live-chat-composer .schoolday-sheet-close{display:block;margin:8px auto 0;border:0;background:transparent;color:#167b58;width:auto;height:auto;min-height:36px;border-radius:12px;padding:6px 16px}
+.schoolday-activity-dialog{box-sizing:border-box;width:min(100vw - 16px,540px);max-height:90dvh;border:0;border-radius:28px;padding:0;background:#f2f2f2;color:#151515;overflow:auto}
+.schoolday-activity-dialog::backdrop{background:#0006}
+.schoolday-activity-header{position:sticky;top:0;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:12px 16px;background:#f2f2f2;z-index:1}
+.live-workspace .live-chat-composer .schoolday-activity-dialog button{display:inline-flex;align-items:center;justify-content:center;width:auto;height:auto;min-width:44px;min-height:40px;border:0;border-radius:22px;padding:8px 14px;background:#fff;color:#167b58;font:inherit}
+.schoolday-activity-body{padding:8px 18px 22px;display:grid;gap:16px}
+.schoolday-activity-body section{background:white;border-radius:22px;padding:12px 16px;display:grid;gap:10px}
+.schoolday-activity-body label{display:grid;gap:8px;color:#555;font-weight:600}
+.schoolday-activity-body input:not([type=checkbox]),.schoolday-activity-body textarea,.schoolday-activity-body select{box-sizing:border-box;width:100%;min-width:0;max-width:100%;background:white;color:#151515;border:1px solid #e2e2e2;border-radius:12px;padding:11px;font:inherit}
+.schoolday-activity-body .schoolday-toggle{display:flex;align-items:center;justify-content:space-between;gap:12px;font-weight:400;color:#151515;padding:8px 0}
+.schoolday-toggle input{appearance:none;width:44px;height:25px;flex:none;border-radius:20px;background:#bdbdc0;position:relative;cursor:pointer;margin:0}
+.schoolday-toggle input::after{content:"";position:absolute;left:3px;top:3px;width:19px;height:19px;border-radius:50%;background:white}
+.schoolday-toggle input:checked{background:#25bd60}.schoolday-toggle input:checked::after{left:22px}
+.schoolday-toggle input:focus-visible{outline:2px solid #167b58;outline-offset:3px}
+.schoolday-option-row{display:flex;align-items:center;gap:6px}
+.schoolday-event-banner{background:#e5f3e9;border-radius:22px;text-align:center;padding:16px}.schoolday-event-banner svg{width:100%;max-height:116px}
+.schoolday-activity-note,.schoolday-activity-body small{color:#666;font-size:12px;margin:0}
+.schoolday-activity-label{font-weight:600;color:#555}
+@media(max-width:420px){.schoolday-attachment-grid{gap:6px 2px}.schoolday-attachment-icon{width:48px;height:40px}.schoolday-activity-dialog{margin:auto 8px 8px;width:calc(100% - 16px)}}

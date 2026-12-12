@@ -9,6 +9,10 @@ import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.net.Uri
 import androidx.compose.foundation.background
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -179,6 +183,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         }
     }
 }
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable private fun RoomThread(room:InstitutionRoom,token:String,modifier:Modifier,onBack:(()->Unit)?){
     var messages by remember{mutableStateOf(emptyList<RoomLine>())}
     var draft by remember{mutableStateOf("")}
@@ -191,6 +196,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var showMembers by remember{mutableStateOf(false)}
     var chatMenu by remember{mutableStateOf(false)}
     var attachments by remember{mutableStateOf(false)}
+    var activityCreator by remember{mutableStateOf<String?>(null)}
     var unavailable by remember{mutableStateOf<String?>(null)}
     val attachmentContext=LocalContext.current
     var attachmentPreview by remember(room.id,token){mutableStateOf<Bitmap?>(null)}
@@ -235,20 +241,36 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             "Videos"->galleryPicker.launch("video/*")
             "Documents"->documentPicker.launch("application/pdf")
             "Camera"->cameraPicker.launch(null)
-            "Quiz","Event","Poll"->{
-                val template=when(feature){
-                    "Quiz"->"Quiz\nQuestion: \nA. \nB. \nC. \nD. "
-                    "Event"->"Event\nTitle: \nDate and time: \nLocation: \nDetails: "
-                    else->"Poll\nQuestion: \n1. \n2. "
-                }
-                draft=if(draft.isBlank())template else draft+"\n\n"+template
-                attachmentError="Edit the draft before sending. Interactive ${feature.lowercase()} features are not available yet."
-            }
+            "Poll","Event"->activityCreator=feature
+            "Quiz"->{val template="Quiz\nQuestion: \nA. \nB. \nC. \nD. ";draft=if(draft.isBlank())template else draft+"\n\n"+template;attachmentError="Quiz draft only. Interactive scoring is not available yet."}
             else->unavailable=feature
         }}catch(_:Exception){attachmentError="No compatible picker or camera is available."}
     }
 
     unavailable?.let{feature->AlertDialog(onDismissRequest={unavailable=null},title={Text(feature)},text={Text("This feature is not available yet.")},confirmButton={TextButton(onClick={unavailable=null}){Text("OK")}})}
+    if(attachments)ModalBottomSheet(onDismissRequest={attachments=false}){
+        Column(Modifier.fillMaxWidth().padding(12.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
+            listOf(listOf("Photos","Camera","Location","Contact"),listOf("Documents","Poll","Event","Quiz"),listOf("Videos")).forEach{group->
+                Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(4.dp)){
+                    group.forEach{feature->
+                        TextButton(onClick={chooseAttachment(feature)},modifier=Modifier.weight(1f),contentPadding=PaddingValues(2.dp)){
+                            Column(horizontalAlignment=Alignment.CenterHorizontally){
+                                Surface(shape=CircleShape,color=MaterialTheme.colorScheme.surface,modifier=Modifier.size(48.dp)){
+                                    Box(contentAlignment=Alignment.Center){Text(when(feature){"Photos"->"▧";"Camera"->"◉";"Location"->"⌖";"Contact"->"●";"Documents"->"▤";"Poll"->"☰";"Event"->"▦";"Quiz"->"?";else->"▶"},color=when(feature){"Poll"->Color(0xFFD99100);"Event"->Color(0xFFD62D46);"Location"->Color(0xFF009E80);else->Color(0xFF1689FF)},style=MaterialTheme.typography.headlineSmall)}
+                                }
+                                Text(if(feature=="Documents")"Document" else feature,style=MaterialTheme.typography.labelMedium)
+                                Text(if(feature in listOf("Photos","Camera","Videos"))"Points" else "Free",style=MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                    }
+                    repeat(4-group.size){Spacer(Modifier.weight(1f))}
+                }
+            }
+            TextButton(onClick={attachments=false},modifier=Modifier.align(Alignment.CenterHorizontally)){Text("Close")}
+            Spacer(Modifier.height(12.dp))
+        }
+    }
+    activityCreator?.let{kind->ChatActivityCreatorDialog(kind,onClose={activityCreator=null},onDraft={value->draft=if(draft.isBlank())value else draft+"\n\n"+value;activityCreator=null;attachmentError="Draft added. Send as text; live voting and RSVP are not available yet."})}
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
     suspend fun refresh(){
@@ -310,11 +332,6 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         if(room.canPost)Row(Modifier.fillMaxWidth().background(Color(0xFFF0EBE3)).padding(8.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(3.dp)){
             Box{
                 ChatTool("plus","Add attachment",onClick={attachments=true})
-                DropdownMenu(expanded=attachments,onDismissRequest={attachments=false}){
-                    listOf("Photos","Videos","Documents","Camera","Location","Contact","Quiz","Event","Poll").forEach{feature->
-                        DropdownMenuItem(text={Text(feature+if(feature in listOf("Photos","Videos","Camera")) " · Points on send" else " · Free")},onClick={chooseAttachment(feature)})
-                    }
-                }
             }
             OutlinedTextField(draft,{draft=it},placeholder={Text("Write a message…")},enabled=loaded&&!busy,modifier=Modifier.weight(1f),maxLines=4,shape=RoundedCornerShape(24.dp),trailingIcon={ChatTool("sticker","Stickers",onClick={unavailable="Stickers"})},colors=OutlinedTextFieldDefaults.colors(focusedContainerColor=Color.White,unfocusedContainerColor=Color.White))
             ChatTool("camera","Camera",onClick={chooseAttachment("Camera")})
@@ -385,4 +402,69 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         if(primary)Box(Modifier.fillMaxSize().background(Color(0xFF129B60),CircleShape),contentAlignment=Alignment.Center){ChatToolGlyph(name,Color.White)}
         else ChatToolGlyph(name,Color(0xFF171717))
     }
+}
+
+@Composable private fun ChatActivityCreatorDialog(kind:String,onClose:()->Unit,onDraft:(String)->Unit){
+    val context=LocalContext.current
+    var title by remember{mutableStateOf("")}
+    var options by remember{mutableStateOf(listOf("",""))}
+    var multiple by remember{mutableStateOf(true)}
+    var addOptions by remember{mutableStateOf(false)}
+    var hideNames by remember{mutableStateOf(false)}
+    var includeEnd by remember{mutableStateOf(false)}
+    var start by remember{mutableStateOf(System.currentTimeMillis()+3600000)}
+    var end by remember{mutableStateOf(System.currentTimeMillis()+7200000)}
+    var description by remember{mutableStateOf("")}
+    var location by remember{mutableStateOf("")}
+    val reminders=listOf("None","At event time","15 minutes before","1 hour before","1 day before")
+    var reminder by remember{mutableStateOf("1 day before")}
+    var reminderOpen by remember{mutableStateOf(false)}
+    val clean=options.map{it.trim()}.filter{it.isNotEmpty()}
+    val valid=title.isNotBlank()&&(if(kind=="Poll")clean.size>=2&&clean.map{it.lowercase(java.util.Locale.ROOT)}.distinct().size==clean.size&&(!includeEnd||end>System.currentTimeMillis()) else start>System.currentTimeMillis()&&(!includeEnd||end>start))
+    fun format(value:Long)=java.text.DateFormat.getDateTimeInstance().format(java.util.Date(value))+" ("+java.util.TimeZone.getDefault().id+")"
+    fun pickDate(value:Long,apply:(Long)->Unit){
+        val c=java.util.Calendar.getInstance().apply{timeInMillis=value}
+        android.app.DatePickerDialog(context,{_,y,m,d->
+            c.set(y,m,d)
+            android.app.TimePickerDialog(context,{_,hour,minute->c.set(java.util.Calendar.HOUR_OF_DAY,hour);c.set(java.util.Calendar.MINUTE,minute);c.set(java.util.Calendar.SECOND,0);c.set(java.util.Calendar.MILLISECOND,0);apply(c.timeInMillis)},c.get(java.util.Calendar.HOUR_OF_DAY),c.get(java.util.Calendar.MINUTE),false).show()
+        },c.get(java.util.Calendar.YEAR),c.get(java.util.Calendar.MONTH),c.get(java.util.Calendar.DAY_OF_MONTH)).show()
+    }
+    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(Modifier.fillMaxWidth().fillMaxHeight(.90f).padding(horizontal=8.dp),shape=RoundedCornerShape(28.dp),color=MaterialTheme.colorScheme.surfaceContainer){
+            Column(Modifier.padding(16.dp)){
+                Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
+                    TextButton(onClick=onClose){Text("×",style=MaterialTheme.typography.titleLarge)}
+                    Text("Create "+kind.lowercase(),modifier=Modifier.weight(1f),fontWeight=FontWeight.Bold)
+                    TextButton(enabled=valid,onClick={
+                        val value=if(kind=="Poll")buildList{add("Poll: "+title.trim());clean.forEachIndexed{n,v->add((n+1).toString()+". "+v)};add("Requested settings (not enforced in text mode): "+(if(multiple)"Multiple answers" else "Single answer")+"; "+(if(addOptions)"Others may add options" else "Fixed options")+"; "+(if(hideNames)"Hide voter names" else "Show voter names"));if(includeEnd)add("Ends: "+format(end))}.joinToString("\n") else listOf("Event: "+title.trim(),description.trim(),"Starts: "+format(start),if(includeEnd)"Ends: "+format(end) else "",if(location.isNotBlank())"Location: "+location.trim() else "","Requested reminder (not scheduled): "+reminder).filter{it.isNotEmpty()}.joinToString("\n")
+                        if(value.toByteArray(Charsets.UTF_8).size<=4096)onDraft(value)
+                    }){Text("Add draft")}
+                }
+                Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
+                    Text("Free · Text draft only. Live voting, anonymity, RSVP and reminders are not active.",style=MaterialTheme.typography.bodySmall)
+                    if(kind=="Poll"){
+                        Text("Question",fontWeight=FontWeight.Medium)
+                        OutlinedTextField(title,{title=it.take(200)},placeholder={Text("Ask question")},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp))
+                        Text("Options",fontWeight=FontWeight.Medium)
+                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){
+                            options.forEachIndexed{n,value->Row(verticalAlignment=Alignment.CenterVertically){OutlinedTextField(value,{v->options=options.mapIndexed{j,x->if(n==j)v.take(100) else x}},placeholder={Text("Add")},modifier=Modifier.weight(1f));if(options.size>2)TextButton(onClick={options=options.filterIndexed{j,_->j!=n}}){Text("×")}}}
+                            TextButton(enabled=options.size<12,onClick={options=options+""}){Text("+ Add option")}
+                        }}
+                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){CreatorToggle("Allow multiple answers",multiple){multiple=it};HorizontalDivider();CreatorToggle("Allow others to add options",addOptions){addOptions=it};HorizontalDivider();CreatorToggle("Hide voter names",hideNames){hideNames=it}}}
+                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){CreatorToggle("Set end time",includeEnd){includeEnd=it};if(includeEnd)TextButton(onClick={pickDate(end){end=it}}){Text(format(end))}}}
+                    }else{
+                        Surface(shape=RoundedCornerShape(22.dp),color=Color(0xFFE5F3E9),modifier=Modifier.fillMaxWidth().height(110.dp)){Box(contentAlignment=Alignment.Center){Text("▦",style=MaterialTheme.typography.displayMedium,color=Color(0xFF16805B))}}
+                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){OutlinedTextField(title,{title=it.take(160)},placeholder={Text("Event name")},modifier=Modifier.fillMaxWidth());OutlinedTextField(description,{description=it.take(800)},placeholder={Text("Add description (optional)")},modifier=Modifier.fillMaxWidth())}}
+                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){TextButton(onClick={pickDate(start){start=it}}){Text("Starts · "+format(start))};CreatorToggle("Include end time",includeEnd){includeEnd=it};if(includeEnd)TextButton(onClick={pickDate(end){end=it}}){Text("Ends · "+format(end))}}}
+                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){OutlinedTextField(location,{location=it.take(200)},placeholder={Text("Add location (optional)")},modifier=Modifier.fillMaxWidth());Row(verticalAlignment=Alignment.CenterVertically){Text("Schoolday call link",Modifier.weight(1f));Switch(checked=false,onCheckedChange=null,enabled=false)};Text("Calls are not available yet.",style=MaterialTheme.typography.bodySmall)}}
+                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){Box{TextButton(onClick={reminderOpen=true}){Text("Reminder · "+reminder)};DropdownMenu(expanded=reminderOpen,onDismissRequest={reminderOpen=false}){reminders.forEach{v->DropdownMenuItem(text={Text(v)},onClick={reminder=v;reminderOpen=false})}}};Text("Preference only; no reminder scheduled.",style=MaterialTheme.typography.bodySmall)}}
+                        Text("Host · You")
+                    }
+                }
+            }
+        }
+    }
+}
+@Composable private fun CreatorToggle(label:String,value:Boolean,onChange:(Boolean)->Unit){
+    Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(checked=value,onCheckedChange=onChange)}
 }

@@ -817,6 +817,8 @@ private struct LiveInstitutionThread:View {
     @State private var uploadedPhotoID=""
     @State private var photoMessageID=""
     @State private var confirmPhoto=false
+    @State private var attachmentMenu=false
+    @State private var activityCreator:SchooldayActivityKind?
     private var photosPath:String{"/v1/rooms/"+room.id+"/photos"}
     private func chooseAttachment(_ feature:String){
         guard !busy else{return}
@@ -827,15 +829,12 @@ private struct LiveInstitutionThread:View {
             else{attachmentError="Camera is unavailable on this device."}
         case "Photos":showPhotos=true
         case "Documents","Videos":showDocuments=true
-        case "Quiz","Event","Poll":
-            let template:String
-            switch feature{
-            case "Quiz":template="Quiz\nQuestion: \nA. \nB. \nC. \nD. "
-            case "Event":template="Event\nTitle: \nDate and time: \nLocation: \nDetails: "
-            default:template="Poll\nQuestion: \n1. \n2. "
-            }
+        case "Poll":activityCreator = .poll
+        case "Event":activityCreator = .event
+        case "Quiz":
+            let template="Quiz\nQuestion: \nA. \nB. \nC. \nD. "
             draft=draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? template : draft+"\n\n"+template
-            attachmentError="Edit the draft before sending. Interactive "+feature.lowercased()+" features are not available yet."
+            attachmentError="Quiz draft only. Interactive scoring is not available yet."
         default:placeholder(feature)
         }
     }
@@ -905,9 +904,7 @@ private struct LiveInstitutionThread:View {
                 }
                 if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
                 HStack(alignment:.center,spacing:4){
-                    Menu{
-                        ForEach(["Photos","Videos","Documents","Camera","Location","Contact","Quiz","Event","Poll"],id:\.self){feature in Button(feature+(["Photos","Videos","Camera"].contains(feature) ? " · Points on send":" · Free")){chooseAttachment(feature)}}
-                    }label:{Image(systemName:"plus").font(.title2).frame(width:36,height:44)}.accessibilityLabel("Add attachment")
+                    Button{attachmentMenu.toggle()}label:{Image(systemName:attachmentMenu ? "keyboard":"plus").font(.title2).frame(width:36,height:44)}.accessibilityLabel("Add attachment").disabled(busy)
                     HStack(spacing:0){
                         TextField("Write a message…",text:$draft,axis:.vertical).lineLimit(1...4).padding(.leading,12).padding(.vertical,10).disabled(!loaded || busy)
                         Button{placeholder("Stickers")}label:{Image(systemName:"face.smiling").frame(width:32,height:44)}.accessibilityLabel("Stickers")
@@ -920,8 +917,17 @@ private struct LiveInstitutionThread:View {
                         Button{placeholder("Voice messages")}label:{Image(systemName:"mic.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}.buttonStyle(.plain).accessibilityLabel("Voice message")
                     }
                 }.padding(8).tint(.primary).background(Color(red:0.94,green:0.92,blue:0.88))
+                if attachmentMenu{
+                    SchooldayAttachmentGrid{feature in attachmentMenu=false;chooseAttachment(feature)}
+                }
             }else{Text("Read-only room").font(.caption).padding(12)}
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
+        .sheet(item:$activityCreator){kind in
+            SchooldayActivityCreator(kind:kind,onDraft:{value in
+                draft=draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? value : draft+"\n\n"+value
+                activityCreator=nil;attachmentError="Draft added. Send as text; live voting and RSVP are not available yet."
+            })
+        }
         .confirmationDialog("Send photo in controlled test?",isPresented:$confirmPhoto,titleVisibility:.visible){Button("Send test photo"){Task{await sendPhoto()}};Button("Cancel",role:.cancel){}}message:{Text("No points will be charged in this controlled test. The image must pass security scanning.")}
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
@@ -1836,4 +1842,97 @@ private struct GroupPhotoPreview:View {
    image=UIImage(cgImage:thumbnail)
   }catch{status="Photo unavailable. Retry."}
  }
+}
+
+private enum SchooldayActivityKind:String,Identifiable {case poll,event;var id:String{rawValue}}
+private struct SchooldayAttachmentGrid:View {
+    let choose:(String)->Void
+    private let items:[(String,String,Color)]=[
+        ("Photos","photo.on.rectangle",.blue),("Camera","camera.fill",.gray),("Location","mappin.circle.fill",.mint),("Contact","person.crop.circle.fill",.gray),
+        ("Documents","doc.fill",.cyan),("Poll","chart.bar.xaxis",.orange),("Event","calendar",.red),("Quiz","questionmark.circle.fill",.purple),("Videos","video.fill",.blue)]
+    var body:some View{
+        VStack(spacing:10){
+            Capsule().fill(Color.secondary.opacity(0.4)).frame(width:44,height:4)
+            LazyVGrid(columns:Array(repeating:GridItem(.flexible(),spacing:4),count:4),spacing:12){
+                ForEach(items.indices,id:\.self){n in
+                    let item=items[n]
+                    Button{choose(item.0)}label:{
+                        VStack(spacing:4){
+                            Image(systemName:item.1).font(.system(size:24,weight:.semibold)).foregroundStyle(item.2).frame(width:56,height:44).background(Color(uiColor:.systemBackground),in:Capsule())
+                            Text(item.0=="Documents" ? "Document":item.0).font(.caption).foregroundStyle(.primary)
+                            Text(["Photos","Camera","Videos"].contains(item.0) ? "Points":"Free").font(.caption2).foregroundStyle(.secondary)
+                        }.frame(maxWidth:.infinity)
+                    }.buttonStyle(.plain)
+                }
+            }
+        }.padding(12).background(Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:24))
+    }
+}
+private struct SchooldayActivityCreator:View{
+    let kind:SchooldayActivityKind
+    let onDraft:(String)->Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var title=""
+    @State private var options=["",""]
+    @State private var multiple=true
+    @State private var addOptions=false
+    @State private var hideNames=false
+    @State private var includeEnd=false
+    @State private var start=Date().addingTimeInterval(3600)
+    @State private var end=Date().addingTimeInterval(7200)
+    @State private var description=""
+    @State private var location=""
+    @State private var reminder="1 day before"
+    private let reminders=["None","At event time","15 minutes before","1 hour before","1 day before"]
+    private var clean:[String]{options.map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}.filter{!$0.isEmpty}}
+    private var valid:Bool{
+        guard !title.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty else{return false}
+        if kind == .poll{return clean.count>=2 && Set(clean.map{$0.lowercased()}).count==clean.count && (!includeEnd || end>Date())}
+        return start>Date() && (!includeEnd || end>start)
+    }
+    private func stamp(_ date:Date)->String{date.formatted(date:.abbreviated,time:.shortened)+" ("+TimeZone.current.identifier+")"}
+    private func addDraft(){
+        guard valid else{return}
+        let text:String
+        if kind == .poll{
+            var parts=["Poll: "+title.trimmingCharacters(in:.whitespacesAndNewlines)]
+            parts+=clean.enumerated().map{String($0.offset+1)+". "+$0.element}
+            parts.append("Requested settings (not enforced in text mode): "+(multiple ? "Multiple answers":"Single answer")+"; "+(addOptions ? "Others may add options":"Fixed options")+"; "+(hideNames ? "Hide voter names":"Show voter names"))
+            if includeEnd{parts.append("Ends: "+stamp(end))}
+            text=parts.joined(separator:"\n")
+        }else{
+            text=["Event: "+title.trimmingCharacters(in:.whitespacesAndNewlines),description.trimmingCharacters(in:.whitespacesAndNewlines),"Starts: "+stamp(start),includeEnd ? "Ends: "+stamp(end):"",location.isEmpty ? "":"Location: "+location,"Requested reminder (not scheduled): "+reminder].filter{!$0.isEmpty}.joined(separator:"\n")
+        }
+        guard text.utf8.count<=4096 else{return}
+        onDraft(text);dismiss()
+    }
+    var body:some View{
+        NavigationStack{
+            Form{
+                Section{Text("Free · Text draft only. Live voting, anonymity, RSVP and reminders are not active.").font(.caption).foregroundStyle(.secondary)}
+                if kind == .poll{
+                    Section("Question"){TextField("Ask question",text:$title,axis:.vertical).lineLimit(1...4).onChange(of:title){_,v in title=String(v.prefix(200))}}
+                    Section("Options"){
+                        ForEach(options.indices,id:\.self){n in
+                            HStack{
+                                TextField("Add",text:Binding(get:{n<options.count ? options[n]:""},set:{if n<options.count{options[n]=String($0.prefix(100))}}))
+                                if options.count>2{Button{if n<options.count{options.remove(at:n)}}label:{Image(systemName:"minus.circle").foregroundStyle(.red)}.buttonStyle(.borderless)}
+                            }
+                        }
+                        Button("Add option"){if options.count<12{options.append("")}}.disabled(options.count>=12)
+                    }
+                    Section{Toggle("Allow multiple answers",isOn:$multiple);Toggle("Allow others to add options",isOn:$addOptions);Toggle("Hide voter names",isOn:$hideNames)}
+                    Section{Toggle("Set end time",isOn:$includeEnd);if includeEnd{DatePicker("Ends",selection:$end,in:Date()...,displayedComponents:[.date,.hourAndMinute])}}
+                }else{
+                    Section{ZStack{RoundedRectangle(cornerRadius:18).fill(Color.green.opacity(0.12));Image(systemName:"calendar.badge.checkmark").font(.system(size:64)).foregroundStyle(.green)}.frame(height:120).accessibilityHidden(true)}
+                    Section{TextField("Event name",text:$title).font(.title3.bold()).onChange(of:title){_,v in title=String(v.prefix(160))};TextField("Add description (optional)",text:$description,axis:.vertical).lineLimit(2...5).onChange(of:description){_,v in description=String(v.prefix(800))}}
+                    Section{DatePicker("Starts",selection:$start,in:Date()...,displayedComponents:[.date,.hourAndMinute]);Toggle("Include end time",isOn:$includeEnd);if includeEnd{DatePicker("Ends",selection:$end,in:start...,displayedComponents:[.date,.hourAndMinute])}}
+                    Section{TextField("Add location (optional)",text:$location).onChange(of:location){_,v in location=String(v.prefix(200))};Toggle("Schoolday call link",isOn:.constant(false)).disabled(true);Text("Calls are not available yet.").font(.caption)}
+                    Section{Picker("Reminder",selection:$reminder){ForEach(reminders,id:\.self){Text($0)}}}footer:{Text("Preference only; no reminder scheduled.")}
+                    Section{HStack{Text("Host");Spacer();Text("You").foregroundStyle(.secondary)}}
+                }
+            }.navigationTitle(kind == .poll ? "Create poll":"Create event").navigationBarTitleDisplayMode(.inline)
+            .toolbar{ToolbarItem(placement:.cancellationAction){Button{dismiss()}label:{Image(systemName:"xmark")}.accessibilityLabel("Close")};ToolbarItem(placement:.confirmationAction){Button("Add draft",action:addDraft).disabled(!valid)}}
+        }.tint(.green)
+    }
 }

@@ -1542,9 +1542,10 @@
         "SD-019"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Free event creation and participation; date/time/timezone, optional location, invitations, RSVP, cancellation, authorization, calendar integration and notifications; text draft only implemented.",
+      "acceptance": "Free event creation and participation; date/time/timezone, optional location, invitations, RSVP, cancellation, authorization, calendar integration and notifications; text draft only implemented. WhatsApp-inspired rounded attachment grid and dedicated poll/event composer forms on iOS, Android and Web. Forms generate explicit text drafts with bounded fields, optional times and settings. Interactive voting, add-option permissions, anonymity, RSVP, reminders, event image editing and calling remain pending; never present text draft as a live event or poll.",
       "evidence": [
-        "Chat composer event draft templates"
+        "Chat composer event draft templates",
+        "Attachment grid and validated creator forms; no schema or points changes."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
       "autoEligible": false
@@ -1559,9 +1560,10 @@
         "SD-019"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Free group poll creation and voting; options, single/multiple choice, close date, idempotent votes, authorized results, optional anonymity and sync; text draft only implemented.",
+      "acceptance": "Free group poll creation and voting; options, single/multiple choice, close date, idempotent votes, authorized results, optional anonymity and sync; text draft only implemented. WhatsApp-inspired rounded attachment grid and dedicated poll/event composer forms on iOS, Android and Web. Forms generate explicit text drafts with bounded fields, optional times and settings. Interactive voting, add-option permissions, anonymity, RSVP, reminders, event image editing and calling remain pending; never present text draft as a live event or poll.",
       "evidence": [
-        "Chat composer poll draft templates"
+        "Chat composer poll draft templates",
+        "Attachment grid and validated creator forms; no schema or points changes."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
       "autoEligible": false
