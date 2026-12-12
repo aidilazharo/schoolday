@@ -30,6 +30,6 @@ console.log('Offline shell manifest:',assets.length,'assets');
 const {readFile}=await import('node:fs/promises');
 const {createHash}=await import('node:crypto');
 const hash=createHash('sha256');
-for(const path of ['index.html','manifest.webmanifest','schoolday-icon.svg',...assets])hash.update(await readFile(join('dist',path)));
+for(const path of ['index.html','manifest.webmanifest','schoolday-icon.svg','sw.js',...assets])hash.update(await readFile(join('dist',path)));
 const worker=await readFile('dist/sw.js','utf8');
 await writeFile('dist/sw.js',worker.replace('schoolday-shell-vdev','schoolday-shell-'+hash.digest('hex').slice(0,20)));

@@ -5,6 +5,7 @@ import {fileURLToPath} from 'node:url';
 import {once} from 'node:events';
 const scope=process.env.SCHOOLDAY_WEB_PATH||'/';
 assert.ok(scope==='/'||scope==='/schoolday/');
+assert.ok(process.env.VITE_SCHOOLDAY_API_URL,'Offline recovery check requires configured API URL');
 const url='http://127.0.0.1:4179'+scope;
 const server=spawn(process.execPath,[fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url)),'preview',...(scope==='/'?['--mode','pilot']:[]),'--host','127.0.0.1','--port','4179','--strictPort'],{stdio:'inherit'});
 let browser;
@@ -39,7 +40,16 @@ try{
  assert.ok(offline?.ok());assert.ok(offline.fromServiceWorker(),'Offline shell did not come from service worker');
  const startup=page.getByRole('dialog',{name:'Quick quiz'});
  await startup.getByRole('button',{name:'Skip',exact:true}).click({timeout:30000});
+ // Offline session recovery deliberately cannot conclude that a saved session
+ // is invalid. Exercise the explicit user-controlled recovery path.
+ const recover=page.getByRole('button',{name:'Use another account',exact:true});
+ await recover.waitFor();
+ await recover.click();
  await page.getByRole('heading',{name:'Sign in',exact:true}).waitFor();
+ await page.getByLabel('Email',{exact:true}).fill('offline-fixture@example.invalid');
+ assert.ok(await page.getByRole('button',{name:'Send login code',exact:true}).isDisabled());
+ assert.equal(await page.getByRole('complementary',{name:'Chats',exact:true}).count(),0);
+ assert.ok(await page.getByRole('button',{name:'Retry connection',exact:true}).isVisible());
  const cached=await page.evaluate(async()=>{
   const manifestURL=document.querySelector('link[rel="manifest"]').href;
   const r=await fetch(manifestURL);if(!r.ok)return false;
