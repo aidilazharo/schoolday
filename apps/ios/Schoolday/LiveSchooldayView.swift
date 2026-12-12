@@ -634,6 +634,9 @@ private struct InstitutionRoomMessage:Decodable,Identifiable {
     let id:String;let senderName:String;let own:Bool;let text:String;let created:Int64
 }
 private struct InstitutionRoomHistory:Decodable {let messages:[InstitutionRoomMessage]}
+private struct GroupPhotoList:Decodable {struct Photo:Decodable{let id:String;let contentType:String};let testSendEnabled:Bool;let photos:[Photo]}
+private struct GroupPhotoUpload:Decodable {let id:String}
+private struct GroupPhotoDownload:Decodable {let url:URL}
 
 // Display only. Keep canonical names/IDs unchanged for search and API operations.
 private func liveInstitutionDisplayName(_ name:String)->String {
@@ -809,7 +812,14 @@ private struct LiveInstitutionThread:View {
     @State private var previewImage:UIImage?
     @State private var attachmentLabel=""
     @State private var attachmentError=""
+    @State private var photoTestEnabled=false
+    @State private var photoIDs:Set<String>=[]
+    @State private var uploadedPhotoID=""
+    @State private var photoMessageID=""
+    @State private var confirmPhoto=false
+    private var photosPath:String{"/v1/rooms/"+room.id+"/photos"}
     private func chooseAttachment(_ feature:String){
+        guard !busy else{return}
         attachmentError=""
         switch feature {
         case "Camera":
@@ -865,6 +875,7 @@ private struct LiveInstitutionThread:View {
                                 }
                                 VStack(alignment:.leading,spacing:3){
                                     if !m.own{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}
+                                    if photoIDs.contains(m.id){GroupPhotoPreview(token:token,path:photosPath+"/"+m.id)}
                                     Text(m.text).font(.body).foregroundStyle(.black).textSelection(.enabled)
                                     HStack{Spacer(minLength:12);Text(Date(timeIntervalSince1970:Double(m.created)/1000),style:.time).font(.caption2).foregroundStyle(Color(white:0.35))}
                                 }.padding(.horizontal,11).padding(.vertical,7)
@@ -888,8 +899,8 @@ private struct LiveInstitutionThread:View {
                         Text("Attachment preview · not sent").font(.headline)
                         if let previewImage{Image(uiImage:previewImage).resizable().scaledToFit().frame(maxHeight:160)}
                         Text(attachmentLabel).font(.caption)
-                        Text("Secure attachment sending is not available yet.").font(.caption)
-                        Button("Remove attachment"){previewImage=nil;attachmentLabel="";photoItem=nil}
+                        Text(previewImage != nil && photoTestEnabled ? "Controlled photo test · no points charged. Photo must pass security scanning." : "Photo delivery is unavailable until enabled and verified by the service.").font(.caption)
+                        Button("Remove attachment"){previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";attachmentError=""}.disabled(busy)
                     }.padding(8)
                 }
                 if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
@@ -902,15 +913,16 @@ private struct LiveInstitutionThread:View {
                         Button{placeholder("Stickers")}label:{Image(systemName:"face.smiling").frame(width:32,height:44)}.accessibilityLabel("Stickers")
                     }.background(Color(uiColor:.systemBackground),in:Capsule())
                     Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:36,height:44)}.accessibilityLabel("Camera")
-                    if hasText{
-                        Button{Task{await send()}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
-                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(!loaded || busy).opacity(!loaded || busy ? 0.45 : 1)
+                    if hasText || previewImage != nil{
+                        Button{if previewImage != nil{confirmPhoto=true}else{Task{await send()}}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
+                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(!loaded || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil)).opacity(!loaded || busy ? 0.45 : 1)
                     }else{
                         Button{placeholder("Voice messages")}label:{Image(systemName:"mic.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}.buttonStyle(.plain).accessibilityLabel("Voice message")
                     }
                 }.padding(8).tint(.primary).background(Color(red:0.94,green:0.92,blue:0.88))
             }else{Text("Read-only room").font(.caption).padding(12)}
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
+        .confirmationDialog("Send photo in controlled test?",isPresented:$confirmPhoto,titleVisibility:.visible){Button("Send test photo"){Task{await sendPhoto()}};Button("Cancel",role:.cancel){}}message:{Text("No points will be charged in this controlled test. The image must pass security scanning.")}
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
         .sheet(isPresented:$showCamera){SchooldayChatCamera{image in
@@ -920,7 +932,7 @@ private struct LiveInstitutionThread:View {
                 let size=CGSize(width:image.size.width*ratio,height:image.size.height*ratio)
                 let format=UIGraphicsImageRendererFormat();format.scale=1
                 previewImage=UIGraphicsImageRenderer(size:size,format:format).image{_ in image.draw(in:CGRect(origin:.zero,size:size))}
-                attachmentLabel="Camera photo";attachmentError=""
+                attachmentLabel="Camera photo";attachmentError="";uploadedPhotoID="";photoMessageID=""
             }
         }.ignoresSafeArea()}
         .photosPicker(isPresented:$showPhotos,selection:$photoItem,matching:.images)
@@ -932,7 +944,7 @@ private struct LiveInstitutionThread:View {
                       let thumbnail=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary)
                 else{throw LiveError(text:"Select a supported photo up to 10 MB.")}
                 guard !Task.isCancelled else{return}
-                previewImage=UIImage(cgImage:thumbnail);attachmentLabel="Photo · "+String((data.count+1023)/1024)+" KB";attachmentError=""
+                previewImage=UIImage(cgImage:thumbnail);attachmentLabel="Photo · "+String((data.count+1023)/1024)+" KB";attachmentError="";uploadedPhotoID="";photoMessageID=""
             }catch{if !Task.isCancelled{attachmentError="Unable to preview this photo. Select a photo up to 10 MB."}}
         }
         .fileImporter(isPresented:$showDocuments,allowedContentTypes:[.pdf,.movie]){result in
@@ -942,7 +954,7 @@ private struct LiveInstitutionThread:View {
                 defer{if scoped{url.stopAccessingSecurityScopedResource()}}
                 let values=try url.resourceValues(forKeys:[.fileSizeKey,.contentTypeKey,.isRegularFileKey])
                 guard values.isRegularFile==true,let size=values.fileSize,size>0,size<=10*1024*1024,let type=values.contentType,type.conforms(to:.pdf)||type.conforms(to:.movie) else{throw LiveError(text:"Unsupported file or size.")}
-                previewImage=nil;attachmentLabel=(type.conforms(to:.pdf) ? "PDF document":"Video")+" · "+String((size+1023)/1024)+" KB";attachmentError=""
+                previewImage=nil;uploadedPhotoID="";photoMessageID="";attachmentLabel=(type.conforms(to:.pdf) ? "PDF document":"Video")+" · "+String((size+1023)/1024)+" KB";attachmentError=""
             }catch{attachmentError="Unable to select file. Choose a PDF or video up to 10 MB."}
         }
         .task(id:room.id){
@@ -956,6 +968,27 @@ private struct LiveInstitutionThread:View {
         let result:InstitutionRoomHistory=try await liveRequest(path,token:token)
         guard !Task.isCancelled else{return}
         messages=result.messages;loaded=true;status=""
+        if let photos:GroupPhotoList=try? await liveRequest(photosPath,token:token),!Task.isCancelled{photoTestEnabled=photos.testSendEnabled;photoIDs=Set(photos.photos.map(\.id))}else{photoTestEnabled=false;photoIDs=[]}
+    }
+    @MainActor private func sendPhoto() async {
+        guard !busy,loaded,room.canPost,photoTestEnabled,let image=previewImage else{return}
+        let caption=draft.trimmingCharacters(in:.whitespacesAndNewlines)
+        guard caption.utf8.count<=4000 else{attachmentError="Caption is too long.";return}
+        busy=true;attachmentError="";defer{busy=false}
+        do{
+            if uploadedPhotoID.isEmpty{
+                guard let bytes=image.jpegData(compressionQuality:0.8),bytes.count<=10*1024*1024,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload") else{throw LiveError(text:"Unable to prepare photo.")}
+                var request=URLRequest(url:url);request.httpMethod="POST";request.timeoutInterval=45;request.httpBody=bytes
+                request.setValue("image/jpeg",forHTTPHeaderField:"Content-Type");request.setValue("photo.jpg",forHTTPHeaderField:"X-Schoolday-Filename");request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
+                let (data,response)=try await liveNetwork.data(for:request)
+                guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode) else{throw LiveError(text:(try? JSONDecoder().decode(LiveFailure.self,from:data).error) ?? "Photo upload unavailable.")}
+                uploadedPhotoID=try JSONDecoder().decode(GroupPhotoUpload.self,from:data).id
+            }
+            if photoMessageID.isEmpty{photoMessageID=UUID().uuidString.lowercased()}
+            let _:LiveOK=try await liveRequest(photosPath,["id":photoMessageID,"fileId":uploadedPhotoID,"text":caption],token:token)
+            previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";draft="";attachmentError=""
+            try? await refresh()
+        }catch{attachmentError=error.localizedDescription}
     }
     @MainActor private func send() async {
         guard !busy,loaded,room.canPost else{return}
@@ -1777,5 +1810,30 @@ private struct PrivateProfileControls:View {
   guard let birthYear=Int(year) else{return}
   busy=true;details=nil;status="";defer{busy=false;nric="";year=""}
   do{let result:PrivateIdentityResponse=try await liveRequest("/v1/auth/me/identity-preview",["nric":nric,"birthYear":birthYear],token:token);details=result.profile}catch{status="Unable to verify private details."}
+ }
+}
+
+private struct GroupPhotoPreview:View {
+ let token:String;let path:String
+ @State private var image:UIImage?
+ @State private var busy=false
+ @State private var status=""
+ var body:some View{
+  VStack(alignment:.leading){
+   if let image{Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:220)}
+   else{Button(busy ? "Loading photo…" : "View photo"){Task{await load()}}.disabled(busy)}
+   if !status.isEmpty{Text(status).font(.caption)}
+  }.onDisappear{image=nil}
+ }
+ @MainActor private func load() async{
+  busy=true;status="";defer{busy=false}
+  do{
+   let result:GroupPhotoDownload=try await liveRequest(path,token:token)
+   guard result.url.scheme=="https",let host=result.url.host,host.hasSuffix(".digitaloceanspaces.com"),result.url.user==nil,result.url.password==nil else{throw LiveError(text:"Invalid photo URL.")}
+   let (data,response)=try await liveNetwork.data(from:result.url)
+   guard let http=response as? HTTPURLResponse,http.statusCode==200,data.count<=10*1024*1024,let source=CGImageSourceCreateWithData(data as CFData,nil),let thumbnail=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary) else{throw LiveError(text:"Unable to display photo.")}
+   guard !Task.isCancelled else{return}
+   image=UIImage(cgImage:thumbnail)
+  }catch{status="Photo unavailable. Retry."}
  }
 }

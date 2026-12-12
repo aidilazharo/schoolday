@@ -1,6 +1,7 @@
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
 import {storageRoute,disabledStorage} from './storage.mjs';
+import {groupPhotoRoute} from './group-photos.mjs';
 import {communityRoute} from './community-groups.mjs';
 import {activityBalance,activityRoute} from './activity-games.mjs';
 import {awardsRoute} from './awards.mjs';
@@ -88,6 +89,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
             'SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post,last.id AS last_id,last.body AS last_body,last.sender_id AS last_sender,last.name AS last_name,last.created AS last_created FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,left(x.body,160) AS body,x.sender_id,s.name,x.created FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden ORDER BY x.seq DESC LIMIT 1) last ON true WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY last.created DESC NULLS LAST,i.name,r.kind,r.name,r.id LIMIT 500',[u.id])).rows;
           return send(res,200,{rooms:rows.map(r=>({id:r.id,name:r.name,kind:r.kind,institutionId:r.institution_id,institutionName:r.institution_name,institutionKind:r.institution_kind,logoKey:r.logo_key,role:r.role,canPost:r.can_post,lastMessage:r.last_id?{id:r.last_id,text:r.last_body,senderName:r.last_name,own:r.last_sender===u.id,created:Number(r.last_created)}:null}))});
         }
+        if(await groupPhotoRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory,stage}))return;
         const matchRoom=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages$/.exec(path);
         if(!matchRoom)fail(404,'Room unavailable');

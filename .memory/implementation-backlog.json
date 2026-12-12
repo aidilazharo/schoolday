@@ -355,14 +355,15 @@
         "SD-016"
       ],
       "platform": "all",
-      "acceptance": "Private object storage, signed access, limits, scanning and safe preview. Local attachment selection and preview is available in source; secure group attachment references, scoped downloads, trusted scanning, authorization, explicit send, metadata stripping, upload progress and retries remain pending. No owner-only quarantine object may be made public or presented as delivered.",
+      "acceptance": "Private object storage, signed access, limits, scanning and safe preview. Local attachment selection and preview is available in source; secure group attachment references, scoped downloads, trusted scanning, authorization, explicit send, metadata stripping, upload progress and retries remain pending. No owner-only quarantine object may be made public or presented as delivered. Controlled group photo reference API and iOS upload/publish/view integration added, disabled by default; scanner service, actual end-to-end tests, web/Android send UI, approved points debit and production readiness remain pending.",
       "evidence": [
         "apps/api/src/spaces.mjs",
         "apps/api/src/storage.mjs",
         "apps/api/migrations/004-file-storage.sql",
         "apps/api/tests/storage.test.mjs",
         "docs/production-spaces.md",
-        "Local composer attachment selection and preview; no upload or delivery change."
+        "Local composer attachment selection and preview; no upload or delivery change.",
+        "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
@@ -951,8 +952,10 @@
         "SD-050"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Download authorized images, video, audio, voice notes and documents to app-private storage with scoped access, verified content hashes, resumable transfers, encrypted storage, quotas, scanner and moderation gates; default Wi-Fi auto-download, opt-in cellular, storage control, safe thumbnails, offline viewing and deletion/revocation reconciliation; actual device tests. Media download policy: photos and voice up to 90 days, video 30 days, documents until removed subject to quota; Wi-Fi-only large downloads and safe encrypted caches. Add gallery video selection, document selection and safe previews; no remote fetch or auto-download before authorized attachment service.",
-      "evidence": [],
+      "acceptance": "Download authorized images, video, audio, voice notes and documents to app-private storage with scoped access, verified content hashes, resumable transfers, encrypted storage, quotas, scanner and moderation gates; default Wi-Fi auto-download, opt-in cellular, storage control, safe thumbnails, offline viewing and deletion/revocation reconciliation; actual device tests. Media download policy: photos and voice up to 90 days, video 30 days, documents until removed subject to quota; Wi-Fi-only large downloads and safe encrypted caches. Add gallery video selection, document selection and safe previews; no remote fetch or auto-download before authorized attachment service. Controlled group photo reference API and iOS upload/publish/view integration added, disabled by default; scanner service, actual end-to-end tests, web/Android send UI, approved points debit and production readiness remain pending.",
+      "evidence": [
+        "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled."
+      ],
       "source": "Local-first communication storage requirement",
       "autoEligible": false
     },
@@ -1003,9 +1006,10 @@
         "SD-053"
       ],
       "platform": "Android + iOS + web",
-      "acceptance": "Contextual camera access, local preview, retake/cancel, bounded image/video capture, strip unnecessary metadata, explicit send through authorized attachment flow; test denial, interruption and compatibility. System camera photo capture and gallery preview are wired in group composer on iOS/Android/Web. Android camera currently returns a thumbnail; browser capture is device-dependent. Full-resolution capture, video capture, metadata stripping, persistent drafts and secure sending remain pending.",
+      "acceptance": "Contextual camera access, local preview, retake/cancel, bounded image/video capture, strip unnecessary metadata, explicit send through authorized attachment flow; test denial, interruption and compatibility. System camera photo capture and gallery preview are wired in group composer on iOS/Android/Web. Android camera currently returns a thumbnail; browser capture is device-dependent. Full-resolution capture, video capture, metadata stripping, persistent drafts and secure sending remain pending. Controlled group photo reference API and iOS upload/publish/view integration added, disabled by default; scanner service, actual end-to-end tests, web/Android send UI, approved points debit and production readiness remain pending.",
       "evidence": [
-        "Native and browser group composer camera/gallery local preview and file selection source; CI/device validation and secure send pending."
+        "Native and browser group composer camera/gallery local preview and file selection source; CI/device validation and secure send pending.",
+        "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false
@@ -1566,16 +1570,17 @@
       "id": "SD-086",
       "area": "Messaging",
       "title": "Configurable media send points policy and atomic debit",
-      "priority": "P1",
+      "priority": "P0",
       "status": "partial",
       "dependsOn": [
         "SD-019",
         "SD-023"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Only new image/video sends charge points; explicit approved rates and wallet source, server-authoritative versioned quote, user confirmation, atomic idempotent commit with message and authorized media, insufficient balance handling, no charges for preview, failed send, retry, receiving/download or peer replication; all other chat actions free initially. Rates unset and settlement disabled until approved, tested and activated; do not change unrelated quiz/game reward rules.",
+      "acceptance": "Only new image/video sends charge points; explicit approved rates and wallet source, server-authoritative versioned quote, user confirmation, atomic idempotent commit with message and authorized media, insufficient balance handling, no charges for preview, failed send, retry, receiving/download or peer replication; all other chat actions free initially. Rates unset and settlement disabled until approved, tested and activated; do not change unrelated quiz/game reward rules. Controlled group photo reference API and iOS upload/publish/view integration added, disabled by default; scanner service, actual end-to-end tests, web/Android send UI, approved points debit and production readiness remain pending.",
       "evidence": [
-        "Versioned chat-points-policy.json and quote helper, synthetic unit tests; no live debit or API integration"
+        "Versioned chat-points-policy.json and quote helper, synthetic unit tests; no live debit or API integration",
+        "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
       "autoEligible": false
