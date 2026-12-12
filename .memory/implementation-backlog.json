@@ -657,9 +657,12 @@
       "dependsOn": [],
       "platform": "CI",
       "acceptance": "Approved reports and ready tasks selected; patch/test/PR; status tracks merge and release.",
-      "evidence": [],
+      "evidence": [
+        "Central runner f971980429ae498e3156354c688bbb50d9657e2a: private Codex lifecycle audit; server status CI 49008084497 passed. Central runner 848a148a100c6d0064c01e59095c582d83c1e9da: release tracking by versioned, commit-bound successful publication markers, including skipped latest workflow handling; new runner CI pending."
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "remaining": "Verify new runner CI, deployment on server, and real approved Codex task from selection to independent checks, verified merge and publication marker."
     },
     {
       "id": "SD-035",
@@ -917,7 +920,8 @@
       "platform": "android",
       "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately.",
       "evidence": [
-        "7f5311bf9f35c64e8196afb2604aebc911e5fe9b System back navigation, selected group semantics, persistent search label and clear action, larger chat targets and module headings. Build and device acceptance pending."
+        "7f5311bf9f35c64e8196afb2604aebc911e5fe9b System back navigation, selected group semantics, persistent search label and clear action, larger chat targets and module headings. Build and device acceptance pending.",
+        "GitHub verified android publication marker v0.0.414 for native accessibility source 7f5311bf9f35c64e8196afb2604aebc911e5fe9b. Store review and physical-device accessibility acceptance not established."
       ],
       "source": "Platform-specific production UI parity and accessibility audit; remaining-work phase 3",
       "autoEligible": true,
@@ -934,7 +938,8 @@
       "platform": "ios",
       "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately.",
       "evidence": [
-        "7f5311bf9f35c64e8196afb2604aebc911e5fe9b VoiceOver room selection, search and clear labels, message composer label, two-line navigation labels and 44pt chat controls. Build and device acceptance pending."
+        "7f5311bf9f35c64e8196afb2604aebc911e5fe9b VoiceOver room selection, search and clear labels, message composer label, two-line navigation labels and 44pt chat controls. Build and device acceptance pending.",
+        "GitHub verified ios publication marker v0.0.414 for native accessibility source 7f5311bf9f35c64e8196afb2604aebc911e5fe9b. Store review and physical-device accessibility acceptance not established."
       ],
       "source": "Platform-specific production UI parity and accessibility audit; remaining-work phase 3",
       "autoEligible": true,

@@ -689,6 +689,60 @@
       "outstanding": [
         "Exact-source offline launch CI at both scopes, physical home screen install."
       ]
+    },
+    {
+      "id": "chatgpt-SD-034-run-848a148a100c6d0064c01e59095c582d83c1e9da",
+      "kind": "source_change",
+      "recordedAt": "2026-12-12T18:49:43Z",
+      "sourceCommit": "2376d4046a1a2df201700da2af057550f30d56af",
+      "relatedRepository": "aidilazharo/run",
+      "relatedCommit": "848a148a100c6d0064c01e59095c582d83c1e9da",
+      "summary": "Central runner release tracking uses versioned successful-publication tags rather than skipped latest jobs",
+      "actor": "chatgpt",
+      "taskId": "SD-034",
+      "featureIds": [],
+      "changedPaths": [
+        "aidilazharo/run:operations_plan.py"
+      ],
+      "testRuns": [
+        {
+          "workflow": "Server status checks",
+          "runId": 49008084497,
+          "conclusion": "success",
+          "status": "completed",
+          "sourceCommit": "f971980429ae498e3156354c688bbb50d9657e2a",
+          "url": "https://github.com/aidilazharo/run/actions/runs/49008084497",
+          "note": "Previous Codex audit change passed; new release tracking tests pending."
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "publicationObservations": [
+        {
+          "platform": "web",
+          "version": "0.0.412",
+          "sourceCommit": "e149ed41644034f3335130d2231a4e976d2c06e7",
+          "kind": "pages_deployment"
+        },
+        {
+          "platform": "android",
+          "version": "0.0.414",
+          "sourceCommit": "7f5311bf9f35c64e8196afb2604aebc911e5fe9b",
+          "kind": "internal_upload"
+        },
+        {
+          "platform": "ios",
+          "version": "0.0.414",
+          "sourceCommit": "7f5311bf9f35c64e8196afb2604aebc911e5fe9b",
+          "kind": "testflight_upload"
+        }
+      ],
+      "outstanding": [
+        "Server synchronization and real Codex execution-to-publication verification. Publication markers do not prove public store availability or DigitalOcean active web deployment."
+      ]
     }
   ]
 }
