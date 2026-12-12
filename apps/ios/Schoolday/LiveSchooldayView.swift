@@ -332,9 +332,9 @@ struct LiveSchooldayView: View {
                     HStack(spacing:0){
                         ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
                             Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Connect" ? "Chats":"ModuleMenu";nearbyEnabled=false } } label:{
-                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.system(size:22,weight:menuCategory==name ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(menuCategory==name ? .semibold : .regular))}
+                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.system(size:22,weight:menuCategory==name ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(menuCategory==name ? .semibold : .regular)).multilineTextAlignment(.center).lineLimit(2)}
                                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color.primary : Color.secondary).contentShape(Rectangle())
-                            }.buttonStyle(.plain).disabled(busy).accessibilityAddTraits(menuCategory==name ? .isSelected:[])
+                            }.buttonStyle(.plain).disabled(busy).accessibilityLabel(ModuleNavigation.label(name,"en")).accessibilityAddTraits(menuCategory==name ? .isSelected:[])
                         }
                     }.padding(.top,5).background(.bar)
                 }
@@ -724,7 +724,7 @@ private struct LiveInstitutionRooms:View {
     private var sidebar:some View {
         VStack(alignment:.leading,spacing:10){
             HStack { Button(action:onMore){Image(systemName:"ellipsis.circle")}.accessibilityLabel("Connect options");Button{Task{await refreshList()}}label:{Image(systemName:"arrow.clockwise")}.accessibilityLabel("Refresh chats").disabled(refreshingRooms || refreshingDirectory);Spacer();Button{searchFocused=true}label:{Label("Join group",systemImage:"plus.circle")}.font(.subheadline) }.padding(.horizontal,16).padding(.vertical,4)
-            HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField("Search groups or institutions",text:$search).focused($searchFocused);if !search.isEmpty{Button{search=""}label:{Image(systemName:"xmark.circle.fill")}}}.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
+            HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField("Search groups or institutions",text:$search).focused($searchFocused).accessibilityLabel("Search groups or institutions");if !search.isEmpty{Button{search=""}label:{Image(systemName:"xmark.circle.fill").frame(minWidth:44,minHeight:44)}.accessibilityLabel("Clear search")}}.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
             if !enabled { Text("Institution rooms are not currently enabled.").foregroundStyle(.secondary).padding(16) }
             else if loading { ProgressView().padding(16) }
             else if !error.isEmpty { Text(error).padding(16) }
@@ -749,11 +749,11 @@ private struct LiveInstitutionRooms:View {
                                 if let last=r.lastMessage{Text(Date(timeIntervalSince1970:Double(last.created)/1000).formatted(date:.abbreviated,time:.shortened)).font(.caption2).foregroundStyle(.secondary).lineLimit(2)}
                                 else{Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}
                             }.padding(10).frame(minHeight:68).background(selected==r.id ? Color.primary.opacity(0.10):Color.clear,in:RoundedRectangle(cornerRadius:12))
-                        }.buttonStyle(.plain)
+                        }.buttonStyle(.plain).accessibilityAddTraits(selected==r.id ? .isSelected:[])
                         Divider().padding(.leading,70)
                     }
                     if search.trimmingCharacters(in:.whitespacesAndNewlines).count>=2 {
-                        Text("Find a group").font(.caption.bold()).foregroundStyle(.secondary).padding(10)
+                        Text("Find a group").font(.caption.bold()).foregroundStyle(.secondary).padding(10).accessibilityAddTraits(.isHeader)
                         if !joinError.isEmpty{Text(joinError).font(.caption).padding(8)}
                         if !directoryError.isEmpty{Text(directoryError).font(.caption);Button("Retry"){Task{await loadDirectory(force:true)}}}
                         else if directory==nil{ProgressView("Loading institutions…")}
@@ -845,17 +845,17 @@ private struct LiveInstitutionThread:View {
     var body:some View {
         VStack(spacing:0){
             HStack(spacing:3){
-                if let back{Button(action:back){Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:34,height:44)}.accessibilityLabel("Back")}
+                if let back{Button(action:back){Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel("Back to chats")}
                 GroupAvatar(channel:room.logoChannel,title:liveInstitutionDisplayName(room.institutionName),size:36)
                 VStack(alignment:.leading,spacing:2){Text(room.id.hasPrefix("community-") ? liveInstitutionDisplayName(room.name).uppercased() : room.name).font(.headline).lineLimit(1);Text("Group chat").font(.caption).foregroundStyle(.secondary)}
                 Spacer(minLength:4)
-                Button{placeholder("Voice calls")}label:{Image(systemName:"phone").frame(width:34,height:44)}.accessibilityLabel("Voice call")
-                Button{placeholder("Video calls")}label:{Image(systemName:"video").frame(width:34,height:44)}.accessibilityLabel("Video call")
+                Button{placeholder("Voice calls")}label:{Image(systemName:"phone").frame(width:44,height:44)}.accessibilityLabel("Voice call")
+                Button{placeholder("Video calls")}label:{Image(systemName:"video").frame(width:44,height:44)}.accessibilityLabel("Video call")
                 Menu{
                     if room.id.hasPrefix("community-"){Button("Members & admins",systemImage:"person.2"){showMembers=true}}
                     Button("Search messages",systemImage:"magnifyingglass"){placeholder("Message search")}
                     Button("Mute notifications",systemImage:"bell.slash"){placeholder("Mute notifications")}
-                }label:{Image(systemName:"ellipsis").rotationEffect(.degrees(90)).frame(width:30,height:44)}.accessibilityLabel("Chat menu")
+                }label:{Image(systemName:"ellipsis").rotationEffect(.degrees(90)).frame(width:44,height:44)}.accessibilityLabel("Chat menu")
             }.padding(.horizontal,5).padding(.vertical,4).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
             Divider()
             ScrollViewReader{proxy in
@@ -905,12 +905,12 @@ private struct LiveInstitutionThread:View {
                 }
                 if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
                 HStack(alignment:.center,spacing:4){
-                    Button{attachmentMenu.toggle()}label:{Image(systemName:attachmentMenu ? "keyboard":"plus").font(.title2).frame(width:36,height:44)}.accessibilityLabel("Add attachment").disabled(busy)
+                    Button{attachmentMenu.toggle()}label:{Image(systemName:attachmentMenu ? "keyboard":"plus").font(.title2).frame(width:44,height:44)}.accessibilityLabel("Add attachment").disabled(busy)
                     HStack(spacing:0){
-                        TextField("Write a message…",text:$draft,axis:.vertical).lineLimit(1...4).padding(.leading,12).padding(.vertical,10).disabled(!loaded || busy)
-                        Button{placeholder("Stickers")}label:{Image(systemName:"face.smiling").frame(width:32,height:44)}.accessibilityLabel("Stickers")
+                        TextField("Write a message…",text:$draft,axis:.vertical).accessibilityLabel("Room message").lineLimit(1...4).padding(.leading,12).padding(.vertical,10).disabled(!loaded || busy)
+                        Button{placeholder("Stickers")}label:{Image(systemName:"face.smiling").frame(width:44,height:44)}.accessibilityLabel("Stickers")
                     }.background(Color(uiColor:.systemBackground),in:Capsule())
-                    Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:36,height:44)}.accessibilityLabel("Camera")
+                    Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:44,height:44)}.accessibilityLabel("Camera")
                     if hasText || previewImage != nil{
                         Button{if previewImage != nil{confirmPhoto=true}else{Task{await send()}}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
                             .buttonStyle(.plain).accessibilityLabel("Send").disabled(!loaded || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil)).opacity(!loaded || busy ? 0.45 : 1)

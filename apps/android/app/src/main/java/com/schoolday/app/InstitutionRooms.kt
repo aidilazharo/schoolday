@@ -21,6 +21,8 @@ import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
 import androidx.compose.material3.pulltorefresh.PullToRefreshBox
@@ -129,7 +131,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             if(wide||current==null){
                 Column(if(wide)Modifier.width(sidebarWidth).fillMaxHeight() else Modifier.fillMaxSize()){
                     Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onMore){Text("More")};TextButton(onClick={refreshList()},enabled=!loading&&!directoryRefreshing){Text("Refresh")};Spacer(Modifier.weight(1f));TextButton(onClick={focus.requestFocus()}){Text("+ Join group",color=Color(0xFF087A54))}}
-                    OutlinedTextField(search,{search=it},placeholder={Text("Search groups or institutions")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),shape=RoundedCornerShape(12.dp))
+                    OutlinedTextField(search,{search=it},label={Text("Search groups or institutions")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),shape=RoundedCornerShape(12.dp),trailingIcon={if(search.isNotEmpty())TextButton(onClick={search=""},modifier=Modifier.semantics{contentDescription="Clear search"}){Text("×")}})
                     if(!enabled)Text("Institution rooms are not currently enabled.",modifier=Modifier.padding(16.dp))
                     else if(loading)Text("Loading rooms…",modifier=Modifier.padding(16.dp))
                     else if(error.isNotEmpty())Text(error,modifier=Modifier.padding(16.dp))
@@ -137,8 +139,9 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     PullToRefreshBox(isRefreshing=loading||directoryRefreshing,onRefresh={refreshList()},modifier=Modifier.weight(1f).fillMaxWidth()){
                     LazyColumn(Modifier.fillMaxSize()){
                         items(visible,key={it.id}){r->
+                                val isSelected=r.id==selected
                                 Surface(color=if(r.id==selected)Color(0xFFEAEAEA) else Color.White,modifier=Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),shape=RoundedCornerShape(12.dp)){
-                                    TextButton(onClick={selected=r.id},modifier=Modifier.fillMaxWidth().heightIn(min=68.dp)){
+                                    TextButton(onClick={selected=r.id},modifier=Modifier.fillMaxWidth().heightIn(min=68.dp).semantics{this.selected=isSelected}){
                                         GroupAvatar(r.logoChannel,institutionDisplayName(r.institutionName),48.dp)
                                         Column(Modifier.weight(1f).padding(horizontal=10.dp)){Text(if(r.id.startsWith("community-"))institutionDisplayName(r.name).uppercase() else r.name,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis);Text((if(!r.id.startsWith("community-")&&r.name!=r.institutionName)institutionDisplayName(r.institutionName)+" · " else "")+(r.lastMessage?.let{(if(it.own)"You" else it.sender)+": "+it.text} ?: (r.role+" · "+if(r.canPost)"Group room" else "Read only")),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)}
                                         r.lastMessage?.let{Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(it.created)),style=MaterialTheme.typography.labelSmall,maxLines=2)}
@@ -148,7 +151,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                         }
                         if(search.trim().length>=2){
                             item{
-                                Text("Find a group",modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.titleSmall)
+                                Text("Find a group",modifier=Modifier.padding(12.dp).semantics{heading()},style=MaterialTheme.typography.titleSmall)
                                 if(joinError.isNotEmpty())Text(joinError,modifier=Modifier.padding(12.dp))
                                 if(directoryError.isNotEmpty()){Text(directoryError);TextButton(onClick={retry++}){Text("Retry")}}
                                 else if(directory==null)CircularProgressIndicator()
@@ -309,7 +312,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     LaunchedEffect(messages.lastOrNull()?.id){if(messages.isNotEmpty()&&(initialScroll||messages.last().own)){listState.scrollToItem(messages.lastIndex+1);initialScroll=false}}
     Column(modifier.background(Color(0xFFF0EBE3))){
         Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=4.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
-            if(onBack!=null)TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp),modifier=Modifier.width(36.dp).semantics{contentDescription="Back"}){Text("‹",color=Color(0xFF087A54),style=MaterialTheme.typography.headlineMedium)}
+            if(onBack!=null)TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription="Back to chats"}){Text("‹",color=Color(0xFF087A54),style=MaterialTheme.typography.headlineMedium)}
             GroupAvatar(room.logoChannel,institutionDisplayName(room.institutionName),36.dp)
             Column(Modifier.weight(1f)){Text(if(room.id.startsWith("community-"))institutionDisplayName(room.name).uppercase() else room.name,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis);Text("Group chat",style=MaterialTheme.typography.labelSmall)}
             ChatTool("phone","Voice call",onClick={unavailable="Voice calls"})
@@ -355,7 +358,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             Box{
                 ChatTool("plus","Add attachment",onClick={attachments=true})
             }
-            OutlinedTextField(draft,{draft=it},placeholder={Text("Write a message…")},enabled=loaded&&!busy,modifier=Modifier.weight(1f),maxLines=4,shape=RoundedCornerShape(24.dp),trailingIcon={ChatTool("sticker","Stickers",onClick={unavailable="Stickers"})},colors=OutlinedTextFieldDefaults.colors(focusedContainerColor=Color.White,unfocusedContainerColor=Color.White))
+            OutlinedTextField(draft,{draft=it},placeholder={Text("Write a message…")},enabled=loaded&&!busy,modifier=Modifier.weight(1f).semantics{contentDescription="Room message"},maxLines=4,shape=RoundedCornerShape(24.dp),trailingIcon={ChatTool("sticker","Stickers",onClick={unavailable="Stickers"})},colors=OutlinedTextFieldDefaults.colors(focusedContainerColor=Color.White,unfocusedContainerColor=Color.White))
             ChatTool("camera","Camera",onClick={chooseAttachment("Camera")})
             if(draft.isBlank())ChatTool("mic","Voice message",primary=true,onClick={unavailable="Voice messages"})
             else Button(enabled=loaded&&!busy&&draft.isNotBlank(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087A54)),shape=CircleShape,modifier=Modifier.size(48.dp).semantics{contentDescription="Send"},contentPadding=PaddingValues(0.dp),onClick={
@@ -420,7 +423,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     }
 }
 @Composable private fun ChatTool(name:String,label:String,primary:Boolean=false,onClick:()->Unit){
-    IconButton(onClick=onClick,modifier=Modifier.size(if(primary)48.dp else 36.dp).semantics{contentDescription=label}){
+    IconButton(onClick=onClick,modifier=Modifier.size(48.dp).semantics{contentDescription=label}){
         if(primary)Box(Modifier.fillMaxSize().background(Color(0xFF129B60),CircleShape),contentAlignment=Alignment.Center){ChatToolGlyph(name,Color.White)}
         else ChatToolGlyph(name,Color(0xFF171717))
     }

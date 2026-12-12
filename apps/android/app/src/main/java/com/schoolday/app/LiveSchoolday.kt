@@ -20,6 +20,7 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.heading
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -203,6 +204,14 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){try{refreshSchooldayPush(context,token)}catch(e:CancellationException){throw e}catch(_:Exception){};delay(300000)}}
         key(session?.token,quizRevision){StartupQuiz(session?.token)}
         val activeSession=session
+        // Android system back returns to the current module menu; room threads own their back handling.
+        androidx.activity.compose.BackHandler(enabled=activeSession!=null && page!="Chats" && !busy){
+            when(page){
+                "Notifications"->page="Profile"
+                "ModuleMenu"->{menuCategory="Connect";joinedRoomId="";page="Chats";nearbyEnabled=false}
+                else->page="ModuleMenu"
+            }
+        }
         if(activeSession!=null)PushPermissionOnboarding(activeSession.token)
         if(activeSession!=null&&page=="Chats"){
             key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{page="ModuleMenu"},{groupThreadOpen=it})}
@@ -220,13 +229,13 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             key(activeSession.id,page){LiveAwards(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
         }else if(activeSession!=null&&page=="ModuleMenu"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Text(ModuleNavigation.label(menuCategory,"en"),style=MaterialTheme.typography.headlineSmall)
+                Text(ModuleNavigation.label(menuCategory,"en"),style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics{heading()})
                 
                 if(menuCategory=="Achievements")AutomaticActivityLeaderboard(activeSession.token)
                 SchoolModules.destinations(menuCategory,"",false,age=18).forEach{m->
                     val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
                     OutlinedButton(onClick={page=m.id},enabled=available,modifier=Modifier.fillMaxWidth()){
-                        Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)
+                        Column(Modifier.weight(1f)){Text(ModuleNavigation.label(m.id,"en"));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)}
                     }
                 }
                 if(menuCategory=="Connect"){OutlinedButton(onClick={joinedRoomId="";menuCategory="Connect";page="Chats"},modifier=Modifier.fillMaxWidth()){Text("Join group")};OutlinedButton(onClick={page="Private"},modifier=Modifier.fillMaxWidth()){Text("Private chat")}}
@@ -349,7 +358,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             NavigationBar(containerColor=Color.White){
                 listOf("Connect","Learn","Achievements","Me").forEach{name->
                     val selected=menuCategory==name
-                    NavigationBarItem(selected=selected,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Connect")"Chats" else "ModuleMenu";nearbyEnabled=false}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=1,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color(0xFF171717),selectedTextColor=Color(0xFF171717),unselectedIconColor=Color(0xFF666666),unselectedTextColor=Color(0xFF666666),indicatorColor=Color.Transparent))
+                    NavigationBarItem(selected=selected,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Connect")"Chats" else "ModuleMenu";nearbyEnabled=false}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color(0xFF171717),selectedTextColor=Color(0xFF171717),unselectedIconColor=Color(0xFF666666),unselectedTextColor=Color(0xFF666666),indicatorColor=Color.Transparent))
                 }
             }
         }
