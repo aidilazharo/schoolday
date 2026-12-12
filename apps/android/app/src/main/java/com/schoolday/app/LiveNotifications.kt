@@ -41,13 +41,18 @@ private fun permitted(c:Context)=Build.VERSION.SDK_INT<33||c.checkSelfPermission
 private fun configured(c:Context)=FirebaseApp.getApps(c).isNotEmpty()
 private fun notificationsAllowed(c:Context)=permitted(c)&&c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
 private fun makeChannel(c:Context){c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(channel,"Schoolday notifications",NotificationManager.IMPORTANCE_DEFAULT))}
-internal fun clearSchooldayPush(c:Context){prefs(c).edit().clear().apply();c.getSystemService(NotificationManager::class.java).cancel(141);if(configured(c))FirebaseMessaging.getInstance().isAutoInitEnabled=false}
+internal fun clearSchooldayPush(c:Context){prefs(c).edit().remove("session").remove("disabled").apply();c.getSystemService(NotificationManager::class.java).cancel(141);if(configured(c))FirebaseMessaging.getInstance().isAutoInitEnabled=false}
 private suspend fun fcmToken():String=suspendCancellableCoroutine{continuation->FirebaseMessaging.getInstance().token.addOnSuccessListener{if(continuation.isActive)continuation.resume(it)}.addOnFailureListener{if(continuation.isActive)continuation.resumeWithException(it)}}
 private fun sessionKey(token:String)=java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString(""){"%02x".format(it.toInt() and 255)}
 internal suspend fun refreshSchooldayPush(c:Context,token:String){
- if(!configured(c)||prefs(c).getString("session",null)!=sessionKey(token))return
- if(!notificationsAllowed(c)){LiveTransport.request(root+"/disable",JSONObject(),token);clearSchooldayPush(c);return}
+ if(!configured(c)||prefs(c).getString("disabled",null)==sessionKey(token))return
+ if(!notificationsAllowed(c)){
+  if(prefs(c).getString("session",null)==sessionKey(token)){LiveTransport.request(root+"/disable",JSONObject(),token);clearSchooldayPush(c)}
+  return
+ }
+ makeChannel(c)
  val value=fcmToken();LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value),token)
+ prefs(c).edit().putString("session",sessionKey(token)).apply();FirebaseMessaging.getInstance().isAutoInitEnabled=true
 }
 class SchooldayMessagingService:FirebaseMessagingService(){
  override fun onMessageReceived(message:RemoteMessage){
@@ -56,9 +61,9 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   val target=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
   val title=message.data["title"]?.takeIf{it.isNotBlank()&&it.length<=120&&it.none{c->c.isISOControl()}}?:"Schoolday"
   val key=message.data["logoKey"]
-  val builder=Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle(title).setContentText("You have a new notification.").setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(target)
+  val builder=Notification.Builder(this,channel).setSmallIcon(R.drawable.schoolday_notification).setContentTitle(title).setContentText("You have a new notification.").setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(target)
   if(key!=null && key in setOf("sk","smk","um"))InstitutionLogoData.images[key]?.let{builder.setLargeIcon(it.asAndroidBitmap())}
-  builder.setPublicVersion(Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Schoolday").setContentText("You have a new notification.").build())
+  builder.setPublicVersion(Notification.Builder(this,channel).setSmallIcon(R.drawable.schoolday_notification).setContentTitle("Schoolday").setContentText("You have a new notification.").build())
   val n=builder.build()
   getSystemService(NotificationManager::class.java).notify(141,n)
  }
@@ -82,7 +87,7 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   makeChannel(c)
   val value=fcmToken()
   LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value),token)
-  prefs(c).edit().putString("session",sessionKey(token)).apply();FirebaseMessaging.getInstance().isAutoInitEnabled=true
+  prefs(c).edit().remove("disabled").putString("session",sessionKey(token)).apply();FirebaseMessaging.getInstance().isAutoInitEnabled=true
   notice="Registered. Send a test notification to verify delivery."
  }}
  val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
@@ -114,7 +119,7 @@ class SchooldayMessagingService:FirebaseMessagingService(){
     }
     Text("May reveal institution membership on your lock screen.",style=MaterialTheme.typography.bodySmall)
    }
-   TextButton(enabled=!busy,onClick={run{LiveTransport.request(root+"/disable",JSONObject(),token);clearSchooldayPush(c);notice="Push disabled"}}){Text("Disable push")}
+   TextButton(enabled=!busy,onClick={run{LiveTransport.request(root+"/disable",JSONObject(),token);clearSchooldayPush(c);prefs(c).edit().putString("disabled",sessionKey(token)).apply();notice="Push disabled"}}){Text("Disable push")}
    TextButton(enabled=!busy&&d.getInt("devices")>0,onClick={run{LiveTransport.request(root+"/test",JSONObject(),token);notice="Test queued; check device"}}){Text("Send test notification")}
    TextButton(enabled=!busy&&d.getInt("unread")>0,onClick={run{LiveTransport.request(root+"/read",JSONObject(),token)}}){Text("Mark all read")}
    val items=d.getJSONArray("items")
@@ -122,5 +127,21 @@ class SchooldayMessagingService:FirebaseMessagingService(){
    for(i in 0 until items.length()){val n=items.getJSONObject(i);Text(when(n.getString("kind")){"group"->"New group message";"private"->"New private message";else->"Test notification"}+(if(n.getBoolean("read"))" · Read" else " · Unread"));Text(DateFormat.getDateTimeInstance().format(Date(n.getLong("created"))),style=MaterialTheme.typography.bodySmall);HorizontalDivider()}
   }
   TextButton(enabled=!busy,onClick={run{load()}}){Text("Refresh")}
+ }
+}
+
+// Prompt once automatically; subsequent denials are respected. Settings remain accessible.
+@Composable internal fun PushPermissionOnboarding(token:String){
+ val c=LocalContext.current
+ val scope=rememberCoroutineScope()
+ val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+  if(granted)scope.launch{try{refreshSchooldayPush(c,token)}catch(e:CancellationException){throw e}catch(_:Exception){}}
+ }
+ LaunchedEffect(token){
+  if(configured(c)&&Build.VERSION.SDK_INT>=33&&!permitted(c)&&!prefs(c).getBoolean("permissionAsked",false)&&prefs(c).getString("disabled",null)!=sessionKey(token)){
+   prefs(c).edit().putBoolean("permissionAsked",true).apply()
+   launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
+  }
+  try{refreshSchooldayPush(c,token)}catch(e:CancellationException){throw e}catch(_:Exception){}
  }
 }

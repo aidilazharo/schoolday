@@ -156,7 +156,7 @@ jobs:
           fi
   store-listing:
     needs: [check, build, publish]
-    if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.SCHOOLDAY_STORE_LISTINGS_ENABLED == 'true' && (needs.check.result == 'success' || needs.check.result == 'skipped') && (needs.build.result == 'success' || needs.build.result == 'skipped') && (needs.publish.result == 'success' || needs.publish.result == 'skipped')
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.SCHOOLDAY_STORE_LISTINGS_ENABLED == 'true' && (needs.check.result == 'success' || needs.check.result == 'skipped') && (needs.build.result == 'success' || needs.build.result == 'skipped') && (needs.publish.result == 'success' || needs.publish.result == 'skipped' || needs.publish.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

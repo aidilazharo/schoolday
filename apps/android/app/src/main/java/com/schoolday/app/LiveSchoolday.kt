@@ -59,10 +59,10 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             caps.getBoolean("accountAuthentication");caps.getBoolean("accountRegistration")
             capabilities=caps;serviceHealth=v.optJSONObject("serviceHealth");serviceError=false
             if(caps.optBoolean("accountRegistration")!=true)registering=false
-        }catch(e:CancellationException){throw e}catch(_:Exception){capabilities=null;serviceHealth=null;serviceError=true}
+        }catch(e:CancellationException){throw e}catch(_:Exception){serviceError=true}
         finally{checking=false}
     }
-    LaunchedEffect(Unit){while(true){refreshService();delay(60000)}}
+    LaunchedEffect(Unit){while(true){refreshService();delay(if(serviceError)5000L else 60000L)}}
     val authReady=capabilities?.optBoolean("accountAuthentication")==true && (serviceHealth==null||(serviceHealth?.optString("authentication")=="ready"&&serviceHealth?.optString("database")=="ready"&&serviceHealth?.optString("email")!="not_configured"))
     val dotColor=when{
         !LiveTransport.configured()||serviceError->Color(0xFFDC2626)
@@ -160,8 +160,8 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         else while(restoring){
             try{val restored=parseLiveSession(LiveTransport.request("/v1/auth/session",token=token));if(restoring){session=restored;restoring=false}}
             catch(e:CancellationException){throw e}
-            catch(e:LiveHttpError){if(e.status==401){if(restoring){reset();restoring=false}}else delay(60000)}
-            catch(_:Exception){delay(60000)}
+            catch(e:LiveHttpError){if(e.status==401){if(restoring){reset();restoring=false}}else delay(5000)}
+            catch(_:Exception){delay(5000)}
         }
     }
     LaunchedEffect(session?.token){
@@ -203,6 +203,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){try{refreshSchooldayPush(context,token)}catch(e:CancellationException){throw e}catch(_:Exception){};delay(300000)}}
         key(session?.token,quizRevision){StartupQuiz(session?.token)}
         val activeSession=session
+        if(activeSession!=null)PushPermissionOnboarding(activeSession.token)
         if(activeSession!=null&&page=="Chats"){
             key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{page="ModuleMenu"},{groupThreadOpen=it})}
         }else if(activeSession!=null&&page=="Institutions"){

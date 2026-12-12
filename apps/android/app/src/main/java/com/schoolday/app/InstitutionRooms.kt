@@ -96,8 +96,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optString("logoKey",""),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
                 if(rooms.none{it.id==selected})selected=""
                 error=""
-            }catch(e:CancellationException){throw e}catch(_:Exception){rooms=emptyList();selected="";error="Unable to load institution rooms."}
-            loading=false;delay(20000)
+            }catch(e:CancellationException){throw e}catch(e:Exception){if(e is LiveHttpError&&(e.status==401||e.status==403)){rooms=emptyList();selected=""};error="Connection unavailable. Retrying…"}
+            loading=false;delay(if(error.isNotEmpty())5000L else 20000L)
         }
     }
     val current=rooms.firstOrNull{it.id==selected}
