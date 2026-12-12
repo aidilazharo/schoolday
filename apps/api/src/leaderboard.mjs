@@ -27,7 +27,7 @@ export function rankingView(r,viewerId,sessionKey,verifiedAdults=new Set()){
 export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest}){
  const id=user.id;
  const verifiedAdults=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
- const eligible=verifiedAdults.has(user.email.toLowerCase());
+ const eligible=typeof user.email==='string'&&verifiedAdults.has(user.email.toLowerCase());
  if(typeof currentDigest!=='string'||!currentDigest)fail(503,'Rankings unavailable');
  const top=async()=>{const {rows}=await pool.query(query+'s.rank<=5 ORDER BY s.rank');return rows.map(r=>rankingView(r,id,currentDigest,verifiedAdults));};
  const ready=await one(pool,"SELECT to_regclass('leaderboard_members') IS NOT NULL AS ready",[]);

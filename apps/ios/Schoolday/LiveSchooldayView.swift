@@ -1456,7 +1456,7 @@ private struct LiveMeView:View {
 
 private let liveLearnModules:Set<String>=["Quiz","Courses","Materials","Assignments","Grades","Research"]
 private struct LiveRankMember:Decodable,Identifiable {
-    let id:String;let fullName:String;let points:Int;let rank:Int;let institutions:[String]
+    let id:String;let fullName:String;let points:Int;let rank:Int;let institutions:[String];let publicProfile:Bool?
 }
 private struct LiveRankings:Decodable {let leaders:[LiveRankMember];let enabled:Bool;let automatic:Bool?}
 private struct LiveRankProfile:Decodable {let profile:LiveRankMember}
@@ -1475,7 +1475,7 @@ private struct LiveLeaderboardSection:View {
                 else if data.leaders.isEmpty{Text("No ranked members yet.")}
                 else {
                     ForEach(data.leaders){r in
-                        Button{profile=r}label:{
+                        Button{perform{let response:LiveRankProfile=try await liveRequest(root+"/profile/"+r.id,token:token);profile=response.profile}}label:{
                             HStack(spacing:10){Text(String(r.rank)).font(.headline);Text(r.fullName).font(.headline);Spacer();Text(String(r.points)+" pts").font(.subheadline.bold())}
                         }
                     }
@@ -1487,11 +1487,11 @@ private struct LiveLeaderboardSection:View {
         .sheet(item:$profile){r in
             NavigationStack{
                 Form{Section{Text(r.fullName).font(.title.bold());Text("Rank "+String(r.rank)+" · "+String(r.points)+" activity points")}}
-                .navigationTitle("Ranking details").toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){profile=nil}}}
+                .navigationTitle(r.publicProfile == true ? "Public profile":"Ranking details").toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){profile=nil}}}
             }
         }
     }
-    @MainActor private func load() async {error="";do{data=try await liveRequest(root,token:token)}catch{if !Task.isCancelled{self.error=error.localizedDescription}}}
+    @MainActor private func load() async {error="";do{let next:LiveRankings=try await liveRequest(root,token:token);data=next;if let current=profile{profile=next.leaders.first{$0.id==current.id}}}catch{if !Task.isCancelled{profile=nil;self.error=error.localizedDescription}}}
     @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;error="";Task{defer{busy=false};do{try await action()}catch{self.error=error.localizedDescription}}}
 }
 private struct LearningItem:Codable,Identifiable {

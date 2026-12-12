@@ -211,7 +211,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         }else if(activeSession!=null&&page=="Games"){
             LiveTicTacToe(activeSession.token,Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Notifications"){
-            key(activeSession.id){LiveNotifications(activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
+            key(activeSession.id){LiveNotifications(activeSession.token,Modifier.weight(1f)){page="Profile"}}
         }else if(activeSession!=null&&page in liveLearnModules){
             key(activeSession.id,page){LiveLearning(page,activeSession.token,Modifier.weight(1f),{page="ModuleMenu"},{quizRevision++})}
         }else if(activeSession!=null&&page in liveMeModules){

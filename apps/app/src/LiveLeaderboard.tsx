@@ -6,7 +6,7 @@ const root='/v1/auth/awards/leaderboard';
 export function LiveLeaderboard({token,request}:{token:string;request:Request}){
  const [data,setData]=useState<Ranking|null>(null),[profile,setProfile]=useState<Leader|null>(null),[error,setError]=useState('');
  useEffect(()=>{let active=true;let timer:number;setData(null);setProfile(null);setError('');
-  const load=async()=>{try{const v=await request<Ranking>(root,undefined,token);if(active){setData(v);setError('')}}catch{if(active){setData(null);setProfile(null);setError('Rankings unavailable')}}finally{if(active)timer=window.setTimeout(load,20000)}};
+  const load=async()=>{try{const v=await request<Ranking>(root,undefined,token);if(active){setData(v);setProfile(previous=>previous?v.leaders.find(r=>r.id===previous.id)??null:null);setError('')}}catch{if(active){setData(null);setProfile(null);setError('Rankings unavailable')}}finally{if(active)timer=window.setTimeout(load,20000)}};
   void load();return()=>{active=false;window.clearTimeout(timer)}
  },[token,request]);
  return <section className="live-rankings" aria-label="Top five rankings">

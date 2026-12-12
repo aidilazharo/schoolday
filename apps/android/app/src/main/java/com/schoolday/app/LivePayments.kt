@@ -35,7 +35,7 @@ private const val paymentRoot="/v1/auth/payments"
         if(enabled){
             GoogleSandboxPurchases(token,w.getString("accountId"),onStatus={status=it},onRefresh={revision++})
         }else{
-            Text("Google Play sandbox purchasing is available only in explicitly enabled debug builds for approved license testers.")
+            Text(if(w.getJSONObject("providers").optBoolean("google"))"This build cannot initiate sandbox checkout. Use a sandbox-enabled debug build and a Google Play license tester." else "Google Play sandbox is unavailable for this account. Verify approved tester eligibility and API provider configuration.")
             val packages=w.getJSONArray("packages")
             for(i in 0 until packages.length()){
                 val p=packages.getJSONObject(i)

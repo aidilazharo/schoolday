@@ -75,12 +75,13 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
 }
 
 @Composable internal fun AutomaticActivityLeaderboard(token:String){
+ val scope=rememberCoroutineScope()
  var data by remember(token){mutableStateOf<JSONObject?>(null)}
  var error by remember(token){mutableStateOf("")}
  var selected by remember(token){mutableStateOf<JSONObject?>(null)}
  LaunchedEffect(token){
   while(true){
-   try{data=LiveTransport.request(root+"/leaderboard",token=token);error=""}
+   try{val next=LiveTransport.request(root+"/leaderboard",token=token);data=next;selected?.let{old->val rows=next.getJSONArray("leaders");selected=(0 until rows.length()).map{rows.getJSONObject(it)}.firstOrNull{it.getString("id")==old.getString("id")}};error=""}
    catch(e:CancellationException){throw e}
    catch(_:Exception){data=null;selected=null;error="Rankings unavailable"}
    kotlinx.coroutines.delay(20000)
@@ -97,7 +98,7 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
    if(rows.length()==0)Text("No ranked members yet.")
    for(n in 0 until rows.length()){
     val r=rows.getJSONObject(n)
-    TextButton(onClick={selected=r},modifier=Modifier.fillMaxWidth()){
+    TextButton(onClick={scope.launch{try{selected=LiveTransport.request(root+"/leaderboard/profile/"+r.getString("id"),token=token).getJSONObject("profile")}catch(e:CancellationException){throw e}catch(_:Exception){selected=null;error="Profile unavailable"}}},modifier=Modifier.fillMaxWidth()){
      Row(Modifier.fillMaxWidth()){Text(r.getInt("rank").toString());Spacer(Modifier.width(12.dp));Text(r.getString("fullName"),modifier=Modifier.weight(1f));Text(r.getInt("points").toString()+" pts")}
     }
    }
