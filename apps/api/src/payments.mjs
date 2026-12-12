@@ -1,4 +1,5 @@
 import {createHash,createHmac,timingSafeEqual,randomUUID,createPrivateKey,sign} from 'node:crypto';
+import {productionRoute,productionWebhook} from './production-stripe.mjs';
 import {GoogleAuth} from 'google-auth-library';
 import {googleServiceAccount} from './google-service-account.mjs';
 const root='/v1/auth/payments',bundle='com.schoolday.aidilazhar';
@@ -28,14 +29,14 @@ export function config(env=process.env){
  return paymentSettings(env).providers;
 }
 const approved=(user,env)=>new Set((env.SCHOOLDAY_PARENT_TEST_EMAILS||'').split(',').map(e=>e.trim().toLowerCase()).filter(Boolean)).has(user.email.toLowerCase());
-export function stripeEvent(raw,signature,secret,now){
+export function stripeEvent(raw,signature,secret,now,live=false){
  if(typeof signature!=='string'||signature.length>4096||!secret)return null;
  const parts=signature.split(',').map(x=>x.split('='));
  const t=parts.filter(x=>x[0]==='t');
  if(t.length!==1||!/^\d+$/.test(t[0][1])||Math.abs(Math.floor(now/1000)-Number(t[0][1]))>300)return null;
  const expected=createHmac('sha256',secret).update(t[0][1]+'.').update(raw).digest();
  if(!parts.some(([k,v])=>k==='v1'&&/^[a-f0-9]{64}$/.test(v||'')&&timingSafeEqual(expected,Buffer.from(v,'hex'))))return null;
- try{const e=JSON.parse(raw.toString('utf8'));return e.livemode===false&&e.data?.object?e:null}catch{return null}
+ try{const e=JSON.parse(raw.toString('utf8'));return e.livemode===live&&e.data?.object?e:null}catch{return null}
 }
 async function providerJSON(url,init,fail){
  let r;try{r=await fetch(url,{...init,signal:AbortSignal.timeout(10000),redirect:'error'})}catch{fail(503,'Payment provider unavailable')}
@@ -58,6 +59,7 @@ async function credit(db,one,order,receipt,now,fail){
 }
 const lockReceipt=(db,receipt)=>db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[receipt]);
 export async function paymentWebhook({req,res,pool,one,transaction,send,fail,clock,env=process.env}){
+ if(env.SCHOOLDAY_PAYMENTS_MODE==='production')return productionWebhook({req,res,pool,one,transaction,send,fail,clock,env,stripeEvent});
  if(req.method!=='POST')fail(405,'Method not allowed');
  if(!stripeEnabled(env))fail(503,'Sandbox Stripe disabled');
  let length=0;const chunks=[];for await(const chunk of req){length+=chunk.length;if(length>262144)fail(413,'Event too large');chunks.push(chunk)}
@@ -92,7 +94,7 @@ function appleJWT(env,now){
  return data+'.'+sign('sha256',Buffer.from(data),{key:createPrivateKey(env.SCHOOLDAY_APPLE_IAP_KEY_PEM.replace(/\\n/g,'\n')),dsaEncoding:'ieee-p1363'}).toString('base64url');
 }
 export async function paymentRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,env=process.env}){
- if(env.SCHOOLDAY_PAYMENTS_MODE==='production')fail(503,'Production payment settlement is not released; live charging is disabled');
+ if(env.SCHOOLDAY_PAYMENTS_MODE==='production')return productionRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,env,packages});
  const ready=await one(pool,"SELECT to_regclass('sandbox_payment_orders') IS NOT NULL AS ready",[]);
  if(!ready?.ready)fail(503,'Payment module requires migration 012');
  const allowed=approved(user,env),id=user.id;
