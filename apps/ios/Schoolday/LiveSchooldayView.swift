@@ -223,6 +223,7 @@ struct LiveSchooldayView: View {
                             open(c.conversationId, k)
                         } }.disabled(busy || target.isEmpty)
                         TextField("Pairing code", text: $pairing, axis: .vertical).textInputAutocapitalization(.never).autocorrectionDisabled().font(.caption)
+                        PairingScannerButton { value in pairing=value }.disabled(busy)
                         Button("Copy private pairing code") { UIPasteboard.general.string = pairing }.disabled(pairing.isEmpty)
                         Button("Join or reopen conversation") { perform {
                             let parts = pairing.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ".", omittingEmptySubsequences: false)
@@ -1444,7 +1445,7 @@ private struct NotificationEntryView:View {
     let token:String;let onOpen:()->Void
     @State private var unread=0
     var body:some View{
-        Section{Button(action:onOpen){Label(unread>0 ? "Notifications ("+String(unread)+")":"Notifications",systemImage:"bell")}}
+        Section{Button(action:onOpen){Label(unread>0 ? "Notifications ("+String(unread)+")":"Notifications & permissions",systemImage:"bell")}}
         .task(id:token){while !Task.isCancelled{if let data:NotificationInbox=try? await liveRequest("/v1/auth/notifications",token:token){unread=data.unread};do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}}}
     }
 }
@@ -1460,10 +1461,22 @@ private struct LiveNotificationsView:View {
             Section{Button("‹ Back",action:onBack);Text("Notifications").font(.title2.bold());Text("Alerts never include sender names or message content.").font(.caption)}
             if !notice.isEmpty{Section{Text(notice)}}
             if !push.failure.isEmpty{Section{Text(push.failure).foregroundStyle(.red)}}
+            Section("Device permissions"){
+                Button("Allow notifications"){perform{
+                    let granted=try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge])
+                    notice=granted ? "Device permission allowed. Register push when the service is ready." : "Allow notifications in iOS Settings."
+                }}
+                .disabled(busy)
+                Button("Open iOS app settings"){
+                    if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}
+                }
+                Text("Nearby Wi-Fi: enable it in an accepted private chat with both devices on the same network. Camera access is requested only when scanning a pairing QR code.")
+                Text("Bluetooth, media messaging and calls are not available yet.").font(.caption)
+            }
             if let data {
                 Section("Push notifications"){
                     Text(data.providers.ios ? (data.devices>0 ? "Registered for this session":"Not registered"):"APNs server not configured")
-                    Button("Enable / refresh push"){perform{
+                    Button("Register / refresh push"){perform{
                         guard try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) else{notice="Allow notifications in iOS Settings.";return}
                         UserDefaults.standard.set(notificationSessionKey(token),forKey:"schoolday.push.session")
                         UIApplication.shared.registerForRemoteNotifications()

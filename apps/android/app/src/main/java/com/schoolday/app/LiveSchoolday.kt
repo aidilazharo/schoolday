@@ -284,6 +284,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                 pairing=id+"."+LiveTransport.hex(key);enter(LiveChat(id,key))
             }},enabled=!busy&&target.isNotBlank()){Text("Create invitation")}
             OutlinedTextField(pairing,{pairing=it},label={Text("Pairing code")},modifier=Modifier.fillMaxWidth())
+            PairingQrImport(enabled=!busy,onCode={pairing=it})
             OutlinedButton(onClick={val clip=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;clip.setPrimaryClip(ClipData.newPlainText("Private pairing code",pairing));status="Pairing code copied. Share privately."},enabled=pairing.isNotEmpty()){Text("Copy private pairing code")}
             Button(onClick={act{
                 val p=pairing.trim().split(".");require(p.size==2){"Invalid pairing code"}

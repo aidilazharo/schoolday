@@ -8,6 +8,8 @@ import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
+import android.provider.Settings
+import android.net.Uri
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.*
@@ -59,7 +61,7 @@ class SchooldayMessagingService:FirebaseMessagingService(){
 @Composable internal fun NotificationEntry(token:String,onOpen:()->Unit){
  var unread by remember(token){mutableIntStateOf(0)}
  LaunchedEffect(token){while(true){try{unread=LiveTransport.request(root,token=token).getInt("unread")}catch(e:CancellationException){throw e}catch(_:Exception){};kotlinx.coroutines.delay(30000)}}
- TextButton(onClick=onOpen){Text(if(unread>0)"Notifications ($unread)" else "Notifications")}
+ TextButton(onClick=onOpen){Text(if(unread>0)"Notifications ($unread)" else "Notifications & permissions")}
 }
 @Composable internal fun LiveNotifications(token:String,modifier:Modifier=Modifier,onBack:()->Unit){
  val c=LocalContext.current;val scope=rememberCoroutineScope()
@@ -77,17 +79,28 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   prefs(c).edit().putString("session",sessionKey(token)).apply();FirebaseMessaging.getInstance().isAutoInitEnabled=true
   notice="Registered. Send a test notification to verify delivery."
  }}
- val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->if(granted)enable()else notice="Notification permission not granted"}
+ val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
+  notice=if(granted)"Device permission allowed. Register push when the service is ready." else "Notification permission not granted. You can change it in Android settings."
+ }
  LaunchedEffect(token){while(true){try{load()}catch(e:CancellationException){throw e}catch(e:Exception){notice=e.message?:"Notifications unavailable"};kotlinx.coroutines.delay(20000)}}
  Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   TextButton(onClick=onBack){Text("‹ Back")}
   Text("Notifications",style=MaterialTheme.typography.headlineSmall)
   Text("Alerts never include message text or sender names.")
   if(notice.isNotEmpty())Text(notice)
+  Text("Device permissions",style=MaterialTheme.typography.titleMedium)
+  Text("Notifications: "+if(notificationsAllowed(c))"Allowed" else "Not allowed")
+  Button(enabled=!busy,onClick={
+   if(Build.VERSION.SDK_INT>=33&&!permitted(c))permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+   else c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,c.packageName))
+  }){Text("Allow / manage notifications")}
+  TextButton(onClick={c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+c.packageName)))}){Text("Open Android app settings")}
+  Text("Nearby Wi-Fi: enable it in an accepted private chat with both devices on the same network. QR scanning uses the system camera or photo picker; no broad storage access is needed.")
+  Text("Bluetooth, media messaging and calls are not available yet.",style=MaterialTheme.typography.bodySmall)
   data?.let{d->
    Text(d.getInt("unread").toString()+" unread")
    Text(if(!configured(c))"Firebase build configuration missing" else if(!d.getJSONObject("providers").getBoolean("android"))"FCM server not configured" else if(d.getInt("devices")>0)"Push registered for this session" else "Push not registered")
-   Button(enabled=!busy&&configured(c)&&d.getJSONObject("providers").getBoolean("android"),onClick={if(Build.VERSION.SDK_INT>=33&&!permitted(c))permission.launch(Manifest.permission.POST_NOTIFICATIONS)else enable()}){Text("Enable / refresh push")}
+   Button(enabled=!busy&&configured(c)&&d.getJSONObject("providers").getBoolean("android"),onClick={if(Build.VERSION.SDK_INT>=33&&!permitted(c))permission.launch(Manifest.permission.POST_NOTIFICATIONS)else enable()}){Text("Register / refresh push")}
    TextButton(enabled=!busy,onClick={run{LiveTransport.request(root+"/disable",JSONObject(),token);clearSchooldayPush(c);notice="Push disabled"}}){Text("Disable push")}
    TextButton(enabled=!busy&&d.getInt("devices")>0,onClick={run{LiveTransport.request(root+"/test",JSONObject(),token);notice="Test queued; check device"}}){Text("Send test notification")}
    TextButton(enabled=!busy&&d.getInt("unread")>0,onClick={run{LiveTransport.request(root+"/read",JSONObject(),token)}}){Text("Mark all read")}
