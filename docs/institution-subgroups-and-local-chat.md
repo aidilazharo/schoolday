@@ -1,0 +1,8 @@
+# Institution sub-groups and local-first chat delivery
+Automatic rankings are anonymous and computed across registered users. Ranking identifiers are scoped to the authenticated session. The deprecated visibility action cannot opt out of anonymous calculation or disclose names. Identity sharing and institution-scoped ranking are gated on verified membership and safeguarding (SD-068).
+## Academic group lifecycle (planned)
+See SD-069 through SD-073. Institution header Groups action and global discovery; authorized create/join; stable reusable template, distinct cohort and academic session; admin review after inactivity (30/60/90 days); new session never inherits old private history or memberships; confirmed yearly class promotion, new intake isolated and alumni transition optional. No schema or permissions for these are enabled by this change.
+## Messaging (planned)
+Existing group messages are remote PostgreSQL plaintext with recent-message polling; private ciphertext and local pending outbox do not constitute persistent group history. SD-050 through SD-052, SD-075 and SD-076 define local storage, cursor synchronization, receipts, encryption, optional backup, and expiry. Proposed retention: 30-day remote relay and 90-day local text/voice/photos, 30-day local video, documents until deletion subject to quota. Destructive expiry must not activate before delivery, authorization, backup expectations, reporting and legal retention are verified. Do not claim production E2EE or background offline delivery.
+## Release
+Verify exact-commit API integration and native/web builds, then deploy via release runner. The new rankings need no additional migration beyond the existing 010 and points migrations. Existing privacy opt-in records are not changed.

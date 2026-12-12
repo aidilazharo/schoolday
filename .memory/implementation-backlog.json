@@ -333,7 +333,7 @@
         "SD-017"
       ],
       "platform": "all",
-      "acceptance": "Reviewed protocol, authenticated encryption, key rotation, replay and revocation tests.",
+      "acceptance": "Reviewed protocol, authenticated encryption, key rotation, replay and revocation tests. Use vetted group end-to-end encryption with membership changes, key rotation, revocation and multi-device recovery; no claim current group plaintext is E2EE.",
       "evidence": [
         "apps/android/app/src/main/java/com/schoolday/app/NearbyLan.kt",
         "apps/ios/Schoolday/NearbyLan.swift"
@@ -428,7 +428,7 @@
         "SD-016"
       ],
       "platform": "all",
-      "acceptance": "Atomic idempotent transfers, limits, balance validation, no unverified offline settlement.",
+      "acceptance": "Atomic idempotent transfers, limits, balance validation, no unverified offline settlement. Reconcile automatic rankings and wallet against one authoritative activity points calculation; exclude purchased sandbox credits, test welcome points and scoring.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false
@@ -458,7 +458,7 @@
         "SD-020"
       ],
       "platform": "all",
-      "acceptance": "FCM/APNs/Web Push, opt-in, no sensitive lock-screen content, supported-browser fallback.",
+      "acceptance": "FCM/APNs/Web Push, opt-in, no sensitive lock-screen content, supported-browser fallback. Push notifications should only signal new activity; recipients fetch authorized encrypted payload and save locally, foreground/background sync validation.",
       "evidence": [
         "apps/api/migrations/011-notifications.sql",
         "apps/api/src/notifications.mjs",
@@ -932,7 +932,7 @@
         "SD-018"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Persist authorized sent and received direct/group messages, edits, reactions and tombstones locally by account and conversation; paginate incremental sync, deduplicate IDs and resume after interruption; offline history opens after restart; access revocation, logout, account switch and deletion purge tests; no unauthorized community/global data or plaintext private records.",
+      "acceptance": "Persist authorized sent and received direct/group messages, edits, reactions and tombstones locally by account and conversation; paginate incremental sync, deduplicate IDs and resume after interruption; offline history opens after restart; access revocation, logout, account switch and deletion purge tests; no unauthorized community/global data or plaintext private records. Persist group and direct chat on Android/iOS SQLite and web IndexedDB or approved OPFS storage, with account isolation and offline read/send; preserve pending items; 90-day local text/voice/photo default and explicit safe settings.",
       "evidence": [],
       "source": "Local-first communication storage requirement",
       "autoEligible": false
@@ -949,7 +949,7 @@
         "SD-050"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Download authorized images, video, audio, voice notes and documents to app-private storage with scoped access, verified content hashes, resumable transfers, encrypted storage, quotas, scanner and moderation gates; default Wi-Fi auto-download, opt-in cellular, storage control, safe thumbnails, offline viewing and deletion/revocation reconciliation; actual device tests.",
+      "acceptance": "Download authorized images, video, audio, voice notes and documents to app-private storage with scoped access, verified content hashes, resumable transfers, encrypted storage, quotas, scanner and moderation gates; default Wi-Fi auto-download, opt-in cellular, storage control, safe thumbnails, offline viewing and deletion/revocation reconciliation; actual device tests. Media download policy: photos and voice up to 90 days, video 30 days, documents until removed subject to quota; Wi-Fi-only large downloads and safe encrypted caches.",
       "evidence": [],
       "source": "Local-first communication storage requirement",
       "autoEligible": false
@@ -966,7 +966,7 @@
         "SD-051"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Show per-account/per-conversation storage and download progress, adjustable media policy and clear-media controls; retain server ciphertext/authorized objects until recipient sync and defined recovery window, then apply reviewed retention; test multi-device delivery, reinstall, offline access, low storage, revoked accounts and privacy deletion. Never remove shared data solely because one device downloaded it.",
+      "acceptance": "Show per-account/per-conversation storage and download progress, adjustable media policy and clear-media controls; retain server ciphertext/authorized objects until recipient sync and defined recovery window, then apply reviewed retention; test multi-device delivery, reinstall, offline access, low storage, revoked accounts and privacy deletion. Never remove shared data solely because one device downloaded it. Proposed remote text/media/undelivered relay expiry 30 days; configurable local text retention 30/90/365 days or until deletion; verified PostgreSQL and Spaces cleanup, backup caveats, offline devices, moderation/legal holds, deletion auditing; no destructive cleanup until acceptance.",
       "evidence": [],
       "source": "Local-first communication storage requirement",
       "autoEligible": false
@@ -1208,9 +1208,182 @@
         "SD-058"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Select authenticated available transport according to connectivity, opt-in and capabilities: Wi-Fi/BLE, supported internet peer route or API, durable offline queue; no unauthenticated fallback, idempotent delivery, bounded retries and cross-platform tests.",
+      "acceptance": "Select authenticated available transport according to connectivity, opt-in and capabilities: Wi-Fi/BLE, supported internet peer route or API, durable offline queue; no unauthenticated fallback, idempotent delivery, bounded retries and cross-platform tests. Integrate authenticated nearby Wi-Fi/BLE with internet relay and durable retry; no assumption background delivery or offline group support is complete.",
       "evidence": [],
       "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-067",
+      "area": "Awards",
+      "title": "Automatic Top 5 activity rankings",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-023"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "All registered users ranked automatically by activity points, no join/leave action, automatic refresh, session-scoped anonymous IDs, no full names or institution memberships disclosed; verify wallet parity, tie ordering, privacy, API and all three clients. Institution-filtered ranking and identifiable profiles require SD-068.",
+      "evidence": [
+        "API and web/iOS/Android ranking changes and integration assertions in this revision; full CI and production acceptance pending."
+      ],
+      "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending"
+    },
+    {
+      "id": "SD-068",
+      "area": "Awards",
+      "title": "Institution-filtered rankings and consented profile cards",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-003",
+        "SD-004",
+        "SD-005",
+        "SD-067"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Overall and institution filter using authorized membership; safe display aliases, age/guardian controls and verified consent for any identifiable profile, revocation and no NRIC/email leakage.",
+      "evidence": [],
+      "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-069",
+      "area": "Community",
+      "title": "Institution sub-group discovery and search",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-003",
+        "SD-005"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Institution header Groups action, scoped searchable classes, standards/forms, subjects, faculties, departments, programmes, courses, clubs, teachers, parents, alumni and research; main Chats search; hide restricted groups and membership metadata from unauthorized users.",
+      "evidence": [],
+      "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-070",
+      "area": "Community",
+      "title": "Group templates, cohorts and academic sessions",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-002",
+        "SD-003",
+        "SD-005"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Add additive migrations and stable institution-scoped template, cohort and session IDs; unique purpose keys; session isolation, audit and transactional authorization, preserve existing community rooms.",
+      "evidence": [],
+      "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-071",
+      "area": "Community",
+      "title": "Sub-group creation, membership and administration",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-069",
+        "SD-070",
+        "SD-035"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Create from institution with type, title, academic period and access mode; duplicate detection before creation; institution-member community creation, verified admins for official groups, approval/invite/open eligibility, moderation, first-five community governance only when appropriate; native and web parity.",
+      "evidence": [],
+      "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-072",
+      "area": "Community",
+      "title": "Abandoned group review and safe reuse",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-070",
+        "SD-071"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Mark inactive after 30 days, notify admins after 60 days, eligible review after 90 days or semester closure; verified approval and audit; new session never inherits old members, admin privileges, messages or files; no automatic takeover of private groups.",
+      "evidence": [],
+      "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-073",
+      "area": "Community",
+      "title": "Academic class progression and graduation",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-070",
+        "SD-071"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Verified institution calendar and administrator-confirmed promotion Standard 1 through 6 or secondary equivalent; stable cohort, rename and move academic year, confirm student/parent access, reassign teacher, support reshuffle, separate new intake, archive or opt-in alumni and reuse template without history leakage.",
+      "evidence": [],
+      "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-074",
+      "area": "Community",
+      "title": "Institution names and logo coverage across all views",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [
+        "SD-002"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Normalize requested abbreviations and UIAM name in directory, joined chats, rankings where authorized and all native views; migration 013 production verification; confirm MRSM catalogue and official logos, import permitted exact-ID assets, initials fallback, no third-party client image calls.",
+      "evidence": [
+        "Migration 013 and logo importer committed previously; live migration and expanded logo assets remain pending."
+      ],
+      "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending"
+    },
+    {
+      "id": "SD-075",
+      "area": "Messaging",
+      "title": "Message delivery receipts and incremental sync protocol",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-016",
+        "SD-017",
+        "SD-018",
+        "SD-050"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Cursor-based pagination and sync, durable per-device acknowledgements, idempotent outbox and retry, push signals not message payload, authenticated access, membership revocation, offline recovery and cross-device validation.",
+      "evidence": [],
+      "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-076",
+      "area": "Messaging",
+      "title": "Encrypted optional backup and restore",
+      "priority": "P2",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-006",
+        "SD-011",
+        "SD-050",
+        "SD-051",
+        "SD-052"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Optional encrypted backup with recovery key, consent and retention, account isolation, restore verification; no recovery promise after relay expiry without backup.",
+      "evidence": [],
+      "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false
     }
   ]

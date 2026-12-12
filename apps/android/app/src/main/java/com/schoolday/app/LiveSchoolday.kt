@@ -221,7 +221,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(ModuleNavigation.label(menuCategory,"en"),style=MaterialTheme.typography.headlineSmall)
                 if(menuCategory=="Me"||menuCategory=="Connect")NotificationEntry(activeSession.token){page="Notifications"}
-                if(menuCategory=="Achievements")LiveLeaderboard(activeSession.token)
+                if(menuCategory=="Achievements")AutomaticActivityLeaderboard(activeSession.token)
                 SchoolModules.destinations(menuCategory,"",false,age=18).forEach{m->
                     val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
                     OutlinedButton(onClick={page=m.id},enabled=available,modifier=Modifier.fillMaxWidth()){

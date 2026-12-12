@@ -1323,46 +1323,41 @@ private let liveLearnModules:Set<String>=["Quiz","Courses","Materials","Assignme
 private struct LiveRankMember:Decodable,Identifiable {
     let id:String;let fullName:String;let points:Int;let rank:Int;let institutions:[String]
 }
-private struct LiveRankings:Decodable {let leaders:[LiveRankMember];let enabled:Bool}
+private struct LiveRankings:Decodable {let leaders:[LiveRankMember];let enabled:Bool;let automatic:Bool?}
 private struct LiveRankProfile:Decodable {let profile:LiveRankMember}
-private struct LiveRankVisibility:Decodable {let enabled:Bool}
 private struct LiveLeaderboardSection:View {
     let token:String
     @State private var data:LiveRankings?
     @State private var profile:LiveRankMember?
     @State private var error=""
     @State private var busy=false
-    @State private var consent=false
     private let root="/v1/auth/awards/leaderboard"
     var body:some View{
         Section("Top 5 rankings"){
             if !error.isEmpty{Text(error).foregroundStyle(.red)}
             if let data{
-                if data.leaders.isEmpty{Text("No participants yet.")}
-                ForEach(data.leaders){r in
-                    Button{perform{let v:LiveRankProfile=try await liveRequest(root+"/profile/"+r.id,token:token);profile=v.profile}}label:{
-                        HStack(spacing:10){Text(String(r.rank)).font(.headline);VStack(alignment:.leading){Text(r.fullName).font(.headline);Text(r.institutions.isEmpty ? "No joined institutions":r.institutions.map(liveInstitutionDisplayName).joined(separator:" · ")).font(.caption).foregroundStyle(.secondary)};Spacer();Text(String(r.points)+" pts").font(.subheadline.bold())}
-                    }.disabled(busy)
+                if data.automatic != true {Text("Automatic rankings require the updated API.")}
+                else if data.leaders.isEmpty{Text("No ranked members yet.")}
+                else {
+                    ForEach(data.leaders){r in
+                        Button{profile=r}label:{
+                            HStack(spacing:10){Text(String(r.rank)).font(.headline);Text(r.fullName).font(.headline);Spacer();Text(String(r.points)+" pts").font(.subheadline.bold())}
+                        }
+                    }
                 }
-                Text("Optional: share your full name, activity points and joined institution names with signed-in members. Withdraw anytime.").font(.caption)
-                Button(data.enabled ? "Leave rankings":"Join rankings"){if data.enabled{change(false)}else{consent=true}}.disabled(busy)
+                Text("Rankings are automatic. Personal identities and institution memberships are private.").font(.caption)
             }else if error.isEmpty{ProgressView()}
-            Button("Refresh rankings"){Task{await load()}}.disabled(busy)
         }
-        .task(id:token){await load()}
-        .confirmationDialog("Share your full name, total activity points and joined institution names with signed-in members?",isPresented:$consent,titleVisibility:.visible){Button("Join rankings"){change(true)};Button("Cancel",role:.cancel){}}
+        .task(id:token){while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
         .sheet(item:$profile){r in
             NavigationStack{
-                Form{
-                    Section{Text(r.fullName).font(.title.bold());Text("Rank "+String(r.rank)+" · "+String(r.points)+" activity points")}
-                    Section("Institutions"){if r.institutions.isEmpty{Text("No joined institutions.")};ForEach(r.institutions,id:\.self){name in Text(liveInstitutionDisplayName(name))};Text("Joined groups do not verify affiliation.").font(.caption)}
-                }.navigationTitle("Public profile").toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){profile=nil}}}
+                Form{Section{Text(r.fullName).font(.title.bold());Text("Rank "+String(r.rank)+" · "+String(r.points)+" activity points")}}
+                .navigationTitle("Ranking details").toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){profile=nil}}}
             }
         }
     }
     @MainActor private func load() async {error="";do{data=try await liveRequest(root,token:token)}catch{if !Task.isCancelled{self.error=error.localizedDescription}}}
     @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;error="";Task{defer{busy=false};do{try await action()}catch{self.error=error.localizedDescription}}}
-    @MainActor private func change(_ enabled:Bool){perform{let _:LiveRankVisibility=try await liveRequest(root+"/visibility",["enabled":enabled],token:token);await load()}}
 }
 private struct LearningItem:Codable,Identifiable {
     let id:String;let kind:String

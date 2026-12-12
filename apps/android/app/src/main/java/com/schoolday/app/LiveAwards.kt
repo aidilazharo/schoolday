@@ -73,3 +73,36 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
  }
  delete?.let{id->AlertDialog(onDismissRequest={delete=null},title={Text("Delete private record?")},confirmButton={TextButton(onClick={delete=null;run{LiveTransport.request(root+"/delete",JSONObject().put("id",id),token);records=records.filter{it.id!=id};if(draft?.id==id)draft=null}}){Text("Delete")}},dismissButton={TextButton(onClick={delete=null}){Text("Cancel")}})}
 }
+
+@Composable internal fun AutomaticActivityLeaderboard(token:String){
+ var data by remember(token){mutableStateOf<JSONObject?>(null)}
+ var error by remember(token){mutableStateOf("")}
+ var selected by remember(token){mutableStateOf<JSONObject?>(null)}
+ LaunchedEffect(token){
+  while(true){
+   try{data=LiveTransport.request(root+"/leaderboard",token=token);error=""}
+   catch(e:CancellationException){throw e}
+   catch(_:Exception){data=null;selected=null;error="Rankings unavailable"}
+   kotlinx.coroutines.delay(20000)
+  }
+ }
+ Text("Top 5 rankings",style=MaterialTheme.typography.titleMedium)
+ if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
+ val ranking=data
+ if(ranking==null&&error.isEmpty())CircularProgressIndicator()
+ else if(ranking!=null){
+  if(!ranking.optBoolean("automatic"))Text("Automatic rankings require the updated API.")
+  else {
+   val rows=ranking.getJSONArray("leaders")
+   if(rows.length()==0)Text("No ranked members yet.")
+   for(n in 0 until rows.length()){
+    val r=rows.getJSONObject(n)
+    TextButton(onClick={selected=r},modifier=Modifier.fillMaxWidth()){
+     Row(Modifier.fillMaxWidth()){Text(r.getInt("rank").toString());Spacer(Modifier.width(12.dp));Text(r.getString("fullName"),modifier=Modifier.weight(1f));Text(r.getInt("points").toString()+" pts")}
+    }
+   }
+  }
+  Text("Rankings are automatic. Personal identities and institution memberships are private.",style=MaterialTheme.typography.bodySmall)
+ }
+ selected?.let{r->AlertDialog(onDismissRequest={selected=null},title={Text(r.getString("fullName"))},text={Text("Rank "+r.getInt("rank")+" · "+r.getInt("points")+" activity points")},confirmButton={TextButton(onClick={selected=null}){Text("Done")}})}
+}
