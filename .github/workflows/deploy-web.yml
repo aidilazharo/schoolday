@@ -1,7 +1,7 @@
 name: Web test and Pages
 on:
-  schedule:
-    - cron: '0 * * * *' # Hourly, minute zero UTC and MYT.
+  push:
+    branches: [main]
   workflow_dispatch:
 env:
   VITE_SCHOOLDAY_API_URL: https://api.schoolday.my

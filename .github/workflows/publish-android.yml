@@ -1,7 +1,7 @@
 name: Android signed release
 on:
-  schedule:
-    - cron: '0 * * * *' # Hourly, minute zero UTC and MYT.
+  push:
+    branches: [main]
   workflow_dispatch:
 env:
   SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}

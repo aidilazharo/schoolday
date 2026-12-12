@@ -64,8 +64,13 @@ printf '%s\n' "$report"
 grep -Fq 'run 102:' <<< "$report"
 grep -Fq 'publish: completed / skipped' <<< "$report"
 bash scripts/check-publishing.sh all
-[[ "$(cat "$MOCK_DISPATCHES")" == deploy-web.yml ]]
-echo "Release change gate and watchdog tests passed"
+[[ ! -e "$MOCK_DISPATCHES" ]]
+for workflow in deploy-web.yml publish-android.yml publish-ios.yml; do
+  grep -Fq "    branches: [main]" "$src/.github/workflows/$workflow"
+  grep -q "^  push:" "$src/.github/workflows/$workflow"
+  ! grep -Eq "^  schedule:|^[[:space:]]+- cron:" "$src/.github/workflows/$workflow"
+done
+echo "Commit-triggered release change gate and read-only watchdog tests passed"
 
 # godo serializes false deploy_on_push as an omitted key. Preserve strict source
 # validation while accepting that representation and rejecting true/malformed values.
