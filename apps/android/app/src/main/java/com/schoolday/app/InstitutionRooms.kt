@@ -18,6 +18,7 @@ import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.*
+import androidx.compose.material3.pulltorefresh.PullToRefreshBox
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -54,6 +55,7 @@ private data class InstitutionRoom(val id:String,val name:String,val institution
     val logoChannel:String get()=when(logoKey){"sk"->"school";"smk"->"secondary";"um"->"university";else->liveInstitutionLogoChannel(institutionId)}
 }
 private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String,val created:Long)
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onMore:()->Unit={},onThreadChanged:(Boolean)->Unit={}){
     var rooms by remember(token){mutableStateOf(emptyList<InstitutionRoom>())}
     var selected by remember(token,initialRoomId){mutableStateOf(initialRoomId)}
@@ -69,6 +71,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var joinError by remember{mutableStateOf("")}
     var retry by remember{mutableStateOf(0)}
     var refresh by remember{mutableStateOf(0)}
+    var directoryRefreshing by remember{mutableStateOf(false)}
+    fun refreshList(){if(loading||directoryRefreshing)return;directoryRefreshing=true;retry++;if(enabled){loading=true;refresh++}}
     LaunchedEffect(retry){
         directoryError=""
         val cache=withContext(Dispatchers.IO){InstitutionDirectoryCache.read(context)}
@@ -85,6 +89,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 if(!saved)directoryError="Catalogue available for this session; local save failed."
             }catch(e:CancellationException){throw e}catch(_:Exception){directoryError=if(cache!=null)"Using saved institutions. Update unavailable." else "Download institutions to search offline. Try again."}
         }
+        directoryRefreshing=false
     }
     val matches=remember(directory,search,rooms){
         val rows=directory?.optJSONArray("institutions")
@@ -118,13 +123,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         Row(Modifier.fillMaxSize()){
             if(wide||current==null){
                 Column(if(wide)Modifier.width(sidebarWidth).fillMaxHeight() else Modifier.fillMaxSize()){
-                    Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onMore){Text("More")};Spacer(Modifier.weight(1f));TextButton(onClick={focus.requestFocus()}){Text("+ Join group",color=Color(0xFF087A54))}}
+                    Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onMore){Text("More")};TextButton(onClick={refreshList()},enabled=!loading&&!directoryRefreshing){Text("Refresh")};Spacer(Modifier.weight(1f));TextButton(onClick={focus.requestFocus()}){Text("+ Join group",color=Color(0xFF087A54))}}
                     OutlinedTextField(search,{search=it},placeholder={Text("Search groups or institutions")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),shape=RoundedCornerShape(12.dp))
                     if(!enabled)Text("Institution rooms are not currently enabled.",modifier=Modifier.padding(16.dp))
                     else if(loading)Text("Loading rooms…",modifier=Modifier.padding(16.dp))
                     else if(error.isNotEmpty())Text(error,modifier=Modifier.padding(16.dp))
                     else if(rooms.isEmpty())Text("No joined groups yet. Search for a school or university to join.",modifier=Modifier.padding(16.dp))
-                    LazyColumn(Modifier.weight(1f)){
+                    PullToRefreshBox(isRefreshing=loading||directoryRefreshing,onRefresh={refreshList()},modifier=Modifier.weight(1f).fillMaxWidth()){
+                    LazyColumn(Modifier.fillMaxSize()){
                         items(visible,key={it.id}){r->
                                 Surface(color=if(r.id==selected)Color(0xFFEAEAEA) else Color.White,modifier=Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),shape=RoundedCornerShape(12.dp)){
                                     TextButton(onClick={selected=r.id},modifier=Modifier.fillMaxWidth().heightIn(min=68.dp)){
@@ -163,6 +169,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                             }
                             item{Text("Membership does not verify affiliation.",modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.bodySmall)}
                         }
+                    }
                     }
                 }
             }
