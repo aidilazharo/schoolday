@@ -74,12 +74,14 @@ export function LiveApp(){
  const [conversations,setConversations]=useState<Conversation[]>([]);
  const [rooms,setRooms]=useState<Room[]>([]),[roomId,setRoomId]=useState(''),[roomError,setRoomError]=useState(''),[roomsLoading,setRoomsLoading]=useState(false);
  const roomCapability=service?.capabilities.institutionRooms===true;
+ const [roomRevision,setRoomRevision]=useState(0);
+ const pullStart=useRef<{x:number;y:number;id:number}|null>(null);
  useEffect(()=>{
   if(!session||!roomCapability){setRooms([]);setRoomId('');return}
   let active=true,timer:number|undefined;setRoomsLoading(true);
   const poll=async()=>{try{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);if(active){setRooms(v.rooms);setRoomError('')}}catch(e){if(active){if(e instanceof ApiError&&(e.status===401||e.status===403)){setRooms([]);setRoomId('')}setRoomError('Connection unavailable. Retrying…')}}finally{if(active){setRoomsLoading(false);timer=window.setTimeout(poll,20000)}}};
   void poll();return()=>{active=false;window.clearTimeout(timer)};
- },[session,roomCapability]);
+ },[session,roomCapability,roomRevision]);
  const activeRoom=rooms.find(r=>r.id===roomId);
 
  const [listError,setListError]=useState(''),[listLoading,setListLoading]=useState(false),[listRevision,setListRevision]=useState(0);
@@ -99,6 +101,7 @@ export function LiveApp(){
   finally{if(!stopped){setListLoading(false);timer=window.setTimeout(load,20000)}}};
   void load();return()=>{stopped=true;window.clearTimeout(timer)};
  },[session,messagingAvailable,listRevision]);
+ function refreshChatList(){if(roomsLoading||listLoading||busy)return;if(roomCapability){setRoomsLoading(true);setRoomRevision(n=>n+1)}if(messagingAvailable){setListLoading(true);setListRevision(n=>n+1)}void refreshService()}
  const selected=conversations.find(c=>c.id===selectedId);
  const filtered=conversations.filter(c=>c.peerEmail.toLowerCase().includes(search.trim().toLowerCase()));
 
@@ -173,13 +176,14 @@ export function LiveApp(){
   <div className="live-sidebar-top"><span>{navLabel(menuCategory,'en')}</span><NotificationBell key={session.user.id} token={session.token} request={api} onClick={()=>showPanel('notifications')}/><button type="button" className="live-account-shortcut" aria-label="Profile" disabled={busy} onClick={()=>{setMenuCategory('Me');showPanel('profile')}}>{session.user.fullName.slice(0,1).toUpperCase()}</button></div>
   <div className="live-chat-list-heading"><button type="button" onClick={()=>{setMenuCategory('Connect');groupSearchRef.current?.focus()}} className="live-new-chat">Join group</button><button type="button" disabled={busy||!messagingAvailable} onClick={()=>showPanel('new')} className="live-new-chat">+ New chat</button><button type="button" className="live-new-chat" onClick={()=>{setMenuCategory('Connect');showPanel('modules')}}>More</button></div>
   <label className="live-chat-search"><span>Search chats</span><svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6.5"/><path d="m16 16 5 5"/></svg><input type="search" ref={groupSearchRef} aria-label="Search groups, institutions or contacts" placeholder="Search groups or institutions" value={search} onChange={e=>setSearch(e.target.value)}/></label>
-  <div className="live-chat-list" aria-label="Conversation list">
+  <div className="live-chat-list" aria-label="Conversation list" style={{overscrollBehaviorY:"contain"}} onTouchStart={e=>{const t=e.touches[0];pullStart.current=e.touches.length===1&&e.currentTarget.scrollTop<=0&&t?{x:t.clientX,y:t.clientY,id:t.identifier}:null}} onTouchMove={e=>{const start=pullStart.current,t=e.touches[0];if(start&&(!t||e.touches.length!==1||e.currentTarget.scrollTop>0||t.clientY<start.y-8||Math.abs(t.clientX-start.x)>48))pullStart.current=null}} onTouchCancel={()=>{pullStart.current=null}} onTouchEnd={e=>{const start=pullStart.current;pullStart.current=null;const t=Array.from(e.changedTouches).find(t=>t.identifier===start?.id);if(start&&t&&e.currentTarget.scrollTop<=0&&t.clientY-start.y>=72&&t.clientY-start.y>Math.abs(t.clientX-start.x)*1.5)refreshChatList()}}>
+   <button type="button" className="live-new-chat" disabled={roomsLoading||listLoading||busy} onClick={refreshChatList}>{roomsLoading||listLoading?"Updating…":"Refresh chats"}</button>
    {roomsLoading&&<p className="live-list-note">Loading institution rooms…</p>}
    {roomError&&<p role="status" className="live-list-note">{roomError}</p>}
    <InstitutionRoomList rooms={rooms} selected={roomId} search={search} onSelect={r=>{clearChat();setRoomId(r.id);setPanel('room');setMobileDetail(true)}}/>
    {roomCapability&&!rooms.length&&!roomsLoading&&!roomError&&<p className="live-list-note">No joined groups yet. Search for a school or university to join.</p>}
    {!roomCapability&&<p className="live-list-note">Institution rooms are not currently enabled.</p>}
-   {search.trim().length>=2&&<LiveInstitutionDirectory token={session.token} enabled={roomCapability} queryOverride={search} joinedIds={rooms.filter(r=>r.id.startsWith('community-')).map(r=>r.institutionId)} onJoined={async id=>{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);setRooms(v.rooms);clearChat();setSearch('');setRoomId(id);setPanel('room');setMobileDetail(true)}}/>}
+   {search.trim().length>=2&&<LiveInstitutionDirectory token={session.token} enabled={roomCapability} queryOverride={search} refreshRevision={roomRevision} joinedIds={rooms.filter(r=>r.id.startsWith('community-')).map(r=>r.institutionId)} onJoined={async id=>{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);setRooms(v.rooms);clearChat();setSearch('');setRoomId(id);setPanel('room');setMobileDetail(true)}}/>}
    <h2 className="live-private-label">Private chats</h2>
    {listLoading&&<p className="live-list-note">Loading conversations…</p>}
    {listError&&<p className="live-list-note" role="status">{listError} <button type="button" onClick={()=>setListRevision(n=>n+1)}>Retry</button></p>}
@@ -214,7 +218,7 @@ export function LiveApp(){
  {status&&<p role="status">{status}</p>}{!session&&<footer className="live-auth-version"><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small>Service status</small></span></footer>}</main>
 }
 
-function LiveInstitutionDirectory({token,enabled,onJoined,queryOverride,joinedIds=[]}:{token:string;enabled:boolean;onJoined:(id:string)=>Promise<void>;queryOverride?:string;joinedIds?:string[]}){
+function LiveInstitutionDirectory({token,enabled,onJoined,queryOverride,joinedIds=[],refreshRevision=0}:{token:string;enabled:boolean;onJoined:(id:string)=>Promise<void>;queryOverride?:string;joinedIds?:string[];refreshRevision?:number}){
  const [joining,setJoining]=useState(''),[joinError,setJoinError]=useState('');
  async function join(id:string){if(joining)return;setJoining(id);setJoinError('');let joined=false;try{const v=await api<{roomId:string}>('/v1/rooms/community/join',{institutionId:id},token);if(typeof v.roomId!=='string'||!/^community-[a-f0-9]{64}$/.test(v.roomId))throw Error('Invalid group response');joined=true;await onJoined(v.roomId)}catch(e){const detail=e instanceof ApiError?(e.status===404&&e.message.startsWith('Room unavailable')?'Group joining is not available on this server (HTTP 404).':e.message):'Check connection and retry.';setJoinError((joined?'Group joined, but opening the room failed: ':'Unable to join group: ')+detail)}finally{setJoining('')}}
  const [pack,setPack]=useState<InstitutionPack|null>(null),[search,setSearch]=useState(''),[error,setError]=useState(''),[retry,setRetry]=useState(0);
@@ -222,7 +226,7 @@ function LiveInstitutionDirectory({token,enabled,onJoined,queryOverride,joinedId
   async function load(){
    const cached=await readInstitutionCache(base).catch(()=>null);
    if(!active)return;if(cached)setPack(cached.pack);
-   if(cached&&retry===0&&Date.now()-cached.checkedAt>=0&&Date.now()-cached.checkedAt<INSTITUTION_REFRESH_MS)return;
+   if(cached&&retry===0&&refreshRevision===0&&Date.now()-cached.checkedAt>=0&&Date.now()-cached.checkedAt<INSTITUTION_REFRESH_MS)return;
    try{
     const path='/v1/institutions/MY'+(cached?'?version='+encodeURIComponent(cached.pack.version):'');
     const v=await api<unknown>(path);
@@ -236,7 +240,7 @@ function LiveInstitutionDirectory({token,enabled,onJoined,queryOverride,joinedId
    }catch{if(active)setError(cached?'Using saved institutions. Update unavailable.':'Download institutions to search offline. Try again.')}
   }
   void load();return()=>{active=false}
- },[retry]);
+ },[retry,refreshRevision]);
  const query=(queryOverride??search).trim().toLowerCase();const matching=query.length<2?[]:pack?.institutions.filter(x=>{const name=x.name.toLowerCase();const alias=name.replace(/^sekolah menengah kebangsaan /,'smk ').replace(/^sekolah kebangsaan /,'sk ').replace(/^sekolah jenis kebangsaan \(c\) /,'sjkc ').replace(/^sekolah jenis kebangsaan \(t\) /,'sjkt ');return !joinedIds.includes(x.id)&&[name,alias,name.replace(/\(([ct])\)/g,'$1'),x.canonicalName||'',x.state||'',x.code||''].join(' ').toLowerCase().includes(query)})??[];
  return <div className={queryOverride===undefined?"live-detail-scroll":"live-inline-directory"}><section className="live-card live-module-menu"><h2>Find a group</h2><p>Join a school or university community chat. Membership does not verify affiliation.</p>{!enabled&&<p role="status">Group joining is unavailable. The API must enable institution rooms.</p>}{joinError&&<p role="alert">{joinError}</p>}{queryOverride===undefined&&<label>Search schools and universities<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>}{!pack&&!error&&<p>Downloading directory…</p>}{error&&<><p role="alert">{error}</p><button onClick={()=>setRetry(n=>n+1)}>Retry</button></>}{pack&&<><p>{pack.coverage==='featured-only'?'Featured institutions only · Nationwide data pending':pack.institutions.length+' searchable groups · Local search'}</p>{!error&&queryOverride===undefined&&<button type="button" onClick={()=>setRetry(n=>n+1)}>Update directory</button>}{matching.slice(0,250).map(i=><button type="button" className="live-directory-row" key={i.id} disabled={!enabled||!!joining} onClick={()=>void join(i.id)}><GroupAvatar channel={institutionLogoChannel(i.id)} title={institutionDisplayName(i.name)} size={40}/><strong>{institutionDisplayName(i.name).toUpperCase()}</strong><small>{i.kind} · {joining===i.id?'Joining…':'Join'}</small></button>)}{matching.length>250&&<p>Refine your search to see more results.</p>}{query.length<2?<p>Enter at least 2 characters to find a group.</p>:!matching.length&&<p>No matching institutions.</p>}</>}</section></div>
 }
