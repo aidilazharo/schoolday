@@ -11,10 +11,10 @@
     "released"
   ],
   "policy": {
-    "selection": "24-hour current-main platform CI repair first, independently of unrelated project test failures; otherwise one explicitly eligible dependency-ready P0/P1 task. No automatic source push while an open PR exists.",
+    "selection": "Implementation first: select one explicitly eligible, dependency-ready unfinished P0/P1 task, prioritize P0 then P1, resume an existing implementation when safe. Use maintenance (current-main CI repair, defects, duplicate or overlapping features, and log triage) only when no actionable implementation task remains. A build or safety blocker directly preventing selected implementation may be repaired as part of that implementation. No automatic source push while an open PR exists.",
     "completed": "retain commit and test evidence; regression-passing changes are partial with implementationStatus=acceptance_pending until task-specific acceptance is verified; only verified or released prerequisites unlock work",
     "autoMerge": true,
-    "automaticImplementation": "ATGV VSIX attempt first; Schoolday build-only checks on every main revision at any hour and watchdog recovery of missing checks. Central controller reviews platform CI failures and eligible backlog separately from other project checkpoints. Independent Linux regression and exact-SHA candidate CI before fast-forwarding main. Store/Pages publication remains hourly.",
+    "automaticImplementation": "ATGV VSIX attempt first on shared runners; Schoolday implementation-first coding cycle, with independent build-only checks on every main revision and watchdog recovery of missing checks. Use maintenance only when there is no actionable eligible implementation; independent Linux regression and exact-SHA candidate CI before fast-forwarding main. Store/Pages publication remains hourly. Record the selected task, source/test evidence or precise blocker in repository or authorized logs without chat reports.",
     "scope": "Explicitly eligible web tasks SD-007, SD-008, SD-010, SD-026, SD-028 and SD-029 and native presentation-only tasks SD-048 (Android), SD-049 (iOS). Exact-main CI source repairs use the failing platform only. Security, identity, safeguarding, payments, data migrations, native signing, and physical-device acceptance remain gated; no automatic task acceptance.",
     "platformCiRepair": true,
     "platformCandidateValidation": true
