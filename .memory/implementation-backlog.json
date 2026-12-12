@@ -458,7 +458,7 @@
         "SD-020"
       ],
       "platform": "all",
-      "acceptance": "FCM/APNs/Web Push, opt-in, no sensitive lock-screen content, supported-browser fallback. Push notifications should only signal new activity; recipients fetch authorized encrypted payload and save locally, foreground/background sync validation.",
+      "acceptance": "FCM/APNs/Web Push, opt-in, no sensitive lock-screen content, supported-browser fallback. Push notifications should only signal new activity; recipients fetch authorized encrypted payload and save locally, foreground/background sync validation. Automatically register device push after explicit OS/browser consent and retry on authenticated foreground/reconnect; show sanitized provider registration and delivery diagnostics; institution-branded group notifications with per-device privacy opt-in and no message content.",
       "evidence": [
         "apps/api/migrations/011-notifications.sql",
         "apps/api/src/notifications.mjs",
@@ -1430,6 +1430,24 @@
         "Version-aware API and local public directory cache source changes; API negotiation test. Sub-group service and offline auth remain unfinished."
       ],
       "source": "2026-12-12 local institutions and sub-group catalogue requirement",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-079",
+      "area": "Notifications",
+      "title": "Institution branded group notifications and local logo presentation",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [
+        "SD-025",
+        "SD-074"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Authorized group notification title uses institution name and generic body, known bundled logo on Android and Web, fallback Schoolday icon when unavailable; explicit per-session registered-device opt-in, no sender/message body or unauthorized group details, reset preference on account/session rebind, migration 014 and real-device tests. Remaining: iOS rich notification service extension/attachment if supported (system app icon cannot be changed); additional verified logos, per-device preference parity and automatic push registration; full delivery and locked-screen acceptance.",
+      "evidence": [
+        "Notification payload, migration 014, Android/Web presentation, iOS title and privacy control, synthetic unit tests committed; CI and production deployment pending."
+      ],
+      "source": "2026-12-12 institution name and logo notification requirement",
       "autoEligible": false
     }
   ]

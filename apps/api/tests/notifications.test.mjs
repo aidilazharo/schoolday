@@ -2,6 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fcmCredentials} from '../src/fcm-credentials.mjs';
 import {validDevice,pushConfig,enqueueMessage} from '../src/notifications.mjs';
+import {notificationPresentation} from '../src/notification-presentation.mjs';
 test('push device validation rejects arbitrary URL hosts, credentials and invalid tokens',()=>{
  const keys={p256dh:'A'.repeat(87),auth:'A'.repeat(22)};
  for(const endpoint of ['https://127.0.0.1/push','https://fcm.googleapis.com.evil.invalid/push','http://fcm.googleapis.com/push','https://user:password@fcm.googleapis.com/push','https://fcm.googleapis.com:8443/push'])assert.equal(validDevice({platform:'web',subscription:{endpoint,keys}}),null);
@@ -42,4 +43,12 @@ test('FCM supports Base64 and legacy JSON without exposing secrets',()=>{
  }
  assert.equal(fcmCredentials({...base64,SCHOOLDAY_FCM_PROJECT_ID:''}),null);
  assert.equal(fcmCredentials({...project,SCHOOLDAY_FCM_SERVICE_ACCOUNT_JSON:'{invalid'}),null);
+});
+
+test('institution branding only for opted-in authorized group metadata; generic fallback',()=>{
+ const row={kind:'group',show_institution:true,institution_id:'my-smk-cyberjaya',institution_name:'SMK CYBERJAYA',institution_kind:'school'};
+ assert.deepEqual(notificationPresentation(row),{title:'SMK Cyberjaya',body:'You have a new notification.',logoKey:'smk'});
+ for(const changed of [{show_institution:false},{kind:'private'},{kind:'test'},{institution_name:null}])assert.equal(notificationPresentation({...row,...changed}).title,'Schoolday');
+ assert.equal(notificationPresentation({...row,institution_id:'other',institution_name:'SEKOLAH KEBANGSAAN EXAMPLE'}).title,'SK EXAMPLE');
+ assert.equal(notificationPresentation({...row,institution_id:'other'}).logoKey,'');
 });

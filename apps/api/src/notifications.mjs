@@ -38,8 +38,9 @@ export async function notificationRoute({path,req,res,user,pool,one,body,transac
   await rate('notify:read:'+id,720);
   const {rows}=await pool.query('SELECT id,kind,created,read_at FROM notifications WHERE user_id=$1 AND created>$2 ORDER BY created DESC,id LIMIT 100',[id,now-30*86400000]);
   const n=await one(pool,'SELECT count(*) AS n FROM notifications WHERE user_id=$1 AND read_at IS NULL AND created>$2',[id,now-30*86400000]);
-  const d=await one(pool,'SELECT count(*) AS n FROM notification_devices WHERE user_id=$1 AND session_digest=$2',[id,currentDigest]);
-  return send(res,200,{items:rows.map(r=>({id:r.id,kind:r.kind,created:Number(r.created),read:r.read_at!==null})),unread:Number(n.n),devices:Number(d.n),providers:pushConfig()});
+  const d=await one(pool,"SELECT count(*) AS n,COALESCE(bool_and(COALESCE((to_jsonb(d)->>'show_institution')::boolean,false)),false) AS branded FROM notification_devices d WHERE user_id=$1 AND session_digest=$2",[id,currentDigest]);
+  const branding=await one(pool,"SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='notification_devices' AND column_name='show_institution') AS ready",[]);
+  return send(res,200,{items:rows.map(r=>({id:r.id,kind:r.kind,created:Number(r.created),read:r.read_at!==null})),unread:Number(n.n),devices:Number(d.n),institutionBranding:branding?.ready===true,showInstitution:d.branded===true,providers:pushConfig()});
  }
  if(req.method!=='POST')fail(404,'Notification action unavailable');
  await rate('notify:write:'+id,120);
@@ -47,14 +48,24 @@ export async function notificationRoute({path,req,res,user,pool,one,body,transac
  if(path===root+'/register'){
   const d=validDevice(b);if(!d)fail(400,'Invalid push device');
   if(!pushConfig()[d.platform])fail(503,'Push provider is not configured');
+  const branding=await one(pool,"SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='notification_devices' AND column_name='show_institution') AS ready",[]);
   await transaction(async db=>{
    await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[id]);
+   if(branding?.ready)await db.query('UPDATE notification_devices SET show_institution=false WHERE id=$1 AND (user_id<>$2 OR session_digest<>$3)',[d.id,id,currentDigest]);
    const n=await one(db,'SELECT count(*) AS n FROM notification_devices WHERE user_id=$1 AND id<>$2',[id,d.id]);
    if(Number(n.n)>=20)fail(409,'Device limit reached; sign out unused sessions');
    // Remove previous account's deliveries before rebinding the physical device.
    await db.query('DELETE FROM notification_deliveries WHERE device_id=$1 AND EXISTS(SELECT 1 FROM notification_devices WHERE id=$1 AND (user_id<>$2 OR session_digest<>$3))',[d.id,id,currentDigest]);
    await db.query('INSERT INTO notification_devices(id,user_id,session_digest,platform,subscription,updated) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,session_digest=excluded.session_digest,subscription=excluded.subscription,updated=excluded.updated',[d.id,id,currentDigest,d.platform,d.subscription,now]);
   });
+  return send(res,200,{ok:true});
+ }
+ if(path===root+'/branding'){
+  if(typeof b.showInstitution!=='boolean')fail(400,'Choose notification privacy preference');
+  const ready=await one(pool,"SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='notification_devices' AND column_name='show_institution') AS ready",[]);
+  if(!ready?.ready)fail(503,'Notification branding requires migration 014');
+  const result=await pool.query('UPDATE notification_devices SET show_institution=$3 WHERE user_id=$1 AND session_digest=$2',[id,currentDigest,b.showInstitution]);
+  if(!result.rowCount)fail(409,'Register this device first');
   return send(res,200,{ok:true});
  }
  if(path===root+'/disable'){

@@ -1478,7 +1478,7 @@ private func notificationSessionKey(_ token:String)->String{SHA256.hash(data:Dat
 private struct NotificationInbox:Decodable {
     struct Item:Decodable,Identifiable {let id:String;let kind:String;let created:Int64;let read:Bool}
     struct Providers:Decodable {let ios:Bool}
-    let items:[Item];let unread:Int;let devices:Int;let providers:Providers
+    let items:[Item];let unread:Int;let devices:Int;let providers:Providers;let institutionBranding:Bool?;let showInstitution:Bool?
 }
 private struct NotificationEntryView:View {
     let token:String;let onOpen:()->Void
@@ -1522,6 +1522,10 @@ private struct LiveNotificationsView:View {
                         if !push.token.isEmpty {let _:LiveOK=try await liveRequest(root+"/register",["platform":"ios","token":push.token],token:token)}
                         notice="Registration requested. Refresh and send a test after registration."
                     }}.disabled(busy || !data.providers.ios)
+                    if data.institutionBranding == true && data.devices>0 {
+                        Toggle("Show institution name in notifications",isOn:Binding(get:{data.showInstitution==true},set:{value in perform{let _:LiveOK=try await liveRequest(root+"/branding",["showInstitution":value],token:token)}})).disabled(busy)
+                        Text("May reveal institution membership on your lock screen. iOS retains the Schoolday app icon.").font(.caption)
+                    }
                     Button("Disable push"){perform{let _:LiveOK=try await liveRequest(root+"/disable",[:],token:token);push.reset();notice="Push disabled."}}.disabled(busy)
                     Button("Send test notification"){perform{let _:LiveOK=try await liveRequest(root+"/test",[:],token:token);notice="Test queued. Check device notifications."}}.disabled(busy || data.devices==0)
                 }

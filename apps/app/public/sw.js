@@ -19,5 +19,11 @@ self.addEventListener('fetch',event=>{
  else if(u.pathname.startsWith(scope.pathname+'assets/'))event.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(event.request))||fetch(event.request)})());
 });
 
-self.addEventListener('push',event=>{event.waitUntil(self.registration.showNotification('Schoolday',{body:'You have a new notification. Open Schoolday to view it.',tag:'schoolday',data:{url:scope.href}}))});
+self.addEventListener('push',event=>{
+ let data={};try{data=event.data?.json()||{}}catch{}
+ const title=typeof data.title==='string'&&data.title.length>0&&data.title.length<=120&&!/[\u0000-\u001f\u007f]/.test(data.title)?data.title:'Schoolday';
+ const key=['sk','smk','um'].includes(data.logoKey)?data.logoKey:null;
+ const icon=key?new URL('assets/institution-notification-'+key+'.png',scope).href:undefined;
+ event.waitUntil(self.registration.showNotification(title,{body:'You have a new notification.',...(icon?{icon}:{}),tag:'schoolday',data:{url:scope.href}}));
+});
 self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const target=windows.find(c=>c.url.startsWith(scope.href));if(target)await target.focus();else await self.clients.openWindow(scope.href)})())});

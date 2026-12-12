@@ -18,6 +18,7 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
@@ -53,7 +54,12 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   if(!notificationsAllowed(this)||prefs(this).getString("session",null)==null)return
   makeChannel(this)
   val target=PendingIntent.getActivity(this,0,Intent(this,MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP),PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
-  val n=Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Schoolday").setContentText("You have a new notification. Open Schoolday to view it.").setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(target).build()
+  val title=message.data["title"]?.takeIf{it.isNotBlank()&&it.length<=120&&it.none{c->c.isISOControl()}}?:"Schoolday"
+  val key=message.data["logoKey"]
+  val builder=Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle(title).setContentText("You have a new notification.").setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(target)
+  if(key in setOf("sk","smk","um"))InstitutionLogoData.images[key]?.let{builder.setLargeIcon(it.asAndroidBitmap())}
+  builder.setPublicVersion(Notification.Builder(this,channel).setSmallIcon(android.R.drawable.ic_dialog_email).setContentTitle("Schoolday").setContentText("You have a new notification.").build())
+  val n=builder.build()
   getSystemService(NotificationManager::class.java).notify(141,n)
  }
  override fun onNewToken(token:String){/* Re-register on the next authenticated foreground refresh. Never store a session token here. */}
@@ -101,6 +107,13 @@ class SchooldayMessagingService:FirebaseMessagingService(){
    Text(d.getInt("unread").toString()+" unread")
    Text(if(!configured(c))"Firebase build configuration missing" else if(!d.getJSONObject("providers").getBoolean("android"))"FCM server not configured" else if(d.getInt("devices")>0)"Push registered for this session" else "Push not registered")
    Button(enabled=!busy&&configured(c)&&d.getJSONObject("providers").getBoolean("android"),onClick={if(Build.VERSION.SDK_INT>=33&&!permitted(c))permission.launch(Manifest.permission.POST_NOTIFICATIONS)else enable()}){Text("Register / refresh push")}
+   if(d.optBoolean("institutionBranding")&&d.getInt("devices")>0){
+    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+     Switch(checked=d.optBoolean("showInstitution"),enabled=!busy,onCheckedChange={v->run{LiveTransport.request(root+"/branding",JSONObject().put("showInstitution",v),token)}})
+     Text("Show institution name and logo in notifications")
+    }
+    Text("May reveal institution membership on your lock screen.",style=MaterialTheme.typography.bodySmall)
+   }
    TextButton(enabled=!busy,onClick={run{LiveTransport.request(root+"/disable",JSONObject(),token);clearSchooldayPush(c);notice="Push disabled"}}){Text("Disable push")}
    TextButton(enabled=!busy&&d.getInt("devices")>0,onClick={run{LiveTransport.request(root+"/test",JSONObject(),token);notice="Test queued; check device"}}){Text("Send test notification")}
    TextButton(enabled=!busy&&d.getInt("unread")>0,onClick={run{LiveTransport.request(root+"/read",JSONObject(),token)}}){Text("Mark all read")}
