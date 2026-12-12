@@ -40,3 +40,8 @@ __pycache__/
 
 # Derived store listing artwork; never commit generated store output.
 /store-listing/generated/
+
+# Generated web institution notification crests; keep canonical sources tracked.
+/apps/app/public/assets/institution-notification-sk.png
+/apps/app/public/assets/institution-notification-smk.png
+/apps/app/public/assets/institution-notification-um.png
