@@ -72,6 +72,9 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium
           node scripts/responsive-check.mjs
+      - name: Verify offline PWA launch before publication
+        working-directory: apps/app
+        run: SCHOOLDAY_WEB_PATH=/ node scripts/pwa-offline-check.mjs
       - uses: actions/upload-artifact@v4
         if: always()
         with:

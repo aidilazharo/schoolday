@@ -1,6 +1,7 @@
 // Cache only versioned local shell/assets, never call or game messages.
-const CACHE='schoolday-shell-vdev';
 const scope=new URL('./',self.location.href);
+const CACHE_PREFIX='schoolday-shell-'+encodeURIComponent(scope.pathname)+':';
+const CACHE=CACHE_PREFIX+'schoolday-shell-vdev';
 self.addEventListener('install',event=>event.waitUntil((async()=>{
  const cache=await caches.open(CACHE);
  const manifest=await fetch(new URL('precache.json',scope),{cache:'reload'});
@@ -11,7 +12,7 @@ self.addEventListener('install',event=>event.waitUntil((async()=>{
  await cache.addAll([...files,'manifest.webmanifest','schoolday-icon.svg'].map(p=>new URL(p,scope).href));await cache.put(scope,shell);
  await self.skipWaiting();
 })()));
-self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith('schoolday-shell-')&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
+self.addEventListener('activate',event=>event.waitUntil((async()=>{const keys=await caches.keys();await Promise.all(keys.filter(k=>k.startsWith(CACHE_PREFIX)&&k!==CACHE).map(k=>caches.delete(k)));await self.clients.claim()})()));
 self.addEventListener('fetch',event=>{
  const u=new URL(event.request.url);
  if(event.request.method!=='GET'||u.origin!==scope.origin||!u.pathname.startsWith(scope.pathname))return;
