@@ -29,13 +29,22 @@ SIGNALS = {
 }
 UUID = re.compile(r"^[0-9a-f-]{36}$")
 
+def doctl_auth(environment=None):
+    # Cron DO_TOKEN is authoritative when supplied. doctl only honors its
+    # environment token in the default context; do not save it or put it in argv.
+    env = dict(os.environ if environment is None else environment)
+    token = next((env.get(key) for key in ("DO_TOKEN", "DIGITALOCEAN_ACCESS_TOKEN", "DIGITALOCEAN_TOKEN") if env.get(key)), None)
+    for key in ("DO_TOKEN", "DIGITALOCEAN_TOKEN", "DIGITALOCEAN_ACCESS_TOKEN"):
+        env.pop(key, None)
+    if token:
+        env["DIGITALOCEAN_ACCESS_TOKEN"] = token
+    return ("default" if token else "schoolday"), env
+
 def cli(*args):
-    env = dict(os.environ)
-    for name in ("DIGITALOCEAN_ACCESS_TOKEN", "DIGITALOCEAN_TOKEN", "DO_TOKEN"):
-        env.pop(name, None)
+    context, env = doctl_auth()
     try:
         result = subprocess.run(
-            ["doctl", "--context", "schoolday", *args],
+            ["doctl", "--context", context, *args],
             capture_output=True, text=True, errors="replace", env=env, timeout=10,
         )
         if result.returncode:
@@ -218,7 +227,7 @@ def check_deployment_versions():
         return 1
 
 def main():
-    print("Schoolday DigitalOcean read-only diagnostic; context=schoolday", flush=True)
+    print("Schoolday DigitalOcean read-only diagnostic; context=" + doctl_auth()[0], flush=True)
     api_only = sys.argv[1:] == ["--api-only"]
     if sys.argv[1:] and not api_only:
         return 2

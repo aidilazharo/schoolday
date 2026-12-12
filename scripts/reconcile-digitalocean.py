@@ -155,11 +155,9 @@ def inspect(kind, app_id, repair, target):
         return fail("service-config")
     # doctl accepts JSON via stdin. The complete spec stays in memory and
     # stdout/stderr are never printed; unrelated secret values are unchanged.
-    env = dict(os.environ)
-    for key in ("DIGITALOCEAN_ACCESS_TOKEN", "DIGITALOCEAN_TOKEN", "DO_TOKEN"):
-        env.pop(key, None)
+    context, env = watch.doctl_auth()
     try:
-        result = subprocess.run(["doctl", "--context", "schoolday", "apps", "update", app_id, "--spec", "-", "--output", "json"], input=json.dumps(updated), capture_output=True, text=True, env=env, timeout=20)
+        result = subprocess.run(["doctl", "--context", context, "apps", "update", app_id, "--spec", "-", "--output", "json"], input=json.dumps(updated), capture_output=True, text=True, env=env, timeout=20)
         if result.returncode:
             print("Schoolday app: doctl update rejected; verify app:update permission and app spec", flush=True)
             return fail("service-config")
