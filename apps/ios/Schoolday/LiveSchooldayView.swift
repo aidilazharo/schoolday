@@ -729,9 +729,10 @@ private struct LiveInstitutionRooms:View {
                     if search.trimmingCharacters(in:.whitespacesAndNewlines).count>=2 {
                         Text("Find a group").font(.caption.bold()).foregroundStyle(.secondary).padding(10)
                         if !joinError.isEmpty{Text(joinError).font(.caption).padding(8)}
-                        if !directoryError.isEmpty{Text(directoryError).font(.caption);Button("Retry"){Task{await loadDirectory()}}}
+                        if !directoryError.isEmpty{Text(directoryError).font(.caption);Button("Retry"){Task{await loadDirectory(force:true)}}}
                         else if directory==nil{ProgressView("Loading institutions…")}
                         else if matches.isEmpty{Text("No new matching institutions.").font(.caption).padding(8)}
+                        if directory != nil && directoryError.isEmpty{Button("Update directory"){Task{await loadDirectory(force:true)}}.font(.caption)}
                         ForEach(matches){item in
                             Button{Task{await join(item)}}label:{
                                 HStack{LiveInstitutionDirectoryRow(item:item);Spacer();Text(joining==item.id ? "Joining…" : "Join").font(.caption)}
@@ -744,10 +745,13 @@ private struct LiveInstitutionRooms:View {
             }
         }.padding(.top,8)
     }
-    @MainActor private func loadDirectory() async {
+    @MainActor private func loadDirectory(force:Bool=false) async {
         directoryError=""
-        do {let p:PublicInstitutionPack=try await liveRequest("/v1/institutions/MY");if !Task.isCancelled{directory=p}}
-        catch {if !Task.isCancelled{directoryError="Directory unavailable. Try again."}}
+        let cached=InstitutionDirectoryCache.read()
+        if let cached{directory=cached.pack}
+        if !force && InstitutionDirectoryCache.fresh(cached){return}
+        do{let (p,saved)=try await InstitutionDirectoryCache.refresh(cached);if !Task.isCancelled{directory=p;if !saved{directoryError="Catalogue available for this session; local save failed."}}}
+        catch{if !Task.isCancelled{directoryError=cached == nil ? "Download institutions to search offline. Try again." : "Using saved institutions. Update unavailable."}}
     }
     @MainActor private func join(_ item:PublicInstitution) async {
         guard enabled,joining==nil else{return};joining=item.id;joinError="";defer{joining=nil}
@@ -873,11 +877,51 @@ private struct LiveInstitutionThread:View {
     }
 }
 
-private struct PublicInstitution:Decodable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?;let code:String?;let canonicalName:String?}
+private struct PublicInstitution:Codable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?;let code:String?;let canonicalName:String?}
 private extension PublicInstitution {
     var compactSchoolName:String { name.replacingOccurrences(of:"SJK(C)",with:"SJKC",options:.caseInsensitive).replacingOccurrences(of:"SJK(T)",with:"SJKT",options:.caseInsensitive) }
 }
-private struct PublicInstitutionPack:Decodable {let institutions:[PublicInstitution];let coverage:String}
+private struct PublicInstitutionPack:Codable {
+    let schemaVersion:Int;let country:String;let version:String;let institutions:[PublicInstitution];let coverage:String
+    var valid:Bool {
+        schemaVersion==1 && country=="MY" && version.range(of:"^[a-f0-9]{16}$",options:.regularExpression) != nil &&
+        ["featured-only","bundled-snapshot","imported-snapshot"].contains(coverage) && (1...31000).contains(institutions.count) &&
+        Set(institutions.map(\.id)).count==institutions.count && institutions.allSatisfy{item in
+            item.id.range(of:"^[a-zA-Z0-9_-]{1,100}$",options:.regularExpression) != nil && !item.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && item.name.count<=160 &&
+            ["school","university","college","kindergarten"].contains(item.kind) && ["primary","secondary","higher","preschool","other"].contains(item.level)
+        }
+    }
+}
+private struct InstitutionDirectorySnapshot:Codable {let pack:PublicInstitutionPack;let checkedAt:Date}
+private struct InstitutionDirectoryUnchanged:Decodable {let unchanged:Bool;let version:String}
+private enum InstitutionDirectoryCache {
+    static func location() throws -> URL {
+        let folder=try FileManager.default.url(for:.cachesDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
+        let scope=SHA256.hash(data:Data(liveBase.utf8)).prefix(8).map{String(format:"%02x",$0)}.joined()
+        return folder.appendingPathComponent("institutions-my-"+scope+".json")
+    }
+    static func read() -> InstitutionDirectorySnapshot? {
+        guard let url=try? location(),let data=try? Data(contentsOf:url),data.count<=20*1024*1024,let snapshot=try? JSONDecoder().decode(InstitutionDirectorySnapshot.self,from:data),snapshot.pack.valid else{return nil}
+        return snapshot
+    }
+    static func refresh(_ cached:InstitutionDirectorySnapshot?) async throws -> (PublicInstitutionPack,Bool) {
+        guard let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/institutions/MY"+(cached.map{"?version="+$0.pack.version} ?? "")) else{throw LiveError(text:"Account service is not configured.")}
+        var request=URLRequest(url:url);request.timeoutInterval=20
+        let (data,response)=try await liveNetwork.data(for:request)
+        guard let response=response as? HTTPURLResponse,response.statusCode==200,data.count<=20*1024*1024 else{throw LiveError(text:"Directory update unavailable.")}
+        let next:PublicInstitutionPack
+        if let cached,let same=try? JSONDecoder().decode(InstitutionDirectoryUnchanged.self,from:data),same.unchanged,same.version==cached.pack.version{next=cached.pack}
+        else{next=try JSONDecoder().decode(PublicInstitutionPack.self,from:data)}
+        guard next.valid,cached==nil || cached?.pack.coverage=="featured-only" || next.coverage != "featured-only" else{throw LiveError(text:"Invalid or incomplete catalogue.")}
+        try Task.checkCancellation()
+        let snapshot=InstitutionDirectorySnapshot(pack:next,checkedAt:Date())
+        do{try JSONEncoder().encode(snapshot).write(to:location(),options:.atomic);return(next,true)}
+        catch{return(next,false)}
+    }
+    static func fresh(_ cached:InstitutionDirectorySnapshot?) -> Bool {
+        guard let cached else{return false};let age=Date().timeIntervalSince(cached.checkedAt);return age>=0 && age<86400
+    }
+}
 private struct CommunityJoinResult:Decodable {let roomId:String;let role:String}
 private struct LiveInstitutionDirectory: View {
     let token:String
@@ -937,7 +981,7 @@ private struct LiveInstitutionDirectory: View {
             await loadDirectory()
         }
         .task(id: enabled) { await loadMemberships() }
-        .refreshable { await loadMemberships(); await loadDirectory() }
+        .refreshable { await loadMemberships(); await loadDirectory(force:true) }
     }
 
     private var directoryStatus: some View {
@@ -968,16 +1012,13 @@ private struct LiveInstitutionDirectory: View {
         do {let result:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token);if !Task.isCancelled {joinedGroups=result.rooms}}
         catch {if !Task.isCancelled {membershipError="Unable to load your groups. Pull to refresh."}}
     }
-    @MainActor private func loadDirectory() async {
-        loadError = ""
-        do {
-            let result: PublicInstitutionPack = try await liveRequest("/v1/institutions/MY")
-            guard !Task.isCancelled else { return }
-            pack = result
-        } catch {
-            guard !Task.isCancelled else { return }
-            loadError = "Directory unavailable. Try again."
-        }
+    @MainActor private func loadDirectory(force:Bool=false) async {
+        loadError=""
+        let cached=InstitutionDirectoryCache.read()
+        if let cached{pack=cached.pack}
+        if !force && InstitutionDirectoryCache.fresh(cached){return}
+        do{let (p,saved)=try await InstitutionDirectoryCache.refresh(cached);if !Task.isCancelled{pack=p;if !saved{loadError="Catalogue available for this session; local save failed."}}}
+        catch{if !Task.isCancelled{loadError=cached == nil ? "Download institutions to search offline. Try again." : "Using saved institutions. Update unavailable."}}
     }
 }
 

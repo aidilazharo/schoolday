@@ -14,6 +14,9 @@ import androidx.compose.material3.*
 import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.ui.focus.FocusRequester
 import androidx.compose.ui.focus.focusRequester
 import androidx.compose.ui.graphics.Color
@@ -51,6 +54,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var error by remember(token){mutableStateOf("")}
     var loading by remember(token){mutableStateOf(true)}
     val scope=rememberCoroutineScope()
+    val context=LocalContext.current.applicationContext
     val focus=remember{FocusRequester()}
     var directory by remember{mutableStateOf<JSONObject?>(null)}
     var directoryError by remember{mutableStateOf("")}
@@ -58,7 +62,23 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var joinError by remember{mutableStateOf("")}
     var retry by remember{mutableStateOf(0)}
     var refresh by remember{mutableStateOf(0)}
-    LaunchedEffect(retry){directoryError="";try{directory=LiveTransport.request("/v1/institutions/MY")}catch(e:CancellationException){throw e}catch(_:Exception){directoryError="Directory unavailable. Try again."}}
+    LaunchedEffect(retry){
+        directoryError=""
+        val cache=withContext(Dispatchers.IO){InstitutionDirectoryCache.read(context)}
+        if(cache!=null)directory=cache.pack
+        val age=System.currentTimeMillis()-(cache?.checkedAt?:0)
+        if(cache==null||retry>0||age<0||age>=InstitutionDirectoryCache.refreshMs){
+            try{
+                val response=LiveTransport.request("/v1/institutions/MY"+(cache?.let{"?version="+it.pack.getString("version")}?:""))
+                val next=if(cache!=null&&response.optBoolean("unchanged")&&response.optString("version")==cache.pack.getString("version"))cache.pack else response
+                require(InstitutionDirectoryCache.valid(next))
+                require(cache==null||cache.pack.optString("coverage")=="featured-only"||next.optString("coverage")!="featured-only")
+                directory=next
+                val saved=withContext(Dispatchers.IO){InstitutionDirectoryCache.write(context,next)}
+                if(!saved)directoryError="Catalogue available for this session; local save failed."
+            }catch(e:CancellationException){throw e}catch(_:Exception){directoryError=if(cache!=null)"Using saved institutions. Update unavailable." else "Download institutions to search offline. Try again."}
+        }
+    }
     val matches=remember(directory,search,rooms){
         val rows=directory?.optJSONArray("institutions")
         val joined=rooms.filter{it.id.startsWith("community-")}.map{it.institutionId}.toSet()
@@ -115,6 +135,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                                 if(directoryError.isNotEmpty()){Text(directoryError);TextButton(onClick={retry++}){Text("Retry")}}
                                 else if(directory==null)CircularProgressIndicator()
                                 else if(matches.isEmpty())Text("No new matching institutions.",modifier=Modifier.padding(12.dp))
+                                if(directory!=null&&directoryError.isEmpty())TextButton(onClick={retry++}){Text("Update directory")}
                             }
                             items(matches,key={"directory-"+it.getString("id")}){item->
                                 val id=item.getString("id")

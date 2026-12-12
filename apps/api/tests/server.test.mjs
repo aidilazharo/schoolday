@@ -110,6 +110,8 @@ test('Malaysia institution directory serves featured institutions without member
  assert.ok(pack.institutions.some(i=>i.name==='SMK Cyberjaya'));
  assert.ok(pack.institutions.some(i=>i.name.includes('Universiti Malaya')));
  assert.equal((await fetch(url+'/v1/institutions/MY',{headers:{'If-None-Match':response.headers.get('etag')}})).status,304);
+ assert.deepEqual(await (await fetch(url+'/v1/institutions/MY?version='+pack.version)).json(),{unchanged:true,version:pack.version});
+ assert.equal((await (await fetch(url+'/v1/institutions/MY?version=old')).json()).institutions.length,pack.institutions.length);
 });
 
 test('invalid optional institution snapshot falls back without leaking its path',async t=>{

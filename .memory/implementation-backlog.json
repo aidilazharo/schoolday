@@ -1260,7 +1260,7 @@
         "SD-005"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Institution header Groups action, scoped searchable classes, standards/forms, subjects, faculties, departments, programmes, courses, clubs, teachers, parents, alumni and research; main Chats search; hide restricted groups and membership metadata from unauthorized users.",
+      "acceptance": "Institution header Groups action, scoped searchable classes, standards/forms, subjects, faculties, departments, programmes, courses, clubs, teachers, parents, alumni and research; main Chats search; hide restricted groups and membership metadata from unauthorized users. Local-first scoped sub-group catalogue: cache authorized metadata per account and institution/session, refresh via versioned API snapshot/delta only, local filtering, revocation/tombstone reconciliation, no private discovery from global catalogue; offline read only within verified authorization policy.",
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false
@@ -1341,7 +1341,7 @@
         "SD-002"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Normalize requested abbreviations and UIAM name in directory, joined chats, rankings where authorized and all native views; migration 013 production verification; confirm MRSM catalogue and official logos, import permitted exact-ID assets, initials fallback, no third-party client image calls.",
+      "acceptance": "Normalize requested abbreviations and UIAM name in directory, joined chats, rankings where authorized and all native views; migration 013 production verification; confirm MRSM catalogue and official logos, import permitted exact-ID assets, initials fallback, no third-party client image calls. Local public catalogue search on all platforms, version checks and offline restart tests.",
       "evidence": [
         "Migration 013 and logo importer committed previously; live migration and expanded logo assets remain pending."
       ],
@@ -1411,6 +1411,25 @@
         "Reference bounded inventory delta planner and synthetic tests: apps/api/src/group-sync-plan.mjs and apps/api/tests/group-sync-plan.test.mjs. No device transport or authorization integration; CI and physical-device acceptance pending."
       ],
       "source": "2026-12-12 user requirement: automatically sync missing group messages and photos/videos between nearby phones over Wi-Fi or Bluetooth",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-078",
+      "area": "Community",
+      "title": "Local-first institution and authorized sub-group catalogue",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-003",
+        "SD-069",
+        "SD-070"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Public institution catalogue saved locally (web IndexedDB, native atomic app-private files); search without API requests, version negotiation, automatic update check every 24h when catalogue view opens, manual update, no downgrade to featured-only after a full snapshot, cold-start download and offline restart tests. Remaining: bundled initial snapshot for no-network first launch; durable account-scoped authorized subgroup and joined-room metadata cache with safe expiry, signed or authenticated updates, deltas/tombstones, revocation, account switch/logout, offline navigation, background scheduling where supported and native/web physical tests. Joining/creation and permission changes remain server-authorized.",
+      "evidence": [
+        "Version-aware API and local public directory cache source changes; API negotiation test. Sub-group service and offline auth remain unfinished."
+      ],
+      "source": "2026-12-12 local institutions and sub-group catalogue requirement",
       "autoEligible": false
     }
   ]

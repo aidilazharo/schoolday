@@ -16,6 +16,7 @@ import {LiveLeaderboard} from './LiveLeaderboard';
 import {LiveLearn,learnModules,type LearnModule} from './LiveLearn';
 import {LiveMe,meModules,type MeModule} from './LiveMe';
 import {prepareLiveStore} from './liveStore';
+import {readInstitutionCache,writeInstitutionCache,validInstitutionPack,INSTITUTION_REFRESH_MS,type InstitutionPack} from './institutionCache';
 import {queueEncryptedMessage,pendingEncryptedMessages,removeEncryptedMessage} from './encryptedOutbox';
 const categoryIcons:Record<string,string>={Connect:'M20 11a8 8 0 0 1-8 8H4l2-4a8 8 0 1 1 14-4Z',Learn:'m2 8 10-5 10 5-10 5-10-5Zm4 2v7q6 4 12 0v-7',Campus:'M3 21h18M5 21V9l7-5 7 5v12M10 21v-5h4v5',Achievements:'M12 3a6 6 0 1 0 0 12 6 6 0 1 0 0-12Zm-4 11-2 7 6-3 6 3-2-7',Me:'M12 4a4 4 0 1 0 0 8 4 4 0 1 0 0-8ZM4 21v-2a8 8 0 0 1 16 0v2'};
 function LiveIcon({name}:{name:string}){return <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><path d={categoryIcons[name]||modulePaths[name]||'M4 4h16v16H4z'}/></svg>}
@@ -212,14 +213,31 @@ export function LiveApp(){
  {status&&<p role="status">{status}</p>}{!session&&<footer className="live-auth-version"><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small>Service status</small></span></footer>}</main>
 }
 
-type PublicInstitution={id:string;name:string;kind:string;level:string;featured:boolean;state?:string;code?:string;canonicalName?:string};
 function LiveInstitutionDirectory({token,enabled,onJoined,queryOverride,joinedIds=[]}:{token:string;enabled:boolean;onJoined:(id:string)=>Promise<void>;queryOverride?:string;joinedIds?:string[]}){
  const [joining,setJoining]=useState(''),[joinError,setJoinError]=useState('');
  async function join(id:string){if(joining)return;setJoining(id);setJoinError('');let joined=false;try{const v=await api<{roomId:string}>('/v1/rooms/community/join',{institutionId:id},token);if(typeof v.roomId!=='string'||!/^community-[a-f0-9]{64}$/.test(v.roomId))throw Error('Invalid group response');joined=true;await onJoined(v.roomId)}catch(e){const detail=e instanceof ApiError?(e.status===404&&e.message.startsWith('Room unavailable')?'Group joining is not available on this server (HTTP 404).':e.message):'Check connection and retry.';setJoinError((joined?'Group joined, but opening the room failed: ':'Unable to join group: ')+detail)}finally{setJoining('')}}
- const [pack,setPack]=useState<{institutions:PublicInstitution[];coverage:string}|null>(null),[search,setSearch]=useState(''),[error,setError]=useState(''),[retry,setRetry]=useState(0);
- useEffect(()=>{let active=true;setError('');api<{institutions:PublicInstitution[];coverage:string}>('/v1/institutions/MY').then(p=>{if(active)setPack(p)}).catch(()=>{if(active)setError('Directory unavailable. Try again.')});return()=>{active=false}},[retry]);
+ const [pack,setPack]=useState<InstitutionPack|null>(null),[search,setSearch]=useState(''),[error,setError]=useState(''),[retry,setRetry]=useState(0);
+ useEffect(()=>{let active=true;setError('');
+  async function load(){
+   const cached=await readInstitutionCache(base).catch(()=>null);
+   if(!active)return;if(cached)setPack(cached.pack);
+   if(cached&&retry===0&&Date.now()-cached.checkedAt>=0&&Date.now()-cached.checkedAt<INSTITUTION_REFRESH_MS)return;
+   try{
+    const path='/v1/institutions/MY'+(cached?'?version='+encodeURIComponent(cached.pack.version):'');
+    const v=await api<unknown>(path);
+    if(!active)return;
+    const unchanged=!!cached&&typeof v==='object'&&v!==null&&'unchanged' in v&&v.unchanged===true&&'version' in v&&v.version===cached.pack.version;
+    const next=unchanged?cached.pack:v;
+    if(!validInstitutionPack(next))throw Error('Invalid catalogue');
+    if(cached&&cached.pack.coverage!=='featured-only'&&next.coverage==='featured-only')throw Error('Incomplete catalogue');
+    setPack(next);
+    await writeInstitutionCache(base,{pack:next,checkedAt:Date.now()}).catch(()=>{if(active)setError('Catalogue available for this session; local save failed.')});
+   }catch{if(active)setError(cached?'Using saved institutions. Update unavailable.':'Download institutions to search offline. Try again.')}
+  }
+  void load();return()=>{active=false}
+ },[retry]);
  const query=(queryOverride??search).trim().toLowerCase();const matching=query.length<2?[]:pack?.institutions.filter(x=>{const name=x.name.toLowerCase();const alias=name.replace(/^sekolah menengah kebangsaan /,'smk ').replace(/^sekolah kebangsaan /,'sk ').replace(/^sekolah jenis kebangsaan \(c\) /,'sjkc ').replace(/^sekolah jenis kebangsaan \(t\) /,'sjkt ');return !joinedIds.includes(x.id)&&[name,alias,name.replace(/\(([ct])\)/g,'$1'),x.canonicalName||'',x.state||'',x.code||''].join(' ').toLowerCase().includes(query)})??[];
- return <div className={queryOverride===undefined?"live-detail-scroll":"live-inline-directory"}><section className="live-card live-module-menu"><h2>Find a group</h2><p>Join a school or university community chat. Membership does not verify affiliation.</p>{!enabled&&<p role="status">Group joining is unavailable. The API must enable institution rooms.</p>}{joinError&&<p role="alert">{joinError}</p>}{queryOverride===undefined&&<label>Search schools and universities<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>}{!pack&&!error&&<p>Downloading directory…</p>}{error&&<><p role="alert">{error}</p><button onClick={()=>setRetry(n=>n+1)}>Retry</button></>}{pack&&<><p>{pack.coverage==='featured-only'?'Featured institutions only · Nationwide data pending':pack.institutions.length+' searchable groups'}</p>{matching.slice(0,250).map(i=><button type="button" className="live-directory-row" key={i.id} disabled={!enabled||!!joining} onClick={()=>void join(i.id)}><GroupAvatar channel={institutionLogoChannel(i.id)} title={institutionDisplayName(i.name)} size={40}/><strong>{institutionDisplayName(i.name).toUpperCase()}</strong><small>{i.kind} · {joining===i.id?'Joining…':'Join'}</small></button>)}{matching.length>250&&<p>Refine your search to see more results.</p>}{query.length<2?<p>Enter at least 2 characters to find a group.</p>:!matching.length&&<p>No matching institutions.</p>}</>}</section></div>
+ return <div className={queryOverride===undefined?"live-detail-scroll":"live-inline-directory"}><section className="live-card live-module-menu"><h2>Find a group</h2><p>Join a school or university community chat. Membership does not verify affiliation.</p>{!enabled&&<p role="status">Group joining is unavailable. The API must enable institution rooms.</p>}{joinError&&<p role="alert">{joinError}</p>}{queryOverride===undefined&&<label>Search schools and universities<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>}{!pack&&!error&&<p>Downloading directory…</p>}{error&&<><p role="alert">{error}</p><button onClick={()=>setRetry(n=>n+1)}>Retry</button></>}{pack&&<><p>{pack.coverage==='featured-only'?'Featured institutions only · Nationwide data pending':pack.institutions.length+' searchable groups · Local search'}</p>{!error&&queryOverride===undefined&&<button type="button" onClick={()=>setRetry(n=>n+1)}>Update directory</button>}{matching.slice(0,250).map(i=><button type="button" className="live-directory-row" key={i.id} disabled={!enabled||!!joining} onClick={()=>void join(i.id)}><GroupAvatar channel={institutionLogoChannel(i.id)} title={institutionDisplayName(i.name)} size={40}/><strong>{institutionDisplayName(i.name).toUpperCase()}</strong><small>{i.kind} · {joining===i.id?'Joining…':'Join'}</small></button>)}{matching.length>250&&<p>Refine your search to see more results.</p>}{query.length<2?<p>Enter at least 2 characters to find a group.</p>:!matching.length&&<p>No matching institutions.</p>}</>}</section></div>
 }
 
 function LiveActivityBalance({token}:{token:string}){const [balance,setBalance]=useState<number|null>(null);useEffect(()=>{let active=true;api<{balance:number}>('/v1/auth/activity-points',undefined,token).then(v=>{if(active)setBalance(v.balance)}).catch(()=>{if(active)setBalance(null)});return()=>{active=false}},[token]);return <p>Activity points: {balance??'—'}</p>}

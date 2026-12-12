@@ -80,6 +80,9 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
           const etag='"'+institutionDirectory.version+'"';
           res.setHeader('ETag',etag);
           if(req.headers['if-none-match']===etag){res.writeHead(304);return res.end()}
+          // Query negotiation avoids requiring custom request headers on native and web clients.
+          const known=new URL(req.url,'http://localhost').searchParams.get('version');
+          if(known===institutionDirectory.version)return json(200,{unchanged:true,version:institutionDirectory.version});
           return json(200,institutionDirectory);
         }
         if(path==='/v1/quiz/quick-practice'){
