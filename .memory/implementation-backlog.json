@@ -970,6 +970,248 @@
       "evidence": [],
       "source": "Local-first communication storage requirement",
       "autoEligible": false
+    },
+    {
+      "id": "SD-053",
+      "area": "Permissions",
+      "title": "Centralized cross-platform permission manager",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [],
+      "platform": "Android + iOS + web",
+      "acceptance": "Unify permission status, contextual opt-in requests, denial/revocation and settings navigation; separate OS authorization from provider readiness; no login gating or unused sensitive permissions; test clean install and denial/revocation.",
+      "evidence": [
+        "apps/app/src/LiveNotifications.tsx",
+        "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt",
+        "apps/ios/Schoolday/LiveSchooldayView.swift",
+        "docs/cross-platform-permissions.md"
+      ],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending"
+    },
+    {
+      "id": "SD-054",
+      "area": "Messaging",
+      "title": "Camera photo and video capture",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-019",
+        "SD-053"
+      ],
+      "platform": "Android + iOS + web",
+      "acceptance": "Contextual camera access, local preview, retake/cancel, bounded image/video capture, strip unnecessary metadata, explicit send through authorized attachment flow; test denial, interruption and compatibility.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-055",
+      "area": "Messaging",
+      "title": "Voice message recording and playback",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-019",
+        "SD-053"
+      ],
+      "platform": "Android + iOS + web",
+      "acceptance": "Opt-in microphone, visible recording, stop/cancel, duration and size limits, preview and accessible playback, authorized encrypted attachment transport and cleanup; no covert recording.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-056",
+      "area": "Messaging",
+      "title": "Photo, video and document picker integration",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-019",
+        "SD-053"
+      ],
+      "platform": "Android + iOS + web",
+      "acceptance": "Scoped system pickers/browser file selection, no broad library access; validate content and size, preview and confirm, authorized attachment flow, cancellation and unsupported-type tests.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-057",
+      "area": "Security",
+      "title": "Face ID, fingerprint and biometric app lock",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-001",
+        "SD-011",
+        "SD-053"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Opt-in native biometric app unlock and supported web WebAuthn integration (SD-012); secure fallback/recovery, no biometric template storage, account switch/logout and invalidation tests.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-058",
+      "area": "Offline",
+      "title": "Automatic authenticated nearby device discovery",
+      "priority": "P0",
+      "status": "partial",
+      "dependsOn": [
+        "SD-036",
+        "SD-053"
+      ],
+      "platform": "Android + iOS; web where supported",
+      "acceptance": "Discover opted-in authenticated paired contacts via supported Wi-Fi/BLE, scoped identifiers, no public identity broadcast, verified transport badges, cancellation, battery limits, peer authentication and device tests; browser fallback.",
+      "evidence": [
+        "apps/ios/Schoolday/NearbyLan.swift",
+        "apps/android/app/src/main/java/com/schoolday/app/NearbyLan.kt"
+      ],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending"
+    },
+    {
+      "id": "SD-059",
+      "area": "Privacy",
+      "title": "Contact discovery and sharing",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-001",
+        "SD-004",
+        "SD-005",
+        "SD-053"
+      ],
+      "platform": "Android + iOS + web where supported + API",
+      "acceptance": "Optional selected contacts only, no bulk address-book upload by default, consent and discoverability controls, age-appropriate restrictions and block enforcement, authorized matching, explicit sharing; manual email fallback.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-060",
+      "area": "Privacy",
+      "title": "Location sharing",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-004",
+        "SD-005",
+        "SD-053"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Explicit one-time sharing, approximate option, preview and recipient confirmation, age-appropriate restrictions, no background tracking by default, retention/deletion and denial fallback.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-061",
+      "area": "Offline",
+      "title": "Native background communication",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-016",
+        "SD-025",
+        "SD-036",
+        "SD-053"
+      ],
+      "platform": "Android + iOS",
+      "acceptance": "OS-supported scheduled work and background modes only for legitimate use, bounded retries, power/network awareness, no continuous iOS execution promise; test suspension, termination, revocation, reboot and battery.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-062",
+      "area": "OS integration",
+      "title": "Default messaging application integration",
+      "priority": "P2",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-017",
+        "SD-053"
+      ],
+      "platform": "Android + iOS where eligible",
+      "acceptance": "Assess regional/platform eligibility and required capabilities; implement supported intents/role/entitlements only if applicable, explicit user selection, secure routing, fallback and real-device tests; no unsupported SMS claims.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-063",
+      "area": "OS integration",
+      "title": "Default calling application integration",
+      "priority": "P2",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-038",
+        "SD-053"
+      ],
+      "platform": "Android + iOS where eligible",
+      "acceptance": "Assess eligible roles/entitlements and system call UI, explicit user selection, secure routing and fallback, preserve supported system emergency calling behavior; physical tests.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-064",
+      "area": "OS integration",
+      "title": "Live Activities",
+      "priority": "P2",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-025",
+        "SD-053"
+      ],
+      "platform": "iOS",
+      "acceptance": "ActivityKit for supported ongoing user-visible activity, generic privacy-preserving content, explicit lifecycle start/update/end, no sensitive lock-screen information, device tests.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-065",
+      "area": "OS integration",
+      "title": "Siri and system assistant integration",
+      "priority": "P2",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-001",
+        "SD-004",
+        "SD-005",
+        "SD-053"
+      ],
+      "platform": "Android + iOS where supported",
+      "acceptance": "Supported App Intents/system assistant actions; confirmation/authentication for sensitive actions, no automatic contact/message disclosure, safe fallback and device tests.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-066",
+      "area": "Offline",
+      "title": "Automatic communication channel selection",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-016",
+        "SD-018",
+        "SD-036",
+        "SD-053",
+        "SD-058"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Select authenticated available transport according to connectivity, opt-in and capabilities: Wi-Fi/BLE, supported internet peer route or API, durable offline queue; no unauthenticated fallback, idempotent delivery, bounded retries and cross-platform tests.",
+      "evidence": [],
+      "source": "2026-12-12 cross-platform permission and communication audit",
+      "autoEligible": false
     }
   ]
 }
