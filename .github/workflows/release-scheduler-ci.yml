@@ -12,6 +12,8 @@ jobs:
       - uses: actions/checkout@v4
       - run: for f in scripts/server-runner.sh scripts/check-publishing.sh scripts/release-change.sh scripts/release-version.sh scripts/deploy-domain-web.sh; do bash -n "$f"; done
       - run: bash scripts/test-publishing-schedule.sh
+      - name: Check native pilot release scope
+        run: python3 scripts/test-native-pilot-scope.py
 
       - run: node scripts/test-backlog.mjs && node scripts/backlog.mjs --next
   standalone-web:
