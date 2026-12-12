@@ -34,7 +34,7 @@ import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.UUID
 
-internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberjaya"->"school";"my-smk-cyberjaya"->"secondary";"my-um"->"university";else->""}
+internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberjaya"->"school";"my-smk-cyberjaya"->"secondary";"my-um"->"university";else->id}
 
 @Composable fun LiveSchoolday(){
     val context=LocalContext.current

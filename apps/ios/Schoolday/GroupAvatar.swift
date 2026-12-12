@@ -8,9 +8,9 @@ struct GroupAvatar:View{
  let channel:String;let title:String;var size:CGFloat=44
  var body:some View{
   ZStack{
-   if let key=GroupBrand.images[channel],let image=InstitutionLogoData.images[key]{Image(uiImage:image).resizable().scaledToFit().padding(2)}
+   if let image=InstitutionLogoData.images[GroupBrand.images[channel] ?? channel]{Image(uiImage:image).resizable().scaledToFit().padding(2)}
    else {RoundedRectangle(cornerRadius:size*0.22).fill(Color.primary.opacity(0.06))}
-   if GroupBrand.images[channel].flatMap({InstitutionLogoData.images[$0]})==nil{Text(String(title.prefix(1)).uppercased()).font(.system(size:size*0.40,weight:.semibold))}
+   if InstitutionLogoData.images[GroupBrand.images[channel] ?? channel]==nil{Text(String(title.prefix(1)).uppercased()).font(.system(size:size*0.40,weight:.semibold))}
   }.frame(width:size,height:size).clipShape(RoundedRectangle(cornerRadius:size*0.22)).accessibilityHidden(true)
  }
 }

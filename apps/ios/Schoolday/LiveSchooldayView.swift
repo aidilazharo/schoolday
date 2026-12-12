@@ -982,7 +982,7 @@ private struct LiveInstitutionDirectory: View {
 }
 
 private func liveInstitutionLogoChannel(_ id:String)->String {
-    switch id {case "my-sk-cyberjaya":return "school";case "my-smk-cyberjaya":return "secondary";case "my-um":return "university";default:return ""}
+    switch id {case "my-sk-cyberjaya":return "school";case "my-smk-cyberjaya":return "secondary";case "my-um":return "university";default:return id}
 }
 private struct LiveInstitutionDirectoryRow: View {
     let item: PublicInstitution

@@ -20,7 +20,7 @@ object GroupBrand{
  fun title(id:String,fallback:String)=names[id]?:fallback
 }
 @Composable fun GroupAvatar(channel:String,title:String,size:Dp=44.dp){
- val logo=GroupBrand.images[channel]?.let{InstitutionLogoData.images[it]}
+ val logo=InstitutionLogoData.images[GroupBrand.images[channel]?:channel]
  Box(Modifier.size(size).clip(RoundedCornerShape(9.dp)).background(if(logo!=null)Color.Transparent else Color(0xFFF0F0F0)),contentAlignment=Alignment.Center){
   if(logo!=null)Image(bitmap=logo,contentDescription=null,modifier=Modifier.fillMaxSize().padding(2.dp),contentScale=ContentScale.Fit)
   else Text(title.take(1).uppercase(),fontSize=16.sp,fontWeight=FontWeight.Bold)

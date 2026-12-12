@@ -1,0 +1,20 @@
+{
+  "sources": {
+    "my-uia": {
+      "name": "Universiti Islam Antarabangsa Malaysia",
+      "source": "https://style.iium.edu.my/html/installation.html",
+      "image": "https://style.iium.edu.my/images/iium/iium-logo-v2.png"
+    },
+    "my-upm": {
+      "name": "Universiti Putra Malaysia",
+      "source": "https://spel3.upm.edu.my/max/images/logo/",
+      "image": "https://spel3.upm.edu.my/max/images/logo/MSAEC_20170406143426UPM-New_FINAL.jpg"
+    }
+  },
+  "pendingApproval": {
+    "my-unikl": {
+      "source": "https://www.unikl.edu.my/about-us/logo-unikl/",
+      "reason": "Official brand page requires prior approval."
+    }
+  }
+}
