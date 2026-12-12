@@ -11,7 +11,9 @@ export class LiveRepositoryClient{
  private port:Port|null=null;
  private next=0;
  private pending=new Map<number,Pending>();
- constructor(private readonly factory:()=>Port,private readonly timeout=20000){}
+ private readonly factory:()=>Port;
+ private readonly timeout:number;
+ constructor(factory:()=>Port,timeout=20000){this.factory=factory;this.timeout=timeout;}
  private fail(port:Port,error:Error){
   if(this.port!==port)return;
   this.port=null;

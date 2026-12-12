@@ -30,6 +30,32 @@ try{
   assert.ok(manifestResponse.ok());
   const pwa=await manifestResponse.json();assert.equal(pwa.scope,'./');assert.equal(pwa.start_url,'./');assert.equal(pwa.display,'standalone');
   for(const icon of pwa.icons){const r=await page.request.get(new URL(icon.src,new URL(manifestURL,url)).href);assert.ok(r.ok());}
+  // Exercise the real built repository worker, not just the mock client.
+  if(width===320){
+   const workerPaths=await page.request.get(new URL('precache.json',url).href);
+   assert.ok(workerPaths.ok());
+   const workerPath=(await workerPaths.json()).find(p=>/^assets\/liveRepository\.worker-[^/]+\.js$/.test(p));
+   assert.ok(workerPath,'Missing built repository worker');
+   const evidence=await page.evaluate(async workerURL=>{
+    const worker=new Worker(workerURL,{type:'module'});let next=0;
+    const pending=new Map();
+    worker.onmessage=({data})=>{const p=pending.get(data.id);if(p){clearTimeout(p.timer);pending.delete(data.id);data.ok?p.resolve(data.value):p.reject(Error(data.error))}};
+    const invoke=(op,...args)=>new Promise((resolve,reject)=>{const id=++next;const timer=setTimeout(()=>{pending.delete(id);reject(Error('Storage worker smoke test timed out'))},10000);pending.set(id,{resolve,reject,timer});worker.postMessage({id,op,args})});
+    const row={id:'fixture-storage-worker',account:'fixture-storage-account',conversation:'fixture-storage-room',ciphertext:'a'.repeat(58),created:1};
+    try{
+     await invoke('prepare');
+     await invoke('queueMessage',row);
+     const matching=await invoke('pendingMessages',row.account,row.conversation);
+     const other=await invoke('pendingMessages','other-fixture-account',row.conversation);
+     let rejected=false;
+     try{await invoke('queueMessage',{...row,id:'invalid',ciphertext:'plaintext'})}catch{rejected=true}
+     await invoke('removeMessage',row);
+     const remaining=await invoke('pendingMessages',row.account,row.conversation);
+     return {matching:matching.length,other:other.length,rejected,remaining:remaining.length};
+    }finally{worker.terminate()}
+   },new URL(workerPath,url).href);
+   assert.deepEqual(evidence,{matching:1,other:0,rejected:true,remaining:0});
+  }
   const startup=page.getByRole('dialog',{name:'Quick quiz'});await startup.waitFor();assert.ok(await startup.getByRole('button',{name:'Skip',exact:true}).isVisible());await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-startup-quiz.png'});await startup.getByRole('button',{name:'Skip',exact:true}).click();await page.getByRole('heading',{name:'Sign in'}).waitFor();
   assert.equal(await page.locator('#sample').count(),0);
   assert.equal(await page.getByLabel('Password',{exact:true}).count(),0);
