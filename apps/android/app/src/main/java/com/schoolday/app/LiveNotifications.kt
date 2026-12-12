@@ -4,6 +4,8 @@ import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.PendingIntent
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
@@ -54,6 +56,13 @@ internal suspend fun refreshSchooldayPush(c:Context,token:String){
  val value=fcmToken();LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value),token)
  prefs(c).edit().putString("session",sessionKey(token)).apply();FirebaseMessaging.getInstance().isAutoInitEnabled=true
 }
+// Render the existing launcher artwork, not a generic system icon.
+private fun schooldayNotificationLogo(c:Context):Bitmap?=runCatching{
+ val icon=c.getDrawable(R.mipmap.schoolday_launcher)?:return@runCatching null
+ val bitmap=Bitmap.createBitmap(96,96,Bitmap.Config.ARGB_8888)
+ icon.setBounds(0,0,bitmap.width,bitmap.height)
+ icon.draw(Canvas(bitmap));bitmap
+}.getOrNull()
 class SchooldayMessagingService:FirebaseMessagingService(){
  override fun onMessageReceived(message:RemoteMessage){
   if(!notificationsAllowed(this)||prefs(this).getString("session",null)==null)return
@@ -62,8 +71,12 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   val title=message.data["title"]?.takeIf{it.isNotBlank()&&it.length<=120&&it.none{c->c.isISOControl()}}?:"Schoolday"
   val key=message.data["logoKey"]
   val builder=Notification.Builder(this,channel).setSmallIcon(R.drawable.schoolday_notification).setContentTitle(title).setContentText("You have a new notification.").setVisibility(Notification.VISIBILITY_PRIVATE).setAutoCancel(true).setContentIntent(target)
-  if(key!=null && key in setOf("sk","smk","um"))InstitutionLogoData.images[key]?.let{builder.setLargeIcon(it.asAndroidBitmap())}
-  builder.setPublicVersion(Notification.Builder(this,channel).setSmallIcon(R.drawable.schoolday_notification).setContentTitle("Schoolday").setContentText("You have a new notification.").build())
+  val fallback=schooldayNotificationLogo(this)
+  val institutionLogo=if(key!=null && key in setOf("sk","smk","um"))InstitutionLogoData.images[key]?.asAndroidBitmap() else null
+  (institutionLogo?:fallback)?.let{builder.setLargeIcon(it)}
+  val publicBuilder=Notification.Builder(this,channel).setSmallIcon(R.drawable.schoolday_notification).setContentTitle("Schoolday").setContentText("You have a new notification.")
+  fallback?.let{publicBuilder.setLargeIcon(it)}
+  builder.setPublicVersion(publicBuilder.build())
   val n=builder.build()
   getSystemService(NotificationManager::class.java).notify(141,n)
  }

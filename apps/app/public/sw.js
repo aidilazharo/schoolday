@@ -23,7 +23,19 @@ self.addEventListener('push',event=>{
  let data={};try{data=event.data?.json()||{}}catch{}
  const title=typeof data.title==='string'&&data.title.length>0&&data.title.length<=120&&!/[\u0000-\u001f\u007f]/.test(data.title)?data.title:'Schoolday';
  const key=['sk','smk','um'].includes(data.logoKey)?data.logoKey:null;
- const icon=key?new URL('assets/institution-notification-'+key+'.png',scope).href:undefined;
- event.waitUntil(self.registration.showNotification(title,{body:'You have a new notification.',...(icon?{icon}:{}),tag:'schoolday',data:{url:scope.href}}));
+ event.waitUntil((async()=>{
+  // Only use bundled, cached artwork; never fetch a URL supplied by a push.
+  const fallback=new URL('assets/schoolday-notification.png',scope).href;
+  let icon=fallback;
+  if(key){
+   const candidate=new URL('assets/institution-notification-'+key+'.png',scope).href;
+   try{
+    const cache=await caches.open(CACHE);
+    const asset=await cache.match(candidate);
+    if(asset?.ok&&asset.headers.get('content-type')?.toLowerCase().startsWith('image/png'))icon=candidate;
+   }catch{ /* Missing or inaccessible institution artwork: use Schoolday. */ }
+  }
+  await self.registration.showNotification(title,{body:'You have a new notification.',icon,tag:'schoolday',data:{url:scope.href}});
+ })());
 });
 self.addEventListener('notificationclick',event=>{event.notification.close();event.waitUntil((async()=>{const windows=await self.clients.matchAll({type:'window',includeUncontrolled:true});const target=windows.find(c=>c.url.startsWith(scope.href));if(target)await target.focus();else await self.clients.openWindow(scope.href)})())});

@@ -50,5 +50,7 @@ test('institution branding only for opted-in authorized group metadata; generic 
  assert.deepEqual(notificationPresentation(row),{title:'SMK Cyberjaya',body:'You have a new notification.',logoKey:'smk'});
  for(const changed of [{show_institution:false},{kind:'private'},{kind:'test'},{institution_name:null}])assert.equal(notificationPresentation({...row,...changed}).title,'Schoolday');
  assert.equal(notificationPresentation({...row,institution_id:'other',institution_name:'SEKOLAH KEBANGSAAN EXAMPLE'}).title,'SK EXAMPLE');
- assert.equal(notificationPresentation({...row,institution_id:'other'}).logoKey,'');
+ assert.equal(notificationPresentation({...row,institution_id:'other'}).logoKey,'schoolday');
+ for(const changed of [{show_institution:false},{kind:'private'},{kind:'test'},{institution_name:null}])assert.equal(notificationPresentation({...row,...changed}).logoKey,'schoolday');
+ assert.equal(notificationPresentation({}).logoKey,'schoolday');
 });

@@ -1444,9 +1444,10 @@
         "SD-074"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Authorized group notification title uses institution name and generic body, known bundled logo on Android and Web, fallback Schoolday icon when unavailable; explicit per-session registered-device opt-in, no sender/message body or unauthorized group details, reset preference on account/session rebind, migration 014 and real-device tests. Remaining: iOS rich notification service extension/attachment if supported (system app icon cannot be changed); additional verified logos, per-device preference parity and automatic push registration; full delivery and locked-screen acceptance.",
+      "acceptance": "Authorized group notification title uses institution name and generic body, known bundled logo on Android and Web, fallback Schoolday icon when unavailable; explicit per-session registered-device opt-in, no sender/message body or unauthorized group details, reset preference on account/session rebind, migration 014 and real-device tests. Remaining: iOS rich notification service extension/attachment if supported (system app icon cannot be changed); additional verified logos, per-device preference parity and automatic push registration; full delivery and locked-screen acceptance. Always use bundled Schoolday logo when institution artwork is unknown, missing, unavailable or branding is disabled. Preserve authorized institution title even when logo falls back; verify older payloads, web offline cache and Android lock-screen public preview.",
       "evidence": [
-        "Notification payload, migration 014, Android/Web presentation, iOS title and privacy control, synthetic unit tests committed; CI and production deployment pending."
+        "Notification payload, migration 014, Android/Web presentation, iOS title and privacy control, synthetic unit tests committed; CI and production deployment pending.",
+        "Explicit Schoolday logo fallback in API, Android large icon and Web service worker, reused committed app artwork; regression tests added, live device acceptance pending."
       ],
       "source": "2026-12-12 institution name and logo notification requirement",
       "autoEligible": false

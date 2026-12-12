@@ -34,3 +34,6 @@ Migration 014 adds opt-in `show_institution` per registered device. After regist
 
 ## Permission onboarding and Android branding
 Signed-in users are offered notification permission and registration automatically where OS rules permit. Web permission requires a user gesture. Respect refusal and explicit disable; request camera, microphone, Bluetooth, nearby network and media permissions contextually only for supported features. Android uses a dedicated monochrome Schoolday notification glyph; Play metadata still requires operator review. Startup retries do not bypass authentication or production schema gates. See SD-080–082 for pending validation.
+
+### Notification logo fallback
+Use the institution crest only when it is available in bundled client artwork. Otherwise keep the authorized institution title and use the Schoolday logo. Generic and privacy-redacted notifications use Schoolday branding. Android retains the Schoolday small glyph and uses the rendered launcher artwork as the fallback large icon. Web precaches a PNG copy of the existing app logo and checks the local institution asset before selecting it. iOS continues to use the system app icon. Actual icon layout depends on OS/browser and lock-screen settings.
