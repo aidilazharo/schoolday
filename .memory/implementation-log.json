@@ -829,6 +829,60 @@
       "outstanding": [
         "Physical device/cross-browser acceptance belongs to SD-029; actual production deployment remains SD-030."
       ]
+    },
+    {
+      "id": "chatgpt-SD-008-fff58f3e2d3e6eed07574cf8e82909ad793cb5e1",
+      "kind": "source_change",
+      "recordedAt": "2026-12-12T19:07:18Z",
+      "sourceCommit": "fff58f3e2d3e6eed07574cf8e82909ad793cb5e1",
+      "baseCommit": "9461fbba6a587b3e3012785679e02cbd187bc2e7",
+      "summary": "Separate production web entry point from fictional SQLite demo without deleting demo data or source",
+      "actor": "chatgpt",
+      "taskId": "SD-008",
+      "platform": "web",
+      "featureIds": [],
+      "changedPaths": [
+        "apps/app/src/main.tsx",
+        "apps/app/src/DemoWorkspace.tsx"
+      ],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Live production entry and live repository isolated from legacy SQLite demo. Complete any required asynchronous conversion of the retained demo, then integration and acceptance."
+      ]
+    },
+    {
+      "id": "chatgpt-SD-028-fff58f3e2d3e6eed07574cf8e82909ad793cb5e1",
+      "kind": "source_change",
+      "recordedAt": "2026-12-12T19:07:18Z",
+      "sourceCommit": "fff58f3e2d3e6eed07574cf8e82909ad793cb5e1",
+      "baseCommit": "9461fbba6a587b3e3012785679e02cbd187bc2e7",
+      "summary": "Lazy-load optional live games, payments, learning and awards panels with isolated loading/error states",
+      "actor": "chatgpt",
+      "taskId": "SD-028",
+      "platform": "web",
+      "featureIds": [],
+      "changedPaths": [
+        "apps/app/src/LiveApp.tsx",
+        "apps/app/src/liveModuleIds.ts",
+        "apps/app/src/LivePanelBoundary.tsx",
+        "apps/app/src/LiveLearn.tsx",
+        "apps/app/src/LiveMe.tsx",
+        "apps/app/src/LiveAwards.tsx"
+      ],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Optional live games, learning, rewards, profile-related panels are lazy-loaded; implement measured chat virtualization, server pagination and authorized FTS search before acceptance."
+      ]
     }
   ]
 }

@@ -42,7 +42,9 @@
         "apps/app/src/LiveApp.tsx"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-002",
@@ -59,7 +61,9 @@
         "apps/api/tests/postgres.integration.mjs"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-003",
@@ -75,7 +79,9 @@
       "acceptance": "Server authorization tests for parent/teacher/student across institutions; revoke access.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-004",
@@ -90,7 +96,9 @@
       "acceptance": "Verified consent, revocation, age restrictions and denied-access tests.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-005",
@@ -157,7 +165,8 @@
       "evidence": [
         "8cb8c7e2c0f38c44827ecd3471cda008ea614476 Live IndexedDB storage worker, fixed asynchronous operations for catalogue and ciphertext outbox; lifecycle/error tests added, browser and SQLite demo migration pending.",
         "e149ed41644034f3335130d2231a4e976d2c06e7 Correct Node strip-only TypeScript syntax; add real bundled worker browser smoke test for ciphertext queue, account isolation, invalid ciphertext and removal. CI pending.",
-        "3752e6a1d0f5a152fc3bd78431a63fc55b6a2cbb: web development checks 49011295212 passed (unit tests, build and responsive browser storage-worker smoke test). Legacy demo SQL conversion and multi-tab verification remain pending."
+        "3752e6a1d0f5a152fc3bd78431a63fc55b6a2cbb: web development checks 49011295212 passed (unit tests, build and responsive browser storage-worker smoke test). Legacy demo SQL conversion and multi-tab verification remain pending.",
+        "fff58f3e2d3e6eed07574cf8e82909ad793cb5e1: Separate production web entry point from fictional SQLite demo without deleting demo data or source. Code committed; dedicated acceptance deferred and automated CI not yet observed."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
@@ -216,8 +225,9 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending",
-      "implementationNote": "Ciphertext-only pending outbox on all clients. Secure persistent conversation keys, retention, purge controls and independent security review remain open."
+      "implementationStatus": "code_pending",
+      "implementationNote": "Ciphertext-only pending outbox on all clients. Secure persistent conversation keys, retention, purge controls and independent security review remain open.",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-012",
@@ -306,8 +316,9 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending",
-      "implementationNote": "Durable encrypted sender queue, account/conversation scope, relay idempotency and retry after reopening. Cursor-based sync, durable receive acknowledgments and end-to-end device validation remain open."
+      "implementationStatus": "code_pending",
+      "implementationNote": "Durable encrypted sender queue, account/conversation scope, relay idempotency and retry after reopening. Cursor-based sync, durable receive acknowledgments and end-to-end device validation remain open.",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-017",
@@ -332,8 +343,9 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending",
-      "implementationNote": "PostgreSQL invitation, acceptance, encrypted one-to-one relay, authorization and replay tests. Group chat, WebSocket and push, moderation and physical device tests remain open."
+      "implementationStatus": "code_pending",
+      "implementationNote": "PostgreSQL invitation, acceptance, encrypted one-to-one relay, authorization and replay tests. Group chat, WebSocket and push, moderation and physical device tests remain open.",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-018",
@@ -354,8 +366,9 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending",
-      "implementationNote": "LAN frames use existing privately exchanged conversation key, authenticated AES-GCM and HMAC acknowledgments. Independent protocol review, automatic authenticated key exchange, rotation and revocation remain open."
+      "implementationStatus": "code_pending",
+      "implementationNote": "LAN frames use existing privately exchanged conversation key, authenticated AES-GCM and HMAC acknowledgments. Independent protocol review, automatic authenticated key exchange, rotation and revocation remain open.",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-019",
@@ -381,7 +394,8 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending"
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-020",
@@ -398,7 +412,9 @@
       "acceptance": "Authorized posting, pinned notices, comments and sync across devices.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-021",
@@ -413,7 +429,9 @@
       "acceptance": "Pinned signing key, rollback protection, hash checks, offline migration.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-022",
@@ -430,7 +448,9 @@
       "acceptance": "Age appropriate questions, authorized publishing, offline results and server validation.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-023",
@@ -447,7 +467,9 @@
       "acceptance": "Atomic idempotent transfers, limits, balance validation, no unverified offline settlement. Reconcile automatic rankings and wallet against one authoritative activity points calculation; exclude purchased sandbox credits, test welcome points and scoring.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-024",
@@ -464,8 +486,9 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending",
-      "remaining": "Verify regression CI, full native pilot scope against current approved live modules and UI acceptance. Source-level checks alone are insufficient."
+      "implementationStatus": "code_pending",
+      "remaining": "Verify regression CI, full native pilot scope against current approved live modules and UI acceptance. Source-level checks alone are insufficient.",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-025",
@@ -529,8 +552,9 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending",
-      "implementationNote": "Foreground cloud retry and persistent outbox implemented; Background Sync and browser device verification remain open."
+      "implementationStatus": "code_pending",
+      "implementationNote": "Foreground cloud retry and persistent outbox implemented; Background Sync and browser device verification remain open.",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-028",
@@ -544,7 +568,9 @@
       ],
       "platform": "web",
       "acceptance": "Measured performance, pagination, no game bundle at first load.",
-      "evidence": [],
+      "evidence": [
+        "fff58f3e2d3e6eed07574cf8e82909ad793cb5e1: Lazy-load optional live games, payments, learning and awards panels with isolated loading/error states. Code committed; dedicated acceptance deferred and automated CI not yet observed."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
@@ -566,7 +592,9 @@
       "acceptance": "Chrome Edge Firefox Safari and iOS PWA; offline reload, storage loss, keyboard and screen reader.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": true
+      "autoEligible": true,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-030",
@@ -584,7 +612,9 @@
         "apps/app/src/LiveApp.tsx"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-031",
@@ -618,7 +648,8 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending"
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-032",
@@ -639,7 +670,9 @@
       "acceptance": "Signed builds, devices, store privacy disclosures, safety controls and release checklist.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-033",
@@ -656,7 +689,9 @@
       "acceptance": "Authenticated private intake, consent, no chat/child/token data, report ID and status.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-034",
@@ -673,7 +708,9 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "remaining": "Live server synchronization and real approved Codex execution from selection through independent checks, verified merge and publication marker."
+      "remaining": "Live server synchronization and real approved Codex execution from selection through independent checks, verified merge and publication marker.",
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-035",
@@ -689,7 +726,9 @@
       "acceptance": "Safety-reviewed Q&A and elections, appeals, no peer punishment automation.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-036",
@@ -710,8 +749,9 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending",
-      "implementationNote": "Prior online pairing, foreground NSD/Bonjour discovery and encrypted cross-platform TCP messaging with cloud fallback. Hardware tests, durable offline identity, BLE, web LAN and background transport remain open."
+      "implementationStatus": "code_pending",
+      "implementationNote": "Prior online pairing, foreground NSD/Bonjour discovery and encrypted cross-platform TCP messaging with cloud fallback. Hardware tests, durable offline identity, BLE, web LAN and background transport remain open.",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-037",
@@ -743,7 +783,9 @@
       "acceptance": "Authenticated signaling, adult/minor safeguarding, physical device call tests.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-039",
@@ -760,7 +802,9 @@
       "acceptance": "Private authorized games, WebGPU/WebGL fallback, native integration and battery tests.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-040",
@@ -795,7 +839,9 @@
         "apps/app/src/StudyToPlay.tsx"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-042",
@@ -812,7 +858,9 @@
       "acceptance": "Scope by education level; real data and role enforcement, not previews.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-043",
@@ -851,7 +899,9 @@
       ],
       "source": "User points purchase requirements",
       "autoEligible": false,
-      "remaining": "Provider credentials, actual sandbox testing, verified parent entitlement, native refund/void reconciliation, signed-data trust-chain verification for live Apple events, live settlement and paid entitlement fulfillment."
+      "remaining": "Provider credentials, actual sandbox testing, verified parent entitlement, native refund/void reconciliation, signed-data trust-chain verification for live Apple events, live settlement and paid entitlement fulfillment.",
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-045",
@@ -887,8 +937,9 @@
       ],
       "source": "Unified database migration plan",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending",
-      "implementationNote": "Private text relay added to PostgreSQL runtime. Migration/reconciliation of existing SQLite account data and production backup/restore are still pending."
+      "implementationStatus": "code_pending",
+      "implementationNote": "Private text relay added to PostgreSQL runtime. Migration/reconciliation of existing SQLite account data and production backup/restore are still pending.",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-047",
@@ -918,8 +969,9 @@
       ],
       "source": "Production deployment request",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending",
-      "implementationNote": "Private messaging has independent disabled-by-default deployment switch. Production rollout requires auth, live verification, moderation, privacy and guardian safeguards."
+      "implementationStatus": "code_pending",
+      "implementationNote": "Private messaging has independent disabled-by-default deployment switch. Production rollout requires auth, live verification, moderation, privacy and guardian safeguards.",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-048",
@@ -1029,7 +1081,8 @@
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending"
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-054",
@@ -1048,7 +1101,9 @@
         "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-055",
@@ -1117,7 +1172,8 @@
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending"
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-059",
@@ -1273,7 +1329,8 @@
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending"
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-068",
@@ -1391,7 +1448,8 @@
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
-      "implementationStatus": "acceptance_pending"
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-075",
@@ -1455,7 +1513,9 @@
         "Reference bounded inventory delta planner and synthetic tests: apps/api/src/group-sync-plan.mjs and apps/api/tests/group-sync-plan.test.mjs. No device transport or authorization integration; CI and physical-device acceptance pending."
       ],
       "source": "2026-12-12 user requirement: automatically sync missing group messages and photos/videos between nearby phones over Wi-Fi or Bluetooth",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-078",
@@ -1474,7 +1534,9 @@
         "Version-aware API and local public directory cache source changes; API negotiation test. Sub-group service and offline auth remain unfinished."
       ],
       "source": "2026-12-12 local institutions and sub-group catalogue requirement",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-079",
@@ -1494,7 +1556,9 @@
         "Subgroup title and parent logo presentation rule, with authorization and privacy fallback unit tests; live subgroup dispatch pending."
       ],
       "source": "2026-12-12 institution name and logo notification requirement",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-080",
@@ -1511,7 +1575,9 @@
         "Android branded icon resources, manifest and independent authorized listing job update; store review and actual device acceptance pending."
       ],
       "autoEligible": false,
-      "source": "2026-12-12 Android screenshots"
+      "source": "2026-12-12 Android screenshots",
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-081",
@@ -1529,7 +1595,9 @@
         "Startup retry and service state preservation changes; exact screenshot error and live production root cause not verified."
       ],
       "autoEligible": false,
-      "source": "2026-12-12 intermittent opening failure"
+      "source": "2026-12-12 intermittent opening failure",
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-082",
@@ -1548,7 +1616,9 @@
         "Notification onboarding implemented in source; consolidated permission dashboard and other contextual permission flows pending."
       ],
       "autoEligible": false,
-      "source": "2026-12-12 permission request"
+      "source": "2026-12-12 permission request",
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-083",
@@ -1566,7 +1636,9 @@
         "Chat composer quiz draft templates"
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-084",
@@ -1584,7 +1656,9 @@
         "Attachment grid and validated creator forms; no schema or points changes."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-085",
@@ -1602,7 +1676,9 @@
         "Attachment grid and validated creator forms; no schema or points changes."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-086",
@@ -1621,7 +1697,9 @@
         "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-087",
@@ -1638,7 +1716,9 @@
         "Name opt-in API and profile settings on all platforms; rank card visibility; no public web directory"
       ],
       "source": "2026-12-12 profile and registration improvements",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-088",
@@ -1656,7 +1736,9 @@
         "Private identity preview endpoint and UI, official JPN state mapping, synthetic tests"
       ],
       "source": "2026-12-12 profile and registration improvements",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
     {
       "id": "SD-089",
@@ -1673,7 +1755,9 @@
         "Native and web text wordmark, profile notification entry"
       ],
       "source": "2026-12-12 profile and registration improvements",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     }
   ]
 }
