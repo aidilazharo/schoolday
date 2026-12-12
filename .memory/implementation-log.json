@@ -516,6 +516,33 @@
         "National Malaysia institution catalogue import remains pending; only featured entries are included by default.",
         "Live DigitalOcean deployment and real-device acceptance were not verified in this audit."
       ]
+    },
+    {
+      "id": "commit-9773a24680968e1f653e4b2e30a0e86fc6e762f9",
+      "kind": "source_change",
+      "recordedAt": "2026-12-12T18:25:21Z",
+      "sourceCommit": "9773a24680968e1f653e4b2e30a0e86fc6e762f9",
+      "summary": "Installable PWA manifest/icons and correct institution directory browser-test fixture",
+      "actor": "chatgpt",
+      "taskId": "SD-007",
+      "featureIds": [],
+      "changedPaths": [
+        "apps/app/public/manifest.webmanifest",
+        "apps/app/index.html",
+        "apps/app/scripts/build-precache.mjs",
+        "apps/app/public/sw.js",
+        "apps/app/scripts/responsive-check.mjs",
+        "apps/app/tests/pwa-manifest.test.mts"
+      ],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "CI pending; verify install and offline launch on root and Pages scopes. Browser fixture correction is not proof of passing responsive checks."
+      ]
     }
   ]
 }
