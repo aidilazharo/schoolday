@@ -652,6 +652,43 @@
       "outstanding": [
         "Run exact-main web CI and browser checks; complete legacy SQLite conversion."
       ]
+    },
+    {
+      "id": "chatgpt-SD-007-efbbf343fde9d4e9b5d6ca535e250f1837a7c82e",
+      "kind": "source_change",
+      "recordedAt": "2026-12-12T18:46:36Z",
+      "sourceCommit": "efbbf343fde9d4e9b5d6ca535e250f1837a7c82e",
+      "baseCommit": "3752e6a1d0f5a152fc3bd78431a63fc55b6a2cbb",
+      "summary": "Add actual service worker offline reload and install asset checks for both hosting scopes; prevent cross-scope cache cleanup",
+      "actor": "chatgpt",
+      "platform": "web",
+      "taskId": "SD-007",
+      "featureIds": [],
+      "changedPaths": [
+        "apps/app/scripts/pwa-offline-check.mjs",
+        "apps/app/public/sw.js",
+        ".github/workflows/build-web.yml",
+        ".github/workflows/deploy-web.yml"
+      ],
+      "testRuns": [
+        {
+          "workflow": "Web development",
+          "runId": 49011295212,
+          "status": "completed",
+          "conclusion": "success",
+          "sourceCommit": "3752e6a1d0f5a152fc3bd78431a63fc55b6a2cbb",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/49011295212",
+          "note": "Earlier unit/build/responsive and actual storage worker passed; new offline launch checks not yet executed."
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Exact-source offline launch CI at both scopes, physical home screen install."
+      ]
     }
   ]
 }

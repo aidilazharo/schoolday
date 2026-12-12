@@ -1,10 +1,12 @@
 import {chromium} from 'playwright';
 import assert from 'node:assert/strict';
 import {spawn} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
+import {once} from 'node:events';
 const scope=process.env.SCHOOLDAY_WEB_PATH||'/';
 assert.ok(scope==='/'||scope==='/schoolday/');
 const url='http://127.0.0.1:4179'+scope;
-const server=spawn('npm',['run','preview','--',...(scope==='/'?['--mode','pilot']:[]),'--host','127.0.0.1','--port','4179','--strictPort'],{stdio:'inherit'});
+const server=spawn(process.execPath,[fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url)),'preview',...(scope==='/'?['--mode','pilot']:[]),'--host','127.0.0.1','--port','4179','--strictPort'],{stdio:'inherit'});
 let browser;
 try{
  let ready=false;
@@ -48,4 +50,4 @@ try{
  assert.equal(cached,true,'Offline installation assets unavailable');
  await context.close();
  console.log('PWA offline launch and manifest verified:',scope);
-}finally{await browser?.close();server.kill()}
+}finally{await browser?.close();if(server.exitCode===null&&server.signalCode===null){const exited=once(server,'exit');server.kill();await exited}}

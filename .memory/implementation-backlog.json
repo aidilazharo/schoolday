@@ -134,12 +134,13 @@
       "platform": "web",
       "acceptance": "Installable manifest, correct scope for Pages and root host, offline launch tests.",
       "evidence": [
-        "Source 9773a24680968e1f653e4b2e30a0e86fc6e762f9: relative-scope install manifest, 192/512 PNG generation, offline asset caching and manifest checks; browser/physical device acceptance pending."
+        "Source 9773a24680968e1f653e4b2e30a0e86fc6e762f9: relative-scope install manifest, 192/512 PNG generation, offline asset caching and manifest checks; browser/physical device acceptance pending.",
+        "3752e6a1d0f5a152fc3bd78431a63fc55b6a2cbb: web unit, build and responsive browser steps passed (Actions 49011295212). efbbf343fde9d4e9b5d6ca535e250f1837a7c82e: offline launch checks for root and /schoolday/ and scoped cache cleanup; execution pending."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "acceptance_pending",
-      "remaining": "Confirm build, real browser install and offline launch on both hosting scopes, including iOS home-screen behavior."
+      "remaining": "Verify real browser offline launch CI in both scopes; physical-device Home Screen install remains a separate acceptance check."
     },
     {
       "id": "SD-008",
@@ -152,7 +153,8 @@
       "acceptance": "UI no longer executes SQL on main thread; worker lifecycle and error tests.",
       "evidence": [
         "8cb8c7e2c0f38c44827ecd3471cda008ea614476 Live IndexedDB storage worker, fixed asynchronous operations for catalogue and ciphertext outbox; lifecycle/error tests added, browser and SQLite demo migration pending.",
-        "e149ed41644034f3335130d2231a4e976d2c06e7 Correct Node strip-only TypeScript syntax; add real bundled worker browser smoke test for ciphertext queue, account isolation, invalid ciphertext and removal. CI pending."
+        "e149ed41644034f3335130d2231a4e976d2c06e7 Correct Node strip-only TypeScript syntax; add real bundled worker browser smoke test for ciphertext queue, account isolation, invalid ciphertext and removal. CI pending.",
+        "3752e6a1d0f5a152fc3bd78431a63fc55b6a2cbb: web development checks 49011295212 passed (unit tests, build and responsive browser storage-worker smoke test). Legacy demo SQL conversion and multi-tab verification remain pending."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
