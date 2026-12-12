@@ -1,5 +1,6 @@
 import {readFileSync} from 'node:fs';
 import {createHash} from 'node:crypto';
+import {normalizeInstitutionName} from './institution-names.mjs';
 // Public discovery only: directory entries never confer institutional membership.
 export const featuredInstitutions=[
   {
@@ -87,7 +88,9 @@ export const sources=[
  {name:'KPM June 2022 school snapshot (MySchoolList mirror)',url:'https://github.com/apitlekays/MySchoolList/tree/967adfcd992af8c2660d2009514de00f3929e346'},
  {name:'KPM / MyGDX school directory',url:'https://www.mygdx.gov.my/en/landing-page/catalog-user/3e061c66-9c0c-480e-85ff-823a05bfeb91'},
  {name:'JPT public universities',url:'https://jpt.mohe.gov.my/index.php/en/hei/public-hei/public-universities'},
- {name:'MQA private universities',url:'https://www.mqa.gov.my/mqr/english/eakrbyipts.cfm'}
+ {name:'MQA private universities',url:'https://www.mqa.gov.my/mqr/english/eakrbyipts.cfm'},
+ {name:'MARA institution directory',url:'https://www.mara.gov.my/institusi-pendidikan-mara-lp/'},
+ {name:'MRSM Dungun opening (58th MRSM)',url:'https://www.mara.gov.my/%F0%9D%97%A0%F0%9D%97%A5%F0%9D%97%A6%F0%9D%97%A0-%F0%9D%97%97%F0%9D%97%A8%F0%9D%97%A1%F0%9D%97%9A%F0%9D%97%A8%F0%9D%97%A1-%F0%9D%97%A0%F0%9D%97%98%F0%9D%97%A0%F0%9D%97%94%F0%9D%97%A1%F0%9D%97%A7%F0%9D%97%94%F0%9D%97%A3%F0%9D%97%9E%F0%9D%97%94%F0%9D%97%A1-%F0%9D%97%94%F0%9D%97%9A%F0%9D%97%98%F0%9D%97%A1%F0%9D%97%97%F0%9D%97%94-%F0%9D%97%9E%F0%9D%97%98%F0%9D%97%96%F0%9D%97%98%F0%9D%97%A0%F0%9D%97%98%F0%9D%97%A5%F0%9D%97%9F%F0%9D%97%94%F0%9D%97%A1%F0%9D%97%9A%F0%9D%97%94%F0%9D%97%A1-%F0%9D%97%A3%F0%9D%97%98%F0%9D%97%A1%F0%9D%97%97%F0%9D%97%9C%F0%9D%97%97%F0%9D%97%9C%F0%9D%97%9E%F0%9D%97%94%F0%9D%97%A1-%F0%9D%97%A0%F0%9D%97%94%F0%9D%97%A5%F0%9D%97%94-2-1-4/'}
 ];
 const validId=/^[a-zA-Z0-9_-]{1,100}$/;
 export function loadDirectory(path=process.env.SCHOOLDAY_INSTITUTION_DIRECTORY_PATH){
@@ -117,7 +120,12 @@ export function loadDirectory(path=process.env.SCHOOLDAY_INSTITUTION_DIRECTORY_P
    }
    coverage='imported-snapshot';asOf=data.asOf;
  }
- const institutions=[...merged.values()].sort((a,b)=>Number(b.featured)-Number(a.featured)||a.name.localeCompare(b.name,'en-MY')||a.id.localeCompare(b.id));
+ if(coverage!=='featured-only'){
+   const mrsm=JSON.parse(readFileSync(new URL('./malaysia-mrsm.json',import.meta.url),'utf8'));
+   const existingNames=new Set([...merged.values()].map(x=>x.name.trim().toUpperCase()));
+   for(const [id,name,state] of mrsm.schools){if(!merged.has(id)&&!existingNames.has(name))merged.set(id,{id,name,state,kind:'school',level:'secondary',country:'MY',featured:false,source:'MARA',verification:'source-listed'});}
+ }
+ const institutions=[...merged.values()].map(item=>{const name=normalizeInstitutionName(item.name,item.kind);const canonicalName=item.source==='MARA'&&name.startsWith('MRSM ')?'MAKTAB RENDAH SAINS MARA '+name.slice(5):name!==item.name?item.name:undefined;return {...item,name,...(canonicalName?{canonicalName}:{})};}).sort((a,b)=>Number(b.featured)-Number(a.featured)||a.name.localeCompare(b.name,'en-MY')||a.id.localeCompare(b.id));
  const version=createHash('sha256').update(JSON.stringify({institutions,asOf,coverage})).digest('hex').slice(0,16);
  return {schemaVersion:1,country:'MY',version,coverage,asOf,sources,institutions};
 }

@@ -65,7 +65,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         if(rows==null||search.trim().length<2)emptyList() else (0 until rows.length()).asSequence().map{rows.getJSONObject(it)}.filter{
             val name=it.optString("name")
             val alias=name.lowercase().replace("sekolah menengah kebangsaan ","smk ").replace("sekolah kebangsaan ","sk ").replace("sekolah jenis kebangsaan (c) ","sjkc ").replace("sekolah jenis kebangsaan (t) ","sjkt ")
-            it.optString("id") !in joined && (name+" "+alias+" "+it.optString("state")+" "+it.optString("code")).contains(search.trim(),ignoreCase=true)
+            it.optString("id") !in joined && (name+" "+alias+" "+name.replace("SJK(C)","SJKC",ignoreCase=true).replace("SJK(T)","SJKT",ignoreCase=true)+" "+it.optString("canonicalName")+" "+it.optString("state")+" "+it.optString("code")).contains(search.trim(),ignoreCase=true)
         }.take(250).toList()
     }
     LaunchedEffect(token,enabled,refresh){

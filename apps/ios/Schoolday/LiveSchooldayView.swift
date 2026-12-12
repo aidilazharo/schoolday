@@ -655,7 +655,7 @@ private struct LiveInstitutionRooms:View {
         let joined=Set(rooms.filter{$0.id.hasPrefix("community-")}.map(\.institutionId))
         return Array(directory.institutions.lazy.filter{item in
             let alias=item.name.lowercased().replacingOccurrences(of:"sekolah menengah kebangsaan ",with:"smk ").replacingOccurrences(of:"sekolah kebangsaan ",with:"sk ").replacingOccurrences(of:"sekolah jenis kebangsaan (c) ",with:"sjkc ").replacingOccurrences(of:"sekolah jenis kebangsaan (t) ",with:"sjkt ")
-            return !joined.contains(item.id) && (item.name+" "+alias+" "+(item.state ?? "")+" "+(item.code ?? "")).localizedCaseInsensitiveContains(q)
+            return !joined.contains(item.id) && (item.name+" "+alias+" "+item.compactSchoolName+" "+(item.canonicalName ?? "")+" "+(item.state ?? "")+" "+(item.code ?? "")).localizedCaseInsensitiveContains(q)
         }.prefix(250))
     }
     private var visible:[InstitutionRoomRecord] {
@@ -873,7 +873,10 @@ private struct LiveInstitutionThread:View {
     }
 }
 
-private struct PublicInstitution:Decodable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?;let code:String?}
+private struct PublicInstitution:Decodable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?;let code:String?;let canonicalName:String?}
+private extension PublicInstitution {
+    var compactSchoolName:String { name.replacingOccurrences(of:"SJK(C)",with:"SJKC",options:.caseInsensitive).replacingOccurrences(of:"SJK(T)",with:"SJKT",options:.caseInsensitive) }
+}
 private struct PublicInstitutionPack:Decodable {let institutions:[PublicInstitution];let coverage:String}
 private struct CommunityJoinResult:Decodable {let roomId:String;let role:String}
 private struct LiveInstitutionDirectory: View {
@@ -902,7 +905,7 @@ private struct LiveInstitutionDirectory: View {
         guard query.count>=2 else {return []}
         return pack.institutions.filter { item in
             let alias=item.name.lowercased().replacingOccurrences(of:"sekolah menengah kebangsaan ",with:"smk ").replacingOccurrences(of:"sekolah kebangsaan ",with:"sk ")
-            let searchableText = item.name + " " + alias + " " + (item.state ?? "") + " " + (item.code ?? "")
+            let searchableText = item.name + " " + alias + " " + item.compactSchoolName + " " + (item.canonicalName ?? "") + " " + (item.state ?? "") + " " + (item.code ?? "")
             return searchableText.localizedCaseInsensitiveContains(query)
         }
     }

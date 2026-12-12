@@ -98,7 +98,11 @@ test('Malaysia institution directory serves featured institutions without member
  const url=await serve(t,{});const response=await fetch(url+'/v1/institutions/MY');
  assert.equal(response.status,200);const pack=await response.json();
  assert.equal(pack.country,'MY');assert.equal(pack.coverage,'bundled-snapshot');
- assert.equal(pack.institutions.filter(i=>i.kind==='school').length,10230);
+ assert.equal(pack.institutions.filter(i=>i.kind==='school').length,10288);
+ assert.equal(pack.institutions.filter(i=>i.source==='MARA').length,58);
+ assert.ok(pack.institutions.some(i=>i.id==='my-mrsm-dungun'&&i.name==='MRSM DUNGUN'&&i.state==='Terengganu'));
+ assert.ok(pack.institutions.some(i=>i.id==='my-uia'&&i.name==='UNIVERSITI ISLAM ANTARABANGSA MALAYSIA'));
+ assert.ok(pack.institutions.some(i=>i.name==='SK LUBOK'&&i.canonicalName==='SEKOLAH KEBANGSAAN LUBOK'));
  assert.equal(pack.institutions.filter(i=>i.source==='JPT').length,20);
  assert.equal(new Set(pack.institutions.map(i=>i.id)).size,pack.institutions.length);
  assert.equal(new Set(pack.institutions.filter(i=>i.kind==='school').map(i=>i.state)).size,16);

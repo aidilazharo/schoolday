@@ -1,0 +1,295 @@
+{
+  "reviewed": "2026-12-12",
+  "schools": [
+    [
+      "my-mrsm-beseri",
+      "MRSM BESERI",
+      "Perlis"
+    ],
+    [
+      "my-mrsm-arau",
+      "MRSM ARAU",
+      "Perlis"
+    ],
+    [
+      "my-mrsm-pdrm-kulim",
+      "MRSM PDRM KULIM",
+      "Kedah"
+    ],
+    [
+      "my-mrsm-langkawi",
+      "MRSM LANGKAWI",
+      "Kedah"
+    ],
+    [
+      "my-mrsm-pendang",
+      "MRSM PENDANG",
+      "Kedah"
+    ],
+    [
+      "my-mrsm-kubang-pasu",
+      "MRSM KUBANG PASU",
+      "Kedah"
+    ],
+    [
+      "my-mrsm-merbok",
+      "MRSM MERBOK",
+      "Kedah"
+    ],
+    [
+      "my-mrsm-baling",
+      "MRSM BALING",
+      "Kedah"
+    ],
+    [
+      "my-mrsm-balik-pulau",
+      "MRSM BALIK PULAU",
+      "Pulau Pinang"
+    ],
+    [
+      "my-mrsm-transkrian",
+      "MRSM TRANSKRIAN",
+      "Pulau Pinang"
+    ],
+    [
+      "my-mrsm-kepala-batas",
+      "MRSM KEPALA BATAS",
+      "Pulau Pinang"
+    ],
+    [
+      "my-mrsm-bagan-datuk",
+      "MRSM BAGAN DATUK",
+      "Perak"
+    ],
+    [
+      "my-mrsm-taiping",
+      "MRSM TAIPING",
+      "Perak"
+    ],
+    [
+      "my-mrsm-gerik",
+      "MRSM GERIK",
+      "Perak"
+    ],
+    [
+      "my-mrsm-lenggong",
+      "MRSM LENGGONG",
+      "Perak"
+    ],
+    [
+      "my-mrsm-pasir-salak",
+      "MRSM PASIR SALAK",
+      "Perak"
+    ],
+    [
+      "my-mrsm-felda-trolak",
+      "MRSM FELDA (TROLAK)",
+      "Perak"
+    ],
+    [
+      "my-mrsm-pengkalan-hulu",
+      "MRSM PENGKALAN HULU",
+      "Perak"
+    ],
+    [
+      "my-mrsm-parit",
+      "MRSM PARIT",
+      "Perak"
+    ],
+    [
+      "my-mrsm-sultan-azlan-shah",
+      "MRSM SULTAN AZLAN SHAH",
+      "Perak"
+    ],
+    [
+      "my-mrsm-pengkalan-chepa",
+      "MRSM PENGKALAN CHEPA",
+      "Kelantan"
+    ],
+    [
+      "my-mrsm-pasir-tumboh",
+      "MRSM PASIR TUMBOH",
+      "Kelantan"
+    ],
+    [
+      "my-mrsm-jeli",
+      "MRSM JELI",
+      "Kelantan"
+    ],
+    [
+      "my-mrsm-kuala-krai",
+      "MRSM KUALA KRAI",
+      "Kelantan"
+    ],
+    [
+      "my-mrsm-tumpat",
+      "MRSM TUMPAT",
+      "Kelantan"
+    ],
+    [
+      "my-mrsm-kuala-terengganu",
+      "MRSM KUALA TERENGGANU",
+      "Terengganu"
+    ],
+    [
+      "my-mrsm-kuala-berang",
+      "MRSM KUALA BERANG",
+      "Terengganu"
+    ],
+    [
+      "my-mrsm-kota-putra",
+      "MRSM KOTA PUTRA",
+      "Terengganu"
+    ],
+    [
+      "my-mrsm-besut",
+      "MRSM BESUT",
+      "Terengganu"
+    ],
+    [
+      "my-mrsm-dungun",
+      "MRSM DUNGUN",
+      "Terengganu"
+    ],
+    [
+      "my-mrsm-atm-bera",
+      "MRSM ATM BERA",
+      "Pahang"
+    ],
+    [
+      "my-mrsm-kuantan",
+      "MRSM KUANTAN",
+      "Pahang"
+    ],
+    [
+      "my-mrsm-muadzam-shah",
+      "MRSM MUADZAM SHAH",
+      "Pahang"
+    ],
+    [
+      "my-mrsm-tun-ghazali-shafie",
+      "MRSM TUN GHAZALI SHAFIE",
+      "Pahang"
+    ],
+    [
+      "my-mrsm-bentong",
+      "MRSM BENTONG",
+      "Pahang"
+    ],
+    [
+      "my-mrsm-tun-abdul-razak",
+      "MRSM TUN ABDUL RAZAK",
+      "Pahang"
+    ],
+    [
+      "my-mrsm-kuala-kubu-bharu",
+      "MRSM KUALA KUBU BHARU",
+      "Selangor"
+    ],
+    [
+      "my-mrsm-sungai-besar",
+      "MRSM SUNGAI BESAR",
+      "Selangor"
+    ],
+    [
+      "my-mrsm-tun-ghafar-baba",
+      "MRSM TUN GHAFAR BABA",
+      "Melaka"
+    ],
+    [
+      "my-mrsm-terendak",
+      "MRSM TERENDAK",
+      "Melaka"
+    ],
+    [
+      "my-mrsm-alor-gajah",
+      "MRSM ALOR GAJAH",
+      "Melaka"
+    ],
+    [
+      "my-mrsm-kuala-klawang",
+      "MRSM KUALA KLAWANG",
+      "Negeri Sembilan"
+    ],
+    [
+      "my-mrsm-serting",
+      "MRSM SERTING",
+      "Negeri Sembilan"
+    ],
+    [
+      "my-mrsm-gemencheh",
+      "MRSM GEMENCHEH",
+      "Negeri Sembilan"
+    ],
+    [
+      "my-mrsm-muar",
+      "MRSM MUAR",
+      "Johor"
+    ],
+    [
+      "my-mrsm-mersing",
+      "MRSM MERSING",
+      "Johor"
+    ],
+    [
+      "my-mrsm-tun-dr-ismail",
+      "MRSM TUN DR ISMAIL",
+      "Johor"
+    ],
+    [
+      "my-mrsm-batu-pahat",
+      "MRSM BATU PAHAT",
+      "Johor"
+    ],
+    [
+      "my-mrsm-johor-bahru",
+      "MRSM JOHOR BAHRU",
+      "Johor"
+    ],
+    [
+      "my-mrsm-kota-kinabalu",
+      "MRSM KOTA KINABALU",
+      "Sabah"
+    ],
+    [
+      "my-mrsm-tun-mustapha",
+      "MRSM TUN MUSTAPHA",
+      "Sabah"
+    ],
+    [
+      "my-mrsm-tun-mohammad-fuad-stephens",
+      "MRSM TUN MOHAMMAD FUAD STEPHENS",
+      "Sabah"
+    ],
+    [
+      "my-mrsm-semporna",
+      "MRSM SEMPORNA",
+      "Sabah"
+    ],
+    [
+      "my-mrsm-ranau",
+      "MRSM RANAU",
+      "Sabah"
+    ],
+    [
+      "my-mrsm-kuching",
+      "MRSM KUCHING",
+      "Sarawak"
+    ],
+    [
+      "my-mrsm-betong",
+      "MRSM BETONG",
+      "Sarawak"
+    ],
+    [
+      "my-mrsm-mukah",
+      "MRSM MUKAH",
+      "Sarawak"
+    ],
+    [
+      "my-mrsm-bintulu",
+      "MRSM BINTULU",
+      "Sarawak"
+    ]
+  ]
+}
