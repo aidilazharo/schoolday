@@ -9,6 +9,7 @@ import {meRoute} from './me.mjs';
 import {notificationRoute,enqueueMessage} from './notifications.mjs';
 import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
+import {roomSenderPublicProfile} from './leaderboard.mjs';
 import {derivePrivateIdentity} from './private-identity.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
@@ -88,6 +89,16 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           const rows=(await pool.query(
             'SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post,last.id AS last_id,last.body AS last_body,last.sender_id AS last_sender,last.name AS last_name,last.created AS last_created FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,left(x.body,160) AS body,x.sender_id,s.name,x.created FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden ORDER BY x.seq DESC LIMIT 1) last ON true WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY last.created DESC NULLS LAST,i.name,r.kind,r.name,r.id LIMIT 500',[u.id])).rows;
           return send(res,200,{rooms:rows.map(r=>({id:r.id,name:r.name,kind:r.kind,institutionId:r.institution_id,institutionName:r.institution_name,institutionKind:r.institution_kind,logoKey:r.logo_key,role:r.role,canPost:r.can_post,lastMessage:r.last_id?{id:r.last_id,text:r.last_body,senderName:r.last_name,own:r.last_sender===u.id,created:Number(r.last_created)}:null}))});
+        }
+        const senderProfile=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages\/([0-9a-f-]{36})\/profile$/.exec(path);
+        if(senderProfile&&req.method==='GET'){
+          await rate('rooms:profile:'+u.id,120);
+          const ready=await one(pool,"SELECT to_regclass('leaderboard_members') IS NOT NULL AS ready",[]);
+          if(!ready?.ready)fail(503,'Public profile unavailable');
+          const verifiedAdults=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
+          const profile=await roomSenderPublicProfile({pool,viewerId:u.id,roomId:senderProfile[1],messageId:senderProfile[2],sessionKey:digest('session',match[1]),verifiedAdults});
+          if(!profile)fail(404,'Public profile unavailable');
+          return send(res,200,{profile});
         }
         if(await groupPhotoRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory,stage}))return;

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rankingView} from '../src/leaderboard.mjs';
+import {rankingView,roomSenderPublicProfile} from '../src/leaderboard.mjs';
 test('automatic rank views do not expose identity or institutions',()=>{
  const row={id:'private-user',name:'Private Name',institutions:['Private school'],points:'101',rank:'1'};
  const a=rankingView(row,'other','session-a'),b=rankingView(row,'other','session-b');
@@ -11,3 +11,21 @@ test('automatic rank views do not expose identity or institutions',()=>{
 });
 
 test('public names require verified adult and explicit consent, with no private attributes',()=>{const r={id:'private-user',name:'Example Person',email:'fixture@example.invalid',name_consent:true,points:100,rank:1};const allowed=new Set([r.email]);const v=rankingView(r,'other','session',allowed);assert.equal(v.fullName,'EXAMPLE PERSON');assert.equal(v.publicProfile,true);assert.equal(v.email,undefined);assert.deepEqual(v.institutions,[]);assert.equal(rankingView({...r,name_consent:false},'other','session',allowed).fullName,'Member 1');assert.equal(rankingView(r,'other','session').fullName,'Member 1')});
+
+test('room sender profile is scoped to the visible message and viewer membership, and respects consent',async()=>{
+ const row={id:'private-user',name:'Example Person',email:'fixture@example.invalid',name_consent:true,points:100,rank:12};
+ const messageId='12345678-1234-1234-1234-123456789abc';
+ let calls=0;
+ const options={viewerId:'viewer',roomId:'room',messageId,sessionKey:'session',verifiedAdults:new Set([row.email]),pool:{query:async(sql,args)=>{
+  calls++;assert.deepEqual(args,['viewer','room',messageId]);
+  for(const fragment of ['msg.sender_id=s.id','msg.room_id=$2','NOT msg.hidden','viewer.user_id=$1','viewer.active','room.active','institution.active'])assert.ok(sql.includes(fragment));
+  return {rows:[row]};
+ }}};
+ const profile=await roomSenderPublicProfile(options);
+ assert.equal(profile.fullName,'EXAMPLE PERSON');assert.equal(profile.rank,12);assert.notEqual(profile.id,row.id);assert.equal(profile.email,undefined);
+ assert.equal(await roomSenderPublicProfile({...options,verifiedAdults:new Set()}),null);
+ assert.equal(await roomSenderPublicProfile({...options,pool:{query:async()=>({rows:[{...row,name_consent:false}]})}}),null);
+ assert.equal(await roomSenderPublicProfile({...options,pool:{query:async()=>({rows:[]})}}),null);
+ assert.equal(await roomSenderPublicProfile({...options,messageId:'invalid'}),null);
+ assert.equal(calls,2);
+});

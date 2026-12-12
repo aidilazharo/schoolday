@@ -796,6 +796,7 @@ private struct LiveInstitutionThread:View {
     let token:String
     let back:(()->Void)?
     @State private var messages:[InstitutionRoomMessage]=[]
+    @State private var profileMessage:InstitutionRoomMessage?
     @State private var draft=""
     @State private var status=""
     @State private var loaded=false
@@ -873,7 +874,7 @@ private struct LiveInstitutionThread:View {
                                         .background(Color(red:0.91,green:0.85,blue:0.98),in:Circle()).accessibilityHidden(true)
                                 }
                                 VStack(alignment:.leading,spacing:3){
-                                    if !m.own{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}
+                                    if !m.own{Button{profileMessage=m}label:{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}.buttonStyle(.plain).accessibilityLabel("Open public profile of "+m.senderName)}
                                     if photoIDs.contains(m.id){GroupPhotoPreview(token:token,path:photosPath+"/"+m.id)}
                                     Text(m.text).font(.body).foregroundStyle(.black).textSelection(.enabled)
                                     HStack{Spacer(minLength:12);Text(Date(timeIntervalSince1970:Double(m.created)/1000),style:.time).font(.caption2).foregroundStyle(Color(white:0.35))}
@@ -930,6 +931,9 @@ private struct LiveInstitutionThread:View {
         }
         .confirmationDialog("Send photo in controlled test?",isPresented:$confirmPhoto,titleVisibility:.visible){Button("Send test photo"){Task{await sendPhoto()}};Button("Cancel",role:.cancel){}}message:{Text("No points will be charged in this controlled test. The image must pass security scanning.")}
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
+        .sheet(item:$profileMessage){message in
+            RoomSenderProfileView(path:path+"/"+message.id+"/profile",token:token)
+        }
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
         .sheet(isPresented:$showCamera){SchooldayChatCamera{image in
             showCamera=false
@@ -1499,6 +1503,27 @@ private struct LiveRankMember:Decodable,Identifiable {
 }
 private struct LiveRankings:Decodable {let leaders:[LiveRankMember];let enabled:Bool;let automatic:Bool?}
 private struct LiveRankProfile:Decodable {let profile:LiveRankMember}
+private struct RoomSenderProfileView:View {
+    let path:String
+    let token:String
+    @Environment(\.dismiss) private var dismiss
+    @State private var profile:LiveRankMember?
+    @State private var status="Loading profile…"
+    var body:some View{
+        NavigationStack{
+            Form{
+                if let profile{Section{Text(profile.fullName).font(.title.bold());Text("Rank "+String(profile.rank)+" · "+String(profile.points)+" activity points")}}
+                else{Text(status)}
+            }.navigationTitle("Public profile").toolbar{ToolbarItem(placement:.cancellationAction){Button("Back to chat"){dismiss()}}}
+            .task(id:path){
+                do{
+                    let response:LiveRankProfile=try await liveRequest(path,token:token)
+                    if !Task.isCancelled{if response.profile.publicProfile == true{profile=response.profile;status=""}else{status="Public profile unavailable."}}
+                }catch{if !Task.isCancelled{status="Public profile unavailable."}}
+            }
+        }
+    }
+}
 private struct LiveLeaderboardSection:View {
     let token:String
     @State private var data:LiveRankings?

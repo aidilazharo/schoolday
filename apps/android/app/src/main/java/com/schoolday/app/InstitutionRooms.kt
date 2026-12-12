@@ -1,5 +1,6 @@
 package com.schoolday.app
 
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
@@ -273,6 +274,27 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     activityCreator?.let{kind->ChatActivityCreatorDialog(kind,onClose={activityCreator=null},onDraft={value->draft=if(draft.isBlank())value else draft+"\n\n"+value;activityCreator=null;attachmentError="Draft added. Send as text; live voting and RSVP are not available yet."})}
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
+    var profileMessage by remember(room.id,token){mutableStateOf<String?>(null)}
+    profileMessage?.let{messageId->
+        Dialog(onDismissRequest={profileMessage=null},properties=DialogProperties(usePlatformDefaultWidth=false)){
+            var profile by remember(messageId){mutableStateOf<JSONObject?>(null)}
+            var profileStatus by remember(messageId){mutableStateOf("Loading profile…")}
+            LaunchedEffect(messageId,token){
+                try{
+                    val result=LiveTransport.request(path+"/"+messageId+"/profile",token=token).getJSONObject("profile")
+                    if(result.optBoolean("publicProfile")){profile=result;profileStatus=""}else profileStatus="Public profile unavailable."
+                }catch(e:CancellationException){throw e}catch(_:Exception){profileStatus="Public profile unavailable."}
+            }
+            Surface(modifier=Modifier.fillMaxSize()){
+                Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                    TextButton(onClick={profileMessage=null}){Text("‹ Back to chat")}
+                    Text("Public profile",style=MaterialTheme.typography.headlineMedium)
+                    profile?.let{p->Text(p.getString("fullName"),style=MaterialTheme.typography.headlineSmall);Text("Rank "+p.getInt("rank")+" · "+p.getLong("points")+" activity points")}
+                    if(profileStatus.isNotEmpty())Text(profileStatus)
+                }
+            }
+        }
+    }
     suspend fun refresh(){
         val a=LiveTransport.request(path,token=token).getJSONArray("messages")
         messages=(0 until a.length()).map{n->val m=a.getJSONObject(n);RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.optLong("created",0L))}
@@ -312,7 +334,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 }
                 Surface(color=if(m.own)Color(0xFFD9F7CA) else Color.White,contentColor=Color.Black,shape=RoundedCornerShape(12.dp),shadowElevation=1.dp,modifier=Modifier.widthIn(max=300.dp).weight(1f,fill=false)){
                     Column(Modifier.padding(horizontal=11.dp,vertical=7.dp)){
-                        if(!m.own)Text(m.sender,style=MaterialTheme.typography.labelSmall,color=Color(0xFF572890),fontWeight=FontWeight.SemiBold)
+                        if(!m.own)Text(m.sender,modifier=Modifier.clickable(onClickLabel="Open public profile"){profileMessage=m.id},style=MaterialTheme.typography.labelSmall,color=Color(0xFF572890),fontWeight=FontWeight.SemiBold)
                         Text(m.text)
                         if(m.created>0)Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(m.created)),style=MaterialTheme.typography.labelSmall,color=Color(0xFF595959),modifier=Modifier.align(Alignment.End))
                     }

@@ -24,6 +24,22 @@ export function rankingView(r,viewerId,sessionKey,verifiedAdults=new Set()){
  const id=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
  return {id,fullName:visible?r.name.toUpperCase():r.id===viewerId?'You':'Member '+Number(r.rank),points:Number(r.points),rank:Number(r.rank),institutions:[],publicProfile:visible};
 }
+// Resolve a visible chat message to its sender without exposing raw account IDs.
+export async function roomSenderPublicProfile({pool,viewerId,roomId,messageId,sessionKey,verifiedAdults}){
+ if(!uuid.test(messageId)||!sessionKey)return null;
+ const {rows}=await pool.query(query+`EXISTS (
+ SELECT 1 FROM institution_room_messages msg
+ JOIN institution_rooms room ON room.id=msg.room_id
+ JOIN institutions institution ON institution.id=room.institution_id
+ JOIN institution_room_members viewer ON viewer.room_id=room.id
+ WHERE msg.id=$3 AND msg.room_id=$2 AND msg.sender_id=s.id AND NOT msg.hidden
+ AND viewer.user_id=$1 AND viewer.active AND room.active AND institution.active
+ )`,[viewerId,roomId,messageId]);
+ const row=rows[0];
+ if(!row)return null;
+ const profile=rankingView(row,viewerId,sessionKey,verifiedAdults);
+ return profile.publicProfile?profile:null;
+}
 export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest}){
  const id=user.id;
  const verifiedAdults=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
