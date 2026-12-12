@@ -282,14 +282,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             LaunchedEffect(messageId,token){
                 try{
                     val result=LiveTransport.request(path+"/"+messageId+"/profile",token=token).getJSONObject("profile")
-                    if(result.optBoolean("publicProfile")){profile=result;profileStatus=""}else profileStatus="Public profile unavailable."
+                    profile=result;profileStatus=""
                 }catch(e:CancellationException){throw e}catch(_:Exception){profileStatus="Public profile unavailable."}
             }
             Surface(modifier=Modifier.fillMaxSize()){
                 Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     TextButton(onClick={profileMessage=null}){Text("‹ Back to chat")}
                     Text("Public profile",style=MaterialTheme.typography.headlineMedium)
-                    profile?.let{p->Text(p.getString("fullName"),style=MaterialTheme.typography.headlineSmall);Text("Rank "+p.getInt("rank")+" · "+p.getLong("points")+" activity points")}
+                    profile?.let{p->Text(p.getString("fullName"),style=MaterialTheme.typography.headlineSmall);if(p.optBoolean("publicProfile"))Text("Rank "+p.getInt("rank")+" · "+p.getLong("points")+" activity points") else Text("This member keeps personal details private.")}
                     if(profileStatus.isNotEmpty())Text(profileStatus)
                 }
             }

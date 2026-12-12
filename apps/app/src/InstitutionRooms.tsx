@@ -3,7 +3,7 @@ import {ChatComposerControls} from './ChatChrome';
 import {GroupAvatar,institutionLogoChannel} from './GroupAvatar';
 export type Room={id:string;name:string;kind:string;institutionId:string;institutionName:string;institutionKind:string;logoKey:string|null;role:string;canPost:boolean;lastMessage?:RoomMessage|null};
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
-type SenderProfile={fullName:string;points:number;rank:number;publicProfile:boolean};
+type SenderProfile={fullName:string;points?:number;rank?:number;publicProfile:boolean};
 type RoomMessage={id:string;senderName:string;own:boolean;text:string;created:number};
 const logoChannel=(key:string|null)=>key==='sk'?'school':key==='smk'?'secondary':key==='um'?'university':'';
 // Display-only: retain canonical directory names, IDs and searchable aliases.
@@ -30,7 +30,7 @@ export function InstitutionRoomThread({room,token,request}:{room:Room;token:stri
   let active=true;const dialog=profileDialog.current;
   if(dialog&&!dialog.open)dialog.showModal();
   setProfile(null);setProfileStatus('Loading profile…');
-  request<{profile:SenderProfile}>('/v1/rooms/'+encodeURIComponent(room.id)+'/messages/'+encodeURIComponent(profileMessage)+'/profile',undefined,token).then(v=>{if(active){setProfile(v.profile.publicProfile?v.profile:null);setProfileStatus(v.profile.publicProfile?'':'Public profile unavailable.')}}).catch(()=>{if(active)setProfileStatus('Public profile unavailable.')});
+  request<{profile:SenderProfile}>('/v1/rooms/'+encodeURIComponent(room.id)+'/messages/'+encodeURIComponent(profileMessage)+'/profile',undefined,token).then(v=>{if(active){setProfile(v.profile);setProfileStatus('')}}).catch(()=>{if(active)setProfileStatus('Public profile unavailable.')});
   return()=>{active=false};
  },[profileMessage,room.id,token,request]);
  const generation=useRef(0),lock=useRef(false),retry=useRef<{id:string;text:string}|null>(null);
@@ -52,7 +52,7 @@ export function InstitutionRoomThread({room,token,request}:{room:Room;token:stri
  {error&&<p role="status">{error}</p>}
  {loaded&&!messages.length&&<p className="live-thread-empty">No messages yet.</p>}
  {messages.map(m=><div key={m.id} className={"schoolday-message-row"+(m.own?" own":"")}>{!m.own&&<span className="schoolday-sender-avatar" aria-hidden="true">{m.senderName.trim().split(/\s+/).slice(0,2).map(n=>n.slice(0,1)).join("").toUpperCase()}</span>}<div className={'live-chat-bubble'+(m.own?' own':'')}>{!m.own&&<small><button type="button" style={{background:'transparent',border:0,padding:0,color:'inherit',font:'inherit',textAlign:'left',cursor:'pointer'}} onClick={()=>setProfileMessage(m.id)} aria-label={'Open public profile of '+m.senderName}>{m.senderName}</button></small>}<p>{m.text}</p>{Number.isFinite(m.created)&&m.created>0&&<time dateTime={new Date(m.created).toISOString()}>{new Date(m.created).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</time>}</div></div>)}
- </div>{room.canPost?<form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void send()}}><ChatComposerControls onDraft={text=>setDraft(previous=>previous.trim()?previous+'\n\n'+text:text)} hasText={!!draft.trim()} canSend={loaded&&!busy&&!!draft.trim()}><textarea aria-label="Room message" placeholder="Write a message…" rows={1} value={draft} onChange={e=>setDraft(e.target.value)} disabled={!loaded||busy}/></ChatComposerControls></form>:<p className="live-room-notice">You have read-only access to this room.</p>}<dialog ref={profileDialog} className="live-card" aria-label="Public profile" style={{display:profileMessage?'grid':'none',width:'min(420px,90vw)',boxSizing:'border-box',margin:'auto'}} onClose={()=>{setProfileMessage(null);setProfile(null)}}><button type="button" onClick={()=>profileDialog.current?.close()}>‹ Back to chat</button><h2>Public profile</h2>{profile?<><h3>{profile.fullName}</h3><p>Rank {profile.rank} · {profile.points.toLocaleString()} activity points</p></>:<p role="status">{profileStatus}</p>}</dialog></>;
+ </div>{room.canPost?<form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void send()}}><ChatComposerControls onDraft={text=>setDraft(previous=>previous.trim()?previous+'\n\n'+text:text)} hasText={!!draft.trim()} canSend={loaded&&!busy&&!!draft.trim()}><textarea aria-label="Room message" placeholder="Write a message…" rows={1} value={draft} onChange={e=>setDraft(e.target.value)} disabled={!loaded||busy}/></ChatComposerControls></form>:<p className="live-room-notice">You have read-only access to this room.</p>}<dialog ref={profileDialog} className="live-card" aria-label="Public profile" style={{display:profileMessage?'grid':'none',width:'min(420px,90vw)',boxSizing:'border-box',margin:'auto'}} onClose={()=>{setProfileMessage(null);setProfile(null)}}><button type="button" onClick={()=>profileDialog.current?.close()}>‹ Back to chat</button><h2>Public profile</h2>{profile?<><h3>{profile.fullName}</h3>{profile.publicProfile&&profile.rank!==undefined&&profile.points!==undefined?<p>Rank {profile.rank} · {profile.points.toLocaleString()} activity points</p>:<p>This member keeps personal details private.</p>}</>:<p role="status">{profileStatus}</p>}</dialog></>;
 }
 
 type CommunityMember={id:string;name:string;role:string};

@@ -23,8 +23,8 @@ test('room sender profile is scoped to the visible message and viewer membership
  }}};
  const profile=await roomSenderPublicProfile(options);
  assert.equal(profile.fullName,'EXAMPLE PERSON');assert.equal(profile.rank,12);assert.notEqual(profile.id,row.id);assert.equal(profile.email,undefined);
- assert.equal(await roomSenderPublicProfile({...options,verifiedAdults:new Set()}),null);
- assert.equal(await roomSenderPublicProfile({...options,pool:{query:async()=>({rows:[{...row,name_consent:false}]})}}),null);
+ assert.deepEqual(await roomSenderPublicProfile({...options,verifiedAdults:new Set()}),{fullName:'Schoolday member',publicProfile:false});
+ assert.deepEqual(await roomSenderPublicProfile({...options,pool:{query:async()=>({rows:[{...row,name_consent:false}]})}}),{fullName:'Schoolday member',publicProfile:false});
  assert.equal(await roomSenderPublicProfile({...options,pool:{query:async()=>({rows:[]})}}),null);
  assert.equal(await roomSenderPublicProfile({...options,messageId:'invalid'}),null);
  assert.equal(calls,2);

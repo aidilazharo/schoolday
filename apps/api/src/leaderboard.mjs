@@ -38,7 +38,7 @@ export async function roomSenderPublicProfile({pool,viewerId,roomId,messageId,se
  const row=rows[0];
  if(!row)return null;
  const profile=rankingView(row,viewerId,sessionKey,verifiedAdults);
- return profile.publicProfile?profile:null;
+ return profile.publicProfile?profile:{fullName:'Schoolday member',publicProfile:false};
 }
 export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest}){
  const id=user.id;

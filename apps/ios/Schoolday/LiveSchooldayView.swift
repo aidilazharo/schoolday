@@ -1503,22 +1503,24 @@ private struct LiveRankMember:Decodable,Identifiable {
 }
 private struct LiveRankings:Decodable {let leaders:[LiveRankMember];let enabled:Bool;let automatic:Bool?}
 private struct LiveRankProfile:Decodable {let profile:LiveRankMember}
+private struct RoomSenderProfile:Decodable {let fullName:String;let rank:Int?;let points:Int?;let publicProfile:Bool}
+private struct RoomSenderProfileResponse:Decodable {let profile:RoomSenderProfile}
 private struct RoomSenderProfileView:View {
     let path:String
     let token:String
     @Environment(\.dismiss) private var dismiss
-    @State private var profile:LiveRankMember?
+    @State private var profile:RoomSenderProfile?
     @State private var status="Loading profile…"
     var body:some View{
         NavigationStack{
             Form{
-                if let profile{Section{Text(profile.fullName).font(.title.bold());Text("Rank "+String(profile.rank)+" · "+String(profile.points)+" activity points")}}
+                if let profile{Section{Text(profile.fullName).font(.title.bold());if profile.publicProfile,let rank=profile.rank,let points=profile.points{Text("Rank "+String(rank)+" · "+String(points)+" activity points")}else{Text("This member keeps personal details private.")}}}
                 else{Text(status)}
             }.navigationTitle("Public profile").toolbar{ToolbarItem(placement:.cancellationAction){Button("Back to chat"){dismiss()}}}
             .task(id:path){
                 do{
-                    let response:LiveRankProfile=try await liveRequest(path,token:token)
-                    if !Task.isCancelled{if response.profile.publicProfile == true{profile=response.profile;status=""}else{status="Public profile unavailable."}}
+                    let response:RoomSenderProfileResponse=try await liveRequest(path,token:token)
+                    if !Task.isCancelled{profile=response.profile;status=""}
                 }catch{if !Task.isCancelled{status="Public profile unavailable."}}
             }
         }
