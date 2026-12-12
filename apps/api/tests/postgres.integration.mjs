@@ -323,7 +323,8 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.deepEqual(leaders.map(r=>r.rank),leaders.map((_,i)=>i+1));
  assert.ok(leaders.every((r,i)=>i===0||leaders[i-1].points>=r.points));
  assert.ok(leaders.every(r=>r.institutions.length===0&&(r.fullName==='You'||r.fullName==='Member '+r.rank)));
- assert.deepEqual(Object.keys(leaders[0]).sort(),['fullName','id','institutions','points','rank']);
+ assert.deepEqual(Object.keys(leaders[0]).sort(),['fullName','id','institutions','points','publicProfile','rank']);
+ assert.ok(leaders.every(r=>r.publicProfile===false));
  assert.equal((await call(rank+'/profile/'+leaders[0].id,undefined,c)).data.profile.points,leaders[0].points);
  assert.equal((await call(rank+'/profile/'+leaders[0].id,undefined,a)).status,404);
  assert.equal((await call(rank+'/visibility',{enabled:false},a)).data.automatic,true);
