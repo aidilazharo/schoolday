@@ -12,5 +12,25 @@ const arg=process.argv.find(a=>a.startsWith('--platform='));
 const platform=arg?.slice('--platform='.length);
 if(platform&&!Object.hasOwn(queues,platform))throw Error('Invalid platform');
 const selected=platform?ready.filter(t=>queueFor(t)===platform):ready;
-if(process.argv.includes('--next'))console.log(JSON.stringify(selected[0]??null));
+if(process.argv.includes('--completion-plan')){
+ // A read-only acceptance queue, not an authority to change safety gates.
+ const partial=b.tasks.filter(t=>t.status==='partial');
+ const required=new Set();
+ function include(t){if(done(t)||required.has(t.id))return;required.add(t.id);for(const d of t.dependsOn)include(byId.get(d))}
+ partial.forEach(include);
+ const ordered=[];const remaining=new Set(required);
+ while(remaining.size){
+  const available=[...remaining].map(id=>byId.get(id)).filter(t=>t.dependsOn.every(d=>!remaining.has(d))).sort((a,b)=>a.priority.localeCompare(b.priority)||Number(b.status==='partial')-Number(a.status==='partial')||a.id.localeCompare(b.id));
+  if(!available.length)throw Error('Invalid completion dependency graph');
+  for(const t of available){ordered.push(t);remaining.delete(t.id)}
+ }
+ const items=ordered.map(t=>{
+  const unmet=t.dependsOn.filter(d=>!done(byId.get(d)));
+  return {id:t.id,title:t.title,priority:t.priority,status:t.status,platform:t.platform,partialTarget:t.status==='partial',unmetDependencies:unmet,
+    action:unmet.length?'prerequisites':t.implementationStatus==='acceptance_pending'?'acceptance_review':ready.some(r=>r.id===t.id)?'authorized_implementation':'operator_review',
+    acceptance:t.acceptance,remaining:t.remaining??null,evidenceCount:t.evidence.length};
+ });
+ console.log(JSON.stringify({partialTargets:partial.length,dependencyReady:items.filter(t=>t.partialTarget&&!t.unmetDependencies.length).length,additionalPrerequisites:items.filter(t=>!t.partialTarget).length,items},null,2));
+}
+else if(process.argv.includes('--next'))console.log(JSON.stringify(selected[0]??null));
 else console.log(JSON.stringify({total:b.tasks.length,byStatus:Object.fromEntries(b.statuses.map(s=>[s,b.tasks.filter(t=>t.status===s).length])),ready:selected.map(t=>t.id),queues,acceptancePending:b.tasks.filter(t=>t.implementationStatus==='acceptance_pending').map(t=>t.id)},null,2));

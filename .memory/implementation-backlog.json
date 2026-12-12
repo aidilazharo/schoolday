@@ -129,19 +129,20 @@
       "area": "Web",
       "title": "Installable PWA manifest and icons",
       "priority": "P0",
-      "status": "partial",
+      "status": "verified",
       "dependsOn": [],
       "platform": "web",
       "acceptance": "Installable manifest, correct scope for Pages and root host, offline launch tests.",
       "evidence": [
         "Source 9773a24680968e1f653e4b2e30a0e86fc6e762f9: relative-scope install manifest, 192/512 PNG generation, offline asset caching and manifest checks; browser/physical device acceptance pending.",
         "3752e6a1d0f5a152fc3bd78431a63fc55b6a2cbb: web unit, build and responsive browser steps passed (Actions 49011295212). efbbf343fde9d4e9b5d6ca535e250f1837a7c82e: offline launch checks for root and /schoolday/ and scoped cache cleanup; execution pending.",
-        "CI 49012097896 passed unit/build and responsive checks; failed offline test after successful cached navigation because signed-out session recovery needs explicit Use another account. f3e9d402021af0bb4ac2317a3a035426ccc40608: test explicit recovery, disabled authentication submission, no chat access, cached assets; include service worker in cache fingerprint. Revised CI pending."
+        "CI 49012097896 passed unit/build and responsive checks; failed offline test after successful cached navigation because signed-out session recovery needs explicit Use another account. f3e9d402021af0bb4ac2317a3a035426ccc40608: test explicit recovery, disabled authentication submission, no chat access, cached assets; include service worker in cache fingerprint. Revised CI pending.",
+        "a33766b3a9cab87b40438d8ed021f42943144b0e: exact-source Web development run 49012918711, job 150756235724: 47 tests passed, zero failures, responsive checks passed, manifest and offline launch verified at / and /schoolday/. Acceptance requirements for SD-007 satisfied."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "acceptance_pending",
-      "remaining": "Verify real browser offline launch CI in both scopes; physical-device Home Screen install remains a separate acceptance check."
+      "implementationStatus": "completed",
+      "remaining": "None for SD-007. Physical iOS Home Screen, Firefox/Edge/Safari and device-level offline/accessibility verification remain separate SD-029 acceptance; production rollout is SD-030."
     },
     {
       "id": "SD-008",
@@ -457,7 +458,8 @@
       "platform": "native",
       "acceptance": "Match web pilot scope; prevent voting, escrow and experimental controls in release UI.",
       "evidence": [
-        "59ac95c1848dc461ace2dfc69d3b9f8f9265c275: source regression guards for native release live entrypoints, disabled OS enforcement and legacy peer punishment/escrow controls not wired directly into live UI. Existing group administrator removal workflow retained."
+        "59ac95c1848dc461ace2dfc69d3b9f8f9265c275: source regression guards for native release live entrypoints, disabled OS enforcement and legacy peer punishment/escrow controls not wired directly into live UI. Existing group administrator removal workflow retained.",
+        "a33766b3a9cab87b40438d8ed021f42943144b0e: Release scheduler run 49012918674, job 150756235169, native pilot source-scope checks passed; full native UI acceptance remains pending."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
@@ -668,7 +670,7 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "remaining": "Verify new runner CI, deployment on server, and real approved Codex task from selection to independent checks, verified merge and publication marker."
+      "remaining": "Live server synchronization and real approved Codex execution from selection through independent checks, verified merge and publication marker."
     },
     {
       "id": "SD-035",
@@ -927,12 +929,13 @@
       "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately.",
       "evidence": [
         "7f5311bf9f35c64e8196afb2604aebc911e5fe9b System back navigation, selected group semantics, persistent search label and clear action, larger chat targets and module headings. Build and device acceptance pending.",
-        "GitHub verified android publication marker v0.0.414 for native accessibility source 7f5311bf9f35c64e8196afb2604aebc911e5fe9b. Store review and physical-device accessibility acceptance not established."
+        "GitHub verified android publication marker v0.0.414 for native accessibility source 7f5311bf9f35c64e8196afb2604aebc911e5fe9b. Store review and physical-device accessibility acceptance not established.",
+        "a33766b3a9cab87b40438d8ed021f42943144b0e: Native build checks run 49012918683, Android job 150756235709, debug build and unit tests passed. Physical TalkBack and large-text acceptance pending."
       ],
       "source": "Platform-specific production UI parity and accessibility audit; remaining-work phase 3",
       "autoEligible": true,
       "implementationStatus": "acceptance_pending",
-      "remaining": "Native build, unit tests, physical-device screen reader and large text layout verification."
+      "remaining": "Physical Android TalkBack and large text layout verification."
     },
     {
       "id": "SD-049",

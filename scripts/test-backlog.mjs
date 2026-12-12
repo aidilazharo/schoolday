@@ -27,3 +27,15 @@ for(const platform of ['web','android','ios']){
 assert.equal(b.policy.platformCandidateValidation,true);
 assert.equal(b.policy.platformCiRepair,true);
 console.log('Schoolday backlog automation policy validated');
+
+const completion=JSON.parse(execFileSync(process.execPath,[new URL('./backlog.mjs',import.meta.url).pathname,'--completion-plan'],{encoding:'utf8'}));
+assert.equal(completion.partialTargets,b.tasks.filter(t=>t.status==='partial').length);
+assert.deepEqual(completion.items.filter(t=>t.partialTarget).map(t=>t.id).sort(),b.tasks.filter(t=>t.status==='partial').map(t=>t.id).sort());
+const positions=new Map(completion.items.map((t,i)=>[t.id,i]));
+for(const item of completion.items){
+ assert.ok(!['verified','released'].includes(item.status));
+ for(const d of item.unmetDependencies)assert.ok(positions.has(d)&&positions.get(d)<positions.get(item.id));
+ if(item.action==='authorized_implementation')assert.ok(output.ready.includes(item.id));
+}
+assert.equal(completion.dependencyReady,completion.items.filter(t=>t.partialTarget&&!t.unmetDependencies.length).length);
+console.log('Partial completion dependency plan validated');

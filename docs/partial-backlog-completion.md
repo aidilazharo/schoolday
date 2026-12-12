@@ -1,0 +1,13 @@
+# Partial backlog completion
+
+The December 13, 2026 Malaysia-time baseline had 53 partial tasks. SD-007 was verified against exact source a33766b3a9cab87b40438d8ed021f42943144b0e (web run 49012918711). Its acceptance criteria cover the install manifest, both hosting scopes and automated offline launch; real-device and other browser acceptance remain in SD-029.
+
+Run `node scripts/backlog.mjs --completion-plan` to enumerate every current partial target, recursively include unfinished prerequisite tasks (even if not started), and show dependency order, acceptance criteria, evidence counts and remaining work. The output is read-only. It neither marks tasks complete nor changes the existing Codex eligibility policy.
+
+Actions:
+- `prerequisites`: finish and verify the listed dependencies first.
+- `acceptance_review`: inspect the task-specific evidence; a green build alone is insufficient.
+- `authorized_implementation`: current policy permits the normal bounded development cycle.
+- `operator_review`: obtain the approvals and evidence required by the existing task scope, such as production database/restore checks, identity and safeguarding, payment provider tests, physical devices or store review.
+
+No task is complete solely because a patch was merged, a test was added, or a publishing workflow was skipped. Never enable deferred payment, private media, child safety, peer replication or OS enforcement features to clear the queue. Keep source and publication evidence separate.

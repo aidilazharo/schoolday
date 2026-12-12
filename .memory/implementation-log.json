@@ -799,6 +799,36 @@
       "outstanding": [
         "New CI and task-specific acceptance pending."
       ]
+    },
+    {
+      "id": "verification-SD-007-a33766b3a9cab87b40438d8ed021f42943144b0e",
+      "kind": "verification",
+      "recordedAt": "2026-12-12T19:00:52Z",
+      "sourceCommit": "a33766b3a9cab87b40438d8ed021f42943144b0e",
+      "summary": "Verify SD-007 manifest, icons, scoped service worker and offline launch at both hosting paths",
+      "actor": "chatgpt",
+      "taskId": "SD-007",
+      "featureIds": [],
+      "testRuns": [
+        {
+          "workflow": "Web development",
+          "runId": 49012918711,
+          "jobId": 150756235724,
+          "status": "completed",
+          "conclusion": "success",
+          "sourceCommit": "a33766b3a9cab87b40438d8ed021f42943144b0e",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/49012918711",
+          "note": "47 unit tests passed; both actual browser offline scope tests and responsive checks passed."
+        }
+      ],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "verified",
+      "outstanding": [
+        "Physical device/cross-browser acceptance belongs to SD-029; actual production deployment remains SD-030."
+      ]
     }
   ]
 }
