@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
-export const learnModules=['Quiz','Courses','Materials','Assignments','Grades','Research'] as const;
-export type LearnModule=typeof learnModules[number];
+import type {LearnModule} from './liveModuleIds';
+export {learnModules} from './liveModuleIds';
+export type {LearnModule} from './liveModuleIds';
 const names={Quiz:'Assessments',Courses:'Courses',Materials:'Resources',Assignments:'Tasks',Grades:'Progress',Research:'Research'};
 const kinds={Courses:'courses',Materials:'resources',Assignments:'tasks',Research:'research'} as const;
 const statuses={courses:['planned','studying','completed'],resources:['saved','reviewed'],tasks:['pending','in_progress','completed'],research:['idea','researching','completed']};

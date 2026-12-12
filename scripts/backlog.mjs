@@ -12,7 +12,14 @@ const arg=process.argv.find(a=>a.startsWith('--platform='));
 const platform=arg?.slice('--platform='.length);
 if(platform&&!Object.hasOwn(queues,platform))throw Error('Invalid platform');
 const selected=platform?ready.filter(t=>queueFor(t)===platform):ready;
-if(process.argv.includes('--completion-plan')){
+if(process.argv.includes('--implementation-plan')){
+ const tasks=b.tasks.filter(t=>t.status==='partial'||t.status==='in_progress'||t.status==='not_started');
+ const code=tasks.filter(t=>t.implementationStatus!=='acceptance_pending'&&t.implementationStatus!=='completed');
+ const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,platform:t.platform,unmetDependencies:t.dependsOn.filter(d=>!done(byId.get(d))),autoEligible:t.autoEligible===true,remaining:t.remaining??t.acceptance});
+ const sort=(a,b)=>Number(b.status==='partial')-Number(a.status==='partial')||a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
+ console.log(JSON.stringify({implementation:code.sort(sort).map(summarize),acceptanceLater:tasks.filter(t=>t.implementationStatus==='acceptance_pending'||t.implementationStatus==='completed').sort(sort).map(summarize),authorizedNow:selected.map(summarize)},null,2));
+}
+else if(process.argv.includes('--completion-plan')){
  // A read-only acceptance queue, not an authority to change safety gates.
  const partial=b.tasks.filter(t=>t.status==='partial');
  const required=new Set();

@@ -1,7 +1,8 @@
 import {useEffect,useState} from 'react';
 import {LivePayments} from './LivePayments';
-export const awardModules=['Rewards','Certificates','Portfolio','Career'] as const;
-export type AwardModule=typeof awardModules[number];
+import type {AwardModule} from './liveModuleIds';
+export {awardModules} from './liveModuleIds';
+export type {AwardModule} from './liveModuleIds';
 const names={Rewards:'Wallet',Certificates:'Credentials',Portfolio:'Portfolio',Career:'Career'};
 const kinds={Certificates:'credentials',Portfolio:'portfolio',Career:'career'} as const;
 const statuses={credentials:['recorded'],portfolio:['planned','in_progress','completed'],career:['planned','applied','interview','offer','closed']};

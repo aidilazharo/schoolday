@@ -17,7 +17,8 @@
     "automaticImplementation": "ATGV VSIX attempt first on shared runners; Schoolday implementation-first coding cycle, with independent build-only checks on every main revision and watchdog recovery of missing checks. Use maintenance only when there is no actionable eligible implementation; independent Linux regression and exact-SHA candidate CI before fast-forwarding main. Store/Pages publication is triggered by main pushes; no hourly dispatch. Record the selected task, source/test evidence or precise blocker in repository or authorized logs without chat reports.",
     "scope": "Explicitly eligible web tasks SD-007, SD-008, SD-010, SD-026, SD-028 and SD-029 and native presentation-only tasks SD-048 (Android), SD-049 (iOS). Exact-main CI source repairs use the failing platform only. Security, identity, safeguarding, payments, data migrations, native signing, and physical-device acceptance remain gated; no automatic task acceptance.",
     "platformCiRepair": true,
-    "platformCandidateValidation": true
+    "platformCandidateValidation": true,
+    "implementationFirst": "Finish remaining source implementation and integration before task-specific acceptance and physical-device verification. Track code_pending separately from acceptance_pending and verified/released. Keep existing build/regression, dependency, authorization and publication gates; do not promote incomplete code or relax safety boundaries."
   },
   "tasks": [
     {
@@ -160,8 +161,8 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "acceptance_pending",
-      "remaining": "Verify browser worker, existing-store upgrade, offline and concurrent tabs; complete async SQLite workspace refactor before acceptance. OPFS migration remains SD-009."
+      "implementationStatus": "code_pending",
+      "remaining": "Live production entry and live repository isolated from legacy SQLite demo. Complete any required asynchronous conversion of the retained demo, then integration and acceptance."
     },
     {
       "id": "SD-009",
@@ -545,7 +546,9 @@
       "acceptance": "Measured performance, pagination, no game bundle at first load.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": true
+      "autoEligible": true,
+      "implementationStatus": "code_pending",
+      "remaining": "Optional live games, learning, rewards, profile-related panels are lazy-loaded; implement measured chat virtualization, server pagination and authorized FTS search before acceptance."
     },
     {
       "id": "SD-029",

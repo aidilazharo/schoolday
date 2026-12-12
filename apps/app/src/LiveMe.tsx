@@ -1,6 +1,7 @@
 import {useEffect,useState} from 'react';
-export const meModules=['FamilyControls','Security','Support'] as const;
-export type MeModule=typeof meModules[number];
+import type {MeModule} from './liveModuleIds';
+export {meModules} from './liveModuleIds';
+export type {MeModule} from './liveModuleIds';
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 type Link={id:string;outgoing:boolean;contact:string;name:string;status:string;expiresAt:number;institutions:string[]};
 type Sessions={sessions:{expiresAt:number;current:boolean}[];sessionDays:number};
