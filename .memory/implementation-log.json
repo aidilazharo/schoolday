@@ -543,6 +543,59 @@
       "outstanding": [
         "CI pending; verify install and offline launch on root and Pages scopes. Browser fixture correction is not proof of passing responsive checks."
       ]
+    },
+    {
+      "id": "chatgpt-SD-048-7f5311bf9f35c64e8196afb2604aebc911e5fe9b",
+      "kind": "source_change",
+      "recordedAt": "2026-12-12T18:27:46Z",
+      "sourceCommit": "7f5311bf9f35c64e8196afb2604aebc911e5fe9b",
+      "baseCommit": "47bbc2510cded57125b8f1734dab763816f19d15",
+      "summary": "System back navigation, selected group semantics, persistent search label and clear action, larger chat targets and module headings",
+      "actor": "chatgpt",
+      "platform": "android",
+      "taskId": "SD-048",
+      "featureIds": [
+        "Support"
+      ],
+      "changedPaths": [
+        "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt",
+        "apps/android/app/src/main/java/com/schoolday/app/InstitutionRooms.kt"
+      ],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Native CI and physical-device accessibility acceptance pending."
+      ]
+    },
+    {
+      "id": "chatgpt-SD-049-7f5311bf9f35c64e8196afb2604aebc911e5fe9b",
+      "kind": "source_change",
+      "recordedAt": "2026-12-12T18:27:46Z",
+      "sourceCommit": "7f5311bf9f35c64e8196afb2604aebc911e5fe9b",
+      "baseCommit": "47bbc2510cded57125b8f1734dab763816f19d15",
+      "summary": "VoiceOver room selection, search and clear labels, message composer label, two-line navigation labels and 44pt chat controls",
+      "actor": "chatgpt",
+      "platform": "ios",
+      "taskId": "SD-049",
+      "featureIds": [
+        "Support"
+      ],
+      "changedPaths": [
+        "apps/ios/Schoolday/LiveSchooldayView.swift"
+      ],
+      "testRuns": [],
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Native CI and physical-device accessibility acceptance pending."
+      ]
     }
   ]
 }
