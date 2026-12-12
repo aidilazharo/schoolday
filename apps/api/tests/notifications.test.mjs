@@ -54,3 +54,14 @@ test('institution branding only for opted-in authorized group metadata; generic 
  for(const changed of [{show_institution:false},{kind:'private'},{kind:'test'},{institution_name:null}])assert.equal(notificationPresentation({...row,...changed}).logoKey,'schoolday');
  assert.equal(notificationPresentation({}).logoKey,'schoolday');
 });
+
+test('authorized subgroup uses its own title and parent institution logo',()=>{
+ const row={kind:'group',show_institution:true,institution_id:'my-smk-cyberjaya',institution_name:'SMK CYBERJAYA',institution_kind:'school',subgroup_authorized:true,subgroup_name:'Form 4 Amanah'};
+ assert.deepEqual(notificationPresentation(row),{title:'Form 4 Amanah',body:'You have a new notification.',logoKey:'smk'});
+ assert.deepEqual(notificationPresentation({...row,institution_id:'unknown',institution_name:'Other School'}),{title:'Form 4 Amanah',body:'You have a new notification.',logoKey:'schoolday'});
+ assert.equal(notificationPresentation({...row,subgroup_authorized:false}).title,'SMK Cyberjaya');
+ assert.equal(notificationPresentation({...row,subgroup_authorized:undefined}).title,'SMK Cyberjaya');
+ assert.equal(notificationPresentation({...row,subgroup_name:'  \n  '}).title,'SMK Cyberjaya');
+ assert.equal(notificationPresentation({...row,subgroup_name:'Form 4\nAmanah'}).title,'Form 4 Amanah');
+ for(const changed of [{show_institution:false},{kind:'private'},{kind:'test'}])assert.deepEqual(notificationPresentation({...row,...changed}),{title:'Schoolday',body:'You have a new notification.',logoKey:'schoolday'});
+});
