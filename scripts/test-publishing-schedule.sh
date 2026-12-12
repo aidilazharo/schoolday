@@ -80,3 +80,62 @@ assert not module.autodeploy_disabled(None)
 assert not module.autodeploy_disabled({})
 print("DigitalOcean Autodeploy guard tests passed")
 PY
+
+# Exercise the actual runner in an isolated fixture; no database, cloud or secrets.
+runner_fixture="$tmp/runner-fixture"
+mkdir -p "$runner_fixture/scripts" "$runner_fixture/apps/api/node_modules/pg" "$runner_fixture/bin"
+cp "$src/scripts/server-runner.sh" "$runner_fixture/scripts/"
+touch "$runner_fixture/apps/api/node_modules/pg/package.json"
+bash -n "$runner_fixture/scripts/server-runner.sh"
+bash "$runner_fixture/scripts/server-runner.sh" --help | grep -q 'db-self-check'
+cat > "$runner_fixture/bin/node" <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+echo "db:$2" >> "$RUNNER_TRACE"
+case "$2" in
+ auto) exit "${MOCK_AUTO_RC:-0}" ;;
+ verify) exit "${MOCK_VERIFY_RC:-0}" ;;
+ check) exit 0 ;;
+ *) exit 99 ;;
+esac
+MOCK
+cat > "$runner_fixture/bin/python3" <<'MOCK'
+#!/usr/bin/env bash
+set -eu
+case "${1##*/}" in
+ check-production-schema.py)
+   echo gate >> "$RUNNER_TRACE"
+   if [[ "$MOCK_GATE" == PASS ]] || { [[ "${MOCK_RECOVER:-no}" == yes ]] && grep -qx deploy "$RUNNER_TRACE"; }; then
+     echo 'Schoolday production schema: PASS'; exit 0
+   fi
+   echo "Schoolday production schema: $MOCK_GATE"; exit 1 ;;
+ deploy-migrated.py) echo deploy >> "$RUNNER_TRACE"; exit "${MOCK_DEPLOY_RC:-0}" ;;
+ check-digitalocean.py) echo cloud >> "$RUNNER_TRACE"; exit 0 ;;
+ *) exit 99 ;;
+esac
+MOCK
+chmod +x "$runner_fixture/bin/node" "$runner_fixture/bin/python3"
+export RUNNER_TRACE="$tmp/runner-trace"
+runner_case(){
+ local expected=$1 gate=$2 auto=$3 verify=$4 recover=$5 mode=$6 result=0
+ : > "$RUNNER_TRACE"
+ PATH="$runner_fixture/bin:$PATH" SCHOOLDAY_MIGRATION_DATABASE_URL=synthetic MOCK_GATE="$gate" MOCK_AUTO_RC="$auto" MOCK_VERIFY_RC="$verify" MOCK_RECOVER="$recover" bash "$runner_fixture/scripts/server-runner.sh" "$mode" || result=$?
+ [[ "$result" == "$expected" ]]
+}
+runner_case 0 PASS 0 0 no db-self-check
+! grep -qx deploy "$RUNNER_TRACE"
+runner_case 1 unavailable 0 0 no db-self-check
+! grep -qx deploy "$RUNNER_TRACE"
+runner_case 1 HTTP-401 0 0 no db-self-check
+! grep -qx deploy "$RUNNER_TRACE"
+runner_case 1 plan-mismatch 1 0 yes db-self-check
+! grep -qx deploy "$RUNNER_TRACE"
+runner_case 1 plan-mismatch 0 1 yes db-self-check
+! grep -qx deploy "$RUNNER_TRACE"
+runner_case 0 plan-mismatch 0 0 yes db-self-check
+[[ "$(cat "$RUNNER_TRACE")" == $'db:auto\ngate\ndb:verify\ndeploy\ngate' ]]
+runner_case 1 plan-mismatch 0 0 no cloud-check
+grep -qx cloud "$RUNNER_TRACE"
+runner_case 0 PASS 0 0 no db-check
+[[ "$(cat "$RUNNER_TRACE")" == db:check ]]
+echo "Server runner syntax, dispatch and guarded recovery tests passed"
