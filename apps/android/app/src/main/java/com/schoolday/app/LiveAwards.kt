@@ -102,7 +102,7 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
     }
    }
   }
-  Text("Rankings are automatic. Personal identities and institution memberships are private.",style=MaterialTheme.typography.bodySmall)
+  Text("Rankings are automatic. Full names are visible only for verified adults who opt in. Other details remain private.",style=MaterialTheme.typography.bodySmall)
  }
  selected?.let{r->AlertDialog(onDismissRequest={selected=null},title={Text(r.getString("fullName"))},text={Text("Rank "+r.getInt("rank")+" · "+r.getInt("points")+" activity points")},confirmButton={TextButton(onClick={selected=null}){Text("Done")}})}
 }

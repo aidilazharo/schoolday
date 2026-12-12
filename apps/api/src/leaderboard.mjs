@@ -16,29 +16,35 @@ const query=`WITH participants AS (
 ), selected AS (
  SELECT *,row_number() OVER(ORDER BY points DESC,id) AS rank FROM ranked
 )
-SELECT s.id,s.points,s.rank FROM selected s WHERE `;
+SELECT s.id,s.points,s.rank,u.name,u.email,COALESCE(m.enabled,false) AS name_consent FROM selected s JOIN users u ON u.id=s.id LEFT JOIN leaderboard_members m ON m.user_id=s.id WHERE `;
  // Session-scoped opaque identifiers prevent public ranking entries exposing user IDs.
-export function rankingView(r,viewerId,sessionKey){
+export function rankingView(r,viewerId,sessionKey,verifiedAdults=new Set()){
+ const visible=r.name_consent===true&&typeof r.email==='string'&&verifiedAdults.has(r.email.toLowerCase())&&typeof r.name==='string';
  const hex=createHmac('sha256',sessionKey).update('schoolday-rank:'+r.id).digest('hex').slice(0,32);
  const id=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
- return {id,fullName:r.id===viewerId?'You':'Member '+Number(r.rank),points:Number(r.points),rank:Number(r.rank),institutions:[]};
+ return {id,fullName:visible?r.name.toUpperCase():r.id===viewerId?'You':'Member '+Number(r.rank),points:Number(r.points),rank:Number(r.rank),institutions:[],publicProfile:visible};
 }
 export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest}){
  const id=user.id;
+ const verifiedAdults=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
+ const eligible=verifiedAdults.has(user.email.toLowerCase());
  if(typeof currentDigest!=='string'||!currentDigest)fail(503,'Rankings unavailable');
- const top=async()=>{const {rows}=await pool.query(query+'s.rank<=5 ORDER BY s.rank');return rows.map(r=>rankingView(r,id,currentDigest));};
+ const top=async()=>{const {rows}=await pool.query(query+'s.rank<=5 ORDER BY s.rank');return rows.map(r=>rankingView(r,id,currentDigest,verifiedAdults));};
  const ready=await one(pool,"SELECT to_regclass('leaderboard_members') IS NOT NULL AS ready",[]);
  if(!ready?.ready)fail(503,'Rankings require database migration 010');
  if(path===root&&req.method==='GET'){
   await rate('rank:read:'+id,120);
-  return send(res,200,{leaders:await top(),enabled:true,automatic:true});
+  const consent=eligible?await one(pool,'SELECT enabled FROM leaderboard_members WHERE user_id=$1',[id]):null;
+  return send(res,200,{leaders:await top(),enabled:true,automatic:true,publicProfileEligible:eligible,publicProfileEnabled:eligible&&consent?.enabled===true});
  }
  if(path===root+'/visibility'&&req.method==='POST'){
   await rate('rank:visibility:'+id,20);
   const b=await body(req);
   if(typeof b?.enabled!=='boolean')fail(400,'Choose whether to share your profile');
-  // Legacy clients may still submit this action. It cannot change automatic anonymous participation.
-  return send(res,200,{enabled:true,automatic:true});
+  if(b.enabled&&!eligible)fail(403,'Public names require independently verified adult eligibility.');
+  if(b.enabled&&b.confirmPublicName!==true)fail(400,'Explicit public name consent required');
+  await pool.query('INSERT INTO leaderboard_members(user_id,enabled,updated) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled,updated=excluded.updated',[id,b.enabled,clock()]);
+  return send(res,200,{enabled:true,automatic:true,publicProfileEnabled:b.enabled});
  }
  const prefix=root+'/profile/';
  if(req.method==='GET'&&path.startsWith(prefix)){

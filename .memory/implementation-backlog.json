@@ -813,7 +813,7 @@
       "status": "partial",
       "dependsOn": [],
       "platform": "all",
-      "acceptance": "Parent entitlement verified, web Stripe test and production approved, native verified consumables, replay-safe refunds and cross-platform server ledger; no client balance writes.",
+      "acceptance": "Parent entitlement verified, web Stripe test and production approved, native verified consumables, replay-safe refunds and cross-platform server ledger; no client balance writes. Distinguish signed-release sandbox restriction, approved tester/provider readiness, missing StoreKit products and actual sandbox transaction failures; keep production real payments disabled.",
       "evidence": [
         "apps/api/src/payments.mjs",
         "apps/api/migrations/012-sandbox-payments.sql",
@@ -1578,6 +1578,58 @@
         "Versioned chat-points-policy.json and quote helper, synthetic unit tests; no live debit or API integration"
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-087",
+      "area": "Account",
+      "title": "Member-visible profile and privacy-preserving full-name rankings",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [
+        "SD-006"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Verified adults explicitly opt in; anonymous otherwise; authenticated rank profile cards only, never publish email, NRIC, age, sex or school membership. Add full profile screen, photo, cover, current-consent refresh and reporting controls.",
+      "evidence": [
+        "Name opt-in API and profile settings on all platforms; rank card visibility; no public web directory"
+      ],
+      "source": "2026-12-12 profile and registration improvements",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-088",
+      "area": "Account",
+      "title": "Private NRIC-derived profile details and state flags",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [
+        "SD-001",
+        "SD-006"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Show NRIC only during input, uppercase name. Confirm four-digit year to avoid century ambiguity. Owner-only age/state/recorded sex after digest verification. No plaintext storage or public display. Add verified state flags and optional consent-based retained private fields after retention review; do not infer historical values from digest.",
+      "evidence": [
+        "Private identity preview endpoint and UI, official JPN state mapping, synthetic tests"
+      ],
+      "source": "2026-12-12 profile and registration improvements",
+      "autoEligible": false
+    },
+    {
+      "id": "SD-089",
+      "area": "Account",
+      "title": "Schoolday monochrome login wordmark and profile settings",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [
+        "SD-025"
+      ],
+      "platform": "Android + iOS + web + API",
+      "acceptance": "Original black-and-white serif wordmark above sign-in controls; notifications moved into profile. Add original custom lettering and device layout acceptance; preserve push consent.",
+      "evidence": [
+        "Native and web text wordmark, profile notification entry"
+      ],
+      "source": "2026-12-12 profile and registration improvements",
       "autoEligible": false
     }
   ]

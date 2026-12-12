@@ -221,7 +221,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         }else if(activeSession!=null&&page=="ModuleMenu"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(ModuleNavigation.label(menuCategory,"en"),style=MaterialTheme.typography.headlineSmall)
-                if(menuCategory=="Me"||menuCategory=="Connect")NotificationEntry(activeSession.token){page="Notifications"}
+                
                 if(menuCategory=="Achievements")AutomaticActivityLeaderboard(activeSession.token)
                 SchoolModules.destinations(menuCategory,"",false,age=18).forEach{m->
                     val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
@@ -241,6 +241,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         val s=session
         if(restoring&&s==null){Text("Checking your saved sign-in…");TextButton(onClick={LiveSessionStore.clear(context);restoring=false}){Text("Use another account")}}
         else if(s==null){
+            Text("Schoolday",style=MaterialTheme.typography.displaySmall.copy(fontFamily=androidx.compose.ui.text.font.FontFamily.Serif,fontStyle=androidx.compose.ui.text.font.FontStyle.Italic,fontWeight=androidx.compose.ui.text.font.FontWeight.Black),modifier=Modifier.align(Alignment.CenterHorizontally))
             Text(if(registering)"Register" else "Sign in",style=MaterialTheme.typography.headlineSmall)
             if(challenge.isEmpty()){
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
@@ -248,8 +249,8 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     OutlinedButton(onClick={registering=true},enabled=!busy&&capabilities?.optBoolean("accountRegistration")==true){Text("Register")}
                 }
                 if(registering){
-                    OutlinedTextField(fullName,{fullName=it},label={Text("Full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    OutlinedTextField(nric,{nric=it},label={Text("NRIC (12 digits)")},visualTransformation=PasswordVisualTransformation(),singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(fullName,{fullName=it.uppercase(java.util.Locale.ROOT)},label={Text("Full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(nric,{nric=it},label={Text("NRIC (12 digits)")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 }
                 OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 if(registering)Text("By requesting a code, you confirm you are 18 or older and consent to processing your name, email and NRIC for registration and duplicate detection. Only a keyed NRIC digest is stored. Privacy policy: https://schoolday.my/privacy/",style=MaterialTheme.typography.bodySmall)
@@ -266,7 +267,10 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             }
         }else{
             if(page=="Profile"){
-            Text(s.name,style=MaterialTheme.typography.headlineSmall);Text(s.email)
+            Text(s.name.uppercase(java.util.Locale.ROOT),style=MaterialTheme.typography.headlineSmall);Text(s.email)
+            Text("Private account details",style=MaterialTheme.typography.labelSmall)
+            NotificationEntry(s.token){page="Notifications"}
+            PrivateProfileControls(s.token)
             var activityPoints by remember(s.token){mutableStateOf<Int?>(null)}
             LaunchedEffect(s.token){try{activityPoints=LiveTransport.request("/v1/auth/activity-points",token=s.token).getInt("balance")}catch(e:CancellationException){throw e}catch(_:Exception){activityPoints=null}}
             Text("Activity points: "+(activityPoints?.toString()?:"—"))
@@ -541,4 +545,33 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
             drawPath(path,ink,style=Stroke(width=if(selected)2.6f else 1.6f,cap=StrokeCap.Round,join=StrokeJoin.Round))
         }
     }
+}
+
+@Composable private fun PrivateProfileControls(token:String){
+ val scope=rememberCoroutineScope()
+ var show by remember(token){mutableStateOf(false)}
+ var nric by remember(token){mutableStateOf("")}
+ var year by remember(token){mutableStateOf("")}
+ var details by remember(token){mutableStateOf("")}
+ var status by remember(token){mutableStateOf("")}
+ var eligible by remember(token){mutableStateOf(false)}
+ var enabled by remember(token){mutableStateOf(false)}
+ var busy by remember(token){mutableStateOf(false)}
+ var consent by remember(token){mutableStateOf(false)}
+ val root="/v1/auth/awards/leaderboard"
+ LaunchedEffect(token){try{val v=LiveTransport.request(root,token=token);eligible=v.optBoolean("publicProfileEligible");enabled=v.optBoolean("publicProfileEnabled")}catch(e:CancellationException){throw e}catch(_:Exception){}}
+ Text("Public profile",style=MaterialTheme.typography.titleMedium)
+ if(eligible){
+  Row(verticalAlignment=Alignment.CenterVertically){Text("Show full name in rankings",modifier=Modifier.weight(1f));Switch(checked=enabled,onCheckedChange={next->if(next)consent=true else scope.launch{busy=true;try{LiveTransport.request(root+"/visibility",JSONObject().put("enabled",false),token);enabled=false}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to update visibility."}finally{busy=false}}},enabled=!busy)}
+ }else Text("Public names require independently verified adult eligibility.")
+ if(consent)AlertDialog(onDismissRequest={consent=false},title={Text("Public profile")},text={Text("Show your full name and ranking to signed-in Schoolday members?")},confirmButton={TextButton(onClick={consent=false;scope.launch{busy=true;try{LiveTransport.request(root+"/visibility",JSONObject().put("enabled",true).put("confirmPublicName",true),token);enabled=true}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to update visibility."}finally{busy=false}}}){Text("Allow")}},dismissButton={TextButton(onClick={consent=false}){Text("Cancel")}})
+ TextButton(onClick={show=!show;nric="";year="";details="";status=""}){Text("Private identity details")}
+ if(show){
+  Text("Only you can view these details. Confirm your full birth year.")
+  OutlinedTextField(nric,{nric=it.take(14)},label={Text("Registration NRIC")},singleLine=true)
+  OutlinedTextField(year,{year=it.filter(Char::isDigit).take(4)},label={Text("Full birth year")},singleLine=true)
+  Button(enabled=!busy&&nric.isNotBlank()&&year.length==4,onClick={scope.launch{busy=true;details="";status="";try{val p=LiveTransport.request("/v1/auth/me/identity-preview",JSONObject().put("nric",nric).put("birthYear",year.toInt()),token).getJSONObject("profile");details="Age: "+p.getInt("age")+" · Birth state: "+p.getString("birthState")+" · NRIC recorded sex: "+p.getString("recordedSex")}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to verify private details."}finally{nric="";year="";busy=false}}}){Text("Verify private details")}
+  if(details.isNotEmpty())Text(details)
+ }
+ if(status.isNotEmpty())Text(status)
 }

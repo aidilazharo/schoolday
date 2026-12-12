@@ -178,7 +178,7 @@ struct LiveSchooldayView: View {
             } else if let session, page == "Games" {
                 LiveTicTacToeView(token:session.token,balance:$learningBalance)
             } else if let session, page=="Notifications" {
-                LiveNotificationsView(token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id)
+                LiveNotificationsView(token:session.token,onBack:{page="Profile"}).id(session.user.id)
             } else if let session, liveLearnModules.contains(page) {
                 LiveLearningView(module:page,token:session.token,onBack:{page="ModuleMenu"},onQuiz:{showStartupQuiz=true}).id(session.user.id+page)
             } else if let session, liveMeModules.contains(page) {
@@ -187,7 +187,7 @@ struct LiveSchooldayView: View {
                 LiveAwardsView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
             } else if let session, page == "ModuleMenu" {
                 Form {
-                    if menuCategory=="Me" || menuCategory=="Connect"{NotificationEntryView(token:session.token,onOpen:{page="Notifications"})}
+                    
                     if menuCategory=="Achievements"{LiveLeaderboardSection(token:session.token)}
                     Section(ModuleNavigation.label(menuCategory,"en")){
                         ForEach(SchoolModules.destinations(menuCategory,"",minor:false,age:18)) { m in
@@ -205,8 +205,11 @@ struct LiveSchooldayView: View {
                 if let session {
                     if page == "Profile" {
                     Section("Account") {
-                        Text(session.user.fullName).font(.headline)
+                        HStack{Image(systemName:"person.crop.circle.fill").font(.system(size:48));Text(session.user.fullName.uppercased()).font(.title2.bold())}
                         Text(session.user.email).font(.caption)
+                        Text("Private account details").font(.caption).foregroundStyle(.secondary)
+                        Button{page="Notifications"}label:{Label("Notifications & permissions",systemImage:"bell")}
+                        PrivateProfileControls(token:session.token)
                         if let learningBalance { Text("Activity points: \(learningBalance)") }
                         else { Text("Activity points: —") }
                         Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)
@@ -280,12 +283,13 @@ struct LiveSchooldayView: View {
                     }
                 } else {
                     Section(registering ? "Register" : "Sign in") {
+                        Text("Schoolday").font(.system(size:38,weight:.black,design:.serif).italic()).frame(maxWidth:.infinity).foregroundStyle(.primary)
                         Text("Verify your email once to stay signed in for up to 30 days. Login codes expire after 10 minutes.").font(.caption).foregroundStyle(.secondary)
                         if challenge == nil {
                             Picker("Action", selection: $registering) { Text("Login").tag(false); if service?.capabilities.accountRegistration == true { Text("Register").tag(true) } }.pickerStyle(.segmented).disabled(busy)
                             if registering {
-                                TextField("Full name",text:$name).textContentType(.name)
-                                SecureField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad)
+                                TextField("Full name",text:Binding(get:{name},set:{name=$0.uppercased()})).textContentType(.name).textInputAutocapitalization(.characters)
+                                TextField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad)
                             }
                             TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                             if registering { Text("By requesting a code, you confirm you are 18 or older and consent to processing your name, email and NRIC for registration and duplicate detection. Only a keyed NRIC digest is stored.").font(.caption); Link("Privacy policy",destination:URL(string:"https://schoolday.my/privacy/")!).font(.caption) }
@@ -1476,7 +1480,7 @@ private struct LiveLeaderboardSection:View {
                         }
                     }
                 }
-                Text("Rankings are automatic. Personal identities and institution memberships are private.").font(.caption)
+                Text("Rankings are automatic. Full names are visible only for verified adults who opt in. Other details remain private.").font(.caption)
             }else if error.isEmpty{ProgressView()}
         }
         .task(id:token){while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
@@ -1660,7 +1664,7 @@ private struct LivePaymentSections:View {
                     ForEach(products,id:\.id){product in Button(product.id.replacingOccurrences(of:"points_",with:"")+" credits · "+product.displayPrice){selected=product}.disabled(busy)}
                     Button("Recover unfinished purchases"){Task{await recover()}}.disabled(busy)
                 }else{
-                    Text("StoreKit purchasing requires an approved sandbox account and debug build.").font(.caption)
+                    Text(wallet.providers.apple ? "This signed release cannot initiate sandbox checkout. Use a sandbox-enabled debug build." : "Apple sandbox is unavailable for this account. Verify approved tester eligibility and server configuration.").font(.caption)
                     ForEach(wallet.packages){p in Text(String(p.points)+" credits · RM "+String(format:"%.2f",Double(p.amountSen)/100)+" test")}
                 }
             }
@@ -1730,4 +1734,48 @@ private struct SchooldayChatCamera:UIViewControllerRepresentable {
         func imagePickerControllerDidCancel(_ picker:UIImagePickerController){completion(nil)}
         func imagePickerController(_ picker:UIImagePickerController,didFinishPickingMediaWithInfo info:[UIImagePickerController.InfoKey:Any]){completion(info[.originalImage] as? UIImage)}
     }
+}
+
+private struct PrivateIdentityDetails:Decodable {let age:Int;let birthState:String;let recordedSex:String}
+private struct PrivateIdentityResponse:Decodable {let profile:PrivateIdentityDetails}
+private struct PublicNameVisibility:Decodable {let publicProfileEligible:Bool?;let publicProfileEnabled:Bool?}
+private struct PrivateProfileControls:View {
+ let token:String
+ @State private var visible=false
+ @State private var eligible=false
+ @State private var enabled=false
+ @State private var confirm=false
+ @State private var nric=""
+ @State private var year=""
+ @State private var details:PrivateIdentityDetails?
+ @State private var status=""
+ @State private var busy=false
+ private let root="/v1/auth/awards/leaderboard"
+ var body:some View{
+  Group{
+   Text("Public profile").font(.headline)
+   if eligible {
+    Toggle("Show full name in rankings",isOn:Binding(get:{enabled},set:{value in if value{confirm=true}else{Task{await update(false)}}})).disabled(busy)
+   }else{Text("Public names require independently verified adult eligibility.").font(.caption)}
+   Button(visible ? "Hide private identity details":"Private identity details"){visible.toggle();nric="";year="";details=nil;status=""}
+   if visible{
+    Text("Only you can view these details. Confirm your full birth year.").font(.caption)
+    TextField("Registration NRIC",text:$nric).keyboardType(.numberPad)
+    TextField("Full birth year",text:$year).keyboardType(.numberPad)
+    Button("Verify private details"){Task{await preview()}}.disabled(busy||nric.isEmpty||year.count != 4)
+    if let details{Text("Age: \(details.age)");Text("Birth state: \(details.birthState)");Text("NRIC recorded sex: \(details.recordedSex)")}
+   }
+   if !status.isEmpty{Text(status).font(.caption)}
+  }.task(id:token){do{let result:PublicNameVisibility=try await liveRequest(root,token:token);eligible=result.publicProfileEligible==true;enabled=result.publicProfileEnabled==true}catch{}}
+  .alert("Public profile",isPresented:$confirm){Button("Allow"){Task{await update(true)}};Button("Cancel",role:.cancel){}}message:{Text("Show your full name and ranking to signed-in Schoolday members?")}
+ }
+ @MainActor private func update(_ value:Bool) async{
+  busy=true;defer{busy=false}
+  do{let _:PublicNameVisibility=try await liveRequest(root+"/visibility",["enabled":value,"confirmPublicName":value],token:token);enabled=value;status="Profile visibility updated."}catch{status="Unable to update profile visibility."}
+ }
+ @MainActor private func preview() async{
+  guard let birthYear=Int(year) else{return}
+  busy=true;details=nil;status="";defer{busy=false;nric="";year=""}
+  do{let result:PrivateIdentityResponse=try await liveRequest("/v1/auth/me/identity-preview",["nric":nric,"birthYear":birthYear],token:token);details=result.profile}catch{status="Unable to verify private details."}
+ }
 }

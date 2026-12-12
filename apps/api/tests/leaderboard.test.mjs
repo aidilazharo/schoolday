@@ -9,3 +9,5 @@ test('automatic rank views do not expose identity or institutions',()=>{
  assert.equal(rankingView(row,'private-user','session-a').fullName,'You');
  assert.deepEqual(rankingView(row,'other','session-a'),a);
 });
+
+test('public names require verified adult and explicit consent, with no private attributes',()=>{const r={id:'private-user',name:'Example Person',email:'fixture@example.invalid',name_consent:true,points:100,rank:1};const allowed=new Set([r.email]);const v=rankingView(r,'other','session',allowed);assert.equal(v.fullName,'EXAMPLE PERSON');assert.equal(v.publicProfile,true);assert.equal(v.email,undefined);assert.deepEqual(v.institutions,[]);assert.equal(rankingView({...r,name_consent:false},'other','session',allowed).fullName,'Member 1');assert.equal(rankingView(r,'other','session').fullName,'Member 1')});

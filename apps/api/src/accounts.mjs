@@ -8,6 +8,7 @@ import {meRoute} from './me.mjs';
 import {notificationRoute,enqueueMessage} from './notifications.mjs';
 import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
+import {derivePrivateIdentity} from './private-identity.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
@@ -20,7 +21,7 @@ const cookie=(res,token,age)=>res.setHeader('Set-Cookie',COOKIE+'='+token+'; Max
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
 const nricOf=v=>typeof v==='string'&&/^(?:\d{12}|\d{6}-\d{2}-\d{4})$/.test(v.trim())?v.trim().replaceAll('-',''):null;
-const nameOf=v=>typeof v==='string'&&v.trim().length>=2&&v.trim().length<=120&&!/[\p{Cc}\p{Cf}]/u.test(v)?v.trim():null;
+const nameOf=v=>typeof v==='string'&&v.trim().length>=2&&v.trim().length<=120&&!/[\p{Cc}\p{Cf}]/u.test(v)?v.trim().toUpperCase():null;
 class Problem extends Error {constructor(status,message){super(message);this.status=status}}
 const fail=(s,m)=>{throw new Problem(s,m)};
 async function body(req){
@@ -188,7 +189,19 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
         const u=await one(pool,'SELECT u.id,u.name,u.email,s.expires FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
-        return send(res,200,{token:webClient(req)?'cookie':match[1],expiresAt:Number(u.expires),user:{id:u.id,fullName:u.name,email:u.email}});
+        return send(res,200,{token:webClient(req)?'cookie':match[1],expiresAt:Number(u.expires),user:{id:u.id,fullName:u.name.toUpperCase(),email:u.email}});
+      }
+      if(path==='/v1/auth/me/identity-preview'&&req.method==='POST'){
+        const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
+        const u=await one(pool,'SELECT u.id,u.email,u.nric_digest FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
+        if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
+        await rate('me:identity-preview:'+u.id,5);
+        const b=await body(req),nric=nricOf(b.nric);
+        const expected=Buffer.from(u.nric_digest||'','hex'),actual=nric?Buffer.from(digest('nric',nric),'hex'):Buffer.alloc(0);
+        if(!nric||expected.length!==32||actual.length!==expected.length||!timingSafeEqual(expected,actual))fail(400,'Enter the NRIC used during your registration.');
+        const profile=derivePrivateIdentity(nric,b.birthYear,new Date(clock()));
+        if(!profile)fail(400,'Confirm the full birth year and valid NRIC birth date.');
+        return send(res,200,{profile});
       }
       if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')||path.startsWith('/v1/auth/awards/')||path.startsWith('/v1/auth/me/')||path.startsWith('/v1/auth/learn/')||path.startsWith('/v1/auth/notifications')||path.startsWith('/v1/auth/payments')){
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
@@ -241,7 +254,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           const u=await one(db,'SELECT id,name,email FROM users WHERE email=$1',[r.email]);if(!u)return null;
           const token=randomBytes(32).toString('hex'),expiresAt=clock()+SESSION_AGE;
           await db.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest('session',token),u.id,expiresAt]);
-          return {token,expiresAt,welcomePointsGranted,user:{id:u.id,fullName:u.name,email:u.email}};
+          return {token,expiresAt,welcomePointsGranted,user:{id:u.id,fullName:u.name.toUpperCase(),email:u.email}};
         });
         if(!result)fail(400,'Invalid or expired code');
         if(webClient(req)){cookie(res,result.token,SESSION_AGE/1000);result.token='cookie';}

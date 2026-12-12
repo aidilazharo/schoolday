@@ -1,0 +1,8 @@
+import {useState} from 'react';
+type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
+type Details={age:number;birthState:string;recordedSex:string};
+export function PrivateIdentityPreview({token,request}:{token:string;request:Request}){
+ const [open,setOpen]=useState(false),[nric,setNric]=useState(''),[year,setYear]=useState(''),[details,setDetails]=useState<Details|null>(null),[status,setStatus]=useState(''),[busy,setBusy]=useState(false);
+ async function preview(){setBusy(true);setStatus('');setDetails(null);try{const r=await request<{profile:Details}>('/v1/auth/me/identity-preview',{nric,birthYear:Number(year)},token);setDetails(r.profile)}catch{setStatus('Unable to verify details. Check your registration NRIC and full birth year.')}finally{setNric('');setYear('');setBusy(false)}}
+ return <div><button type="button" onClick={()=>{setOpen(!open);setNric('');setYear('');setDetails(null);setStatus('')}}>Private identity details</button>{open&&<div><p>Only you can view these details. Confirm the century; your NRIC is not stored in plain text.</p><label>NRIC<input value={nric} inputMode="numeric" autoComplete="off" maxLength={14} onChange={e=>setNric(e.target.value)}/></label><label>Full birth year<input value={year} inputMode="numeric" maxLength={4} onChange={e=>setYear(e.target.value)}/></label><button type="button" disabled={busy||year.length!==4||!nric} onClick={()=>void preview()}>Verify private details</button>{status&&<p role="status">{status}</p>}{details&&<p>Age: {details.age} · Birth state: {details.birthState} · NRIC recorded sex: {details.recordedSex}</p>}</div>}</div>
+}
