@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {manifest,pendingMigrations,planHash} from '../scripts/production-db.mjs';
+import {manifest,pendingMigrations,planHash,hasPassingMigrationCI} from '../scripts/production-db.mjs';
 
 test('production plan reports exact missing migrations and stable checksum',async()=>{
  const rows=await manifest();
@@ -19,4 +19,14 @@ test('production migration rejects checksum drift, unknown history and gaps',asy
  assert.throws(()=>pendingMigrations(rows,[{id:'999-unknown.sql',checksum:'x'}]),/ledger mismatch/);
  assert.throws(()=>pendingMigrations(rows,[rows[1]]),/gap/);
  assert.throws(()=>pendingMigrations(rows,[rows[0],rows[0]]),/Duplicate/);
+});
+
+test('automatic migration approval requires completed successful database CI on the exact source',()=>{
+ const head='a'.repeat(40),other='b'.repeat(40);
+ assert.equal(hasPassingMigrationCI([{headSha:head,status:'completed',conclusion:'success'}],head),true);
+ assert.equal(hasPassingMigrationCI([{headSha:other,status:'completed',conclusion:'success'}],head),false);
+ assert.equal(hasPassingMigrationCI([{headSha:head,status:'in_progress',conclusion:null}],head),false);
+ assert.equal(hasPassingMigrationCI([{headSha:head,status:'completed',conclusion:'failure'}],head),false);
+ assert.equal(hasPassingMigrationCI([],head),false);
+ assert.equal(hasPassingMigrationCI(null,head),false);
 });

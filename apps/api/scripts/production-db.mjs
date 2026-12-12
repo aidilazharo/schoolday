@@ -1,5 +1,7 @@
 // Production schema management: reviewed SQL, no runtime DDL, no raw error logging.
-import {readFile,readdir,open} from 'node:fs/promises';
+import {readFile,readdir,open,mkdir,mkdtemp,lstat,writeFile,rm,unlink} from 'node:fs/promises';
+import {execFileSync} from 'node:child_process';
+import {join} from 'node:path';
 import {constants} from 'node:fs';
 import {createHash} from 'node:crypto';
 import {fileURLToPath} from 'node:url';
@@ -81,6 +83,70 @@ async function permissions(db,apply){
  }
  return missing;
 }
+// Automatic approval is derived from exact-main CI and a fresh backup, never
+// from a stale environment SHA or a manually asserted backup flag.
+const ROOT=fileURLToPath(new URL('../../../',import.meta.url));
+const BACKUP_ROOT='/var/backups/schoolday';
+export function hasPassingMigrationCI(runs,head){
+ return Array.isArray(runs)&&runs.some(r=>r.headSha===head&&r.status==='completed'&&r.conclusion==='success');
+}
+function command(program,args,options={}){
+ return execFileSync(program,args,{cwd:ROOT,encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:30000,...options}).trim();
+}
+function synchronizedMain(){
+ const head=command('git',['rev-parse','HEAD']);
+ const remote=command('git',['ls-remote','origin','refs/heads/main']).split(/\s+/)[0];
+ if(!/^[a-f0-9]{40}$/.test(head)||remote!==head||
+    command('git',['branch','--show-current'])!=='main'||
+    command('git',['status','--porcelain'])!=='')throw Error('Clean synchronized main required');
+ return head;
+}
+function approvedSource(){
+ const head=synchronizedMain();
+ const runs=JSON.parse(command('gh',['run','list','--repo','aidilazharo/schoolday','--workflow','database-ci.yml','--commit',head,'--branch','main','--event','push','--limit','10','--json','headSha,status,conclusion']));
+ if(!hasPassingMigrationCI(runs,head))throw Error('Exact-main database CI has not passed');
+ return head;
+}
+async function freshBackup(config,hash){
+ // No URL, password or CA on command lines or in logs. Keep backups outside Git.
+ await mkdir(BACKUP_ROOT,{recursive:true,mode:0o700});
+ const st=await lstat(BACKUP_ROOT);
+ if(!st.isDirectory()||st.uid!==process.getuid?.()||(st.mode&0o077))throw Error('Backup directory must be owner-only');
+ const dir=await mkdtemp(join(BACKUP_ROOT,'migration-'));
+ const archive=join(dir,'database.dump'),ca=join(dir,'ca.pem');
+ try{
+  const env={PATH:process.env.PATH||'/usr/bin:/bin',LC_ALL:'C',PGHOST:config.host,
+   PGPORT:String(config.port),PGUSER:config.user,PGPASSWORD:config.password,
+   PGDATABASE:config.database,PGSSLMODE:'verify-full',PGCONNECT_TIMEOUT:'10',
+   PGPASSFILE:'/dev/null',PGSSLROOTCERT:config.ssl.ca?ca:'/etc/ssl/certs/ca-certificates.crt'};
+  if(config.ssl.ca)await writeFile(ca,config.ssl.ca,{mode:0o600,flag:'wx'});
+  await writeFile(archive,'',{mode:0o600,flag:'wx'});
+  const options={env,timeout:600000,stdio:['ignore','ignore','ignore']};
+  execFileSync('pg_dump',['--format=custom','--no-password','--file',archive],options);
+  const file=await open(archive,constants.O_RDONLY|constants.O_NOFOLLOW);
+  try{if((await file.stat()).size===0)throw Error('Empty backup');await file.sync()}finally{await file.close()}
+  // Validate TOC and read/decompress the full archive without writing to a DB.
+  execFileSync('pg_restore',['--list',archive],options);
+  execFileSync('pg_restore',['--exit-on-error','--file=/dev/null',archive],options);
+  await unlink(ca).catch(e=>{if(e.code!=='ENOENT')throw e});
+  await writeFile(join(dir,'plan.sha256'),hash+'\n',{mode:0o600,flag:'wx'});
+  for(const p of [dir,BACKUP_ROOT]){
+   const fd=await open(p,constants.O_RDONLY|constants.O_DIRECTORY|constants.O_NOFOLLOW);
+   try{await fd.sync()}finally{await fd.close()}
+  }
+  console.log('Schoolday DB: fresh backup archive verified');
+ }catch(e){
+  await rm(dir,{recursive:true,force:true}).catch(()=>{});
+  throw e;
+ }
+}
+async function automaticApproval(config,hash){
+ const head=approvedSource();
+ await freshBackup(config,hash);
+ if(synchronizedMain()!==head||planHash(await manifest())!==hash)throw Error('Source changed during backup');
+ console.log('Schoolday DB: automatically approved plan SHA256: '+hash);
+}
+
 async function loadConfig(){
  // No shell sourcing and no admin URL fallback to the API's DATABASE_URL.
  const filename='/etc/schoolday/migration.env';
@@ -111,8 +177,6 @@ async function main(){
   const apply=mode==='migrate';
   if(apply){
    const issues=[];
-   if(process.env.SCHOOLDAY_DB_BACKUP_CONFIRMED!=='yes')issues.push('SCHOOLDAY_DB_BACKUP_CONFIRMED must be yes after backup verification');
-   if(process.env.SCHOOLDAY_DB_APPROVED_PLAN!==hash)issues.push('SCHOOLDAY_DB_APPROVED_PLAN must match the displayed SHA256');
    if(JSON.stringify(rows.map(r=>r.id))!==JSON.stringify(REVIEWED)){
     issues.push('Migration manifest differs from reviewed grant policy; maintainer review required');
     console.error('Local migration manifest: '+rows.map(r=>r.id).join(', '));
@@ -138,7 +202,8 @@ async function main(){
   const pending=pendingMigrations(rows,await ledger(db));
   for(const r of rows)console.log('Schoolday DB '+r.id+': '+(pending.includes(r)?'PENDING':'APPLIED'));
   if(apply){
-   await db.query('CREATE TABLE IF NOT EXISTS public.schema_migrations(id text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())');
+   if(pending.length){stage='automatic-approval';await automaticApproval(config,hash)}
+   if(pending.length)await db.query('CREATE TABLE IF NOT EXISTS public.schema_migrations(id text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())');
    stage='migration';
    for(const r of pending){
     active=r.id;
@@ -154,7 +219,12 @@ async function main(){
   if(apply||mode==='permissions'||mode==='verify'){
    active='none';stage='permissions';
    // Avoid repeatedly writing GRANT statements when a scheduled check finds a healthy database.
-   if(apply&&!pending.length){if(await permissions(db,false)&&await permissions(db,true))throw Error('Runtime grant verification failed')}
+   if(apply&&!pending.length){
+    if(await permissions(db,false)){
+     stage='automatic-approval';await automaticApproval(config,hash);
+     stage='permissions';if(await permissions(db,true))throw Error('Runtime grant verification failed');
+    }
+   }
    else if(await permissions(db,apply))throw Error('Runtime grant verification failed');
   }
   stage='commit';
@@ -168,7 +238,8 @@ async function main(){
   if(mismatch)active=mismatch[1];
   console.error('Schoolday DB failed: stage='+stage+' migration='+active+' SQLSTATE='+code);
   // Only fixed policy errors (no PostgreSQL messages or connection data).
-  if(stage==='configuration')console.error('Check protected migration configuration, approved manifest and backup confirmation.');
+  if(stage==='configuration')console.error('Check protected migration configuration and reviewed manifest.');
+  if(stage==='automatic-approval')console.error('Automatic migration deferred: verify synchronized main, passing database CI, gh authentication, owner-only backup directory and compatible pg_dump/pg_restore.');
   if(code==='42501')console.error('Migration administrator must own or have the required rights on existing objects.');
   if(['55P03','57014','40P01'].includes(code))console.error('Database lock or statement timeout; inspect blockers before retrying.');
   console.error('SCHOOLDAY_CLOUD api readiness '+(code==='42501'||stage==='permissions'?'database-privilege':stage==='connect'?'database-connection':'database-schema'));

@@ -17,7 +17,7 @@ db_self_check() {
   local gate_output gate_rc=0 db_rc=0 configured=no
   if [[ -n "${SCHOOLDAY_MIGRATION_DATABASE_URL:-}" || -e /etc/schoolday/migration.env ]]; then
     configured=yes
-    # Existing auto mode only writes with explicit opt-in, matching plan and backup.
+    # Auto mode derives plan approval from exact-main CI and a fresh verified backup.
     (db_manager auto) || db_rc=$?
   else
     echo 'Schoolday DB self-check: administrator configuration unavailable; checking public schema only'
@@ -83,8 +83,7 @@ case "$MODE" in
     fi
     exec python3 "$ROOT/scripts/check-production-schema.py" ;;
   release-recover)
-    # No approval or backup attestation is manufactured. The existing manager
-    # verifies the reviewed manifest and requires the operator's configuration.
+    # The manager approves the exact reviewed plan only after CI and a fresh backup.
     db_manager auto
     python3 "$ROOT/scripts/deploy-migrated.py"
     if python3 "$ROOT/scripts/check-production-schema.py"; then
