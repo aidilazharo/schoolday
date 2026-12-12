@@ -15,7 +15,8 @@
     "email:smoke": "node scripts/test-brevo-delivery.mjs",
     "check:runtime": "node src/server.mjs --check-config",
     "build:app-platform": "node scripts/build-content.mjs --app-platform",
-    "storage:smoke": "node scripts/test-spaces.mjs"
+    "storage:smoke": "node scripts/test-spaces.mjs",
+    "payments:preflight": "node scripts/check-production-payments.mjs"
   },
   "dependencies": {
     "hono": "^4.10.0",

@@ -92,6 +92,7 @@ function appleJWT(env,now){
  return data+'.'+sign('sha256',Buffer.from(data),{key:createPrivateKey(env.SCHOOLDAY_APPLE_IAP_KEY_PEM.replace(/\\n/g,'\n')),dsaEncoding:'ieee-p1363'}).toString('base64url');
 }
 export async function paymentRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,env=process.env}){
+ if(env.SCHOOLDAY_PAYMENTS_MODE==='production')fail(503,'Production payment settlement is not released; live charging is disabled');
  const ready=await one(pool,"SELECT to_regclass('sandbox_payment_orders') IS NOT NULL AS ready",[]);
  if(!ready?.ready)fail(503,'Payment module requires migration 012');
  const allowed=approved(user,env),id=user.id;
