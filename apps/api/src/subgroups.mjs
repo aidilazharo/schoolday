@@ -1,4 +1,4 @@
-// Open, institution-scoped community sub-groups only. No academic enrollment or private cohort inference.
+// Institution-scoped groups. Private invitations and academic sessions are isolated by room ID.
 import {randomUUID} from 'node:crypto';
 const kinds=new Set(['class','course','club','research','support']);
 export function subgroupInput(b){
@@ -11,10 +11,13 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
  const parent=match[1],uid=user.id;
  const member=async db=>one(db,"SELECT m.role,r.institution_id FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$1 AND m.user_id=$2 AND m.active AND r.active AND r.community_group AND i.active",[parent,uid]);
  const me=await member(pool);if(!me)fail(404,'Group unavailable');
+ const ready=await one(pool,"SELECT to_regclass('public.subgroup_details') IS NOT NULL AND to_regclass('public.subgroup_invites') IS NOT NULL AS ready",[]);if(!ready?.ready)fail(503,'Sub-groups require migration 019');
+ const verified=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
+ const adult=verified.has(user.email?.toLowerCase());
  await rate('subgroups:'+uid,120);
  if(req.method==='GET'){
-  const {rows}=await pool.query("SELECT r.id,r.name,r.kind,COALESCE(m.active,false) AS joined FROM institution_rooms r JOIN institutions i ON i.id=r.institution_id AND i.active LEFT JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$2 WHERE r.institution_id=$1 AND r.active AND NOT r.community_group AND r.id LIKE 'subgroup-%' ORDER BY r.name,r.id LIMIT 200",[me.institution_id,uid]);
-  send(res,200,{groups:rows,canCreate:me.role==='administrator'});return true;
+  const {rows}=await pool.query("SELECT r.id,r.name,r.kind,COALESCE(m.active,false) AS joined,COALESCE(d.private,false) AS private,COALESCE(d.session,'') AS session,COALESCE(d.closed,false) AS closed,COALESCE(m.active AND m.role='administrator' AND $3,false) AS manage,EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2) AS invited FROM institution_rooms r JOIN institutions i ON i.id=r.institution_id AND i.active LEFT JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$2 LEFT JOIN subgroup_details d ON d.room_id=r.id WHERE r.institution_id=$1 AND r.active AND NOT r.community_group AND r.id LIKE 'subgroup-%' AND (NOT COALESCE(d.private,false) OR m.active OR EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2)) ORDER BY r.name,r.id LIMIT 200",[me.institution_id,uid,adult]);
+  send(res,200,{groups:rows,canCreate:me.role==='administrator',canCreatePrivate:me.role==='administrator'&&adult});return true;
  }
  if(req.method!=='POST')fail(405,'Method not allowed');
  const b=await body(req);
@@ -24,21 +27,54 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
   if(b.action==='create'){
    if(m.role!=='administrator')fail(403,'Institution group administrator required');
    const value=subgroupInput(b);if(!value)fail(400,'Enter a valid name and category');
+   const privateGroup=b.private===true,session=typeof b.session==='string'?b.session.trim():'';
+   if(session.length>40||/[\p{Cc}\p{Cf}]/u.test(session))fail(400,'Invalid academic session');
+   if(privateGroup&&!adult)fail(403,'Verified adult administrator required for private groups');
    const count=await one(db,"SELECT count(*)::int AS n FROM institution_rooms WHERE institution_id=$1 AND id LIKE 'subgroup-%' AND active",[m.institution_id]);
    if(count.n>=200)fail(409,'Sub-group limit reached');
-   const existing=await one(db,"SELECT id FROM institution_rooms WHERE institution_id=$1 AND id LIKE 'subgroup-%' AND active AND lower(name)=lower($2) AND kind=$3",[m.institution_id,value.name,value.kind]);
+   const existing=await one(db,"SELECT r.id FROM institution_rooms r LEFT JOIN subgroup_details d ON d.room_id=r.id WHERE r.institution_id=$1 AND r.id LIKE 'subgroup-%' AND r.active AND lower(r.name)=lower($2) AND r.kind=$3 AND COALESCE(d.session,'')=$4",[m.institution_id,value.name,value.kind,session]);
    if(existing)fail(409,'A sub-group with this name already exists');
    const id='subgroup-'+randomUUID();
    await db.query('INSERT INTO institution_rooms(id,institution_id,name,kind,community_group) VALUES($1,$2,$3,$4,false)',[id,m.institution_id,value.name,value.kind]);
+   await db.query('INSERT INTO subgroup_details(room_id,private,session) VALUES($1,$2,$3)',[id,privateGroup,session]);
    await db.query("INSERT INTO institution_room_members(room_id,user_id,role,can_post,community_joined) VALUES($1,$2,'administrator',true,$3)",[id,uid,clock()]);
    return {roomId:id};
   }
+  if(typeof b.id!=='string'||!/^subgroup-[a-f0-9-]{36}$/.test(b.id))fail(400,'Invalid sub-group');
+  const group=await one(db,"SELECT r.id,COALESCE(d.private,false) AS private,COALESCE(d.closed,false) AS closed FROM institution_rooms r LEFT JOIN subgroup_details d ON d.room_id=r.id WHERE r.id=$1 AND r.institution_id=$2 AND r.active AND NOT r.community_group",[b.id,m.institution_id]);if(!group)fail(404,'Sub-group unavailable');
+  const actor=await one(db,'SELECT role,active FROM institution_room_members WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
   if(b.action==='join'){
-   if(typeof b.id!=='string'||!/^subgroup-[a-f0-9-]{36}$/.test(b.id))fail(400,'Invalid sub-group');
-   const group=await one(db,"SELECT id FROM institution_rooms WHERE id=$1 AND institution_id=$2 AND active AND NOT community_group",[b.id,m.institution_id]);if(!group)fail(404,'Sub-group unavailable');
+   if(group.closed)fail(409,'Academic session closed');
+   if(group.private&&!(actor?.active)&&!await one(db,'SELECT user_id FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]))fail(404,'Sub-group unavailable');
    const old=await one(db,'SELECT active FROM institution_room_members WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
    if(old&&!old.active)fail(403,'Membership unavailable');
    if(!old)await db.query("INSERT INTO institution_room_members(room_id,user_id,role,can_post,community_joined) VALUES($1,$2,'member',true,$3) ON CONFLICT DO NOTHING",[b.id,uid,clock()]);
+   await db.query('DELETE FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
+   return {roomId:b.id};
+  }
+  if(!adult||!actor?.active||actor.role!=='administrator')fail(403,'Verified sub-group administrator required');
+  if(b.action==='close'){
+   await db.query('INSERT INTO subgroup_details(room_id,private,session,closed) VALUES($1,false,\'\',true) ON CONFLICT(room_id) DO UPDATE SET closed=true',[b.id]);
+   await db.query('UPDATE institution_room_members SET can_post=false WHERE room_id=$1',[b.id]);
+   await db.query('DELETE FROM subgroup_invites WHERE room_id=$1',[b.id]);
+   return {roomId:b.id};
+  }
+  if(group.closed)fail(409,'Academic session closed');
+  if(b.action==='invite'||b.action==='remove'){
+   if(!group.private)fail(409,'Private group required');
+   const email=typeof b.email==='string'?b.email.trim().toLowerCase():'';
+   if(!email||email.length>254||!email.includes('@'))fail(400,'Enter a member email');
+   const target=await one(db,'SELECT u.id FROM users u JOIN institution_room_members m ON m.user_id=u.id AND m.active WHERE u.email=$1 AND m.room_id=$2',[email,parent]);
+   if(target&&target.id!==uid){
+    if(b.action==='invite'){
+     const existing=await one(db,'SELECT active FROM institution_room_members WHERE room_id=$1 AND user_id=$2',[b.id,target.id]);
+     if(!existing)await db.query('INSERT INTO subgroup_invites(room_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[b.id,target.id]);
+    }else{
+     await db.query('DELETE FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,target.id]);
+     await db.query("UPDATE institution_room_members SET active=false,can_post=false WHERE room_id=$1 AND user_id=$2 AND role<>'administrator'",[b.id,target.id]);
+    }
+   }
+   // Generic success avoids leaking membership or registered email lookup.
    return {roomId:b.id};
   }
   fail(400,'Invalid sub-group action');

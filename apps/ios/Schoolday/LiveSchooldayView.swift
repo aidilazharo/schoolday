@@ -2095,31 +2095,48 @@ private struct SchoolSubjectPractice:View {
 }
 
 private struct LiveSubgroupsView:View{
-    struct Item:Decodable,Identifiable{let id:String;let name:String;let kind:String;let joined:Bool}
-    struct Result:Decodable{let groups:[Item];let canCreate:Bool}
+    struct Item:Decodable,Identifiable{let id:String;let name:String;let kind:String;let joined:Bool;let `private`:Bool?;let session:String?;let closed:Bool?;let manage:Bool?;let invited:Bool?}
+    struct Result:Decodable{let groups:[Item];let canCreate:Bool;let canCreatePrivate:Bool?}
     let roomID:String;let token:String
     @Environment(\.dismiss) private var dismiss
     @State private var result:Result?
     @State private var name=""
     @State private var kind="class"
+    @State private var privateGroup=false
+    @State private var academicSession=""
+    @State private var memberEmail=""
+    @State private var selectedGroup:Item?
     @State private var busy=false
     @State private var status=""
     private var path:String{"/v1/rooms/"+roomID+"/subgroups"}
     var body:some View{
         NavigationStack{
             Form{
-                Section{Text("Open groups for institution community members. Not private classes or verified enrollment.").font(.caption)}
+                Section{Text("Institution community groups and invitation-only groups. Membership does not verify enrollment.").font(.caption)}
                 Section("Sub-groups"){
-                    ForEach(result?.groups ?? []){g in HStack{VStack(alignment:.leading){Text(g.name);Text(g.kind).font(.caption)};Spacer();if g.joined{Text("Joined").foregroundStyle(.secondary)}else{Button("Join"){act(["action":"join","id":g.id])}.disabled(busy)}}}
+                    ForEach(result?.groups ?? []){g in VStack(alignment:.leading){HStack{VStack(alignment:.leading){Text(g.name);Text(g.kind+(g.session.map{$0.isEmpty ? "" : " · "+$0} ?? "")+(g.private==true ? " · Private":"")).font(.caption)};Spacer();if g.closed==true{Text("Closed")}else if g.joined{Text("Joined").foregroundStyle(.secondary)}else{Button(g.invited==true ? "Accept invite":"Join"){act(["action":"join","id":g.id])}.disabled(busy)}};if g.manage==true && g.closed != true{Button("Manage session"){selectedGroup=g}}}}
                     if result?.groups.isEmpty == true{Text("No sub-groups yet.")}
                 }
                 if result?.canCreate == true{Section("Create sub-group"){
                     TextField("Name",text:$name).onChange(of:name){_,v in name=String(v.prefix(100))}
                     Picker("Category",selection:$kind){ForEach(["class","course","club","research","support"],id:\.self){Text($0)}}
-                    Button("Create sub-group"){act(["action":"create","name":name,"kind":kind])}.disabled(busy || name.trimmingCharacters(in:.whitespacesAndNewlines).count<2)
+                    TextField("Academic session (optional)",text:$academicSession).onChange(of:academicSession){_,v in academicSession=String(v.prefix(40))}
+                    if result?.canCreatePrivate==true{Toggle("Private · invite only",isOn:$privateGroup)}
+                    Button("Create sub-group"){act(["action":"create","name":name,"kind":kind,"session":academicSession,"private":privateGroup])}.disabled(busy || name.trimmingCharacters(in:.whitespacesAndNewlines).count<2)
                 }}
                 if !status.isEmpty{Text(status)}
-            }.navigationTitle("Sub-groups").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){dismiss()}}}.task{await load()}
+            }.navigationTitle("Sub-groups").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){dismiss()}}}.task{await load()}.sheet(item:$selectedGroup){g in
+                NavigationStack{Form{
+                    Text(g.name).font(.headline)
+                    if g.private==true{
+                        TextField("Institution member email",text:$memberEmail).textInputAutocapitalization(.never).keyboardType(.emailAddress)
+                        Button("Invite"){act(["action":"invite","id":g.id,"email":memberEmail]);selectedGroup=nil}.disabled(busy||memberEmail.isEmpty)
+                        Button("Remove access",role:.destructive){act(["action":"remove","id":g.id,"email":memberEmail]);selectedGroup=nil}.disabled(busy||memberEmail.isEmpty)
+                    }
+                    Button("Close academic session",role:.destructive){act(["action":"close","id":g.id]);selectedGroup=nil}.disabled(busy)
+                    Text("Closing makes the room read-only. Create a new session without copying previous history or members.").font(.caption)
+                }.navigationTitle("Manage session").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){selectedGroup=nil}}}}
+            }
         }
     }
     @MainActor private func load() async{do{result=try await liveRequest(path,token:token)}catch{result=nil;status="Sub-groups unavailable."}}

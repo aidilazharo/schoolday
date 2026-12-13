@@ -18,7 +18,12 @@ const query=`WITH participants AS (
 )
 SELECT s.id,s.points,s.rank,u.name,u.email,m.enabled AS name_consent FROM selected s JOIN users u ON u.id=s.id LEFT JOIN leaderboard_members m ON m.user_id=s.id WHERE `;
  // Session-scoped opaque identifiers prevent public ranking entries exposing user IDs.
-const defaultNameAdults=()=>new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_VISIBLE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
+export function defaultNameAdults(env=process.env){
+ const explicit=(env.SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_VISIBLE_ADULT_EMAILS||'').split(',');
+ // Enable the verified adult list as the default only after an operator confirms notice and free opt-out.
+ const informed=env.SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_NOTICE_CONFIRMED==='true'?(env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(','):[];
+ return new Set([...explicit,...informed].map(x=>x.trim().toLowerCase()).filter(Boolean));
+}
 export function nameVisible(consent,email,verifiedAdults,defaultAdults=new Set()){
  if(typeof email!=='string'||!verifiedAdults.has(email.toLowerCase()))return false;
  return consent===true||(consent==null&&defaultAdults.has(email.toLowerCase()));
