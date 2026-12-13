@@ -1,0 +1,7 @@
+# Live institution chat polls and quizzes
+
+- Existing polls remain anonymous. New polls can be visible or anonymous. Visible voting discloses the member's name and avatar before submission; the server requires explicit visible-vote confirmation. Anonymous polls never return voter identities or photos.
+- Poll cards show counts per option and the number of distinct active voters (multiple selections by the same member count as one voter). Up to three avatars per option are shown with an overflow count. The authenticated avatar endpoint checks room membership, visibility, active voter status, an actual vote, and the clean image's stored SHA256. Initials are used when no safe image is available.
+- Chat quizzes can be selected from the general-knowledge and Malaysian curriculum practice bank or created with four choices and a designated correct answer. The API stores the answer and reveals it only to the answering member after their single submission. A quiz answer cannot be changed; repeating the same answer is idempotent. Existing practice questions may also be publicly available outside the chat.
+- Chat quizzes are practice-only and do not change wallet or startup-quiz points. No other member's quiz result or identity is returned. Legacy clients cannot submit named poll votes or quizzes without the new explicit payload flags.
+- Migration 022 is additive, mirrored in both SQL migration directories, and registered in the reviewed production migration policy. Normal production backup, CI, schema-health, and publication gates remain mandatory.

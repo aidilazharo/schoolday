@@ -880,10 +880,7 @@ private struct LiveInstitutionThread:View {
         case "Documents","Videos":showDocuments=true
         case "Poll":if pollsReady{activityCreator = .poll}else{attachmentError="Live polls require the updated service. Refresh this chat to retry."}
         case "Event":activityCreator = .event
-        case "Quiz":
-            let template="Quiz\nQuestion: \nA. \nB. \nC. \nD. "
-            draft=draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? template : draft+"\n\n"+template
-            attachmentError="Quiz draft only. Interactive scoring is not available yet."
+        case "Quiz":if pollsReady{activityCreator = .quiz}else{attachmentError="Live quizzes require the updated service. Refresh this chat to retry."}
         default:placeholder(feature)
         }
     }
@@ -925,7 +922,7 @@ private struct LiveInstitutionThread:View {
                                 VStack(alignment:.leading,spacing:3){
                                     if !m.own{Button{profileMessage=m}label:{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}.buttonStyle(.plain).accessibilityLabel("Open public profile of "+m.senderName)}
                                     if photoIDs.contains(m.id){GroupPhotoPreview(token:token,path:photosPath+"/"+m.id)}
-                                    if let poll=polls[m.id]{LiveRoomPollCard(poll:poll,canVote:room.canPost,onVote:{choices in try await votePoll(poll.id,choices)})}else{Text(m.text).font(.body).foregroundStyle(.black).textSelection(.enabled)}
+                                    if let poll=polls[m.id]{LiveRoomPollCard(poll:poll,canVote:room.canPost,token:token,path:pollsPath+"/"+poll.id,onVote:{choices in try await votePoll(poll,choices)})}else{Text(m.text).font(.body).foregroundStyle(.black).textSelection(.enabled)}
                                     HStack{Spacer(minLength:12);Text(Date(timeIntervalSince1970:Double(m.created)/1000),style:.time).font(.caption2).foregroundStyle(Color(white:0.35))}
                                 }.padding(.horizontal,11).padding(.vertical,7)
                                     .frame(minWidth:86,maxWidth:300,alignment:.leading).fixedSize(horizontal:false,vertical:true)
@@ -974,10 +971,17 @@ private struct LiveInstitutionThread:View {
             }else{Text("Read-only room").font(.caption).padding(12)}
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
         .sheet(item:$activityCreator){kind in
-            SchooldayActivityCreator(kind:kind,onPoll:{question,options,multiple,ends,id in try await createPoll(question,options,multiple,ends,id)},onDraft:{value in
-                draft=draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? value : draft+"\n\n"+value
-                activityCreator=nil;attachmentError="Event draft added. Send as text; RSVP is not available yet."
-            })
+            if kind == .quiz {
+                RoomQuizCreator(token:token,path:pollsPath,onPublish:{payload in
+                    let _:LiveOK=try await liveRequest(pollsPath,payload,token:token)
+                    activityCreator=nil;try? await refresh()
+                })
+            }else{
+                SchooldayActivityCreator(kind:kind,onPoll:{question,options,multiple,ends,id,anonymous in try await createPoll(question,options,multiple,ends,id,anonymous)},onDraft:{value in
+                    draft=draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? value : draft+"\n\n"+value
+                    activityCreator=nil;attachmentError="Event draft added. Send as text; RSVP is not available yet."
+                })
+            }
         }
         .confirmationDialog(photoProduction ? "Send photo?" : "Send photo in controlled test?",isPresented:$confirmPhoto,titleVisibility:.visible){Button(photoProduction ? "Send photo" : "Send test photo"){Task{await sendPhoto()}};Button("Cancel",role:.cancel){}}message:{Text("The image must pass security scanning before delivery. No points will be charged.")}
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
@@ -1032,15 +1036,15 @@ private struct LiveInstitutionThread:View {
         if let response:LiveRoomPollList=try? await liveRequest(pollsPath,token:token),!Task.isCancelled{polls=Dictionary(uniqueKeysWithValues:response.polls.map{($0.id,$0)});pollsReady=true}else{polls=[:];pollsReady=false}
         if let photos:GroupPhotoList=try? await liveRequest(photosPath,token:token),!Task.isCancelled{photoTestEnabled=photos.testSendEnabled;photoProduction=photos.production==true;photoIDs=Set(photos.photos.map(\.id))}else{photoTestEnabled=false;photoProduction=false;photoIDs=[]}
     }
-    @MainActor private func createPoll(_ question:String,_ options:[String],_ multiple:Bool,_ ends:Int64?,_ id:String) async throws{
-        var payload:[String:Any]=["id":id,"question":question,"options":options,"multiple":multiple]
+    @MainActor private func createPoll(_ question:String,_ options:[String],_ multiple:Bool,_ ends:Int64?,_ id:String,_ anonymous:Bool) async throws{
+        var payload:[String:Any]=["id":id,"question":question,"options":options,"multiple":multiple,"anonymous":anonymous]
         if let ends{payload["ends"]=ends}
         let _:LiveOK=try await liveRequest(pollsPath,payload,token:token)
         activityCreator=nil
         try? await refresh()
     }
-    @MainActor private func votePoll(_ id:String,_ choices:[Int]) async throws{
-        let _:LiveOK=try await liveRequest(pollsPath+"/"+id+"/vote",["choices":choices],token:token)
+    @MainActor private func votePoll(_ poll:LiveRoomPoll,_ choices:[Int]) async throws{
+        let _:LiveOK=try await liveRequest(pollsPath+"/"+poll.id+"/vote",["choices":choices,"quiz":poll.isQuiz,"visible":poll.anonymous == false],token:token)
         try await refresh()
     }
     @MainActor private func sendPhoto() async {
@@ -1949,7 +1953,7 @@ private struct GroupPhotoPreview:View {
  }
 }
 
-private enum SchooldayActivityKind:String,Identifiable {case poll,event;var id:String{rawValue}}
+private enum SchooldayActivityKind:String,Identifiable {case poll,event,quiz;var id:String{rawValue}}
 private struct SchooldayAttachmentGrid:View {
     let choose:(String)->Void
     private let items:[(String,String,Color)]=[
@@ -1973,36 +1977,55 @@ private struct SchooldayAttachmentGrid:View {
         }.padding(12).background(Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:24))
     }
 }
+private struct RoomPollVoter:Decodable,Identifiable{let id:String;let name:String}
 private struct LiveRoomPoll:Decodable,Identifiable{
     let id:String;let question:String;let options:[String];let multiple:Bool;let ends:Int64?;let counts:[Int];let selected:[Int];let closed:Bool
+    let kind:String?;let anonymous:Bool?;let totalVotes:Int?;let voters:[[RoomPollVoter]]?;let correctChoice:Int?;let explanation:String?
+    var isQuiz:Bool{kind=="quiz"}
 }
 private struct LiveRoomPollList:Decodable{let polls:[LiveRoomPoll]}
 private struct LiveRoomPollCard:View{
-    let poll:LiveRoomPoll;let canVote:Bool;let onVote:([Int]) async throws->Void
+    let poll:LiveRoomPoll;let canVote:Bool;let token:String;let path:String;let onVote:([Int]) async throws->Void
     @State private var busy=false
     @State private var error=""
     var body:some View{
         VStack(alignment:.leading,spacing:6){
-            Text("Poll · Anonymous").font(.caption).foregroundStyle(.secondary)
+            Text(poll.isQuiz ? "Quiz · One answer" : poll.anonymous == false ? "Poll · Voters visible" : "Poll · Anonymous").font(.caption).foregroundStyle(.secondary)
+            if !poll.isQuiz && poll.anonymous == false{Text("Your name and avatar are visible when you vote.").font(.caption2).foregroundStyle(.secondary)}
             Text(poll.question).font(.headline).foregroundStyle(.black)
             ForEach(poll.options.indices,id:\.self){i in
                 Button{
                     var choices=Set(poll.selected)
-                    if choices.contains(i){choices.remove(i)}else if poll.multiple{choices.insert(i)}else{choices=[i]}
+                    if poll.isQuiz{choices=[i]}else if choices.contains(i){choices.remove(i)}else if poll.multiple{choices.insert(i)}else{choices=[i]}
                     busy=true;error=""
                     Task{defer{busy=false};do{try await onVote(choices.sorted())}catch{self.error="Vote not confirmed. Please retry."}}
                 }label:{
-                    HStack{Image(systemName:poll.selected.contains(i) ? "checkmark.circle.fill":"circle");Text(poll.options[i]);Spacer();Text(String(poll.counts.indices.contains(i) ? poll.counts[i]:0))}
-                }.buttonStyle(.borderless).disabled(busy || poll.closed || !canVote)
+                    HStack{
+                        Image(systemName:poll.selected.contains(i) ? "checkmark.circle.fill":"circle");Text(poll.options[i]);Spacer()
+                        if poll.isQuiz{if poll.correctChoice==i{Text("Correct").font(.caption).foregroundStyle(.green)}}
+                        else{Text(String(poll.counts.indices.contains(i) ? poll.counts[i]:0))}
+                    }
+                }.buttonStyle(.borderless).disabled(busy || poll.closed || !canVote || (poll.isQuiz && !poll.selected.isEmpty))
+                if !poll.isQuiz && poll.anonymous == false,let rows=poll.voters,rows.indices.contains(i){
+                    HStack(spacing:3){ForEach(rows[i]){voter in RoomVoterAvatar(voter:voter,path:path+"/avatar/"+voter.id,token:token)}
+                        let extra=(poll.counts.indices.contains(i) ? poll.counts[i]:0)-rows[i].count
+                        if extra>0{Text("+"+String(extra)).font(.caption2)}
+                    }
+                }
             }
-            if poll.closed{Text("Poll closed").font(.caption)}
+            Text(String(poll.totalVotes ?? 0)+(poll.isQuiz ? " participants":" total voters")).font(.caption)
+            if poll.isQuiz,let answer=poll.selected.first,let correct=poll.correctChoice{
+                Text(answer==correct ? "Correct!":"Incorrect.").font(.subheadline.bold())
+                if let explanation=poll.explanation,!explanation.isEmpty{Text(explanation).font(.caption)}
+            }
+            if poll.closed{Text(poll.isQuiz ? "Quiz closed":"Poll closed").font(.caption)}
             if !error.isEmpty{Text(error).font(.caption).foregroundStyle(.red)}
         }
     }
 }
 private struct SchooldayActivityCreator:View{
     let kind:SchooldayActivityKind
-    let onPoll:(String,[String],Bool,Int64?,String) async throws->Void
+    let onPoll:(String,[String],Bool,Int64?,String,Bool) async throws->Void
     let onDraft:(String)->Void
     @State private var pollID=UUID().uuidString.lowercased()
     @State private var sending=false
@@ -2031,7 +2054,7 @@ private struct SchooldayActivityCreator:View{
         guard valid else{return}
         if kind == .poll{
             guard !sending else{return};sending=true;sendError=""
-            Task{defer{sending=false};do{try await onPoll(title.trimmingCharacters(in:.whitespacesAndNewlines),clean,multiple,includeEnd ? Int64(end.timeIntervalSince1970*1000):nil,pollID);dismiss()}catch{sendError="Poll not confirmed. Retry or refresh the chat."}}
+            Task{defer{sending=false};do{try await onPoll(title.trimmingCharacters(in:.whitespacesAndNewlines),clean,multiple,includeEnd ? Int64(end.timeIntervalSince1970*1000):nil,pollID,hideNames);dismiss()}catch{sendError="Poll not confirmed. Retry or refresh the chat."}}
             return
         }
         let text=["Event: "+title.trimmingCharacters(in:.whitespacesAndNewlines),description.trimmingCharacters(in:.whitespacesAndNewlines),"Starts: "+stamp(start),includeEnd ? "Ends: "+stamp(end):"",location.isEmpty ? "":"Location: "+location,"Requested reminder (not scheduled): "+reminder].filter{!$0.isEmpty}.joined(separator:"\n")
@@ -2041,7 +2064,7 @@ private struct SchooldayActivityCreator:View{
     var body:some View{
         NavigationStack{
             Form{
-                Section{Text(kind == .poll ? "Free · Anonymous voting. Options are fixed after publishing." : "Free · Event text draft only. RSVP and reminders are not active.").font(.caption).foregroundStyle(.secondary);if !sendError.isEmpty{Text(sendError).foregroundStyle(.red)}}
+                Section{Text(kind == .poll ? "Free · Options are fixed after publishing." : "Free · Event text draft only. RSVP and reminders are not active.").font(.caption).foregroundStyle(.secondary);if !sendError.isEmpty{Text(sendError).foregroundStyle(.red)}}
                 if kind == .poll{
                     Section("Question"){TextField("Ask question",text:$title,axis:.vertical).lineLimit(1...4).onChange(of:title){_,v in title=String(v.prefix(200))}}
                     Section("Options"){
@@ -2053,7 +2076,7 @@ private struct SchooldayActivityCreator:View{
                         }
                         Button("Add option"){if options.count<12{options.append("")}}.disabled(options.count>=12)
                     }
-                    Section{Toggle("Allow multiple answers",isOn:$multiple);Text("Voter names remain private.").font(.caption)}
+                    Section{Toggle("Allow multiple answers",isOn:$multiple);Toggle("Anonymous voting",isOn:$hideNames);Text(hideNames ? "Voter names and avatars stay private.":"Voter names and avatars are visible to room members.").font(.caption)}
                     Section{Toggle("Set end time",isOn:$includeEnd);if includeEnd{DatePicker("Ends",selection:$end,in:Date()...,displayedComponents:[.date,.hourAndMinute])}}
                 }else{
                     Section{ZStack{RoundedRectangle(cornerRadius:18).fill(Color.green.opacity(0.12));Image(systemName:"calendar.badge.checkmark").font(.system(size:64)).foregroundStyle(.green)}.frame(height:120).accessibilityHidden(true)}
@@ -2258,4 +2281,73 @@ private func registrationNricError(_ raw:String,_ yearText:String)->String?{
     if age>125{return "Enter a valid birth year."}
     if age<18{return "Registration age requirement not met."}
     return nil
+}
+
+private struct RoomVoterAvatar:View{
+    struct Photo:Decodable{let image:String?}
+    let voter:RoomPollVoter;let path:String;let token:String
+    @State private var image:UIImage?
+    var body:some View{
+        ZStack{
+            Circle().fill(Color.purple.opacity(0.15))
+            if let image{Image(uiImage:image).resizable().scaledToFill()}
+            else{Text(voter.name.split(whereSeparator:{$0.isWhitespace}).prefix(2).compactMap{$0.first}.map{String($0)}.joined().uppercased()).font(.caption2.bold()).foregroundStyle(.purple)}
+        }.frame(width:23,height:23).clipShape(Circle()).accessibilityLabel(voter.name)
+        .task(id:path+"|"+token){image=nil;if let r:Photo=try? await liveRequest(path,token:token),let encoded=r.image,encoded.count<=350000,let data=Data(base64Encoded:encoded),!Task.isCancelled{image=UIImage(data:data)}}
+    }
+}
+private struct RoomQuizCreator:View{
+    struct Question:Decodable,Identifiable{let id:String;let subject:String;let question:String;let options:[String]}
+    struct Bank:Decodable{let questions:[Question]}
+    let token:String;let path:String;let onPublish:([String:Any]) async throws->Void
+    @Environment(\.dismiss) private var dismiss
+    @State private var id=UUID().uuidString.lowercased()
+    @State private var custom=false
+    @State private var bank:[Question]=[]
+    @State private var search=""
+    @State private var picked=""
+    @State private var question=""
+    @State private var options=["","","",""]
+    @State private var correct = -1
+    @State private var explanation=""
+    @State private var loading=true
+    @State private var busy=false
+    @State private var error=""
+    private var clean:[String]{options.map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}}
+    private var valid:Bool{custom ? !question.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && clean.allSatisfy{!$0.isEmpty} && Set(clean.map{$0.lowercased()}).count==4 && correct>=0 : bank.contains{$0.id==picked}}
+    var body:some View{
+        NavigationStack{
+            Form{
+                Section{Picker("Quiz source",selection:$custom){Text("Existing quiz").tag(false);Text("Create new").tag(true)}.pickerStyle(.segmented);Text("One answer per member. Results are private. Chat quizzes do not change wallet points.").font(.caption)}
+                if !error.isEmpty{Section{Text(error).foregroundStyle(.red)}}
+                if custom{
+                    Section("Question"){TextField("Enter question",text:$question,axis:.vertical).onChange(of:question){_,v in question=String(v.prefix(200))}}
+                    Section("Options · select correct answer"){
+                        ForEach(options.indices,id:\.self){n in
+                            HStack{Button{correct=n}label:{Image(systemName:correct==n ? "checkmark.circle.fill":"circle")}.buttonStyle(.borderless).accessibilityLabel("Correct answer "+String(n+1))
+                                TextField("Answer "+String(n+1),text:Binding(get:{options[n]},set:{options[n]=String($0.prefix(100))}))}
+                        }
+                    }
+                    Section("Explanation (optional)"){TextField("Explain the answer",text:$explanation,axis:.vertical).onChange(of:explanation){_,v in explanation=String(v.prefix(1000))}}
+                }else{
+                    Section{TextField("Search quizzes or subjects",text:$search)}
+                    Section("Quiz library"){
+                        if loading{ProgressView()}
+                        ForEach(bank.filter{search.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || ($0.subject+" "+$0.question).localizedCaseInsensitiveContains(search.trimmingCharacters(in:.whitespacesAndNewlines))}){q in
+                            Button{picked=q.id}label:{HStack{Image(systemName:picked==q.id ? "checkmark.circle.fill":"circle");VStack(alignment:.leading){Text(q.question).foregroundStyle(.primary);Text(q.subject).font(.caption).foregroundStyle(.secondary)}}}
+                        }
+                    }
+                }
+            }.navigationTitle("Create quiz").navigationBarTitleDisplayMode(.inline)
+            .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}};ToolbarItem(placement:.confirmationAction){Button("Publish"){publish()}.disabled(!valid || busy)}}
+            .task{do{let result:Bank=try await liveRequest(path+"/bank",token:token);bank=result.questions}catch{if !Task.isCancelled{error="Quiz library unavailable. You can create a new quiz."}};loading=false}
+        }
+    }
+    private func publish(){
+        guard valid,!busy else{return};busy=true;error=""
+        var payload:[String:Any]=["id":id,"kind":"quiz"]
+        if custom{payload["question"]=question.trimmingCharacters(in:.whitespacesAndNewlines);payload["options"]=clean;payload["correctChoice"]=correct;payload["explanation"]=explanation.trimmingCharacters(in:.whitespacesAndNewlines)}
+        else{payload["bankId"]=picked}
+        Task{defer{busy=false};do{try await onPublish(payload);dismiss()}catch{error="Quiz not confirmed. Retry."}}
+    }
 }

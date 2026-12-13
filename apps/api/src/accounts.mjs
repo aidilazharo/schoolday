@@ -104,7 +104,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           return send(res,200,{profile});
         }
         if(await subgroupRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock}))return;
-        if(await roomPollRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock}))return;
+        if(await roomPollRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await groupPhotoRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory,stage}))return;
         const matchRoom=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages$/.exec(path);

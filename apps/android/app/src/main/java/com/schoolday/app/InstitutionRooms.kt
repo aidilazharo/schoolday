@@ -253,7 +253,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             "Camera"->cameraPicker.launch(null)
             "Poll"->if(pollsReady)activityCreator=feature else attachmentError="Live polls unavailable. Refresh after service update."
             "Event"->activityCreator=feature
-            "Quiz"->{val template="Quiz\nQuestion: \nA. \nB. \nC. \nD. ";draft=if(draft.isBlank())template else draft+"\n\n"+template;attachmentError="Quiz draft only. Interactive scoring is not available yet."}
+            "Quiz"->if(pollsReady)activityCreator=feature else attachmentError="Live quizzes unavailable. Refresh after service update."
             else->unavailable=feature
         }}catch(_:Exception){attachmentError="No compatible picker or camera is available."}
     }
@@ -281,7 +281,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             Spacer(Modifier.height(12.dp))
         }
     }
-    activityCreator?.let{kind->ChatActivityCreatorDialog(kind,onPoll={payload->LiveTransport.request(pollsPath,payload,token);activityCreator=null;loadPolls()},onClose={activityCreator=null},onDraft={value->draft=if(draft.isBlank())value else draft+"\n\n"+value;activityCreator=null;attachmentError="Event draft added. RSVP is not available yet."})}
+    activityCreator?.let{kind->if(kind=="Quiz")RoomQuizCreatorDialog(token,pollsPath,onClose={activityCreator=null},onPublish={payload->LiveTransport.request(pollsPath,payload,token);activityCreator=null;loadPolls()})else ChatActivityCreatorDialog(kind,onPoll={payload->LiveTransport.request(pollsPath,payload,token);activityCreator=null;loadPolls()},onClose={activityCreator=null},onDraft={value->draft=if(draft.isBlank())value else draft+"\n\n"+value;activityCreator=null;attachmentError="Event draft added. RSVP is not available yet."})}
     if(showSubgroups)SubgroupsDialog(room.id,token){showSubgroups=false}
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
@@ -350,9 +350,18 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                         val poll=polls.firstOrNull{it.optString("id")==m.id}
                         if(poll==null)Text(m.text)else{
                             Text(poll.getString("question"),fontWeight=FontWeight.Bold)
-                            Text("Anonymous poll"+if(poll.optBoolean("closed"))" · Closed" else "")
+                            val quiz=poll.optString("kind")=="quiz";val anonymous=poll.optBoolean("anonymous",true)
+                            Text((if(quiz)"Quiz · One answer" else if(anonymous)"Anonymous poll" else "Poll · Voters visible")+(if(poll.optBoolean("closed"))" · Closed" else ""))
+                            if(!quiz&&!anonymous)Text("Your name and avatar are visible when you vote.",style=MaterialTheme.typography.bodySmall)
                             val opts=poll.getJSONArray("options");val counts=poll.getJSONArray("counts");val selected=poll.getJSONArray("selected");val mine=(0 until selected.length()).map{selected.getInt(it)}
-                            for(n in 0 until opts.length())TextButton(enabled=!voting&&room.canPost&&!poll.optBoolean("closed"),onClick={voting=true;scope.launch{try{val choices=if(n in mine)mine.filter{it!=n}else if(poll.optBoolean("multiple"))mine+n else listOf(n);LiveTransport.request(pollsPath+"/"+m.id+"/vote",JSONObject().put("choices",org.json.JSONArray(choices)),token);loadPolls()}catch(e:CancellationException){throw e}catch(_:Exception){status="Vote not confirmed. Retry."}finally{voting=false}}}){Text((if(n in mine)"✓ " else "")+opts.getString(n)+" · "+counts.optInt(n))}
+                            for(n in 0 until opts.length()){
+                                Row(verticalAlignment=Alignment.CenterVertically){
+                                    TextButton(modifier=Modifier.weight(1f),enabled=!voting&&room.canPost&&!poll.optBoolean("closed")&&(!quiz||mine.isEmpty()),onClick={voting=true;scope.launch{try{val choices=if(quiz)listOf(n) else if(n in mine)mine.filter{it!=n}else if(poll.optBoolean("multiple"))mine+n else listOf(n);LiveTransport.request(pollsPath+"/"+m.id+"/vote",JSONObject().put("choices",org.json.JSONArray(choices)).put("quiz",quiz).put("visible",!anonymous),token);loadPolls()}catch(e:CancellationException){throw e}catch(_:Exception){status="Vote not confirmed. Retry."}finally{voting=false}}}){Text((if(n in mine)"✓ " else "")+opts.getString(n)+(if(quiz){if(poll.optInt("correctChoice",-1)==n)" · Correct answer" else ""}else " · "+counts.optInt(n)))}
+                                    if(!quiz&&!anonymous){val voters=poll.optJSONArray("voters")?.optJSONArray(n);for(j in 0 until (voters?.length()?:0)){val voter=voters?.optJSONObject(j)?:continue;RoomVoterAvatar(token,pollsPath+"/"+m.id+"/avatar/"+voter.optString("id"),voter.optString("name"))};val remaining=counts.optInt(n)-(voters?.length()?:0);if(remaining>0)Text("+"+remaining,style=MaterialTheme.typography.labelSmall)}
+                                }
+                            }
+                            Text(poll.optInt("totalVotes").toString()+(if(quiz)" participants" else " total voters"),style=MaterialTheme.typography.bodySmall)
+                            if(quiz&&mine.isNotEmpty()){Text(if(mine[0]==poll.optInt("correctChoice",-1))"Correct!" else "Incorrect.",fontWeight=FontWeight.Bold);if(!poll.isNull("explanation"))Text(poll.optString("explanation"),style=MaterialTheme.typography.bodySmall)}
                         }
                         if(m.created>0)Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(m.created)),style=MaterialTheme.typography.labelSmall,color=Color(0xFF595959),modifier=Modifier.align(Alignment.End))
                     }
@@ -477,13 +486,13 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     TextButton(onClick=onClose){Text("×",style=MaterialTheme.typography.titleLarge)}
                     Text("Create "+kind.lowercase(),modifier=Modifier.weight(1f),fontWeight=FontWeight.Bold)
                     TextButton(enabled=valid&&!sending,onClick={
-                        if(kind=="Poll"){sending=true;sendError="";scope.launch{try{val payload=JSONObject().put("id",pollId).put("question",title.trim()).put("options",org.json.JSONArray(clean)).put("multiple",multiple);if(includeEnd)payload.put("ends",end);onPoll(payload)}catch(e:CancellationException){throw e}catch(_:Exception){sendError="Poll not confirmed. Retry."}finally{sending=false}};return@TextButton}
+                        if(kind=="Poll"){sending=true;sendError="";scope.launch{try{val payload=JSONObject().put("id",pollId).put("question",title.trim()).put("options",org.json.JSONArray(clean)).put("multiple",multiple).put("anonymous",hideNames);if(includeEnd)payload.put("ends",end);onPoll(payload)}catch(e:CancellationException){throw e}catch(_:Exception){sendError="Poll not confirmed. Retry."}finally{sending=false}};return@TextButton}
                         val value=if(kind=="Poll")buildList{add("Poll: "+title.trim());clean.forEachIndexed{n,v->add((n+1).toString()+". "+v)};add("Requested settings (not enforced in text mode): "+(if(multiple)"Multiple answers" else "Single answer")+"; "+(if(addOptions)"Others may add options" else "Fixed options")+"; "+(if(hideNames)"Hide voter names" else "Show voter names"));if(includeEnd)add("Ends: "+format(end))}.joinToString("\n") else listOf("Event: "+title.trim(),description.trim(),"Starts: "+format(start),if(includeEnd)"Ends: "+format(end) else "",if(location.isNotBlank())"Location: "+location.trim() else "","Requested reminder (not scheduled): "+reminder).filter{it.isNotEmpty()}.joinToString("\n")
                         if(value.toByteArray(Charsets.UTF_8).size<=4096)onDraft(value)
                     }){Text(if(kind=="Poll")"Publish poll" else "Add draft")}
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                    Text(if(kind=="Poll")"Free · Anonymous voting. Options are fixed." else "Event text draft only. RSVP and reminders are not active.",style=MaterialTheme.typography.bodySmall);if(sendError.isNotEmpty())Text(sendError,color=MaterialTheme.colorScheme.error)
+                    Text(if(kind=="Poll")"Free · Options are fixed after publishing." else "Event text draft only. RSVP and reminders are not active.",style=MaterialTheme.typography.bodySmall);if(sendError.isNotEmpty())Text(sendError,color=MaterialTheme.colorScheme.error)
                     if(kind=="Poll"){
                         Text("Question",fontWeight=FontWeight.Medium)
                         OutlinedTextField(title,{title=it.take(200)},placeholder={Text("Ask question")},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp))
@@ -492,7 +501,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                             options.forEachIndexed{n,value->Row(verticalAlignment=Alignment.CenterVertically){OutlinedTextField(value,{v->options=options.mapIndexed{j,x->if(n==j)v.take(100) else x}},placeholder={Text("Add")},modifier=Modifier.weight(1f));if(options.size>2)TextButton(onClick={options=options.filterIndexed{j,_->j!=n}}){Text("×")}}}
                             TextButton(enabled=options.size<12,onClick={options=options+""}){Text("+ Add option")}
                         }}
-                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){CreatorToggle("Allow multiple answers",multiple){multiple=it};Text("Voter names remain private.")}}
+                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){CreatorToggle("Allow multiple answers",multiple){multiple=it};CreatorToggle("Anonymous voting",hideNames){hideNames=it};Text(if(hideNames)"Voter names and avatars stay private." else "Voter names and avatars are visible to room members.")}}
                         Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){CreatorToggle("Set end time",includeEnd){includeEnd=it};if(includeEnd)TextButton(onClick={pickDate(end){end=it}}){Text(format(end))}}}
                     }else{
                         Surface(shape=RoundedCornerShape(22.dp),color=Color(0xFFE5F3E9),modifier=Modifier.fillMaxWidth().height(110.dp)){Box(contentAlignment=Alignment.Center){Text("▦",style=MaterialTheme.typography.displayMedium,color=Color(0xFF16805B))}}
@@ -545,4 +554,39 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         if(status.isNotEmpty())Text(status)
     }},confirmButton={TextButton(onClick=onDismiss){Text("Done")}})
     confirm?.let{payload->AlertDialog(onDismissRequest={confirm=null},title={Text("Confirm action")},text={Text(if(payload.optString("action")=="close")"Close the session permanently and make its chat read-only?" else "Remove this member’s access?")},confirmButton={TextButton(onClick={confirm=null;act(payload)}){Text("Confirm")}},dismissButton={TextButton(onClick={confirm=null}){Text("Cancel")}})}
+}
+
+@Composable private fun RoomVoterAvatar(token:String,path:String,name:String){
+    var bitmap by remember(token,path){mutableStateOf<Bitmap?>(null)}
+    LaunchedEffect(token,path){try{val r=LiveTransport.request(path,token=token);val encoded=if(r.isNull("image"))"" else r.optString("image");if(encoded.length in 1..350000){bitmap=withContext(Dispatchers.Default){val bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);BitmapFactory.decodeByteArray(bytes,0,bytes.size)}}}catch(e:CancellationException){throw e}catch(_:Exception){}}
+    Surface(shape=CircleShape,color=Color(0xFFE4D7FA),modifier=Modifier.size(24.dp).semantics{contentDescription=name}){
+        Box(contentAlignment=Alignment.Center){val photo=bitmap;if(photo!=null)Image(photo.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)else Text(name.trim().split(Regex("\\s+")).take(2).mapNotNull{it.firstOrNull()}.joinToString("").uppercase(),style=MaterialTheme.typography.labelSmall,color=Color(0xFF452475))}
+    }
+}
+@Composable private fun RoomQuizCreatorDialog(token:String,path:String,onClose:()->Unit,onPublish:suspend(JSONObject)->Unit){
+    val scope=rememberCoroutineScope();val id=remember{UUID.randomUUID().toString()}
+    var custom by remember{mutableStateOf(false)};var bank by remember{mutableStateOf(emptyList<JSONObject>())};var search by remember{mutableStateOf("")};var picked by remember{mutableStateOf("")}
+    var question by remember{mutableStateOf("")};var options by remember{mutableStateOf(listOf("","","",""))};var correct by remember{mutableStateOf(-1)};var explanation by remember{mutableStateOf("")};var loading by remember{mutableStateOf(true)};var busy by remember{mutableStateOf(false)};var error by remember{mutableStateOf("")}
+    LaunchedEffect(token,path){try{val a=LiveTransport.request(path+"/bank",token=token).getJSONArray("questions");bank=(0 until a.length()).map{a.getJSONObject(it)}}catch(e:CancellationException){throw e}catch(_:Exception){error="Quiz library unavailable. You can create a new quiz."}finally{loading=false}}
+    val clean=options.map{it.trim()};val valid=if(custom)question.isNotBlank()&&clean.all{it.isNotEmpty()}&&clean.map{it.lowercase(java.util.Locale.ROOT)}.distinct().size==4&&correct>=0 else bank.any{it.optString("id")==picked}
+    Dialog(onDismissRequest=onClose,properties=DialogProperties(usePlatformDefaultWidth=false)){
+        Surface(Modifier.fillMaxWidth().fillMaxHeight(.90f).padding(8.dp),shape=RoundedCornerShape(28.dp)){
+            Column(Modifier.padding(16.dp)){
+                Row(verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onClose){Text("×")};Text("Create quiz",Modifier.weight(1f),fontWeight=FontWeight.Bold);TextButton(enabled=valid&&!busy,onClick={busy=true;error="";scope.launch{try{val b=JSONObject().put("id",id).put("kind","quiz");if(custom)b.put("question",question.trim()).put("options",org.json.JSONArray(clean)).put("correctChoice",correct).put("explanation",explanation.trim())else b.put("bankId",picked);onPublish(b)}catch(e:CancellationException){throw e}catch(_:Exception){error="Quiz not confirmed. Retry."}finally{busy=false}}}){Text("Publish")}}
+                Text("One answer per member. Results are private. No wallet points.",style=MaterialTheme.typography.bodySmall)
+                Row{FilterChip(selected=!custom,onClick={custom=false},label={Text("Existing quiz")});Spacer(Modifier.width(8.dp));FilterChip(selected=custom,onClick={custom=true},label={Text("Create new")})}
+                if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
+                if(custom)Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+                    OutlinedTextField(question,{question=it.take(200)},label={Text("Question")},modifier=Modifier.fillMaxWidth())
+                    Text("Select the correct answer")
+                    options.forEachIndexed{n,v->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=correct==n,onClick={correct=n});OutlinedTextField(v,{x->options=options.mapIndexed{j,a->if(n==j)x.take(100)else a}},label={Text("Answer "+('A'+n))},modifier=Modifier.weight(1f))}}
+                    OutlinedTextField(explanation,{explanation=it.take(1000)},label={Text("Explanation (optional)")},modifier=Modifier.fillMaxWidth())
+                }else{
+                    OutlinedTextField(search,{search=it},label={Text("Search quizzes or subjects")},modifier=Modifier.fillMaxWidth())
+                    if(loading)Text("Loading quiz library…")
+                    LazyColumn(Modifier.weight(1f)){items(bank.filter{(it.optString("subject")+" "+it.optString("question")).contains(search.trim(),ignoreCase=true)},key={it.optString("id")}){q->Row(Modifier.fillMaxWidth().clickable{picked=q.optString("id")}.padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=picked==q.optString("id"),onClick={picked=q.optString("id")});Column{Text(q.optString("question"));Text(q.optString("subject"),style=MaterialTheme.typography.bodySmall)}}}}
+                }
+            }
+        }
+    }
 }

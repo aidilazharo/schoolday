@@ -24,6 +24,10 @@ export async function checkRuntimePrivileges(pool,service){
       }
     }
   }
+  if(service.institutionRoomsEnabled){
+    const polls=await pool.query("SELECT to_regclass('room_polls') IS NOT NULL AS installed");
+    if(polls.rows[0]?.installed){required.room_polls=['SELECT','INSERT'];required.room_poll_votes=['SELECT','INSERT','DELETE']}
+  }
   const games=await pool.query("SELECT to_regclass('tic_tac_toe_games') IS NOT NULL AS installed");
   if(games.rows[0]?.installed)required.tic_tac_toe_games=['SELECT','INSERT','UPDATE'];
   // The quiz migration is intentionally optional for legacy installs.
