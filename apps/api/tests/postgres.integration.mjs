@@ -319,13 +319,13 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal((await call(rank,undefined)).status,401);
  const initial=(await call(rank,undefined,a)).data;
  assert.equal(initial.automatic,true);
- assert.ok(initial.leaders.some(r=>r.fullName==='You'&&r.points===101));
+ assert.ok(initial.leaders.some(r=>r.fullName==='GAME TESTER 1'&&r.points===101));
  assert.equal((await call(rank+'/visibility',{enabled:'true'},a)).status,400);
  const leaders=(await call(rank,undefined,c)).data.leaders;
  assert.ok(leaders.length>=3&&leaders.length<=5);
  assert.deepEqual(leaders.map(r=>r.rank),leaders.map((_,i)=>i+1));
  assert.ok(leaders.every((r,i)=>i===0||leaders[i-1].points>=r.points));
- assert.ok(leaders.every(r=>r.institutions.length===0&&(r.fullName==='You'||r.fullName==='Member '+r.rank)));
+ assert.ok(leaders.every(r=>r.institutions.length===0&&(r.fullName==='GAME TESTER 3'||r.fullName==='Member '+r.rank)));
  assert.deepEqual(Object.keys(leaders[0]).sort(),['fullName','id','institutions','points','publicProfile','rank']);
  assert.ok(leaders.every(r=>r.publicProfile===false));
  assert.equal((await call(rank+'/profile/'+leaders[0].id,undefined,c)).data.profile.points,leaders[0].points);
