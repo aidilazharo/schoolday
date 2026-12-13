@@ -11,3 +11,13 @@ export function derivePrivateIdentity(nric,birthYear,now=new Date()){
  if(age>125)return null;
  return {age,birthState:states.get(nric.slice(6,8))||'Unknown or outside Malaysia',recordedSex:Number(nric[11])%2?'Male':'Female'};
 }
+
+/** Local structural check, not official identity verification. Use Malaysia calendar date. */
+export function registrationIdentity(nric,birthYear,instant=new Date()){
+ const now=new Date(instant.getTime()+8*3600000);
+ if(typeof nric!=='string'||!/^\d{12}$/.test(nric))return null;
+ if(birthYear!==undefined)return derivePrivateIdentity(nric,birthYear,now);
+ // Legacy clients supplied an explicit adult attestation but no century.
+ const yy=Number(nric.slice(0,2));
+ return [1900+yy,2000+yy].map(year=>derivePrivateIdentity(nric,year,now)).find(x=>x&&x.age>=18)??null;
+}

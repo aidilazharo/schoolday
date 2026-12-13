@@ -15,3 +15,6 @@ The authenticated sender profile opened from an authorized chat message now show
 
 ## Compact registration consent
 The live registration screens replace the long explanatory paragraph with an initially unchecked age/registration-processing confirmation and a Privacy policy link. Changing registration details resets the confirmation. The registration request carries the explicit selection rather than hardcoded consent. Existing adult eligibility and API validation remain unchanged. Login requires no new confirmation.
+
+## Registration NRIC structure
+The live clients display only a compact registration data-processing consent control and privacy link. A four-digit birth year resolves the century ambiguity in the NRIC's YYMMDD. The client and API validate calendar dates and the existing registration age threshold using Malaysia time. The API accepts legacy clients with their explicit adult attestation if an adult birth date is plausible; updated clients supply the year. This is structural validation, not JPN verification. Foreign or unknown birthplace codes are not rejected without an authoritative complete list. The full birth year is not persisted by this flow. Duplicate detection still uses the keyed NRIC digest.

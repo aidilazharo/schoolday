@@ -12,7 +12,7 @@ import {notificationRoute,enqueueMessage} from './notifications.mjs';
 import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
 import {roomSenderPublicProfile} from './leaderboard.mjs';
-import {derivePrivateIdentity} from './private-identity.mjs';
+import {derivePrivateIdentity,registrationIdentity} from './private-identity.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
@@ -232,7 +232,12 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(kind==='register'&&!registrationEnabled)fail(403,'New account registration is currently closed.');
         if(!email)fail(400,'Enter a valid email address');
         const name=kind==='register'?nameOf(b.fullName):null,nric=kind==='register'?nricOf(b.nric):null;
-        if(kind==='register'&&(!name||!nric||b.adult!==true||b.consent!==true))fail(400,'Full name, 12-digit NRIC and adult registration consent required');
+        if(kind==='register'){
+          if(!name||!nric||b.adult!==true||b.consent!==true)fail(400,'Full name, valid NRIC and registration consent required');
+          const identity=registrationIdentity(nric,b.birthYear,new Date(clock()));
+          if(!identity)fail(400,'Enter a valid NRIC and matching birth year.');
+          if(identity.age<18)fail(400,'Registration age requirement not met.');
+        }
         await rate('auth:global',120);await rate('auth:email:'+email,5);
         const nd=nric?digest('nric',nric):null;
         if(nd)await rate('auth:nric:'+nd,5);

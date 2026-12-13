@@ -117,6 +117,8 @@ struct LiveSchooldayView: View {
     @State private var learningBalance: Int?
     @State private var registering = false
     @State private var registrationConsent = false
+    @State private var birthYear = ""
+    private var nricError:String?{registrationNricError(nric,birthYear)}
     @State private var service: LiveServiceStatus?
     @State private var serviceError = false
     @State private var checkingService = false
@@ -324,23 +326,25 @@ struct LiveSchooldayView: View {
                             Picker("Action", selection: $registering) { Text("Login").tag(false); if service?.capabilities.accountRegistration == true { Text("Register").tag(true) } }.pickerStyle(.segmented).disabled(busy).onChange(of:registering){_,_ in registrationConsent=false}
                             if registering {
                                 TextField("Full name",text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters)
-                                TextField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad).onChange(of:nric){_,_ in registrationConsent=false}
+                                TextField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad).onChange(of:nric){_,v in nric=String(v.filter{"0123456789-".contains($0)}.prefix(14));registrationConsent=false}
+                                TextField("Birth year (YYYY)",text:$birthYear).keyboardType(.numberPad).onChange(of:birthYear){_,v in birthYear=String(v.filter{"0123456789".contains($0)}.prefix(4));registrationConsent=false}
+                                if !nric.isEmpty,birthYear.count==4,let nricError{Text(nricError).font(.caption).foregroundStyle(.red)}
                             }
                             TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}
                             if registering {
-                                Toggle("I am 18+ and agree to registration data processing.",isOn:$registrationConsent).font(.caption).disabled(busy)
+                                Toggle("I agree to registration data processing.",isOn:$registrationConsent).font(.caption).disabled(busy)
                                 Link("Privacy policy",destination:URL(string:"https://schoolday.my/privacy/")!).font(.caption)
                             }
                             Button(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : "Send login code") {
                                 sendLoginCode(registration:registering)
-                            }.disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (!registrationConsent || service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
+                            }.disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (!registrationConsent || nricError != nil || service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
                         } else {
                             Text("Check your email for the six-digit login code.")
                             TextField("Login code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
                             Button("Verify code") { perform {
                                 guard let challenge else { return }
                                 let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);session=verified
-                                code="";self.challenge=nil;name="";nric="";email="";status=verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : ""
+                                code="";self.challenge=nil;name="";nric="";email="";birthYear="";status=verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : ""
                             } }.disabled(busy || code.count != 6)
                             Button(resendSeconds > 0 ? "Change email · resend in \(resendSeconds)s" : "Use another email or request a new code") { challenge=nil;code="";status="" }.disabled(busy)
                         }
@@ -478,10 +482,10 @@ struct LiveSchooldayView: View {
         }
     }
     private func sendLoginCode(registration:Bool) {
-        guard resendSeconds == 0, !registration || registrationConsent else { return }
+        guard resendSeconds == 0, !registration || (registrationConsent && nricError == nil) else { return }
         perform {
             var b:[String:Any]=["email":email]
-            if registration { b["fullName"]=name; b["nric"]=nric; b["adult"]=registrationConsent; b["consent"]=registrationConsent }
+            if registration { b["fullName"]=name; b["nric"]=nric; b["birthYear"]=Int(birthYear)!; b["adult"]=nricError == nil; b["consent"]=registrationConsent }
             let r:LiveChallenge=try await liveRequest(registration ? "/v1/auth/register" : "/v1/auth/login",b)
             challenge=r.requestId; nric=""; resendSeconds=60; status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
             Task { @MainActor in
@@ -2237,4 +2241,18 @@ private struct LiveConnectView:View{
  }
  @MainActor private func load() async{do{let a:Contacts=try await liveRequest(root+"contacts",token:token);let m:Meetings=mode=="Calls" ? try await liveRequest(root+"meetings",token:token):Meetings(meetings:[]);contacts=a.contacts;discover=a.discoverable;meetings=m.meetings;ready=true}catch{if !Task.isCancelled{contacts=[];meetings=[];ready=false;status=error.localizedDescription}}}
  @MainActor private func act(_ op:String,_ b:[String:Any],after:@escaping ()->Void={}){guard !busy,ready else{return};busy=true;Task{defer{busy=false};do{let _:LiveOK=try await liveRequest(root+op,b,token:token);after();status=op=="invite" ? "Request submitted for eligible discoverable members.":"Saved.";await load()}catch{status=error.localizedDescription}}}
+}
+
+private func registrationNricError(_ raw:String,_ yearText:String)->String?{
+    let n=raw.trimmingCharacters(in:.whitespacesAndNewlines)
+    guard n.range(of:"^(?:[0-9]{12}|[0-9]{6}-[0-9]{2}-[0-9]{4})$",options:.regularExpression) != nil else{return "Enter a valid 12-digit NRIC."}
+    guard yearText.count==4,let year=Int(yearText) else{return "Confirm your four-digit birth year."}
+    let digits=Array(n.filter{$0 != "-"})
+    guard let yy=Int(String(digits[0..<2])),let month=Int(String(digits[2..<4])),let day=Int(String(digits[4..<6])),year>=1900,year%100==yy else{return "NRIC birth date and year do not match."}
+    var cal=Calendar(identifier:.gregorian);cal.timeZone=TimeZone(identifier:"Asia/Kuala_Lumpur") ?? .current
+    let now=cal.startOfDay(for:Date())
+    guard let date=cal.date(from:DateComponents(year:year,month:month,day:day)),cal.component(.year,from:date)==year,cal.component(.month,from:date)==month,cal.component(.day,from:date)==day,date<=now,let age=cal.dateComponents([.year],from:date,to:now).year else{return "NRIC birth date and year do not match."}
+    if age>125{return "Enter a valid birth year."}
+    if age<18{return "Registration age requirement not met."}
+    return nil
 }

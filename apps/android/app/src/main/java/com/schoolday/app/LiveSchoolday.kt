@@ -84,7 +84,9 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     var fullName by remember{mutableStateOf("")}
     var nric by remember{mutableStateOf("")}
     var email by remember{mutableStateOf("")}
-    var registrationConsent by remember(registering,fullName,nric,email){mutableStateOf(false)}
+    var birthYear by remember{mutableStateOf("")}
+    val nricError=registrationNricError(nric,birthYear)
+    var registrationConsent by remember(registering,fullName,nric,email,birthYear){mutableStateOf(false)}
     var challenge by remember{mutableStateOf("")}
     var resendSeconds by remember{mutableStateOf(0)}
     LaunchedEffect(resendSeconds){if(resendSeconds>0){delay(1000);resendSeconds--}}
@@ -149,9 +151,9 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         busy=true;status=""
         scope.launch{try{fn()}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Request failed"}finally{busy=false}}
     }
-    fun sendLoginCode(registration:Boolean){if(resendSeconds>0||(registration&&!registrationConsent))return;act{
+    fun sendLoginCode(registration:Boolean){if(resendSeconds>0||(registration&&(!registrationConsent||nricError!=null)))return;act{
         val b=JSONObject().put("email",email)
-        if(registration)b.put("fullName",fullName).put("nric",nric).put("adult",registrationConsent).put("consent",registrationConsent)
+        if(registration)b.put("fullName",fullName).put("nric",nric).put("birthYear",birthYear.toInt()).put("adult",nricError==null).put("consent",registrationConsent)
         val v=LiveTransport.request(if(registration)"/v1/auth/register" else "/v1/auth/login",b)
         challenge=v.getString("requestId");nric="";resendSeconds=60;status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
@@ -292,25 +294,27 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                 }
                 if(registering){
                     OutlinedTextField(fullName,{fullName=it.uppercase(java.util.Locale.ROOT)},label={Text("Full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    OutlinedTextField(nric,{nric=it},label={Text("NRIC (12 digits)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(nric,{nric=it.filter{ch->ch in '0'..'9'||ch=='-'}.take(14)},label={Text("NRIC (12 digits)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(birthYear,{birthYear=it.filter{ch->ch in '0'..'9'}.take(4)},label={Text("Birth year (YYYY)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    if(nric.isNotEmpty()&&birthYear.length==4&&nricError!=null)Text(nricError,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 }
                 OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 if(registering){
                     Row(verticalAlignment=Alignment.CenterVertically){
                         Checkbox(checked=registrationConsent,onCheckedChange={registrationConsent=it},enabled=!busy)
-                        Text("I am 18+ and agree to registration data processing.",style=MaterialTheme.typography.bodySmall)
+                        Text("I agree to registration data processing.",style=MaterialTheme.typography.bodySmall)
                     }
                     val privacyUri=androidx.compose.ui.platform.LocalUriHandler.current
                     TextButton(onClick={privacyUri.openUri("https://schoolday.my/privacy/")}){Text("Privacy policy")}
                 }
-                Button(onClick={sendLoginCode(registering)},enabled=!busy&&resendSeconds==0&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(registrationConsent&&capabilities?.optBoolean("accountRegistration")==true&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text(if(resendSeconds>0)"Request code in ${resendSeconds}s" else "Send login code")}
+                Button(onClick={sendLoginCode(registering)},enabled=!busy&&resendSeconds==0&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(registrationConsent&&nricError==null&&capabilities?.optBoolean("accountRegistration")==true&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text(if(resendSeconds>0)"Request code in ${resendSeconds}s" else "Send login code")}
             }else{
                 Text("Check your email for the six-digit login code. It expires in 10 minutes. After verification, stay signed in for up to 30 days.")
                 OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Login code")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Button(onClick={act{
                     val v=LiveTransport.request("/v1/auth/verify",JSONObject().put("requestId",challenge).put("code",code))
                     val verified=parseLiveSession(v);LiveSessionStore.save(context,verified.token);session=verified
-                    challenge="";code="";nric="";fullName="";email="";if(v.optInt("welcomePointsGranted",0)==100)status="Welcome to Schoolday! You received 100 activity points."
+                    challenge="";code="";nric="";fullName="";email="";birthYear="";if(v.optInt("welcomePointsGranted",0)==100)status="Welcome to Schoolday! You received 100 activity points."
                 }},enabled=!busy&&code.length==6){Text("Verify code")}
                 TextButton(onClick={challenge="";code="";status=""},enabled=!busy){Text(if(resendSeconds>0)"Change email · resend in ${resendSeconds}s" else "Use another email or request a new code")}
             }
@@ -652,4 +656,15 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
         if(value?.optString("state")=="rejected")Text("Photo rejected. Choose another.")
         if(status.isNotEmpty())Text(status)
     }
+}
+
+private fun registrationNricError(raw:String,yearText:String):String?{
+    if(!Regex("(?:[0-9]{12}|[0-9]{6}-[0-9]{2}-[0-9]{4})").matches(raw.trim()))return "Enter a valid 12-digit NRIC."
+    if(!Regex("[0-9]{4}").matches(yearText))return "Confirm your four-digit birth year."
+    val n=raw.trim().replace("-","");val year=yearText.toInt()
+    val today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kuala_Lumpur"))
+    val date=runCatching{java.time.LocalDate.of(year,n.substring(2,4).toInt(),n.substring(4,6).toInt())}.getOrNull()
+    if(year<1900||year%100!=n.substring(0,2).toInt()||date==null||date.isAfter(today))return "NRIC birth date and year do not match."
+    val age=java.time.Period.between(date,today).years
+    return when{age>125->"Enter a valid birth year.";age<18->"Registration age requirement not met.";else->null}
 }
