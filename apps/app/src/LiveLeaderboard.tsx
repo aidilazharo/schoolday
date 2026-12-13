@@ -12,7 +12,7 @@ export function LiveLeaderboard({token,request}:{token:string;request:Request}){
  return <section className="live-rankings" aria-label="Top five rankings">
  <h3>{profile?(profile.publicProfile?'Public profile':'Ranking details'):'Top 5 rankings'}</h3>{error&&<p role="alert">{error}</p>}
  {profile?<><button type="button" onClick={()=>setProfile(null)}>‹ Rankings</button><h2>{profile.fullName}</h2><p>Rank {profile.rank} · {profile.points.toLocaleString()} activity points</p></>:data?<>{data.automatic===true?data.leaders.length?data.leaders.map(r=><button key={r.id} className="live-rank-row" onClick={()=>{setProfile(null);void request<{profile:Leader}>(root+'/profile/'+encodeURIComponent(r.id),undefined,token).then(v=>setProfile(v.profile)).catch(()=>setError('Profile unavailable'))}}><span className="live-rank-number">{r.rank}</span><span className="live-rank-name"><strong>{r.fullName}</strong></span><strong>{r.points.toLocaleString()} pts</strong></button>):<p>No ranked members yet.</p>:<p>Automatic rankings require the updated API.</p>}</>:!error?<p role="status">Loading rankings…</p>:null}
- <small>Rankings are automatic. Full names are visible only for verified adults who opt in. Other details remain private.</small>
+ <small>Rankings are automatic. Eligible adults can show or hide their names in profile settings. Other members remain anonymous.</small>
  </section>
 }
 

@@ -1546,7 +1546,7 @@ private struct LiveLeaderboardSection:View {
                         }
                     }
                 }
-                Text("Rankings are automatic. Full names are visible only for verified adults who opt in. Other details remain private.").font(.caption)
+                Text("Rankings are automatic. Eligible adults can show or hide their names in profile settings. Other members remain anonymous.").font(.caption)
             }else if error.isEmpty{ProgressView()}
         }
         .task(id:token){while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
@@ -1720,12 +1720,15 @@ private struct LivePaymentSections:View {
     @State private var selected:Product?
     private let root="/v1/auth/payments"
     var body:some View{
-        Section("Sandbox purchase wallet"){
-            Text("Test credits only. No real payments, spending, cash-out, transfers or ranking benefits.").font(.caption)
+        Section(wallet?.mode == "production" ? "Purchased points wallet" : wallet == nil ? "Purchase wallet" : "Sandbox purchase wallet"){
+            if wallet?.mode == "production"{Text("Purchased points are separate from activity points. No transfers or cash-out.").font(.caption)}
+            else if wallet != nil{Text("Test credits only. No real payments, spending, cash-out, transfers or ranking benefits.").font(.caption)}
             if !status.isEmpty{Text(status).font(.caption)}
             if let wallet {
-                Text(String(wallet.balance)+" test credits").font(.title2.bold())
-                if sandbox && wallet.providers.apple {
+                Text(String(wallet.balance)+(wallet.mode == "production" ? " purchased points" : " test credits")).font(.title2.bold())
+                if wallet.mode == "production"{
+                    Text("Live Apple checkout is not yet available. No payment can be initiated in this build.").font(.caption)
+                }else if sandbox && wallet.providers.apple {
                     Text("Approved parent testers only. Apple sandbox purchases.").font(.caption)
                     ForEach(products,id:\.id){product in Button(product.id.replacingOccurrences(of:"points_",with:"")+" credits · "+product.displayPrice){selected=product}.disabled(busy)}
                     Button("Recover unfinished purchases"){Task{await recover()}}.disabled(busy)
@@ -1741,7 +1744,7 @@ private struct LivePaymentSections:View {
         if let wallet{
             Section("Purchase history"){
                 if wallet.orders.isEmpty{Text("No purchases.")}
-                ForEach(wallet.orders){o in VStack(alignment:.leading){Text(String(o.credits)+" credits · "+o.provider+" · "+o.status);Text(Date(timeIntervalSince1970:Double(o.created)/1000).formatted()).font(.caption)}}
+                ForEach(wallet.orders){o in VStack(alignment:.leading){Text(String(o.credits)+(wallet.mode == "production" ? " points · " : " credits · ")+o.provider+" · "+o.status);Text(Date(timeIntervalSince1970:Double(o.created)/1000).formatted()).font(.caption)}}
             }
         }
     }
@@ -1750,14 +1753,14 @@ private struct LivePaymentSections:View {
             let value:SandboxPaymentView=try await liveRequest(root,token:token)
             wallet=value
             #if DEBUG
-            if value.providers.apple,case .verified(let app)=try await AppTransaction.shared,app.environment == .sandbox{
+            if value.mode == "sandbox",value.providers.apple,case .verified(let app)=try await AppTransaction.shared,app.environment == .sandbox{
                 sandbox=true
                 products=try await Product.products(for:value.packages.map(\.id)).sorted{(Int($0.id.replacingOccurrences(of:"points_",with:"")) ?? 0)<(Int($1.id.replacingOccurrences(of:"points_",with:"")) ?? 0)}
             }else{sandbox=false;products=[]}
             #else
             sandbox=false
             #endif
-        }catch{if !Task.isCancelled{status="Purchase wallet unavailable or sandbox not verified. Activity points are unaffected.";sandbox=false}}
+        }catch{if !Task.isCancelled{status="Purchase wallet unavailable or sandbox not verified. Activity points are unaffected.";sandbox=false;wallet=nil;products=[];selected=nil}}
     }
     @MainActor private func settle(_ result:VerificationResult<StoreKit.Transaction>) async throws {
         guard case .verified(let t)=result,t.environment == .sandbox,let owner=wallet?.accountId,t.appAccountToken?.uuidString.lowercased()==owner.lowercased(),t.revocationDate==nil else{status="Purchase not verified for this sandbox account.";return}
@@ -1765,7 +1768,7 @@ private struct LivePaymentSections:View {
         if r.settled && r.finished{await t.finish();status="Sandbox purchase verified."}
     }
     @MainActor private func purchase(_ p:Product) async{
-        guard sandbox,!busy,let owner=wallet?.accountId,let account=UUID(uuidString:owner) else{return}
+        guard sandbox,wallet?.mode == "sandbox",wallet?.providers.apple == true,!busy,let owner=wallet?.accountId,let account=UUID(uuidString:owner) else{return}
         busy=true;defer{busy=false}
         do{
             switch try await p.purchase(options:[.appAccountToken(account)]){

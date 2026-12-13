@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rankingView,roomSenderPublicProfile} from '../src/leaderboard.mjs';
+import {rankingView,roomSenderPublicProfile,nameVisible} from '../src/leaderboard.mjs';
 test('automatic rank views do not expose identity or institutions',()=>{
  const row={id:'private-user',name:'Private Name',institutions:['Private school'],points:'101',rank:'1'};
  const a=rankingView(row,'other','session-a'),b=rankingView(row,'other','session-b');
@@ -28,4 +28,17 @@ test('room sender profile is scoped to the visible message and viewer membership
  assert.equal(await roomSenderPublicProfile({...options,pool:{query:async()=>({rows:[]})}}),null);
  assert.equal(await roomSenderPublicProfile({...options,messageId:'invalid'}),null);
  assert.equal(calls,2);
+});
+
+test('default visibility applies only to independently verified and informed adults without a stored choice',()=>{
+ const email='fixture@example.invalid',verified=new Set([email]),defaults=new Set([email]);
+ const row={id:'user',name:'Example Person',email,points:100,rank:1,name_consent:null};
+ assert.equal(nameVisible(null,email,verified,defaults),true);
+ assert.equal(nameVisible(undefined,email,verified,defaults),true);
+ assert.equal(nameVisible(false,email,verified,defaults),false);
+ assert.equal(nameVisible(true,email,verified,new Set()),true);
+ assert.equal(nameVisible(null,email,verified,new Set()),false);
+ assert.equal(nameVisible(null,email,new Set(),defaults),false);
+ assert.equal(rankingView(row,'viewer','session',verified,defaults).fullName,'EXAMPLE PERSON');
+ assert.equal(rankingView({...row,name_consent:false},'viewer','session',verified,defaults).fullName,'Member 1');
 });

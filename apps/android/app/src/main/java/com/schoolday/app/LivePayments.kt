@@ -24,15 +24,19 @@ private const val paymentRoot="/v1/auth/payments"
     var revision by remember(token){mutableIntStateOf(0)}
     LaunchedEffect(token,revision){
         try{wallet=LiveTransport.request(paymentRoot,token=token)}
-        catch(e:CancellationException){throw e}catch(_:Exception){status="Purchase wallet unavailable. Activity points are unaffected."}
+        catch(e:CancellationException){throw e}catch(_:Exception){wallet=null;status="Purchase wallet unavailable. Activity points are unaffected."}
     }
-    Text("Sandbox purchase wallet",style=MaterialTheme.typography.titleLarge)
-    Text("Test credits only. No real payments, spending, cash-out, transfers or ranking benefits.")
+    val live=wallet?.optString("mode")=="production"
+    Text(if(live)"Purchased points wallet" else if(wallet==null)"Purchase wallet" else "Sandbox purchase wallet",style=MaterialTheme.typography.titleLarge)
+    if(live)Text("Purchased points are separate from activity points. No transfers or cash-out.")
+    else if(wallet!=null)Text("Test credits only. No real payments, spending, cash-out, transfers or ranking benefits.")
     if(status.isNotBlank())Text(status)
     wallet?.let{w->
-        Text(w.getLong("balance").toString()+" test credits",style=MaterialTheme.typography.headlineSmall)
-        val enabled=w.getJSONObject("providers").optBoolean("google") && BuildConfig.DEBUG && BuildConfig.SCHOOLDAY_BILLING_SANDBOX
-        if(enabled){
+        Text(w.getLong("balance").toString()+(if(live)" purchased points" else " test credits"),style=MaterialTheme.typography.headlineSmall)
+        val enabled=w.optString("mode")=="sandbox" && w.getJSONObject("providers").optBoolean("google") && BuildConfig.DEBUG && BuildConfig.SCHOOLDAY_BILLING_SANDBOX
+        if(live){
+            Text("Live Google Play checkout is not yet available. No payment can be initiated in this build.")
+        }else if(enabled){
             GoogleSandboxPurchases(token,w.getString("accountId"),onStatus={status=it},onRefresh={revision++})
         }else{
             Text(if(w.getJSONObject("providers").optBoolean("google"))"This build cannot initiate sandbox checkout. Use a sandbox-enabled debug build and a Google Play license tester." else "Google Play sandbox is unavailable for this account. Verify approved tester eligibility and API provider configuration.")
@@ -47,7 +51,7 @@ private const val paymentRoot="/v1/auth/payments"
         if(orders.length()==0)Text("No purchases.")
         for(i in 0 until orders.length()){
             val r=orders.getJSONObject(i)
-            Text(r.getInt("credits").toString()+" credits · "+r.getString("provider")+" · "+r.getString("status"))
+            Text(r.getInt("credits").toString()+(if(live)" points · " else " credits · ")+r.getString("provider")+" · "+r.getString("status"))
             Text(DateFormat.getDateTimeInstance().format(Date(r.getLong("created"))),style=MaterialTheme.typography.bodySmall)
         }
     }

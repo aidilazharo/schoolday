@@ -16,10 +16,15 @@ const query=`WITH participants AS (
 ), selected AS (
  SELECT *,row_number() OVER(ORDER BY points DESC,id) AS rank FROM ranked
 )
-SELECT s.id,s.points,s.rank,u.name,u.email,COALESCE(m.enabled,false) AS name_consent FROM selected s JOIN users u ON u.id=s.id LEFT JOIN leaderboard_members m ON m.user_id=s.id WHERE `;
+SELECT s.id,s.points,s.rank,u.name,u.email,m.enabled AS name_consent FROM selected s JOIN users u ON u.id=s.id LEFT JOIN leaderboard_members m ON m.user_id=s.id WHERE `;
  // Session-scoped opaque identifiers prevent public ranking entries exposing user IDs.
-export function rankingView(r,viewerId,sessionKey,verifiedAdults=new Set()){
- const visible=r.name_consent===true&&typeof r.email==='string'&&verifiedAdults.has(r.email.toLowerCase())&&typeof r.name==='string';
+const defaultNameAdults=()=>new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_VISIBLE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
+export function nameVisible(consent,email,verifiedAdults,defaultAdults=new Set()){
+ if(typeof email!=='string'||!verifiedAdults.has(email.toLowerCase()))return false;
+ return consent===true||(consent==null&&defaultAdults.has(email.toLowerCase()));
+}
+export function rankingView(r,viewerId,sessionKey,verifiedAdults=new Set(),defaultAdults=new Set()){
+ const visible=nameVisible(r.name_consent,r.email,verifiedAdults,defaultAdults)&&typeof r.name==='string';
  const hex=createHmac('sha256',sessionKey).update('schoolday-rank:'+r.id).digest('hex').slice(0,32);
  const id=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
  return {id,fullName:visible?r.name.toUpperCase():r.id===viewerId?'You':'Member '+Number(r.rank),points:Number(r.points),rank:Number(r.rank),institutions:[],publicProfile:visible};
@@ -37,21 +42,22 @@ export async function roomSenderPublicProfile({pool,viewerId,roomId,messageId,se
  )`,[viewerId,roomId,messageId]);
  const row=rows[0];
  if(!row)return null;
- const profile=rankingView(row,viewerId,sessionKey,verifiedAdults);
+ const profile=rankingView(row,viewerId,sessionKey,verifiedAdults,defaultNameAdults());
  return profile.publicProfile?profile:{fullName:'Schoolday member',publicProfile:false};
 }
 export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest}){
  const id=user.id;
  const verifiedAdults=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
+ const defaultAdults=defaultNameAdults();
  const eligible=typeof user.email==='string'&&verifiedAdults.has(user.email.toLowerCase());
  if(typeof currentDigest!=='string'||!currentDigest)fail(503,'Rankings unavailable');
- const top=async()=>{const {rows}=await pool.query(query+'s.rank<=5 ORDER BY s.rank');return rows.map(r=>rankingView(r,id,currentDigest,verifiedAdults));};
+ const top=async()=>{const {rows}=await pool.query(query+'s.rank<=5 ORDER BY s.rank');return rows.map(r=>rankingView(r,id,currentDigest,verifiedAdults,defaultAdults));};
  const ready=await one(pool,"SELECT to_regclass('leaderboard_members') IS NOT NULL AS ready",[]);
  if(!ready?.ready)fail(503,'Rankings require database migration 010');
  if(path===root&&req.method==='GET'){
   await rate('rank:read:'+id,120);
   const consent=eligible?await one(pool,'SELECT enabled FROM leaderboard_members WHERE user_id=$1',[id]):null;
-  return send(res,200,{leaders:await top(),enabled:true,automatic:true,publicProfileEligible:eligible,publicProfileEnabled:eligible&&consent?.enabled===true});
+  return send(res,200,{leaders:await top(),enabled:true,automatic:true,publicProfileEligible:eligible,publicProfileEnabled:nameVisible(consent?.enabled,user.email,verifiedAdults,defaultAdults)});
  }
  if(path===root+'/visibility'&&req.method==='POST'){
   await rate('rank:visibility:'+id,20);
