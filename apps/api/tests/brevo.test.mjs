@@ -5,7 +5,7 @@ const env={BREVO_API_KEY:'synthetic-test-key',BREVO_SENDER_EMAIL:'cs@schoolday.m
 test('Brevo OTP uses scoped HTTPS request and reply-to',async()=>{
   const send=createBrevoSender(env,async(url,options)=>{
     assert.equal(url,'https://api.brevo.com/v3/smtp/email');assert.equal(options.headers['api-key'],env.BREVO_API_KEY);
-    assert.equal(options.redirect,'error');const body=JSON.parse(options.body);assert.deepEqual(body.to,[{email:'test@example.invalid'}]);assert.deepEqual(body.sender,{email:'cs@schoolday.my',name:'Schoolday'});assert.equal(body.replyTo.email,'cs@schoolday.my');assert.match(body.textContent,/012345/);
+    assert.equal(options.redirect,'error');const body=JSON.parse(options.body);assert.deepEqual(body.to,[{email:'test@example.invalid'}]);assert.deepEqual(body.sender,{email:'cs@schoolday.my',name:'Schoolday'});assert.equal(body.replyTo.email,'cs@schoolday.my');assert.match(body.textContent,/012345/);assert.match(body.textContent,/30 days/);assert.match(body.htmlContent,/data:image\/png;base64,/);assert.match(body.htmlContent,/Your login code/);
     return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
   });
   assert.equal(await send('test@example.invalid','012345'),true);
@@ -36,3 +36,5 @@ test('Explicit verified sender and reply-to configuration remains supported',asy
   });
   assert.equal(await send('test@example.invalid','123456'),true);
 });
+
+test('resends display the original expiry and single-use warning',async()=>{const send=createBrevoSender(env,async(_url,options)=>{const body=JSON.parse(options.body);assert.match(body.textContent,/12 January 2027/);assert.match(body.htmlContent,/12 January 2027/);assert.match(body.textContent,/only once/);assert.doesNotMatch(body.textContent,/10 minutes/);return new Response(JSON.stringify({messageId:'synthetic'}),{status:201})});await send('test@example.invalid','012345',{expiresAt:Date.parse('2027-01-12T10:00:00Z')})});

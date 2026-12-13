@@ -17,9 +17,12 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   const register={email,fullName:'Synthetic adult tester',nric:'900101010099',adult:true,consent:true};
   assert.equal((await call('/v1/auth/register',{...register,adult:false})).status,400);
   const start=await call('/v1/auth/register',register);assert.equal(start.status,200);
-  const code=mail.get(email),requestId=start.data.requestId;
+  const code=mail.get(email);let requestId=start.data.requestId;
   assert.equal((await call('/v1/auth/verify',{requestId,code:code==='000000'?'000001':'000000'})).status,400);
   const attempts=await pool.query('SELECT attempts FROM challenges WHERE id=$1',[requestId]);assert.equal(Number(attempts.rows[0].attempts),1);
+  const originalExpiry=now+30*86400000;now+=11*60000;
+  const resend=await call('/v1/auth/register',register);assert.equal(resend.status,200);assert.equal(mail.get(email),code);assert.notEqual(resend.data.requestId,requestId);
+  const repeated=(await pool.query('SELECT expires,attempts FROM challenges WHERE id=$1',[resend.data.requestId])).rows[0];assert.equal(Number(repeated.expires),originalExpiry);assert.equal(Number(repeated.attempts),1);requestId=resend.data.requestId;
   const results=await Promise.all([call('/v1/auth/verify',{requestId,code}),call('/v1/auth/verify',{requestId,code})]);
   assert.deepEqual(results.map(r=>r.status).sort(),[200,400]);
   const session=results.find(r=>r.status===200).data;

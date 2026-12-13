@@ -321,7 +321,7 @@ struct LiveSchooldayView: View {
                 } else {
                     Section(registering ? "Register" : "Sign in") {
                         Text("Schoolday").font(.system(size:38,weight:.black,design:.serif).italic()).frame(maxWidth:.infinity).foregroundStyle(.primary)
-                        Text("Verify your email once to stay signed in for up to 30 days. Login codes expire after 10 minutes.").font(.caption).foregroundStyle(.secondary)
+                        Text("Verify your email once to stay signed in for up to 30 days. Unused login codes are valid for up to 30 days. Request again to resend the same code.").font(.caption).foregroundStyle(.secondary)
                         if challenge == nil {
                             Picker("Action", selection: $registering) { Text("Login").tag(false); if service?.capabilities.accountRegistration == true { Text("Register").tag(true) } }.pickerStyle(.segmented).disabled(busy).onChange(of:registering){_,_ in registrationConsent=false}
                             if registering {
@@ -339,7 +339,7 @@ struct LiveSchooldayView: View {
                                 sendLoginCode(registration:registering)
                             }.disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (!registrationConsent || nricError != nil || service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
                         } else {
-                            Text("Check your email for the six-digit login code.")
+                            Text("Check your email for the six-digit login code. An unused code is valid for up to 30 days.")
                             TextField("Login code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
                             Button("Verify code") { perform {
                                 guard let challenge else { return }

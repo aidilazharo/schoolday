@@ -13,7 +13,8 @@ import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
 import {roomSenderPublicProfile} from './leaderboard.mjs';
 import {derivePrivateIdentity,registrationIdentity,validRegistrationBirthplace} from './private-identity.mjs';
-const HOUR=3600000, DAY=24*HOUR, TTL=600000;
+import {issueLoginCode,readLoginCodeDigest} from './login-code.mjs';
+const HOUR=3600000, DAY=24*HOUR, TTL=30*DAY;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
 const sessionMatch=req=>{
@@ -242,27 +243,32 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         await rate('auth:global',120);await rate('auth:email:'+email,5);
         const nd=nric?digest('nric',nric):null;
         if(nd)await rate('auth:nric:'+nd,5);
-        const id=randomUUID(),code=String(randomInt(0,1000000)).padStart(6,'0');
-        const deliver=eligible(kind,email)&&await transaction(async db=>{
+        const id=randomUUID();
+        const delivery=eligible(kind,email)&&await transaction(async db=>{
           await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['schoolday-auth:'+email]);
           const existing=await one(db,'SELECT id FROM users WHERE email=$1',[email]);
           const duplicate=nd&&await one(db,'SELECT id FROM users WHERE nric_digest=$1',[nd]);
           if(kind==='login'?!existing:existing||duplicate)return false;
+          const previous=await one(db,'SELECT * FROM challenges WHERE email=$1 AND kind=$2 ORDER BY expires DESC LIMIT 1 FOR UPDATE',[email,kind]);
+          const issued=issueLoginCode({digest,id,email,kind,name,nricDigest:nd,previous,now:clock(),ttl:TTL});
           await db.query('DELETE FROM challenges WHERE email=$1 AND kind=$2',[email,kind]);
-          await db.query('INSERT INTO challenges(id,email,kind,name,nric_digest,code_digest,expires) VALUES($1,$2,$3,$4,$5,$6,$7)',[id,email,kind,name,nd,digest('otp',id+':'+code),clock()+TTL]);
-          return true;
+          await db.query('INSERT INTO challenges(id,email,kind,name,nric_digest,code_digest,expires,attempts) VALUES($1,$2,$3,$4,$5,$6,$7,$8)',[id,email,kind,name,nd,issued.stored,issued.expires,issued.attempts]);
+          return issued;
         });
-        if(deliver){try{await sendCode(email,code)}catch{await pool.query('DELETE FROM challenges WHERE id=$1',[id]);fail(503,'Email delivery unavailable. Try again later.')}}
+        // Keep the challenge on temporary delivery failure so a retry can resend it.
+        if(delivery){try{await sendCode(email,delivery.code,{expiresAt:delivery.expires})}catch{fail(503,'Email delivery unavailable. Try again later.')}}
         return send(res,200,{requestId:id,message:'If eligible, a login code has been sent.'});
       }
       if(path==='/v1/auth/verify'){
         const b=await body(req);
         if(typeof b.requestId!=='string'||!uuid.test(b.requestId)||typeof b.code!=='string'||!/^\d{6}$/.test(b.code))fail(400,'Invalid or expired code');
         await rate('verify:global',600);
+        const pending=await one(pool,'SELECT email FROM challenges WHERE id=$1',[b.requestId]);
+        if(pending)await rate('verify:account:'+pending.email,10,DAY);
         const result=await transaction(async db=>{
           const r=await one(db,'SELECT * FROM challenges WHERE id=$1 FOR UPDATE',[b.requestId]);
           if(!r||Number(r.expires)<=clock()||Number(r.attempts)>=5||!eligible(r.kind,r.email))return null;
-          const wanted=Buffer.from(r.code_digest,'hex'),got=Buffer.from(digest('otp',r.id+':'+b.code),'hex');
+          const wanted=Buffer.from(readLoginCodeDigest(r.code_digest),'hex'),got=Buffer.from(digest('otp',r.id+':'+b.code),'hex');
           if(wanted.length!==got.length||!timingSafeEqual(wanted,got)){
             await db.query('UPDATE challenges SET attempts=attempts+1 WHERE id=$1',[r.id]);return null;
           }
