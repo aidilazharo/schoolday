@@ -296,7 +296,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     OutlinedTextField(fullName,{fullName=it.uppercase(java.util.Locale.ROOT)},label={Text("Full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     OutlinedTextField(nric,{nric=it.filter{ch->ch in '0'..'9'||ch=='-'}.take(14)},label={Text("NRIC (12 digits)")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     OutlinedTextField(birthYear,{birthYear=it.filter{ch->ch in '0'..'9'}.take(4)},label={Text("Birth year (YYYY)")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    if(nric.isNotEmpty()&&birthYear.length==4&&nricError!=null)Text(nricError,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
+                    if(nric.isNotEmpty()&&nricError!=null)Text(nricError,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 }
                 OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 if(registering){
@@ -660,8 +660,12 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
 
 private fun registrationNricError(raw:String,yearText:String):String?{
     if(!Regex("(?:[0-9]{12}|[0-9]{6}-[0-9]{2}-[0-9]{4})").matches(raw.trim()))return "Enter a valid 12-digit NRIC."
+    val n=raw.trim().replace("-","")
+    val month=n.substring(2,4).toInt();val day=n.substring(4,6).toInt()
+    if(runCatching{java.time.LocalDate.of(2000,month,day)}.isFailure)return "Invalid NRIC birth date."
+    if(n.substring(6,8) !in "01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 71 72 74 75 76 77 78 79 82 83 84 85 86 87 88 89 90 91 92 93 98 99".split(" "))return "NRIC birthplace code is not recognized."
     if(!Regex("[0-9]{4}").matches(yearText))return "Confirm your four-digit birth year."
-    val n=raw.trim().replace("-","");val year=yearText.toInt()
+    val year=yearText.toInt()
     val today=java.time.LocalDate.now(java.time.ZoneId.of("Asia/Kuala_Lumpur"))
     val date=runCatching{java.time.LocalDate.of(year,n.substring(2,4).toInt(),n.substring(4,6).toInt())}.getOrNull()
     if(year<1900||year%100!=n.substring(0,2).toInt()||date==null||date.isAfter(today))return "NRIC birth date and year do not match."

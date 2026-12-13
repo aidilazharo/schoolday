@@ -12,12 +12,19 @@ export function derivePrivateIdentity(nric,birthYear,now=new Date()){
  return {age,birthState:states.get(nric.slice(6,8))||'Unknown or outside Malaysia',recordedSex:Number(nric[11])%2?'Male':'Female'};
 }
 
+// JPN Kod Negeri and Kod Negara public reference tables, checked 2026-12-13.
+// Unknown-state (82), stateless (98) and unspecified (99) are listed, not automatically invalid.
+const registrationBirthplaceCodes=new Set('01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 71 72 74 75 76 77 78 79 82 83 84 85 86 87 88 89 90 91 92 93 98 99'.split(' '));
+export function validRegistrationBirthplace(nric){
+ return typeof nric==='string'&&/^[0-9]{12}$/.test(nric)&&registrationBirthplaceCodes.has(nric.slice(6,8));
+}
 /** Local structural check, not official identity verification. Use Malaysia calendar date. */
 export function registrationIdentity(nric,birthYear,instant=new Date()){
  const now=new Date(instant.getTime()+8*3600000);
- if(typeof nric!=='string'||!/^\d{12}$/.test(nric))return null;
+ if(!validRegistrationBirthplace(nric))return null;
  if(birthYear!==undefined)return derivePrivateIdentity(nric,birthYear,now);
- // Legacy clients supplied an explicit adult attestation but no century.
+ // Older clients cannot resolve the century. Never infer an adult age if a plausible minor birth date also exists.
  const yy=Number(nric.slice(0,2));
- return [1900+yy,2000+yy].map(year=>derivePrivateIdentity(nric,year,now)).find(x=>x&&x.age>=18)??null;
+ const candidates=[1900+yy,2000+yy].map(year=>derivePrivateIdentity(nric,year,now)).filter(Boolean);
+ return candidates.length&&candidates.every(x=>x.age>=18)?candidates[candidates.length-1]:null;
 }

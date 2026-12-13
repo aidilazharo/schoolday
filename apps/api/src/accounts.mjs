@@ -12,7 +12,7 @@ import {notificationRoute,enqueueMessage} from './notifications.mjs';
 import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
 import {roomSenderPublicProfile} from './leaderboard.mjs';
-import {derivePrivateIdentity,registrationIdentity} from './private-identity.mjs';
+import {derivePrivateIdentity,registrationIdentity,validRegistrationBirthplace} from './private-identity.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=600000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
@@ -234,6 +234,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const name=kind==='register'?nameOf(b.fullName):null,nric=kind==='register'?nricOf(b.nric):null;
         if(kind==='register'){
           if(!name||!nric||b.adult!==true||b.consent!==true)fail(400,'Full name, valid NRIC and registration consent required');
+          if(!validRegistrationBirthplace(nric))fail(400,'NRIC birthplace code is not recognized. Check your number or contact support.');
           const identity=registrationIdentity(nric,b.birthYear,new Date(clock()));
           if(!identity)fail(400,'Enter a valid NRIC and matching birth year.');
           if(identity.age<18)fail(400,'Registration age requirement not met.');
