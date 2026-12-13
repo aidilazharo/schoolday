@@ -47,7 +47,10 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
    if(group.closed)fail(409,'Academic session closed');
    if(group.private&&!(actor?.active)&&!await one(db,'SELECT user_id FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]))fail(404,'Sub-group unavailable');
    const old=await one(db,'SELECT active FROM institution_room_members WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
-   if(old&&!old.active)fail(403,'Membership unavailable');
+   if(old&&!old.active){
+    if(!group.private||!await one(db,'SELECT user_id FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]))fail(403,'Membership unavailable');
+    await db.query('UPDATE institution_room_members SET active=true,can_post=true WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
+   }
    if(!old)await db.query("INSERT INTO institution_room_members(room_id,user_id,role,can_post,community_joined) VALUES($1,$2,'member',true,$3) ON CONFLICT DO NOTHING",[b.id,uid,clock()]);
    await db.query('DELETE FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
    return {roomId:b.id};
@@ -68,7 +71,7 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
    if(target&&target.id!==uid){
     if(b.action==='invite'){
      const existing=await one(db,'SELECT active FROM institution_room_members WHERE room_id=$1 AND user_id=$2',[b.id,target.id]);
-     if(!existing)await db.query('INSERT INTO subgroup_invites(room_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[b.id,target.id]);
+     if(!existing?.active)await db.query('INSERT INTO subgroup_invites(room_id,user_id) VALUES($1,$2) ON CONFLICT DO NOTHING',[b.id,target.id]);
     }else{
      await db.query('DELETE FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,target.id]);
      await db.query("UPDATE institution_room_members SET active=false,can_post=false WHERE room_id=$1 AND user_id=$2 AND role<>'administrator'",[b.id,target.id]);

@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rankingView,roomSenderPublicProfile,nameVisible} from '../src/leaderboard.mjs';
+import {rankingView,roomSenderPublicProfile,nameVisible,defaultNameAdults} from '../src/leaderboard.mjs';
 test('automatic rank views do not expose identity or institutions',()=>{
  const row={id:'private-user',name:'Private Name',institutions:['Private school'],points:'101',rank:'1'};
  const a=rankingView(row,'other','session-a'),b=rankingView(row,'other','session-b');
@@ -42,3 +42,5 @@ test('default visibility applies only to independently verified and informed adu
  assert.equal(rankingView(row,'viewer','session',verified,defaults).fullName,'EXAMPLE PERSON');
  assert.equal(rankingView({...row,name_consent:false},'viewer','session',verified,defaults).fullName,'Member 1');
 });
+
+test('verified adult defaults require notice and preserve explicit opt-outs',()=>{const email='adult@example.invalid';const env={SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS:email};const verified=new Set([email]);assert.equal(nameVisible(null,email,verified,defaultNameAdults(env)),false);const defaults=defaultNameAdults({...env,SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_NOTICE_CONFIRMED:'true'});assert.equal(nameVisible(null,email,verified,defaults),true);assert.equal(nameVisible(false,email,verified,defaults),false);assert.equal(nameVisible(null,email,new Set(),defaults),false)});

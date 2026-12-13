@@ -2106,6 +2106,7 @@ private struct LiveSubgroupsView:View{
     @State private var academicSession=""
     @State private var memberEmail=""
     @State private var selectedGroup:Item?
+    @State private var confirmAction=""
     @State private var busy=false
     @State private var status=""
     private var path:String{"/v1/rooms/"+roomID+"/subgroups"}
@@ -2131,11 +2132,11 @@ private struct LiveSubgroupsView:View{
                     if g.private==true{
                         TextField("Institution member email",text:$memberEmail).textInputAutocapitalization(.never).keyboardType(.emailAddress)
                         Button("Invite"){act(["action":"invite","id":g.id,"email":memberEmail]);selectedGroup=nil}.disabled(busy||memberEmail.isEmpty)
-                        Button("Remove access",role:.destructive){act(["action":"remove","id":g.id,"email":memberEmail]);selectedGroup=nil}.disabled(busy||memberEmail.isEmpty)
+                        Button("Remove access",role:.destructive){confirmAction="remove"}.disabled(busy||memberEmail.isEmpty)
                     }
-                    Button("Close academic session",role:.destructive){act(["action":"close","id":g.id]);selectedGroup=nil}.disabled(busy)
+                    Button("Close academic session",role:.destructive){confirmAction="close"}.disabled(busy)
                     Text("Closing makes the room read-only. Create a new session without copying previous history or members.").font(.caption)
-                }.navigationTitle("Manage session").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){selectedGroup=nil}}}}
+                }.navigationTitle("Manage session").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){selectedGroup=nil}}}.confirmationDialog(confirmAction=="close" ? "Close this session permanently?" : "Remove this member’s access?",isPresented:Binding(get:{!confirmAction.isEmpty},set:{if !$0{confirmAction=""}})){Button("Confirm",role:.destructive){let action=confirmAction;confirmAction="";var payload:[String:Any]=["action":action,"id":g.id];if action=="remove"{payload["email"]=memberEmail};act(payload);selectedGroup=nil};Button("Cancel",role:.cancel){confirmAction=""}}}
             }
         }
     }

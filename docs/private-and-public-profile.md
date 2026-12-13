@@ -6,3 +6,6 @@ Authorized group-chat members can open a sender's basic profile even without pub
 
 ## Default visibility for informed adults
 An operator may configure `SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_VISIBLE_ADULT_EMAILS` (encrypted runtime setting) only for independently verified adults who have been informed of default name visibility and offered a free opt-out. This list must be a subset of the verified-adult list. Only accounts without a stored choice receive the new default; stored false/true choices are preserved. No names are disclosed by default for existing accounts merely because they registered or provided an NRIC. Minors and unverified accounts remain anonymous. The same rule applies to authorized chat profile cards and rankings. An empty default list retains the prior opt-in behavior.
+
+## Default for the existing verified adult list
+After providing notice of default sharing and a free opt-out to every adult in the verified list, set `SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_NOTICE_CONFIRMED=true` in the API runtime. The entire existing verified list then receives default name visibility without a second list; explicit false preferences still override the default. Otherwise only the separately informed default list applies. No change for minors or unverified users. Do not set this flag before notice has actually been provided.

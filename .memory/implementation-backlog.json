@@ -1372,7 +1372,8 @@
       "acceptance": "Institution header Groups action, scoped searchable classes, standards/forms, subjects, faculties, departments, programmes, courses, clubs, teachers, parents, alumni and research; main Chats search; hide restricted groups and membership metadata from unauthorized users. Local-first scoped sub-group catalogue: cache authorized metadata per account and institution/session, refresh via versioned API snapshot/delta only, local filtering, revocation/tombstone reconciliation, no private discovery from global catalogue; offline read only within verified authorization policy.",
       "evidence": [
         "Implemented open institution sub-group discovery, administrator creation, member self-join, and screens on all platforms using existing room membership. Private cohorts, academic lifecycle, membership management and new-release acceptance remain pending.",
-        "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending."
+        "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending.",
+        "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
@@ -1392,7 +1393,8 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Add additive migrations and stable institution-scoped template, cohort and session IDs; unique purpose keys; session isolation, audit and transactional authorization, preserve existing community rooms. Provide canonical parent institution identity and subgroup/session display name for authorized notification delivery; isolate historical cohorts and membership.",
       "evidence": [
-        "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending."
+        "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending.",
+        "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
@@ -1413,7 +1415,8 @@
       "acceptance": "Create from institution with type, title, academic period and access mode; duplicate detection before creation; institution-member community creation, verified admins for official groups, approval/invite/open eligibility, moderation, first-five community governance only when appropriate; native and web parity. Subgroup notifications use subgroup name and parent institution crest, falling back to Schoolday logo. Recheck current subgroup/session membership at delivery; no notification to parent-only members, former members or other cohorts. Respect notification branding privacy preference.",
       "evidence": [
         "Implemented open institution sub-group discovery, administrator creation, member self-join, and screens on all platforms using existing room membership. Private cohorts, academic lifecycle, membership management and new-release acceptance remain pending.",
-        "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending."
+        "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending.",
+        "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
@@ -1432,7 +1435,8 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Mark inactive after 30 days, notify admins after 60 days, eligible review after 90 days or semester closure; verified approval and audit; new session never inherits old members, admin privileges, messages or files; no automatic takeover of private groups.",
       "evidence": [
-        "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending."
+        "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending.",
+        "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false
@@ -1450,7 +1454,8 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Verified institution calendar and administrator-confirmed promotion Standard 1 through 6 or secondary equivalent; stable cohort, rename and move academic year, confirm student/parent access, reassign teacher, support reshuffle, separate new intake, archive or opt-in alumni and reuse template without history leakage.",
       "evidence": [
-        "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending."
+        "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending.",
+        "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false
@@ -1741,7 +1746,8 @@
       "evidence": [
         "Name opt-in API and profile settings on all platforms; rank card visibility; no public web directory",
         "Own full name now displayed to self in ranking even when other viewers receive anonymous label; other privacy controls retained.",
-        "Verified adult default-name visibility can use the existing adult list after operator confirms notice and free opt-out. Explicit false choices preserved."
+        "Verified adult default-name visibility can use the existing adult list after operator confirms notice and free opt-out. Explicit false choices preserved.",
+        "Added regression tests for notice-confirmed adult-list default and preserved opt-outs; deployment configuration not verified."
       ],
       "source": "2026-12-12 profile and registration improvements",
       "autoEligible": false,
