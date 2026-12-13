@@ -2732,5 +2732,21 @@
         "deployment": null
       }
     }
-  ]
+  ],
+  "platformAutomation": {
+    "web": {
+      "taskId": "CI-WEB-REPAIR",
+      "sourceCommit": "7895dcaade959fc03aaec73ef8ff1bd773267700",
+      "recordedAt": "2026-12-13T10:51:03.352629+00:00",
+      "platformCI": {
+        "platform": "web",
+        "candidate": "7895dcaade959fc03aaec73ef8ff1bd773267700",
+        "runId": 49097662207,
+        "workflow": "Codex candidate checks",
+        "url": "https://github.com/aidilazharo/schoolday/actions/runs/49097662207",
+        "conclusion": "success"
+      },
+      "acceptanceStatus": "not_verified"
+    }
+  }
 }

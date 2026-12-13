@@ -883,6 +883,39 @@
       "outstanding": [
         "Optional live games, learning, rewards, profile-related panels are lazy-loaded; implement measured chat virtualization, server pagination and authorized FTS search before acceptance."
       ]
+    },
+    {
+      "id": "codex-7895dcaade959fc03aaec73ef8ff1bd773267700",
+      "kind": "ci_repair",
+      "recordedAt": "2026-12-13T10:51:03.352629+00:00",
+      "sourceCommit": "7895dcaade959fc03aaec73ef8ff1bd773267700",
+      "baseCommit": "b0b128186973b964b6dba3fcee36a1e9ded57ba2",
+      "summary": "Codex web CI-WEB-REPAIR",
+      "actor": "codex",
+      "platform": "web",
+      "taskId": "CI-WEB-REPAIR",
+      "featureIds": [],
+      "changedPaths": [
+        "apps/app/src/InstitutionRooms.tsx"
+      ],
+      "testRuns": [
+        {
+          "workflow": "Codex candidate checks",
+          "runId": 49097662207,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/49097662207"
+        }
+      ],
+      "serverRegression": "passed",
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Task-specific or real-device acceptance and publication are not established by candidate CI."
+      ]
     }
   ]
 }
