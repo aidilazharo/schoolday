@@ -282,7 +282,6 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         }
     }
     activityCreator?.let{kind->if(kind=="Quiz")RoomQuizCreatorDialog(token,pollsPath,onClose={activityCreator=null},onPublish={payload->LiveTransport.request(pollsPath,payload,token);activityCreator=null;loadPolls()})else ChatActivityCreatorDialog(kind,onPoll={payload->LiveTransport.request(pollsPath,payload,token);activityCreator=null;loadPolls()},onClose={activityCreator=null},onDraft={value->draft=if(draft.isBlank())value else draft+"\n\n"+value;activityCreator=null;attachmentError="Event draft added. RSVP is not available yet."})}
-    if(showSubgroups)SubgroupsDialog(room.id,token){showSubgroups=false}
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
     var profileMessage by remember(room.id,token){mutableStateOf<String?>(null)}
@@ -318,6 +317,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     val listState=rememberLazyListState()
     var initialScroll by remember{mutableStateOf(true)}
     LaunchedEffect(messages.lastOrNull()?.id){if(messages.isNotEmpty()&&(initialScroll||messages.last().own)){listState.scrollToItem(messages.lastIndex+1);initialScroll=false}}
+    if(showSubgroups){androidx.activity.compose.BackHandler{showSubgroups=false};InstitutionGroupsScreen(room.id,token,modifier){showSubgroups=false};return}
     Column(modifier.background(Color(0xFFF0EBE3))){
         Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=4.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
             if(onBack!=null)TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription="Back to chats"}){Text("‹",color=Color(0xFF087A54),style=MaterialTheme.typography.headlineMedium)}
@@ -328,7 +328,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             Box{
                 ChatTool("more","Chat menu",onClick={chatMenu=true})
                 DropdownMenu(expanded=chatMenu,onDismissRequest={chatMenu=false}){
-                    if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Sub-groups")},onClick={chatMenu=false;showSubgroups=true})
+                    if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Groups")},onClick={chatMenu=false;showSubgroups=true})
                     if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Members & admins")},onClick={chatMenu=false;showMembers=true})
                     DropdownMenuItem(text={Text("Search messages")},onClick={chatMenu=false;unavailable="Message search"})
                     DropdownMenuItem(text={Text("Mute notifications")},onClick={chatMenu=false;unavailable="Mute notifications"})
@@ -520,18 +520,27 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(checked=value,onCheckedChange=onChange)}
 }
 
-@Composable private fun SubgroupsDialog(roomId:String,token:String,onDismiss:()->Unit){
+@Composable private fun InstitutionGroupsScreen(roomId:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit){
     val scope=rememberCoroutineScope();val path="/v1/rooms/"+roomId+"/subgroups"
-    var rows by remember{mutableStateOf(emptyList<JSONObject>())};var canCreate by remember{mutableStateOf(false)};var canCreatePrivate by remember{mutableStateOf(false)}
+    var search by remember{mutableStateOf("")};var rows by remember{mutableStateOf(emptyList<JSONObject>())};var canCreate by remember{mutableStateOf(false)};var canCreatePrivate by remember{mutableStateOf(false)}
     var name by remember{mutableStateOf("")};var kind by remember{mutableStateOf("class")};var session by remember{mutableStateOf("")};var privateGroup by remember{mutableStateOf(false)}
     var status by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var manage by remember{mutableStateOf<String?>(null)};var email by remember{mutableStateOf("")};var confirm by remember{mutableStateOf<JSONObject?>(null)}
-    suspend fun load(){try{val result=LiveTransport.request(path,token=token);val a=result.getJSONArray("groups");rows=(0 until a.length()).map{a.getJSONObject(it)};canCreate=result.getBoolean("canCreate");canCreatePrivate=result.optBoolean("canCreatePrivate");if(!canCreatePrivate)privateGroup=false}catch(e:CancellationException){throw e}catch(_:Exception){rows=emptyList();canCreate=false;canCreatePrivate=false;status="Sub-groups unavailable."}}
+    suspend fun load(){try{val result=LiveTransport.request(path,token=token);val a=result.getJSONArray("groups");rows=(0 until a.length()).map{a.getJSONObject(it)};canCreate=result.getBoolean("canCreate");canCreatePrivate=result.optBoolean("canCreatePrivate");if(!canCreatePrivate)privateGroup=false}catch(e:CancellationException){throw e}catch(_:Exception){rows=emptyList();canCreate=false;canCreatePrivate=false;status="Groups unavailable."}}
     fun act(payload:JSONObject){if(busy)return;busy=true;scope.launch{try{LiveTransport.request(path,payload,token);name="";email="";load();status="Request saved. Refresh Connect to see joined groups."}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Action unavailable."}finally{busy=false}}}
     LaunchedEffect(roomId,token){load()}
-    AlertDialog(onDismissRequest=onDismiss,title={Text("Sub-groups")},text={Column(Modifier.heightIn(max=480.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+    val ranked=rows.sortedWith(compareByDescending<JSONObject>{it.optInt("memberCount")}.thenBy{it.optString("name").lowercase()}.thenBy{it.optString("id")})
+    val top=ranked.take(5)
+    val matches=if(search.isBlank())emptyList() else ranked.filter{(it.optString("name")+" "+it.optString("kind")+" "+it.optString("session")).contains(search.trim(),ignoreCase=true)}
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)){
+      Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onBack){Text("‹ Back")};Text("Groups",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}
+      Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("Open and invitation-only groups. Membership does not verify enrollment.")
-        rows.forEach{g->val id=g.getString("id");Column{
-            Row(verticalAlignment=Alignment.CenterVertically){Text(g.getString("name")+" · "+g.getString("kind")+(if(g.optString("session").isNotEmpty())" · "+g.optString("session") else "")+(if(g.optBoolean("private"))" · Private" else ""),modifier=Modifier.weight(1f));if(g.optBoolean("closed"))Text("Closed")else if(g.optBoolean("joined"))Text("Joined")else TextButton(enabled=!busy,onClick={act(JSONObject().put("action","join").put("id",id))}){Text(if(g.optBoolean("invited"))"Accept invitation" else "Join")}}
+        OutlinedTextField(search,{search=it},label={Text("Search groups")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+        Text("Top groups",style=MaterialTheme.typography.titleMedium)
+        Text("Top 5 groups in the institution by members.",style=MaterialTheme.typography.bodySmall)
+        if(top.isEmpty())Text("No groups yet.")
+        (top.mapIndexed{index,g->Pair(index+1,g)}+matches.map{Pair(0,it)}).forEachIndexed{index,pair->val (rank,g)=pair;val id=g.getString("id");if(index==top.size&&search.isNotBlank())Text("Search results",style=MaterialTheme.typography.titleMedium);Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){Text((if(rank>0)"$rank. " else "")+g.getString("name")+" · "+g.optInt("memberCount")+" members · "+g.getString("kind")+(if(g.optString("session").isNotEmpty())" · "+g.optString("session") else "")+(if(g.optBoolean("private"))" · Private" else ""),modifier=Modifier.weight(1f));if(g.optBoolean("closed"))Text("Closed")else if(g.optBoolean("joined"))Text("Joined")else TextButton(enabled=!busy,onClick={act(JSONObject().put("action","join").put("id",id))}){Text(if(g.optBoolean("invited"))"Accept invitation" else "Join")}}
             if(g.optBoolean("manage")&&!g.optBoolean("closed")){
                 TextButton(onClick={manage=if(manage==id)null else id;email=""}){Text("Manage session")}
                 if(manage==id){
@@ -544,15 +553,18 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     Text("New sessions do not inherit previous messages or members.",style=MaterialTheme.typography.bodySmall)
                 }
             }
-        }}
+        }}}
+        if(search.isNotBlank()&&matches.isEmpty())Text("No matching groups.")
         if(canCreate){
-            OutlinedTextField(name,{name=it.take(100)},label={Text("Sub-group name")});listOf("class","course","club","research","support").forEach{k->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=kind==k,onClick={kind=k});Text(k)}}
+            Text("Create group",style=MaterialTheme.typography.titleMedium)
+            OutlinedTextField(name,{name=it.take(100)},label={Text("Group name")});listOf("class","course","club","research","support").forEach{k->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=kind==k,onClick={kind=k});Text(k)}}
             OutlinedTextField(session,{session=it.take(40)},label={Text("Academic session")},placeholder={Text("2027 / Semester 1")})
             if(canCreatePrivate)Row(verticalAlignment=Alignment.CenterVertically){Switch(privateGroup,{privateGroup=it});Text("Private · invite only")}
-            Button(enabled=!busy&&name.trim().length>=2,onClick={act(JSONObject().put("action","create").put("name",name).put("kind",kind).put("session",session).put("private",privateGroup))}){Text("Create sub-group")}
+            Button(enabled=!busy&&name.trim().length>=2,onClick={act(JSONObject().put("action","create").put("name",name).put("kind",kind).put("session",session).put("private",privateGroup))}){Text("Create group")}
         }
         if(status.isNotEmpty())Text(status)
-    }},confirmButton={TextButton(onClick=onDismiss){Text("Done")}})
+      }
+    }
     confirm?.let{payload->AlertDialog(onDismissRequest={confirm=null},title={Text("Confirm action")},text={Text(if(payload.optString("action")=="close")"Close the session permanently and make its chat read-only?" else "Remove this member’s access?")},confirmButton={TextButton(onClick={confirm=null;act(payload)}){Text("Confirm")}},dismissButton={TextButton(onClick={confirm=null}){Text("Cancel")}})}
 }
 

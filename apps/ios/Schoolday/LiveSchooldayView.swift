@@ -888,6 +888,10 @@ private struct LiveInstitutionThread:View {
     private var hasText:Bool{!draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty}
     private var path:String { "/v1/rooms/"+room.id+"/messages" }
     var body:some View {
+        if showSubgroups{LiveSubgroupsView(roomID:room.id,token:token,onBack:{showSubgroups=false})}
+        else{chatBody}
+    }
+    private var chatBody:some View {
         VStack(spacing:0){
             HStack(spacing:3){
                 if let back{Button(action:back){Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel("Back to chats")}
@@ -897,7 +901,7 @@ private struct LiveInstitutionThread:View {
                 Button{placeholder("Voice calls")}label:{Image(systemName:"phone").frame(width:44,height:44)}.accessibilityLabel("Voice call")
                 Button{placeholder("Video calls")}label:{Image(systemName:"video").frame(width:44,height:44)}.accessibilityLabel("Video call")
                 Menu{
-                    if room.id.hasPrefix("community-"){Button("Sub-groups",systemImage:"person.3"){showSubgroups=true}}
+                    if room.id.hasPrefix("community-"){Button("Groups",systemImage:"person.3"){showSubgroups=true}}
                     if room.id.hasPrefix("community-"){Button("Members & admins",systemImage:"person.2"){showMembers=true}}
                     Button("Search messages",systemImage:"magnifyingglass"){placeholder("Message search")}
                     Button("Mute notifications",systemImage:"bell.slash"){placeholder("Mute notifications")}
@@ -988,7 +992,6 @@ private struct LiveInstitutionThread:View {
         .sheet(item:$profileMessage){message in
             RoomSenderProfileView(path:path+"/"+message.id+"/profile",token:token)
         }
-        .sheet(isPresented:$showSubgroups){LiveSubgroupsView(roomID:room.id,token:token)}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
         .sheet(isPresented:$showCamera){SchooldayChatCamera{image in
             showCamera=false
@@ -2129,10 +2132,10 @@ private struct SchoolSubjectPractice:View {
 }
 
 private struct LiveSubgroupsView:View{
-    struct Item:Decodable,Identifiable{let id:String;let name:String;let kind:String;let joined:Bool;let `private`:Bool?;let session:String?;let closed:Bool?;let manage:Bool?;let invited:Bool?}
+    struct Item:Decodable,Identifiable{let id:String;let name:String;let kind:String;let joined:Bool;let `private`:Bool?;let session:String?;let closed:Bool?;let manage:Bool?;let invited:Bool?;let memberCount:Int?}
     struct Result:Decodable{let groups:[Item];let canCreate:Bool;let canCreatePrivate:Bool?}
-    let roomID:String;let token:String
-    @Environment(\.dismiss) private var dismiss
+    let roomID:String;let token:String;let onBack:()->Void
+    @State private var search=""
     @State private var result:Result?
     @State private var name=""
     @State private var kind="class"
@@ -2144,37 +2147,63 @@ private struct LiveSubgroupsView:View{
     @State private var busy=false
     @State private var status=""
     private var path:String{"/v1/rooms/"+roomID+"/subgroups"}
-    var body:some View{
-        NavigationStack{
-            Form{
-                Section{Text("Institution community groups and invitation-only groups. Membership does not verify enrollment.").font(.caption)}
-                Section("Sub-groups"){
-                    ForEach(result?.groups ?? []){g in VStack(alignment:.leading){HStack{VStack(alignment:.leading){Text(g.name);Text(g.kind+(g.session.map{$0.isEmpty ? "" : " · "+$0} ?? "")+(g.private==true ? " · Private":"")).font(.caption)};Spacer();if g.closed==true{Text("Closed")}else if g.joined{Text("Joined").foregroundStyle(.secondary)}else{Button(g.invited==true ? "Accept invite":"Join"){act(["action":"join","id":g.id])}.disabled(busy)}};if g.manage==true && g.closed != true{Button("Manage session"){selectedGroup=g}}}}
-                    if result?.groups.isEmpty == true{Text("No sub-groups yet.")}
-                }
-                if result?.canCreate == true{Section("Create sub-group"){
-                    TextField("Name",text:$name).onChange(of:name){_,v in name=String(v.prefix(100))}
-                    Picker("Category",selection:$kind){ForEach(["class","course","club","research","support"],id:\.self){Text($0)}}
-                    TextField("Academic session (optional)",text:$academicSession).onChange(of:academicSession){_,v in academicSession=String(v.prefix(40))}
-                    if result?.canCreatePrivate==true{Toggle("Private · invite only",isOn:$privateGroup)}
-                    Button("Create sub-group"){act(["action":"create","name":name,"kind":kind,"session":academicSession,"private":privateGroup])}.disabled(busy || name.trimmingCharacters(in:.whitespacesAndNewlines).count<2)
-                }}
-                if !status.isEmpty{Text(status)}
-            }.navigationTitle("Sub-groups").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){dismiss()}}}.task{await load()}.sheet(item:$selectedGroup){g in
-                NavigationStack{Form{
-                    Text(g.name).font(.headline)
-                    if g.private==true{
-                        TextField("Institution member email",text:$memberEmail).textInputAutocapitalization(.never).keyboardType(.emailAddress)
-                        Button("Invite"){act(["action":"invite","id":g.id,"email":memberEmail]);selectedGroup=nil}.disabled(busy||memberEmail.isEmpty)
-                        Button("Remove access",role:.destructive){confirmAction="remove"}.disabled(busy||memberEmail.isEmpty)
-                    }
-                    Button("Close academic session",role:.destructive){confirmAction="close"}.disabled(busy)
-                    Text("Closing makes the room read-only. Create a new session without copying previous history or members.").font(.caption)
-                }.navigationTitle("Manage session").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){selectedGroup=nil}}}.confirmationDialog(confirmAction=="close" ? "Close this session permanently?" : "Remove this member’s access?",isPresented:Binding(get:{!confirmAction.isEmpty},set:{if !$0{confirmAction=""}})){Button("Confirm",role:.destructive){let action=confirmAction;confirmAction="";var payload:[String:Any]=["action":action,"id":g.id];if action=="remove"{payload["email"]=memberEmail};act(payload);selectedGroup=nil};Button("Cancel",role:.cancel){confirmAction=""}}}
-            }
+    private var ranked:[Item]{
+        (result?.groups ?? []).sorted{a,b in
+            if (a.memberCount ?? 0) != (b.memberCount ?? 0){return (a.memberCount ?? 0) > (b.memberCount ?? 0)}
+            if a.name != b.name{return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending}
+            return a.id < b.id
         }
     }
-    @MainActor private func load() async{do{result=try await liveRequest(path,token:token)}catch{result=nil;status="Sub-groups unavailable."}}
+    private var matching:[Item]{let q=search.trimmingCharacters(in:.whitespacesAndNewlines);return q.isEmpty ? [] : ranked.filter{($0.name+" "+$0.kind+" "+($0.session ?? "")).localizedCaseInsensitiveContains(q)}}
+    @ViewBuilder private func groupRow(_ g:Item,rank:Int?=nil)->some View{
+        VStack(alignment:.leading){
+            HStack{
+                if let rank{Text(String(rank)).font(.caption.bold()).frame(width:28,height:28).background(Color.secondary.opacity(0.12)).clipShape(Circle())}
+                VStack(alignment:.leading){Text(g.name).font(.headline);Text(String(g.memberCount ?? 0)+" members · "+g.kind+(g.session.map{$0.isEmpty ? "" : " · "+$0} ?? "")+(g.private==true ? " · Private":"")).font(.caption).foregroundStyle(.secondary)}
+                Spacer()
+                if g.closed==true{Text("Closed").font(.caption)}else if g.joined{Text("Joined").font(.caption).foregroundStyle(.secondary)}else{Button(g.invited==true ? "Accept invite":"Join"){act(["action":"join","id":g.id])}.disabled(busy).buttonStyle(.borderless)}
+            }
+            if g.manage==true && g.closed != true{Button("Manage session"){selectedGroup=g;memberEmail=""}.buttonStyle(.borderless)}
+        }
+    }
+    var body:some View{
+        VStack(spacing:0){
+            HStack{Button{if selectedGroup != nil{selectedGroup=nil}else{onBack()}}label:{Image(systemName:"chevron.left").font(.title3).frame(width:44,height:44)}.accessibilityLabel("Back");Text(selectedGroup == nil ? "Groups":"Manage session").font(.headline);Spacer()}.padding(.horizontal,8).background(Color(uiColor:.systemBackground))
+            Form{
+                if let g=selectedGroup{
+                    Section{Text(g.name).font(.headline)
+                        if g.private==true{
+                            TextField("Institution member email",text:$memberEmail).textInputAutocapitalization(.never).keyboardType(.emailAddress)
+                            Button("Invite"){act(["action":"invite","id":g.id,"email":memberEmail]);selectedGroup=nil}.disabled(busy||memberEmail.isEmpty)
+                            Button("Remove access",role:.destructive){confirmAction="remove"}.disabled(busy||memberEmail.isEmpty)
+                        }
+                        Button("Close academic session",role:.destructive){confirmAction="close"}.disabled(busy)
+                        Text("Closing makes the room read-only. New sessions do not inherit history or members.").font(.caption)
+                    }
+                }else{
+                    Section{Text("Institution community groups and invitation-only groups. Membership does not verify enrollment.").font(.caption)}
+                    Section{TextField("Search groups",text:$search)}
+                    Section{ForEach(Array(ranked.prefix(5).enumerated()),id:\.element.id){entry in groupRow(entry.element,rank:entry.offset+1)}
+                        if result == nil && status.isEmpty{ProgressView()}
+                        if result?.groups.isEmpty == true{Text("No groups yet.")}
+                    }header:{Text("Top groups")}footer:{Text("Top 5 groups in the institution by members.")}
+                    if !search.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty{Section("Search results"){ForEach(matching){g in groupRow(g)};if matching.isEmpty{Text("No matching groups.")}}}
+                    if result?.canCreate == true{Section("Create group"){
+                        TextField("Name",text:$name).onChange(of:name){_,v in name=String(v.prefix(100))}
+                        Picker("Category",selection:$kind){ForEach(["class","course","club","research","support"],id:\.self){Text($0)}}
+                        TextField("Academic session (optional)",text:$academicSession).onChange(of:academicSession){_,v in academicSession=String(v.prefix(40))}
+                        if result?.canCreatePrivate==true{Toggle("Private · invite only",isOn:$privateGroup)}
+                        Button("Create group"){act(["action":"create","name":name,"kind":kind,"session":academicSession,"private":privateGroup])}.disabled(busy || name.trimmingCharacters(in:.whitespacesAndNewlines).count<2)
+                    }}
+                }
+                if !status.isEmpty{Text(status)}
+            }.refreshable{await load()}
+        }.task{await load()}.confirmationDialog(confirmAction=="close" ? "Close this session permanently?" : "Remove this member’s access?",isPresented:Binding(get:{!confirmAction.isEmpty},set:{if !$0{confirmAction=""}})){
+            Button("Confirm",role:.destructive){if let g=selectedGroup{let action=confirmAction;confirmAction="";var payload:[String:Any]=["action":action,"id":g.id];if action=="remove"{payload["email"]=memberEmail};act(payload);selectedGroup=nil}}
+            Button("Cancel",role:.cancel){confirmAction=""}
+        }
+    }
+    @MainActor private func load() async{do{result=try await liveRequest(path,token:token)}catch{result=nil;status="Groups unavailable."}}
     @MainActor private func act(_ payload:[String:Any]){guard !busy else{return};busy=true;Task{defer{busy=false};do{struct Saved:Decodable{let roomId:String};let _:Saved=try await liveRequest(path,payload,token:token);name="";await load();status="Saved. Refresh Connect to open the group."}catch{status=error.localizedDescription}}}
 }
 

@@ -245,3 +245,10 @@
 
 /* Live navigation mirrors the demo module sheet without replacing the workspace. */
 .live-submenu{border:0;border-radius:18px 18px 0 0;padding:0;width:min(100%,480px);max-width:calc(100% - 16px);max-height:70dvh;margin:auto auto max(8px,env(safe-area-inset-bottom));color:var(--live-ink,#171717);background:#fff;box-shadow:0 12px 48px #0003;overflow:auto}.live-submenu::backdrop{background:#0005}.live-submenu-body{padding:12px 20px 20px}.live-submenu header{display:flex;align-items:center;justify-content:space-between;gap:12px}.live-submenu h2{font-size:18px;margin:8px 0}.live-submenu nav{display:grid;gap:0}.live-submenu button{background:transparent;color:inherit;border:0;min-height:44px;text-align:left;padding:10px;cursor:pointer}.live-submenu nav button{display:flex;justify-content:space-between;align-items:center;border-top:1px solid #eee}.live-submenu button:disabled{opacity:.5;cursor:default}.live-submenu button:focus-visible{outline:2px solid #007aff;outline-offset:-2px}.live-submenu .live-module-label{display:flex;align-items:center;gap:10px}.live-submenu header button{font-size:24px}
+
+.schoolday-groups-page{display:grid;gap:14px;max-width:720px;margin:0 auto;width:100%;box-sizing:border-box;color:var(--live-ink,#161616)}
+.schoolday-groups-page h3,.schoolday-groups-page p{margin:0}
+.schoolday-groups-page input,.schoolday-groups-page select{max-width:100%;box-sizing:border-box;padding:10px;border:1px solid #ddd;border-radius:10px;font:inherit}
+.schoolday-groups-page button{min-height:36px;border:1px solid #ddd;border-radius:10px;background:white;padding:7px 12px;color:#151515}
+.schoolday-group-list,.schoolday-group-form{background:white;border-radius:18px;padding:12px 16px;display:grid;gap:12px}
+.schoolday-group-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;padding:10px 0;border-bottom:1px solid #eee}.schoolday-group-row:last-child{border:0}.schoolday-group-info{display:grid;gap:4px;flex:1;min-width:120px}.schoolday-group-info small{color:#666}.schoolday-group-rank{background:#eee;border-radius:50%;width:28px;height:28px;display:grid;place-items:center}.schoolday-group-form label{display:grid;gap:5px}
