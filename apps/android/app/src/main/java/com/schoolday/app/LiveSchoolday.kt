@@ -389,20 +389,32 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         }
         }
         if(activeSession!=null)submenuCategory?.let{category->
-            ModalBottomSheet(onDismissRequest={submenuCategory=null}){
-                Column(Modifier.fillMaxWidth().heightIn(max=520.dp).verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    Row(verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleLarge);TextButton(onClick={submenuCategory=null}){Text("Close")}}
+            ModalBottomSheet(onDismissRequest={submenuCategory=null},containerColor=Color.White,contentColor=Color.Black){
+                val menuButtonColors=ButtonDefaults.textButtonColors(contentColor=Color.Black,disabledContentColor=Color.Black.copy(alpha=.38f))
+                Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,color=Color.Black);TextButton(onClick={submenuCategory=null},colors=menuButtonColors){Text("Close")}}
                     fun choose(destination:String){menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false}
-                    if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth()){Text("Top 5 rankings")}
-                    SchoolModules.destinations(category,"",false,age=18).forEach{m->
-                        val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games","Calls","Friends") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
-                        TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth()){
-                            ModuleIcon(m.id,MaterialTheme.colorScheme.primary);Spacer(Modifier.width(12.dp));Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)
+                    Column(Modifier.weight(1f,fill=false).heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){Text("Top 5 rankings")}
+                        SchoolModules.destinations(category,"",false,age=18).forEach{m->
+                            val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games","Calls","Friends") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
+                            TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){
+                                ModuleIcon(m.id,Color.Black.copy(alpha=if(available)1f else .38f));Spacer(Modifier.width(12.dp));Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)
+                            }
+                        }
+                        if(category=="Connect"){
+                            TextButton(onClick={choose("Institutions")},colors=menuButtonColors){Text("Join group")}
+                            TextButton(onClick={choose("Private")},colors=menuButtonColors){Text("Private chat")}
+                        }
+                        if(category=="Me"){TextButton(onClick={choose("VersionUpdates")},colors=menuButtonColors){Text("Version "+BuildConfig.VERSION_NAME)};TextButton(onClick={choose("Credits")},colors=menuButtonColors){Text("Credits")}}
+                    }
+                    HorizontalDivider()
+                    NavigationBar(containerColor=Color.White,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0)){
+                        listOf("Connect","Learn","Achievements","Me").forEach{name->
+                            val selected=category==name
+                            NavigationBarItem(selected=selected,onClick={if(!busy)submenuCategory=name},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
                         }
                     }
-                    if(category=="Connect"){TextButton(onClick={choose("Institutions")}){Text("Join group")};TextButton(onClick={choose("Private")}){Text("Private chat")}}
-                    if(category=="Me"){TextButton(onClick={choose("VersionUpdates")}){Text("Version "+BuildConfig.VERSION_NAME)};TextButton(onClick={choose("Credits")}){Text("Credits")}}
-                    Spacer(Modifier.height(12.dp))
                 }
             }
         }
@@ -411,7 +423,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             NavigationBar(containerColor=Color.White){
                 listOf("Connect","Learn","Achievements","Me").forEach{name->
                     val selected=menuCategory==name
-                    NavigationBarItem(selected=selected,onClick={if(!busy){submenuCategory=name}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color(0xFF171717),selectedTextColor=Color(0xFF171717),unselectedIconColor=Color(0xFF666666),unselectedTextColor=Color(0xFF666666),indicatorColor=Color.Transparent))
+                    NavigationBarItem(selected=selected,onClick={if(!busy){submenuCategory=name}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
                 }
             }
         }
@@ -601,7 +613,7 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
         else->"M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8ZM4 21V20A8 8 0 0 1 20 20V21"
     }
     val path=remember(data){PathParser().parsePathString(data).toPath()}
-    val ink=if(selected)Color(0xFF171717) else Color(0xFF666666)
+    val ink=Color.Black
     Canvas(Modifier.size(24.dp)){
         scale(size.width/24f,size.height/24f,pivot=Offset.Zero){
             drawPath(path,ink,style=Stroke(width=if(selected)2.6f else 1.6f,cap=StrokeCap.Round,join=StrokeJoin.Round))
