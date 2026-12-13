@@ -1786,7 +1786,8 @@ private struct SandboxPaymentView:Decodable {
     struct Providers:Decodable{let stripe:Bool;let google:Bool;let apple:Bool}
     struct Package:Decodable,Identifiable{let id:String;let points:Int;let amountSen:Int}
     struct Order:Decodable,Identifiable{let id:String;let credits:Int;let amountSen:Int;let provider:String;let status:String;let created:Int64}
-    let mode:String;let balance:Int;let accountId:String;let providers:Providers;let packages:[Package];let orders:[Order]
+    struct PurchaseStatus:Decodable{let authorized:Bool;let apple:String}
+    let mode:String;let balance:Int;let accountId:String;let providers:Providers;let packages:[Package];let orders:[Order];let purchaseStatus:PurchaseStatus?
 }
 private struct SandboxSettlement:Decodable{let settled:Bool;let finished:Bool}
 private struct LivePaymentSections:View {
@@ -1797,7 +1798,18 @@ private struct LivePaymentSections:View {
     @State private var busy=false
     @State private var status=""
     @State private var selected:Product?
+    @State private var showBuyPoints=false
+    @State private var catalogLoading=false
+    @State private var catalogError=""
     private let root="/v1/auth/payments"
+    private var appleBlocker:String{
+        switch wallet?.purchaseStatus?.apple{
+        case "authorization_required":return "Your account needs verified adult purchase authorization. Contact Schoolday support."
+        case "checkout_disabled":return "Apple checkout is currently disabled by the service."
+        case "configuration_required":return "Apple payment configuration is incomplete. Contact Schoolday support."
+        default:return "Apple checkout is unavailable. Refresh purchases or contact Schoolday support."
+        }
+    }
     var body:some View{
         Section(wallet?.mode == "production" ? "Purchased points wallet" : wallet == nil ? "Purchase wallet" : "Sandbox purchase wallet"){
             if wallet?.mode == "production"{Text("Purchased points are separate from activity points. No transfers or cash-out.").font(.caption)}
@@ -1805,11 +1817,22 @@ private struct LivePaymentSections:View {
             if !status.isEmpty{Text(status).font(.caption)}
             if let wallet {
                 Text(String(wallet.balance)+(wallet.mode == "production" ? " purchased points" : " test credits")).font(.title2.bold())
-                if wallet.mode == "production" && wallet.providers.apple{
-                    Text("Real-money purchases · verified adult accounts only.").font(.caption)
-                    ForEach(products.filter{$0.priceFormatStyle.currencyCode=="MYR"},id:\.id){product in Button(product.id.replacingOccurrences(of:"points_",with:"")+" points · "+product.displayPrice){selected=product}.disabled(busy)}
+                if wallet.mode == "production"{
+                    Button{showBuyPoints.toggle()}label:{HStack{Label("Buy points",systemImage:"plus.circle");Spacer();Image(systemName:showBuyPoints ? "chevron.up":"chevron.right")}}
+                    if !wallet.providers.apple{Text(appleBlocker).font(.caption).foregroundStyle(.secondary)}
+                    if showBuyPoints{
+                        if wallet.providers.apple{
+                            Text("Real-money purchases · verified adult accounts only.").font(.caption)
+                            if catalogLoading{ProgressView("Loading App Store products…")}
+                            else if !catalogError.isEmpty{Text(catalogError).font(.caption)}
+                            else if products.filter({$0.priceFormatStyle.currencyCode=="MYR"}).isEmpty{Text("No MYR-priced point packages are currently available from the App Store.").font(.caption)}
+                            ForEach(products.filter{$0.priceFormatStyle.currencyCode=="MYR"},id:\.id){product in Button(product.id.replacingOccurrences(of:"points_",with:"")+" points · "+product.displayPrice){selected=product}.disabled(busy || catalogLoading)}
+                        }else{
+                            ForEach(wallet.packages){p in HStack{Text(String(p.points)+" points");Spacer();Text("Unavailable").foregroundStyle(.secondary)}}
+                        }
+                    }
                     Button("Recover unfinished purchases"){Task{await recover()}}.disabled(busy)
-                }else if wallet.mode == "production"{Text("Live Apple checkout requires verified adult purchase authorization and production configuration.").font(.caption)}else if sandbox && wallet.providers.apple {
+                }else if sandbox && wallet.providers.apple {
                     Text("Approved parent testers only. Apple sandbox purchases.").font(.caption)
                     ForEach(products,id:\.id){product in Button(product.id.replacingOccurrences(of:"points_",with:"")+" credits · "+product.displayPrice){selected=product}.disabled(busy)}
                     Button("Recover unfinished purchases"){Task{await recover()}}.disabled(busy)
@@ -1833,7 +1856,15 @@ private struct LivePaymentSections:View {
         do{
             let value:SandboxPaymentView=try await liveRequest(root,token:token)
             wallet=value
-            if value.mode == "production"{sandbox=false;products=value.providers.apple ? try await Product.products(for:value.packages.map(\.id)) : [];return}
+            if value.mode == "production"{
+                sandbox=false;products=[];catalogError="";status=""
+                if value.providers.apple{
+                    catalogLoading=true;defer{catalogLoading=false}
+                    do{products=try await Product.products(for:value.packages.map(\.id)).filter{$0.type == .consumable}.sorted{(Int($0.id.replacingOccurrences(of:"points_",with:"")) ?? 0)<(Int($1.id.replacingOccurrences(of:"points_",with:"")) ?? 0)}}
+                    catch{if !Task.isCancelled{catalogError="App Store products could not be loaded. Refresh purchases to retry."}}
+                }
+                return
+            }
             #if DEBUG
             if value.mode == "sandbox",value.providers.apple,case .verified(let app)=try await AppTransaction.shared,app.environment == .sandbox{
                 sandbox=true

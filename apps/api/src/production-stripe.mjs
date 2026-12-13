@@ -33,7 +33,10 @@ export async function productionRoute({path,req,res,user,pool,one,body,transacti
   const authorized=await hasVerifiedPurchaseAuthorization(pool,id,clock());
   await reconcileNative({pool,one,transaction,user,env,clock,fail});
   const native=nativeProviders(env);
-  return send(res,200,{mode:'production',accountId:id,providers:{stripe:authorized&&productionStripeEnabled(env),google:authorized&&native.google,apple:authorized&&native.apple},packages,...await wallet(pool,one,id)});
+  // Only coarse status for the authenticated buyer; never return secrets or
+  // change the authorization/settlement policy.
+  const purchaseStatus={authorized,apple:!authorized?'authorization_required':env.SCHOOLDAY_APPLE_LIVE_CHECKOUT!=='true'?'checkout_disabled':!native.apple?'configuration_required':'ready'};
+  return send(res,200,{mode:'production',accountId:id,providers:{stripe:authorized&&productionStripeEnabled(env),google:authorized&&native.google,apple:authorized&&native.apple},purchaseStatus,packages,...await wallet(pool,one,id)});
  }
  if(req.method!=='POST')fail(404,'Payment action unavailable');
  await rate('production-wallet:write:'+id,30);
