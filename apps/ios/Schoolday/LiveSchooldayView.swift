@@ -1573,7 +1573,7 @@ private struct RoomSenderProfileView:View {
     var body:some View{
         NavigationStack{
             Form{
-                if let profile{Section{Text(profile.fullName).font(.title.bold());if profile.publicProfile,let rank=profile.rank,let points=profile.points{Text("Rank "+String(rank)+" · "+String(points)+" activity points")}else{Text("This member keeps personal details private.")}}}
+                if let profile{Section{Text(profile.fullName).font(.title.bold());if profile.publicProfile,let rank=profile.rank,let points=profile.points{Text("Rank "+String(rank)+" · "+String(points)+" activity points")}else{Text("Other profile details are private.")}}}
                 else{Text(status)}
             }.navigationTitle("Public profile").toolbar{ToolbarItem(placement:.cancellationAction){Button("Back to chat"){dismiss()}}}
             .task(id:path){

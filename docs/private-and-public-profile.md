@@ -9,3 +9,6 @@ An operator may configure `SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_VISIBLE_ADULT_EMAILS
 
 ## Default for the existing verified adult list
 After providing notice of default sharing and a free opt-out to every adult in the verified list, set `SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_NOTICE_CONFIRMED=true` in the API runtime. The entire existing verified list then receives default name visibility without a second list; explicit false preferences still override the default. Otherwise only the separately informed default list applies. No change for minors or unverified users. Do not set this flag before notice has actually been provided.
+
+## Name visibility in shared institution chats
+The authenticated sender profile opened from an authorized chat message now shows the sender name already available to that viewer in the chat, by default for every account without an explicit false visibility preference. It does not expose global rank, points, raw identifiers or additional personal details unless the existing verified adult public-profile rules permit those fields. Explicit false preferences retain the generic profile label. The global leaderboard and global public profile retain verified-adult safeguards. Existing chat message labels themselves are unchanged by this update. No migration is required for this change.

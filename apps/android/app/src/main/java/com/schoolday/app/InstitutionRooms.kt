@@ -300,7 +300,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                     TextButton(onClick={profileMessage=null}){Text("‹ Back to chat")}
                     Text("Public profile",style=MaterialTheme.typography.headlineMedium)
-                    profile?.let{p->Text(p.getString("fullName"),style=MaterialTheme.typography.headlineSmall);if(p.optBoolean("publicProfile"))Text("Rank "+p.getInt("rank")+" · "+p.getLong("points")+" activity points") else Text("This member keeps personal details private.")}
+                    profile?.let{p->Text(p.getString("fullName"),style=MaterialTheme.typography.headlineSmall);if(p.optBoolean("publicProfile"))Text("Rank "+p.getInt("rank")+" · "+p.getLong("points")+" activity points") else Text("Other profile details are private.")}
                     if(profileStatus.isNotEmpty())Text(profileStatus)
                 }
             }

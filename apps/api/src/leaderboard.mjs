@@ -48,7 +48,12 @@ export async function roomSenderPublicProfile({pool,viewerId,roomId,messageId,se
  const row=rows[0];
  if(!row)return null;
  const profile=rankingView(row,viewerId,sessionKey,verifiedAdults,defaultNameAdults());
- return profile.publicProfile?profile:{fullName:'Schoolday member',publicProfile:false};
+ // The authenticated viewer can already see the sender name on this message.
+ // A room-scoped card must not disclose global rank, points or other profile fields
+ // unless the sender separately qualifies for public-name visibility.
+ if(profile.publicProfile)return profile;
+ const showRoomName=row.name_consent!==false&&typeof row.name==='string'&&row.name.trim().length>0;
+ return {fullName:showRoomName?row.name.toUpperCase():'Schoolday member',publicProfile:false};
 }
 export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest}){
  const id=user.id;

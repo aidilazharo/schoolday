@@ -23,7 +23,7 @@ test('room sender profile is scoped to the visible message and viewer membership
  }}};
  const profile=await roomSenderPublicProfile(options);
  assert.equal(profile.fullName,'EXAMPLE PERSON');assert.equal(profile.rank,12);assert.notEqual(profile.id,row.id);assert.equal(profile.email,undefined);
- assert.deepEqual(await roomSenderPublicProfile({...options,verifiedAdults:new Set()}),{fullName:'Schoolday member',publicProfile:false});
+ assert.deepEqual(await roomSenderPublicProfile({...options,verifiedAdults:new Set()}),{fullName:'EXAMPLE PERSON',publicProfile:false});
  assert.deepEqual(await roomSenderPublicProfile({...options,pool:{query:async()=>({rows:[{...row,name_consent:false}]})}}),{fullName:'Schoolday member',publicProfile:false});
  assert.equal(await roomSenderPublicProfile({...options,pool:{query:async()=>({rows:[]})}}),null);
  assert.equal(await roomSenderPublicProfile({...options,messageId:'invalid'}),null);
@@ -44,3 +44,5 @@ test('default visibility applies only to independently verified and informed adu
 });
 
 test('verified adult defaults require notice and preserve explicit opt-outs',()=>{const email='adult@example.invalid';const env={SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS:email};const verified=new Set([email]);assert.equal(nameVisible(null,email,verified,defaultNameAdults(env)),false);const defaults=defaultNameAdults({...env,SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_NOTICE_CONFIRMED:'true'});assert.equal(nameVisible(null,email,verified,defaults),true);assert.equal(nameVisible(false,email,verified,defaults),false);assert.equal(nameVisible(null,email,new Set(),defaults),false)});
+
+test('room-scoped default names are not globally visible and explicit opt-outs remain hidden',async()=>{const row={id:'member',name:'Example Member',email:'fixture@example.invalid',name_consent:null,points:10,rank:2};const args={viewerId:'viewer',roomId:'room',messageId:'12345678-1234-1234-1234-123456789abc',sessionKey:'session',verifiedAdults:new Set(),pool:{query:async()=>({rows:[row]})}};assert.deepEqual(await roomSenderPublicProfile(args),{fullName:'EXAMPLE MEMBER',publicProfile:false});assert.equal(rankingView(row,'viewer','session').fullName,'Member 2');assert.deepEqual(await roomSenderPublicProfile({...args,pool:{query:async()=>({rows:[{...row,name_consent:false}]})}}),{fullName:'Schoolday member',publicProfile:false})});
