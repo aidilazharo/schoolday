@@ -38,6 +38,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify exact PostgreSQL migration mirror
+        run: diff -r database/postgresql/migrations apps/api/migrations
       - name: Check generated migrations and local upgrade paths
         run: |
           python3 scripts/generate-database-schema.py --check
