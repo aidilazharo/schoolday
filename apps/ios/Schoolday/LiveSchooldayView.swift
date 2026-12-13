@@ -835,6 +835,7 @@ private struct LiveInstitutionThread:View {
     @State private var busy=false
     @State private var retryID=""
     @State private var retryText=""
+    @State private var showSubgroups=false
     @State private var showMembers=false
     @State private var unavailable=""
     @State private var showUnavailable=false
@@ -887,6 +888,7 @@ private struct LiveInstitutionThread:View {
                 Button{placeholder("Voice calls")}label:{Image(systemName:"phone").frame(width:44,height:44)}.accessibilityLabel("Voice call")
                 Button{placeholder("Video calls")}label:{Image(systemName:"video").frame(width:44,height:44)}.accessibilityLabel("Video call")
                 Menu{
+                    if room.id.hasPrefix("community-"){Button("Sub-groups",systemImage:"person.3"){showSubgroups=true}}
                     if room.id.hasPrefix("community-"){Button("Members & admins",systemImage:"person.2"){showMembers=true}}
                     Button("Search messages",systemImage:"magnifyingglass"){placeholder("Message search")}
                     Button("Mute notifications",systemImage:"bell.slash"){placeholder("Mute notifications")}
@@ -970,6 +972,7 @@ private struct LiveInstitutionThread:View {
         .sheet(item:$profileMessage){message in
             RoomSenderProfileView(path:path+"/"+message.id+"/profile",token:token)
         }
+        .sheet(isPresented:$showSubgroups){LiveSubgroupsView(roomID:room.id,token:token)}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
         .sheet(isPresented:$showCamera){SchooldayChatCamera{image in
             showCamera=false
@@ -2087,4 +2090,36 @@ private struct SchoolSubjectPractice:View {
             }else if error.isEmpty{ProgressView()}
         }.task{do{pack=try await liveRequest("/v1/quiz/subject-practice")}catch{if !Task.isCancelled{self.error="Subject practice unavailable."}}}
     }
+}
+
+private struct LiveSubgroupsView:View{
+    struct Item:Decodable,Identifiable{let id:String;let name:String;let kind:String;let joined:Bool}
+    struct Result:Decodable{let groups:[Item];let canCreate:Bool}
+    let roomID:String;let token:String
+    @Environment(\.dismiss) private var dismiss
+    @State private var result:Result?
+    @State private var name=""
+    @State private var kind="class"
+    @State private var busy=false
+    @State private var status=""
+    private var path:String{"/v1/rooms/"+roomID+"/subgroups"}
+    var body:some View{
+        NavigationStack{
+            Form{
+                Section{Text("Open groups for institution community members. Not private classes or verified enrollment.").font(.caption)}
+                Section("Sub-groups"){
+                    ForEach(result?.groups ?? []){g in HStack{VStack(alignment:.leading){Text(g.name);Text(g.kind).font(.caption)};Spacer();if g.joined{Text("Joined").foregroundStyle(.secondary)}else{Button("Join"){act(["action":"join","id":g.id])}.disabled(busy)}}}
+                    if result?.groups.isEmpty == true{Text("No sub-groups yet.")}
+                }
+                if result?.canCreate == true{Section("Create sub-group"){
+                    TextField("Name",text:$name).onChange(of:name){_,v in name=String(v.prefix(100))}
+                    Picker("Category",selection:$kind){ForEach(["class","course","club","research","support"],id:\.self){Text($0)}}
+                    Button("Create sub-group"){act(["action":"create","name":name,"kind":kind])}.disabled(busy || name.trimmingCharacters(in:.whitespacesAndNewlines).count<2)
+                }}
+                if !status.isEmpty{Text(status)}
+            }.navigationTitle("Sub-groups").toolbar{ToolbarItem(placement:.confirmationAction){Button("Done"){dismiss()}}}.task{await load()}
+        }
+    }
+    @MainActor private func load() async{do{result=try await liveRequest(path,token:token)}catch{result=nil;status="Sub-groups unavailable."}}
+    @MainActor private func act(_ payload:[String:Any]){guard !busy else{return};busy=true;Task{defer{busy=false};do{struct Saved:Decodable{let roomId:String};let _:Saved=try await liveRequest(path,payload,token:token);name="";await load();status="Saved. Refresh Connect to open the group."}catch{status=error.localizedDescription}}}
 }

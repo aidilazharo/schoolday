@@ -202,6 +202,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var pollsReady by remember{mutableStateOf(false)}
     var voting by remember{mutableStateOf(false)}
     suspend fun loadPolls(){try{val a=LiveTransport.request(pollsPath,token=token).getJSONArray("polls");polls=(0 until a.length()).map{a.getJSONObject(it)};pollsReady=true}catch(e:CancellationException){throw e}catch(_:Exception){polls=emptyList();pollsReady=false}}
+    var showSubgroups by remember{mutableStateOf(false)}
     var showMembers by remember{mutableStateOf(false)}
     var chatMenu by remember{mutableStateOf(false)}
     var attachments by remember{mutableStateOf(false)}
@@ -281,6 +282,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         }
     }
     activityCreator?.let{kind->ChatActivityCreatorDialog(kind,onPoll={payload->LiveTransport.request(pollsPath,payload,token);activityCreator=null;loadPolls()},onClose={activityCreator=null},onDraft={value->draft=if(draft.isBlank())value else draft+"\n\n"+value;activityCreator=null;attachmentError="Event draft added. RSVP is not available yet."})}
+    if(showSubgroups)SubgroupsDialog(room.id,token){showSubgroups=false}
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
     var profileMessage by remember(room.id,token){mutableStateOf<String?>(null)}
@@ -326,6 +328,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             Box{
                 ChatTool("more","Chat menu",onClick={chatMenu=true})
                 DropdownMenu(expanded=chatMenu,onDismissRequest={chatMenu=false}){
+                    if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Sub-groups")},onClick={chatMenu=false;showSubgroups=true})
                     if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Members & admins")},onClick={chatMenu=false;showMembers=true})
                     DropdownMenuItem(text={Text("Search messages")},onClick={chatMenu=false;unavailable="Message search"})
                     DropdownMenuItem(text={Text("Mute notifications")},onClick={chatMenu=false;unavailable="Mute notifications"})
@@ -506,4 +509,19 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
 }
 @Composable private fun CreatorToggle(label:String,value:Boolean,onChange:(Boolean)->Unit){
     Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(checked=value,onCheckedChange=onChange)}
+}
+
+@Composable private fun SubgroupsDialog(roomId:String,token:String,onDismiss:()->Unit){
+    val scope=rememberCoroutineScope();val path="/v1/rooms/"+roomId+"/subgroups"
+    var rows by remember{mutableStateOf(emptyList<JSONObject>())};var canCreate by remember{mutableStateOf(false)}
+    var name by remember{mutableStateOf("")};var kind by remember{mutableStateOf("class")};var status by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)}
+    suspend fun load(){try{val result=LiveTransport.request(path,token=token);val a=result.getJSONArray("groups");rows=(0 until a.length()).map{a.getJSONObject(it)};canCreate=result.getBoolean("canCreate")}catch(e:CancellationException){throw e}catch(_:Exception){rows=emptyList();canCreate=false;status="Sub-groups unavailable."}}
+    fun act(payload:JSONObject){if(busy)return;busy=true;scope.launch{try{LiveTransport.request(path,payload,token);name="";load();status="Saved. Refresh Connect to open the group."}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Action unavailable."}finally{busy=false}}}
+    LaunchedEffect(roomId,token){load()}
+    AlertDialog(onDismissRequest=onDismiss,title={Text("Sub-groups")},text={Column(Modifier.heightIn(max=420.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(8.dp)){
+        Text("Open groups for institution community members. Not verified enrollment.")
+        rows.forEach{g->Row(verticalAlignment=Alignment.CenterVertically){Text(g.getString("name")+" · "+g.getString("kind"),modifier=Modifier.weight(1f));if(g.optBoolean("joined"))Text("Joined")else TextButton(enabled=!busy,onClick={act(JSONObject().put("action","join").put("id",g.getString("id")))}){Text("Join")}}}
+        if(canCreate){OutlinedTextField(name,{name=it.take(100)},label={Text("Sub-group name")});listOf("class","course","club","research","support").forEach{k->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=kind==k,onClick={kind=k});Text(k)}};Button(enabled=!busy&&name.trim().length>=2,onClick={act(JSONObject().put("action","create").put("name",name).put("kind",kind))}){Text("Create sub-group")}}
+        if(status.isNotEmpty())Text(status)
+    }},confirmButton={TextButton(onClick=onDismiss){Text("Done")}})
 }
