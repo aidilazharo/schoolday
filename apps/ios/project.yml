@@ -10,6 +10,14 @@ targets:
     type: application
     platform: iOS
     sources: [Schoolday]
+    postBuildScripts:
+      - name: Bundle installed version release notes
+        script: |
+          mkdir -p "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH"
+          /bin/bash "$SRCROOT/../../scripts/release-notes.sh" ios > "$TARGET_BUILD_DIR/$UNLOCALIZED_RESOURCES_FOLDER_PATH/release-notes.txt"
+        outputFiles:
+          - "$(TARGET_BUILD_DIR)/$(UNLOCALIZED_RESOURCES_FOLDER_PATH)/release-notes.txt"
+        basedOnDependencyAnalysis: false
     dependencies:
       - sdk: libsqlite3.tbd
     settings:

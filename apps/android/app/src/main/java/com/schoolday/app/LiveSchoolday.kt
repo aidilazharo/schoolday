@@ -227,6 +227,16 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             key(activeSession.id,page){LiveMe(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
         }else if(activeSession!=null&&page in liveAwardModules){
             key(activeSession.id,page){LiveAwards(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
+        }else if(activeSession!=null&&page=="VersionUpdates"){
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                TextButton(onClick={page="ModuleMenu"}){Text("‹ Me")}
+                Text("Version updates",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics{heading()})
+                Text("Version "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.titleLarge)
+                Text("What's new",style=MaterialTheme.typography.titleMedium)
+                val notes=BuildConfig.SCHOOLDAY_RELEASE_NOTES.lines().map{it.trim()}.filter{it.isNotEmpty()}
+                if(notes.isEmpty())Text("Release notes are unavailable for this build.")
+                else notes.forEach{note->Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Text("•");Text(note,modifier=Modifier.weight(1f))}}
+            }
         }else if(activeSession!=null&&page=="Credits"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 TextButton(onClick={page="ModuleMenu"}){Text("‹ Me")}
@@ -253,7 +263,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                 }
                 if(menuCategory=="Me"){
                     Column(Modifier.fillMaxWidth().padding(top=12.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                        Text("Version "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick={page="VersionUpdates"}){Text("Version "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.bodySmall)}
                         TextButton(onClick={page="Credits"}){Text("Credits")}
                     }
                 }

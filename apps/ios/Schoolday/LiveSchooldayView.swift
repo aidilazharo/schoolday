@@ -185,6 +185,17 @@ struct LiveSchooldayView: View {
                 LiveMeView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
             } else if let session, liveAwardModules.contains(page) {
                 LiveAwardsView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
+            } else if session != nil, page == "VersionUpdates" {
+                Form {
+                    Section {Button("‹ Me"){page="ModuleMenu"};Text("Version updates").font(.title2.bold())}
+                    Section {Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")).font(.headline)}
+                    Section("What's new"){
+                        let raw=Bundle.main.url(forResource:"release-notes",withExtension:"txt").flatMap{try? String(contentsOf:$0,encoding:.utf8)} ?? ""
+                        let notes=raw.components(separatedBy:.newlines).map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}.filter{!$0.isEmpty}
+                        if notes.isEmpty{Text("Release notes are unavailable for this build.")}
+                        else{ForEach(Array(notes.enumerated()),id:\.offset){item in HStack(alignment:.top){Text("•");Text(item.element)}}}
+                    }
+                }
             } else if session != nil, page == "Credits" {
                 Form {
                     Section {Button("‹ Me"){page="ModuleMenu"};Text("Credits").font(.title2.bold())}
@@ -215,7 +226,7 @@ struct LiveSchooldayView: View {
                     if menuCategory == "Me" {
                         Section {
                             VStack(spacing:4){
-                                Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")).font(.footnote).foregroundStyle(.secondary)
+                                Button("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")){page="VersionUpdates"}.font(.footnote).frame(minHeight:44)
                                 Button("Credits"){page="Credits"}.font(.footnote).frame(minHeight:44)
                             }.frame(maxWidth:.infinity)
                         }.listRowBackground(Color.clear)

@@ -22,6 +22,8 @@ if(env.VITE_SCHOOLDAY_SOURCE_COMMIT&&env.VITE_SCHOOLDAY_SOURCE_COMMIT!==env.VITE
 }else{
  console.log('Schoolday build release: '+(/^[0-9]+\.[0-9]+\.[0-9]+$/.test(env.VITE_SCHOOLDAY_VERSION||'')?env.VITE_SCHOOLDAY_VERSION:'local default'));
 }
+// Freeze the notes into the JS bundle, not a mutable online changelog.
+try{env.VITE_SCHOOLDAY_RELEASE_NOTES=execFileSync('bash',[fileURLToPath(new URL('../../../scripts/release-notes.sh',import.meta.url)),'web'],{cwd,encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:10000}).trim()}catch{env.VITE_SCHOOLDAY_RELEASE_NOTES=''}
 const vite=fileURLToPath(new URL('../node_modules/vite/bin/vite.js',import.meta.url));
 const result=spawnSync(process.execPath,[vite,'build',...process.argv.slice(2)],{cwd,env,stdio:'inherit'});
 if(result.status===0){

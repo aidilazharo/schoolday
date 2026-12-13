@@ -23,6 +23,14 @@ android {
         targetSdk = 36
         versionCode = providers.environmentVariable("SCHOOLDAY_BUILD_NUMBER").orElse("1").get().toInt()
         versionName = providers.environmentVariable("SCHOOLDAY_VERSION").orElse("0.0.1").get()
+        val releaseNotes = runCatching {
+            providers.exec {
+                commandLine("bash", rootProject.file("../../scripts/release-notes.sh").absolutePath, "android")
+                isIgnoreExitValue = true
+            }.standardOutput.asText.get().trim()
+        }.getOrDefault("")
+        val escapedNotes = releaseNotes.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n")
+        buildConfigField("String", "SCHOOLDAY_RELEASE_NOTES", "\"$escapedNotes\"")
     }
     val signingValues = listOf("ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD").associateWith { System.getenv(it) }
     val hasSigning = signingValues.values.all { !it.isNullOrBlank() }
