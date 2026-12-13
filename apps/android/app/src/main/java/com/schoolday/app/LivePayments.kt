@@ -33,17 +33,15 @@ private const val paymentRoot="/v1/auth/payments"
     if(status.isNotBlank())Text(status)
     wallet?.let{w->
         Text(w.getLong("balance").toString()+(if(live)" purchased points" else " test credits"),style=MaterialTheme.typography.headlineSmall)
-        val enabled=w.optString("mode")=="sandbox" && w.getJSONObject("providers").optBoolean("google") && BuildConfig.DEBUG && BuildConfig.SCHOOLDAY_BILLING_SANDBOX
-        if(live){
-            Text("Live Google Play checkout is not yet available. No payment can be initiated in this build.")
-        }else if(enabled){
-            GoogleSandboxPurchases(token,w.getString("accountId"),onStatus={status=it},onRefresh={revision++})
+        val enabled=w.getJSONObject("providers").optBoolean("google") && (live || (w.optString("mode")=="sandbox" && BuildConfig.DEBUG && BuildConfig.SCHOOLDAY_BILLING_SANDBOX))
+        if(enabled){
+            GoogleSandboxPurchases(token,w.getString("accountId"),live,onStatus={status=it},onRefresh={revision++})
         }else{
-            Text(if(w.getJSONObject("providers").optBoolean("google"))"This build cannot initiate sandbox checkout. Use a sandbox-enabled debug build and a Google Play license tester." else "Google Play sandbox is unavailable for this account. Verify approved tester eligibility and API provider configuration.")
+            Text(if(live)"Live Google Play checkout requires verified adult purchase authorization and production configuration." else if(w.getJSONObject("providers").optBoolean("google"))"This build cannot initiate sandbox checkout. Use a sandbox-enabled debug build and a Google Play license tester." else "Google Play sandbox is unavailable for this account. Verify approved tester eligibility and API provider configuration.")
             val packages=w.getJSONArray("packages")
             for(i in 0 until packages.length()){
                 val p=packages.getJSONObject(i)
-                Text(p.getInt("points").toString()+" credits · RM "+String.format(java.util.Locale.US,"%.2f",p.getInt("amountSen")/100.0)+" test")
+                Text(p.getInt("points").toString()+" credits · RM "+String.format(java.util.Locale.US,"%.2f",p.getInt("amountSen")/100.0)+(if(live)" (reference price)" else " test"))
             }
         }
         Text("Purchase history",style=MaterialTheme.typography.titleMedium)
@@ -57,7 +55,7 @@ private const val paymentRoot="/v1/auth/payments"
     }
     TextButton(onClick={revision++},enabled=!busy){Text("Refresh purchases")}
 }
-@Composable private fun GoogleSandboxPurchases(token:String,owner:String,onStatus:(String)->Unit,onRefresh:()->Unit){
+@Composable private fun GoogleSandboxPurchases(token:String,owner:String,live:Boolean,onStatus:(String)->Unit,onRefresh:()->Unit){
     val context=LocalContext.current
     val activity=context as? Activity
     val scope=rememberCoroutineScope()
@@ -76,7 +74,7 @@ private const val paymentRoot="/v1/auth/payments"
                 if(!verifying.add(p.purchaseToken))continue
                 try{
                     val result=LiveTransport.request(paymentRoot+"/google/verify",JSONObject().put("productId",p.products.first()).put("token",p.purchaseToken),token)
-                    statusCallback(if(result.optBoolean("finished"))"Sandbox purchase verified." else "Verified; consumption pending. Retry recovery.")
+                    statusCallback(if(result.optBoolean("finished"))if(live)"Purchase verified." else "Sandbox purchase verified." else "Verified; consumption pending. Retry recovery.")
                     refreshCallback()
                 }catch(e:CancellationException){throw e}catch(_:Exception){statusCallback("Purchase not verified. Recover purchases to retry; contact support if a real charge occurred.")}
                 finally{verifying.remove(p.purchaseToken)}
@@ -89,7 +87,7 @@ private const val paymentRoot="/v1/auth/payments"
             else scope.launch{statusCallback("Unable to recover Google Play purchases.")}
         }
     }
-    DisposableEffect(token,owner){
+    DisposableEffect(token,owner,live){
         val b=BillingClient.newBuilder(context).setListener{result,list->
             if(result.responseCode==BillingClient.BillingResponseCode.OK&&list!=null)settle(list)
             else scope.launch{statusCallback(if(result.responseCode==BillingClient.BillingResponseCode.USER_CANCELED)"Purchase cancelled." else "Google Play purchase unavailable.")}
@@ -111,14 +109,14 @@ private const val paymentRoot="/v1/auth/payments"
         })
         onDispose{b.endConnection();client=null}
     }
-    Text("License-test accounts only. If the Play purchase sheet does not show a test payment method, cancel it. A real charge cannot be credited by this sandbox.")
+    Text(if(live)"Real-money purchase. Purchased points are separate from activity points." else "License-test accounts only. Cancel any real-money payment.")
     products.forEach{product->
         val offer=product.oneTimePurchaseOfferDetails
-        if(offer!=null)OutlinedButton(onClick={selected=product},enabled=ready&&activity!=null,modifier=Modifier.fillMaxWidth()){Text(product.productId.removePrefix("points_")+" credits · "+offer.formattedPrice)}
+        if(offer!=null&&(!live||offer.priceCurrencyCode=="MYR"))OutlinedButton(onClick={selected=product},enabled=ready&&activity!=null,modifier=Modifier.fillMaxWidth()){Text(product.productId.removePrefix("points_")+" credits · "+offer.formattedPrice)}
     }
     TextButton(onClick={client?.let{recover(it)}},enabled=ready){Text("Recover unfinished purchases")}
     selected?.let{product->
-        AlertDialog(onDismissRequest={selected=null},title={Text("Google Play license test")},text={Text("Proceed only with an approved license-testing Google account and a test payment method. Cancel any real-money payment.")},confirmButton={TextButton(onClick={
+        AlertDialog(onDismissRequest={selected=null},title={Text(if(live)"Confirm Google Play purchase" else "Google Play license test")},text={Text(if(live)"This purchase charges real money at the displayed Google Play price." else "Proceed only with an approved license-testing Google account and a test payment method. Cancel any real-money payment.")},confirmButton={TextButton(onClick={
             selected=null
             val b=client;val a=activity;val offer=product.oneTimePurchaseOfferDetails
             if(b!=null&&a!=null&&offer!=null){
@@ -127,6 +125,6 @@ private const val paymentRoot="/v1/auth/payments"
                 val result=b.launchBillingFlow(a,BillingFlowParams.newBuilder().setProductDetailsParamsList(listOf(detail.build())).setObfuscatedAccountId(owner).build())
                 if(result.responseCode!=BillingClient.BillingResponseCode.OK)statusCallback("Unable to launch Google Play test purchase.")
             }
-        }){Text("Open test checkout")}},dismissButton={TextButton(onClick={selected=null}){Text("Cancel")}})
+        }){Text(if(live)"Open checkout" else "Open test checkout")}},dismissButton={TextButton(onClick={selected=null}){Text("Cancel")}})
     }
 }

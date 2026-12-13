@@ -896,7 +896,8 @@
         "apps/android/app/src/main/java/com/schoolday/app/LivePayments.kt",
         "apps/ios/Schoolday/LiveSchooldayView.swift",
         "apps/api/tests/payments.test.mjs",
-        "docs/production-payments.md"
+        "docs/production-payments.md",
+        "Production Apple and Google verification routes, native checkout gates, idempotent settlement, provider refund checks before wallet reads/spend, MYR-only UI, unit tests. Independent ongoing reconciliation/webhooks, merchant configuration, real-device tests and production approval remain outstanding."
       ],
       "source": "User points purchase requirements",
       "autoEligible": false,

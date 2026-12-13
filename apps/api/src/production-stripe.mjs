@@ -1,3 +1,4 @@
+import {nativeProviders,nativeVerify,reconcileNative} from './production-native.mjs';
 import {recordVerifiedPurchase,recordVerifiedAdjustment,hasVerifiedPurchaseAuthorization} from './production-settlement.mjs';
 
 const root='/v1/auth/payments';
@@ -29,13 +30,17 @@ export async function productionRoute({path,req,res,user,pool,one,body,transacti
  const id=user.id;
  if(path===root&&req.method==='GET'){
   await rate('production-wallet:read:'+id,120);
-  const allowed=productionStripeEnabled(env)&&await hasVerifiedPurchaseAuthorization(pool,id,clock());
-  return send(res,200,{mode:'production',accountId:id,providers:{stripe:allowed,google:false,apple:false},packages,...await wallet(pool,one,id)});
+  const authorized=await hasVerifiedPurchaseAuthorization(pool,id,clock());
+  await reconcileNative({pool,one,transaction,user,env,clock,fail});
+  const native=nativeProviders(env);
+  return send(res,200,{mode:'production',accountId:id,providers:{stripe:authorized&&productionStripeEnabled(env),google:authorized&&native.google,apple:authorized&&native.apple},packages,...await wallet(pool,one,id)});
  }
  if(req.method!=='POST')fail(404,'Payment action unavailable');
  await rate('production-wallet:write:'+id,30);
  const b=await body(req);
+ if(path===root+'/google/verify'||path===root+'/apple/verify')return nativeVerify({path,b,user,pool,one,transaction,send,res,fail,clock,env,packages});
  if(path===root+'/theme/unlock'){
+  await reconcileNative({pool,one,transaction,user,env,clock,fail});
   return send(res,200,await transaction(async db=>{
    await userLock(db,id);
    const w=await wallet(db,one,id);
