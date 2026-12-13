@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fcmCredentials} from '../src/fcm-credentials.mjs';
-import {validDevice,pushConfig,enqueueMessage} from '../src/notifications.mjs';
+import {validDevice,pushConfig,enqueueMessage,deviceBrandingInsert,notificationDeviceUpsert} from '../src/notifications.mjs';
 import {notificationPresentation} from '../src/notification-presentation.mjs';
 test('push device validation rejects arbitrary URL hosts, credentials and invalid tokens',()=>{
  const keys={p256dh:'A'.repeat(87),auth:'A'.repeat(22)};
@@ -64,4 +64,13 @@ test('authorized subgroup uses its own title and parent institution logo',()=>{
  assert.equal(notificationPresentation({...row,subgroup_name:'  \n  '}).title,'SMK Cyberjaya');
  assert.equal(notificationPresentation({...row,subgroup_name:'Form 4\nAmanah'}).title,'Form 4 Amanah');
  for(const changed of [{show_institution:false},{kind:'private'},{kind:'test'}])assert.deepEqual(notificationPresentation({...row,...changed}),{title:'Schoolday',body:'You have a new notification.',logoKey:'schoolday'});
+});
+
+test('updated registrations default to institution titles without reversing stored same-account privacy choices',()=>{
+ assert.equal(deviceBrandingInsert({institutionNamesDefault:true}),true);
+ for(const b of [{},{institutionNamesDefault:false},{institutionNamesDefault:'true'},null])assert.equal(deviceBrandingInsert(b),false);
+ const sql=notificationDeviceUpsert(true);
+ assert.ok(sql.includes('updated,show_institution) VALUES($1,$2,$3,$4,$5,$6,$7)'));
+ assert.ok(sql.includes('WHEN notification_devices.user_id=excluded.user_id THEN notification_devices.show_institution ELSE false END'));
+ assert.ok(!notificationDeviceUpsert(false).includes('show_institution'));
 });

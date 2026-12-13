@@ -53,7 +53,7 @@ internal suspend fun refreshSchooldayPush(c:Context,token:String){
   return
  }
  makeChannel(c)
- val value=fcmToken();LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value),token)
+ val value=fcmToken();LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value).put("institutionNamesDefault",true),token)
  prefs(c).edit().putString("session",sessionKey(token)).apply();FirebaseMessaging.getInstance().isAutoInitEnabled=true
 }
 // Render the existing launcher artwork, not a generic system icon.
@@ -99,7 +99,7 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   if(!notificationsAllowed(c))error("Enable notifications in Android settings")
   makeChannel(c)
   val value=fcmToken()
-  LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value),token)
+  LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value).put("institutionNamesDefault",true),token)
   prefs(c).edit().remove("disabled").putString("session",sessionKey(token)).apply();FirebaseMessaging.getInstance().isAutoInitEnabled=true
   notice="Registered. Send a test notification to verify delivery."
  }}
@@ -110,7 +110,7 @@ class SchooldayMessagingService:FirebaseMessagingService(){
  Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   TextButton(onClick=onBack){Text("‹ Back")}
   Text("Notifications",style=MaterialTheme.typography.headlineSmall)
-  Text("Alerts never include message text or sender names.")
+  Text("Group alerts show institution names by default on new registrations. Alerts never include message text or sender names.")
   if(notice.isNotEmpty())Text(notice)
   Text("Device permissions",style=MaterialTheme.typography.titleMedium)
   Text("Notifications: "+if(notificationsAllowed(c))"Allowed" else "Not allowed")
@@ -126,11 +126,12 @@ class SchooldayMessagingService:FirebaseMessagingService(){
    Text(if(!configured(c))"Firebase build configuration missing" else if(!d.getJSONObject("providers").getBoolean("android"))"FCM server not configured" else if(d.getInt("devices")>0)"Push registered for this session" else "Push not registered")
    Button(enabled=!busy&&configured(c)&&d.getJSONObject("providers").getBoolean("android"),onClick={if(Build.VERSION.SDK_INT>=33&&!permitted(c))permission.launch(Manifest.permission.POST_NOTIFICATIONS)else enable()}){Text("Register / refresh push")}
    if(d.optBoolean("institutionBranding")&&d.getInt("devices")>0){
-    Row(verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-     Switch(checked=d.optBoolean("showInstitution"),enabled=!busy,onCheckedChange={v->run{LiveTransport.request(root+"/branding",JSONObject().put("showInstitution",v),token)}})
-     Text("Show institution name and logo in notifications")
+    var privacyExpanded by remember(token){mutableStateOf(false)}
+    TextButton(onClick={privacyExpanded=!privacyExpanded}){Text("Notification privacy")}
+    if(privacyExpanded){
+     Text("Institution names may reveal membership on your lock screen. Existing privacy choices are retained.",style=MaterialTheme.typography.bodySmall)
+     TextButton(enabled=!busy,onClick={run{LiveTransport.request(root+"/branding",JSONObject().put("showInstitution",!d.optBoolean("showInstitution")),token)}}){Text(if(d.optBoolean("showInstitution"))"Use generic alerts" else "Use institution names")}
     }
-    Text("May reveal institution membership on your lock screen.",style=MaterialTheme.typography.bodySmall)
    }
    TextButton(enabled=!busy,onClick={run{LiveTransport.request(root+"/disable",JSONObject(),token);clearSchooldayPush(c);prefs(c).edit().putString("disabled",sessionKey(token)).apply();notice="Push disabled"}}){Text("Disable push")}
    TextButton(enabled=!busy&&d.getInt("devices")>0,onClick={run{LiveTransport.request(root+"/test",JSONObject(),token);notice="Test queued; check device"}}){Text("Send test notification")}

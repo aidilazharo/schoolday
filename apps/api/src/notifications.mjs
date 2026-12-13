@@ -30,6 +30,13 @@ export async function enqueueMessage(db,kind,sourceId,sender,context,now){
  ) INSERT INTO notification_deliveries(id,notification_id,device_id,next_attempt)
  SELECT gen_random_uuid()::text,n.id,d.id,$5 FROM inserted n JOIN notification_devices d ON d.user_id=n.user_id JOIN sessions s ON s.digest=d.session_digest AND s.user_id=d.user_id AND s.expires>$5 ON CONFLICT DO NOTHING`,[kind,sourceId,sender,context,now]);
 }
+// Updated clients advertise the default title policy. Older clients keep their previous default.
+export function deviceBrandingInsert(b){return b?.institutionNamesDefault===true;}
+export function notificationDeviceUpsert(branding){
+ return branding
+  ? 'INSERT INTO notification_devices(id,user_id,session_digest,platform,subscription,updated,show_institution) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,session_digest=excluded.session_digest,subscription=excluded.subscription,updated=excluded.updated,show_institution=CASE WHEN notification_devices.user_id=excluded.user_id THEN notification_devices.show_institution ELSE false END'
+  : 'INSERT INTO notification_devices(id,user_id,session_digest,platform,subscription,updated) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,session_digest=excluded.session_digest,subscription=excluded.subscription,updated=excluded.updated';
+}
 export async function notificationRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest}){
  const id=user.id; const now=clock();
  const installed=await one(pool,"SELECT to_regclass('notifications') IS NOT NULL AS ready",[]);
@@ -56,7 +63,10 @@ export async function notificationRoute({path,req,res,user,pool,one,body,transac
    if(Number(n.n)>=20)fail(409,'Device limit reached; sign out unused sessions');
    // Remove previous account's deliveries before rebinding the physical device.
    await db.query('DELETE FROM notification_deliveries WHERE device_id=$1 AND EXISTS(SELECT 1 FROM notification_devices WHERE id=$1 AND (user_id<>$2 OR session_digest<>$3))',[d.id,id,currentDigest]);
-   await db.query('INSERT INTO notification_devices(id,user_id,session_digest,platform,subscription,updated) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO UPDATE SET user_id=excluded.user_id,session_digest=excluded.session_digest,subscription=excluded.subscription,updated=excluded.updated'+(branding?.ready?',show_institution=CASE WHEN notification_devices.user_id=excluded.user_id AND notification_devices.session_digest=excluded.session_digest THEN notification_devices.show_institution ELSE false END':''),[d.id,id,currentDigest,d.platform,d.subscription,now]);
+   const branded=branding?.ready===true;
+   const args=[d.id,id,currentDigest,d.platform,d.subscription,now];
+   if(branded)args.push(deviceBrandingInsert(b));
+   await db.query(notificationDeviceUpsert(branded),args);
   });
   return send(res,200,{ok:true});
  }

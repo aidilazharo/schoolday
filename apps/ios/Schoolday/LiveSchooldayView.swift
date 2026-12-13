@@ -364,14 +364,14 @@ struct LiveSchooldayView: View {
             UserDefaults.standard.set(notificationSessionKey(session.token),forKey:"schoolday.push.session")
             UIApplication.shared.registerForRemoteNotifications()
             while !Task.isCancelled {
-                if !pushState.token.isEmpty {let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/register",["platform":"ios","token":pushState.token],token:session.token)}
+                if !pushState.token.isEmpty {let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/register",["platform":"ios","token":pushState.token,"institutionNamesDefault":true],token:session.token)}
                 do{try await Task.sleep(nanoseconds:300_000_000_000)}catch{return}
                 guard UserDefaults.standard.string(forKey:"schoolday.push.session")==notificationSessionKey(session.token) else{return}
             }
         }
         .task(id:pushState.token) {
             guard let session,!pushState.token.isEmpty,UserDefaults.standard.string(forKey:"schoolday.push.session")==notificationSessionKey(session.token) else{return}
-            let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/register",["platform":"ios","token":pushState.token],token:session.token)
+            let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/register",["platform":"ios","token":pushState.token,"institutionNamesDefault":true],token:session.token)
         }
         .onChange(of: nearbyEnabled) { _, _ in updateNearby() }
         .onChange(of: peerId) { _, _ in updateNearby() }
@@ -1657,7 +1657,7 @@ private struct LiveNotificationsView:View {
     private let root="/v1/auth/notifications"
     var body:some View{
         Form{
-            Section{Button("‹ Back",action:onBack);Text("Notifications").font(.title2.bold());Text("Alerts never include sender names or message content.").font(.caption)}
+            Section{Button("‹ Back",action:onBack);Text("Notifications").font(.title2.bold());Text("Group alerts show institution names by default on new registrations. Alerts never include sender names or message content.").font(.caption)}
             if !notice.isEmpty{Section{Text(notice)}}
             if !push.failure.isEmpty{Section{Text(push.failure).foregroundStyle(.red)}}
             Section("Device permissions"){
@@ -1680,12 +1680,14 @@ private struct LiveNotificationsView:View {
                         UserDefaults.standard.removeObject(forKey:"schoolday.push.disabled")
                         UserDefaults.standard.set(notificationSessionKey(token),forKey:"schoolday.push.session")
                         UIApplication.shared.registerForRemoteNotifications()
-                        if !push.token.isEmpty {let _:LiveOK=try await liveRequest(root+"/register",["platform":"ios","token":push.token],token:token)}
+                        if !push.token.isEmpty {let _:LiveOK=try await liveRequest(root+"/register",["platform":"ios","token":push.token,"institutionNamesDefault":true],token:token)}
                         notice="Registration requested. Refresh and send a test after registration."
                     }}.disabled(busy || !data.providers.ios)
                     if data.institutionBranding == true && data.devices>0 {
-                        Toggle("Show institution name in notifications",isOn:Binding(get:{data.showInstitution==true},set:{value in perform{let _:LiveOK=try await liveRequest(root+"/branding",["showInstitution":value],token:token)}})).disabled(busy)
-                        Text("May reveal institution membership on your lock screen. iOS retains the Schoolday app icon.").font(.caption)
+                        DisclosureGroup("Notification privacy"){
+                            Text("Institution names may reveal membership on your lock screen. Existing privacy choices are retained. iOS retains the Schoolday app icon.").font(.caption)
+                            Button(data.showInstitution == true ? "Use generic alerts" : "Use institution names"){perform{let _:LiveOK=try await liveRequest(root+"/branding",["showInstitution":data.showInstitution != true],token:token)}}.disabled(busy)
+                        }
                     }
                     Button("Disable push"){perform{let _:LiveOK=try await liveRequest(root+"/disable",[:],token:token);push.reset();UserDefaults.standard.set(notificationSessionKey(token),forKey:"schoolday.push.disabled");notice="Push disabled."}}.disabled(busy)
                     Button("Send test notification"){perform{let _:LiveOK=try await liveRequest(root+"/test",[:],token:token);notice="Test queued. Check device notifications."}}.disabled(busy || data.devices==0)

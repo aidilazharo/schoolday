@@ -1354,7 +1354,7 @@
       "id": "SD-069",
       "area": "Community",
       "title": "Institution sub-group discovery and search",
-      "priority": "P1",
+      "priority": "P0",
       "status": "not_started",
       "dependsOn": [
         "SD-003",
@@ -1364,13 +1364,14 @@
       "acceptance": "Institution header Groups action, scoped searchable classes, standards/forms, subjects, faculties, departments, programmes, courses, clubs, teachers, parents, alumni and research; main Chats search; hide restricted groups and membership metadata from unauthorized users. Local-first scoped sub-group catalogue: cache authorized metadata per account and institution/session, refresh via versioned API snapshot/delta only, local filtering, revocation/tombstone reconciliation, no private discovery from global catalogue; offline read only within verified authorization policy.",
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationReview": "User priority 2026-12-13: add functional institution chat header Sub-groups entry, discovery and creation/administration in dependency order. Do not expose unimplemented controls or bypass membership and session isolation. Explicitly review eligibility and prerequisites before implementation."
     },
     {
       "id": "SD-070",
       "area": "Community",
       "title": "Group templates, cohorts and academic sessions",
-      "priority": "P1",
+      "priority": "P0",
       "status": "not_started",
       "dependsOn": [
         "SD-002",
@@ -1381,13 +1382,14 @@
       "acceptance": "Add additive migrations and stable institution-scoped template, cohort and session IDs; unique purpose keys; session isolation, audit and transactional authorization, preserve existing community rooms. Provide canonical parent institution identity and subgroup/session display name for authorized notification delivery; isolate historical cohorts and membership.",
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationReview": "User priority 2026-12-13: add functional institution chat header Sub-groups entry, discovery and creation/administration in dependency order. Do not expose unimplemented controls or bypass membership and session isolation. Explicitly review eligibility and prerequisites before implementation."
     },
     {
       "id": "SD-071",
       "area": "Community",
       "title": "Sub-group creation, membership and administration",
-      "priority": "P1",
+      "priority": "P0",
       "status": "not_started",
       "dependsOn": [
         "SD-069",
@@ -1398,7 +1400,8 @@
       "acceptance": "Create from institution with type, title, academic period and access mode; duplicate detection before creation; institution-member community creation, verified admins for official groups, approval/invite/open eligibility, moderation, first-five community governance only when appropriate; native and web parity. Subgroup notifications use subgroup name and parent institution crest, falling back to Schoolday logo. Recheck current subgroup/session membership at delivery; no notification to parent-only members, former members or other cohorts. Respect notification branding privacy preference.",
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationReview": "User priority 2026-12-13: add functional institution chat header Sub-groups entry, discovery and creation/administration in dependency order. Do not expose unimplemented controls or bypass membership and session isolation. Explicitly review eligibility and prerequisites before implementation."
     },
     {
       "id": "SD-072",
@@ -1549,11 +1552,12 @@
         "SD-074"
       ],
       "platform": "Android + iOS + web + API",
-      "acceptance": "Authorized group notification title uses institution name and generic body, known bundled logo on Android and Web, fallback Schoolday icon when unavailable; explicit per-session registered-device opt-in, no sender/message body or unauthorized group details, reset preference on account/session rebind, migration 014 and real-device tests. Remaining: iOS rich notification service extension/attachment if supported (system app icon cannot be changed); additional verified logos, per-device preference parity and automatic push registration; full delivery and locked-screen acceptance. Always use bundled Schoolday logo when institution artwork is unknown, missing, unavailable or branding is disabled. Preserve authorized institution title even when logo falls back; verify older payloads, web offline cache and Android lock-screen public preview. For authorized subgroup notifications use the subgroup display name as title and the parent institution logo, or Schoolday logo if missing, keeping generic message body. Presentation helper and synthetic tests implemented; live delivery wiring awaits SD-070/071 subgroup schema and authorization; no change to existing institution-level notifications.",
+      "acceptance": "Authorized group notification title uses institution name and generic body, known bundled logo on Android and Web, fallback Schoolday icon when unavailable; default institution titles for new updated-client device registrations, optional free privacy action, preserve existing same-account choices and reset to generic on cross-account rebind, no sender/message body or unauthorized group details, migration 014 and real-device tests. Remaining: iOS rich notification service extension/attachment if supported (system app icon cannot be changed); additional verified logos, per-device preference parity and automatic push registration; full delivery and locked-screen acceptance. Always use bundled Schoolday logo when institution artwork is unknown, missing, unavailable or branding is disabled. Preserve authorized institution title even when logo falls back; verify older payloads, web offline cache and Android lock-screen public preview. For authorized subgroup notifications use the subgroup display name as title and the parent institution logo, or Schoolday logo if missing, keeping generic message body. Presentation helper and synthetic tests implemented; live delivery wiring awaits SD-070/071 subgroup schema and authorization; no change to existing institution-level notifications.",
       "evidence": [
         "Notification payload, migration 014, Android/Web presentation, iOS title and privacy control, synthetic unit tests committed; CI and production deployment pending.",
         "Explicit Schoolday logo fallback in API, Android large icon and Web service worker, reused committed app artwork; regression tests added, live device acceptance pending.",
-        "Subgroup title and parent logo presentation rule, with authorization and privacy fallback unit tests; live subgroup dispatch pending."
+        "Subgroup title and parent logo presentation rule, with authorization and privacy fallback unit tests; live subgroup dispatch pending.",
+        "Updated client registration advertises default institution titles; server preserves existing device/account privacy decisions, legacy client fallback and cross-account reset. Primary switch replaced by optional collapsed privacy action. Source and regression assertions; device acceptance pending."
       ],
       "source": "2026-12-12 institution name and logo notification requirement",
       "autoEligible": false,
