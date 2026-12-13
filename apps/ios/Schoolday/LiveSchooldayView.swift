@@ -219,7 +219,7 @@ struct LiveSchooldayView: View {
                     }
                 }
             } else if let session, page == "Rankings" {
-                Form {Section{Button("‹ Awards"){returnToSubmenu()}};LiveLeaderboardSection(token:session.token)}
+                LiveLeaderboardSection(token:session.token,onBack:{returnToSubmenu()})
             } else {
             Form {
                 if let session {
@@ -901,7 +901,9 @@ private struct LiveInstitutionThread:View {
     private var hasText:Bool{!draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty}
     private var path:String { "/v1/rooms/"+room.id+"/messages" }
     var body:some View {
-        if showSubgroups{LiveSubgroupsView(roomID:room.id,token:token,onBack:{showSubgroups=false})}
+        if let message=profileMessage{
+            RoomSenderProfileView(path:path+"/"+message.id+"/profile",token:token,onBack:{profileMessage=nil}).id(message.id)
+        }else if showSubgroups{LiveSubgroupsView(roomID:room.id,token:token,onBack:{showSubgroups=false})}
         else{chatBody}
     }
     private var chatBody:some View {
@@ -1002,9 +1004,6 @@ private struct LiveInstitutionThread:View {
         }
         .confirmationDialog(photoProduction ? "Send photo?" : "Send photo in controlled test?",isPresented:$confirmPhoto,titleVisibility:.visible){Button(photoProduction ? "Send photo" : "Send test photo"){Task{await sendPhoto()}};Button("Cancel",role:.cancel){}}message:{Text("The image must pass security scanning before delivery. No points will be charged.")}
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
-        .sheet(item:$profileMessage){message in
-            RoomSenderProfileView(path:path+"/"+message.id+"/profile",token:token)
-        }
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
         .sheet(isPresented:$showCamera){SchooldayChatCamera{image in
             showCamera=false
@@ -1595,36 +1594,68 @@ private struct LiveRankings:Decodable {let leaders:[LiveRankMember];let enabled:
 private struct LiveRankProfile:Decodable {let profile:LiveRankMember}
 private struct RoomSenderProfile:Decodable {let fullName:String;let rank:Int?;let points:Int?;let publicProfile:Bool}
 private struct RoomSenderProfileResponse:Decodable {let profile:RoomSenderProfile}
+private struct SchooldayPublicProfileContent:View{
+    let name:String;let rank:Int?;let points:Int?;let visible:Bool
+    var initials:String{name.split(whereSeparator:{$0.isWhitespace}).prefix(2).map{String($0.prefix(1))}.joined().uppercased()}
+    var body:some View{
+        ScrollView{
+            VStack(alignment:.leading,spacing:16){
+                VStack(alignment:.leading,spacing:0){
+                    RoundedRectangle(cornerRadius:12).fill(Color(uiColor:.systemGray4)).frame(height:158)
+                    ZStack{Circle().fill(Color(uiColor:.systemBackground)).frame(width:112,height:112);Circle().fill(Color(uiColor:.systemGray5)).frame(width:102,height:102);Text(initials).font(.system(size:34,weight:.bold)).foregroundStyle(Color.primary)}
+                        .padding(.leading,14).padding(.top,-55).accessibilityHidden(true)
+                    Text(name).font(.title2.bold()).padding(.horizontal,14).padding(.top,8)
+                    Text("Schoolday member").font(.subheadline).foregroundStyle(.secondary).padding(.horizontal,14).padding(.bottom,16)
+                }
+                Divider()
+                VStack(alignment:.leading,spacing:14){
+                    Text("Details").font(.title3.bold())
+                    if visible,let rank,let points{
+                        Label("Rank "+String(rank),systemImage:"rosette")
+                        Label(String(points)+" activity points",systemImage:"star")
+                    }else{Label("Other profile details are private.",systemImage:"lock")}
+                }.frame(maxWidth:.infinity,alignment:.leading).padding(.horizontal,16)
+                Divider()
+            }.padding(.bottom,24)
+        }.background(Color(uiColor:.systemBackground))
+    }
+}
 private struct RoomSenderProfileView:View {
     let path:String
     let token:String
-    @Environment(\.dismiss) private var dismiss
+    let onBack:()->Void
     @State private var profile:RoomSenderProfile?
     @State private var status="Loading profile…"
     var body:some View{
-        NavigationStack{
-            Form{
-                if let profile{Section{Text(profile.fullName).font(.title.bold());if profile.publicProfile,let rank=profile.rank,let points=profile.points{Text("Rank "+String(rank)+" · "+String(points)+" activity points")}else{Text("Other profile details are private.")}}}
-                else{Text(status)}
-            }.navigationTitle("Public profile").toolbar{ToolbarItem(placement:.cancellationAction){Button("Back to chat"){dismiss()}}}
-            .task(id:path){
-                do{
-                    let response:RoomSenderProfileResponse=try await liveRequest(path,token:token)
-                    if !Task.isCancelled{profile=response.profile;status=""}
-                }catch{if !Task.isCancelled{status="Public profile unavailable."}}
-            }
+        VStack(spacing:0){
+            HStack{Button(action:onBack){Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel("Back to chat");Text("Public profile").font(.headline);Spacer()}.padding(.horizontal,8).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
+            Divider()
+            if let profile{SchooldayPublicProfileContent(name:profile.fullName,rank:profile.rank,points:profile.points,visible:profile.publicProfile)}
+            else{VStack{Text(status);Spacer()}.padding().frame(maxWidth:.infinity)}
+        }.frame(maxWidth:.infinity,maxHeight:.infinity).task(id:path){
+            profile=nil;status="Loading profile…"
+            do{let response:RoomSenderProfileResponse=try await liveRequest(path,token:token);if !Task.isCancelled{profile=response.profile;status=""}}
+            catch{if !Task.isCancelled{status="Public profile unavailable."}}
         }
     }
 }
 private struct LiveLeaderboardSection:View {
     let token:String
+    let onBack:()->Void
     @State private var data:LiveRankings?
     @State private var profile:LiveRankMember?
     @State private var error=""
     @State private var busy=false
     private let root="/v1/auth/awards/leaderboard"
     var body:some View{
-        Section("Top 5 rankings"){
+        VStack(spacing:0){
+            HStack{Button{if profile != nil{profile=nil}else{onBack()}}label:{Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel(profile == nil ? "Back to Awards":"Back to rankings");Text(profile.map{$0.publicProfile == true ? "Public profile":"Ranking details"} ?? "Top 5 rankings").font(.headline);Spacer()}.padding(.horizontal,8).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
+            Divider()
+            if let r=profile{
+                if r.publicProfile == true{SchooldayPublicProfileContent(name:r.fullName,rank:r.rank,points:r.points,visible:true)}
+                else{Form{Section{Text(r.fullName).font(.title2.bold());Text("Rank "+String(r.rank)+" · "+String(r.points)+" activity points")}}}
+            }else{Form{
+            Section("Top 5 rankings"){
             if !error.isEmpty{Text(error).foregroundStyle(.red)}
             if let data{
                 if data.automatic != true {Text("Automatic rankings require the updated API.")}
@@ -1638,14 +1669,10 @@ private struct LiveLeaderboardSection:View {
                 }
                 Text("Rankings are automatic. Eligible adults can show or hide their names in profile settings. Other members remain anonymous.").font(.caption)
             }else if error.isEmpty{ProgressView()}
+            }
+            }}
         }
         .task(id:token){while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
-        .sheet(item:$profile){r in
-            NavigationStack{
-                Form{Section{Text(r.fullName).font(.title.bold());Text("Rank "+String(r.rank)+" · "+String(r.points)+" activity points")}}
-                .navigationTitle(r.publicProfile == true ? "Public profile":"Ranking details").toolbar{ToolbarItem(placement:.cancellationAction){Button("Done"){profile=nil}}}
-            }
-        }
     }
     @MainActor private func load() async {error="";do{let next:LiveRankings=try await liveRequest(root,token:token);data=next;if let current=profile{profile=next.leaders.first{$0.id==current.id}}}catch{if !Task.isCancelled{profile=nil;self.error=error.localizedDescription}}}
     @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;error="";Task{defer{busy=false};do{try await action()}catch{self.error=error.localizedDescription}}}

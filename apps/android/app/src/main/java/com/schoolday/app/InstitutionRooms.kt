@@ -285,26 +285,6 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
     var profileMessage by remember(room.id,token){mutableStateOf<String?>(null)}
-    profileMessage?.let{messageId->
-        Dialog(onDismissRequest={profileMessage=null},properties=DialogProperties(usePlatformDefaultWidth=false)){
-            var profile by remember(messageId){mutableStateOf<JSONObject?>(null)}
-            var profileStatus by remember(messageId){mutableStateOf("Loading profile…")}
-            LaunchedEffect(messageId,token){
-                try{
-                    val result=LiveTransport.request(path+"/"+messageId+"/profile",token=token).getJSONObject("profile")
-                    profile=result;profileStatus=""
-                }catch(e:CancellationException){throw e}catch(_:Exception){profileStatus="Public profile unavailable."}
-            }
-            Surface(modifier=Modifier.fillMaxSize()){
-                Column(Modifier.fillMaxSize().padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                    TextButton(onClick={profileMessage=null}){Text("‹ Back to chat")}
-                    Text("Public profile",style=MaterialTheme.typography.headlineMedium)
-                    profile?.let{p->Text(p.getString("fullName"),style=MaterialTheme.typography.headlineSmall);if(p.optBoolean("publicProfile"))Text("Rank "+p.getInt("rank")+" · "+p.getLong("points")+" activity points") else Text("Other profile details are private.")}
-                    if(profileStatus.isNotEmpty())Text(profileStatus)
-                }
-            }
-        }
-    }
     suspend fun refresh(){
         val a=LiveTransport.request(path,token=token).getJSONArray("messages")
         messages=(0 until a.length()).map{n->val m=a.getJSONObject(n);RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.optLong("created",0L))}
@@ -316,7 +296,13 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     }}
     val listState=rememberLazyListState()
     var initialScroll by remember{mutableStateOf(true)}
-    LaunchedEffect(messages.lastOrNull()?.id){if(messages.isNotEmpty()&&(initialScroll||messages.last().own)){listState.scrollToItem(messages.lastIndex+1);initialScroll=false}}
+    LaunchedEffect(messages.lastOrNull()?.id,profileMessage,showSubgroups){if(profileMessage==null&&!showSubgroups&&messages.isNotEmpty()&&(initialScroll||messages.last().own)){listState.scrollToItem(messages.lastIndex+1);initialScroll=false}}
+    val viewedMessage=profileMessage
+    if(viewedMessage!=null){
+        androidx.activity.compose.BackHandler{profileMessage=null}
+        RoomPublicProfileScreen(path+"/"+viewedMessage+"/profile",token,modifier,onBack={profileMessage=null})
+        return
+    }
     if(showSubgroups){androidx.activity.compose.BackHandler{showSubgroups=false};InstitutionGroupsScreen(room.id,token,modifier){showSubgroups=false};return}
     Column(modifier.background(Color(0xFFF0EBE3))){
         Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=4.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
@@ -599,6 +585,38 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     LazyColumn(Modifier.weight(1f)){items(bank.filter{(it.optString("subject")+" "+it.optString("question")).contains(search.trim(),ignoreCase=true)},key={it.optString("id")}){q->Row(Modifier.fillMaxWidth().clickable{picked=q.optString("id")}.padding(vertical=6.dp),verticalAlignment=Alignment.CenterVertically){RadioButton(selected=picked==q.optString("id"),onClick={picked=q.optString("id")});Column{Text(q.optString("question"));Text(q.optString("subject"),style=MaterialTheme.typography.bodySmall)}}}}
                 }
             }
+        }
+    }
+}
+
+@Composable internal fun SchooldayPublicProfileContent(name:String,rank:Int?,points:Long?,visible:Boolean){
+    val initials=name.trim().split(Regex("\\s+")).take(2).mapNotNull{it.firstOrNull()}.joinToString("").uppercase()
+    Column(Modifier.fillMaxWidth().padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+        Box(Modifier.fillMaxWidth().height(216.dp)){
+            Surface(Modifier.fillMaxWidth().height(164.dp),shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant){}
+            Surface(Modifier.align(Alignment.BottomStart).padding(start=16.dp).size(112.dp),shape=CircleShape,color=MaterialTheme.colorScheme.surface){
+                Box(Modifier.padding(5.dp).fillMaxSize().background(MaterialTheme.colorScheme.surfaceVariant,CircleShape),contentAlignment=Alignment.Center){Text(initials,style=MaterialTheme.typography.headlineLarge,fontWeight=FontWeight.Bold)}
+            }
+        }
+        Column(Modifier.padding(horizontal=16.dp)){Text(name,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Schoolday member",style=MaterialTheme.typography.bodyMedium)}
+        HorizontalDivider()
+        Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+            Text("Details",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
+            if(visible&&rank!=null&&points!=null){Text("Rank "+rank);Text(points.toString()+" activity points")}else Text("Other profile details are private.")
+        }
+        HorizontalDivider()
+    }
+}
+@Composable private fun RoomPublicProfileScreen(path:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit){
+    var profile by remember(path,token){mutableStateOf<JSONObject?>(null)}
+    var status by remember(path,token){mutableStateOf("Loading profile…")}
+    LaunchedEffect(path,token){try{profile=LiveTransport.request(path,token=token).getJSONObject("profile");status=""}catch(e:CancellationException){throw e}catch(_:Exception){status="Public profile unavailable."}}
+    Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surface)){
+        Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onBack,colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.onSurface)){Text("‹ Back")};Text("Public profile",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
+        HorizontalDivider()
+        Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
+            profile?.let{p->SchooldayPublicProfileContent(p.getString("fullName"),if(p.has("rank"))p.optInt("rank")else null,if(p.has("points"))p.optLong("points")else null,p.optBoolean("publicProfile"))}
+            if(status.isNotEmpty())Text(status,Modifier.padding(16.dp))
         }
     }
 }

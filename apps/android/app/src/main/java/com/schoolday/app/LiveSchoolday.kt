@@ -261,8 +261,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             }
         }else if(activeSession!=null&&page=="Rankings"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)){
-                TextButton(onClick={returnToSubmenu()}){Text("‹ Awards")}
-                AutomaticActivityLeaderboard(activeSession.token)
+                AutomaticActivityLeaderboard(activeSession.token){returnToSubmenu()}
             }
         }else{
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){

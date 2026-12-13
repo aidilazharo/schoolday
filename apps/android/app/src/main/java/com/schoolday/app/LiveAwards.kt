@@ -74,7 +74,7 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
  delete?.let{id->AlertDialog(onDismissRequest={delete=null},title={Text("Delete private record?")},confirmButton={TextButton(onClick={delete=null;run{LiveTransport.request(root+"/delete",JSONObject().put("id",id),token);records=records.filter{it.id!=id};if(draft?.id==id)draft=null}}){Text("Delete")}},dismissButton={TextButton(onClick={delete=null}){Text("Cancel")}})}
 }
 
-@Composable internal fun AutomaticActivityLeaderboard(token:String){
+@Composable internal fun AutomaticActivityLeaderboard(token:String,onBack:()->Unit){
  val scope=rememberCoroutineScope()
  var data by remember(token){mutableStateOf<JSONObject?>(null)}
  var error by remember(token){mutableStateOf("")}
@@ -87,6 +87,16 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
    kotlinx.coroutines.delay(20000)
   }
  }
+ val profile=selected
+ androidx.activity.compose.BackHandler(enabled=profile!=null){selected=null}
+ if(profile!=null){
+  TextButton(onClick={selected=null}){Text("‹ Back to rankings")}
+  Text(if(profile.optBoolean("publicProfile"))"Public profile" else "Ranking details",style=MaterialTheme.typography.titleLarge)
+  if(profile.optBoolean("publicProfile"))SchooldayPublicProfileContent(profile.getString("fullName"),profile.optInt("rank"),profile.optLong("points"),true)
+  else{Text(profile.getString("fullName"));Text("Rank "+profile.optInt("rank")+" · "+profile.optLong("points")+" activity points")}
+  return
+ }
+ TextButton(onClick=onBack){Text("‹ Awards")}
  Text("Top 5 rankings",style=MaterialTheme.typography.titleMedium)
  if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
  val ranking=data
@@ -105,5 +115,4 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
   }
   Text("Rankings are automatic. Eligible adults can show or hide their names in profile settings. Other members remain anonymous.",style=MaterialTheme.typography.bodySmall)
  }
- selected?.let{r->AlertDialog(onDismissRequest={selected=null},title={Text(r.getString("fullName"))},text={Text("Rank "+r.getInt("rank")+" · "+r.getInt("points")+" activity points")},confirmButton={TextButton(onClick={selected=null}){Text("Done")}})}
 }
