@@ -5,6 +5,9 @@ export function photoTestAllowed(user,room,storage,env=process.env){
  return env.SCHOOLDAY_GROUP_PHOTO_TEST_ENABLED==='yes'&&storage?.available===true&&storage.uploadsEnabled===true&&
  list(env.SCHOOLDAY_GROUP_PHOTO_TEST_ROOMS).has(room)&&list(env.SCHOOLDAY_GROUP_PHOTO_TEST_EMAILS?.toLowerCase()).has(user.email?.toLowerCase());
 }
+export function productionPhotoAllowed(storage,env=process.env){
+ return env.SCHOOLDAY_GROUP_PHOTOS_ENABLED==='true'&&storage?.available===true&&storage.uploadsEnabled===true;
+}
 const access=' FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active';
 const clean=r=>r?.state==='quarantined'&&r.scan_status==='clean'&&['image/jpeg','image/png'].includes(r.content_type)&&r.object_key==='schoolday/quarantine/'+r.id;
 export async function groupPhotoRoute({req,res,path,user,pool,transaction,rate,one,send,fail,body,clock,storage,env=process.env}){
@@ -15,12 +18,12 @@ export async function groupPhotoRoute({req,res,path,user,pool,transaction,rate,o
  if(!ready?.ready)fail(503,'Group photos require migration 015');
  const member=await one(pool,'SELECT m.can_post'+access,[user.id,room]);
  if(!member)fail(404,'Room unavailable');
- const allowed=photoTestAllowed(user,room,storage,env),enabled=allowed&&member.can_post===true;
+ const production=productionPhotoAllowed(storage,env),allowed=production||photoTestAllowed(user,room,storage,env),enabled=allowed&&member.can_post===true;
  if(req.method==='GET'&&!message){
   if(!allowed){send(res,200,{testSendEnabled:false,photos:[]});return true}
   await rate('room-photo:list:'+user.id,300);
   const {rows}=await pool.query("SELECT p.message_id AS id,f.content_type FROM institution_room_photos p JOIN institution_room_messages x ON x.id=p.message_id JOIN storage_files f ON f.id=p.file_id JOIN institution_room_members m ON m.room_id=x.room_id JOIN institution_rooms r ON r.id=x.room_id JOIN institutions i ON i.id=r.institution_id WHERE x.room_id=$2 AND m.user_id=$1 AND m.active AND r.active AND i.active AND NOT x.hidden AND f.state='quarantined' AND f.scan_status='clean' ORDER BY x.seq DESC LIMIT 100",[user.id,room]);
-  send(res,200,{testSendEnabled:enabled,photos:rows.map(r=>({id:r.id,contentType:r.content_type}))});return true;
+  send(res,200,{testSendEnabled:enabled,production,photos:rows.map(r=>({id:r.id,contentType:r.content_type}))});return true;
  }
  if(req.method==='GET'&&message&&uuid.test(message)){
   await rate('room-photo:download:'+user.id,300);
@@ -30,7 +33,7 @@ export async function groupPhotoRoute({req,res,path,user,pool,transaction,rate,o
   send(res,200,{url:await storage.spaces.signedDownload(row.object_key),expiresIn:60});return true;
  }
  if(req.method==='POST'&&!message){
-  if(!enabled)fail(503,'Group photo sending requires controlled test configuration');
+  if(!enabled)fail(503,'Group photo sending is not enabled for this account');
   await rate('room-photo:send:'+user.id,20);
   const b=await body(req),caption=typeof b.text==='string'?b.text.trim():'';
   if(typeof b.id!=='string'||typeof b.fileId!=='string'||!uuid.test(b.id)||!uuid.test(b.fileId)||Buffer.byteLength(caption)>4000)fail(400,'Invalid photo message');
@@ -47,7 +50,7 @@ export async function groupPhotoRoute({req,res,path,user,pool,transaction,rate,o
    await db.query('INSERT INTO institution_room_photos(message_id,file_id) VALUES($1,$2)',[b.id,b.fileId]);
    await enqueueMessage(db,'group',b.id,user.id,room,clock());
   });
-  send(res,200,{ok:true,testOnly:true,pointsCharged:0});return true;
+  send(res,200,{ok:true,testOnly:!production,pointsCharged:0});return true;
  }
  fail(405,'Photo action unavailable');
 }

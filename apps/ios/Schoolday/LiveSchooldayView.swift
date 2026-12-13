@@ -666,7 +666,7 @@ private struct InstitutionRoomMessage:Decodable,Identifiable {
     let id:String;let senderName:String;let own:Bool;let text:String;let created:Int64
 }
 private struct InstitutionRoomHistory:Decodable {let messages:[InstitutionRoomMessage]}
-private struct GroupPhotoList:Decodable {struct Photo:Decodable{let id:String;let contentType:String};let testSendEnabled:Bool;let photos:[Photo]}
+private struct GroupPhotoList:Decodable {struct Photo:Decodable{let id:String;let contentType:String};let testSendEnabled:Bool;let production:Bool?;let photos:[Photo]}
 private struct GroupPhotoUpload:Decodable {let id:String}
 private struct GroupPhotoDownload:Decodable {let url:URL}
 
@@ -847,6 +847,7 @@ private struct LiveInstitutionThread:View {
     @State private var attachmentLabel=""
     @State private var attachmentError=""
     @State private var photoTestEnabled=false
+    @State private var photoProduction=false
     @State private var photoIDs:Set<String>=[]
     @State private var uploadedPhotoID=""
     @State private var photoMessageID=""
@@ -936,7 +937,7 @@ private struct LiveInstitutionThread:View {
                         Text("Attachment preview · not sent").font(.headline)
                         if let previewImage{Image(uiImage:previewImage).resizable().scaledToFit().frame(maxHeight:160)}
                         Text(attachmentLabel).font(.caption)
-                        Text(previewImage != nil && photoTestEnabled ? "Controlled photo test · no points charged. Photo must pass security scanning." : "Photo delivery is unavailable until enabled and verified by the service.").font(.caption)
+                        Text(previewImage != nil && photoTestEnabled ? (photoProduction ? "Photo will be delivered after security scanning." : "Controlled photo test · no points charged. Photo must pass security scanning.") : "Photo delivery is unavailable until enabled and verified by the service.").font(.caption)
                         Button("Remove attachment"){previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";attachmentError=""}.disabled(busy)
                         if !photoTestEnabled && hasText{Button("Send text only"){previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";attachmentError="";Task{await send()}}.disabled(busy || !loaded)}
                     }.padding(8)
@@ -967,7 +968,7 @@ private struct LiveInstitutionThread:View {
                 activityCreator=nil;attachmentError="Event draft added. Send as text; RSVP is not available yet."
             })
         }
-        .confirmationDialog("Send photo in controlled test?",isPresented:$confirmPhoto,titleVisibility:.visible){Button("Send test photo"){Task{await sendPhoto()}};Button("Cancel",role:.cancel){}}message:{Text("No points will be charged in this controlled test. The image must pass security scanning.")}
+        .confirmationDialog(photoProduction ? "Send photo?" : "Send photo in controlled test?",isPresented:$confirmPhoto,titleVisibility:.visible){Button(photoProduction ? "Send photo" : "Send test photo"){Task{await sendPhoto()}};Button("Cancel",role:.cancel){}}message:{Text("The image must pass security scanning before delivery. No points will be charged.")}
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(item:$profileMessage){message in
             RoomSenderProfileView(path:path+"/"+message.id+"/profile",token:token)
@@ -1018,7 +1019,7 @@ private struct LiveInstitutionThread:View {
         guard !Task.isCancelled else{return}
         messages=result.messages;loaded=true;status=""
         if let response:LiveRoomPollList=try? await liveRequest(pollsPath,token:token),!Task.isCancelled{polls=Dictionary(uniqueKeysWithValues:response.polls.map{($0.id,$0)});pollsReady=true}else{polls=[:];pollsReady=false}
-        if let photos:GroupPhotoList=try? await liveRequest(photosPath,token:token),!Task.isCancelled{photoTestEnabled=photos.testSendEnabled;photoIDs=Set(photos.photos.map(\.id))}else{photoTestEnabled=false;photoIDs=[]}
+        if let photos:GroupPhotoList=try? await liveRequest(photosPath,token:token),!Task.isCancelled{photoTestEnabled=photos.testSendEnabled;photoProduction=photos.production==true;photoIDs=Set(photos.photos.map(\.id))}else{photoTestEnabled=false;photoProduction=false;photoIDs=[]}
     }
     @MainActor private func createPoll(_ question:String,_ options:[String],_ multiple:Bool,_ ends:Int64?,_ id:String) async throws{
         var payload:[String:Any]=["id":id,"question":question,"options":options,"multiple":multiple]
@@ -1044,6 +1045,13 @@ private struct LiveInstitutionThread:View {
                 let (data,response)=try await liveNetwork.data(for:request)
                 guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode) else{throw LiveError(text:(try? JSONDecoder().decode(LiveFailure.self,from:data).error) ?? "Photo upload unavailable.")}
                 uploadedPhotoID=try JSONDecoder().decode(GroupPhotoUpload.self,from:data).id
+            }
+            for _ in 0..<15 {
+                struct Scan:Decodable{let state:String;let scanStatus:String}
+                let file:Scan=try await liveRequest("/v1/storage/files/"+uploadedPhotoID,token:token)
+                if file.scanStatus == "clean"{break}
+                if file.scanStatus == "rejected"{throw LiveError(text:"Photo rejected by security scanning. Remove this attachment.")}
+                try await Task.sleep(nanoseconds:2_000_000_000)
             }
             if photoMessageID.isEmpty{photoMessageID=UUID().uuidString.lowercased()}
             let _:LiveOK=try await liveRequest(photosPath,["id":photoMessageID,"fileId":uploadedPhotoID,"text":caption],token:token)

@@ -390,7 +390,8 @@
         "apps/api/tests/storage.test.mjs",
         "docs/production-spaces.md",
         "Local composer attachment selection and preview; no upload or delivery change.",
-        "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled."
+        "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled.",
+        "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
@@ -1077,7 +1078,8 @@
         "apps/app/src/LiveNotifications.tsx",
         "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt",
         "apps/ios/Schoolday/LiveSchooldayView.swift",
-        "docs/cross-platform-permissions.md"
+        "docs/cross-platform-permissions.md",
+        "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false,
@@ -1098,7 +1100,8 @@
       "acceptance": "Contextual camera access, local preview, retake/cancel, bounded image/video capture, strip unnecessary metadata, explicit send through authorized attachment flow; test denial, interruption and compatibility. System camera photo capture and gallery preview are wired in group composer on iOS/Android/Web. Android camera currently returns a thumbnail; browser capture is device-dependent. Full-resolution capture, video capture, metadata stripping, persistent drafts and secure sending remain pending. Controlled group photo reference API and iOS upload/publish/view integration added, disabled by default; scanner service, actual end-to-end tests, web/Android send UI, approved points debit and production readiness remain pending.",
       "evidence": [
         "Native and browser group composer camera/gallery local preview and file selection source; CI/device validation and secure send pending.",
-        "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled."
+        "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled.",
+        "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false,
@@ -1133,7 +1136,9 @@
       ],
       "platform": "Android + iOS + web",
       "acceptance": "Scoped system pickers/browser file selection, no broad library access; validate content and size, preview and confirm, authorized attachment flow, cancellation and unsupported-type tests.",
-      "evidence": [],
+      "evidence": [
+        "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending."
+      ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false,
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."

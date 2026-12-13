@@ -16,7 +16,8 @@
     "check:runtime": "node src/server.mjs --check-config",
     "build:app-platform": "node scripts/build-content.mjs --app-platform",
     "storage:smoke": "node scripts/test-spaces.mjs",
-    "payments:preflight": "node scripts/check-production-payments.mjs"
+    "payments:preflight": "node scripts/check-production-payments.mjs",
+    "storage:scan": "node scripts/scan-storage.mjs"
   },
   "dependencies": {
     "hono": "^4.10.0",

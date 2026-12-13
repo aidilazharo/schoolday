@@ -1,0 +1,3 @@
+import test from 'node:test';import assert from 'node:assert/strict';import {createHash} from 'node:crypto';import {scanBytes} from '../scripts/scan-storage.mjs';
+const bytes=Buffer.from([255,216,255,1]);const row={size_bytes:bytes.length,sha256:createHash('sha256').update(bytes).digest('hex'),content_type:'image/jpeg',filename:'photo.jpg'};
+test('scanner requires exact uploaded bytes and verdict',async()=>{assert.equal(await scanBytes(row,bytes,async()=> 'clean'),'clean');assert.equal(await scanBytes(row,bytes,async()=> 'pending'),'pending');assert.equal(await scanBytes({...row,sha256:'0'.repeat(64)},bytes,async()=>{throw Error('must not scan')}),'rejected')});
