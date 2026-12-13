@@ -38,6 +38,7 @@ import java.util.UUID
 
 internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberjaya"->"school";"my-smk-cyberjaya"->"secondary";"my-um"->"university";else->id}
 
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable fun LiveSchoolday(){
     val context=LocalContext.current
     val scope=rememberCoroutineScope()
@@ -97,6 +98,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     var joinedRoomId by remember(session?.id){mutableStateOf("")}
     var groupThreadOpen by remember(session?.id){mutableStateOf(false)}
     var menuCategory by remember(session?.id){mutableStateOf("Connect")}
+    var submenuCategory by remember(session?.id){mutableStateOf<String?>(null)}
     var quizRevision by remember(session?.id){mutableStateOf(0)}
     var target by remember{mutableStateOf("")}
     var pairing by remember{mutableStateOf("")}
@@ -207,35 +209,36 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
         LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){try{refreshSchooldayPush(context,token)}catch(e:CancellationException){throw e}catch(_:Exception){};delay(300000)}}
         key(session?.token,quizRevision){StartupQuiz(session?.token)}
+        fun returnToSubmenu(){submenuCategory=menuCategory;page="Chats";joinedRoomId="";nearbyEnabled=false}
         val activeSession=session
         // Android system back returns to the current module menu; room threads own their back handling.
         androidx.activity.compose.BackHandler(enabled=activeSession!=null && page!="Chats" && !busy){
             when(page){
                 "Notifications"->page="Profile"
                 "ModuleMenu"->{menuCategory="Connect";joinedRoomId="";page="Chats";nearbyEnabled=false}
-                else->page="ModuleMenu"
+                else->returnToSubmenu()
             }
         }
         if(activeSession!=null)PushPermissionOnboarding(activeSession.token)
         if(activeSession!=null&&page=="Chats"){
-            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{page="ModuleMenu"},{groupThreadOpen=it})}
+            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{submenuCategory="Connect"},{groupThreadOpen=it})}
         }else if(activeSession!=null&&page=="Institutions"){
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&(page=="Calls"||page=="Friends")){
-            key(activeSession.id,page){LiveConnect(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
+            key(activeSession.id,page){LiveConnect(page,activeSession.token,Modifier.weight(1f)){returnToSubmenu()}}
         }else if(activeSession!=null&&page=="Games"){
             LiveTicTacToe(activeSession.token,Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Notifications"){
             key(activeSession.id){LiveNotifications(activeSession.token,Modifier.weight(1f)){page="Profile"}}
         }else if(activeSession!=null&&page in liveLearnModules){
-            key(activeSession.id,page){LiveLearning(page,activeSession.token,Modifier.weight(1f),{page="ModuleMenu"},{quizRevision++})}
+            key(activeSession.id,page){LiveLearning(page,activeSession.token,Modifier.weight(1f),{returnToSubmenu()},{quizRevision++})}
         }else if(activeSession!=null&&page in liveMeModules){
-            key(activeSession.id,page){LiveMe(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
+            key(activeSession.id,page){LiveMe(page,activeSession.token,Modifier.weight(1f)){returnToSubmenu()}}
         }else if(activeSession!=null&&page in liveAwardModules){
-            key(activeSession.id,page){LiveAwards(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
+            key(activeSession.id,page){LiveAwards(page,activeSession.token,Modifier.weight(1f)){returnToSubmenu()}}
         }else if(activeSession!=null&&page=="VersionUpdates"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                TextButton(onClick={page="ModuleMenu"}){Text("‹ Me")}
+                TextButton(onClick={returnToSubmenu()}){Text("‹ Me")}
                 Text("Version updates",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics{heading()})
                 Text("Version "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.titleLarge)
                 Text("What's new",style=MaterialTheme.typography.titleMedium)
@@ -245,7 +248,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             }
         }else if(activeSession!=null&&page=="Credits"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                TextButton(onClick={page="ModuleMenu"}){Text("‹ Me")}
+                TextButton(onClick={returnToSubmenu()}){Text("‹ Me")}
                 Text("Credits",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics{heading()})
                 Text("Schoolday",style=MaterialTheme.typography.titleLarge)
                 TextButton(onClick={page="VersionUpdates"}){Text("Version "+BuildConfig.VERSION_NAME)}
@@ -256,24 +259,10 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                 val uriHandler=androidx.compose.ui.platform.LocalUriHandler.current
                 TextButton(onClick={uriHandler.openUri("https://schoolday.my/")}){Text("schoolday.my")}
             }
-        }else if(activeSession!=null&&page=="ModuleMenu"){
-            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-                Text(ModuleNavigation.label(menuCategory,"en"),style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics{heading()})
-                
-                if(menuCategory=="Achievements")AutomaticActivityLeaderboard(activeSession.token)
-                SchoolModules.destinations(menuCategory,"",false,age=18).forEach{m->
-                    val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games","Calls","Friends") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
-                    OutlinedButton(onClick={page=m.id},enabled=available,modifier=Modifier.fillMaxWidth()){
-                        Column(Modifier.weight(1f)){Text(ModuleNavigation.label(m.id,"en"));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)}
-                    }
-                }
-                if(menuCategory=="Me"){
-                    Column(Modifier.fillMaxWidth().padding(top=12.dp),horizontalAlignment=Alignment.CenterHorizontally){
-                        TextButton(onClick={page="VersionUpdates"}){Text("Version "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.bodySmall)}
-                        TextButton(onClick={page="Credits"}){Text("Credits")}
-                    }
-                }
-                if(menuCategory=="Connect"){OutlinedButton(onClick={joinedRoomId="";menuCategory="Connect";page="Chats"},modifier=Modifier.fillMaxWidth()){Text("Join group")};OutlinedButton(onClick={page="Private"},modifier=Modifier.fillMaxWidth()){Text("Private chat")}}
+        }else if(activeSession!=null&&page=="Rankings"){
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp)){
+                TextButton(onClick={returnToSubmenu()}){Text("‹ Awards")}
+                AutomaticActivityLeaderboard(activeSession.token)
             }
         }else{
         Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(20.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
@@ -316,6 +305,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     val verified=parseLiveSession(v);LiveSessionStore.save(context,verified.token);session=verified
                     challenge="";code="";nric="";fullName="";email="";birthYear="";if(v.optInt("welcomePointsGranted",0)==100)status="Welcome to Schoolday! You received 100 activity points."
                 }},enabled=!busy&&code.length==6){Text("Verify code")}
+                if(!registering)TextButton(onClick={sendLoginCode(false)},enabled=!busy&&resendSeconds==0){Text(if(resendSeconds>0)"Resend in "+resendSeconds+"s" else "Resend same code")}
                 TextButton(onClick={challenge="";code="";status=""},enabled=!busy){Text(if(resendSeconds>0)"Change email · resend in ${resendSeconds}s" else "Use another email or request a new code")}
             }
         }else{
@@ -398,12 +388,30 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         }else HorizontalDivider()
         }
         }
+        if(activeSession!=null)submenuCategory?.let{category->
+            ModalBottomSheet(onDismissRequest={submenuCategory=null}){
+                Column(Modifier.fillMaxWidth().heightIn(max=520.dp).verticalScroll(rememberScrollState()).padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Row(verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleLarge);TextButton(onClick={submenuCategory=null}){Text("Close")}}
+                    fun choose(destination:String){menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false}
+                    if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth()){Text("Top 5 rankings")}
+                    SchoolModules.destinations(category,"",false,age=18).forEach{m->
+                        val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games","Calls","Friends") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
+                        TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth()){
+                            ModuleIcon(m.id,MaterialTheme.colorScheme.primary);Spacer(Modifier.width(12.dp));Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)
+                        }
+                    }
+                    if(category=="Connect"){TextButton(onClick={choose("Institutions")}){Text("Join group")};TextButton(onClick={choose("Private")}){Text("Private chat")}}
+                    if(category=="Me"){TextButton(onClick={choose("VersionUpdates")}){Text("Version "+BuildConfig.VERSION_NAME)};TextButton(onClick={choose("Credits")}){Text("Credits")}}
+                    Spacer(Modifier.height(12.dp))
+                }
+            }
+        }
         if(activeSession!=null&&!(page=="Chats"&&groupThreadOpen)){
             HorizontalDivider()
             NavigationBar(containerColor=Color.White){
                 listOf("Connect","Learn","Achievements","Me").forEach{name->
                     val selected=menuCategory==name
-                    NavigationBarItem(selected=selected,onClick={if(!busy){menuCategory=name;joinedRoomId="";page=if(name=="Connect")"Chats" else "ModuleMenu";nearbyEnabled=false}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color(0xFF171717),selectedTextColor=Color(0xFF171717),unselectedIconColor=Color(0xFF666666),unselectedTextColor=Color(0xFF666666),indicatorColor=Color.Transparent))
+                    NavigationBarItem(selected=selected,onClick={if(!busy){submenuCategory=name}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color(0xFF171717),selectedTextColor=Color(0xFF171717),unselectedIconColor=Color(0xFF666666),unselectedTextColor=Color(0xFF666666),indicatorColor=Color.Transparent))
                 }
             }
         }

@@ -135,6 +135,10 @@ struct LiveSchooldayView: View {
     @State private var joinedRoomID:String?
     @State private var groupThreadOpen=false
     @State private var menuCategory = "Connect"
+    @State private var submenuCategory = "Connect"
+    @State private var showSubmenu = false
+    private func selectSubmenu(_ destination:String){menuCategory=submenuCategory;joinedRoomID=nil;page=destination;nearbyEnabled=false;showSubmenu=false}
+    private func returnToSubmenu(){submenuCategory=menuCategory;joinedRoomID=nil;page="Chats";nearbyEnabled=false;showSubmenu=true}
     @State private var menuOpen = false
     @State private var target = ""
     @State private var pairing = ""
@@ -175,24 +179,24 @@ struct LiveSchooldayView: View {
         NavigationStack {
             Group {
             if let session, page == "Chats" {
-                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onMore:{page="ModuleMenu"},onThreadChanged:{groupThreadOpen=$0}).id(session.user.id)
+                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0}).id(session.user.id)
             } else if let session, page == "Institutions" {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Calls" || page == "Friends" {
-                LiveConnectView(mode:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
+                LiveConnectView(mode:page,token:session.token,onBack:{returnToSubmenu()}).id(session.user.id+page)
             } else if let session, page == "Games" {
                 LiveTicTacToeView(token:session.token,balance:$learningBalance)
             } else if let session, page=="Notifications" {
                 LiveNotificationsView(token:session.token,onBack:{page="Profile"}).id(session.user.id)
             } else if let session, liveLearnModules.contains(page) {
-                LiveLearningView(module:page,token:session.token,onBack:{page="ModuleMenu"},onQuiz:{showStartupQuiz=true}).id(session.user.id+page)
+                LiveLearningView(module:page,token:session.token,onBack:{returnToSubmenu()},onQuiz:{showStartupQuiz=true}).id(session.user.id+page)
             } else if let session, liveMeModules.contains(page) {
-                LiveMeView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
+                LiveMeView(module:page,token:session.token,onBack:{returnToSubmenu()}).id(session.user.id+page)
             } else if let session, liveAwardModules.contains(page) {
-                LiveAwardsView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
+                LiveAwardsView(module:page,token:session.token,onBack:{returnToSubmenu()}).id(session.user.id+page)
             } else if session != nil, page == "VersionUpdates" {
                 Form {
-                    Section {Button("‹ Me"){page="ModuleMenu"};Text("Version updates").font(.title2.bold())}
+                    Section {Button("‹ Me"){returnToSubmenu()};Text("Version updates").font(.title2.bold())}
                     Section {Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")).font(.headline)}
                     Section("What's new"){
                         let raw=Bundle.main.url(forResource:"release-notes",withExtension:"txt").flatMap{try? String(contentsOf:$0,encoding:.utf8)} ?? ""
@@ -203,7 +207,7 @@ struct LiveSchooldayView: View {
                 }
             } else if session != nil, page == "Credits" {
                 Form {
-                    Section {Button("‹ Me"){page="ModuleMenu"};Text("Credits").font(.title2.bold())}
+                    Section {Button("‹ Me"){returnToSubmenu()};Text("Credits").font(.title2.bold())}
                     Section("Schoolday"){
                         Button("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")){page="VersionUpdates"}
                         Text("Developed by the Schoolday project.")
@@ -214,29 +218,8 @@ struct LiveSchooldayView: View {
                         Text("Thank you to the educators, learners, families, testers and open-source communities supporting Schoolday.")
                     }
                 }
-            } else if let session, page == "ModuleMenu" {
-                Form {
-                    
-                    if menuCategory=="Achievements"{LiveLeaderboardSection(token:session.token)}
-                    Section(ModuleNavigation.label(menuCategory,"en")){
-                        ForEach(SchoolModules.destinations(menuCategory,"",minor:false,age:18)) { m in
-                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" || m.id == "Games" || m.id == "Calls" || m.id == "Friends" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id) {
-                                Button { page=m.id } label:{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id))}
-                            }else{
-                                HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text("In development").font(.caption).foregroundStyle(.secondary)}
-                            }
-                        }
-                        if menuCategory == "Connect" { Button {joinedRoomID=nil;menuCategory="Connect";page="Chats"} label:{Label("Join group",systemImage:"person.2.badge.plus")};Button {page="Private"} label:{Label("Private chat",systemImage:"lock.bubble")} }
-                    }
-                    if menuCategory == "Me" {
-                        Section {
-                            VStack(spacing:4){
-                                Button("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")){page="VersionUpdates"}.font(.footnote).frame(minHeight:44)
-                                Button("Credits"){page="Credits"}.font(.footnote).frame(minHeight:44)
-                            }.frame(maxWidth:.infinity)
-                        }.listRowBackground(Color.clear)
-                    }
-                }
+            } else if let session, page == "Rankings" {
+                Form {Section{Button("‹ Awards"){returnToSubmenu()}};LiveLeaderboardSection(token:session.token)}
             } else {
             Form {
                 if let session {
@@ -346,6 +329,7 @@ struct LiveSchooldayView: View {
                                 let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);session=verified
                                 code="";self.challenge=nil;name="";nric="";email="";birthYear="";status=verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : ""
                             } }.disabled(busy || code.count != 6)
+                            if !registering{Button(resendSeconds>0 ? "Resend in "+String(resendSeconds)+"s":"Resend same code"){sendLoginCode(registration:false)}.disabled(busy || resendSeconds>0)}
                             Button(resendSeconds > 0 ? "Change email · resend in \(resendSeconds)s" : "Use another email or request a new code") { challenge=nil;code="";status="" }.disabled(busy)
                         }
                     }
@@ -373,7 +357,7 @@ struct LiveSchooldayView: View {
                 if session != nil && !(page=="Chats" && groupThreadOpen) {
                     HStack(spacing:0){
                         ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
-                            Button { if !busy { menuCategory=name;joinedRoomID=nil;page=name=="Connect" ? "Chats":"ModuleMenu";nearbyEnabled=false } } label:{
+                            Button { if !busy { submenuCategory=name;showSubmenu=true } } label:{
                                 VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.system(size:22,weight:menuCategory==name ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(menuCategory==name ? .semibold : .regular)).multilineTextAlignment(.center).lineLimit(2)}
                                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(menuCategory==name ? Color.primary : Color.secondary).contentShape(Rectangle())
                             }.buttonStyle(.plain).disabled(busy).accessibilityLabel(ModuleNavigation.label(name,"en")).accessibilityAddTraits(menuCategory==name ? .isSelected:[])
@@ -381,6 +365,23 @@ struct LiveSchooldayView: View {
                     }.padding(.top,5).background(.bar)
                 }
             }
+        }
+        .sheet(isPresented:$showSubmenu){
+            VStack(alignment:.leading,spacing:8){
+                HStack{Text(ModuleNavigation.label(submenuCategory,"en")).font(.title3.bold());Spacer();Button("Close"){showSubmenu=false}}
+                ScrollView{
+                    VStack(alignment:.leading,spacing:4){
+                        if submenuCategory=="Achievements"{Button("Top 5 rankings"){selectSubmenu("Rankings")}.frame(minHeight:44)}
+                        ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18)){m in
+                            let available=m.id=="Chats" || m.id=="Institutions" || m.id=="Profile" || m.id=="Quiz" || m.id=="Games" || m.id=="Calls" || m.id=="Friends" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id)
+                            Button{selectSubmenu(m.id)}label:{HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();if !available{Text("In development").font(.caption).foregroundStyle(.secondary)}}.frame(minHeight:44).contentShape(Rectangle())}.disabled(!available)
+                            Divider()
+                        }
+                        if submenuCategory=="Connect"{Button{selectSubmenu("Institutions")}label:{Label("Join group",systemImage:"person.2.badge.plus")}.frame(minHeight:44);Button{selectSubmenu("Private")}label:{Label("Private chat",systemImage:"lock.bubble")}.frame(minHeight:44)}
+                        if submenuCategory=="Me"{Button("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")){selectSubmenu("VersionUpdates")}.frame(minHeight:44);Button("Credits"){selectSubmenu("Credits")}.frame(minHeight:44)}
+                    }.buttonStyle(.borderless)
+                }
+            }.padding(20).presentationDetents([.medium,.large]).presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $showStartupQuiz) {
             StartupQuizSheet(token: session?.token, showing: $showStartupQuiz, balance: $learningBalance)
@@ -496,7 +497,7 @@ struct LiveSchooldayView: View {
             }
         }
     }
-    private func reset() { SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
+    private func reset() { showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
