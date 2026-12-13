@@ -9,6 +9,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.Alignment
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.StrokeCap
@@ -305,6 +306,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             }
         }else{
             if(page=="Profile"){
+            ProfileAvatar(s.token,s.name.take(1).uppercase())
             Text(s.name.uppercase(java.util.Locale.ROOT),style=MaterialTheme.typography.headlineSmall);Text(s.email)
             Text("Private account details",style=MaterialTheme.typography.labelSmall)
             NotificationEntry(s.token){page="Notifications"}
@@ -612,4 +614,32 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
   if(details.isNotEmpty())Text(details)
  }
  if(status.isNotEmpty())Text(status)
+}
+
+@Composable private fun ProfileAvatar(token:String,initial:String){
+    val context=LocalContext.current;val scope=rememberCoroutineScope();val path="/v1/auth/me/avatar"
+    var value by remember(token){mutableStateOf<JSONObject?>(null)};var bitmap by remember(token){mutableStateOf<android.graphics.Bitmap?>(null)};var busy by remember(token){mutableStateOf(false)};var status by remember(token){mutableStateOf("")}
+    suspend fun load(){val v=LiveTransport.request(path,token=token);val image=v.optString("image","");bitmap=if(image.isEmpty()||image=="null")null else{val b=android.util.Base64.decode(image,android.util.Base64.DEFAULT);require(b.size<=262144);android.graphics.BitmapFactory.decodeByteArray(b,0,b.size)};value=v}
+    val picker=androidx.activity.compose.rememberLauncherForActivityResult(androidx.activity.result.contract.ActivityResultContracts.GetContent()){uri->
+        if(uri!=null&&!busy){busy=true;scope.launch{try{
+            val jpg=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){
+                val bytes=context.contentResolver.openInputStream(uri)?.use{input->val out=java.io.ByteArrayOutputStream();val buf=ByteArray(16384);while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=10485760);out.write(buf,0,n)};out.toByteArray()}?:error("Photo unavailable")
+                val bounds=android.graphics.BitmapFactory.Options().apply{inJustDecodeBounds=true};android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds);require(bounds.outWidth>0&&bounds.outHeight>0)
+                var sample=1;while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1024)sample*=2
+                val src=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})?:error("Unsupported photo")
+                val side=minOf(src.width,src.height);val crop=android.graphics.Bitmap.createBitmap(src,(src.width-side)/2,(src.height-side)/2,side,side);val resized=android.graphics.Bitmap.createScaledBitmap(crop,384,384,true);val out=java.io.ByteArrayOutputStream();require(resized.compress(android.graphics.Bitmap.CompressFormat.JPEG,82,out));out.toByteArray().also{require(it.size<=262144)}
+            }
+            val id=LiveTransport.uploadAvatar(jpg,token);LiveTransport.request(path,JSONObject().put("action","set").put("fileId",id),token);load();status="Photo saved. Awaiting security scan."
+        }catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Unable to update photo"}finally{busy=false}}}
+    }
+    LaunchedEffect(token){try{load()}catch(e:CancellationException){throw e}catch(_:Exception){status="Avatar unavailable."}}
+    LaunchedEffect(token,value?.optString("state")){while(value?.optString("state")=="pending"){delay(4000);try{load()}catch(e:CancellationException){throw e}catch(_:Exception){break}}}
+    Column{
+        Box(Modifier.size(76.dp).background(MaterialTheme.colorScheme.surfaceVariant,CircleShape).clickable(enabled=!busy&&value?.optBoolean("uploadEnabled")==true){picker.launch("image/*")},contentAlignment=Alignment.Center){val image=bitmap;if(image!=null)androidx.compose.foundation.Image(image.asImageBitmap(),"Your avatar",modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)else Text(initial,style=MaterialTheme.typography.headlineLarge)}
+        TextButton(enabled=!busy&&value?.optBoolean("uploadEnabled")==true,onClick={picker.launch("image/*")}){Text("Change photo")}
+        if(value?.optString("state")?.let{it!="none"}==true)TextButton(enabled=!busy,onClick={busy=true;scope.launch{try{LiveTransport.request(path,JSONObject().put("action","remove"),token);load();status="Photo removed."}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to remove photo"}finally{busy=false}}}){Text("Remove photo")}
+        if(value?.optString("state")=="pending")Text("Awaiting security scan.")
+        if(value?.optString("state")=="rejected")Text("Photo rejected. Choose another.")
+        if(status.isNotEmpty())Text(status)
+    }
 }

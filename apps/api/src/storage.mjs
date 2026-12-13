@@ -108,6 +108,8 @@ export async function storageRoute({req,res,path,storage,user,pool,transaction,r
       if(!locked)fail(404,'File unavailable');
       const schema=await one(db,"SELECT to_regclass('public.institution_room_photos') IS NOT NULL AS ready",[]);
       if(schema?.ready&&await one(db,'SELECT message_id FROM institution_room_photos WHERE file_id=$1',[row.id]))fail(409,'File is attached to a group message');
+      const avatarSchema=await one(db,"SELECT to_regclass('public.account_avatars') IS NOT NULL AS ready",[]);
+      if(avatarSchema?.ready&&await one(db,'SELECT user_id FROM account_avatars WHERE file_id=$1',[row.id]))fail(409,'Remove the avatar reference before deleting its file');
       return db.query("UPDATE storage_files SET state='deleting',updated=$3 WHERE id=$1 AND owner_id=$2 AND state IN ('quarantined','failed','deleting') RETURNING id",[row.id,user.id,clock()]);
     });
     if(!result.rowCount)fail(409,'File unavailable');

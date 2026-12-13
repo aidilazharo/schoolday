@@ -74,6 +74,13 @@ internal object LiveTransport {
             v
         }finally{con.disconnect()}
     }
+    suspend fun uploadAvatar(bytes:ByteArray,token:String):String=withContext(Dispatchers.IO){
+        require(configured()&&bytes.size in 1..262144)
+        val con=URL(base+"/v1/storage/upload").openConnection() as HttpsURLConnection
+        try{con.connectTimeout=20000;con.readTimeout=45000;con.instanceFollowRedirects=false;con.useCaches=false;con.requestMethod="POST";con.doOutput=true;con.setRequestProperty("Authorization","Bearer "+token);con.setRequestProperty("Content-Type","image/jpeg");con.setRequestProperty("X-Schoolday-Filename","avatar.jpg");con.setFixedLengthStreamingMode(bytes.size);con.outputStream.use{it.write(bytes)}
+            val code=con.responseCode;val stream=if(code in 200..299)con.inputStream else con.errorStream;val result=JSONObject(stream?.bufferedReader(Charsets.UTF_8)?.use{it.readText()}?:"{}");if(code !in 200..299)throw LiveHttpError(code,result.optString("error","Upload failed"));result.getString("id")
+        }finally{con.disconnect()}
+    }
     fun seal(chat:LiveChat,id:String,sender:String,text:String):String {
         val nonce=ByteArray(12);SecureRandom().nextBytes(nonce)
         val c=Cipher.getInstance("AES/GCM/NoPadding")

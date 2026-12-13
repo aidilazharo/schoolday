@@ -1,11 +1,13 @@
+import {avatarRoute} from './avatars.mjs';
 import {randomUUID} from 'node:crypto';
 const root='/v1/auth/me',DAY=86400000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const clean=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)?v.trim():null;
 const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
 const categories=new Set(['technical','safety','account','privacy','feedback']);
-export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest}){
+export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest,storage}){
  const id=user.id,now=clock();
+ if(path===root+'/avatar')return avatarRoute({req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage});
  if(path===root+'/settings'&&req.method==='GET'){
   await rate('me:settings:'+id,120);
   const {rows}=await pool.query('SELECT expires,(digest=$2) AS current FROM sessions WHERE user_id=$1 AND expires>$3 ORDER BY (digest=$2) DESC,expires DESC LIMIT 100',[id,currentDigest,now]);

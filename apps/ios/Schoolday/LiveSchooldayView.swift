@@ -237,7 +237,7 @@ struct LiveSchooldayView: View {
                 if let session {
                     if page == "Profile" {
                     Section("Account") {
-                        HStack{Image(systemName:"person.crop.circle.fill").font(.system(size:48));Text(session.user.fullName.uppercased()).font(.title2.bold())}
+                        HStack(alignment:.top){ProfileAvatarView(token:session.token);Text(session.user.fullName.uppercased()).font(.title2.bold())}
                         Text(session.user.email).font(.caption)
                         Text("Private account details").font(.caption).foregroundStyle(.secondary)
                         Button{page="Notifications"}label:{Label("Notifications & permissions",systemImage:"bell")}
@@ -2142,4 +2142,42 @@ private struct LiveSubgroupsView:View{
     }
     @MainActor private func load() async{do{result=try await liveRequest(path,token:token)}catch{result=nil;status="Sub-groups unavailable."}}
     @MainActor private func act(_ payload:[String:Any]){guard !busy else{return};busy=true;Task{defer{busy=false};do{struct Saved:Decodable{let roomId:String};let _:Saved=try await liveRequest(path,payload,token:token);name="";await load();status="Saved. Refresh Connect to open the group."}catch{status=error.localizedDescription}}}
+}
+
+private struct ProfileAvatarView:View{
+    struct Avatar:Decodable{let state:String;let uploadEnabled:Bool;let image:String?}
+    let token:String
+    @State private var value:Avatar?
+    @State private var item:PhotosPickerItem?
+    @State private var busy=false
+    @State private var status=""
+    private let path="/v1/auth/me/avatar"
+    var body:some View{
+        VStack(alignment:.leading,spacing:4){
+            PhotosPicker(selection:$item,matching:.images){
+                if let encoded=value?.image,let data=Data(base64Encoded:encoded),data.count<=262144,let photo=UIImage(data:data){Image(uiImage:photo).resizable().scaledToFill().frame(width:64,height:64).clipShape(Circle())}else{Image(systemName:"person.crop.circle.fill").font(.system(size:64))}
+            }.buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true).accessibilityLabel("Change profile photo")
+            PhotosPicker("Change photo",selection:$item,matching:.images).font(.caption).buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true)
+            if let value,value.state != "none"{Button("Remove photo",role:.destructive){Task{await remove()}}.font(.caption).buttonStyle(.borderless).disabled(busy)}
+            if value?.state=="pending"{Text("Awaiting security scan.").font(.caption2)}
+            if value?.state=="rejected"{Text("Photo rejected. Choose another.").font(.caption2)}
+            if !status.isEmpty{Text(status).font(.caption2)}
+        }.task(id:token){await load()}.task(id:item){if let item{await change(item)}}.task(id:value?.state){while value?.state=="pending"{do{try await Task.sleep(nanoseconds:4_000_000_000)}catch{return};if Task.isCancelled{return};await load()}}
+    }
+    @MainActor private func load() async{do{value=try await liveRequest(path,token:token)}catch{if !Task.isCancelled{status="Avatar unavailable."}}}
+    @MainActor private func change(_ selected:PhotosPickerItem) async{
+        guard !busy,value?.uploadEnabled==true else{return};busy=true;defer{busy=false;item=nil}
+        do{
+            guard let data=try await selected.loadTransferable(type:Data.self),data.count<=10485760,let source=CGImageSourceCreateWithData(data as CFData,nil),let thumb=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:768,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary)else{throw LiveError(text:"Select a supported photo up to 10 MB.")}
+            let side=min(thumb.width,thumb.height)
+            guard let square=thumb.cropping(to:CGRect(x:CGFloat(thumb.width-side)/2,y:CGFloat(thumb.height-side)/2,width:CGFloat(side),height:CGFloat(side)))else{throw LiveError(text:"Invalid photo")}
+            let format=UIGraphicsImageRendererFormat();format.scale=1;format.opaque=true
+            let image=UIGraphicsImageRenderer(size:CGSize(width:384,height:384),format:format).image{ctx in UIColor.white.setFill();ctx.fill(CGRect(x:0,y:0,width:384,height:384));UIImage(cgImage:square).draw(in:CGRect(x:0,y:0,width:384,height:384))}
+            guard let bytes=image.jpegData(compressionQuality:0.82),bytes.count<=262144,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload")else{throw LiveError(text:"Unable to prepare photo.")}
+            var req=URLRequest(url:url);req.httpMethod="POST";req.timeoutInterval=45;req.httpBody=bytes;req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization");req.setValue("image/jpeg",forHTTPHeaderField:"Content-Type");req.setValue("avatar.jpg",forHTTPHeaderField:"X-Schoolday-Filename")
+            let (response,meta)=try await liveNetwork.data(for:req);guard let http=meta as? HTTPURLResponse,(200..<300).contains(http.statusCode)else{throw LiveError(text:"Photo upload unavailable.")}
+            let uploaded=try JSONDecoder().decode(GroupPhotoUpload.self,from:response);let _:LiveOK=try await liveRequest(path,["action":"set","fileId":uploaded.id],token:token);await load();status="Photo saved. Awaiting security scan."
+        }catch{if !Task.isCancelled{status=error.localizedDescription}}
+    }
+    @MainActor private func remove() async{busy=true;defer{busy=false};do{let _:LiveOK=try await liveRequest(path,["action":"remove"],token:token);await load();status="Photo removed."}catch{status="Unable to remove photo."}}
 }
