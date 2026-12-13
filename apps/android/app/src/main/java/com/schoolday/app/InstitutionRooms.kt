@@ -197,6 +197,11 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var retryId by remember{mutableStateOf("")}
     var retryText by remember{mutableStateOf("")}
     val scope=rememberCoroutineScope()
+    val pollsPath="/v1/rooms/"+room.id+"/polls"
+    var polls by remember{mutableStateOf(emptyList<JSONObject>())}
+    var pollsReady by remember{mutableStateOf(false)}
+    var voting by remember{mutableStateOf(false)}
+    suspend fun loadPolls(){try{val a=LiveTransport.request(pollsPath,token=token).getJSONArray("polls");polls=(0 until a.length()).map{a.getJSONObject(it)};pollsReady=true}catch(e:CancellationException){throw e}catch(_:Exception){polls=emptyList();pollsReady=false}}
     var showMembers by remember{mutableStateOf(false)}
     var chatMenu by remember{mutableStateOf(false)}
     var attachments by remember{mutableStateOf(false)}
@@ -245,7 +250,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             "Videos"->galleryPicker.launch("video/*")
             "Documents"->documentPicker.launch("application/pdf")
             "Camera"->cameraPicker.launch(null)
-            "Poll","Event"->activityCreator=feature
+            "Poll"->if(pollsReady)activityCreator=feature else attachmentError="Live polls unavailable. Refresh after service update."
+            "Event"->activityCreator=feature
             "Quiz"->{val template="Quiz\nQuestion: \nA. \nB. \nC. \nD. ";draft=if(draft.isBlank())template else draft+"\n\n"+template;attachmentError="Quiz draft only. Interactive scoring is not available yet."}
             else->unavailable=feature
         }}catch(_:Exception){attachmentError="No compatible picker or camera is available."}
@@ -274,7 +280,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             Spacer(Modifier.height(12.dp))
         }
     }
-    activityCreator?.let{kind->ChatActivityCreatorDialog(kind,onClose={activityCreator=null},onDraft={value->draft=if(draft.isBlank())value else draft+"\n\n"+value;activityCreator=null;attachmentError="Draft added. Send as text; live voting and RSVP are not available yet."})}
+    activityCreator?.let{kind->ChatActivityCreatorDialog(kind,onPoll={payload->LiveTransport.request(pollsPath,payload,token);activityCreator=null;loadPolls()},onClose={activityCreator=null},onDraft={value->draft=if(draft.isBlank())value else draft+"\n\n"+value;activityCreator=null;attachmentError="Event draft added. RSVP is not available yet."})}
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
     var profileMessage by remember(room.id,token){mutableStateOf<String?>(null)}
@@ -301,7 +307,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     suspend fun refresh(){
         val a=LiveTransport.request(path,token=token).getJSONArray("messages")
         messages=(0 until a.length()).map{n->val m=a.getJSONObject(n);RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.optLong("created",0L))}
-        loaded=true;status=""
+        loaded=true;status="";loadPolls()
     }
     LaunchedEffect(token,room.id){while(true){
         try{if(!busy)refresh()}catch(e:CancellationException){throw e}catch(_:Exception){messages=emptyList();loaded=false;status="Room unavailable. Check access or connection."}
@@ -338,7 +344,13 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 Surface(color=if(m.own)Color(0xFFD9F7CA) else Color.White,contentColor=Color.Black,shape=RoundedCornerShape(12.dp),shadowElevation=1.dp,modifier=Modifier.widthIn(max=300.dp).weight(1f,fill=false)){
                     Column(Modifier.padding(horizontal=11.dp,vertical=7.dp)){
                         if(!m.own)Text(m.sender,modifier=Modifier.clickable(onClickLabel="Open public profile"){profileMessage=m.id},style=MaterialTheme.typography.labelSmall,color=Color(0xFF572890),fontWeight=FontWeight.SemiBold)
-                        Text(m.text)
+                        val poll=polls.firstOrNull{it.optString("id")==m.id}
+                        if(poll==null)Text(m.text)else{
+                            Text(poll.getString("question"),fontWeight=FontWeight.Bold)
+                            Text("Anonymous poll"+if(poll.optBoolean("closed"))" · Closed" else "")
+                            val opts=poll.getJSONArray("options");val counts=poll.getJSONArray("counts");val selected=poll.getJSONArray("selected");val mine=(0 until selected.length()).map{selected.getInt(it)}
+                            for(n in 0 until opts.length())TextButton(enabled=!voting&&room.canPost&&!poll.optBoolean("closed"),onClick={voting=true;scope.launch{try{val choices=if(n in mine)mine.filter{it!=n}else if(poll.optBoolean("multiple"))mine+n else listOf(n);LiveTransport.request(pollsPath+"/"+m.id+"/vote",JSONObject().put("choices",org.json.JSONArray(choices)),token);loadPolls()}catch(e:CancellationException){throw e}catch(_:Exception){status="Vote not confirmed. Retry."}finally{voting=false}}}){Text((if(n in mine)"✓ " else "")+opts.getString(n)+" · "+counts.optInt(n))}
+                        }
                         if(m.created>0)Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(m.created)),style=MaterialTheme.typography.labelSmall,color=Color(0xFF595959),modifier=Modifier.align(Alignment.End))
                     }
                 }
@@ -429,7 +441,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     }
 }
 
-@Composable private fun ChatActivityCreatorDialog(kind:String,onClose:()->Unit,onDraft:(String)->Unit){
+@Composable private fun ChatActivityCreatorDialog(kind:String,onClose:()->Unit,onDraft:(String)->Unit,onPoll:suspend (JSONObject)->Unit){
+    val scope=rememberCoroutineScope();val pollId=remember{java.util.UUID.randomUUID().toString()};var sending by remember{mutableStateOf(false)};var sendError by remember{mutableStateOf("")}
     val context=LocalContext.current
     var title by remember{mutableStateOf("")}
     var options by remember{mutableStateOf(listOf("",""))}
@@ -460,13 +473,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 Row(Modifier.fillMaxWidth(),verticalAlignment=Alignment.CenterVertically){
                     TextButton(onClick=onClose){Text("×",style=MaterialTheme.typography.titleLarge)}
                     Text("Create "+kind.lowercase(),modifier=Modifier.weight(1f),fontWeight=FontWeight.Bold)
-                    TextButton(enabled=valid,onClick={
+                    TextButton(enabled=valid&&!sending,onClick={
+                        if(kind=="Poll"){sending=true;sendError="";scope.launch{try{val payload=JSONObject().put("id",pollId).put("question",title.trim()).put("options",org.json.JSONArray(clean)).put("multiple",multiple);if(includeEnd)payload.put("ends",end);onPoll(payload)}catch(e:CancellationException){throw e}catch(_:Exception){sendError="Poll not confirmed. Retry."}finally{sending=false}};return@TextButton}
                         val value=if(kind=="Poll")buildList{add("Poll: "+title.trim());clean.forEachIndexed{n,v->add((n+1).toString()+". "+v)};add("Requested settings (not enforced in text mode): "+(if(multiple)"Multiple answers" else "Single answer")+"; "+(if(addOptions)"Others may add options" else "Fixed options")+"; "+(if(hideNames)"Hide voter names" else "Show voter names"));if(includeEnd)add("Ends: "+format(end))}.joinToString("\n") else listOf("Event: "+title.trim(),description.trim(),"Starts: "+format(start),if(includeEnd)"Ends: "+format(end) else "",if(location.isNotBlank())"Location: "+location.trim() else "","Requested reminder (not scheduled): "+reminder).filter{it.isNotEmpty()}.joinToString("\n")
                         if(value.toByteArray(Charsets.UTF_8).size<=4096)onDraft(value)
-                    }){Text("Add draft")}
+                    }){Text(if(kind=="Poll")"Publish poll" else "Add draft")}
                 }
                 Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(14.dp)){
-                    Text("Free · Text draft only. Live voting, anonymity, RSVP and reminders are not active.",style=MaterialTheme.typography.bodySmall)
+                    Text(if(kind=="Poll")"Free · Anonymous voting. Options are fixed." else "Event text draft only. RSVP and reminders are not active.",style=MaterialTheme.typography.bodySmall);if(sendError.isNotEmpty())Text(sendError,color=MaterialTheme.colorScheme.error)
                     if(kind=="Poll"){
                         Text("Question",fontWeight=FontWeight.Medium)
                         OutlinedTextField(title,{title=it.take(200)},placeholder={Text("Ask question")},modifier=Modifier.fillMaxWidth(),shape=RoundedCornerShape(22.dp))
@@ -475,7 +489,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                             options.forEachIndexed{n,value->Row(verticalAlignment=Alignment.CenterVertically){OutlinedTextField(value,{v->options=options.mapIndexed{j,x->if(n==j)v.take(100) else x}},placeholder={Text("Add")},modifier=Modifier.weight(1f));if(options.size>2)TextButton(onClick={options=options.filterIndexed{j,_->j!=n}}){Text("×")}}}
                             TextButton(enabled=options.size<12,onClick={options=options+""}){Text("+ Add option")}
                         }}
-                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){CreatorToggle("Allow multiple answers",multiple){multiple=it};HorizontalDivider();CreatorToggle("Allow others to add options",addOptions){addOptions=it};HorizontalDivider();CreatorToggle("Hide voter names",hideNames){hideNames=it}}}
+                        Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){CreatorToggle("Allow multiple answers",multiple){multiple=it};Text("Voter names remain private.")}}
                         Card(shape=RoundedCornerShape(22.dp)){Column(Modifier.padding(12.dp)){CreatorToggle("Set end time",includeEnd){includeEnd=it};if(includeEnd)TextButton(onClick={pickDate(end){end=it}}){Text(format(end))}}}
                     }else{
                         Surface(shape=RoundedCornerShape(22.dp),color=Color(0xFFE5F3E9),modifier=Modifier.fillMaxWidth().height(110.dp)){Box(contentAlignment=Alignment.Center){Text("▦",style=MaterialTheme.typography.displayMedium,color=Color(0xFF16805B))}}

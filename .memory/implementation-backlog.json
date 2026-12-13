@@ -1680,7 +1680,8 @@
       "evidence": [
         "Chat composer poll draft templates",
         "Attachment grid and validated creator forms; no schema or points changes.",
-        "2026-12-13: room-scoped anonymous poll API, migration 018, iOS live create/vote card, validation tests; Android/web interactive clients, integration, migration and release unverified."
+        "2026-12-13: room-scoped anonymous poll API, migration 018, iOS live create/vote card, validation tests; Android/web interactive clients, integration, migration and release unverified.",
+        "Added interactive poll creation and vote rendering to Android and web alongside iOS; migration 018 and new builds required. User real-device screenshots are defect evidence for prior release, not pass evidence for this revision."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
       "autoEligible": false,
