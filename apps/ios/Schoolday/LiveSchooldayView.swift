@@ -185,6 +185,19 @@ struct LiveSchooldayView: View {
                 LiveMeView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
             } else if let session, liveAwardModules.contains(page) {
                 LiveAwardsView(module:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
+            } else if session != nil, page == "Credits" {
+                Form {
+                    Section {Button("‹ Me"){page="ModuleMenu"};Text("Credits").font(.title2.bold())}
+                    Section("Schoolday"){
+                        Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable"))
+                        Text("Developed by the Schoolday project.")
+                        Link("schoolday.my",destination:URL(string:"https://schoolday.my/")!)
+                    }
+                    Section("Technology"){
+                        Text("Swift and SwiftUI (iOS); Kotlin and Jetpack Compose (Android); React, TypeScript and Vite (web); Node.js and PostgreSQL (API).")
+                        Text("Thank you to the educators, learners, families, testers and open-source communities supporting Schoolday.")
+                    }
+                }
             } else if let session, page == "ModuleMenu" {
                 Form {
                     
@@ -198,6 +211,14 @@ struct LiveSchooldayView: View {
                             }
                         }
                         if menuCategory == "Connect" { Button {joinedRoomID=nil;menuCategory="Connect";page="Chats"} label:{Label("Join group",systemImage:"person.2.badge.plus")};Button {page="Private"} label:{Label("Private chat",systemImage:"lock.bubble")} }
+                    }
+                    if menuCategory == "Me" {
+                        Section {
+                            VStack(spacing:4){
+                                Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")).font(.footnote).foregroundStyle(.secondary)
+                                Button("Credits"){page="Credits"}.font(.footnote).frame(minHeight:44)
+                            }.frame(maxWidth:.infinity)
+                        }.listRowBackground(Color.clear)
                     }
                 }
             } else {

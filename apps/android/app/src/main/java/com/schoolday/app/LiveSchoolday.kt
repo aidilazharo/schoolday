@@ -227,6 +227,19 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             key(activeSession.id,page){LiveMe(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
         }else if(activeSession!=null&&page in liveAwardModules){
             key(activeSession.id,page){LiveAwards(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
+        }else if(activeSession!=null&&page=="Credits"){
+            Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+                TextButton(onClick={page="ModuleMenu"}){Text("‹ Me")}
+                Text("Credits",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics{heading()})
+                Text("Schoolday",style=MaterialTheme.typography.titleLarge)
+                Text("Version "+BuildConfig.VERSION_NAME)
+                Text("Developed by the Schoolday project.")
+                Text("Technology",style=MaterialTheme.typography.titleMedium)
+                Text("Kotlin and Jetpack Compose (Android); Swift and SwiftUI (iOS); React, TypeScript and Vite (web); Node.js and PostgreSQL (API).")
+                Text("Thank you to the educators, learners, families, testers and open-source communities supporting Schoolday.")
+                val uriHandler=androidx.compose.ui.platform.LocalUriHandler.current
+                TextButton(onClick={uriHandler.openUri("https://schoolday.my/")}){Text("schoolday.my")}
+            }
         }else if(activeSession!=null&&page=="ModuleMenu"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
                 Text(ModuleNavigation.label(menuCategory,"en"),style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics{heading()})
@@ -236,6 +249,12 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
                     OutlinedButton(onClick={page=m.id},enabled=available,modifier=Modifier.fillMaxWidth()){
                         Column(Modifier.weight(1f)){Text(ModuleNavigation.label(m.id,"en"));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)}
+                    }
+                }
+                if(menuCategory=="Me"){
+                    Column(Modifier.fillMaxWidth().padding(top=12.dp),horizontalAlignment=Alignment.CenterHorizontally){
+                        Text("Version "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.bodySmall,color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        TextButton(onClick={page="Credits"}){Text("Credits")}
                     }
                 }
                 if(menuCategory=="Connect"){OutlinedButton(onClick={joinedRoomId="";menuCategory="Connect";page="Chats"},modifier=Modifier.fillMaxWidth()){Text("Join group")};OutlinedButton(onClick={page="Private"},modifier=Modifier.fillMaxWidth()){Text("Private chat")}}

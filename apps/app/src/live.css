@@ -240,3 +240,5 @@
 .schoolday-activity-note,.schoolday-activity-body small{color:#666;font-size:12px;margin:0}
 .schoolday-activity-label{font-weight:600;color:#555}
 @media(max-width:420px){.schoolday-attachment-grid{gap:6px 2px}.schoolday-attachment-icon{width:48px;height:40px}.schoolday-activity-dialog{margin:auto 8px 8px;width:calc(100% - 16px)}}
+
+.live-me-about{display:flex;flex-direction:column;align-items:center;gap:4px;padding:18px 12px;color:var(--live-muted,#666);font-size:13px;text-align:center}.live-me-about button{background:none;border:0;color:#007aff;font:inherit;text-decoration:underline;min-height:44px;padding:0 16px;cursor:pointer}.live-credits a{color:#007aff;overflow-wrap:anywhere}
