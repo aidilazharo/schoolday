@@ -1,6 +1,6 @@
 # Schoolday
 
-Launcher branding: the shared book-and-chat artwork lives in `shared/branding/schoolday-icon.svg`; `python scripts/generate-logos.py` generates the opaque iOS icon before native builds. Android uses adaptive icon resources and web uses the matching SVG. The retained school workspace's secondary menu is content-sized, with overflow scrolling for long menus.
+Launcher branding: the shared black-and-white three-dot chat bubble artwork lives in `shared/branding/schoolday-icon.svg`; `python scripts/generate-logos.py` generates the opaque iOS icon before native builds. Android uses adaptive icon resources and web uses the matching SVG. The retained school workspace's secondary menu is content-sized, with overflow scrolling for long menus.
 
 > **Current account/messaging pilot:** the shipping iOS, Android and web entry points use real email-code authentication and invite-only encrypted text chats; demo login is no longer reachable. Earlier feature descriptions below refer to retained local prototype fixtures, not live functionality. Configure the HTTPS account service before publishing. See [deployment and pilot limitations](docs/account-messaging-pilot.md).
 
