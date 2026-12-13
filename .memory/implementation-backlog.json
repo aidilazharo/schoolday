@@ -782,7 +782,9 @@
       ],
       "platform": "all",
       "acceptance": "Authenticated signaling, adult/minor safeguarding, physical device call tests.",
-      "evidence": [],
+      "evidence": [
+        "External provider meeting scheduling and invitation acceptance implemented across platforms; native media/signaling, TURN, group calls and device verification remain pending."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
@@ -1187,7 +1189,7 @@
       "area": "Privacy",
       "title": "Contact discovery and sharing",
       "priority": "P1",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-001",
         "SD-004",
@@ -1196,7 +1198,9 @@
       ],
       "platform": "Android + iOS + web where supported + API",
       "acceptance": "Optional selected contacts only, no bulk address-book upload by default, consent and discoverability controls, age-appropriate restrictions and block enforcement, authorized matching, explicit sharing; manual email fallback.",
-      "evidence": [],
+      "evidence": [
+        "Manual consent-based adult contacts, opt-in email matching, request/accept/decline/remove/block and search implemented across platforms. Migration 021, end-to-end checks and broader contact sharing remain pending."
+      ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false
     },

@@ -218,6 +218,8 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{page="ModuleMenu"},{groupThreadOpen=it})}
         }else if(activeSession!=null&&page=="Institutions"){
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
+        }else if(activeSession!=null&&(page=="Calls"||page=="Friends")){
+            key(activeSession.id,page){LiveConnect(page,activeSession.token,Modifier.weight(1f)){page="ModuleMenu"}}
         }else if(activeSession!=null&&page=="Games"){
             LiveTicTacToe(activeSession.token,Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Notifications"){
@@ -257,7 +259,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                 
                 if(menuCategory=="Achievements")AutomaticActivityLeaderboard(activeSession.token)
                 SchoolModules.destinations(menuCategory,"",false,age=18).forEach{m->
-                    val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
+                    val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games","Calls","Friends") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
                     OutlinedButton(onClick={page=m.id},enabled=available,modifier=Modifier.fillMaxWidth()){
                         Column(Modifier.weight(1f)){Text(ModuleNavigation.label(m.id,"en"));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)}
                     }

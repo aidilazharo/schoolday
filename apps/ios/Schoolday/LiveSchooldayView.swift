@@ -175,6 +175,8 @@ struct LiveSchooldayView: View {
                 LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onMore:{page="ModuleMenu"},onThreadChanged:{groupThreadOpen=$0}).id(session.user.id)
             } else if let session, page == "Institutions" {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
+            } else if let session, page == "Calls" || page == "Friends" {
+                LiveConnectView(mode:page,token:session.token,onBack:{page="ModuleMenu"}).id(session.user.id+page)
             } else if let session, page == "Games" {
                 LiveTicTacToeView(token:session.token,balance:$learningBalance)
             } else if let session, page=="Notifications" {
@@ -215,7 +217,7 @@ struct LiveSchooldayView: View {
                     if menuCategory=="Achievements"{LiveLeaderboardSection(token:session.token)}
                     Section(ModuleNavigation.label(menuCategory,"en")){
                         ForEach(SchoolModules.destinations(menuCategory,"",minor:false,age:18)) { m in
-                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" || m.id == "Games" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id) {
+                            if m.id == "Chats" || m.id == "Institutions" || m.id == "Profile" || m.id == "Quiz" || m.id == "Games" || m.id == "Calls" || m.id == "Friends" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id) {
                                 Button { page=m.id } label:{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id))}
                             }else{
                                 HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text("In development").font(.caption).foregroundStyle(.secondary)}
@@ -2180,4 +2182,55 @@ private struct ProfileAvatarView:View{
         }catch{if !Task.isCancelled{status=error.localizedDescription}}
     }
     @MainActor private func remove() async{busy=true;defer{busy=false};do{let _:LiveOK=try await liveRequest(path,["action":"remove"],token:token);await load();status="Photo removed."}catch{status="Unable to remove photo."}}
+}
+
+private struct LiveConnectView:View{
+ struct Contact:Decodable,Identifiable{let id:String;let outgoing:Bool;let status:String;let name:String}
+ struct Contacts:Decodable{let contacts:[Contact];let discoverable:Bool}
+ struct Meeting:Decodable,Identifiable{let id:String;let title:String;let starts:Int64;let duration:Int;let status:String;let outgoing:Bool;let name:String;let url:URL?}
+ struct Meetings:Decodable{let meetings:[Meeting]}
+ let mode:String;let token:String;let onBack:()->Void
+ @State private var contacts:[Contact]=[];@State private var meetings:[Meeting]=[];@State private var discover=false;@State private var ready=false;@State private var busy=false;@State private var status=""
+ @State private var email="";@State private var search="";@State private var contact="";@State private var title="";@State private var start=Date().addingTimeInterval(3600);@State private var duration=60;@State private var link="";@State private var meetingID=UUID().uuidString.lowercased()
+ private let root="/v1/auth/me/connect/"
+ var body:some View{
+  Form{
+   Section{Button("‹ Connect",action:onBack);Text(mode=="Friends" ? "Contacts":"Meetings").font(.title2.bold());Text(mode=="Friends" ? "Mutual consent · no address-book upload.":"Schedule with accepted contacts. Calls open in Google Meet, Zoom or Teams.").font(.caption);if !status.isEmpty{Text(status).font(.caption)}}
+   if ready{
+    if mode=="Friends"{
+     Section("Add contact"){
+      Toggle("Allow invitations by email",isOn:Binding(get:{discover},set:{act("preferences",["discoverable":$0])})).disabled(busy)
+      TextField("Member email",text:$email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
+      Button("Send request"){act("invite",["email":email],after:{email=""})}.disabled(busy || !email.contains("@"))
+     }
+     Section("Contacts"){
+      TextField("Search contacts",text:$search)
+      ForEach(contacts.filter{search.isEmpty || $0.name.localizedCaseInsensitiveContains(search)}){c in VStack(alignment:.leading){Text(c.name).font(.headline);Text(c.status=="accepted" ? "Connected":c.outgoing ? "Request sent":"Incoming request").font(.caption)
+       if c.status=="pending" && !c.outgoing{Button("Accept"){act("contact",["id":c.id,"action":"accept"])}.buttonStyle(.borderless).disabled(busy);Button("Decline"){act("contact",["id":c.id,"action":"decline"])}.buttonStyle(.borderless).disabled(busy)}
+       Button("Remove",role:.destructive){act("contact",["id":c.id,"action":"remove"])}.buttonStyle(.borderless).disabled(busy)
+       Button("Block",role:.destructive){act("contact",["id":c.id,"action":"block"])}.buttonStyle(.borderless).disabled(busy)
+      }}
+     }
+    }else{
+     Section("Schedule meeting"){
+      Picker("Contact",selection:$contact){Text("Choose contact").tag("");ForEach(contacts.filter{$0.status=="accepted"}){c in Text(c.name).tag(c.id)}}
+      TextField("Title",text:$title);DatePicker("Start",selection:$start,in:Date()...);Stepper("Duration: "+String(duration)+" minutes",value:$duration,in:15...180,step:15)
+      TextField("Meeting link",text:$link).keyboardType(.URL).textInputAutocapitalization(.never)
+      Button("Send meeting invitation"){act("schedule",["id":meetingID,"contact":contact,"title":title,"starts":Int64(start.timeIntervalSince1970*1000),"duration":duration,"url":link],after:{meetingID=UUID().uuidString.lowercased();title="";link=""})}.disabled(busy || contact.isEmpty || title.isEmpty || link.isEmpty)
+     }
+     Section("Meetings"){
+      ForEach(meetings){m in VStack(alignment:.leading){Text(m.title).font(.headline);Text(m.name+" · "+Date(timeIntervalSince1970:Double(m.starts)/1000).formatted()+" · "+m.status).font(.caption)
+       if m.status=="pending" && !m.outgoing{Button("Accept"){act("meeting",["id":m.id,"action":"accept"])}.buttonStyle(.borderless).disabled(busy);Button("Decline"){act("meeting",["id":m.id,"action":"decline"])}.buttonStyle(.borderless).disabled(busy)}
+       if m.status=="accepted",let url=m.url,Date().timeIntervalSince1970*1000<Double(m.starts)+Double(m.duration)*60000{Link("Join external meeting",destination:url)}
+       if m.outgoing && (m.status=="pending" || m.status=="accepted"){Button("Cancel meeting",role:.destructive){act("meeting",["id":m.id,"action":"cancel"])}.buttonStyle(.borderless).disabled(busy)}
+       if !m.outgoing && m.status=="accepted"{Button("Withdraw"){act("meeting",["id":m.id,"action":"decline"])}.buttonStyle(.borderless).disabled(busy)}
+      }}
+     }
+    }
+   }
+   Button("Refresh"){Task{await load()}}.disabled(busy)
+  }.task(id:token+mode){while !Task.isCancelled{if !busy{await load()};do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}}}
+ }
+ @MainActor private func load() async{do{let a:Contacts=try await liveRequest(root+"contacts",token:token);let m:Meetings=mode=="Calls" ? try await liveRequest(root+"meetings",token:token):Meetings(meetings:[]);contacts=a.contacts;discover=a.discoverable;meetings=m.meetings;ready=true}catch{if !Task.isCancelled{contacts=[];meetings=[];ready=false;status=error.localizedDescription}}}
+ @MainActor private func act(_ op:String,_ b:[String:Any],after:@escaping ()->Void={}){guard !busy,ready else{return};busy=true;Task{defer{busy=false};do{let _:LiveOK=try await liveRequest(root+op,b,token:token);after();status=op=="invite" ? "Request submitted for eligible discoverable members.":"Saved.";await load()}catch{status=error.localizedDescription}}}
 }

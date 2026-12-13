@@ -1,3 +1,4 @@
+import {connectRoute} from './connect.mjs';
 import {avatarRoute} from './avatars.mjs';
 import {randomUUID} from 'node:crypto';
 const root='/v1/auth/me',DAY=86400000;
@@ -7,6 +8,7 @@ const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[
 const categories=new Set(['technical','safety','account','privacy','feedback']);
 export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest,storage}){
  const id=user.id,now=clock();
+ if(path.startsWith(root+'/connect/'))return connectRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock});
  if(path===root+'/avatar')return avatarRoute({req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage});
  if(path===root+'/settings'&&req.method==='GET'){
   await rate('me:settings:'+id,120);
