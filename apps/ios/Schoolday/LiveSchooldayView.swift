@@ -200,7 +200,7 @@ struct LiveSchooldayView: View {
                 Form {
                     Section {Button("‹ Me"){page="ModuleMenu"};Text("Credits").font(.title2.bold())}
                     Section("Schoolday"){
-                        Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable"))
+                        Button("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")){page="VersionUpdates"}
                         Text("Developed by the Schoolday project.")
                         Link("schoolday.my",destination:URL(string:"https://schoolday.my/")!)
                     }
@@ -852,6 +852,9 @@ private struct LiveInstitutionThread:View {
     @State private var confirmPhoto=false
     @State private var attachmentMenu=false
     @State private var activityCreator:SchooldayActivityKind?
+    @State private var polls:[String:LiveRoomPoll]=[:]
+    @State private var pollsReady=false
+    private var pollsPath:String{"/v1/rooms/"+room.id+"/polls"}
     private var photosPath:String{"/v1/rooms/"+room.id+"/photos"}
     private func chooseAttachment(_ feature:String){
         guard !busy else{return}
@@ -862,7 +865,7 @@ private struct LiveInstitutionThread:View {
             else{attachmentError="Camera is unavailable on this device."}
         case "Photos":showPhotos=true
         case "Documents","Videos":showDocuments=true
-        case "Poll":activityCreator = .poll
+        case "Poll":if pollsReady{activityCreator = .poll}else{attachmentError="Live polls require the updated service. Refresh this chat to retry."}
         case "Event":activityCreator = .event
         case "Quiz":
             let template="Quiz\nQuestion: \nA. \nB. \nC. \nD. "
@@ -908,7 +911,7 @@ private struct LiveInstitutionThread:View {
                                 VStack(alignment:.leading,spacing:3){
                                     if !m.own{Button{profileMessage=m}label:{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}.buttonStyle(.plain).accessibilityLabel("Open public profile of "+m.senderName)}
                                     if photoIDs.contains(m.id){GroupPhotoPreview(token:token,path:photosPath+"/"+m.id)}
-                                    Text(m.text).font(.body).foregroundStyle(.black).textSelection(.enabled)
+                                    if let poll=polls[m.id]{LiveRoomPollCard(poll:poll,canVote:room.canPost,onVote:{choices in try await votePoll(poll.id,choices)})}else{Text(m.text).font(.body).foregroundStyle(.black).textSelection(.enabled)}
                                     HStack{Spacer(minLength:12);Text(Date(timeIntervalSince1970:Double(m.created)/1000),style:.time).font(.caption2).foregroundStyle(Color(white:0.35))}
                                 }.padding(.horizontal,11).padding(.vertical,7)
                                     .frame(minWidth:86,maxWidth:300,alignment:.leading).fixedSize(horizontal:false,vertical:true)
@@ -933,6 +936,7 @@ private struct LiveInstitutionThread:View {
                         Text(attachmentLabel).font(.caption)
                         Text(previewImage != nil && photoTestEnabled ? "Controlled photo test · no points charged. Photo must pass security scanning." : "Photo delivery is unavailable until enabled and verified by the service.").font(.caption)
                         Button("Remove attachment"){previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";attachmentError=""}.disabled(busy)
+                        if !photoTestEnabled && hasText{Button("Send text only"){previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";attachmentError="";Task{await send()}}.disabled(busy || !loaded)}
                     }.padding(8)
                 }
                 if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
@@ -956,9 +960,9 @@ private struct LiveInstitutionThread:View {
             }else{Text("Read-only room").font(.caption).padding(12)}
         }.frame(maxWidth:.infinity,maxHeight:.infinity)
         .sheet(item:$activityCreator){kind in
-            SchooldayActivityCreator(kind:kind,onDraft:{value in
+            SchooldayActivityCreator(kind:kind,onPoll:{question,options,multiple,ends,id in try await createPoll(question,options,multiple,ends,id)},onDraft:{value in
                 draft=draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? value : draft+"\n\n"+value
-                activityCreator=nil;attachmentError="Draft added. Send as text; live voting and RSVP are not available yet."
+                activityCreator=nil;attachmentError="Event draft added. Send as text; RSVP is not available yet."
             })
         }
         .confirmationDialog("Send photo in controlled test?",isPresented:$confirmPhoto,titleVisibility:.visible){Button("Send test photo"){Task{await sendPhoto()}};Button("Cancel",role:.cancel){}}message:{Text("No points will be charged in this controlled test. The image must pass security scanning.")}
@@ -1010,7 +1014,19 @@ private struct LiveInstitutionThread:View {
         let result:InstitutionRoomHistory=try await liveRequest(path,token:token)
         guard !Task.isCancelled else{return}
         messages=result.messages;loaded=true;status=""
+        if let response:LiveRoomPollList=try? await liveRequest(pollsPath,token:token),!Task.isCancelled{polls=Dictionary(uniqueKeysWithValues:response.polls.map{($0.id,$0)});pollsReady=true}else{polls=[:];pollsReady=false}
         if let photos:GroupPhotoList=try? await liveRequest(photosPath,token:token),!Task.isCancelled{photoTestEnabled=photos.testSendEnabled;photoIDs=Set(photos.photos.map(\.id))}else{photoTestEnabled=false;photoIDs=[]}
+    }
+    @MainActor private func createPoll(_ question:String,_ options:[String],_ multiple:Bool,_ ends:Int64?,_ id:String) async throws{
+        var payload:[String:Any]=["id":id,"question":question,"options":options,"multiple":multiple]
+        if let ends{payload["ends"]=ends}
+        let _:LiveOK=try await liveRequest(pollsPath,payload,token:token)
+        activityCreator=nil
+        try? await refresh()
+    }
+    @MainActor private func votePoll(_ id:String,_ choices:[Int]) async throws{
+        let _:LiveOK=try await liveRequest(pollsPath+"/"+id+"/vote",["choices":choices],token:token)
+        try await refresh()
     }
     @MainActor private func sendPhoto() async {
         guard !busy,loaded,room.canPost,photoTestEnabled,let image=previewImage else{return}
@@ -1932,9 +1948,40 @@ private struct SchooldayAttachmentGrid:View {
         }.padding(12).background(Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:24))
     }
 }
+private struct LiveRoomPoll:Decodable,Identifiable{
+    let id:String;let question:String;let options:[String];let multiple:Bool;let ends:Int64?;let counts:[Int];let selected:[Int];let closed:Bool
+}
+private struct LiveRoomPollList:Decodable{let polls:[LiveRoomPoll]}
+private struct LiveRoomPollCard:View{
+    let poll:LiveRoomPoll;let canVote:Bool;let onVote:([Int]) async throws->Void
+    @State private var busy=false
+    @State private var error=""
+    var body:some View{
+        VStack(alignment:.leading,spacing:6){
+            Text("Poll · Anonymous").font(.caption).foregroundStyle(.secondary)
+            Text(poll.question).font(.headline).foregroundStyle(.black)
+            ForEach(poll.options.indices,id:\.self){i in
+                Button{
+                    var choices=Set(poll.selected)
+                    if choices.contains(i){choices.remove(i)}else if poll.multiple{choices.insert(i)}else{choices=[i]}
+                    busy=true;error=""
+                    Task{defer{busy=false};do{try await onVote(choices.sorted())}catch{self.error="Vote not confirmed. Please retry."}}
+                }label:{
+                    HStack{Image(systemName:poll.selected.contains(i) ? "checkmark.circle.fill":"circle");Text(poll.options[i]);Spacer();Text(String(poll.counts.indices.contains(i) ? poll.counts[i]:0))}
+                }.buttonStyle(.borderless).disabled(busy || poll.closed || !canVote)
+            }
+            if poll.closed{Text("Poll closed").font(.caption)}
+            if !error.isEmpty{Text(error).font(.caption).foregroundStyle(.red)}
+        }
+    }
+}
 private struct SchooldayActivityCreator:View{
     let kind:SchooldayActivityKind
+    let onPoll:(String,[String],Bool,Int64?,String) async throws->Void
     let onDraft:(String)->Void
+    @State private var pollID=UUID().uuidString.lowercased()
+    @State private var sending=false
+    @State private var sendError=""
     @Environment(\.dismiss) private var dismiss
     @State private var title=""
     @State private var options=["",""]
@@ -1957,6 +2004,11 @@ private struct SchooldayActivityCreator:View{
     private func stamp(_ date:Date)->String{date.formatted(date:.abbreviated,time:.shortened)+" ("+TimeZone.current.identifier+")"}
     private func addDraft(){
         guard valid else{return}
+        if kind == .poll{
+            guard !sending else{return};sending=true;sendError=""
+            Task{defer{sending=false};do{try await onPoll(title.trimmingCharacters(in:.whitespacesAndNewlines),clean,multiple,includeEnd ? Int64(end.timeIntervalSince1970*1000):nil,pollID);dismiss()}catch{sendError="Poll not confirmed. Retry or refresh the chat."}}
+            return
+        }
         let text:String
         if kind == .poll{
             var parts=["Poll: "+title.trimmingCharacters(in:.whitespacesAndNewlines)]
@@ -1973,7 +2025,7 @@ private struct SchooldayActivityCreator:View{
     var body:some View{
         NavigationStack{
             Form{
-                Section{Text("Free · Text draft only. Live voting, anonymity, RSVP and reminders are not active.").font(.caption).foregroundStyle(.secondary)}
+                Section{Text(kind == .poll ? "Free · Anonymous voting. Options are fixed after publishing." : "Free · Event text draft only. RSVP and reminders are not active.").font(.caption).foregroundStyle(.secondary);if !sendError.isEmpty{Text(sendError).foregroundStyle(.red)}}
                 if kind == .poll{
                     Section("Question"){TextField("Ask question",text:$title,axis:.vertical).lineLimit(1...4).onChange(of:title){_,v in title=String(v.prefix(200))}}
                     Section("Options"){
@@ -1985,7 +2037,7 @@ private struct SchooldayActivityCreator:View{
                         }
                         Button("Add option"){if options.count<12{options.append("")}}.disabled(options.count>=12)
                     }
-                    Section{Toggle("Allow multiple answers",isOn:$multiple);Toggle("Allow others to add options",isOn:$addOptions);Toggle("Hide voter names",isOn:$hideNames)}
+                    Section{Toggle("Allow multiple answers",isOn:$multiple);Text("Voter names remain private.").font(.caption)}
                     Section{Toggle("Set end time",isOn:$includeEnd);if includeEnd{DatePicker("Ends",selection:$end,in:Date()...,displayedComponents:[.date,.hourAndMinute])}}
                 }else{
                     Section{ZStack{RoundedRectangle(cornerRadius:18).fill(Color.green.opacity(0.12));Image(systemName:"calendar.badge.checkmark").font(.system(size:64)).foregroundStyle(.green)}.frame(height:120).accessibilityHidden(true)}
@@ -1996,7 +2048,7 @@ private struct SchooldayActivityCreator:View{
                     Section{HStack{Text("Host");Spacer();Text("You").foregroundStyle(.secondary)}}
                 }
             }.navigationTitle(kind == .poll ? "Create poll":"Create event").navigationBarTitleDisplayMode(.inline)
-            .toolbar{ToolbarItem(placement:.cancellationAction){Button{dismiss()}label:{Image(systemName:"xmark")}.accessibilityLabel("Close")};ToolbarItem(placement:.confirmationAction){Button("Add draft",action:addDraft).disabled(!valid)}}
+            .toolbar{ToolbarItem(placement:.cancellationAction){Button{dismiss()}label:{Image(systemName:"xmark")}.accessibilityLabel("Close")};ToolbarItem(placement:.confirmationAction){Button(kind == .poll ? "Publish poll":"Add draft",action:addDraft).disabled(!valid || sending)}}
         }.tint(.green)
     }
 }

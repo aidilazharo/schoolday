@@ -242,7 +242,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                 TextButton(onClick={page="ModuleMenu"}){Text("‹ Me")}
                 Text("Credits",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics{heading()})
                 Text("Schoolday",style=MaterialTheme.typography.titleLarge)
-                Text("Version "+BuildConfig.VERSION_NAME)
+                TextButton(onClick={page="VersionUpdates"}){Text("Version "+BuildConfig.VERSION_NAME)}
                 Text("Developed by the Schoolday project.")
                 Text("Technology",style=MaterialTheme.typography.titleMedium)
                 Text("Kotlin and Jetpack Compose (Android); Swift and SwiftUI (iOS); React, TypeScript and Vite (web); Node.js and PostgreSQL (API).")

@@ -901,7 +901,7 @@
       "autoEligible": false,
       "remaining": "Provider credentials, actual sandbox testing, verified parent entitlement, native refund/void reconciliation, signed-data trust-chain verification for live Apple events, live settlement and paid entitlement fulfillment.",
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
       "id": "SD-045",
@@ -1103,7 +1103,7 @@
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
       "id": "SD-055",
@@ -1135,7 +1135,8 @@
       "acceptance": "Scoped system pickers/browser file selection, no broad library access; validate content and size, preview and confirm, authorized attachment flow, cancellation and unsupported-type tests.",
       "evidence": [],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
       "id": "SD-057",
@@ -1330,13 +1331,13 @@
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
       "id": "SD-068",
       "area": "Awards",
       "title": "Institution-filtered rankings and consented profile cards",
-      "priority": "P1",
+      "priority": "P0",
       "status": "not_started",
       "dependsOn": [
         "SD-003",
@@ -1348,7 +1349,8 @@
       "acceptance": "Overall and institution filter using authorized membership; safe display aliases, age/guardian controls and verified consent for any identifiable profile, revocation and no NRIC/email leakage.",
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
       "id": "SD-069",
@@ -1365,7 +1367,7 @@
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
-      "implementationReview": "User priority 2026-12-13: add functional institution chat header Sub-groups entry, discovery and creation/administration in dependency order. Do not expose unimplemented controls or bypass membership and session isolation. Explicitly review eligibility and prerequisites before implementation."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
       "id": "SD-070",
@@ -1383,7 +1385,7 @@
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
-      "implementationReview": "User priority 2026-12-13: add functional institution chat header Sub-groups entry, discovery and creation/administration in dependency order. Do not expose unimplemented controls or bypass membership and session isolation. Explicitly review eligibility and prerequisites before implementation."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
       "id": "SD-071",
@@ -1401,7 +1403,7 @@
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
-      "implementationReview": "User priority 2026-12-13: add functional institution chat header Sub-groups entry, discovery and creation/administration in dependency order. Do not expose unimplemented controls or bypass membership and session isolation. Explicitly review eligibility and prerequisites before implementation."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
       "id": "SD-072",
@@ -1668,7 +1670,7 @@
       "id": "SD-085",
       "area": "Messaging",
       "title": "Chat polls and voting",
-      "priority": "P1",
+      "priority": "P0",
       "status": "partial",
       "dependsOn": [
         "SD-019"
@@ -1677,12 +1679,13 @@
       "acceptance": "Free group poll creation and voting; options, single/multiple choice, close date, idempotent votes, authorized results, optional anonymity and sync; text draft only implemented. WhatsApp-inspired rounded attachment grid and dedicated poll/event composer forms on iOS, Android and Web. Forms generate explicit text drafts with bounded fields, optional times and settings. Interactive voting, add-option permissions, anonymity, RSVP, reminders, event image editing and calling remain pending; never present text draft as a live event or poll.",
       "evidence": [
         "Chat composer poll draft templates",
-        "Attachment grid and validated creator forms; no schema or points changes."
+        "Attachment grid and validated creator forms; no schema or points changes.",
+        "2026-12-13: room-scoped anonymous poll API, migration 018, iOS live create/vote card, validation tests; Android/web interactive clients, integration, migration and release unverified."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
       "id": "SD-086",
@@ -1709,7 +1712,7 @@
       "id": "SD-087",
       "area": "Account",
       "title": "Member-visible profile and privacy-preserving full-name rankings",
-      "priority": "P1",
+      "priority": "P0",
       "status": "partial",
       "dependsOn": [
         "SD-006"
@@ -1717,12 +1720,13 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Verified adults explicitly opt in; anonymous otherwise; authenticated rank profile cards only, never publish email, NRIC, age, sex or school membership. Add full profile screen, photo, cover, current-consent refresh and reporting controls.",
       "evidence": [
-        "Name opt-in API and profile settings on all platforms; rank card visibility; no public web directory"
+        "Name opt-in API and profile settings on all platforms; rank card visibility; no public web directory",
+        "Own full name now displayed to self in ranking even when other viewers receive anonymous label; other privacy controls retained."
       ],
       "source": "2026-12-12 profile and registration improvements",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
       "id": "SD-088",

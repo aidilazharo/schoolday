@@ -15,3 +15,5 @@ Me displays a small version label beneath its main menu and a Credits link to an
 
 ## Version updates
 Tap the version label in Me to open the offline What's new page for the installed build. `scripts/release-notes.sh` compares source with the nearest earlier platform publication marker on the first-parent history; if none is available it uses the immediately preceding commit and discloses the incomplete range. Public, reviewed `Release-note:` lines in commit messages supply specific descriptions; fixed source-area summaries cover other changes without exposing commit messages, filenames, private issue details or credentials. New implementation commits should include concise user-facing Release-note lines. Notes are embedded in web JavaScript, Android BuildConfig and the iOS bundle during builds, not fetched from latest main. Missing notes display a truthful unavailable state. Notes describe source changes, not proof of server deployment or store acceptance.
+
+Version number is also linked from Credits to Version updates on all clients; older installed builds still need an update to gain this navigation.

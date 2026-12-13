@@ -6,7 +6,7 @@ test('automatic rank views do not expose identity or institutions',()=>{
  const a=rankingView(row,'other','session-a'),b=rankingView(row,'other','session-b');
  assert.equal(a.fullName,'Member 1');assert.equal(a.points,101);assert.deepEqual(a.institutions,[]);
  assert.notEqual(a.id,row.id);assert.notEqual(a.id,b.id);
- assert.equal(rankingView(row,'private-user','session-a').fullName,'You');
+ assert.equal(rankingView(row,'private-user','session-a').fullName,'PRIVATE NAME');
  assert.deepEqual(rankingView(row,'other','session-a'),a);
 });
 

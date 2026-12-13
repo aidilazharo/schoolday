@@ -27,7 +27,7 @@ export function rankingView(r,viewerId,sessionKey,verifiedAdults=new Set(),defau
  const visible=nameVisible(r.name_consent,r.email,verifiedAdults,defaultAdults)&&typeof r.name==='string';
  const hex=createHmac('sha256',sessionKey).update('schoolday-rank:'+r.id).digest('hex').slice(0,32);
  const id=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
- return {id,fullName:visible?r.name.toUpperCase():r.id===viewerId?'You':'Member '+Number(r.rank),points:Number(r.points),rank:Number(r.rank),institutions:[],publicProfile:visible};
+ return {id,fullName:(visible||r.id===viewerId)&&typeof r.name==='string'?r.name.toUpperCase():r.id===viewerId?'You':'Member '+Number(r.rank),points:Number(r.points),rank:Number(r.rank),institutions:[],publicProfile:visible};
 }
 // Resolve a visible chat message to its sender without exposing raw account IDs.
 export async function roomSenderPublicProfile({pool,viewerId,roomId,messageId,sessionKey,verifiedAdults}){
