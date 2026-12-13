@@ -6,6 +6,11 @@ type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 type SenderProfile={fullName:string;points?:number;rank?:number;publicProfile:boolean};
 type Poll={id:string;question:string;options:string[];multiple:boolean;counts:number[];selected:number[];closed:boolean};
 type RoomMessage={id:string;senderName:string;own:boolean;text:string;created:number};
+async function fetchRoomPolls(request:Request,path:string,token:string):Promise<Poll[]>{
+ const response=await request<{polls?:Poll[]}>(path,undefined,token);
+ if(!Array.isArray(response?.polls))throw Error('Invalid room polls response.');
+ return response.polls;
+}
 const logoChannel=(key:string|null)=>key==='sk'?'school':key==='smk'?'secondary':key==='um'?'university':'';
 // Display-only: retain canonical directory names, IDs and searchable aliases.
 export function institutionDisplayName(name:string):string{
@@ -26,10 +31,10 @@ export function InstitutionRoomThread({room,token,request}:{room:Room;token:stri
  const [messages,setMessages]=useState<RoomMessage[]>([]),[draft,setDraft]=useState(''),[error,setError]=useState(''),[loaded,setLoaded]=useState(false),[busy,setBusy]=useState(false);
  const [polls,setPolls]=useState<Poll[]>([]),[pollsReady,setPollsReady]=useState(false),[voting,setVoting]=useState(false),[pollError,setPollError]=useState('');
  const pollsPath='/v1/rooms/'+encodeURIComponent(room.id)+'/polls';
- async function readPolls(){const v=await request<{polls:Poll[]}>(pollsPath,undefined,token);setPolls(v.polls);setPollsReady(true)}
+ async function readPolls(){setPolls(await fetchRoomPolls(request,pollsPath,token));setPollsReady(true)}
  async function publishPoll(payload:object){await request(pollsPath,payload,token);await readPolls().catch(()=>{});}
  async function vote(p:Poll,n:number){if(voting)return;setVoting(true);setPollError('');const choices=p.selected.includes(n)?p.selected.filter(x=>x!==n):p.multiple?[...p.selected,n]:[n];try{await request(pollsPath+'/'+p.id+'/vote',{choices},token);await readPolls()}catch{setPollError('Vote not confirmed. Retry.')}finally{setVoting(false)}}
- useEffect(()=>{let active=true;const load=async()=>{try{const v=await request<{polls:Poll[]}>(pollsPath,undefined,token);if(active){setPolls(v.polls);setPollsReady(true)}}catch{if(active){setPolls([]);setPollsReady(false)}}};void load();const t=window.setInterval(load,8000);return()=>{active=false;clearInterval(t)}},[pollsPath,token,request]);
+ useEffect(()=>{let active=true;const load=async()=>{try{const next=await fetchRoomPolls(request,pollsPath,token);if(active){setPolls(next);setPollsReady(true)}}catch{if(active){setPolls([]);setPollsReady(false)}}};void load();const t=window.setInterval(load,8000);return()=>{active=false;clearInterval(t)}},[pollsPath,token,request]);
  const [profileMessage,setProfileMessage]=useState<string|null>(null),[profile,setProfile]=useState<SenderProfile|null>(null),[profileStatus,setProfileStatus]=useState('');
  const profileDialog=useRef<HTMLDialogElement>(null);
  useEffect(()=>{
