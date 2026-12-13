@@ -102,10 +102,19 @@ function synchronizedMain(){
  return head;
 }
 function approvedSource(){
- const head=synchronizedMain();
- const runs=JSON.parse(command('gh',['run','list','--repo','aidilazharo/schoolday','--workflow','database-ci.yml','--commit',head,'--branch','main','--event','push','--limit','10','--json','headSha,status,conclusion']));
- if(!hasPassingMigrationCI(runs,head))throw Error('Exact-main database CI has not passed');
+ let head,runs;
+ try{head=synchronizedMain()}catch{console.error('Schoolday DB approval: clean synchronized main unavailable');throw Error('Source verification failed')}
+ try{runs=JSON.parse(command('gh',['run','list','--repo','aidilazharo/schoolday','--workflow','database-ci.yml','--commit',head,'--branch','main','--event','push','--limit','10','--json','headSha,status,conclusion']))}
+ catch{console.error('Schoolday DB approval: database CI query unavailable; check GitHub authentication');throw Error('CI query unavailable')}
+ if(!hasPassingMigrationCI(runs,head)){console.error('Schoolday DB approval: waiting for successful exact-main database CI');throw Error('Exact-main database CI has not passed')}
  return head;
+}
+export function automaticMode(value){
+ // A dedicated administrator connection is still required. An explicit no
+ // remains the operator's emergency stop; stale manual SHA/backup flags are ignored.
+ if(value===undefined||value==='yes')return 'migrate';
+ if(value==='no')return 'verify';
+ throw Error('SCHOOLDAY_DB_AUTO_MIGRATE must be yes or no');
 }
 async function freshBackup(config,hash){
  // No URL, password or CA on command lines or in logs. Keep backups outside Git.
@@ -122,12 +131,15 @@ async function freshBackup(config,hash){
   if(config.ssl.ca)await writeFile(ca,config.ssl.ca,{mode:0o600,flag:'wx'});
   await writeFile(archive,'',{mode:0o600,flag:'wx'});
   const options={env,timeout:600000,stdio:['ignore','ignore','ignore']};
-  execFileSync('pg_dump',['--format=custom','--no-password','--file',archive],options);
+  try{execFileSync('pg_dump',['--format=custom','--no-password','--file',archive],options)}
+  catch{console.error('Schoolday DB backup: pg_dump failed; check client/server version, TLS and administrator access');throw Error('Backup command failed')}
   const file=await open(archive,constants.O_RDONLY|constants.O_NOFOLLOW);
   try{if((await file.stat()).size===0)throw Error('Empty backup');await file.sync()}finally{await file.close()}
   // Validate TOC and read/decompress the full archive without writing to a DB.
-  execFileSync('pg_restore',['--list',archive],options);
-  execFileSync('pg_restore',['--exit-on-error','--file=/dev/null',archive],options);
+  try{
+   execFileSync('pg_restore',['--list',archive],options);
+   execFileSync('pg_restore',['--exit-on-error','--file=/dev/null',archive],options);
+  }catch{console.error('Schoolday DB backup: archive verification failed');throw Error('Backup verification failed')}
   await unlink(ca).catch(e=>{if(e.code!=='ENOENT')throw e});
   await writeFile(join(dir,'plan.sha256'),hash+'\n',{mode:0o600,flag:'wx'});
   for(const p of [dir,BACKUP_ROOT]){
@@ -169,7 +181,10 @@ async function main(){
   const url=process.env.SCHOOLDAY_MIGRATION_DATABASE_URL;
   if(!url&&mode==='auto'){console.log('Schoolday DB: migration connection not configured; no schema changes');return 0}
   if(!url)throw Error('Dedicated SCHOOLDAY_MIGRATION_DATABASE_URL required');
-  if(mode==='auto')mode=process.env.SCHOOLDAY_DB_AUTO_MIGRATE==='yes'?'migrate':'verify';
+  if(mode==='auto'){
+   mode=automaticMode(process.env.SCHOOLDAY_DB_AUTO_MIGRATE);
+   console.log('Schoolday DB automatic mode: '+mode);
+  }
   const config=databaseConfig({DATABASE_URL:url,DATABASE_CA_CERT:process.env.SCHOOLDAY_MIGRATION_DATABASE_CA_CERT});
   if(config.database!=='schoolday'||config.user===ROLE||!config.ssl)throw Error('Expected schoolday database and distinct administrator with verified TLS');
   const rows=await manifest(),hash=planHash(rows);
@@ -193,16 +208,31 @@ async function main(){
   const identity=(await db.query('SELECT current_database() AS db,current_user AS role')).rows[0];
   if(identity.db!=='schoolday'||identity.role===ROLE)throw Error('Unexpected database identity');
   stage='lock';
-  await db.query(apply?'BEGIN':'BEGIN READ ONLY');
-  await db.query("SET LOCAL lock_timeout='5s'");
-  await db.query("SET LOCAL statement_timeout='25s'");
-  await db.query("SET LOCAL search_path=public,pg_catalog");
-  if(apply)await db.query('SELECT pg_advisory_xact_lock(723914202)');
+  // Keep the same advisory key across backup and migration, but do not hold
+  // an idle transaction while pg_dump/pg_restore runs against the server.
+  if(apply&&!(await db.query('SELECT pg_try_advisory_lock(723914202) AS locked')).rows[0]?.locked)
+   throw Error('Another database migration is active');
+  const begin=async()=>{
+   await db.query(apply?'BEGIN':'BEGIN READ ONLY');
+   await db.query("SET LOCAL lock_timeout='5s'");
+   await db.query("SET LOCAL statement_timeout='25s'");
+   await db.query("SET LOCAL search_path=public,pg_catalog");
+  };
+  const approveOutsideTransaction=async(expectedPending)=>{
+   stage='automatic-approval';
+   await db.query('ROLLBACK');
+   await automaticApproval(config,hash);
+   await begin();
+   const actual=pendingMigrations(rows,await ledger(db));
+   if(JSON.stringify(actual.map(r=>r.id))!==JSON.stringify(expectedPending.map(r=>r.id)))
+    throw Error('Migration ledger changed during backup');
+  };
+  await begin();
   stage='ledger';
   const pending=pendingMigrations(rows,await ledger(db));
   for(const r of rows)console.log('Schoolday DB '+r.id+': '+(pending.includes(r)?'PENDING':'APPLIED'));
   if(apply){
-   if(pending.length){stage='automatic-approval';await automaticApproval(config,hash)}
+   if(pending.length)await approveOutsideTransaction(pending);
    if(pending.length)await db.query('CREATE TABLE IF NOT EXISTS public.schema_migrations(id text PRIMARY KEY,checksum text NOT NULL,applied_at timestamptz NOT NULL DEFAULT now())');
    stage='migration';
    for(const r of pending){
@@ -221,7 +251,7 @@ async function main(){
    // Avoid repeatedly writing GRANT statements when a scheduled check finds a healthy database.
    if(apply&&!pending.length){
     if(await permissions(db,false)){
-     stage='automatic-approval';await automaticApproval(config,hash);
+     await approveOutsideTransaction([]);
      stage='permissions';if(await permissions(db,true))throw Error('Runtime grant verification failed');
     }
    }
@@ -244,6 +274,6 @@ async function main(){
   if(['55P03','57014','40P01'].includes(code))console.error('Database lock or statement timeout; inspect blockers before retrying.');
   console.error('SCHOOLDAY_CLOUD api readiness '+(code==='42501'||stage==='permissions'?'database-privilege':stage==='connect'?'database-connection':'database-schema'));
   return 1;
- }finally{db?.release();await pool?.end().catch(()=>{})}
+ }finally{if(db)db.release(true);await pool?.end().catch(()=>{})}
 }
 if(process.argv[1]&&fileURLToPath(import.meta.url)===process.argv[1])process.exitCode=await main();

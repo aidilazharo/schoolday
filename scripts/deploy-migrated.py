@@ -37,7 +37,7 @@ def main():
     items = {}
     for kind in ("api", "app"):
         app_id = do.watch.APPS[kind][0]
-        app = do.read_app(app_id)
+        app = do.watch.release_app(app_id)
         component = do.source_component((app or {}).get("spec"), kind)
         if not app:
             print(f"Schoolday release: {kind} app inventory unavailable; check doctl context")
@@ -56,7 +56,7 @@ def main():
         return 1
     for kind in ("api", "app"):
         app_id, app, component = items[kind]
-        fresh = do.read_app(app_id)
+        fresh = do.watch.release_app(app_id)
         if not fresh or fresh.get("spec") != app.get("spec") or not current():
             print("Schoolday release: source or configuration changed; retry")
             return 1
@@ -64,7 +64,7 @@ def main():
             print(f"Schoolday release: {kind} deployment in progress; no duplicate requested")
             return 0
         active = (fresh.get("active_deployment") or {}).get("id")
-        deployed = do.obj(do.watch.cli("apps", "get-deployment", app_id, active, "--output", "json")) if active and do.watch.UUID.fullmatch(active) else None
+        deployed = do.watch.release_deployment(app_id, active) if active and do.watch.UUID.fullmatch(active) else None
         if not deployed or deployed.get("phase") != "ACTIVE":
             print(f"Schoolday release: {kind} active source cannot be verified")
             return 1
@@ -79,8 +79,8 @@ def main():
         # doctl pulls current main; verify the actual deployment hash on the next run.
         if not current():
             return 1
-        response = do.watch.cli("apps", "create-deployment", app_id, "--output", "json")
-        if response is None:
+        response = do.watch.request_release_deployment(app_id)
+        if not response:
             print(f"Schoolday release: {kind} deployment request failed or unconfirmed")
             return 1
         print(f"Schoolday release: {kind} deployment requested; verify active commit before continuing")

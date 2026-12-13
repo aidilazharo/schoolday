@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {manifest,pendingMigrations,planHash,hasPassingMigrationCI} from '../scripts/production-db.mjs';
+import {manifest,pendingMigrations,planHash,hasPassingMigrationCI,automaticMode} from '../scripts/production-db.mjs';
 
 test('production plan reports exact missing migrations and stable checksum',async()=>{
  const rows=await manifest();
@@ -30,3 +30,10 @@ test('automatic migration approval requires completed successful database CI on 
  assert.equal(hasPassingMigrationCI([],head),false);
  assert.equal(hasPassingMigrationCI(null,head),false);
 });
+
+ test('automatic migration defaults on only with a configured administrator; explicit no is respected',()=>{
+ assert.equal(automaticMode(undefined),'migrate');
+ assert.equal(automaticMode('yes'),'migrate');
+ assert.equal(automaticMode('no'),'verify');
+ assert.throws(()=>automaticMode('true'),/yes or no/);
+ });

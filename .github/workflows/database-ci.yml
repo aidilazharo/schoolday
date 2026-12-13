@@ -44,6 +44,8 @@ jobs:
         run: |
           python3 scripts/generate-database-schema.py --check
           python3 scripts/test-local-database-schema.py
+          python3 scripts/test-schema-publication-retry.py
+          python3 scripts/test-doctl-auth.py
           node --test apps/messaging/tests/migrations.test.mjs
       - name: Validate PostgreSQL schema model
         working-directory: database/postgresql
@@ -53,6 +55,8 @@ jobs:
       - name: Install API dependencies
         working-directory: apps/api
         run: npm install --no-audit --no-fund
+      - name: Verify production migration policy
+        run: node --test apps/api/tests/production-db.test.mjs
       - name: Verify PostgreSQL migrations and idempotency
         run: |
           bash scripts/database-migrate.sh

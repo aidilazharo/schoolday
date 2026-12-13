@@ -31,6 +31,12 @@ db_self_check() {
   fi
   if (( gate_rc == 0 )); then
     echo 'Schoolday DB self-check: production schema gate passed'
+    # The API can become ready before the DigitalOcean web app is updated.
+    # Continue rollout on subsequent runs, even when the schema already passes.
+    if [[ "$configured" == yes ]]; then
+      python3 "$ROOT/scripts/deploy-migrated.py" || return 1
+      python3 "$ROOT/scripts/retry-schema-publications.py" || return 1
+    fi
     return 0
   fi
   # Do not trigger a deployment for a generic network/authentication outage.
@@ -48,6 +54,7 @@ db_self_check() {
   fi
   if python3 "$ROOT/scripts/check-production-schema.py"; then
     echo 'Schoolday DB self-check: production schema recovered'
+    python3 "$ROOT/scripts/retry-schema-publications.py" || return 1
     return 0
   fi
   echo 'Schoolday DB self-check: deployment/schema verification pending; next scheduled check will retry'

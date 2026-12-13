@@ -53,6 +53,67 @@ def cli(*args):
     except (OSError, subprocess.TimeoutExpired):
         return None
 
+class NoCloudRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        return None
+
+
+def release_api(path, key, method="GET"):
+    """Use the configured DO token directly, without CLI context ambiguity.
+    Never follow redirects or log response bodies, headers, or credentials."""
+    _, env = doctl_auth()
+    token = env.get("DIGITALOCEAN_ACCESS_TOKEN")
+    if not token:
+        return None
+    try:
+        request = urllib.request.Request(
+            "https://api.digitalocean.com/v2" + path,
+            data=b"{}" if method == "POST" else None,
+            headers={"Authorization": "Bearer " + token, "Accept": "application/json",
+                     "Content-Type": "application/json"}, method=method)
+        with urllib.request.build_opener(NoCloudRedirect()).open(request, timeout=20) as response:
+            data = json.loads(response.read(4 * 1024 * 1024))
+        value = data.get(key) if isinstance(data, dict) else None
+        return value if isinstance(value, dict) else None
+    except urllib.error.HTTPError as error:
+        print("Schoolday release: DigitalOcean API HTTP-" + str(error.code), flush=True)
+    except (OSError, ValueError, TypeError):
+        print("Schoolday release: DigitalOcean API unavailable", flush=True)
+    return None
+
+
+def release_object(raw):
+    data = decode(raw)
+    if isinstance(data, list) and len(data) == 1:
+        data = data[0]
+    return data if isinstance(data, dict) else None
+
+
+def release_app(app_id):
+    if not UUID.fullmatch(str(app_id)):
+        return None
+    if doctl_auth()[1].get("DIGITALOCEAN_ACCESS_TOKEN"):
+        return release_api("/apps/" + app_id, "app")
+    return release_object(cli("apps", "get", app_id, "--output", "json", "--show"))
+
+
+def release_deployment(app_id, deployment_id):
+    if not all(UUID.fullmatch(str(i)) for i in (app_id, deployment_id)):
+        return None
+    if doctl_auth()[1].get("DIGITALOCEAN_ACCESS_TOKEN"):
+        return release_api("/apps/" + app_id + "/deployments/" + deployment_id, "deployment")
+    return release_object(cli("apps", "get-deployment", app_id, deployment_id, "--output", "json"))
+
+
+def request_release_deployment(app_id):
+    if not UUID.fullmatch(str(app_id)):
+        return None
+    if doctl_auth()[1].get("DIGITALOCEAN_ACCESS_TOKEN"):
+        # No fallback POST on an ambiguous failure; next poll checks active/pending state.
+        return release_api("/apps/" + app_id + "/deployments", "deployment", "POST")
+    return release_object(cli("apps", "create-deployment", app_id, "--output", "json"))
+
+
 def decode(value):
     try:
         return json.loads(value) if value is not None else None
