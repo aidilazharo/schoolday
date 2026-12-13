@@ -84,6 +84,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     var fullName by remember{mutableStateOf("")}
     var nric by remember{mutableStateOf("")}
     var email by remember{mutableStateOf("")}
+    var registrationConsent by remember(registering,fullName,nric,email){mutableStateOf(false)}
     var challenge by remember{mutableStateOf("")}
     var resendSeconds by remember{mutableStateOf(0)}
     LaunchedEffect(resendSeconds){if(resendSeconds>0){delay(1000);resendSeconds--}}
@@ -148,9 +149,9 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         busy=true;status=""
         scope.launch{try{fn()}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Request failed"}finally{busy=false}}
     }
-    fun sendLoginCode(registration:Boolean){if(resendSeconds>0)return;act{
+    fun sendLoginCode(registration:Boolean){if(resendSeconds>0||(registration&&!registrationConsent))return;act{
         val b=JSONObject().put("email",email)
-        if(registration)b.put("fullName",fullName).put("nric",nric).put("adult",true).put("consent",true)
+        if(registration)b.put("fullName",fullName).put("nric",nric).put("adult",registrationConsent).put("consent",registrationConsent)
         val v=LiveTransport.request(if(registration)"/v1/auth/register" else "/v1/auth/login",b)
         challenge=v.getString("requestId");nric="";resendSeconds=60;status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
@@ -294,8 +295,15 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     OutlinedTextField(nric,{nric=it},label={Text("NRIC (12 digits)")},singleLine=true,modifier=Modifier.fillMaxWidth())
                 }
                 OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
-                if(registering)Text("By requesting a code, you confirm you are 18 or older and consent to processing your name, email and NRIC for registration and duplicate detection. Only a keyed NRIC digest is stored. Privacy policy: https://schoolday.my/privacy/",style=MaterialTheme.typography.bodySmall)
-                Button(onClick={sendLoginCode(registering)},enabled=!busy&&resendSeconds==0&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(capabilities?.optBoolean("accountRegistration")==true&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text(if(resendSeconds>0)"Request code in ${resendSeconds}s" else "Send login code")}
+                if(registering){
+                    Row(verticalAlignment=Alignment.CenterVertically){
+                        Checkbox(checked=registrationConsent,onCheckedChange={registrationConsent=it},enabled=!busy)
+                        Text("I am 18+ and agree to registration data processing.",style=MaterialTheme.typography.bodySmall)
+                    }
+                    val privacyUri=androidx.compose.ui.platform.LocalUriHandler.current
+                    TextButton(onClick={privacyUri.openUri("https://schoolday.my/privacy/")}){Text("Privacy policy")}
+                }
+                Button(onClick={sendLoginCode(registering)},enabled=!busy&&resendSeconds==0&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(registrationConsent&&capabilities?.optBoolean("accountRegistration")==true&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text(if(resendSeconds>0)"Request code in ${resendSeconds}s" else "Send login code")}
             }else{
                 Text("Check your email for the six-digit login code. It expires in 10 minutes. After verification, stay signed in for up to 30 days.")
                 OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Login code")},singleLine=true,modifier=Modifier.fillMaxWidth())

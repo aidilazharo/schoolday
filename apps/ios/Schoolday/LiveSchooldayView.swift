@@ -116,6 +116,7 @@ struct LiveSchooldayView: View {
     @State private var showStartupQuiz = true
     @State private var learningBalance: Int?
     @State private var registering = false
+    @State private var registrationConsent = false
     @State private var service: LiveServiceStatus?
     @State private var serviceError = false
     @State private var checkingService = false
@@ -320,16 +321,19 @@ struct LiveSchooldayView: View {
                         Text("Schoolday").font(.system(size:38,weight:.black,design:.serif).italic()).frame(maxWidth:.infinity).foregroundStyle(.primary)
                         Text("Verify your email once to stay signed in for up to 30 days. Login codes expire after 10 minutes.").font(.caption).foregroundStyle(.secondary)
                         if challenge == nil {
-                            Picker("Action", selection: $registering) { Text("Login").tag(false); if service?.capabilities.accountRegistration == true { Text("Register").tag(true) } }.pickerStyle(.segmented).disabled(busy)
+                            Picker("Action", selection: $registering) { Text("Login").tag(false); if service?.capabilities.accountRegistration == true { Text("Register").tag(true) } }.pickerStyle(.segmented).disabled(busy).onChange(of:registering){_,_ in registrationConsent=false}
                             if registering {
-                                TextField("Full name",text:Binding(get:{name},set:{name=$0.uppercased()})).textContentType(.name).textInputAutocapitalization(.characters)
-                                TextField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad)
+                                TextField("Full name",text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters)
+                                TextField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad).onChange(of:nric){_,_ in registrationConsent=false}
                             }
-                            TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
-                            if registering { Text("By requesting a code, you confirm you are 18 or older and consent to processing your name, email and NRIC for registration and duplicate detection. Only a keyed NRIC digest is stored.").font(.caption); Link("Privacy policy",destination:URL(string:"https://schoolday.my/privacy/")!).font(.caption) }
+                            TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}
+                            if registering {
+                                Toggle("I am 18+ and agree to registration data processing.",isOn:$registrationConsent).font(.caption).disabled(busy)
+                                Link("Privacy policy",destination:URL(string:"https://schoolday.my/privacy/")!).font(.caption)
+                            }
                             Button(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : "Send login code") {
                                 sendLoginCode(registration:registering)
-                            }.disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
+                            }.disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (!registrationConsent || service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
                         } else {
                             Text("Check your email for the six-digit login code.")
                             TextField("Login code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
@@ -474,10 +478,10 @@ struct LiveSchooldayView: View {
         }
     }
     private func sendLoginCode(registration:Bool) {
-        guard resendSeconds == 0 else { return }
+        guard resendSeconds == 0, !registration || registrationConsent else { return }
         perform {
             var b:[String:Any]=["email":email]
-            if registration { b["fullName"]=name; b["nric"]=nric; b["adult"]=true; b["consent"]=true }
+            if registration { b["fullName"]=name; b["nric"]=nric; b["adult"]=registrationConsent; b["consent"]=registrationConsent }
             let r:LiveChallenge=try await liveRequest(registration ? "/v1/auth/register" : "/v1/auth/login",b)
             challenge=r.requestId; nric=""; resendSeconds=60; status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
             Task { @MainActor in

@@ -12,3 +12,6 @@ After providing notice of default sharing and a free opt-out to every adult in t
 
 ## Name visibility in shared institution chats
 The authenticated sender profile opened from an authorized chat message now shows the sender name already available to that viewer in the chat, by default for every account without an explicit false visibility preference. It does not expose global rank, points, raw identifiers or additional personal details unless the existing verified adult public-profile rules permit those fields. Explicit false preferences retain the generic profile label. The global leaderboard and global public profile retain verified-adult safeguards. Existing chat message labels themselves are unchanged by this update. No migration is required for this change.
+
+## Compact registration consent
+The live registration screens replace the long explanatory paragraph with an initially unchecked age/registration-processing confirmation and a Privacy policy link. Changing registration details resets the confirmation. The registration request carries the explicit selection rather than hardcoded consent. Existing adult eligibility and API validation remain unchanged. Login requires no new confirmation.
