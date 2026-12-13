@@ -2012,16 +2012,7 @@ private struct SchooldayActivityCreator:View{
             Task{defer{sending=false};do{try await onPoll(title.trimmingCharacters(in:.whitespacesAndNewlines),clean,multiple,includeEnd ? Int64(end.timeIntervalSince1970*1000):nil,pollID);dismiss()}catch{sendError="Poll not confirmed. Retry or refresh the chat."}}
             return
         }
-        let text:String
-        if kind == .poll{
-            var parts=["Poll: "+title.trimmingCharacters(in:.whitespacesAndNewlines)]
-            parts+=clean.enumerated().map{String($0.offset+1)+". "+$0.element}
-            parts.append("Requested settings (not enforced in text mode): "+(multiple ? "Multiple answers":"Single answer")+"; "+(addOptions ? "Others may add options":"Fixed options")+"; "+(hideNames ? "Hide voter names":"Show voter names"))
-            if includeEnd{parts.append("Ends: "+stamp(end))}
-            text=parts.joined(separator:"\n")
-        }else{
-            text=["Event: "+title.trimmingCharacters(in:.whitespacesAndNewlines),description.trimmingCharacters(in:.whitespacesAndNewlines),"Starts: "+stamp(start),includeEnd ? "Ends: "+stamp(end):"",location.isEmpty ? "":"Location: "+location,"Requested reminder (not scheduled): "+reminder].filter{!$0.isEmpty}.joined(separator:"\n")
-        }
+        let text=["Event: "+title.trimmingCharacters(in:.whitespacesAndNewlines),description.trimmingCharacters(in:.whitespacesAndNewlines),"Starts: "+stamp(start),includeEnd ? "Ends: "+stamp(end):"",location.isEmpty ? "":"Location: "+location,"Requested reminder (not scheduled): "+reminder].filter{!$0.isEmpty}.joined(separator:"\n")
         guard text.utf8.count<=4096 else{return}
         onDraft(text);dismiss()
     }
