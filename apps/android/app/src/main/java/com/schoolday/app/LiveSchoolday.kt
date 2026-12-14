@@ -398,12 +398,12 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                         SchoolModules.destinations(category,"",false,age=18).forEach{m->
                             val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games","Calls","Friends") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
                             TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){
-                                ModuleIcon(m.id,Color.Black.copy(alpha=if(available)1f else .38f));Spacer(Modifier.width(12.dp));Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));if(!available)Text("In development",style=MaterialTheme.typography.labelSmall)
+                                ModuleIcon(m.id,Color.Black.copy(alpha=if(available)1f else .38f));Spacer(Modifier.width(12.dp));Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)
                             }
                         }
                         if(category=="Connect"){
-                            TextButton(onClick={choose("Institutions")},colors=menuButtonColors){Text("Join group")}
-                            TextButton(onClick={choose("Private")},colors=menuButtonColors){Text("Private chat")}
+                            TextButton(onClick={choose("Institutions")},modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){Text("Join group",Modifier.weight(1f));Text("Find institutions",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)}
+                            TextButton(onClick={choose("Private")},modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){Text("Private chat",Modifier.weight(1f));Text("Encrypted chat",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)}
                         }
                         if(category=="Me"){TextButton(onClick={choose("VersionUpdates")},colors=menuButtonColors){Text("Version "+BuildConfig.VERSION_NAME)};TextButton(onClick={choose("Credits")},colors=menuButtonColors){Text("Credits")}}
                     }

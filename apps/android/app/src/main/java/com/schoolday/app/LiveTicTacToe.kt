@@ -1,5 +1,10 @@
 package com.schoolday.app
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.background
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.Alignment
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
@@ -38,9 +43,9 @@ import java.util.UUID
  }
  val g=games.firstOrNull{it.optString("id")==selected}
  Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-   Text("Tic-tac-toe",style=MaterialTheme.typography.headlineSmall)
-   Text("Win +1 · Lose −1 · Draw 0 activity points. No purchased credits are used.")
-   Text("Activity points: "+(balance?.toString()?:"—"))
+   Row(Modifier.fillMaxWidth().background(Color(0xFF1F335C),RoundedCornerShape(18.dp)).padding(18.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Tic-tac-toe",style=MaterialTheme.typography.headlineSmall,color=Color.White,fontWeight=FontWeight.Bold);Text("Challenge a friend",color=Color.White)};Column(horizontalAlignment=Alignment.CenterHorizontally){Text(balance?.toString()?:"—",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Activity pts",color=Color.White,fontSize=12.sp)}}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Win +1",color=Color(0xFF16803D));Text("Draw 0");Text("Lose −1",color=MaterialTheme.colorScheme.error)}
+   Text("Activity points only. Purchased credits are never used.",style=MaterialTheme.typography.bodySmall)
    Button(enabled=!busy,onClick={if(pendingCreate.isEmpty())pendingCreate=UUID.randomUUID().toString();act("create",pendingCreate)}){Text("Create game")}
    OutlinedTextField(code,{code=it},label={Text("Invitation code")},singleLine=true,modifier=Modifier.fillMaxWidth())
    Button(enabled=!busy&&code.isNotBlank(),onClick={act("join",code.trim().lowercase())}){Text("Join game")}
@@ -52,7 +57,8 @@ import java.util.UUID
      if(!g.optBoolean("ready")){Text("Share this invitation code with another registered player.");Text(g.getString("id"));TextButton(onClick={val clip=context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager;clip.setPrimaryClip(ClipData.newPlainText("Game code",g.getString("id")))}){Text("Copy code")}}
      else Text(when{result=="draw"->"Draw · 0 points";result==mark->"You won · +1 point";result!=null->"You lost · −1 point";g.getString("turn")==mark->"Your turn";else->"Opponent’s turn"})
      val board=g.getJSONArray("board")
-     repeat(3){row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){repeat(3){col->val i=row*3+col;val v=board.getString(i);OutlinedButton(modifier=Modifier.weight(1f).height(72.dp),enabled=!busy&&v.isEmpty()&&g.optBoolean("ready")&&result==null&&g.getString("turn")==mark,onClick={act("move",g.getString("id"),i,g.getInt("revision"))}){Text(v.ifEmpty{" "},fontSize=28.sp)}}}}
+     val winning=if(result!=null&&result!="draw"&&board.length()==9)listOf(listOf(0,1,2),listOf(3,4,5),listOf(6,7,8),listOf(0,3,6),listOf(1,4,7),listOf(2,5,8),listOf(0,4,8),listOf(2,4,6)).filter{line->line.all{board.optString(it)==result}}.flatten().toSet() else emptySet()
+     repeat(3){row->Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.spacedBy(8.dp)){repeat(3){col->val i=row*3+col;val v=board.getString(i);OutlinedButton(modifier=Modifier.weight(1f).aspectRatio(1f),shape=RoundedCornerShape(14.dp),contentPadding=PaddingValues(0.dp),colors=ButtonDefaults.outlinedButtonColors(containerColor=MaterialTheme.colorScheme.surfaceVariant,disabledContainerColor=if(i in winning)Color(0xFFD8F3DC) else MaterialTheme.colorScheme.surfaceVariant,disabledContentColor=if(v=="X")Color(0xFF1769D1) else if(v=="O")Color(0xFFD97706) else MaterialTheme.colorScheme.onSurfaceVariant),enabled=!busy&&v.isEmpty()&&g.optBoolean("ready")&&result==null&&g.getString("turn")==mark,onClick={act("move",g.getString("id"),i,g.getInt("revision"))}){Text(when(v){"X"->"×";"O"->"○";else->"·"},fontSize=40.sp,fontWeight=FontWeight.Bold)}}}}
    }
    if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
  }

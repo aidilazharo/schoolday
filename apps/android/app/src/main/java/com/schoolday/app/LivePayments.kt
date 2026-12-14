@@ -37,7 +37,7 @@ private const val paymentRoot="/v1/auth/payments"
         if(enabled){
             GoogleSandboxPurchases(token,w.getString("accountId"),live,onStatus={status=it},onRefresh={revision++})
         }else{
-            Text(if(live)"Confirm adult age in your private identity details. Purchases unlock automatically when eligible and Google Play is configured; restrictions or ambiguous ages require support." else if(w.getJSONObject("providers").optBoolean("google"))"This build cannot initiate sandbox checkout. Use a sandbox-enabled debug build and a Google Play license tester." else "Google Play sandbox is unavailable for this account. Verify approved tester eligibility and API provider configuration.")
+            Text(if(live)"Purchases use eligibility recorded during registration. If Google Play is configured but your account is restricted or has no eligible registration record, contact support." else if(w.getJSONObject("providers").optBoolean("google"))"This build cannot initiate sandbox checkout. Use a sandbox-enabled debug build and a Google Play license tester." else "Google Play sandbox is unavailable for this account. Verify approved tester eligibility and API provider configuration.")
             val packages=w.getJSONArray("packages")
             for(i in 0 until packages.length()){
                 val p=packages.getJSONObject(i)

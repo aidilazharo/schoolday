@@ -376,17 +376,17 @@ struct LiveSchooldayView: View {
                                         if submenuCategory=="Achievements"{Button("Top 5 rankings"){selectSubmenu("Rankings")}.frame(minHeight:44)}
                                         ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18)){m in
                                             let available=m.id=="Chats" || m.id=="Institutions" || m.id=="Profile" || m.id=="Quiz" || m.id=="Games" || m.id=="Calls" || m.id=="Friends" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id)
-                                            Button{selectSubmenu(m.id)}label:{HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();if !available{Text("In development").font(.caption).foregroundStyle(Color.black.opacity(0.55))}}.frame(minHeight:44).contentShape(Rectangle())}.disabled(!available)
+                                            Button{selectSubmenu(m.id)}label:{HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text(available ? (["Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"][m.id] ?? "Open"): "In development").font(.caption).foregroundStyle(Color.black.opacity(0.55))}.frame(minHeight:44).contentShape(Rectangle())}.disabled(!available)
                                             Divider()
                                         }
-                                        if submenuCategory=="Connect"{Button{selectSubmenu("Institutions")}label:{Label("Join group",systemImage:"person.2.badge.plus")}.frame(minHeight:44);Button{selectSubmenu("Private")}label:{Label("Private chat",systemImage:"lock.bubble")}.frame(minHeight:44)}
+                                        if submenuCategory=="Connect"{Button{selectSubmenu("Institutions")}label:{HStack{Label("Join group",systemImage:"person.2.badge.plus");Spacer();Text("Find institutions").font(.caption).foregroundStyle(.secondary)}}.frame(minHeight:44);Button{selectSubmenu("Private")}label:{HStack{Label("Private chat",systemImage:"lock.bubble");Spacer();Text("Encrypted chat").font(.caption).foregroundStyle(.secondary)}}.frame(minHeight:44)}
                                         if submenuCategory=="Me"{Button("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")){selectSubmenu("VersionUpdates")}.frame(minHeight:44);Button("Credits"){selectSubmenu("Credits")}.frame(minHeight:44)}
                                     }.buttonStyle(.borderless)
                                 }
                             }
                             .padding(.horizontal,20).padding(.top,10).padding(.bottom,8)
                             .frame(maxWidth:.infinity)
-                            .frame(maxHeight:geometry.size.height * 0.68)
+                            .frame(maxHeight:min(geometry.size.height * 0.68,CGFloat(84 + 50 * (SchoolModules.destinations(submenuCategory,"",minor:false,age:18).count + (submenuCategory=="Connect" || submenuCategory=="Me" ? 2:submenuCategory=="Achievements" ? 1:0)))))
                             .foregroundStyle(Color.black).tint(Color.black)
                             .background {
                                 UnevenRoundedRectangle(topLeadingRadius:24,topTrailingRadius:24)
@@ -944,6 +944,8 @@ private struct LiveInstitutionThread:View {
         case "Photos","Videos":showPhotos=true
         case "Documents":showDocuments=true
         case "Poll":if pollsReady{activityCreator = .poll}else{attachmentError="Live polls require the updated service. Refresh this chat to retry."}
+        case "Location":draft += (draft.isEmpty ? "":"\n\n")+"Location: ";attachmentError="Enter a place or map link, then send. Share only what you intend to disclose."
+        case "Contact":draft += (draft.isEmpty ? "":"\n\n")+"Contact\nName: \nEmail or phone: ";attachmentError="Enter contact details with permission, then send."
         case "Event":activityCreator = .event
         case "Quiz":if pollsReady{activityCreator = .quiz}else{attachmentError="Live quizzes require the updated service. Refresh this chat to retry."}
         default:placeholder(feature)
@@ -1473,11 +1475,17 @@ private struct LiveTicTacToeView:View {
     @State private var status=""
     private let root="/v1/auth/games/tic"
     private var game:LiveTicGame? {games.first{$0.id==selected}}
+    private func winningSquares(_ game:LiveTicGame)->Set<Int>{
+        guard game.board.count==9,let result=game.result,result != "draw" else{return []}
+        let lines=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]]
+        return Set(lines.filter{line in line.allSatisfy{game.board[$0]==result}}.flatMap{$0})
+    }
     var body:some View {
         Form {
             Section("Tic-tac-toe") {
-                Text("Win +1 · Lose −1 · Draw 0 activity points. No purchased credits are used.").font(.caption)
-                if let balance {Text("Activity points: \(balance)")}
+                HStack(spacing:14){Image(systemName:"gamecontroller.fill").font(.system(size:32)).foregroundStyle(.white);VStack(alignment:.leading,spacing:5){Text("Tic-tac-toe").font(.title2.bold());Text("Challenge a friend").font(.subheadline)};Spacer();if let balance{VStack{Text("\(balance)").font(.title2.bold()).monospacedDigit();Text("Activity pts").font(.caption2)}}}.foregroundStyle(.white).padding(16).frame(maxWidth:.infinity).background(Color(red:0.12,green:0.20,blue:0.36).gradient,in:RoundedRectangle(cornerRadius:18))
+                HStack{Label("Win +1",systemImage:"trophy.fill").foregroundStyle(.green);Spacer();Text("Draw 0");Spacer();Text("Lose −1").foregroundStyle(.red)}.font(.caption.weight(.semibold))
+                Text("Activity points only. Purchased credits are never used.").font(.caption).foregroundStyle(.secondary)
                 Button("Create game"){if pendingCreate.isEmpty{pendingCreate=UUID().uuidString.lowercased()};Task{await act("create",id:pendingCreate)}}.disabled(busy)
                 TextField("Invitation code",text:$code).textInputAutocapitalization(.never).autocorrectionDisabled()
                 Button("Join game"){Task{await act("join",id:code.trimmingCharacters(in:.whitespacesAndNewlines).lowercased())}}.disabled(busy || code.isEmpty)
@@ -1485,12 +1493,19 @@ private struct LiveTicTacToeView:View {
             }
             if let game {
                 Section("You are "+game.mark){
-                    if !game.ready {Text("Share this code with another registered player.");Text(game.id).textSelection(.enabled);Button("Copy code"){UIPasteboard.general.string=game.id}}
+                    if !game.ready {Text("Share this code with another registered player.");Text(game.id).textSelection(.enabled);Button("Copy code"){UIPasteboard.general.string=game.id};ShareLink(item:game.id){Label("Share invitation",systemImage:"square.and.arrow.up")}}
                     else {Text(game.result.map{$0=="draw" ? "Draw · 0 points":$0==game.mark ? "You won · +1 point":"You lost · −1 point"} ?? (game.turn==game.mark ? "Your turn":"Opponent’s turn"))}
                     LazyVGrid(columns:Array(repeating:GridItem(.flexible()),count:3),spacing:8){
                         ForEach(0..<game.board.count,id:\.self){i in
-                            Button {Task{await act("move",id:game.id,index:i,revision:game.revision)}} label:{Text(game.board[i].isEmpty ? " ":game.board[i]).font(.largeTitle.bold()).frame(maxWidth:.infinity,minHeight:64).background(.quaternary,in:RoundedRectangle(cornerRadius:8))}
-                            .buttonStyle(.plain).disabled(busy || !game.ready || game.result != nil || game.turn != game.mark || !game.board[i].isEmpty).accessibilityLabel("Square \(i+1)")
+                            Button {Task{await act("move",id:game.id,index:i,revision:game.revision)}} label:{
+                                ZStack{
+                                    RoundedRectangle(cornerRadius:14).fill(winningSquares(game).contains(i) ? Color.green.opacity(0.2):Color(uiColor:.secondarySystemBackground))
+                                    RoundedRectangle(cornerRadius:14).strokeBorder(Color.primary.opacity(0.14),lineWidth:1)
+                                    if game.board[i]=="X"{Image(systemName:"xmark").font(.system(size:40,weight:.heavy,design:.rounded)).foregroundStyle(Color.blue)}
+                                    else if game.board[i]=="O"{Image(systemName:"circle").font(.system(size:40,weight:.heavy,design:.rounded)).foregroundStyle(Color.orange)}
+                                    else{Circle().fill(Color.secondary.opacity(0.14)).frame(width:7,height:7)}
+                                }.aspectRatio(1,contentMode:.fit)
+                            }.buttonStyle(.plain).disabled(busy || !game.ready || game.result != nil || game.turn != game.mark || !game.board[i].isEmpty).accessibilityLabel("Square \(i+1), "+(game.board[i].isEmpty ? "empty":game.board[i]))
                         }
                     }
                 }
@@ -1985,16 +2000,10 @@ private struct LivePaymentSections:View {
     @State private var showBuyPoints=false
     @State private var catalogLoading=false
     @State private var catalogError=""
-    @State private var showAgeCheck=false
-    @State private var ageNRIC=""
-    @State private var ageBirthYear=""
-    @State private var ageCheckBusy=false
-    @State private var declaredAdult:Bool?
-    @State private var ageCheckError=""
     private let root="/v1/auth/payments"
     private var appleBlockerTitle:String{
         switch wallet?.purchaseStatus?.apple{
-        case "authorization_required":return "Adult age confirmation required"
+        case "authorization_required":return "Purchase eligibility unavailable"
         case "checkout_disabled":return "Purchases temporarily paused"
         case "configuration_required":return "App Store setup incomplete"
         default:return "Purchases unavailable"
@@ -2002,7 +2011,7 @@ private struct LivePaymentSections:View {
     }
     private var appleBlocker:String{
         switch wallet?.purchaseStatus?.apple{
-        case "authorization_required":return "Confirm your registration NRIC once to unlock purchases if eligible. If age is ambiguous or a restriction applies, contact support."
+        case "authorization_required":return "Purchases use the eligibility recorded during registration. If your account is restricted or has no eligible registration record, contact Schoolday support."
         case "checkout_disabled":return "Schoolday has paused new Apple purchases. You can still use your existing points."
         case "configuration_required":return "Schoolday needs to complete its Apple payment configuration before you can buy points."
         default:return "Refresh your wallet to check whether Apple purchases are available."
@@ -2036,22 +2045,7 @@ private struct LivePaymentSections:View {
                 if wallet.mode == "production"{
                     if !wallet.providers.apple{
                         purchaseNotice(appleBlockerTitle,appleBlocker,icon:"lock.circle")
-                        if wallet.purchaseStatus?.apple == "authorization_required"{
-                            DisclosureGroup("Check age using Malaysian NRIC",isExpanded:$showAgeCheck){
-                                Text("Enter the NRIC used during registration and your full birth year. Eligible adults can unlock purchases automatically. This does not independently verify identity.").font(.footnote).foregroundStyle(.secondary)
-                                SecureField("Registration NRIC",text:$ageNRIC).keyboardType(.numberPad)
-                                TextField("Full birth year (YYYY)",text:$ageBirthYear).keyboardType(.numberPad)
-                                Button{Task{await checkNRICAge()}}label:{
-                                    if ageCheckBusy{ProgressView()}else{Label("Check age",systemImage:"person.badge.shield.checkmark")}
-                                }.disabled(ageCheckBusy || ageNRIC.isEmpty || ageBirthYear.count != 4)
-                                if let declaredAdult{
-                                    purchaseNotice(declaredAdult ? "Age 18 or older":"Under 18",declaredAdult ? "Your registered NRIC indicates adult age. If the date is ambiguous or your account is restricted, additional verification is needed." : "This age does not meet the adult purchase requirement.",icon:declaredAdult ? "checkmark.circle":"lock.circle")
-                                }
-                                if !ageCheckError.isEmpty{Text(ageCheckError).font(.footnote).foregroundStyle(.secondary)}
-                            }.onChange(of:showAgeCheck){_,expanded in
-                                if !expanded{ageNRIC="";ageBirthYear="";declaredAdult=nil;ageCheckError=""}
-                            }
-                        }
+
                     }else{
                         Button{withAnimation(.easeInOut(duration:0.2)){showBuyPoints.toggle()}}label:{
                             HStack{
@@ -2105,17 +2099,6 @@ private struct LivePaymentSections:View {
                 if wallet.orders.isEmpty{Text("No purchases.")}
                 ForEach(wallet.orders){o in VStack(alignment:.leading){Text(String(o.credits)+(wallet.mode == "production" ? " points · " : " credits · ")+o.provider+" · "+o.status);Text(Date(timeIntervalSince1970:Double(o.created)/1000).formatted()).font(.caption)}}
             }
-        }
-    }
-    @MainActor private func checkNRICAge() async{
-        guard !ageCheckBusy,let year=Int(ageBirthYear) else{return}
-        ageCheckBusy=true;declaredAdult=nil;ageCheckError=""
-        defer{ageCheckBusy=false;ageNRIC="";ageBirthYear=""}
-        do{
-            let result:PrivateIdentityResponse=try await liveRequest("/v1/auth/me/identity-preview",["nric":ageNRIC,"birthYear":year],token:token)
-            if showAgeCheck && !Task.isCancelled{declaredAdult=result.profile.age>=18;await load()}
-        }catch{
-            if showAgeCheck && !Task.isCancelled{ageCheckError="Age check failed. Check your registration NRIC and birth year, or try again later."}
         }
     }
     @MainActor private func load() async{

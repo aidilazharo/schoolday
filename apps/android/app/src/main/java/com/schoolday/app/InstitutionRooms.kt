@@ -252,6 +252,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             "Documents"->documentPicker.launch("application/pdf")
             "Camera"->cameraPicker.launch(null)
             "Poll"->if(pollsReady)activityCreator=feature else attachmentError="Live polls unavailable. Refresh after service update."
+            "Location"->{draft+=(if(draft.isBlank())"" else "\n\n")+"Location: ";attachmentError="Enter a place or map link, then send."}
+            "Contact"->{draft+=(if(draft.isBlank())"" else "\n\n")+"Contact\nName: \nEmail or phone: ";attachmentError="Enter contact details with permission, then send."}
             "Event"->activityCreator=feature
             "Quiz"->if(pollsReady)activityCreator=feature else attachmentError="Live quizzes unavailable. Refresh after service update."
             else->unavailable=feature
