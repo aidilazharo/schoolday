@@ -992,6 +992,13 @@ private struct LiveInstitutionThread:View {
                                         .font(.caption.bold()).foregroundStyle(Color(red:0.25,green:0.13,blue:0.45)).frame(width:30,height:30)
                                         .background(Color(red:0.91,green:0.85,blue:0.98),in:Circle()).accessibilityHidden(true)
                                 }
+                                if photoIDs.contains(m.id) && photoTypes[m.id] != "video/mp4"{
+                                    VStack(alignment:.leading,spacing:4){
+                                        if !m.own{Button{profileMessage=m}label:{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}.buttonStyle(.plain).accessibilityLabel("Open public profile of "+m.senderName)}
+                                        GroupPhotoPreview(token:token,path:photosPath+"/"+m.id,contentType:photoTypes[m.id] ?? "image/jpeg",created:m.created)
+                                        if m.text.hasPrefix("Photo · "){Text(String(m.text.dropFirst("Photo · ".count))).font(.body).foregroundStyle(.black).textSelection(.enabled)}
+                                    }.frame(maxWidth:280,alignment:m.own ? .trailing:.leading)
+                                }else{
                                 VStack(alignment:.leading,spacing:3){
                                     if !m.own{Button{profileMessage=m}label:{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}.buttonStyle(.plain).accessibilityLabel("Open public profile of "+m.senderName)}
                                     if photoIDs.contains(m.id){GroupPhotoPreview(token:token,path:photosPath+"/"+m.id,contentType:photoTypes[m.id] ?? "image/jpeg")}
@@ -1001,6 +1008,7 @@ private struct LiveInstitutionThread:View {
                                     .frame(minWidth:86,maxWidth:300,alignment:.leading).fixedSize(horizontal:false,vertical:true)
                                     .background(m.own ? Color(red:0.85,green:0.97,blue:0.79):Color.white,in:RoundedRectangle(cornerRadius:12))
                                     .shadow(color:.black.opacity(0.05),radius:1,y:1)
+                                }
                                 if !m.own{Spacer(minLength:32)}
                             }.id(m.id)
                         }
@@ -1009,7 +1017,7 @@ private struct LiveInstitutionThread:View {
                                 HStack{Spacer(minLength:42);VStack(alignment:.leading,spacing:6){
                                     if let url=try? LiveMediaOutbox.mediaURL(entry,token,room.id){
                                         if entry.isVideo{LocalOutboxVideo(url:url)}
-                                        else if let image=UIImage(contentsOfFile:url.path){Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:180)}
+                                        else if let image=UIImage(contentsOfFile:url.path){Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:260).clipShape(RoundedRectangle(cornerRadius:12))}
                                     }
                                     if !entry.caption.isEmpty{Text(entry.caption).foregroundStyle(.black)}
                                     HStack(spacing:5){
@@ -1020,7 +1028,7 @@ private struct LiveInstitutionThread:View {
                                     if syncingMediaID != entry.id && !entry.accepted{
                                         Button("Remove from queue",role:.destructive){do{try LiveMediaOutbox.remove(entry,token,room.id);mediaQueue=LiveMediaOutbox.load(token,room.id)}catch{attachmentError="Could not remove queued media."}}.font(.caption)
                                     }
-                                }.padding(10).frame(maxWidth:280,alignment:.leading).background(Color(red:0.85,green:0.97,blue:0.79),in:RoundedRectangle(cornerRadius:12))}.id(entry.id)
+                                }.padding(entry.isVideo ? 10:0).frame(maxWidth:280,alignment:.trailing).background(entry.isVideo ? Color(red:0.85,green:0.97,blue:0.79):Color.clear,in:RoundedRectangle(cornerRadius:12))}.id(entry.id)
                             }
                         }
                     }.padding(10)
@@ -2281,18 +2289,43 @@ private struct LocalOutboxVideo:View {
     }
 }
 private struct GroupPhotoPreview:View {
- let token:String;let path:String;var contentType:String="image/jpeg"
+ let token:String;let path:String;var contentType:String="image/jpeg";var created:Int64?=nil
  @State private var videoURL:URL?
  @State private var image:UIImage?
  @State private var busy=false
  @State private var status=""
+ @State private var retry=0
+ @State private var expanded=false
  var body:some View{
-  VStack(alignment:.leading){
+  VStack(alignment:.leading,spacing:4){
    if let videoURL{LocalOutboxVideo(url:videoURL)}
-   else if let image{Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:220)}
-   else{Button(busy ? "Loading media…" : contentType=="video/mp4" ? "Play video":"View photo"){Task{await load()}}.disabled(busy)}
+   else if let image{
+    Button{expanded=true}label:{
+     Image(uiImage:image).resizable().scaledToFit().frame(maxWidth:280,maxHeight:340)
+      .overlay(alignment:.bottomTrailing){
+       if let created{Text(Date(timeIntervalSince1970:Double(created)/1000),style:.time).font(.caption2).foregroundStyle(.white).padding(.horizontal,6).padding(.vertical,4).background(Color.black.opacity(0.6),in:Capsule()).padding(6)}
+      }
+      .clipShape(RoundedRectangle(cornerRadius:12))
+    }.buttonStyle(.plain).accessibilityLabel("Open photo full screen")
+     .sheet(isPresented:$expanded){
+      ZStack(alignment:.topTrailing){
+       Color.black.ignoresSafeArea()
+       Image(uiImage:image).resizable().scaledToFit().frame(maxWidth:.infinity,maxHeight:.infinity)
+       Button{expanded=false}label:{Image(systemName:"xmark.circle.fill").font(.title).foregroundStyle(.white).padding()}.accessibilityLabel("Close photo")
+      }
+     }
+   }
+   else if contentType=="video/mp4"{Button(busy ? "Loading media…" : "Play video"){Task{await load()}}.disabled(busy)}
+   else{
+    VStack(spacing:8){
+     if status.isEmpty{ProgressView().accessibilityLabel("Loading photo")}
+     else{Image(systemName:"photo").font(.title2);Button("Retry photo"){retry+=1}.disabled(busy)}
+     if let created{Text(Date(timeIntervalSince1970:Double(created)/1000),style:.time).font(.caption2)}
+    }.foregroundStyle(.secondary).frame(width:200,height:140).background(Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:12))
+   }
    if !status.isEmpty{Text(status).font(.caption)}
-  }.onDisappear{image=nil;videoURL=nil}
+  }.task(id:retry){if contentType != "video/mp4" && image==nil{await load()}}
+   .onDisappear{image=nil;videoURL=nil}
  }
  @MainActor private func load() async{
   busy=true;status="";defer{busy=false}
@@ -2304,7 +2337,7 @@ private struct GroupPhotoPreview:View {
    guard let http=response as? HTTPURLResponse,http.statusCode==200,data.count<=10*1024*1024,let source=CGImageSourceCreateWithData(data as CFData,nil),let thumbnail=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary) else{throw LiveError(text:"Unable to display photo.")}
    guard !Task.isCancelled else{return}
    image=UIImage(cgImage:thumbnail)
-  }catch{status="Photo unavailable. Retry."}
+  }catch{if !Task.isCancelled{status="Photo unavailable. Retry."}}
  }
 }
 
