@@ -245,7 +245,7 @@ struct LiveSchooldayView: View {
                     Section("Privacy & account"){PrivateProfileControls(token:session.token)}
                     Section("Primary institution"){PrimaryInstitutionSettingView(token:session.token)}
                     Section{Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)}
-                    if service?.capabilities.walletSettlement == true { LivePointsSection(token: session.token) }
+                    LivePaymentSections(token: session.token).id(session.user.id)
                     Section("About Schoolday"){
                         Button{page="VersionUpdates"}label:{HStack{Label("Version",systemImage:"info.circle");Spacer();Text(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "Unavailable").foregroundStyle(.secondary);Image(systemName:"chevron.right").font(.caption)}}.foregroundStyle(Color.primary)
                         Button{page="Credits"}label:{HStack{Label("Credits",systemImage:"heart");Spacer();Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
@@ -2900,12 +2900,16 @@ private struct PrimaryInstitutionSettingView:View{
  @State private var query=""
  @State private var ready=false
  @State private var busy=false
+ @State private var loading=true
+ @State private var reload=0
  @State private var status=""
  private let path="/v1/auth/awards/leaderboard/primary-institution"
  private var options:[PublicInstitution]{Array(schools.filter{$0.id==selected || query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)}.sorted{a,b in if a.id==selected{return b.id != selected};if b.id==selected{return false};return a.name<b.name}.prefix(100))}
  var body:some View{
   Group{
   if let saved{Text(saved.name).font(.subheadline)}
+  if loading{ProgressView("Loading institutions…")}
+  if !loading && !ready{Button("Retry loading institutions"){reload+=1}}
   if ready{
    TextField("Search institutions",text:$query)
    Picker("Primary institution",selection:$selected){Text("Not selected").tag("");ForEach(options){Text($0.name).tag($0.id)}}
@@ -2913,7 +2917,19 @@ private struct PrimaryInstitutionSettingView:View{
    Button("Save institution"){Task{await save()}}.disabled(busy || selected==(saved?.id ?? ""))
   }
   if !status.isEmpty{Text(status).font(.caption)}
-  }.task(id:token){do{let pack:PublicInstitutionPack=try await liveRequest("/v1/institutions/MY");let value:Selection=try await liveRequest(path,token:token);guard pack.valid else{return};schools=pack.institutions;saved=value.primaryInstitution;selected=saved?.id ?? "";ready=true}catch{status="Primary institution unavailable."}}
+  }.task(id:token+":"+String(reload)){await load()}
+ }
+ @MainActor private func load() async{
+  loading=true;ready=false;status="";defer{loading=false}
+  do{
+   let value:Selection=try await liveRequest(path,token:token)
+   saved=value.primaryInstitution;selected=saved?.id ?? ""
+   let cached=InstitutionDirectoryCache.read()
+   let pack:PublicInstitutionPack
+   do{pack=try await InstitutionDirectoryCache.refresh(cached).0}catch{guard !Task.isCancelled,let cached else{throw error};pack=cached.pack;status="Using cached institutions."}
+   guard !Task.isCancelled else{return}
+   schools=pack.institutions;ready=true
+  }catch{if !Task.isCancelled{status="Primary institution unavailable. Retry to load the directory."}}
  }
  @MainActor private func save() async{busy=true;defer{busy=false};do{let v:Selection=try await liveRequest(path,["primaryInstitutionId":selected],token:token);saved=v.primaryInstitution;status="Primary institution saved."}catch{status="Unable to save institution."}}
 }
