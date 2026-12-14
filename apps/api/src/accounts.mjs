@@ -12,7 +12,7 @@ import {notificationRoute,enqueueMessage} from './notifications.mjs';
 import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
 import {roomSenderPublicProfile} from './leaderboard.mjs';
-import {derivePrivateIdentity,registrationIdentity,validRegistrationBirthplace} from './private-identity.mjs';
+import {registrationIdentity,validRegistrationBirthplace} from './private-identity.mjs';
 import {issueLoginCode,readLoginCodeDigest} from './login-code.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=30*DAY;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
@@ -217,9 +217,10 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const b=await body(req),nric=nricOf(b.nric);
         const expected=Buffer.from(u.nric_digest||'','hex'),actual=nric?Buffer.from(digest('nric',nric),'hex'):Buffer.alloc(0);
         if(!nric||expected.length!==32||actual.length!==expected.length||!timingSafeEqual(expected,actual))fail(400,'Enter the NRIC used during your registration.');
-        const profile=derivePrivateIdentity(nric,b.birthYear,new Date(clock()));
+        const profile=Number.isInteger(b.birthYear)?registrationIdentity(nric,b.birthYear,new Date(clock())):null;
         if(!profile)fail(400,'Confirm the full birth year and valid NRIC birth date.');
-        return send(res,200,{profile});
+        // Age classification is not independent identity or payment authorization.
+        return send(res,200,{profile,adult:profile.age>=18});
       }
       if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')||path.startsWith('/v1/auth/awards/')||path.startsWith('/v1/auth/me/')||path.startsWith('/v1/auth/learn/')||path.startsWith('/v1/auth/notifications')||path.startsWith('/v1/auth/payments')){
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
