@@ -220,7 +220,8 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const profile=Number.isInteger(b.birthYear)?registrationIdentity(nric,b.birthYear,new Date(clock())):null;
         if(!profile)fail(400,'Confirm the full birth year and valid NRIC birth date.');
         // Age classification is not independent identity or payment authorization.
-        return send(res,200,{profile,adult:profile.age>=18});
+        const birthDate=`${nric.slice(4,6)}/${nric.slice(2,4)}/${b.birthYear}`;
+        return send(res,200,{profile:{...profile,birthDate},adult:profile.age>=18,registrationMatched:true});
       }
       if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')||path.startsWith('/v1/auth/awards/')||path.startsWith('/v1/auth/me/')||path.startsWith('/v1/auth/learn/')||path.startsWith('/v1/auth/notifications')||path.startsWith('/v1/auth/payments')){
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
