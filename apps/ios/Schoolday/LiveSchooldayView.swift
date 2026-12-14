@@ -2502,7 +2502,8 @@ private struct SchoolSubjectPractice:View {
 
 private struct LiveSubgroupsView:View{
     struct Item:Decodable,Identifiable{let id:String;let name:String;let kind:String;let joined:Bool;let `private`:Bool?;let session:String?;let closed:Bool?;let manage:Bool?;let invited:Bool?;let memberCount:Int?}
-    struct Result:Decodable{let groups:[Item];let canCreate:Bool;let canCreatePrivate:Bool?}
+    struct Activity:Decodable,Identifiable{let name:String;let category:String;var id:String{name}}
+    struct Result:Decodable{let groups:[Item];let canCreate:Bool;let canCreatePrivate:Bool?;let availableActivities:[Activity]?}
     let roomID:String;let token:String;let onBack:()->Void
     @State private var search=""
     @State private var result:Result?
@@ -2510,6 +2511,9 @@ private struct LiveSubgroupsView:View{
     @State private var kind="class"
     @State private var privateGroup=false
     @State private var academicSession=""
+    @State private var activitySearch=""
+    @State private var activityCategory="Sports & games"
+    @State private var selectedActivity=""
     @State private var memberEmail=""
     @State private var selectedGroup:Item?
     @State private var confirmAction=""
@@ -2557,7 +2561,16 @@ private struct LiveSubgroupsView:View{
                         if result?.groups.isEmpty == true{Text("No groups yet.")}
                     }header:{Text("Top groups")}footer:{Text("Top 5 groups in the institution by members.")}
                     if !search.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty{Section("Search results"){ForEach(matching){g in groupRow(g)};if matching.isEmpty{Text("No matching groups.")}}}
-                    if result?.canCreate == true{Section("Create group"){
+                    if result?.canCreate == true{
+                    Section("Add school activity"){
+                        Picker("Category",selection:$activityCategory){ForEach(["Sports & games","Uniformed units","Clubs & societies"],id:\.self){Text($0)}}
+                        .onChange(of:activityCategory){_,_ in selectedActivity=""}
+                        TextField("Search activities",text:$activitySearch).onChange(of:activitySearch){_,_ in selectedActivity=""}
+                        let options=(result?.availableActivities ?? []).filter{$0.category==activityCategory && (activitySearch.isEmpty || $0.name.localizedCaseInsensitiveContains(activitySearch))}
+                        Picker("Activity",selection:$selectedActivity){Text("Select activity").tag("");ForEach(options){Text($0.name).tag($0.name)}}
+                        Button("Add activity"){act(["action":"create","activity":selectedActivity])}.disabled(busy || selectedActivity.isEmpty || !options.contains{$0.name==selectedActivity})
+                    }
+                    Section("Create group"){
                         TextField("Name",text:$name).onChange(of:name){_,v in name=String(v.prefix(100))}
                         Picker("Category",selection:$kind){ForEach(["class","course","club","research","support"],id:\.self){Text($0)}}
                         TextField("Academic session (optional)",text:$academicSession).onChange(of:academicSession){_,v in academicSession=String(v.prefix(40))}
@@ -2573,7 +2586,7 @@ private struct LiveSubgroupsView:View{
         }
     }
     @MainActor private func load() async{do{result=try await liveRequest(path,token:token)}catch{result=nil;status="Groups unavailable."}}
-    @MainActor private func act(_ payload:[String:Any]){guard !busy else{return};busy=true;Task{defer{busy=false};do{struct Saved:Decodable{let roomId:String};let _:Saved=try await liveRequest(path,payload,token:token);name="";await load();status="Saved. Refresh Connect to open the group."}catch{status=error.localizedDescription}}}
+    @MainActor private func act(_ payload:[String:Any]){guard !busy else{return};busy=true;Task{defer{busy=false};do{struct Saved:Decodable{let roomId:String};let _:Saved=try await liveRequest(path,payload,token:token);name="";selectedActivity="";await load();status="Saved. Refresh Connect to open the group."}catch{status=error.localizedDescription}}}
 }
 
 private struct ProfileAvatarView:View{

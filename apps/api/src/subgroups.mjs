@@ -1,5 +1,6 @@
 // Institution-scoped groups. Private invitations and academic sessions are isolated by room ID.
 import {randomUUID} from 'node:crypto';
+import {schoolActivities,availableSchoolActivities} from './school-activities.mjs';
 const kinds=new Set(['class','course','club','research','support']);
 export function subgroupInput(b){
  const name=typeof b?.name==='string'?b.name.trim():'';
@@ -17,7 +18,7 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
  await rate('subgroups:'+uid,120);
  if(req.method==='GET'){
   const {rows}=await pool.query("SELECT r.id,r.name,r.kind,COALESCE(m.active,false) AS joined,(SELECT count(*)::int FROM institution_room_members active_member WHERE active_member.room_id=r.id AND active_member.active) AS \"memberCount\",COALESCE(d.private,false) AS private,COALESCE(d.session,'') AS session,COALESCE(d.closed,false) AS closed,COALESCE(m.active AND m.role='administrator' AND $3,false) AS manage,EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2) AS invited FROM institution_rooms r JOIN institutions i ON i.id=r.institution_id AND i.active LEFT JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$2 LEFT JOIN subgroup_details d ON d.room_id=r.id WHERE r.institution_id=$1 AND r.active AND NOT r.community_group AND r.id LIKE 'subgroup-%' AND (NOT COALESCE(d.private,false) OR m.active OR EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2)) ORDER BY \"memberCount\" DESC,lower(r.name),r.id LIMIT 200",[me.institution_id,uid,adult]);
-  send(res,200,{groups:rows,canCreate:me.role==='administrator',canCreatePrivate:me.role==='administrator'&&adult});return true;
+  send(res,200,{groups:rows,canCreate:me.role==='administrator',canCreatePrivate:me.role==='administrator'&&adult,availableActivities:me.role==='administrator'?availableSchoolActivities(rows):[]});return true;
  }
  if(req.method!=='POST')fail(405,'Method not allowed');
  const b=await body(req);
@@ -26,8 +27,11 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
   const m=await member(db);if(!m)fail(404,'Group unavailable');
   if(b.action==='create'){
    if(m.role!=='administrator')fail(403,'Institution group administrator required');
-   const value=subgroupInput(b);if(!value)fail(400,'Enter a valid name and category');
-   const privateGroup=b.private===true,session=typeof b.session==='string'?b.session.trim():'';
+   const standard=typeof b.activity==='string'?schoolActivities.find(a=>a.name===b.activity):null;
+   if(b.activity!==undefined&&!standard)fail(400,'Invalid school activity');
+   if(standard&&await one(db,"SELECT r.id FROM institution_rooms r LEFT JOIN subgroup_details d ON d.room_id=r.id WHERE r.institution_id=$1 AND r.id LIKE 'subgroup-%' AND r.active AND lower(r.name)=lower($2) AND NOT COALESCE(d.private,false)",[m.institution_id,standard.name]))fail(409,'This school activity has already been added');
+   const value=subgroupInput(standard?{name:standard.name,kind:'club'}:b);if(!value)fail(400,'Enter a valid name and category');
+   const privateGroup=!standard&&b.private===true,session=typeof b.session==='string'?b.session.trim():'';
    if(session.length>40||/[\p{Cc}\p{Cf}]/u.test(session))fail(400,'Invalid academic session');
    if(privateGroup&&!adult)fail(403,'Verified adult administrator required for private groups');
    const count=await one(db,"SELECT count(*)::int AS n FROM institution_rooms WHERE institution_id=$1 AND id LIKE 'subgroup-%' AND active",[m.institution_id]);

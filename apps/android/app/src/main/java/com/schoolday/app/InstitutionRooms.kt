@@ -536,10 +536,11 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
 @Composable private fun InstitutionGroupsScreen(roomId:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit){
     val scope=rememberCoroutineScope();val path="/v1/rooms/"+roomId+"/subgroups"
     var search by remember{mutableStateOf("")};var rows by remember{mutableStateOf(emptyList<JSONObject>())};var canCreate by remember{mutableStateOf(false)};var canCreatePrivate by remember{mutableStateOf(false)}
+    var activities by remember{mutableStateOf(emptyList<JSONObject>())};var activityCategory by remember{mutableStateOf("Sports & games")};var activitySearch by remember{mutableStateOf("")};var activity by remember{mutableStateOf("")};var activityMenu by remember{mutableStateOf(false)}
     var name by remember{mutableStateOf("")};var kind by remember{mutableStateOf("class")};var session by remember{mutableStateOf("")};var privateGroup by remember{mutableStateOf(false)}
     var status by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var manage by remember{mutableStateOf<String?>(null)};var email by remember{mutableStateOf("")};var confirm by remember{mutableStateOf<JSONObject?>(null)}
-    suspend fun load(){try{val result=LiveTransport.request(path,token=token);val a=result.getJSONArray("groups");rows=(0 until a.length()).map{a.getJSONObject(it)};canCreate=result.getBoolean("canCreate");canCreatePrivate=result.optBoolean("canCreatePrivate");if(!canCreatePrivate)privateGroup=false}catch(e:CancellationException){throw e}catch(_:Exception){rows=emptyList();canCreate=false;canCreatePrivate=false;status="Groups unavailable."}}
-    fun act(payload:JSONObject){if(busy)return;busy=true;scope.launch{try{LiveTransport.request(path,payload,token);name="";email="";load();status="Request saved. Refresh Connect to see joined groups."}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Action unavailable."}finally{busy=false}}}
+    suspend fun load(){try{val result=LiveTransport.request(path,token=token);val a=result.getJSONArray("groups");rows=(0 until a.length()).map{a.getJSONObject(it)};val list=result.optJSONArray("availableActivities");activities=(0 until (list?.length()?:0)).mapNotNull{list?.optJSONObject(it)};canCreate=result.getBoolean("canCreate");canCreatePrivate=result.optBoolean("canCreatePrivate");if(!canCreatePrivate)privateGroup=false}catch(e:CancellationException){throw e}catch(_:Exception){rows=emptyList();canCreate=false;canCreatePrivate=false;status="Groups unavailable."}}
+    fun act(payload:JSONObject){if(busy)return;busy=true;scope.launch{try{LiveTransport.request(path,payload,token);name="";activity="";email="";load();status="Request saved. Refresh Connect to see joined groups."}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Action unavailable."}finally{busy=false}}}
     LaunchedEffect(roomId,token){load()}
     val ranked=rows.sortedWith(compareByDescending<JSONObject>{it.optInt("memberCount")}.thenBy{it.optString("name").lowercase()}.thenBy{it.optString("id")})
     val top=ranked.take(5)
@@ -569,6 +570,12 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         }}}
         if(search.isNotBlank()&&matches.isEmpty())Text("No matching groups.")
         if(canCreate){
+            Text("Add school activity",style=MaterialTheme.typography.titleMedium)
+            listOf("Sports & games","Uniformed units","Clubs & societies").forEach{k->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=activityCategory==k,onClick={activityCategory=k;activity=""});Text(k)}}
+            OutlinedTextField(activitySearch,{activitySearch=it;activity=""},label={Text("Search activities")},modifier=Modifier.fillMaxWidth())
+            val available=activities.filter{it.optString("category")==activityCategory&&it.optString("name").contains(activitySearch,ignoreCase=true)}
+            Box{OutlinedButton(onClick={activityMenu=true}){Text(activity.ifEmpty{"Select activity"})};DropdownMenu(expanded=activityMenu,onDismissRequest={activityMenu=false}){available.forEach{item->val label=item.getString("name");DropdownMenuItem(text={Text(label)},onClick={activity=label;activityMenu=false})}}}
+            Button(enabled=!busy&&available.any{it.optString("name")==activity},onClick={act(JSONObject().put("action","create").put("activity",activity))}){Text("Add activity")}
             Text("Create group",style=MaterialTheme.typography.titleMedium)
             OutlinedTextField(name,{name=it.take(100)},label={Text("Group name")});listOf("class","course","club","research","support").forEach{k->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=kind==k,onClick={kind=k});Text(k)}}
             OutlinedTextField(session,{session=it.take(40)},label={Text("Academic session")},placeholder={Text("2027 / Semester 1")})
