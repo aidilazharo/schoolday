@@ -20,3 +20,19 @@ test('pending scan cannot be delivered or published',async()=>{
  await assert.rejects(groupPhotoRoute(args),e=>e.status===404);
  await assert.rejects(groupPhotoRoute({...args,req:{method:'POST'},path:'/v1/rooms/test-room/photos'}),e=>e.status===409);
 });
+
+test('photo capability reports disabled storage, uploads, delivery, and read-only separately',async()=>{
+ const base={req:{method:'GET'},res:{},path:'/v1/rooms/test-room/photos',user,storage,env:{},pool:{query:async()=>({rows:[]})},rate:async()=>{},fail:status=>{throw Object.assign(Error('denied'),{status})}};
+ for(const [expected,configured,flags,canPost] of [
+  ['storage_unavailable',{available:false,uploadsEnabled:false},{},true],
+  ['uploads_disabled',{available:true,uploadsEnabled:false},{},true],
+  ['photo_delivery_disabled',storage,{},true],
+  ['read_only',storage,{SCHOOLDAY_GROUP_PHOTOS_ENABLED:'true'},false],
+  ['ready',storage,{SCHOOLDAY_GROUP_PHOTOS_ENABLED:'true'},true]
+ ]){
+  let value;
+  await groupPhotoRoute({...base,storage:configured,env:flags,one:async(_db,sql)=>sql.includes('to_regclass')?{ready:true}:{can_post:canPost},send:(_res,status,body)=>{assert.equal(status,200);value=body}});
+  assert.equal(value.reason,expected);
+  assert.equal(value.testSendEnabled,expected==='ready');
+ }
+});
