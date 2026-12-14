@@ -53,14 +53,14 @@ export function InstitutionRoomThread({room,token,request}:{room:Room;token:stri
  async function sendMedia(file:File){
   if(lock.current||!loaded||!room.canPost)throw Error('Chat is not ready. Retry.');
   const caption=draft.trim();if(new TextEncoder().encode(caption).length>4000)throw Error('Caption exceeds 4000 UTF-8 bytes.');
-  const old=mediaRetry.current;const row=old?.file===file?old:{file,id:crypto.randomUUID(),caption};mediaRetry.current=row;
+  const old=mediaRetry.current;const row:{file:File;id:string;fileId?:string;caption:string}=old?.file===file?old:{file,id:crypto.randomUUID(),caption};mediaRetry.current=row;
   lock.current=true;setBusy(true);
   try{const ready=await request<RoomMediaList>(mediaPath,undefined,token);if(!ready.testSendEnabled||file.type.startsWith('video/')&&!ready.videoSendEnabled)throw Error('Attachment delivery is not enabled for this group.');
    if(!row.fileId){const uploaded=await request<{id:string}>('/v1/storage/upload',file,token);row.fileId=uploaded.id}
    const scan=await request<{state:string;scanStatus:string}>('/v1/storage/files/'+row.fileId,undefined,token);
    if(scan.scanStatus==='rejected')throw Error('Attachment rejected by security validation. Select another file.');
    if(scan.state!=='quarantined'||scan.scanStatus!=='clean')throw Error('Awaiting security scan. Retry this attachment later.');
-   await request(mediaPath,{id:row.id,fileId:row.fileId,text:row.caption},token);mediaRetry.current=null;setDraft(v=>v===row.caption?'':v);
+   await request(mediaPath,{id:row.id,fileId:row.fileId,text:row.caption},token);mediaRetry.current=null;setDraft(v=>v.trim()===row.caption?'':v);
    try{const m=await request<RoomMediaList>(mediaPath,undefined,token);setMedia(m.photos);const v=await request<{messages:RoomMessage[]}>('/v1/rooms/'+encodeURIComponent(room.id)+'/messages',undefined,token);setMessages(v.messages)}catch{setError('Attachment accepted. Refreshing conversation…')}
   }finally{lock.current=false;setBusy(false)}
  }
