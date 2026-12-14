@@ -97,7 +97,6 @@ try{
    await startup.getByRole('button',{name:'Skip',exact:true}).click();
    const sidebar=page.getByRole('complementary',{name:'Chats',exact:true});
    const detail=page.getByRole('region',{name:'Chat workspace'});
-   await sidebar.getByRole('button',{name:/contact@example.invalid/}).waitFor();
    await sidebar.getByText('Fixture School · Fixture teacher: Welcome to the class',{exact:true}).waitFor();
    assert.equal(await sidebar.getByLabel('Education workspace').count(),0);
    assert.equal(await sidebar.locator('.live-institution-group').count(),0);
@@ -115,8 +114,12 @@ try{
 
    assert.equal(await navigation.getByRole('button',{name:'Community',exact:true}).count(),0);
    assert.equal(await page.getByRole('heading',{name:'Chats',exact:true}).count(),0);
-   await sidebar.getByRole('button',{name:'Join group',exact:true}).click();
-   const search=sidebar.getByRole('searchbox',{name:'Search groups, institutions or contacts'});
+   for(const name of [/New chat/i,/Refresh chats/i,/Join group/i])assert.equal(await sidebar.getByRole('button',{name}).count(),0);
+   assert.equal(await sidebar.getByRole('heading',{name:'Private chats',exact:true}).count(),0);
+   assert.equal(await sidebar.getByRole('button',{name:/contact@example.invalid/}).count(),0);
+   assert.equal(await detail.getByRole('button',{name:/New chat/i}).count(),0);
+   const search=sidebar.getByRole('searchbox',{name:'Search groups or institutions'});
+   await search.click();
    assert.ok(await search.evaluate(el=>document.activeElement===el));
    await search.fill('Fixture Community');
    const groupResult=sidebar.locator('.live-inline-directory').getByRole('button',{name:/FIXTURE COMMUNITY/});
@@ -153,18 +156,8 @@ try{
    assert.equal(await page.getByLabel('Room message',{exact:true}).count(),0);
    if(width<768)await detail.getByRole('button',{name:'Back',exact:true}).click();
 
-   await sidebar.getByRole('button',{name:/contact@example.invalid/}).click();
-   await page.getByRole('heading',{name:'Unlock conversation'}).waitFor();
-   await page.getByLabel('Private pairing code').fill(id+'.'+'a'.repeat(64));
-   await page.getByRole('button',{name:'Open chat',exact:true}).click();
-   await page.getByLabel('Message',{exact:true}).waitFor();
-   await page.getByText('No messages yet. Start the conversation.').waitFor();
-   await page.getByLabel('Message',{exact:true}).fill('Hello from a fixture account');
-   await page.getByRole('button',{name:'Send',exact:true}).click();
-   await page.getByText('Hello from a fixture account',{exact:true}).waitFor();
    assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
-   assert.equal(await sidebar.isVisible(),width>=768);
-   await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-chat-room.png'});
+   assert.equal(await sidebar.getByRole('heading',{name:'Private chats',exact:true}).count(),0);
   }
   await page.close();
  }
