@@ -61,7 +61,7 @@ export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,sen
  const defaultAdults=defaultNameAdults();
  const eligible=typeof user.email==='string'&&verifiedAdults.has(user.email.toLowerCase());
  if(typeof currentDigest!=='string'||!currentDigest)fail(503,'Rankings unavailable');
- const top=async()=>{const {rows}=await pool.query(query+'s.rank<=5 ORDER BY s.rank');return rows.map(r=>rankingView(r,id,currentDigest,verifiedAdults,defaultAdults));};
+ const top=async()=>{const {rows}=await pool.query(query+'s.rank<=10 ORDER BY s.rank');return rows.map(r=>rankingView(r,id,currentDigest,verifiedAdults,defaultAdults));};
  const ready=await one(pool,"SELECT to_regclass('leaderboard_members') IS NOT NULL AS ready",[]);
  if(!ready?.ready)fail(503,'Rankings require database migration 010');
  if(path===root&&req.method==='GET'){

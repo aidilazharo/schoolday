@@ -97,7 +97,7 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
   return
  }
  TextButton(onClick=onBack){Text("‹ Awards")}
- Text("Top 5 rankings",style=MaterialTheme.typography.titleMedium)
+ Text("Top 10 rankings",style=MaterialTheme.typography.titleMedium)
  if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
  val ranking=data
  if(ranking==null&&error.isEmpty())CircularProgressIndicator()

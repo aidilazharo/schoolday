@@ -373,7 +373,7 @@ struct LiveSchooldayView: View {
                                 }
                                 ScrollView{
                                     VStack(alignment:.leading,spacing:4){
-                                        if submenuCategory=="Achievements"{Button("Top 5 rankings"){selectSubmenu("Rankings")}.frame(minHeight:44)}
+                                        if submenuCategory=="Achievements"{Button("Top 10 rankings"){selectSubmenu("Rankings")}.frame(minHeight:44)}
                                         ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18)){m in
                                             let available=m.id=="Chats" || m.id=="Institutions" || m.id=="Profile" || m.id=="Quiz" || m.id=="Games" || m.id=="Calls" || m.id=="Friends" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id)
                                             Button{selectSubmenu(m.id)}label:{HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text(available ? (["Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"][m.id] ?? "Open"): "In development").font(.caption).foregroundStyle(Color.black.opacity(0.55))}.frame(minHeight:44).contentShape(Rectangle())}.disabled(!available)
@@ -825,7 +825,6 @@ private struct LiveInstitutionRooms:View {
     }
     private var sidebar:some View {
         VStack(alignment:.leading,spacing:10){
-            HStack { Button(action:onMore){Image(systemName:"ellipsis.circle")}.accessibilityLabel("Connect options");Button{Task{await refreshList()}}label:{Image(systemName:"arrow.clockwise")}.accessibilityLabel("Refresh chats").disabled(refreshingRooms || refreshingDirectory);Spacer();Button{searchFocused=true}label:{Label("Join group",systemImage:"plus.circle")}.font(.subheadline) }.padding(.horizontal,16).padding(.vertical,4)
             HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField("Search groups or institutions",text:$search).focused($searchFocused).accessibilityLabel("Search groups or institutions");if !search.isEmpty{Button{search=""}label:{Image(systemName:"xmark.circle.fill").frame(minWidth:44,minHeight:44)}.accessibilityLabel("Clear search")}}.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
             if !enabled { Text("Institution rooms are not currently enabled.").foregroundStyle(.secondary).padding(16) }
             else if loading { ProgressView().padding(16) }
@@ -1024,13 +1023,12 @@ private struct LiveInstitutionThread:View {
                                     }
                                     if !entry.caption.isEmpty{Text(entry.caption).foregroundStyle(.black)}
                                     HStack(spacing:5){
-                                        if syncingMediaID==entry.id{ProgressView().controlSize(.small)}
-                                        else{Image(systemName:entry.failure != nil ? "exclamationmark.circle":entry.accepted ? "checkmark":"clock")}
-                                        Text(entry.failure ?? (entry.accepted ? "Sent · refreshing chat":syncingMediaID==entry.id ? "Syncing…":entry.isVideo && !videoSendEnabled && online ? "Saved on device · video service unavailable":"Saved on device · waiting to sync")).font(.caption)
+                                        if syncingMediaID==entry.id{ProgressView().controlSize(.small).accessibilityLabel("Uploading")}
+                                        else{Image(systemName:entry.failure != nil ? "exclamationmark.circle":entry.accepted ? "checkmark":"clock").accessibilityLabel(entry.failure ?? (entry.accepted ? "Sent":"Pending"))}
+                                        if syncingMediaID != entry.id && !entry.accepted{
+                                            Button{do{try LiveMediaOutbox.remove(entry,token,room.id);mediaQueue=LiveMediaOutbox.load(token,room.id)}catch{attachmentError="Could not cancel attachment."}}label:{Image(systemName:"xmark.circle.fill").frame(minWidth:44,minHeight:44)}.accessibilityLabel("Cancel pending attachment").buttonStyle(.plain)
+                                        }
                                     }.foregroundStyle(Color(white:0.30))
-                                    if syncingMediaID != entry.id && !entry.accepted{
-                                        Button("Remove from queue",role:.destructive){do{try LiveMediaOutbox.remove(entry,token,room.id);mediaQueue=LiveMediaOutbox.load(token,room.id)}catch{attachmentError="Could not remove queued media."}}.font(.caption)
-                                    }
                                 }.padding(entry.isVideo ? 10:0).frame(maxWidth:280,alignment:.trailing).background(entry.isVideo ? Color(red:0.85,green:0.97,blue:0.79):Color.clear,in:RoundedRectangle(cornerRadius:12))}.id(entry.id)
                             }
                         }
@@ -1045,15 +1043,15 @@ private struct LiveInstitutionThread:View {
             if !status.isEmpty{Text(status).font(.caption).foregroundStyle(.secondary).padding(8)}
             if room.canPost{
                 if !attachmentLabel.isEmpty {
-                    VStack(alignment:.leading,spacing:4){
-                        Text("Attachment preview · not sent").font(.headline)
-                        if let previewImage{Image(uiImage:previewImage).resizable().scaledToFit().frame(maxHeight:160)}
-                        Text(attachmentLabel).font(.caption)
-                        if hasMedia{
-                            Text("Saved on this device when you tap Send. Syncs when online.").font(.caption).foregroundStyle(.secondary)
-                        }else{Text("This attachment type cannot be sent yet.").font(.caption).foregroundStyle(.secondary)}
-                        Button("Remove attachment"){clearAttachment()}.disabled(busy)
-                    }.padding(8)
+                    HStack(alignment:.top){
+                        Spacer()
+                        ZStack(alignment:.topTrailing){
+                            if let previewImage{Image(uiImage:previewImage).resizable().scaledToFit().frame(maxHeight:160).clipShape(RoundedRectangle(cornerRadius:12))}
+                            else{Image(systemName:previewVideoType=="application/pdf" ? "doc.fill":"video.fill").font(.system(size:36)).frame(width:100,height:90).background(.quaternary,in:RoundedRectangle(cornerRadius:12))}
+                            Button{clearAttachment()}label:{Image(systemName:"xmark.circle.fill").font(.title2).symbolRenderingMode(.palette).foregroundStyle(.white,.black.opacity(0.65)).frame(width:44,height:44)}.disabled(busy).accessibilityLabel("Cancel attachment")
+                        }
+                        Spacer()
+                    }.padding(6)
                 }
                 if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
                 HStack(alignment:.center,spacing:4){
@@ -1809,13 +1807,13 @@ private struct LiveLeaderboardSection:View {
     private let root="/v1/auth/awards/leaderboard"
     var body:some View{
         VStack(spacing:0){
-            HStack{Button{if profile != nil{profile=nil}else{onBack()}}label:{Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel(profile == nil ? "Back to Awards":"Back to rankings");Text(profile.map{$0.publicProfile == true ? "Public profile":"Ranking details"} ?? "Top 5 rankings").font(.headline);Spacer()}.padding(.horizontal,8).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
+            HStack{Button{if profile != nil{profile=nil}else{onBack()}}label:{Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel(profile == nil ? "Back to Awards":"Back to rankings");Text(profile.map{$0.publicProfile == true ? "Public profile":"Ranking details"} ?? "Top 10 rankings").font(.headline);Spacer()}.padding(.horizontal,8).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
             Divider()
             if let r=profile{
                 if r.publicProfile == true{SchooldayPublicProfileContent(name:r.fullName,rank:r.rank,points:r.points,visible:true)}
                 else{Form{Section{Text(r.fullName).font(.title2.bold());Text("Rank "+String(r.rank)+" · "+String(r.points)+" activity points")}}}
             }else{Form{
-            Section("Top 5 rankings"){
+            Section("Top 10 rankings"){
             if !error.isEmpty{Text(error).foregroundStyle(.red)}
             if let data{
                 if data.automatic != true {Text("Automatic rankings require the updated API.")}
@@ -2590,7 +2588,7 @@ private struct ProfileAvatarView:View{
         VStack(alignment:.leading,spacing:4){
             PhotosPicker(selection:$item,matching:.images){
                 if let encoded=value?.image,let data=Data(base64Encoded:encoded),data.count<=262144,let photo=UIImage(data:data){Image(uiImage:photo).resizable().scaledToFill().frame(width:64,height:64).clipShape(Circle())}else{Image(systemName:"person.crop.circle.fill").font(.system(size:64))}
-            }.buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true).accessibilityLabel("Change profile photo")
+            }.overlay{if busy || value?.state=="pending"{ProgressView().progressViewStyle(.circular).scaleEffect(1.4).frame(width:74,height:74).background(Circle().stroke(Color.accentColor.opacity(0.35),lineWidth:3)).accessibilityLabel("Profile photo processing")}}.buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true).accessibilityLabel("Change profile photo")
             PhotosPicker("Change photo",selection:$item,matching:.images).font(.caption).buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true)
             if let value,value.state != "none"{Button("Remove photo",role:.destructive){Task{await remove()}}.font(.caption).buttonStyle(.borderless).disabled(busy)}
             if value?.state=="pending"{Text("Awaiting security scan.").font(.caption2)}
@@ -2598,7 +2596,7 @@ private struct ProfileAvatarView:View{
             if !status.isEmpty{Text(status).font(.caption2)}
         }.task(id:token){await load()}.task(id:item){if let item{await change(item)}}.task(id:value?.state){while value?.state=="pending"{do{try await Task.sleep(nanoseconds:4_000_000_000)}catch{return};if Task.isCancelled{return};await load()}}
     }
-    @MainActor private func load() async{do{value=try await liveRequest(path,token:token)}catch{if !Task.isCancelled{status="Avatar unavailable."}}}
+    @MainActor private func load() async{do{value=try await liveRequest(path,token:token);if value?.state=="ready"{status=""}}catch{if !Task.isCancelled{status="Avatar unavailable."}}}
     @MainActor private func change(_ selected:PhotosPickerItem) async{
         guard !busy,value?.uploadEnabled==true else{return};busy=true;defer{busy=false;item=nil}
         do{
@@ -2610,7 +2608,7 @@ private struct ProfileAvatarView:View{
             guard let bytes=image.jpegData(compressionQuality:0.82),bytes.count<=262144,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload")else{throw LiveError(text:"Unable to prepare photo.")}
             var req=URLRequest(url:url);req.httpMethod="POST";req.timeoutInterval=45;req.httpBody=bytes;req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization");req.setValue("image/jpeg",forHTTPHeaderField:"Content-Type");req.setValue("avatar.jpg",forHTTPHeaderField:"X-Schoolday-Filename")
             let (response,meta)=try await liveNetwork.data(for:req);guard let http=meta as? HTTPURLResponse,(200..<300).contains(http.statusCode)else{throw LiveError(text:"Photo upload unavailable.")}
-            let uploaded=try JSONDecoder().decode(GroupPhotoUpload.self,from:response);let _:LiveOK=try await liveRequest(path,["action":"set","fileId":uploaded.id],token:token);await load();status="Photo saved. Awaiting security scan."
+            let uploaded=try JSONDecoder().decode(GroupPhotoUpload.self,from:response);let _:LiveOK=try await liveRequest(path,["action":"set","fileId":uploaded.id],token:token);await load();status=value?.state=="ready" ? "":"Photo awaiting security scan."
         }catch{if !Task.isCancelled{status=error.localizedDescription}}
     }
     @MainActor private func remove() async{busy=true;defer{busy=false};do{let _:LiveOK=try await liveRequest(path,["action":"remove"],token:token);await load();status="Photo removed."}catch{status="Unable to remove photo."}}

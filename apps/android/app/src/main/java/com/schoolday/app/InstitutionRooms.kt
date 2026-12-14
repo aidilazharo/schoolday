@@ -130,7 +130,6 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         Row(Modifier.fillMaxSize()){
             if(wide||current==null){
                 Column(if(wide)Modifier.width(sidebarWidth).fillMaxHeight() else Modifier.fillMaxSize()){
-                    Row(Modifier.fillMaxWidth().padding(14.dp),verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onMore){Text("More")};TextButton(onClick={refreshList()},enabled=!loading&&!directoryRefreshing){Text("Refresh")};Spacer(Modifier.weight(1f));TextButton(onClick={focus.requestFocus()}){Text("+ Join group",color=Color(0xFF087A54))}}
                     OutlinedTextField(search,{search=it},label={Text("Search groups or institutions")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),shape=RoundedCornerShape(12.dp),trailingIcon={if(search.isNotEmpty())TextButton(onClick={search=""},modifier=Modifier.semantics{contentDescription="Clear search"}){Text("×")}})
                     if(!enabled)Text("Institution rooms are not currently enabled.",modifier=Modifier.padding(16.dp))
                     else if(loading)Text("Loading rooms…",modifier=Modifier.padding(16.dp))
@@ -371,9 +370,9 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         if(status.isNotEmpty())Text(status,modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.labelSmall)
         if(room.canPost&&attachmentLabel.isNotEmpty()){
             Column(Modifier.fillMaxWidth().background(Color.White).padding(8.dp)){
-                Text("Attachment preview · not sent",fontWeight=FontWeight.Bold)
+                
                 attachmentPreview?.let{Image(bitmap=it.asImageBitmap(),contentDescription="Selected photo",modifier=Modifier.heightIn(max=160.dp).fillMaxWidth())}
-                Text(attachmentLabel);Text("Attachments are delivered only after server security validation.",style=MaterialTheme.typography.bodySmall)
+                if(attachmentPreview==null)Text(if(attachmentType=="application/pdf")"PDF" else "Video")
                 Button(enabled=loaded&&!busy&&attachmentBytes!=null,onClick={
                     val bytes=attachmentBytes?:return@Button;val type=attachmentType;val caption=draft.trim()
                     if(caption.toByteArray(Charsets.UTF_8).size>4000){attachmentError="Caption is too long.";return@Button}
@@ -388,7 +387,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                         if(draft.trim()==attachmentCaption)draft="";resetAttachment();refresh()
                     }catch(e:CancellationException){throw e}catch(e:Exception){attachmentError=e.message?:"Delivery not confirmed. Retry."}finally{busy=false}}
                 }){Text(if(busy)"Sending…" else "Send attachment")}
-                TextButton(enabled=!busy,onClick={resetAttachment()}){Text("Remove attachment")}
+                TextButton(enabled=!busy,onClick={resetAttachment()},modifier=Modifier.semantics{contentDescription="Cancel attachment"}){Text("×")}
             }
         }
         if(attachmentError.isNotEmpty())Text(attachmentError,modifier=Modifier.padding(8.dp))
