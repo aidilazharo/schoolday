@@ -126,7 +126,7 @@ class SchooldayMessagingService:FirebaseMessagingService(){
    Text(if(!configured(c))"Firebase build configuration missing" else if(!d.getJSONObject("providers").getBoolean("android"))"FCM server not configured" else if(d.getInt("devices")>0)"Push registered for this session" else "Push not registered")
    Button(enabled=!busy&&configured(c)&&d.getJSONObject("providers").getBoolean("android"),onClick={if(Build.VERSION.SDK_INT>=33&&!permitted(c))permission.launch(Manifest.permission.POST_NOTIFICATIONS)else enable()}){Text("Register / refresh push")}
    if(d.optBoolean("institutionBranding")&&d.getInt("devices")>0){
-    var privacyExpanded by remember(token){mutableStateOf(false)}
+    var privacyExpanded by remember(token){mutableStateOf(!d.optBoolean("showInstitution"))}
     TextButton(onClick={privacyExpanded=!privacyExpanded}){Text("Notification privacy")}
     if(privacyExpanded){
      Text("Institution names may reveal membership on your lock screen. Existing privacy choices are retained.",style=MaterialTheme.typography.bodySmall)
@@ -138,7 +138,16 @@ class SchooldayMessagingService:FirebaseMessagingService(){
    TextButton(enabled=!busy&&d.getInt("unread")>0,onClick={run{LiveTransport.request(root+"/read",JSONObject(),token)}}){Text("Mark all read")}
    val items=d.getJSONArray("items")
    if(items.length()==0)Text("No notifications yet.")
-   for(i in 0 until items.length()){val n=items.getJSONObject(i);Text(when(n.getString("kind")){"group"->"New group message";"private"->"New private message";else->"Test notification"}+(if(n.getBoolean("read"))" · Read" else " · Unread"));Text(DateFormat.getDateTimeInstance().format(Date(n.getLong("created"))),style=MaterialTheme.typography.bodySmall);HorizontalDivider()}
+   for(i in 0 until items.length()){
+    val n=items.getJSONObject(i)
+    val title=n.optString("title","Schoolday")
+    val label=when(n.getString("kind")){"group"->title.takeIf{it.isNotBlank()&&it!="Schoolday"}?:"New group message";"private"->"New private message";else->"Test notification"}
+    Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
+     GroupAvatar(channel=n.optString("logoKey","schoolday"),title=title,size=40.dp)
+     Column{Text(label,style=MaterialTheme.typography.titleSmall);Text((if(n.getBoolean("read"))"Read" else "Unread")+" · "+DateFormat.getDateTimeInstance().format(Date(n.getLong("created"))),style=MaterialTheme.typography.bodySmall)}
+    }
+    HorizontalDivider()
+   }
   }
   TextButton(enabled=!busy,onClick={run{load()}}){Text("Refresh")}
  }
