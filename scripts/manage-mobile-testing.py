@@ -5,6 +5,7 @@ import json
 import os
 import re
 import sys
+import subprocess
 import time
 from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, urlparse
@@ -65,6 +66,48 @@ def promote_payload(source, target, code, track):
     return {"track": track, "releases": [payload]}
 
 
+def marker_versions(platform, rows, is_ancestor):
+    if platform not in {"android", "ios"}:
+        raise Blocked("Unknown release platform")
+    prefix = f"refs/tags/schoolday-published/{platform}/"
+    versions = {}
+    for row in rows:
+        ref, sha = row.split()
+        suffix = ref.removeprefix(prefix)
+        match = re.fullmatch(r"v0\\.0\\.([1-9][0-9]{0,9})/([a-f0-9]{40})", suffix)
+        if not ref.startswith(prefix):
+            raise Blocked("Unexpected publication marker")
+        if re.fullmatch(r"[a-f0-9]{40}", suffix) and suffix == sha:
+            if not is_ancestor(sha):
+                raise Blocked("Legacy marker outside main history")
+            continue  # Legacy tags lack an explicit build number.
+        if not match or match[2] != sha or int(match[1]) > 2100000000 or not is_ancestor(sha):
+            raise Blocked("Invalid publication marker")
+        code = int(match[1])
+        if code in versions and versions[code] != sha:
+            raise Blocked("Conflicting publication marker")
+        versions[code] = sha
+    if not versions:
+        raise Blocked("No verified versioned publication marker found")
+    return max(versions)
+
+
+def selected_build(platform):
+    if not flag("SCHOOLDAY_AUTO_DETECT_BUILD"):
+        return os.getenv("SCHOOLDAY_ANDROID_APPROVED_VERSION_CODE" if platform == "android"
+                         else "SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER", "")
+    def git(*args):
+        return subprocess.run(["git", *args], check=True, capture_output=True, text=True, timeout=60).stdout
+    rows = git("for-each-ref", "--format=%(refname) %(objectname)",
+               f"refs/tags/schoolday-published/{platform}/").splitlines()
+    def ancestor(sha):
+        return subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"],
+                              capture_output=True, timeout=30).returncode == 0
+    code = marker_versions(platform, rows, ancestor)
+    print(f"Detected published {platform} build {code} from main-history release marker")
+    return str(code)
+
+
 def google_manage(session, apply):
     edit = identifier(call(session, "POST", PLAY, json={})["id"])
     path = PLAY + "/" + edit
@@ -77,17 +120,26 @@ def google_manage(session, apply):
         if not apply:
             return
         changed = False
-        raw = os.getenv("SCHOOLDAY_ANDROID_APPROVED_VERSION_CODE", "")
+        raw = selected_build("android")
         if not raw.isdecimal() or not 0 < int(raw) <= 2100000000:
             raise Blocked("Set an explicitly approved Android version code")
         code = int(raw)
         closed = flag("GOOGLE_PLAY_CLOSED_ENABLED")
         opened = flag("GOOGLE_PLAY_OPEN_ENABLED")
         if not closed and not opened:
-            raise Blocked("No Android promotion enabled")
+            print("No Android promotion enabled")
+            return
         targets = [("alpha", "internal")] if closed else []
         if opened:
-            targets.append(("beta", "alpha"))
+            # Public Google testing needs separate approval of the exact version.
+            # A completed upload is not evidence of stability or open eligibility.
+            approved = os.getenv("SCHOOLDAY_ANDROID_APPROVED_VERSION_CODE", "")
+            if flag("SCHOOLDAY_AUTO_DETECT_BUILD") and approved != str(code):
+                print("Open testing deferred: explicit approval of detected build required")
+            elif not completed(tracks.get("alpha", {}), code):
+                print("Open testing deferred: closed release not completed before this edit")
+            else:
+                targets.append(("beta", "alpha"))
         # Open promotion requires a completed closed release that already existed
         # before this edit, never a closed release created in the same run.
         for target, source in targets:
@@ -212,7 +264,7 @@ def beta_states(session, build_id):
 def apple_cleanup(session, builds, groups):
     if not flag("SCHOOLDAY_AUTO_EXPIRE_OLD_TEST_BUILDS"):
         raise Blocked("24-hour TestFlight expiry is not enabled")
-    version = os.getenv("SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER", "")
+    version = selected_build("ios")
     matches = [b for b in builds if b["attributes"].get("version") == version
                and b["attributes"].get("expired") is False
                and b["attributes"].get("processingState") == "VALID"]
@@ -363,6 +415,8 @@ def main():
     parser.add_argument("--apply", action="store_true")
     parser.add_argument("--cleanup", action="store_true", help="Expire eligible older TestFlight builds")
     args = parser.parse_args()
+    if flag("SCHOOLDAY_AUTO_PRODUCTION_RELEASE"):
+        raise Blocked("Production release automation is prohibited")
     if args.cleanup and (args.platform != "ios" or args.apply):
         raise Blocked("Retention runs separately from promotion and only on iOS")
     if args.apply and not flag("SCHOOLDAY_AUTO_TEST_PROMOTION"):

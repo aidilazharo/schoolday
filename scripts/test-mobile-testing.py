@@ -55,6 +55,17 @@ class PromotionTests(unittest.TestCase):
         self.assertFalse(m.retention_candidate(build(1, 25, True), successor, now))
         self.assertFalse(m.retention_candidate(build(4, 0), successor, now))
 
+    def test_marker_selection(self):
+        a, b = "a" * 40, "b" * 40
+        prefix = "refs/tags/schoolday-published/android/"
+        rows = [prefix + "v0.0.427/" + a + " " + a,
+                prefix + "v0.0.428/" + b + " " + b]
+        self.assertEqual(m.marker_versions("android", rows, lambda _: True), 428)
+        with self.assertRaises(m.Blocked):
+            m.marker_versions("android", rows, lambda _: False)
+        with self.assertRaises(m.Blocked):
+            m.marker_versions("android", [prefix + "v0.0.427/" + a + " " + b], lambda _: True)
+
     def test_identifier(self):
         with self.assertRaises(m.Blocked):
             m.identifier("../production")
