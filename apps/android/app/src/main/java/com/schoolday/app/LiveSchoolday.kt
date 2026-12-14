@@ -240,7 +240,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             key(activeSession.id,page){LiveAwards(page,activeSession.token,Modifier.weight(1f)){returnToSubmenu()}}
         }else if(activeSession!=null&&page=="VersionUpdates"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                TextButton(onClick={returnToSubmenu()}){Text("‹ Me")}
+                TextButton(onClick={page="Profile";menuCategory="Me"}){Text("‹ Profile")}
                 Text("Version updates",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics{heading()})
                 Text("Version "+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.titleLarge)
                 Text("What's new",style=MaterialTheme.typography.titleMedium)
@@ -250,7 +250,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             }
         }else if(activeSession!=null&&page=="Credits"){
             Column(Modifier.weight(1f).fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
-                TextButton(onClick={returnToSubmenu()}){Text("‹ Me")}
+                TextButton(onClick={page="Profile";menuCategory="Me"}){Text("‹ Profile")}
                 Text("Credits",style=MaterialTheme.typography.headlineSmall,modifier=Modifier.semantics{heading()})
                 Text("Schoolday",style=MaterialTheme.typography.titleLarge)
                 TextButton(onClick={page="VersionUpdates"}){Text("Version "+BuildConfig.VERSION_NAME)}
@@ -323,6 +323,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             OutlinedButton(onClick={act{try{LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}catch(e:LiveHttpError){if(e.status!=401)throw e};reset()}},enabled=!busy){Text("Sign out")}
             HorizontalDivider()
             if(capabilities?.optBoolean("walletSettlement")==true)LivePointsWallet(token=s.token)
+            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("About Schoolday",style=MaterialTheme.typography.titleMedium);TextButton(onClick={page="VersionUpdates"},modifier=Modifier.fillMaxWidth()){Text("Version",Modifier.weight(1f));Text(BuildConfig.VERSION_NAME+" ›")};HorizontalDivider();TextButton(onClick={page="Credits"},modifier=Modifier.fillMaxWidth()){Text("Credits",Modifier.weight(1f));Text("›")}}}
             }
             if(page=="Private"){
             if(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&chat!=null&&accepted)){
@@ -398,17 +399,12 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     fun choose(destination:String){menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false}
                     Column(Modifier.weight(1f,fill=false).heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){Text("Top 10 rankings")}
-                        SchoolModules.destinations(category,"",false,age=18).forEach{m->
+                        SchoolModules.destinations(category,"",false,age=18).filter{category!="Connect"||it.id !in listOf("Institutions","Private")}.forEach{m->
                             val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games","Calls","Friends") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
                             TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){
                                 ModuleIcon(m.id,Color.Black.copy(alpha=if(available)1f else .38f));Spacer(Modifier.width(12.dp));Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)
                             }
                         }
-                        if(category=="Connect"){
-                            TextButton(onClick={choose("Institutions")},modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){Text("Join group",Modifier.weight(1f));Text("Find institutions",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)}
-                            TextButton(onClick={choose("Private")},modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){Text("Private chat",Modifier.weight(1f));Text("Encrypted chat",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)}
-                        }
-                        if(category=="Me"){TextButton(onClick={choose("VersionUpdates")},colors=menuButtonColors){Text("Version "+BuildConfig.VERSION_NAME)};TextButton(onClick={choose("Credits")},colors=menuButtonColors){Text("Credits")}}
                     }
                     HorizontalDivider()
                     NavigationBar(containerColor=Color.White,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0)){

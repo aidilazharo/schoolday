@@ -201,7 +201,7 @@ struct LiveSchooldayView: View {
                 LiveAwardsView(module:page,token:session.token,onBack:{returnToSubmenu()}).id(session.user.id+page)
             } else if session != nil, page == "VersionUpdates" {
                 Form {
-                    Section {Button("‹ Me"){returnToSubmenu()};Text("Version updates").font(.title2.bold())}
+                    Section {Button("‹ Profile"){page="Profile";menuCategory="Me"};Text("Version updates").font(.title2.bold())}
                     Section {Text("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")).font(.headline)}
                     Section("What's new"){
                         let raw=Bundle.main.url(forResource:"release-notes",withExtension:"txt").flatMap{try? String(contentsOf:$0,encoding:.utf8)} ?? ""
@@ -212,7 +212,7 @@ struct LiveSchooldayView: View {
                 }
             } else if session != nil, page == "Credits" {
                 Form {
-                    Section {Button("‹ Me"){returnToSubmenu()};Text("Credits").font(.title2.bold())}
+                    Section {Button("‹ Profile"){page="Profile";menuCategory="Me"};Text("Credits").font(.title2.bold())}
                     Section("Schoolday"){
                         Button("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")){page="VersionUpdates"}
                         Text("Developed by the Schoolday project.")
@@ -245,6 +245,10 @@ struct LiveSchooldayView: View {
                     Section("Privacy & account"){PrivateProfileControls(token:session.token)}
                     Section{Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)}
                     if service?.capabilities.walletSettlement == true { LivePointsSection(token: session.token) }
+                    Section("About Schoolday"){
+                        Button{page="VersionUpdates"}label:{HStack{Label("Version",systemImage:"info.circle");Spacer();Text(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "Unavailable").foregroundStyle(.secondary);Image(systemName:"chevron.right").font(.caption)}}.foregroundStyle(Color.primary)
+                        Button{page="Credits"}label:{HStack{Label("Credits",systemImage:"heart");Spacer();Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
+                    }
                     }
                     if page == "Private" {
                     if service?.capabilities.privateSync == true || (service == nil && accepted && !conversationID.isEmpty) {
@@ -387,19 +391,17 @@ struct LiveSchooldayView: View {
                                 ScrollView{
                                     VStack(alignment:.leading,spacing:4){
                                         if submenuCategory=="Achievements"{Button("Top 10 rankings"){selectSubmenu("Rankings")}.frame(minHeight:44)}
-                                        ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18)){m in
+                                        ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18).filter{!["Institutions","Private"].contains($0.id) || submenuCategory != "Connect"}){m in
                                             let available=m.id=="Chats" || m.id=="Institutions" || m.id=="Profile" || m.id=="Quiz" || m.id=="Games" || m.id=="Calls" || m.id=="Friends" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id)
                                             Button{selectSubmenu(m.id)}label:{HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text(available ? (["Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"][m.id] ?? "Open"): "In development").font(.caption).foregroundStyle(Color.black.opacity(0.55))}.frame(minHeight:44).contentShape(Rectangle())}.disabled(!available)
                                             Divider()
                                         }
-                                        if submenuCategory=="Connect"{Button{selectSubmenu("Institutions")}label:{HStack{Label("Join group",systemImage:"person.2.badge.plus");Spacer();Text("Find institutions").font(.caption).foregroundStyle(.secondary)}}.frame(minHeight:44);Button{selectSubmenu("Private")}label:{HStack{Label("Private chat",systemImage:"lock.bubble");Spacer();Text("Encrypted chat").font(.caption).foregroundStyle(.secondary)}}.frame(minHeight:44)}
-                                        if submenuCategory=="Me"{Button("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")){selectSubmenu("VersionUpdates")}.frame(minHeight:44);Button("Credits"){selectSubmenu("Credits")}.frame(minHeight:44)}
                                     }.buttonStyle(.borderless)
                                 }
                             }
                             .padding(.horizontal,20).padding(.top,10).padding(.bottom,8)
                             .frame(maxWidth:.infinity)
-                            .frame(maxHeight:min(geometry.size.height * 0.68,CGFloat(84 + 50 * (SchoolModules.destinations(submenuCategory,"",minor:false,age:18).count + (submenuCategory=="Connect" || submenuCategory=="Me" ? 2:submenuCategory=="Achievements" ? 1:0)))))
+                            .frame(maxHeight:min(geometry.size.height * 0.68,CGFloat(84 + 50 * (SchoolModules.destinations(submenuCategory,"",minor:false,age:18).filter{!["Institutions","Private"].contains($0.id) || submenuCategory != "Connect"}.count + (submenuCategory=="Achievements" ? 1:0)))))
                             .foregroundStyle(Color.black).tint(Color.black)
                             .background {
                                 UnevenRoundedRectangle(topLeadingRadius:24,topTrailingRadius:24)
@@ -1081,7 +1083,7 @@ private struct LiveInstitutionThread:View {
                             Button{clearAttachment()}label:{Image(systemName:"xmark.circle.fill").font(.title2).symbolRenderingMode(.palette).foregroundStyle(.white,.black.opacity(0.65)).frame(width:44,height:44)}.disabled(busy).accessibilityLabel("Cancel attachment")
                         }
                         Spacer()
-                    }.padding(6)
+                    }.padding(6).frame(maxWidth:.infinity).background(Color(red:0.94,green:0.92,blue:0.88))
                 }
                 if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
                 HStack(alignment:.center,spacing:4){
@@ -1862,7 +1864,7 @@ private struct LiveLeaderboardSection:View {
                 if r.publicProfile == true{SchooldayPublicProfileContent(name:r.fullName,rank:r.rank,points:r.points,visible:true)}
                 else{Form{Section{Text(r.fullName).font(.title2.bold());Text("Rank "+String(r.rank)+" · "+String(r.points)+" activity points")}}}
             }else{Form{
-            Section("Top 10 rankings"){
+            Section{
             if !error.isEmpty{Text(error).foregroundStyle(.red)}
             if let data{
                 if data.automatic != true {Text("Automatic rankings require the updated API.")}
@@ -1870,11 +1872,11 @@ private struct LiveLeaderboardSection:View {
                 else {
                     ForEach(data.leaders){r in
                         Button{perform{let response:LiveRankProfile=try await liveRequest(root+"/profile/"+r.id,token:token);profile=response.profile}}label:{
-                            HStack(spacing:10){Text(String(r.rank)).font(.headline);if let school=r.primaryInstitution{GroupAvatar(channel:liveInstitutionLogoChannel(school.id),title:school.name,size:34)};VStack(alignment:.leading,spacing:3){Text(r.fullName).font(.headline);if let school=r.primaryInstitution{Text(school.name).font(.caption2).foregroundStyle(.secondary)}};Spacer();Text(String(r.points)+" pts").font(.subheadline.bold())}.foregroundStyle(Color.primary)
+                            HStack(spacing:10){Text(String(r.rank)).font(.headline.monospacedDigit()).frame(width:24,alignment:.leading);Text(r.fullName).font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,alignment:.leading);Group{if let school=r.primaryInstitution{GroupAvatar(channel:liveInstitutionLogoChannel(school.id),title:school.name,size:36).accessibilityLabel(school.name)}else{Color.clear.frame(width:36,height:36).accessibilityHidden(true)}}.frame(width:42);Text(String(r.points)+" pts").font(.subheadline.bold().monospacedDigit()).frame(width:72,alignment:.trailing)}.foregroundStyle(Color.primary).padding(.vertical,4)
                         }
                     }
                 }
-                Text("Rankings are automatic. Eligible adults can show or hide their names in profile settings. Other members remain anonymous.").font(.caption)
+                Text("Names and primary institutions appear according to each member’s profile visibility settings.").font(.caption).foregroundStyle(.secondary)
             }else if error.isEmpty{ProgressView()}
             }
             }}
