@@ -916,6 +916,39 @@
       "outstanding": [
         "Task-specific or real-device acceptance and publication are not established by candidate CI."
       ]
+    },
+    {
+      "id": "codex-a11e74523145b4129cd6ead29229896943c2fe16",
+      "kind": "ci_repair",
+      "recordedAt": "2026-12-14T01:10:52.257608+00:00",
+      "sourceCommit": "a11e74523145b4129cd6ead29229896943c2fe16",
+      "baseCommit": "5dcbc2b20e4e1366b9feee57cd54034c8a9f0184",
+      "summary": "codex ios CI-IOS-REPAIR",
+      "actor": "codex",
+      "platform": "ios",
+      "taskId": "CI-IOS-REPAIR",
+      "featureIds": [],
+      "changedPaths": [
+        "apps/ios/Schoolday/LiveSchooldayView.swift"
+      ],
+      "testRuns": [
+        {
+          "workflow": "Codex candidate checks",
+          "runId": 49188973588,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/49188973588"
+        }
+      ],
+      "serverRegression": "passed",
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Task-specific or real-device acceptance and publication are not established by candidate CI."
+      ]
     }
   ]
 }

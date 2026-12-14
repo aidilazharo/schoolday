@@ -2747,6 +2747,20 @@
         "conclusion": "success"
       },
       "acceptanceStatus": "not_verified"
+    },
+    "ios": {
+      "taskId": "CI-IOS-REPAIR",
+      "sourceCommit": "a11e74523145b4129cd6ead29229896943c2fe16",
+      "recordedAt": "2026-12-14T01:10:52.257608+00:00",
+      "platformCI": {
+        "platform": "ios",
+        "candidate": "a11e74523145b4129cd6ead29229896943c2fe16",
+        "runId": 49188973588,
+        "workflow": "Codex candidate checks",
+        "url": "https://github.com/aidilazharo/schoolday/actions/runs/49188973588",
+        "conclusion": "success"
+      },
+      "acceptanceStatus": "not_verified"
     }
   }
 }
