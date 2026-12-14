@@ -59,6 +59,7 @@ export function rankingInstitution(view,row,viewerId,directory){
  const selected=(view.publicProfile||row.id===viewerId)&&row.primary_institution_id?directory?.institutions?.find(i=>i.id===row.primary_institution_id):null;
  return selected?{...view,primaryInstitution:{id:selected.id,name:selected.name}}:view;
 }
+export function primaryInstitutionSelection(value,directory){if(value===null||value==='')return null;if(typeof value!=='string'||value.length>100||!directory?.institutions?.some(i=>i.id===value))return undefined;return value;}
 export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest,directory}){
  const id=user.id;
  const verifiedAdults=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
@@ -81,6 +82,25 @@ export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,sen
   if(b.enabled&&b.confirmPublicName!==true)fail(400,'Explicit public name consent required');
   await pool.query('INSERT INTO leaderboard_members(user_id,enabled,updated) VALUES($1,$2,$3) ON CONFLICT(user_id) DO UPDATE SET enabled=excluded.enabled,updated=excluded.updated',[id,b.enabled,clock()]);
   return send(res,200,{enabled:true,automatic:true,publicProfileEnabled:b.enabled});
+ }
+ if(path===root+'/primary-institution'){
+  if(req.method==='GET'){
+   await rate('rank:institution-read:'+id,120);
+   const row=await one(pool,"SELECT to_jsonb(u)->>'primary_institution_id' AS selected FROM users u WHERE u.id=$1",[id]);
+   const school=directory?.institutions?.find(i=>i.id===row?.selected);
+   return send(res,200,{primaryInstitution:school?{id:school.id,name:school.name}:null});
+  }
+  if(req.method==='POST'){
+   await rate('rank:institution-write:'+id,20);
+   const b=await body(req),selected=primaryInstitutionSelection(b?.primaryInstitutionId,directory);
+   if(selected===undefined)fail(400,'Choose a valid institution.');
+   const installed=await one(pool,"SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='primary_institution_id') AS ready",[]);
+   if(!installed?.ready)fail(503,'Primary institution requires migration 025.');
+   await pool.query('UPDATE users SET primary_institution_id=$1 WHERE id=$2',[selected,id]);
+   const school=directory?.institutions?.find(i=>i.id===selected);
+   return send(res,200,{primaryInstitution:school?{id:school.id,name:school.name}:null});
+  }
+  fail(405,'Method not allowed');
  }
  const prefix=root+'/profile/';
  if(req.method==='GET'&&path.startsWith(prefix)){

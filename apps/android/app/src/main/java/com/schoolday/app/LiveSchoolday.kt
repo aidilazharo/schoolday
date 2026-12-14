@@ -227,7 +227,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         }else if(activeSession!=null&&page=="Institutions"){
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&(page=="Calls"||page=="Friends")){
-            key(activeSession.id,page){LiveConnect(page,activeSession.token,Modifier.weight(1f)){returnToSubmenu()}}
+            key(activeSession.id,page){LiveConnect(page,activeSession.token,Modifier.weight(1f),onPrivate={page="Private"}){returnToSubmenu()}}
         }else if(activeSession!=null&&page=="Games"){
             LiveTicTacToe(activeSession.token,Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Notifications"){
@@ -317,6 +317,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             Column(Modifier.fillMaxWidth().padding(vertical=16.dp),horizontalAlignment=Alignment.CenterHorizontally){ProfileAvatar(s.token,s.name.take(1).uppercase());Text(s.name.uppercase(java.util.Locale.ROOT),style=MaterialTheme.typography.headlineSmall,textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.Bold);Text(s.email,style=MaterialTheme.typography.bodyMedium)}
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Preferences",style=MaterialTheme.typography.titleMedium);NotificationEntry(s.token){page="Notifications"};HorizontalDivider();TextButton(onClick={menuCategory="Connect";joinedRoomId="";page="Chats"},modifier=Modifier.fillMaxWidth()){Text("Chats",Modifier.weight(1f));Text("›")};HorizontalDivider();TextButton(onClick={menuCategory="Achievements";page="Rankings"},modifier=Modifier.fillMaxWidth()){Text("Rankings",Modifier.weight(1f));Text("›")}}}
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Privacy & account",style=MaterialTheme.typography.titleMedium);PrivateProfileControls(s.token)}}
+            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){PrimaryInstitutionSetting(s.token)}}
             var activityPoints by remember(s.token){mutableStateOf<Int?>(null)}
             LaunchedEffect(s.token){try{activityPoints=LiveTransport.request("/v1/auth/activity-points",token=s.token).getInt("balance")}catch(e:CancellationException){throw e}catch(_:Exception){activityPoints=null}}
             Text("Activity points: "+(activityPoints?.toString()?:"—"))
@@ -689,4 +690,16 @@ private fun registrationNricError(raw:String,yearText:String):String?{
     if(year<1900||year%100!=n.substring(0,2).toInt()||date==null||date.isAfter(today))return "NRIC birth date and year do not match."
     val age=java.time.Period.between(date,today).years
     return when{age>125->"Enter a valid birth year.";age<18->"Registration age requirement not met.";else->null}
+}
+
+@Composable private fun PrimaryInstitutionSetting(token:String){
+ val scope=rememberCoroutineScope();val path="/v1/auth/awards/leaderboard/primary-institution"
+ var schools by remember(token){mutableStateOf(emptyList<JSONObject>())};var selected by remember(token){mutableStateOf("")};var saved by remember(token){mutableStateOf("")};var query by remember(token){mutableStateOf("")};var menu by remember(token){mutableStateOf(false)};var ready by remember(token){mutableStateOf(false)};var busy by remember(token){mutableStateOf(false)};var status by remember(token){mutableStateOf("")}
+ LaunchedEffect(token){try{val list=LiveTransport.request("/v1/institutions/MY").getJSONArray("institutions");schools=(0 until list.length()).map{list.getJSONObject(it)};saved=LiveTransport.request(path,token=token).optJSONObject("primaryInstitution")?.optString("id")?:"";selected=saved;ready=true}catch(e:CancellationException){throw e}catch(_:Exception){status="Primary institution unavailable."}}
+ Text("Primary institution",style=MaterialTheme.typography.titleMedium)
+ if(ready){OutlinedTextField(query,{query=it},label={Text("Search institutions")},modifier=Modifier.fillMaxWidth(),singleLine=true)
+ Box{OutlinedButton(onClick={menu=true},modifier=Modifier.fillMaxWidth()){Text(schools.firstOrNull{it.optString("id")==selected}?.optString("name")?:"Not selected")};DropdownMenu(expanded=menu,onDismissRequest={menu=false}){DropdownMenuItem(text={Text("Not selected")},onClick={selected="";menu=false});schools.filter{it.optString("name").contains(query,ignoreCase=true)}.take(100).forEach{item->DropdownMenuItem(text={Text(item.optString("name"))},onClick={selected=item.optString("id");menu=false})}}}
+ Text("Shown in rankings according to your profile visibility settings. Self-declared affiliation.",style=MaterialTheme.typography.labelSmall)
+ TextButton(enabled=!busy&&selected!=saved,onClick={busy=true;scope.launch{try{val v=LiveTransport.request(path,JSONObject().put("primaryInstitutionId",selected),token);saved=v.optJSONObject("primaryInstitution")?.optString("id")?:"";status="Primary institution saved."}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to save institution."}finally{busy=false}}}){Text("Save institution")}}
+ if(status.isNotEmpty())Text(status)
 }

@@ -15,7 +15,7 @@ import java.time.ZoneId
 import java.time.format.DateTimeFormatter
 import java.util.UUID
 private const val root="/v1/auth/me/connect/"
-@Composable internal fun LiveConnect(mode:String,token:String,modifier:Modifier,onBack:()->Unit){
+@Composable internal fun LiveConnect(mode:String,token:String,modifier:Modifier,onPrivate:()->Unit,onBack:()->Unit){
  val scope=rememberCoroutineScope();val uri=LocalUriHandler.current
  var contacts by remember(token){mutableStateOf(emptyList<JSONObject>())};var meetings by remember(token){mutableStateOf(emptyList<JSONObject>())};var discover by remember(token){mutableStateOf(false)}
  var ready by remember(token){mutableStateOf(false)};var busy by remember(token){mutableStateOf(false)};var status by remember(token){mutableStateOf("")}
@@ -27,6 +27,7 @@ private const val root="/v1/auth/me/connect/"
  Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
   TextButton(onClick=onBack){Text("‹ Connect")};Text(if(mode=="Friends")"Contacts" else "Meetings",style=MaterialTheme.typography.headlineSmall)
   Text(if(mode=="Friends")"Mutual consent · no address-book upload." else "Schedule with accepted contacts. Calls open in Google Meet, Zoom or Teams.")
+  if(mode=="Friends")TextButton(onClick=onPrivate){Text("Private chat")}
   if(status.isNotBlank())Text(status)
   if(ready){
    if(mode=="Friends"){

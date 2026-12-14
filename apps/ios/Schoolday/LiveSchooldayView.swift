@@ -188,7 +188,7 @@ struct LiveSchooldayView: View {
             } else if let session, page == "Institutions" {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Calls" || page == "Friends" {
-                LiveConnectView(mode:page,token:session.token,onBack:{returnToSubmenu()}).id(session.user.id+page)
+                LiveConnectView(mode:page,token:session.token,onBack:{returnToSubmenu()},onPrivate:{page="Private"}).id(session.user.id+page)
             } else if let session, page == "Games" {
                 LiveTicTacToeView(token:session.token,balance:$learningBalance)
             } else if let session, page=="Notifications" {
@@ -243,6 +243,7 @@ struct LiveSchooldayView: View {
                         Button{menuCategory="Achievements";page="Rankings"}label:{HStack{Label("Rankings",systemImage:"trophy");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
                     }
                     Section("Privacy & account"){PrivateProfileControls(token:session.token)}
+                    Section("Primary institution"){PrimaryInstitutionSettingView(token:session.token)}
                     Section{Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)}
                     if service?.capabilities.walletSettlement == true { LivePointsSection(token: session.token) }
                     Section("About Schoolday"){
@@ -2683,13 +2684,14 @@ private struct LiveConnectView:View{
  struct Contacts:Decodable{let contacts:[Contact];let discoverable:Bool}
  struct Meeting:Decodable,Identifiable{let id:String;let title:String;let starts:Int64;let duration:Int;let status:String;let outgoing:Bool;let name:String;let url:URL?}
  struct Meetings:Decodable{let meetings:[Meeting]}
- let mode:String;let token:String;let onBack:()->Void
+ let mode:String;let token:String;let onBack:()->Void;let onPrivate:()->Void
  @State private var contacts:[Contact]=[];@State private var meetings:[Meeting]=[];@State private var discover=false;@State private var ready=false;@State private var busy=false;@State private var status=""
  @State private var email="";@State private var search="";@State private var contact="";@State private var title="";@State private var start=Date().addingTimeInterval(3600);@State private var duration=60;@State private var link="";@State private var meetingID=UUID().uuidString.lowercased()
  private let root="/v1/auth/me/connect/"
  var body:some View{
   Form{
    Section{Button("‹ Connect",action:onBack);Text(mode=="Friends" ? "Contacts":"Meetings").font(.title2.bold());Text(mode=="Friends" ? "Mutual consent · no address-book upload.":"Schedule with accepted contacts. Calls open in Google Meet, Zoom or Teams.").font(.caption);if !status.isEmpty{Text(status).font(.caption)}}
+   if mode=="Friends"{Section{Button("Private chat",systemImage:"lock.bubble",action:onPrivate)}}
    if ready{
     if mode=="Friends"{
      Section("Add contact"){
@@ -2887,4 +2889,31 @@ private struct RoomQuizAnswerRow:View{
             TextField("Answer "+String(number),text:$answer)
         }
     }
+}
+
+private struct PrimaryInstitutionSettingView:View{
+ let token:String
+ private struct Selection:Decodable{let primaryInstitution:School?;struct School:Decodable{let id:String;let name:String}}
+ @State private var schools:[PublicInstitution]=[]
+ @State private var saved:Selection.School?
+ @State private var selected=""
+ @State private var query=""
+ @State private var ready=false
+ @State private var busy=false
+ @State private var status=""
+ private let path="/v1/auth/awards/leaderboard/primary-institution"
+ private var options:[PublicInstitution]{Array(schools.filter{$0.id==selected || query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)}.sorted{a,b in if a.id==selected{return b.id != selected};if b.id==selected{return false};return a.name<b.name}.prefix(100))}
+ var body:some View{
+  Group{
+  if let saved{Text(saved.name).font(.subheadline)}
+  if ready{
+   TextField("Search institutions",text:$query)
+   Picker("Primary institution",selection:$selected){Text("Not selected").tag("");ForEach(options){Text($0.name).tag($0.id)}}
+   Text("Shown in rankings according to your profile visibility settings. Self-declared affiliation.").font(.caption).foregroundStyle(.secondary)
+   Button("Save institution"){Task{await save()}}.disabled(busy || selected==(saved?.id ?? ""))
+  }
+  if !status.isEmpty{Text(status).font(.caption)}
+  }.task(id:token){do{let pack:PublicInstitutionPack=try await liveRequest("/v1/institutions/MY");let value:Selection=try await liveRequest(path,token:token);guard pack.valid else{return};schools=pack.institutions;saved=value.primaryInstitution;selected=saved?.id ?? "";ready=true}catch{status="Primary institution unavailable."}}
+ }
+ @MainActor private func save() async{busy=true;defer{busy=false};do{let v:Selection=try await liveRequest(path,["primaryInstitutionId":selected],token:token);saved=v.primaryInstitution;status="Primary institution saved."}catch{status="Unable to save institution."}}
 }
