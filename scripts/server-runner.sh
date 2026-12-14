@@ -94,6 +94,7 @@ case "$MODE" in
     db_manager auto
     python3 "$ROOT/scripts/deploy-migrated.py"
     if python3 "$ROOT/scripts/check-production-schema.py"; then
+      python3 "$ROOT/scripts/retry-schema-publications.py"
       exec bash "$ROOT/scripts/check-publishing.sh" all
     fi
     echo 'Schoolday release: API deployment/schema not ready; retry recovery after deployment finishes.'

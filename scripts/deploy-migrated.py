@@ -40,7 +40,7 @@ def main():
         app = do.watch.release_app(app_id)
         component = do.source_component((app or {}).get("spec"), kind)
         if not app:
-            print(f"Schoolday release: {kind} app inventory unavailable; check doctl context")
+            print(f"Schoolday release: {kind} app inventory unavailable; check DigitalOcean token, app read permission or doctl context")
             return 1
         if not component:
             print(f"Schoolday release: {kind} repository, branch or source directory unverified")

@@ -2413,35 +2413,93 @@ private struct RoomQuizCreator:View{
     @State private var loading=true
     @State private var busy=false
     @State private var error=""
-    private var clean:[String]{options.map{$0.trimmingCharacters(in:.whitespacesAndNewlines)}}
-    private var valid:Bool{custom ? !question.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && clean.allSatisfy{!$0.isEmpty} && Set(clean.map{$0.lowercased()}).count==4 && correct>=0 : bank.contains{$0.id==picked}}
+    private var clean:[String]{
+        options.map { $0.trimmingCharacters(in: .whitespacesAndNewlines) }
+    }
+    private var valid:Bool{
+        if !custom{return bank.contains { $0.id == picked }}
+        let trimmedQuestion=question.trimmingCharacters(in:.whitespacesAndNewlines)
+        let answers=clean
+        let unique=Set(answers.map { $0.lowercased() })
+        return !trimmedQuestion.isEmpty && answers.allSatisfy { !$0.isEmpty } && unique.count==4 && (0..<4).contains(correct)
+    }
+    private var filteredBank:[Question]{
+        let query=search.trimmingCharacters(in:.whitespacesAndNewlines)
+        if query.isEmpty{return bank}
+        return bank.filter { item in
+            let text=item.subject+" "+item.question
+            return text.localizedCaseInsensitiveContains(query)
+        }
+    }
     var body:some View{
         NavigationStack{
             Form{
-                Section{Picker("Quiz source",selection:$custom){Text("Existing quiz").tag(false);Text("Create new").tag(true)}.pickerStyle(.segmented);Text("One answer per member. Results are private. Chat quizzes do not change wallet points.").font(.caption)}
+                sourceSection
                 if !error.isEmpty{Section{Text(error).foregroundStyle(.red)}}
-                if custom{
-                    Section("Question"){TextField("Enter question",text:$question,axis:.vertical).onChange(of:question){_,v in question=String(v.prefix(200))}}
-                    Section("Options · select correct answer"){
-                        ForEach(options.indices,id:\.self){n in
-                            HStack{Button{correct=n}label:{Image(systemName:correct==n ? "checkmark.circle.fill":"circle")}.buttonStyle(.borderless).accessibilityLabel("Correct answer "+String(n+1))
-                                TextField("Answer "+String(n+1),text:Binding(get:{options[n]},set:{options[n]=String($0.prefix(100))}))}
-                        }
-                    }
-                    Section("Explanation (optional)"){TextField("Explain the answer",text:$explanation,axis:.vertical).onChange(of:explanation){_,v in explanation=String(v.prefix(1000))}}
-                }else{
-                    Section{TextField("Search quizzes or subjects",text:$search)}
-                    Section("Quiz library"){
-                        if loading{ProgressView()}
-                        ForEach(bank.filter{search.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || ($0.subject+" "+$0.question).localizedCaseInsensitiveContains(search.trimmingCharacters(in:.whitespacesAndNewlines))}){q in
-                            Button{picked=q.id}label:{HStack{Image(systemName:picked==q.id ? "checkmark.circle.fill":"circle");VStack(alignment:.leading){Text(q.question).foregroundStyle(.primary);Text(q.subject).font(.caption).foregroundStyle(.secondary)}}}
-                        }
-                    }
-                }
-            }.navigationTitle("Create quiz").navigationBarTitleDisplayMode(.inline)
-            .toolbar{ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}};ToolbarItem(placement:.confirmationAction){Button("Publish"){publish()}.disabled(!valid || busy)}}
-            .task{do{let result:Bank=try await liveRequest(path+"/bank",token:token);bank=result.questions}catch{if !Task.isCancelled{error="Quiz library unavailable. You can create a new quiz."}};loading=false}
+                if custom{customSections}else{librarySections}
+            }
+            .navigationTitle("Create quiz")
+            .navigationBarTitleDisplayMode(.inline)
+            .toolbar{
+                ToolbarItem(placement:.cancellationAction){Button("Cancel"){dismiss()}}
+                ToolbarItem(placement:.confirmationAction){Button("Publish"){publish()}.disabled(!valid || busy)}
+            }
+            .task{await loadBank()}
         }
+    }
+    private var sourceSection:some View{
+        Section{
+            Picker("Quiz source",selection:$custom){
+                Text("Existing quiz").tag(false)
+                Text("Create new").tag(true)
+            }.pickerStyle(.segmented)
+            Text("One answer per member. Results are private. Chat quizzes do not change wallet points.").font(.caption)
+        }
+    }
+    @ViewBuilder private var customSections:some View{
+        Section("Question"){
+            TextField("Enter question",text:$question,axis:.vertical)
+                .onChange(of:question){_,value in question=String(value.prefix(200))}
+        }
+        Section("Options · select correct answer"){
+            ForEach(0..<4,id:\.self){ index in
+                RoomQuizAnswerRow(number:index+1,answer:answerBinding(index),selected:correct==index,onSelect:{correct=index})
+            }
+        }
+        Section("Explanation (optional)"){
+            TextField("Explain the answer",text:$explanation,axis:.vertical)
+                .onChange(of:explanation){_,value in explanation=String(value.prefix(1000))}
+        }
+    }
+    private func answerBinding(_ index:Int)->Binding<String>{
+        Binding<String>(get:{self.options[index]},set:{value in
+            self.options[index]=String(value.prefix(100))
+        })
+    }
+    @ViewBuilder private var librarySections:some View{
+        Section{TextField("Search quizzes or subjects",text:$search)}
+        Section("Quiz library"){
+            if loading{ProgressView()}
+            ForEach(filteredBank){item in
+                Button{picked=item.id}label:{libraryRow(item)}
+            }
+        }
+    }
+    private func libraryRow(_ item:Question)->some View{
+        HStack{
+            Image(systemName:picked==item.id ? "checkmark.circle.fill":"circle")
+            VStack(alignment:.leading){
+                Text(item.question).foregroundStyle(.primary)
+                Text(item.subject).font(.caption).foregroundStyle(.secondary)
+            }
+        }
+    }
+    @MainActor private func loadBank() async{
+        defer{loading=false}
+        do{
+            let result:Bank=try await liveRequest(path+"/bank",token:token)
+            if !Task.isCancelled{bank=result.questions}
+        }catch{if !Task.isCancelled{error="Quiz library unavailable. You can create a new quiz."}}
     }
     private func publish(){
         guard valid,!busy else{return};busy=true;error=""
@@ -2449,5 +2507,22 @@ private struct RoomQuizCreator:View{
         if custom{payload["question"]=question.trimmingCharacters(in:.whitespacesAndNewlines);payload["options"]=clean;payload["correctChoice"]=correct;payload["explanation"]=explanation.trimmingCharacters(in:.whitespacesAndNewlines)}
         else{payload["bankId"]=picked}
         Task{defer{busy=false};do{try await onPublish(payload);dismiss()}catch{error="Quiz not confirmed. Retry."}}
+    }
+}
+
+private struct RoomQuizAnswerRow:View{
+    let number:Int
+    @Binding var answer:String
+    let selected:Bool
+    let onSelect:()->Void
+    var body:some View{
+        HStack{
+            Button(action:onSelect){
+                Image(systemName:selected ? "checkmark.circle.fill":"circle")
+            }
+            .buttonStyle(.borderless)
+            .accessibilityLabel("Correct answer "+String(number))
+            TextField("Answer "+String(number),text:$answer)
+        }
     }
 }

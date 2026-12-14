@@ -115,6 +115,7 @@ case "${1##*/}" in
    fi
    echo "Schoolday production schema: $MOCK_GATE"; exit 1 ;;
  deploy-migrated.py) echo deploy >> "$RUNNER_TRACE"; exit "${MOCK_DEPLOY_RC:-0}" ;;
+ retry-schema-publications.py) echo retry >> "$RUNNER_TRACE"; exit "${MOCK_RETRY_RC:-0}" ;;
  check-digitalocean.py) echo cloud >> "$RUNNER_TRACE"; exit 0 ;;
  *) exit 99 ;;
 esac
@@ -128,7 +129,11 @@ runner_case(){
  [[ "$result" == "$expected" ]]
 }
 runner_case 0 PASS 0 0 no db-self-check
-! grep -qx deploy "$RUNNER_TRACE"
+[[ "$(cat "$RUNNER_TRACE")" == $'db:auto\ngate\ndeploy\nretry' ]]
+MOCK_DEPLOY_RC=1 runner_case 1 PASS 0 0 no db-self-check
+! grep -qx retry "$RUNNER_TRACE"
+MOCK_RETRY_RC=1 runner_case 1 PASS 0 0 no db-self-check
+grep -qx retry "$RUNNER_TRACE"
 runner_case 1 unavailable 0 0 no db-self-check
 ! grep -qx deploy "$RUNNER_TRACE"
 runner_case 1 HTTP-401 0 0 no db-self-check
@@ -138,11 +143,13 @@ runner_case 1 plan-mismatch 1 0 yes db-self-check
 runner_case 1 plan-mismatch 0 1 yes db-self-check
 ! grep -qx deploy "$RUNNER_TRACE"
 runner_case 0 plan-mismatch 0 0 yes db-self-check
-[[ "$(cat "$RUNNER_TRACE")" == $'db:auto\ngate\ndb:verify\ndeploy\ngate' ]]
+[[ "$(cat "$RUNNER_TRACE")" == $'db:auto\ngate\ndb:verify\ndeploy\ngate\nretry' ]]
 runner_case 0 HTTP-504 0 0 yes db-self-check
-[[ "$(cat "$RUNNER_TRACE")" == $'db:auto\ngate\ndb:verify\ndeploy\ngate' ]]
+[[ "$(cat "$RUNNER_TRACE")" == $'db:auto\ngate\ndb:verify\ndeploy\ngate\nretry' ]]
 runner_case 1 plan-mismatch 0 0 no cloud-check
 grep -qx cloud "$RUNNER_TRACE"
 runner_case 0 PASS 0 0 no db-check
 [[ "$(cat "$RUNNER_TRACE")" == db:check ]]
 echo "Server runner syntax, dispatch and guarded recovery tests passed"
+
+python3 "$src/scripts/test-production-schema-retry.py"

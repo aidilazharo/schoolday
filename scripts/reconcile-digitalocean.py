@@ -77,7 +77,7 @@ def set_env(component, key, value):
     envs.append({"key": key, "value": value, "scope": "BUILD_TIME", "type": "GENERAL"})
 
 def read_app(app_id):
-    return obj(watch.cli("apps", "get", app_id, "--output", "json", "--show"))
+    return watch.release_app(app_id)
 
 def inspect(kind, app_id, repair, target):
     def fail(label="deployment-query-unavailable"):
@@ -95,7 +95,7 @@ def inspect(kind, app_id, repair, target):
     pending = (app.get("in_progress_deployment") or {}).get("id")
     if not active or not watch.UUID.fullmatch(str(active)):
         return fail("no-active-deployment")
-    deployed = obj(watch.cli("apps", "get-deployment", app_id, active, "--output", "json"))
+    deployed = watch.release_deployment(app_id, active)
     if not deployed or deployed.get("phase") != "ACTIVE":
         return fail()
     active_spec = deployed.get("spec")

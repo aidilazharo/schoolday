@@ -32,3 +32,9 @@ with patch.object(watch, "doctl_auth", return_value=("default", {"DIGITALOCEAN_A
     assert watch.release_app("invalid") is None
     cli.assert_not_called()
 print("DigitalOcean release API routing passed")
+
+with patch.object(watch, "doctl_auth", return_value=("default", {"DIGITALOCEAN_ACCESS_TOKEN": "fixture"})), patch.object(watch, "release_api", return_value=[]) as api, patch.object(watch, "cli") as cli:
+    assert watch.release_deployments(app_id) == []
+    api.assert_called_with("/apps/" + app_id + "/deployments?per_page=20", "deployments", expected_type=list)
+    cli.assert_not_called()
+print("DigitalOcean deployment inventory routing passed")

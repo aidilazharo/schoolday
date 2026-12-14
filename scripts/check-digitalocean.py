@@ -58,7 +58,7 @@ class NoCloudRedirect(urllib.request.HTTPRedirectHandler):
         return None
 
 
-def release_api(path, key, method="GET"):
+def release_api(path, key, method="GET", expected_type=dict):
     """Use the configured DO token directly, without CLI context ambiguity.
     Never follow redirects or log response bodies, headers, or credentials."""
     _, env = doctl_auth()
@@ -74,7 +74,7 @@ def release_api(path, key, method="GET"):
         with urllib.request.build_opener(NoCloudRedirect()).open(request, timeout=20) as response:
             data = json.loads(response.read(4 * 1024 * 1024))
         value = data.get(key) if isinstance(data, dict) else None
-        return value if isinstance(value, dict) else None
+        return value if isinstance(value, expected_type) else None
     except urllib.error.HTTPError as error:
         print("Schoolday release: DigitalOcean API HTTP-" + str(error.code), flush=True)
     except (OSError, ValueError, TypeError):
@@ -120,6 +120,13 @@ def decode(value):
     except (ValueError, TypeError):
         return None
 
+def release_deployments(app_id):
+    if not UUID.fullmatch(str(app_id)):
+        return None
+    if doctl_auth()[1].get("DIGITALOCEAN_ACCESS_TOKEN"):
+        return release_api("/apps/" + app_id + "/deployments?per_page=20", "deployments", expected_type=list)
+    return decode(cli("apps", "list-deployments", app_id, "--output", "json"))
+
 def inspect_app(name, app_id, urls, inventory):
     events = set()
     def emit(category, scope):
@@ -129,7 +136,7 @@ def inspect_app(name, app_id, urls, inventory):
         emit("inventory-unavailable", "inventory")
     else:
         active = (app.get("active_deployment") or {}).get("id")
-        deployments = decode(cli("apps", "list-deployments", app_id, "--output", "json"))
+        deployments = release_deployments(app_id)
         if not isinstance(deployments, list):
             emit("deployment-query-unavailable", "deployment")
         else:
@@ -298,11 +305,18 @@ def main():
         diagnostic_failed = bool(api_result.result() | db_result.result())
     if api_only:
         return int(diagnostic_failed)
-    if not shutil.which("doctl"):
+    token_configured = bool(doctl_auth()[1].get("DIGITALOCEAN_ACCESS_TOKEN"))
+    if not token_configured and not shutil.which("doctl"):
         print("SCHOOLDAY_CLOUD api inventory cli-unavailable", flush=True)
         return 1
-    raw = decode(cli("apps", "list", "--output", "json"))
-    inventory = {a.get("id"): a for a in raw if isinstance(a, dict)} if isinstance(raw, list) else {}
+    if token_configured:
+        # Query only the known apps with the explicit token, avoiding account-wide
+        # listing permissions and saved CLI context conflicts.
+        inventory = {app_id: app for app_id, _ in APPS.values()
+                     if (app := release_app(app_id)) is not None}
+    else:
+        raw = decode(cli("apps", "list", "--output", "json"))
+        inventory = {a.get("id"): a for a in raw if isinstance(a, dict)} if isinstance(raw, list) else {}
     failed = diagnostic_failed
     with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
         versions = pool.submit(check_deployment_versions)
