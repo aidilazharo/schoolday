@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fcmCredentials} from '../src/fcm-credentials.mjs';
 import {validDevice,pushConfig,enqueueMessage,deviceBrandingInsert,notificationDeviceUpsert} from '../src/notifications.mjs';
-import {notificationPresentation} from '../src/notification-presentation.mjs';
+import {notificationPresentation,notificationBrandJoin} from '../src/notification-presentation.mjs';
 test('push device validation rejects arbitrary URL hosts, credentials and invalid tokens',()=>{
  const keys={p256dh:'A'.repeat(87),auth:'A'.repeat(22)};
  for(const endpoint of ['https://127.0.0.1/push','https://fcm.googleapis.com.evil.invalid/push','http://fcm.googleapis.com/push','https://user:password@fcm.googleapis.com/push','https://fcm.googleapis.com:8443/push'])assert.equal(validDevice({platform:'web',subscription:{endpoint,keys}}),null);
@@ -73,4 +73,11 @@ test('updated registrations default to institution titles without reversing stor
  assert.ok(sql.includes('updated,show_institution) VALUES($1,$2,$3,$4,$5,$6,$7)'));
  assert.ok(sql.includes('WHEN notification_devices.user_id=excluded.user_id THEN notification_devices.show_institution ELSE false END'));
  assert.ok(!notificationDeviceUpsert(false).includes('show_institution'));
+});
+
+test('shared branding SQL requires active exact membership and current parent for subgroups',()=>{
+ assert.match(notificationBrandJoin,/a\.room_id=r\.id AND a\.user_id=n\.user_id/);
+ assert.match(notificationBrandJoin,/NOT m\.hidden AND r\.active AND i\.active AND a\.active/);
+ assert.match(notificationBrandJoin,/p\.community_group AND p\.active AND pm\.user_id=n\.user_id AND pm\.active/);
+ assert.match(notificationBrandJoin,/r\.id LIKE 'subgroup-%'/);
 });
