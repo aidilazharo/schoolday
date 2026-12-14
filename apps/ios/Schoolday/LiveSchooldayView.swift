@@ -229,16 +229,21 @@ struct LiveSchooldayView: View {
             Form {
                 if let session {
                     if page == "Profile" {
-                    Section("Account") {
-                        HStack(alignment:.top){ProfileAvatarView(token:session.token);Text(session.user.fullName.uppercased()).font(.title2.bold())}
-                        Text(session.user.email).font(.caption)
-                        Text("Private account details").font(.caption).foregroundStyle(.secondary)
-                        Button{page="Notifications"}label:{Label("Notifications & permissions",systemImage:"bell")}
-                        PrivateProfileControls(token:session.token)
-                        if let learningBalance { Text("Activity points: \(learningBalance)") }
-                        else { Text("Activity points: —") }
-                        Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)
+                    Section {
+                        VStack(spacing:9){
+                            ProfileAvatarView(token:session.token)
+                            Text(session.user.fullName.uppercased()).font(.title2.bold()).multilineTextAlignment(.center)
+                            Text(session.user.email).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
+                            if let learningBalance{Label(String(learningBalance)+" activity points",systemImage:"star.circle").font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,7).background(.quaternary,in:Capsule())}
+                        }.frame(maxWidth:.infinity).padding(.vertical,16).listRowBackground(Color.clear)
                     }
+                    Section("Preferences"){
+                        Button{page="Notifications"}label:{HStack{Label("Notifications & permissions",systemImage:"bell");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
+                        Button{page="Chats"}label:{HStack{Label("Chats",systemImage:"bubble.left.and.bubble.right");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
+                        Button{page="Rankings"}label:{HStack{Label("Rankings",systemImage:"trophy");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
+                    }
+                    Section("Privacy & account"){PrivateProfileControls(token:session.token)}
+                    Section{Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)}
                     if service?.capabilities.walletSettlement == true { LivePointsSection(token: session.token) }
                     }
                     if page == "Private" {
@@ -1561,6 +1566,7 @@ private struct LiveAwardsView:View {
     @State private var loading=true
     @State private var busy=false
     @State private var deleteRecord:LiveAwardRecord?
+    @State private var historyFilter="All"
     private let root="/v1/auth/awards"
     private var kind:String? {["Certificates":"credentials","Portfolio":"portfolio","Career":"career"][module]}
     private var options:[String] {
@@ -1605,9 +1611,26 @@ private struct LiveAwardsView:View {
                 }
                 LivePaymentSections(token:token)
                 Section("Recent activity"){
-                    if wallet.history.isEmpty{Text("No activity yet.")}
-                    ForEach(wallet.history,id:\.historyKey){r in
-                        VStack(alignment:.leading){Text(r.label+": "+(r.delta>0 ? "+":"")+String(r.delta));Text(Date(timeIntervalSince1970:Double(r.created)/1000).formatted()).font(.caption)}
+                    HStack{
+                        VStack(alignment:.leading){Text("Earned").font(.caption).foregroundStyle(.secondary);Text("+"+String(wallet.history.filter{$0.delta>0}.reduce(0){$0+$1.delta})).font(.title2.bold()).foregroundStyle(.green)}
+                        Spacer()
+                        VStack(alignment:.trailing){Text("Spent / lost").font(.caption).foregroundStyle(.secondary);Text(String(wallet.history.filter{$0.delta<0}.reduce(0){$0+$1.delta})).font(.title2.bold()).foregroundStyle(.red)}
+                    }.padding(.vertical,5)
+                    Text("Totals from recent activity only").font(.caption2).foregroundStyle(.secondary)
+                    Picker("Activity filter",selection:$historyFilter){ForEach(["All","Earned","Spent / lost"],id:\.self){Text($0)}}.pickerStyle(.segmented)
+                    let filtered=wallet.history.filter{historyFilter=="All" || (historyFilter=="Earned" ? $0.delta>0:$0.delta<0)}
+                    let days=Dictionary(grouping:filtered){Calendar.current.startOfDay(for:Date(timeIntervalSince1970:Double($0.created)/1000))}
+                    if filtered.isEmpty{Text("No matching activity.").foregroundStyle(.secondary)}
+                    ForEach(days.keys.sorted(by:>),id:\.self){day in
+                        Text(day.formatted(date:.abbreviated,time:.omitted)).font(.caption.weight(.semibold)).foregroundStyle(.secondary).accessibilityAddTraits(.isHeader)
+                        ForEach((days[day] ?? []).sorted{$0.created>$1.created},id:\.historyKey){r in
+                            HStack(spacing:12){
+                                Image(systemName:r.kind=="quiz" ? "questionmark.circle.fill":r.kind=="welcome" ? "gift.fill":"gamecontroller.fill").font(.title3).foregroundStyle(Color.primary).frame(width:40,height:40).background(.quaternary,in:RoundedRectangle(cornerRadius:12))
+                                VStack(alignment:.leading,spacing:4){Text(r.label).font(.subheadline.weight(.medium));Text(Date(timeIntervalSince1970:Double(r.created)/1000).formatted(date:.omitted,time:.shortened)).font(.caption).foregroundStyle(.secondary)}
+                                Spacer()
+                                Text((r.delta>0 ? "+":"")+String(r.delta)+" pts").font(.headline.monospacedDigit()).foregroundStyle(r.delta>0 ? Color.green:r.delta<0 ? Color.red:Color.secondary)
+                            }.padding(.vertical,3)
+                        }
                     }
                 }
             }
@@ -2607,10 +2630,10 @@ private struct ProfileAvatarView:View{
     @State private var status=""
     private let path="/v1/auth/me/avatar"
     var body:some View{
-        VStack(alignment:.leading,spacing:4){
+        VStack(alignment:.center,spacing:6){
             PhotosPicker(selection:$item,matching:.images){
-                if let encoded=value?.image,let data=Data(base64Encoded:encoded),data.count<=262144,let photo=UIImage(data:data){Image(uiImage:photo).resizable().scaledToFill().frame(width:64,height:64).clipShape(Circle())}else{Image(systemName:"person.crop.circle.fill").font(.system(size:64))}
-            }.overlay{if busy || value?.state=="pending"{TimelineView(.animation){context in ZStack{Circle().stroke(Color.accentColor.opacity(0.2),lineWidth:3);Circle().trim(from:0,to:0.28).stroke(Color.accentColor,style:StrokeStyle(lineWidth:3,lineCap:.round)).rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:1)*360))}.frame(width:74,height:74)}.accessibilityLabel("Profile photo processing")}}.buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true).accessibilityLabel("Change profile photo")
+                if let encoded=value?.image,let data=Data(base64Encoded:encoded),data.count<=262144,let photo=UIImage(data:data){Image(uiImage:photo).resizable().scaledToFill().frame(width:108,height:108).clipShape(Circle())}else{Image(systemName:"person.crop.circle.fill").font(.system(size:108))}
+            }.overlay{if busy || value?.state=="pending"{TimelineView(.animation){context in ZStack{Circle().stroke(Color.accentColor.opacity(0.2),lineWidth:3);Circle().trim(from:0,to:0.28).stroke(Color.accentColor,style:StrokeStyle(lineWidth:3,lineCap:.round)).rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:1)*360))}.frame(width:118,height:118)}.accessibilityLabel("Profile photo processing")}}.buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true).accessibilityLabel("Change profile photo")
             PhotosPicker("Change photo",selection:$item,matching:.images).font(.caption).buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true)
             if let value,value.state != "none"{Button("Remove photo",role:.destructive){Task{await remove()}}.font(.caption).buttonStyle(.borderless).disabled(busy)}
             if value?.state=="pending"{Text("Awaiting security scan.").font(.caption2)}

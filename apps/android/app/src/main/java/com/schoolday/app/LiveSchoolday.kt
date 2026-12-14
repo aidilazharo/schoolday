@@ -314,11 +314,9 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             }
         }else{
             if(page=="Profile"){
-            ProfileAvatar(s.token,s.name.take(1).uppercase())
-            Text(s.name.uppercase(java.util.Locale.ROOT),style=MaterialTheme.typography.headlineSmall);Text(s.email)
-            Text("Private account details",style=MaterialTheme.typography.labelSmall)
-            NotificationEntry(s.token){page="Notifications"}
-            PrivateProfileControls(s.token)
+            Column(Modifier.fillMaxWidth().padding(vertical=16.dp),horizontalAlignment=Alignment.CenterHorizontally){ProfileAvatar(s.token,s.name.take(1).uppercase());Text(s.name.uppercase(java.util.Locale.ROOT),style=MaterialTheme.typography.headlineSmall,textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.Bold);Text(s.email,style=MaterialTheme.typography.bodyMedium)}
+            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Preferences",style=MaterialTheme.typography.titleMedium);NotificationEntry(s.token){page="Notifications"};HorizontalDivider();TextButton(onClick={page="Chats"},modifier=Modifier.fillMaxWidth()){Text("Chats",Modifier.weight(1f));Text("›")};HorizontalDivider();TextButton(onClick={page="Rankings"},modifier=Modifier.fillMaxWidth()){Text("Rankings",Modifier.weight(1f));Text("›")}}}
+            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Privacy & account",style=MaterialTheme.typography.titleMedium);PrivateProfileControls(s.token)}}
             var activityPoints by remember(s.token){mutableStateOf<Int?>(null)}
             LaunchedEffect(s.token){try{activityPoints=LiveTransport.request("/v1/auth/activity-points",token=s.token).getInt("balance")}catch(e:CancellationException){throw e}catch(_:Exception){activityPoints=null}}
             Text("Activity points: "+(activityPoints?.toString()?:"—"))
@@ -672,8 +670,8 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
     }
     LaunchedEffect(token){try{load()}catch(e:CancellationException){throw e}catch(_:Exception){status="Avatar unavailable."}}
     LaunchedEffect(token,value?.optString("state")){while(value?.optString("state")=="pending"){delay(4000);try{load()}catch(e:CancellationException){throw e}catch(_:Exception){break}}}
-    Column{
-        Box(Modifier.size(76.dp).background(MaterialTheme.colorScheme.surfaceVariant,CircleShape).clickable(enabled=!busy&&value?.optBoolean("uploadEnabled")==true){picker.launch("image/*")},contentAlignment=Alignment.Center){val image=bitmap;if(image!=null)androidx.compose.foundation.Image(image.asImageBitmap(),"Your avatar",modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)else Text(initial,style=MaterialTheme.typography.headlineLarge);if(busy||value?.optString("state")=="pending")CircularProgressIndicator(modifier=Modifier.fillMaxSize(),strokeWidth=3.dp)}
+    Column(horizontalAlignment=Alignment.CenterHorizontally){
+        Box(Modifier.size(108.dp).background(MaterialTheme.colorScheme.surfaceVariant,CircleShape).clickable(enabled=!busy&&value?.optBoolean("uploadEnabled")==true){picker.launch("image/*")},contentAlignment=Alignment.Center){val image=bitmap;if(image!=null)androidx.compose.foundation.Image(image.asImageBitmap(),"Your avatar",modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)else Text(initial,style=MaterialTheme.typography.headlineLarge);if(busy||value?.optString("state")=="pending")CircularProgressIndicator(modifier=Modifier.fillMaxSize(),strokeWidth=3.dp)}
         TextButton(enabled=!busy&&value?.optBoolean("uploadEnabled")==true,onClick={picker.launch("image/*")}){Text("Change photo")}
         if(value?.optString("state")?.let{it!="none"}==true)TextButton(enabled=!busy,onClick={busy=true;scope.launch{try{LiveTransport.request(path,JSONObject().put("action","remove"),token);load();status="Photo removed."}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to remove photo"}finally{busy=false}}}){Text("Remove photo")}
         if(value?.optString("state")=="pending")Text("Awaiting security scan.")

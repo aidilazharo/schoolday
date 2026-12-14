@@ -22,6 +22,7 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
 @Composable internal fun LiveAwards(module:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit){
  val kind=kinds[module]
  val scope=rememberCoroutineScope()
+ var historyFilter by remember{mutableStateOf("All")}
  var wallet by remember{mutableStateOf<JSONObject?>(null)}
  var records by remember{mutableStateOf(emptyList<Award>())}
  var draft by remember{mutableStateOf<Award?>(null)}
@@ -49,8 +50,20 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
     Text("Activity points · Non-cash, not redeemable.")
     LivePayments(token)
     Text("Recent activity",style=MaterialTheme.typography.titleMedium)
-    val h=w.getJSONArray("history");if(h.length()==0)Text("No activity yet.")
-    for(i in 0 until h.length()){val r=h.getJSONObject(i);val d=r.getInt("delta");val label=when(r.getString("kind")){"welcome"->"Welcome points";"quiz"->"Startup quiz";else->"Tic-Tac-Toe"};Text(label+": "+(if(d>0)"+" else "")+d+" · "+DateFormat.getDateTimeInstance().format(Date(r.getLong("created"))))}
+    val h=w.getJSONArray("history");val entries=(0 until h.length()).map{h.getJSONObject(it)}.sortedByDescending{it.getLong("created")}
+    val earned=entries.sumOf{maxOf(0,it.getInt("delta"))};val lost=entries.sumOf{minOf(0,it.getInt("delta"))}
+    Card(Modifier.fillMaxWidth()){Row(Modifier.padding(14.dp),horizontalArrangement=Arrangement.SpaceBetween){Column{Text("Earned");Text("+$earned",color=androidx.compose.ui.graphics.Color(0xFF16803D),style=MaterialTheme.typography.headlineSmall)};Column{Text("Spent / lost");Text(lost.toString(),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.headlineSmall)}}}
+    Text("Totals from recent activity only",style=MaterialTheme.typography.labelSmall)
+    Row(horizontalArrangement=Arrangement.spacedBy(5.dp)){listOf("All","Earned","Spent / lost").forEach{f->FilterChip(selected=historyFilter==f,onClick={historyFilter=f},label={Text(f)})}}
+    val filtered=entries.filter{historyFilter=="All"||(if(historyFilter=="Earned")it.getInt("delta")>0 else it.getInt("delta")<0)}
+    if(filtered.isEmpty())Text("No matching activity.")
+    filtered.groupBy{DateFormat.getDateInstance(DateFormat.MEDIUM).format(Date(it.getLong("created")))}.forEach{(day,rows)->
+     Text(day,style=MaterialTheme.typography.labelLarge)
+     Card(Modifier.fillMaxWidth()){Column(Modifier.padding(horizontal=12.dp)){rows.forEachIndexed{i,r->val d=r.getInt("delta");val kindName=r.getString("kind");val label=when(kindName){"welcome"->"Welcome points";"quiz"->"Startup quiz";else->"Tic-Tac-Toe"}
+      Row(Modifier.fillMaxWidth().padding(vertical=12.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(10.dp),color=MaterialTheme.colorScheme.surfaceVariant){Text(when(kindName){"quiz"->"?";"welcome"->"✦";else->"◇"},modifier=Modifier.padding(12.dp))};Spacer(Modifier.width(12.dp));Column(Modifier.weight(1f)){Text(label,style=MaterialTheme.typography.bodyLarge);Text(DateFormat.getTimeInstance(DateFormat.SHORT).format(Date(r.getLong("created"))),style=MaterialTheme.typography.labelSmall)};Text((if(d>0)"+" else "")+d+" pts",color=if(d>0)androidx.compose.ui.graphics.Color(0xFF16803D) else if(d<0)MaterialTheme.colorScheme.error else MaterialTheme.colorScheme.onSurface,style=MaterialTheme.typography.titleMedium)}
+      if(i<rows.lastIndex)HorizontalDivider()
+     }}}
+    }
    }
   }else{
    Text(when(kind){"credentials"->"Private, self-reported qualifications and certificates. Not institution verified.";"portfolio"->"Private projects and achievements.";else->"Private career goals and application tracker."})
