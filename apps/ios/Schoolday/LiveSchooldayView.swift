@@ -1868,46 +1868,95 @@ private struct LivePaymentSections:View {
     @State private var catalogLoading=false
     @State private var catalogError=""
     private let root="/v1/auth/payments"
-    private var appleBlocker:String{
+    private var appleBlockerTitle:String{
         switch wallet?.purchaseStatus?.apple{
-        case "authorization_required":return "Your account needs verified adult purchase authorization. Contact Schoolday support."
-        case "checkout_disabled":return "Apple checkout is currently disabled by the service."
-        case "configuration_required":return "Apple payment configuration is incomplete. Contact Schoolday support."
-        default:return "Apple checkout is unavailable. Refresh purchases or contact Schoolday support."
+        case "authorization_required":return "Purchase authorization required"
+        case "checkout_disabled":return "Purchases temporarily paused"
+        case "configuration_required":return "App Store setup incomplete"
+        default:return "Purchases unavailable"
         }
     }
+    private var appleBlocker:String{
+        switch wallet?.purchaseStatus?.apple{
+        case "authorization_required":return "Contact Schoolday support to verify adult purchase eligibility. Then refresh your wallet."
+        case "checkout_disabled":return "Schoolday has paused new Apple purchases. You can still use your existing points."
+        case "configuration_required":return "Schoolday needs to complete its Apple payment configuration before you can buy points."
+        default:return "Refresh your wallet to check whether Apple purchases are available."
+        }
+    }
+    private var myrProducts:[Product]{products.filter{$0.priceFormatStyle.currencyCode=="MYR"}}
+    private func purchaseNotice(_ title:String,_ message:String,icon:String)->some View{
+        HStack(alignment:.top,spacing:12){
+            Image(systemName:icon).font(.title3).foregroundStyle(Color.secondary).accessibilityHidden(true)
+            VStack(alignment:.leading,spacing:5){
+                Text(title).font(.subheadline.bold())
+                Text(message).font(.footnote).foregroundStyle(.secondary).fixedSize(horizontal:false,vertical:true)
+            }.frame(maxWidth:.infinity,alignment:.leading)
+        }.padding(.vertical,8)
+    }
     var body:some View{
-        Section(wallet?.mode == "production" ? "Purchased points wallet" : wallet == nil ? "Purchase wallet" : "Sandbox purchase wallet"){
-            if wallet?.mode == "production"{Text("Purchased points are separate from activity points. No transfers or cash-out.").font(.caption)}
+        Section(wallet?.mode == "production" ? "Purchased points" : wallet == nil ? "Purchase wallet" : "Sandbox purchase wallet"){
+            if wallet?.mode == "production"{
+                VStack(alignment:.leading,spacing:8){
+                    Label("Available balance",systemImage:"wallet.bifold").font(.subheadline).foregroundStyle(.secondary)
+                    HStack(alignment:.firstTextBaseline,spacing:6){
+                        Text(String(wallet?.balance ?? 0)).font(.system(size:38,weight:.bold,design:.rounded)).monospacedDigit()
+                        Text("points").font(.headline).foregroundStyle(.secondary)
+                    }.accessibilityElement(children:.combine)
+                    Text("Separate from activity points. No transfers or cash-out.").font(.footnote).foregroundStyle(.secondary)
+                }.padding(.vertical,8)
+            }
             else if wallet != nil{Text("Test credits only. No real payments, spending, cash-out, transfers or ranking benefits.").font(.caption)}
             if !status.isEmpty{Text(status).font(.caption)}
             if let wallet {
-                Text(String(wallet.balance)+(wallet.mode == "production" ? " purchased points" : " test credits")).font(.title2.bold())
                 if wallet.mode == "production"{
-                    Button{showBuyPoints.toggle()}label:{HStack{Label("Buy points",systemImage:"plus.circle");Spacer();Image(systemName:showBuyPoints ? "chevron.up":"chevron.right")}}
-                    if !wallet.providers.apple{Text(appleBlocker).font(.caption).foregroundStyle(.secondary)}
-                    if showBuyPoints{
-                        if wallet.providers.apple{
-                            Text("Real-money purchases · verified adult accounts only.").font(.caption)
+                    if !wallet.providers.apple{
+                        purchaseNotice(appleBlockerTitle,appleBlocker,icon:"lock.circle")
+                    }else{
+                        Button{withAnimation(.easeInOut(duration:0.2)){showBuyPoints.toggle()}}label:{
+                            HStack{
+                                Label("Buy points",systemImage:"plus.circle.fill").font(.headline)
+                                Spacer()
+                                Image(systemName:showBuyPoints ? "chevron.up":"chevron.down").font(.footnote.weight(.semibold))
+                            }.foregroundStyle(Color.primary).padding(.vertical,5)
+                        }.buttonStyle(.plain).accessibilityValue(showBuyPoints ? "Expanded":"Collapsed")
+                        if showBuyPoints{
                             if catalogLoading{ProgressView("Loading App Store products…")}
-                            else if !catalogError.isEmpty{Text(catalogError).font(.caption)}
-                            else if products.filter({$0.priceFormatStyle.currencyCode=="MYR"}).isEmpty{Text("No MYR-priced point packages are currently available from the App Store.").font(.caption)}
-                            ForEach(products.filter{$0.priceFormatStyle.currencyCode=="MYR"},id:\.id){product in Button(product.id.replacingOccurrences(of:"points_",with:"")+" points · "+product.displayPrice){selected=product}.disabled(busy || catalogLoading)}
-                        }else{
-                            ForEach(wallet.packages){p in HStack{Text(String(p.points)+" points");Spacer();Text("Unavailable").foregroundStyle(.secondary)}}
+                            else if !catalogError.isEmpty{purchaseNotice("Could not load packages",catalogError,icon:"exclamationmark.circle")}
+                            else if myrProducts.isEmpty{purchaseNotice("No packages available","No MYR-priced point packages are currently available from the App Store.",icon:"bag")}
+                            else{
+                                LazyVGrid(columns:[GridItem(.adaptive(minimum:120),spacing:10)],spacing:10){
+                                    ForEach(myrProducts,id:\.id){product in
+                                        let points=wallet.packages.first(where:{$0.id==product.id})?.points ?? Int(product.id.replacingOccurrences(of:"points_",with:"")) ?? 0
+                                        Button{selected=product}label:{
+                                            VStack(alignment:.leading,spacing:7){
+                                                Image(systemName:"plus.circle").font(.title3)
+                                                Text(String(points)+" points").font(.headline)
+                                                Text(product.displayPrice).font(.subheadline.weight(.semibold)).monospacedDigit()
+                                            }.foregroundStyle(Color.primary).frame(maxWidth:.infinity,alignment:.leading).padding(12)
+                                            .background(RoundedRectangle(cornerRadius:12).strokeBorder(Color.secondary.opacity(0.35),lineWidth:1))
+                                            .contentShape(Rectangle())
+                                        }.buttonStyle(.plain).disabled(busy || catalogLoading)
+                                        .accessibilityLabel(String(points)+" points, "+product.displayPrice)
+                                    }
+                                }.padding(.vertical,5)
+                                Text("Secure checkout through the App Store. Real-money purchases for verified adult accounts only.").font(.footnote).foregroundStyle(.secondary)
+                            }
                         }
                     }
-                    Button("Recover unfinished purchases"){Task{await recover()}}.disabled(busy)
+                    Button{Task{await recover()}}label:{Label("Recover unfinished purchases",systemImage:"arrow.uturn.backward")}.disabled(busy)
                 }else if sandbox && wallet.providers.apple {
+                    Text(String(wallet.balance)+" test credits").font(.title2.bold())
                     Text("Approved parent testers only. Apple sandbox purchases.").font(.caption)
                     ForEach(products,id:\.id){product in Button(product.id.replacingOccurrences(of:"points_",with:"")+" credits · "+product.displayPrice){selected=product}.disabled(busy)}
                     Button("Recover unfinished purchases"){Task{await recover()}}.disabled(busy)
                 }else{
+                    Text(String(wallet.balance)+" test credits").font(.title2.bold())
                     Text(wallet.providers.apple ? "This signed release cannot initiate sandbox checkout. Use a sandbox-enabled debug build." : "Apple sandbox is unavailable for this account. Verify approved tester eligibility and server configuration.").font(.caption)
                     ForEach(wallet.packages){p in Text(String(p.points)+" credits · RM "+String(format:"%.2f",Double(p.amountSen)/100)+" test")}
                 }
             }
-            Button("Refresh purchases"){Task{await load()}}.disabled(busy)
+            Button{Task{await load()}}label:{Label("Refresh purchases",systemImage:"arrow.clockwise")}.disabled(busy || catalogLoading)
         }
         .task(id:token){await load();if sandbox || wallet?.mode == "production"{await recover()}}
         .alert(wallet?.mode == "production" ? "Confirm Apple purchase" : "Apple sandbox purchase",isPresented:Binding(get:{selected != nil},set:{if !$0{selected=nil}}),presenting:selected){p in Button(wallet?.mode == "production" ? "Open checkout":"Open test checkout"){selected=nil;Task{await purchase(p)}};Button("Cancel",role:.cancel){selected=nil}} message:{_ in Text(wallet?.mode == "production" ? "This purchase charges real money at the displayed App Store price." : "Use an approved sandbox account. No real or usable credits are issued.")}
