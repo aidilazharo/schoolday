@@ -55,13 +55,17 @@ export async function roomSenderPublicProfile({pool,viewerId,roomId,messageId,se
  const showRoomName=row.name_consent!==false&&typeof row.name==='string'&&row.name.trim().length>0;
  return {fullName:showRoomName?row.name.toUpperCase():'Schoolday member',publicProfile:false};
 }
+export function rankingInstitution(view,row,viewerId,directory){
+ const selected=(view.publicProfile||row.id===viewerId)&&row.primary_institution_id?directory?.institutions?.find(i=>i.id===row.primary_institution_id):null;
+ return selected?{...view,primaryInstitution:{id:selected.id,name:selected.name}}:view;
+}
 export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest,directory}){
  const id=user.id;
  const verifiedAdults=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
  const defaultAdults=defaultNameAdults();
  const eligible=typeof user.email==='string'&&verifiedAdults.has(user.email.toLowerCase());
  if(typeof currentDigest!=='string'||!currentDigest)fail(503,'Rankings unavailable');
- const top=async()=>{const {rows}=await pool.query(query+'s.rank<=10 ORDER BY s.rank');return rows.map(r=>{const view=rankingView(r,id,currentDigest,verifiedAdults,defaultAdults);const selected=(view.publicProfile||r.id===id)&&r.primary_institution_id?directory?.institutions?.find(i=>i.id===r.primary_institution_id):null;return selected?{...view,primaryInstitution:{id:selected.id,name:selected.name}}:view;});};
+ const top=async()=>{const {rows}=await pool.query(query+'s.rank<=10 ORDER BY s.rank');return rows.map(r=>{const view=rankingView(r,id,currentDigest,verifiedAdults,defaultAdults);return rankingInstitution(view,r,id,directory);});};
  const ready=await one(pool,"SELECT to_regclass('leaderboard_members') IS NOT NULL AS ready",[]);
  if(!ready?.ready)fail(503,'Rankings require database migration 010');
  if(path===root&&req.method==='GET'){

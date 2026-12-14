@@ -642,7 +642,7 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
  if(eligible){
   Row(verticalAlignment=Alignment.CenterVertically){Text("Show full name in rankings",modifier=Modifier.weight(1f));Switch(checked=enabled,onCheckedChange={next->if(next)consent=true else scope.launch{busy=true;try{LiveTransport.request(root+"/visibility",JSONObject().put("enabled",false),token);enabled=false}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to update visibility."}finally{busy=false}}},enabled=!busy)}
  }else Text("Public names require independently verified adult eligibility.")
- if(consent)AlertDialog(onDismissRequest={consent=false},title={Text("Public profile")},text={Text("Show your full name and ranking to signed-in Schoolday members?")},confirmButton={TextButton(onClick={consent=false;scope.launch{busy=true;try{LiveTransport.request(root+"/visibility",JSONObject().put("enabled",true).put("confirmPublicName",true),token);enabled=true}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to update visibility."}finally{busy=false}}}){Text("Allow")}},dismissButton={TextButton(onClick={consent=false}){Text("Cancel")}})
+ if(consent)AlertDialog(onDismissRequest={consent=false},title={Text("Public profile")},text={Text("Show your full name, ranking and selected primary institution to signed-in Schoolday members?")},confirmButton={TextButton(onClick={consent=false;scope.launch{busy=true;try{LiveTransport.request(root+"/visibility",JSONObject().put("enabled",true).put("confirmPublicName",true),token);enabled=true}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to update visibility."}finally{busy=false}}}){Text("Allow")}},dismissButton={TextButton(onClick={consent=false}){Text("Cancel")}})
  TextButton(onClick={show=!show;nric="";year="";details="";status=""}){Text("Private identity details")}
  if(show){
   Text("Only you can view these details. Confirm your full birth year.")
@@ -667,7 +667,7 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
                 val src=android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,android.graphics.BitmapFactory.Options().apply{inSampleSize=sample})?:error("Unsupported photo")
                 val side=minOf(src.width,src.height);val crop=android.graphics.Bitmap.createBitmap(src,(src.width-side)/2,(src.height-side)/2,side,side);val resized=android.graphics.Bitmap.createScaledBitmap(crop,384,384,true);val out=java.io.ByteArrayOutputStream();require(resized.compress(android.graphics.Bitmap.CompressFormat.JPEG,82,out));out.toByteArray().also{require(it.size<=262144)}
             }
-            val id=LiveTransport.uploadAvatar(jpg,token);LiveTransport.request(path,JSONObject().put("action","set").put("fileId",id),token);load();status="Photo saved. Awaiting security scan."
+            val id=LiveTransport.uploadAvatar(jpg,token);LiveTransport.request(path,JSONObject().put("action","set").put("fileId",id),token);load();status=""
         }catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Unable to update photo"}finally{busy=false}}}
     }
     LaunchedEffect(token){try{load()}catch(e:CancellationException){throw e}catch(_:Exception){status="Avatar unavailable."}}

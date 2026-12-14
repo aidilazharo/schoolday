@@ -2250,7 +2250,7 @@ private struct PrivateProfileControls:View {
    }
    if !status.isEmpty{Text(status).font(.caption)}
   }.task(id:token){do{let result:PublicNameVisibility=try await liveRequest(root,token:token);eligible=result.publicProfileEligible==true;enabled=result.publicProfileEnabled==true}catch{}}
-  .alert("Public profile",isPresented:$confirm){Button("Allow"){Task{await update(true)}};Button("Cancel",role:.cancel){}}message:{Text("Show your full name and ranking to signed-in Schoolday members?")}
+  .alert("Public profile",isPresented:$confirm){Button("Allow"){Task{await update(true)}};Button("Cancel",role:.cancel){}}message:{Text("Show your full name, ranking and selected primary institution to signed-in Schoolday members?")}
  }
  @MainActor private func update(_ value:Bool) async{
   busy=true;defer{busy=false}
@@ -2610,7 +2610,7 @@ private struct ProfileAvatarView:View{
         VStack(alignment:.leading,spacing:4){
             PhotosPicker(selection:$item,matching:.images){
                 if let encoded=value?.image,let data=Data(base64Encoded:encoded),data.count<=262144,let photo=UIImage(data:data){Image(uiImage:photo).resizable().scaledToFill().frame(width:64,height:64).clipShape(Circle())}else{Image(systemName:"person.crop.circle.fill").font(.system(size:64))}
-            }.overlay{if busy || value?.state=="pending"{ProgressView().progressViewStyle(.circular).scaleEffect(1.4).frame(width:74,height:74).background(Circle().stroke(Color.accentColor.opacity(0.35),lineWidth:3)).accessibilityLabel("Profile photo processing")}}.buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true).accessibilityLabel("Change profile photo")
+            }.overlay{if busy || value?.state=="pending"{TimelineView(.animation){context in ZStack{Circle().stroke(Color.accentColor.opacity(0.2),lineWidth:3);Circle().trim(from:0,to:0.28).stroke(Color.accentColor,style:StrokeStyle(lineWidth:3,lineCap:.round)).rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:1)*360))}.frame(width:74,height:74)}.accessibilityLabel("Profile photo processing")}}.buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true).accessibilityLabel("Change profile photo")
             PhotosPicker("Change photo",selection:$item,matching:.images).font(.caption).buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true)
             if let value,value.state != "none"{Button("Remove photo",role:.destructive){Task{await remove()}}.font(.caption).buttonStyle(.borderless).disabled(busy)}
             if value?.state=="pending"{Text("Awaiting security scan.").font(.caption2)}

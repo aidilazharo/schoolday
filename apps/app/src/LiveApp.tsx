@@ -290,7 +290,7 @@ function ProfileAvatar({token,initial}:{token:string;initial:string}){
    const blob=await new Promise<Blob|null>(resolve=>canvas.toBlob(resolve,'image/jpeg',0.82));if(!blob||blob.size>262144)throw Error('Photo could not be resized');
    const r=await fetch(base+'/v1/storage/upload',{method:'POST',headers:{'Content-Type':'image/jpeg','X-Schoolday-Filename':'avatar.jpg','X-Schoolday-Client':'web',...(token!=='cookie'?{Authorization:'Bearer '+token}:{})},body:blob,credentials:'include',cache:'no-store',redirect:'error',signal:AbortSignal.timeout(45000)});
    const v=await r.json();if(!r.ok||typeof v.id!=='string')throw Error(v.error||'Upload failed');
-   await api(path,{action:'set',fileId:v.id},token);await load();setStatus('Photo saved. Awaiting security scan.');
+   await api(path,{action:'set',fileId:v.id},token);await load();setStatus('');
   }catch(e){setStatus(e instanceof Error?e.message:'Unable to update photo')}finally{setBusy(false)}
  }
  async function remove(){setBusy(true);try{await api(path,{action:'remove'},token);await load();setStatus('Photo removed.')}catch{setStatus('Unable to remove photo.')}finally{setBusy(false)}}

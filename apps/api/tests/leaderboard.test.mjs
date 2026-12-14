@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rankingView,roomSenderPublicProfile,nameVisible,defaultNameAdults} from '../src/leaderboard.mjs';
+import {rankingView,roomSenderPublicProfile,nameVisible,defaultNameAdults,rankingInstitution} from '../src/leaderboard.mjs';
 test('automatic rank views do not expose identity or institutions',()=>{
  const row={id:'private-user',name:'Private Name',institutions:['Private school'],points:'101',rank:'1'};
  const a=rankingView(row,'other','session-a'),b=rankingView(row,'other','session-b');
@@ -46,3 +46,5 @@ test('default visibility applies only to independently verified and informed adu
 test('verified adult defaults require notice and preserve explicit opt-outs',()=>{const email='adult@example.invalid';const env={SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS:email};const verified=new Set([email]);assert.equal(nameVisible(null,email,verified,defaultNameAdults(env)),false);const defaults=defaultNameAdults({...env,SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_NOTICE_CONFIRMED:'true'});assert.equal(nameVisible(null,email,verified,defaults),true);assert.equal(nameVisible(false,email,verified,defaults),false);assert.equal(nameVisible(null,email,new Set(),defaults),false)});
 
 test('room-scoped default names are not globally visible and explicit opt-outs remain hidden',async()=>{const row={id:'member',name:'Example Member',email:'fixture@example.invalid',name_consent:null,points:10,rank:2};const args={viewerId:'viewer',roomId:'room',messageId:'12345678-1234-1234-1234-123456789abc',sessionKey:'session',verifiedAdults:new Set(),pool:{query:async()=>({rows:[row]})}};assert.deepEqual(await roomSenderPublicProfile(args),{fullName:'EXAMPLE MEMBER',publicProfile:false});assert.equal(rankingView(row,'viewer','session').fullName,'Member 2');assert.deepEqual(await roomSenderPublicProfile({...args,pool:{query:async()=>({rows:[{...row,name_consent:false}]})}}),{fullName:'Schoolday member',publicProfile:false})});
+
+test('primary institution is only disclosed to its owner or eligible visible ranking member',()=>{const row={id:'member',primary_institution_id:'my-example'},directory={institutions:[{id:'my-example',name:'Example school'}]},hidden={publicProfile:false},visible={publicProfile:true};assert.deepEqual(rankingInstitution(hidden,row,'other',directory),hidden);assert.deepEqual(rankingInstitution(hidden,row,'member',directory).primaryInstitution,{id:'my-example',name:'Example school'});assert.deepEqual(rankingInstitution(visible,row,'other',directory).primaryInstitution,{id:'my-example',name:'Example school'});assert.deepEqual(rankingInstitution(visible,{...row,primary_institution_id:'missing'},'other',directory),visible)});
