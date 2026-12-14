@@ -20,10 +20,11 @@ export async function groupPhotoRoute({req,res,path,user,pool,transaction,rate,o
  if(!member)fail(404,'Room unavailable');
  const production=productionPhotoAllowed(storage,env),allowed=production||photoTestAllowed(user,room,storage,env),enabled=allowed&&member.can_post===true;
  if(req.method==='GET'&&!message){
-  if(!allowed){send(res,200,{testSendEnabled:false,photos:[]});return true}
+  const reason=!member.can_post?'read_only':!storage?.available?'storage_unavailable':!storage.uploadsEnabled?'uploads_disabled':!allowed?'photo_delivery_disabled':'ready';
+  if(!allowed){send(res,200,{testSendEnabled:false,production:false,reason,photos:[]});return true}
   await rate('room-photo:list:'+user.id,300);
   const {rows}=await pool.query("SELECT p.message_id AS id,f.content_type FROM institution_room_photos p JOIN institution_room_messages x ON x.id=p.message_id JOIN storage_files f ON f.id=p.file_id JOIN institution_room_members m ON m.room_id=x.room_id JOIN institution_rooms r ON r.id=x.room_id JOIN institutions i ON i.id=r.institution_id WHERE x.room_id=$2 AND m.user_id=$1 AND m.active AND r.active AND i.active AND NOT x.hidden AND f.state='quarantined' AND f.scan_status='clean' ORDER BY x.seq DESC LIMIT 100",[user.id,room]);
-  send(res,200,{testSendEnabled:enabled,production,photos:rows.map(r=>({id:r.id,contentType:r.content_type}))});return true;
+  send(res,200,{testSendEnabled:enabled,production,reason,photos:rows.map(r=>({id:r.id,contentType:r.content_type}))});return true;
  }
  if(req.method==='GET'&&message&&uuid.test(message)){
   await rate('room-photo:download:'+user.id,300);
