@@ -11,14 +11,14 @@
     "released"
   ],
   "policy": {
-    "selection": "Implementation first: select one explicitly eligible, dependency-ready unfinished P0/P1 task, prioritize P0 then P1, resume an existing implementation when safe. Use maintenance (current-main CI repair, defects, duplicate or overlapping features, and log triage) only when no actionable implementation task remains. A build or safety blocker directly preventing selected implementation may be repaired as part of that implementation. No automatic source push while an open PR exists.",
+    "selection": "Recovery first: prioritize current-main production outages, database readiness, failed build/CI and publication before ordinary feature implementation. Preserve pending feature candidates without publishing during incidents; resume eligible dependency-ready P0/P1 implementation only after the release and production checks are healthy. No automatic source push while an open PR exists.",
     "completed": "retain commit and test evidence; regression-passing changes are partial with implementationStatus=acceptance_pending until task-specific acceptance is verified; only verified or released prerequisites unlock work",
     "autoMerge": true,
-    "automaticImplementation": "ATGV VSIX attempt first on shared runners; Schoolday implementation-first coding cycle, with independent build-only checks on every main revision and watchdog recovery of missing checks. Use maintenance only when there is no actionable eligible implementation; independent Linux regression and exact-SHA candidate CI before fast-forwarding main. Store/Pages publication is triggered by main pushes; no hourly dispatch. Record the selected task, source/test evidence or precise blocker in repository or authorized logs without chat reports.",
+    "automaticImplementation": "ATGV VSIX attempt retains priority on the shared build runner; Schoolday incident recovery uses its independent lock and exact-main evidence. Recover missing/interrupted publishing jobs with bounded retries; schema-blocked publishing resumes only after verified migration and API readiness. Require independent Linux regression and exact-SHA candidate CI before fast-forwarding main. Never rerun successful releases periodically; record precise infrastructure/credential blockers without bypassing gates.",
     "scope": "Explicitly eligible web tasks SD-007, SD-008, SD-010, SD-026, SD-028 and SD-029 and native presentation-only tasks SD-048 (Android), SD-049 (iOS). Exact-main CI source repairs use the failing platform only. Security, identity, safeguarding, payments, data migrations, native signing, and physical-device acceptance remain gated; no automatic task acceptance.",
     "platformCiRepair": true,
     "platformCandidateValidation": true,
-    "implementationFirst": "Finish remaining source implementation and integration before task-specific acceptance and physical-device verification. Track code_pending separately from acceptance_pending and verified/released. Keep existing build/regression, dependency, authorization and publication gates; do not promote incomplete code or relax safety boundaries."
+    "implementationFirst": "Implementation before task-specific acceptance remains the feature workflow only after production, required CI and publishing recovery are healthy. Track code_pending separately from acceptance_pending and verified/released; retain all authorization, dependency and publication gates."
   },
   "tasks": [
     {
