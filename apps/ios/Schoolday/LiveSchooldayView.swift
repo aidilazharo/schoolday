@@ -716,7 +716,7 @@ private struct InstitutionRoomMessage:Decodable,Identifiable {
     let id:String;let senderName:String;let own:Bool;let text:String;let created:Int64
 }
 private struct InstitutionRoomHistory:Decodable {let messages:[InstitutionRoomMessage]}
-private struct GroupPhotoList:Decodable {struct Photo:Decodable{let id:String;let contentType:String};let testSendEnabled:Bool;let production:Bool?;let photos:[Photo]}
+private struct GroupPhotoList:Decodable {struct Photo:Decodable{let id:String;let contentType:String};let testSendEnabled:Bool;let production:Bool?;let reason:String?;let photos:[Photo]}
 private struct GroupPhotoUpload:Decodable {let id:String}
 private struct GroupPhotoDownload:Decodable {let url:URL}
 
@@ -898,6 +898,8 @@ private struct LiveInstitutionThread:View {
     @State private var attachmentError=""
     @State private var photoTestEnabled=false
     @State private var photoProduction=false
+    @State private var photoAvailability="Checking photo service…"
+    @State private var photoProgress=""
     @State private var photoIDs:Set<String>=[]
     @State private var uploadedPhotoID=""
     @State private var photoMessageID=""
@@ -990,7 +992,11 @@ private struct LiveInstitutionThread:View {
                         Text("Attachment preview · not sent").font(.headline)
                         if let previewImage{Image(uiImage:previewImage).resizable().scaledToFit().frame(maxHeight:160)}
                         Text(attachmentLabel).font(.caption)
-                        Text(previewImage != nil && photoTestEnabled ? (photoProduction ? "Photo will be delivered after security scanning." : "Controlled photo test · no points charged. Photo must pass security scanning.") : "Photo delivery is unavailable until enabled and verified by the service.").font(.caption)
+                        if previewImage != nil{
+                            if busy && !photoProgress.isEmpty{ProgressView(photoProgress).font(.caption)}
+                            else{Text(photoTestEnabled ? (photoProduction ? "Photo will be delivered after security scanning." : "Controlled photo test · no points charged. Photo must pass security scanning.") : photoAvailability).font(.caption).foregroundStyle(.secondary)}
+                            if !photoTestEnabled{Button("Retry photo service"){Task{await refreshPhotoAvailability()}}.disabled(busy)}
+                        }else{Text("This attachment type cannot be sent yet.").font(.caption).foregroundStyle(.secondary)}
                         Button("Remove attachment"){previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";attachmentError=""}.disabled(busy)
                         if !photoTestEnabled && hasText{Button("Send text only"){previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";attachmentError="";Task{await send()}}.disabled(busy || !loaded)}
                     }.padding(8)
@@ -1002,10 +1008,10 @@ private struct LiveInstitutionThread:View {
                         TextField("Write a message…",text:$draft,axis:.vertical).accessibilityLabel("Room message").lineLimit(1...4).padding(.leading,12).padding(.vertical,10).disabled(!loaded || busy)
                         Button{placeholder("Stickers")}label:{Image(systemName:"face.smiling").frame(width:44,height:44)}.accessibilityLabel("Stickers")
                     }.background(Color(uiColor:.systemBackground),in:Capsule())
-                    Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:44,height:44)}.accessibilityLabel("Camera")
+                    Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:44,height:44)}.accessibilityLabel("Camera").disabled(busy)
                     if hasText || previewImage != nil{
                         Button{if previewImage != nil{confirmPhoto=true}else{Task{await send()}}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
-                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(!loaded || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil)).opacity(!loaded || busy ? 0.45 : 1)
+                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(!loaded || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil)).opacity(!loaded || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil) ? 0.45 : 1)
                     }else{
                         Button{placeholder("Voice messages")}label:{Image(systemName:"mic.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}.buttonStyle(.plain).accessibilityLabel("Voice message")
                     }
@@ -1075,7 +1081,26 @@ private struct LiveInstitutionThread:View {
         guard !Task.isCancelled else{return}
         messages=result.messages;loaded=true;status=""
         if let response:LiveRoomPollList=try? await liveRequest(pollsPath,token:token),!Task.isCancelled{polls=Dictionary(uniqueKeysWithValues:response.polls.map{($0.id,$0)});pollsReady=true}else{polls=[:];pollsReady=false}
-        if let photos:GroupPhotoList=try? await liveRequest(photosPath,token:token),!Task.isCancelled{photoTestEnabled=photos.testSendEnabled;photoProduction=photos.production==true;photoIDs=Set(photos.photos.map(\.id))}else{photoTestEnabled=false;photoProduction=false;photoIDs=[]}
+        await refreshPhotoAvailability()
+    }
+    @MainActor private func refreshPhotoAvailability() async{
+        do{
+            let photos:GroupPhotoList=try await liveRequest(photosPath,token:token)
+            guard !Task.isCancelled else{return}
+            photoTestEnabled=photos.testSendEnabled;photoProduction=photos.production==true;photoIDs=Set(photos.photos.map(\.id))
+            switch photos.reason{
+            case "storage_unavailable":photoAvailability="Private photo storage is unavailable. Please retry later."
+            case "uploads_disabled":photoAvailability="Photo uploads are paused by Schoolday."
+            case "photo_delivery_disabled":photoAvailability="Photo delivery has not been enabled for this group."
+            case "read_only":photoAvailability="You do not have permission to post in this group."
+            case "ready":photoAvailability=""
+            default:photoAvailability=photos.testSendEnabled ? "" : "Photo service is not available for this group. Please retry."
+            }
+        }catch{
+            guard !Task.isCancelled else{return}
+            photoTestEnabled=false;photoProduction=false
+            photoAvailability=(error as? LiveError)?.status==503 ? "Photo service is temporarily unavailable. Please retry." : "Could not check photo availability. Check your connection and retry."
+        }
     }
     @MainActor private func createPoll(_ question:String,_ options:[String],_ multiple:Bool,_ ends:Int64?,_ id:String,_ anonymous:Bool) async throws{
         var payload:[String:Any]=["id":id,"question":question,"options":options,"multiple":multiple,"anonymous":anonymous]
@@ -1092,9 +1117,10 @@ private struct LiveInstitutionThread:View {
         guard !busy,loaded,room.canPost,photoTestEnabled,let image=previewImage else{return}
         let caption=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard caption.utf8.count<=4000 else{attachmentError="Caption is too long.";return}
-        busy=true;attachmentError="";defer{busy=false}
+        busy=true;attachmentError="";photoProgress="Preparing photo…";defer{busy=false;photoProgress=""}
         do{
             if uploadedPhotoID.isEmpty{
+                photoProgress="Uploading photo…"
                 guard let bytes=image.jpegData(compressionQuality:0.8),bytes.count<=10*1024*1024,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload") else{throw LiveError(text:"Unable to prepare photo.")}
                 var request=URLRequest(url:url);request.httpMethod="POST";request.timeoutInterval=45;request.httpBody=bytes
                 request.setValue("image/jpeg",forHTTPHeaderField:"Content-Type");request.setValue("photo.jpg",forHTTPHeaderField:"X-Schoolday-Filename");request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
@@ -1102,13 +1128,17 @@ private struct LiveInstitutionThread:View {
                 guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode) else{throw LiveError(text:(try? JSONDecoder().decode(LiveFailure.self,from:data).error) ?? "Photo upload unavailable.")}
                 uploadedPhotoID=try JSONDecoder().decode(GroupPhotoUpload.self,from:data).id
             }
+            photoProgress="Checking photo security…"
+            var scanClean=false
             for _ in 0..<15 {
                 struct Scan:Decodable{let state:String;let scanStatus:String}
                 let file:Scan=try await liveRequest("/v1/storage/files/"+uploadedPhotoID,token:token)
-                if file.scanStatus == "clean"{break}
+                if file.scanStatus == "clean"{scanClean=true;break}
                 if file.scanStatus == "rejected"{throw LiveError(text:"Photo rejected by security scanning. Remove this attachment.")}
                 try await Task.sleep(nanoseconds:2_000_000_000)
             }
+            guard scanClean else{attachmentError="Photo uploaded. Security scanning is still pending. Tap Send again to retry without uploading again.";return}
+            photoProgress="Sending photo…"
             if photoMessageID.isEmpty{photoMessageID=UUID().uuidString.lowercased()}
             let _:LiveOK=try await liveRequest(photosPath,["id":photoMessageID,"fileId":uploadedPhotoID,"text":caption],token:token)
             previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";draft="";attachmentError=""
