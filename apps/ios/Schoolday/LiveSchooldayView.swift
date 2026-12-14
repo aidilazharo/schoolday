@@ -8,8 +8,9 @@ import ImageIO
 import UserNotifications
 import Security
 
-private struct LiveUser: Decodable { let id: String; let fullName: String; let email: String }
-private struct LiveSession: Decodable { let token: String; let user: LiveUser; let welcomePointsGranted: Int? }
+private struct LiveUser: Codable { let id: String; let fullName: String; let email: String }
+private struct LiveSession: Decodable { let token: String; let user: LiveUser; let welcomePointsGranted: Int?; let expiresAt:Int64? }
+private struct OfflineSessionSnapshot:Codable {let user:LiveUser;let expiresAt:Int64}
 private struct LiveChallenge: Decodable { let requestId: String }
 private struct LiveCapabilities: Decodable {
     let accountAuthentication: Bool
@@ -42,7 +43,7 @@ private enum LiveSessionStore {
         guard status==errSecSuccess,let data=item as? Data else{return nil}
         return String(data:data,encoding:.utf8)
     }
-    static func clear(){SecItemDelete(query as CFDictionary)}
+    static func clear(){if let token=load(){LiveRoomCache.clear(token:token)};SecItemDelete(query as CFDictionary)}
 }
 private let liveBase = Bundle.main.object(forInfoDictionaryKey: "SchooldayAPIBaseURL") as? String ?? ""
 private var liveURL: URL? {
@@ -179,7 +180,7 @@ struct LiveSchooldayView: View {
         NavigationStack {
             Group {
             if let session, page == "Chats" {
-                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms == true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0}).id(session.user.id)
+                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms ?? true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0}).id(session.user.id)
             } else if let session, page == "Institutions" {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Calls" || page == "Friends" {
@@ -326,7 +327,7 @@ struct LiveSchooldayView: View {
                             TextField("Login code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
                             Button("Verify code") { perform {
                                 guard let challenge else { return }
-                                let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);session=verified
+                                let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);cacheSession(verified);session=verified
                                 code="";self.challenge=nil;name="";nric="";email="";birthYear="";status=verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : ""
                             } }.disabled(busy || code.count != 6)
                             if !registering{Button(resendSeconds>0 ? "Resend in "+String(resendSeconds)+"s":"Resend same code"){sendLoginCode(registration:false)}.disabled(busy || resendSeconds>0)}
@@ -509,16 +510,24 @@ struct LiveSchooldayView: View {
         nearby=transport;transport.start()
     }
     private func open(_ id:String,_ k:SymmetricKey) { nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];conversationID=id;key=k;accepted=false;lines=[] }
+    private func cacheSession(_ value:LiveSession){
+        guard let expiry=value.expiresAt,expiry>Int64(Date().timeIntervalSince1970*1000) else{return}
+        try? LiveRoomCache.save(OfflineSessionSnapshot(user:value.user,expiresAt:expiry),token:value.token,key:"session")
+    }
     private func restoreOrValidateSession() async {
         if let current=session {
-            do { let _:LiveSession=try await liveRequest("/v1/auth/session",token:current.token) }
-            catch let e as LiveError where e.status==401 {if session?.token==current.token{reset()}}
-            catch {}
+            do { let fresh:LiveSession=try await liveRequest("/v1/auth/session",token:current.token);if session?.token==current.token{cacheSession(fresh);session=fresh} }
+            catch let e as LiveError where e.status==401 || e.status==403 {if session?.token==current.token{reset()}}
+            catch {if let expiry=current.expiresAt,expiry<=Int64(Date().timeIntervalSince1970*1000),session?.token==current.token{reset()}}
         }else if restoring {
             guard let token=LiveSessionStore.load() else {restoring=false;return}
-            do {let restored:LiveSession=try await liveRequest("/v1/auth/session",token:token);if restoring{session=restored;restoring=false}}
-            catch let e as LiveError where e.status==401 {if restoring{reset();restoring=false}}
-            catch {}
+            do {let restored:LiveSession=try await liveRequest("/v1/auth/session",token:token);if restoring{cacheSession(restored);session=restored;restoring=false}}
+            catch let e as LiveError where e.status==401 || e.status==403 {if restoring{reset();restoring=false}}
+            catch {
+                if restoring,!Task.isCancelled,let cached=LiveRoomCache.load(OfflineSessionSnapshot.self,token:token,key:"session"),cached.expiresAt>Int64(Date().timeIntervalSince1970*1000){
+                    session=LiveSession(token:token,user:cached.user,welcomePointsGranted:nil,expiresAt:cached.expiresAt);restoring=false
+                }
+            }
         }
     }
     private func sendLoginCode(registration:Bool) {
@@ -705,14 +714,14 @@ private struct StartupQuizSheet: View {
     }
 }
 
-private struct InstitutionRoomRecord: Decodable, Identifiable {
+private struct InstitutionRoomRecord: Codable, Identifiable {
     let id:String; let name:String; let kind:String; let institutionId:String; let institutionName:String
     let institutionKind:String; let logoKey:String?; let role:String; let canPost:Bool
     let lastMessage:InstitutionRoomMessage?
     var logoChannel:String { switch logoKey {case "sk":return "school";case "smk":return "secondary";case "um":return "university";default:return liveInstitutionLogoChannel(institutionId)} }
 }
 private struct InstitutionRoomListResponse:Decodable {let rooms:[InstitutionRoomRecord]}
-private struct InstitutionRoomMessage:Decodable,Identifiable {
+private struct InstitutionRoomMessage:Codable,Identifiable {
     let id:String;let senderName:String;let own:Bool;let text:String;let created:Int64
 }
 private struct InstitutionRoomHistory:Decodable {let messages:[InstitutionRoomMessage]}
@@ -778,8 +787,9 @@ private struct LiveInstitutionRooms:View {
         .task(id:token){await loadDirectory()}
         .task(id:"\(enabled)-\(refreshID)"){
             if refreshID==0{selected=initialRoomID}
-            if !enabled { rooms=[];selected=nil;loading=false;return }
-            loading=true
+            if !enabled { rooms=[];selected=nil;loading=false;LiveRoomCache.clear(token:token);return }
+            if let saved=LiveRoomCache.load([InstitutionRoomRecord].self,token:token,key:"rooms"){rooms=saved}
+            loading=rooms.isEmpty
             while !Task.isCancelled {
                 await reloadRooms()
                 do { try await Task.sleep(nanoseconds:self.error.isEmpty ? 20_000_000_000 : 5_000_000_000) } catch { return }
@@ -792,11 +802,15 @@ private struct LiveInstitutionRooms:View {
         do {
             let result:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token)
             guard !Task.isCancelled else{return}
+            let removed=Set(rooms.map(\.id)).subtracting(result.rooms.map(\.id))
+            for id in removed{LiveRoomCache.remove(token:token,key:"messages/"+id)}
             rooms=result.rooms;error=""
+            try? LiveRoomCache.save(rooms,token:token,key:"rooms")
             if let selected,!rooms.contains(where:{$0.id==selected}){self.selected=nil}
         } catch {
             if Task.isCancelled{return}
-            if let e=error as? LiveError,e.status==401 || e.status==403{rooms=[];selected=nil};self.error="Connection unavailable. Retrying…"
+            if let e=error as? LiveError,e.status==401 || e.status==403{rooms=[];selected=nil;LiveRoomCache.clear(token:token);self.error="Access unavailable. Sign in again."}
+            else{self.error=rooms.isEmpty ? "Connection unavailable. Retrying…" : "Showing saved chats · reconnecting…"}
         }
     }
     @MainActor private func refreshList() async {
@@ -869,7 +883,7 @@ private struct LiveInstitutionRooms:View {
             let result:CommunityJoinResult=try await liveRequest("/v1/rooms/community/join",["institutionId":item.id],token:token)
             let list:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token)
             guard !Task.isCancelled else{return}
-            rooms=list.rooms;search="";searchFocused=false;selected=result.roomId;refreshID+=1
+            rooms=list.rooms;try? LiveRoomCache.save(rooms,token:token,key:"rooms");search="";searchFocused=false;selected=result.roomId;refreshID+=1
         }catch{if !Task.isCancelled{joinError="Unable to open group. Check connection and retry."}}
     }
 }
@@ -882,6 +896,8 @@ private struct LiveInstitutionThread:View {
     @State private var draft=""
     @State private var status=""
     @State private var loaded=false
+    @State private var online=false
+    @State private var accessDenied=false
     @State private var busy=false
     @State private var retryID=""
     @State private var retryText=""
@@ -957,7 +973,8 @@ private struct LiveInstitutionThread:View {
                         Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.")
                             .font(.caption).foregroundStyle(Color(white:0.20)).multilineTextAlignment(.center).padding(9)
                             .background(Color(red:1,green:0.96,blue:0.83),in:RoundedRectangle(cornerRadius:10)).padding(.horizontal,12)
-                        if loaded && messages.isEmpty { Text("No messages yet.").foregroundStyle(.secondary).padding() }
+                        if loaded && online && messages.isEmpty { Text("No messages yet.").foregroundStyle(.secondary).padding() }
+                        if !loaded && status.isEmpty {ProgressView("Loading conversation…").padding()}
                         ForEach(messages){m in
                             HStack(alignment:.bottom,spacing:6){
                                 if m.own{Spacer(minLength:42)}
@@ -969,7 +986,7 @@ private struct LiveInstitutionThread:View {
                                 VStack(alignment:.leading,spacing:3){
                                     if !m.own{Button{profileMessage=m}label:{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}.buttonStyle(.plain).accessibilityLabel("Open public profile of "+m.senderName)}
                                     if photoIDs.contains(m.id){GroupPhotoPreview(token:token,path:photosPath+"/"+m.id)}
-                                    if let poll=polls[m.id]{LiveRoomPollCard(poll:poll,canVote:room.canPost,token:token,path:pollsPath+"/"+poll.id,onVote:{choices in try await votePoll(poll,choices)})}else{Text(m.text).font(.body).foregroundStyle(.black).textSelection(.enabled)}
+                                    if let poll=polls[m.id]{LiveRoomPollCard(poll:poll,canVote:room.canPost && online,token:token,path:pollsPath+"/"+poll.id,onVote:{choices in try await votePoll(poll,choices)})}else{Text(m.text).font(.body).foregroundStyle(.black).textSelection(.enabled)}
                                     HStack{Spacer(minLength:12);Text(Date(timeIntervalSince1970:Double(m.created)/1000),style:.time).font(.caption2).foregroundStyle(Color(white:0.35))}
                                 }.padding(.horizontal,11).padding(.vertical,7)
                                     .frame(minWidth:86,maxWidth:300,alignment:.leading).fixedSize(horizontal:false,vertical:true)
@@ -1005,13 +1022,13 @@ private struct LiveInstitutionThread:View {
                 HStack(alignment:.center,spacing:4){
                     Button{attachmentMenu.toggle()}label:{Image(systemName:attachmentMenu ? "keyboard":"plus").font(.title2).frame(width:44,height:44)}.accessibilityLabel("Add attachment").disabled(busy)
                     HStack(spacing:0){
-                        TextField("Write a message…",text:$draft,axis:.vertical).accessibilityLabel("Room message").lineLimit(1...4).padding(.leading,12).padding(.vertical,10).disabled(!loaded || busy)
+                        TextField("Write a message…",text:$draft,axis:.vertical).accessibilityLabel("Room message").lineLimit(1...4).padding(.leading,12).padding(.vertical,10).disabled(accessDenied || busy)
                         Button{placeholder("Stickers")}label:{Image(systemName:"face.smiling").frame(width:44,height:44)}.accessibilityLabel("Stickers")
                     }.background(Color(uiColor:.systemBackground),in:Capsule())
                     Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:44,height:44)}.accessibilityLabel("Camera").disabled(busy)
                     if hasText || previewImage != nil{
                         Button{if previewImage != nil{confirmPhoto=true}else{Task{await send()}}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
-                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(!loaded || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil)).opacity(!loaded || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil) ? 0.45 : 1)
+                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(!online || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil)).opacity(!online || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil) ? 0.45 : 1)
                     }else{
                         Button{placeholder("Voice messages")}label:{Image(systemName:"mic.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}.buttonStyle(.plain).accessibilityLabel("Voice message")
                     }
@@ -1070,8 +1087,19 @@ private struct LiveInstitutionThread:View {
             }catch{attachmentError="Unable to select file. Choose a PDF or video up to 10 MB."}
         }
         .task(id:room.id){
+            if let cached=LiveRoomCache.load([InstitutionRoomMessage].self,token:token,key:"messages/"+room.id){messages=cached;loaded=true;status="Showing saved messages · syncing…"}
             while !Task.isCancelled{
-                do {if !busy {try await refresh()}}catch{if Task.isCancelled{return};messages=[];loaded=false;status="Room unavailable. Check access or connection."}
+                do {if !busy {try await refresh()}}catch{
+                    if Task.isCancelled{return}
+                    online=false;photoTestEnabled=false;pollsReady=false
+                    if let e=error as? LiveError,[401,403,404].contains(e.status ?? 0){
+                        messages=[];loaded=false;accessDenied=true;polls=[:];photoIDs=[]
+                        LiveRoomCache.remove(token:token,key:"messages/"+room.id)
+                        status="Chat access unavailable. Check your membership or sign in again."
+                    }else{
+                        status=loaded ? "Offline · showing saved messages. Reconnecting…" : "No saved messages available. Reconnecting…"
+                    }
+                }
                 do{try await Task.sleep(nanoseconds:8_000_000_000)}catch{return}
             }
         }
@@ -1079,7 +1107,8 @@ private struct LiveInstitutionThread:View {
     @MainActor private func refresh() async throws {
         let result:InstitutionRoomHistory=try await liveRequest(path,token:token)
         guard !Task.isCancelled else{return}
-        messages=result.messages;loaded=true;status=""
+        messages=result.messages;loaded=true;online=true;accessDenied=false;status=""
+        try? LiveRoomCache.save(messages,token:token,key:"messages/"+room.id)
         if let response:LiveRoomPollList=try? await liveRequest(pollsPath,token:token),!Task.isCancelled{polls=Dictionary(uniqueKeysWithValues:response.polls.map{($0.id,$0)});pollsReady=true}else{polls=[:];pollsReady=false}
         await refreshPhotoAvailability()
     }
@@ -1114,7 +1143,7 @@ private struct LiveInstitutionThread:View {
         try await refresh()
     }
     @MainActor private func sendPhoto() async {
-        guard !busy,loaded,room.canPost,photoTestEnabled,let image=previewImage else{return}
+        guard !busy,online,room.canPost,photoTestEnabled,let image=previewImage else{return}
         let caption=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard caption.utf8.count<=4000 else{attachmentError="Caption is too long.";return}
         busy=true;attachmentError="";photoProgress="Preparing photo…";defer{busy=false;photoProgress=""}
@@ -1146,7 +1175,7 @@ private struct LiveInstitutionThread:View {
         }catch{attachmentError=error.localizedDescription}
     }
     @MainActor private func send() async {
-        guard !busy,loaded,room.canPost else{return}
+        guard !busy,online,room.canPost else{return}
         let text=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !text.isEmpty,text.utf8.count<=4096 else{status="Enter up to 4096 UTF-8 bytes.";return}
         if retryText != text || retryID.isEmpty {retryID=UUID().uuidString.lowercased();retryText=text}
