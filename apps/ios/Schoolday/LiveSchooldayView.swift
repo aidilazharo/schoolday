@@ -2499,14 +2499,14 @@ private struct RoomQuizCreator:View{
         do{
             let result:Bank=try await liveRequest(path+"/bank",token:token)
             if !Task.isCancelled{bank=result.questions}
-        }catch{if !Task.isCancelled{error="Quiz library unavailable. You can create a new quiz."}}
+        }catch{if !Task.isCancelled{self.error="Quiz library unavailable. You can create a new quiz."}}
     }
     private func publish(){
         guard valid,!busy else{return};busy=true;error=""
         var payload:[String:Any]=["id":id,"kind":"quiz"]
         if custom{payload["question"]=question.trimmingCharacters(in:.whitespacesAndNewlines);payload["options"]=clean;payload["correctChoice"]=correct;payload["explanation"]=explanation.trimmingCharacters(in:.whitespacesAndNewlines)}
         else{payload["bankId"]=picked}
-        Task{defer{busy=false};do{try await onPublish(payload);dismiss()}catch{error="Quiz not confirmed. Retry."}}
+        Task{defer{busy=false};do{try await onPublish(payload);dismiss()}catch{self.error="Quiz not confirmed. Retry."}}
     }
 }
 
