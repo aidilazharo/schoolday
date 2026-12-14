@@ -353,48 +353,74 @@ struct LiveSchooldayView: View {
             }
             }.navigationTitle("").navigationBarTitleDisplayMode(.inline)
             .toolbar(.hidden,for:.navigationBar)
-            .safeAreaInset(edge:.bottom){
-                if session != nil && !(page=="Chats" && groupThreadOpen) {
-                    HStack(spacing:0){
-                        ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
-                            Button { if !busy { submenuCategory=name;showSubmenu=true } } label:{
-                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.system(size:22,weight:menuCategory==name ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(menuCategory==name ? .semibold : .regular)).multilineTextAlignment(.center).lineLimit(2)}
-                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(Color.primary).contentShape(Rectangle())
-                            }.buttonStyle(.plain).disabled(busy).accessibilityLabel(ModuleNavigation.label(name,"en")).accessibilityAddTraits(menuCategory==name ? .isSelected:[])
+            .accessibilityHidden(showSubmenu)
+            .overlay(alignment:.bottom) {
+                GeometryReader { geometry in
+                    ZStack(alignment:.bottom) {
+                        if showSubmenu && session != nil {
+                            Color.black.opacity(0.22)
+                                .contentShape(Rectangle())
+                                .onTapGesture { showSubmenu=false }
+                                .accessibilityHidden(true)
+                                .transition(.opacity)
+                            VStack(alignment:.leading,spacing:8) {
+                                HStack {
+                                    Text(ModuleNavigation.label(submenuCategory,"en")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
+                                    Spacer()
+                                    Button("Close"){showSubmenu=false}.frame(minHeight:44)
+                                }
+                                ScrollView{
+                                    VStack(alignment:.leading,spacing:4){
+                                        if submenuCategory=="Achievements"{Button("Top 5 rankings"){selectSubmenu("Rankings")}.frame(minHeight:44)}
+                                        ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18)){m in
+                                            let available=m.id=="Chats" || m.id=="Institutions" || m.id=="Profile" || m.id=="Quiz" || m.id=="Games" || m.id=="Calls" || m.id=="Friends" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id)
+                                            Button{selectSubmenu(m.id)}label:{HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();if !available{Text("In development").font(.caption).foregroundStyle(Color.black.opacity(0.55))}}.frame(minHeight:44).contentShape(Rectangle())}.disabled(!available)
+                                            Divider()
+                                        }
+                                        if submenuCategory=="Connect"{Button{selectSubmenu("Institutions")}label:{Label("Join group",systemImage:"person.2.badge.plus")}.frame(minHeight:44);Button{selectSubmenu("Private")}label:{Label("Private chat",systemImage:"lock.bubble")}.frame(minHeight:44)}
+                                        if submenuCategory=="Me"{Button("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")){selectSubmenu("VersionUpdates")}.frame(minHeight:44);Button("Credits"){selectSubmenu("Credits")}.frame(minHeight:44)}
+                                    }.buttonStyle(.borderless)
+                                }
+                            }
+                            .padding(.horizontal,20).padding(.top,10).padding(.bottom,8)
+                            .frame(maxWidth:.infinity)
+                            .frame(maxHeight:geometry.size.height * 0.68)
+                            .foregroundStyle(Color.black).tint(Color.black)
+                            .background {
+                                UnevenRoundedRectangle(topLeadingRadius:24,topTrailingRadius:24)
+                                    .fill(Color.white)
+                                    .shadow(color:.black.opacity(0.12),radius:12,y:-4)
+                            }
+                            .environment(\.colorScheme,.light)
+                            .accessibilityAction(.escape){showSubmenu=false}
+                            .transition(.move(edge:.bottom))
                         }
-                    }.padding(.top,5).background(.bar)
+                    }
+                    .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom)
+                    .clipped()
+                    .animation(.easeInOut(duration:0.24),value:showSubmenu)
+                    .allowsHitTesting(showSubmenu)
                 }
             }
-        }
-        .sheet(isPresented:$showSubmenu){
-            VStack(alignment:.leading,spacing:8){
-                HStack{Text(ModuleNavigation.label(submenuCategory,"en")).font(.title3.bold());Spacer();Button("Close"){showSubmenu=false}}
-                ScrollView{
-                    VStack(alignment:.leading,spacing:4){
-                        if submenuCategory=="Achievements"{Button("Top 5 rankings"){selectSubmenu("Rankings")}.frame(minHeight:44)}
-                        ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18)){m in
-                            let available=m.id=="Chats" || m.id=="Institutions" || m.id=="Profile" || m.id=="Quiz" || m.id=="Games" || m.id=="Calls" || m.id=="Friends" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id)
-                            Button{selectSubmenu(m.id)}label:{HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();if !available{Text("In development").font(.caption).foregroundStyle(Color.black.opacity(0.55))}}.frame(minHeight:44).contentShape(Rectangle())}.disabled(!available)
-                            Divider()
+            .safeAreaInset(edge:.bottom,spacing:0){
+                if session != nil && (!(page=="Chats" && groupThreadOpen) || showSubmenu) {
+                    HStack(spacing:0){
+                        ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
+                            let selected = (showSubmenu ? submenuCategory : menuCategory) == name
+                            Button {
+                                if !busy {
+                                    if showSubmenu && submenuCategory==name { showSubmenu=false }
+                                    else { submenuCategory=name;showSubmenu=true }
+                                }
+                            } label:{
+                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.system(size:22,weight:selected ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(selected ? .semibold : .regular)).multilineTextAlignment(.center).lineLimit(2)}
+                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(Color.black).contentShape(Rectangle())
+                            }.buttonStyle(.plain).disabled(busy).accessibilityLabel(ModuleNavigation.label(name,"en")).accessibilityAddTraits(selected ? .isSelected:[])
                         }
-                        if submenuCategory=="Connect"{Button{selectSubmenu("Institutions")}label:{Label("Join group",systemImage:"person.2.badge.plus")}.frame(minHeight:44);Button{selectSubmenu("Private")}label:{Label("Private chat",systemImage:"lock.bubble")}.frame(minHeight:44)}
-                        if submenuCategory=="Me"{Button("Version "+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "unavailable")){selectSubmenu("VersionUpdates")}.frame(minHeight:44);Button("Credits"){selectSubmenu("Credits")}.frame(minHeight:44)}
-                    }.buttonStyle(.borderless)
+                    }.padding(.top,5).background { Color.white.ignoresSafeArea(edges:.bottom) }
+                    .overlay(alignment:.top){Divider()}
                 }
-                Divider()
-                HStack(spacing:0){
-                    ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
-                        Button{if !busy{submenuCategory=name}}label:{
-                            VStack(spacing:3){
-                                Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.system(size:22,weight:submenuCategory==name ? .bold : .regular))
-                                Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(submenuCategory==name ? .semibold : .regular)).lineLimit(2)
-                            }.frame(maxWidth:.infinity,minHeight:46).foregroundStyle(Color.black).contentShape(Rectangle())
-                        }.buttonStyle(.plain).disabled(busy).accessibilityLabel(ModuleNavigation.label(name,"en")).accessibilityAddTraits(submenuCategory==name ? .isSelected:[])
-                    }
-                }.padding(.top,4)
-            }.padding(.horizontal,20).padding(.top,20).padding(.bottom,4)
-                .foregroundStyle(Color.black).tint(Color.black).preferredColorScheme(.light)
-                .presentationDetents([.medium,.large]).presentationDragIndicator(.visible)
+            }
         }
         .sheet(isPresented: $showStartupQuiz) {
             StartupQuizSheet(token: session?.token, showing: $showStartupQuiz, balance: $learningBalance)
