@@ -35,7 +35,7 @@ export async function initializeStorage({env,pool,authEnabled,makeSpaces=createS
     let videoValidationReady=false;
     if(scanMode==='image-validation'&&env.SCHOOLDAY_VIDEO_VALIDATION_ENABLED==='true'){
       try{
-        const installed=await pool.query("SELECT id FROM schema_migrations WHERE id='023-group-video-storage.sql'");
+        const installed=await pool.query("SELECT id FROM schema_migrations WHERE id='024-group-video-storage.sql'");
         if(installed.rowCount!==1)throw Error('Video migration required');
         videoValidationReady=await verifyVideoValidator();
       }catch{warn('Schoolday API warning [video-validation]: video uploads unavailable; photos unaffected.');}

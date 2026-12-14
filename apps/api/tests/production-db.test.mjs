@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {manifest,pendingMigrations,planHash,hasPassingMigrationCI,automaticMode} from '../scripts/production-db.mjs';
+import {manifest,pendingMigrations,planHash,hasPassingMigrationCI,automaticMode,REVIEWED} from '../scripts/production-db.mjs';
 
 test('production plan reports exact missing migrations and stable checksum',async()=>{
  const rows=await manifest();
@@ -37,3 +37,13 @@ test('automatic migration approval requires completed successful database CI on 
  assert.equal(automaticMode('no'),'verify');
  assert.throws(()=>automaticMode('true'),/yes or no/);
  });
+
+test('reviewed production grant policy covers the exact numbered migration manifest',async()=>{
+ const rows=await manifest();
+ const ids=rows.map(r=>r.id);
+ assert.deepEqual(ids,REVIEWED);
+ assert.equal(new Set(ids.map(id=>id.slice(0,3))).size,ids.length);
+ const installed=rows.filter(r=>Number(r.id.slice(0,3))<=22);
+ assert.deepEqual(pendingMigrations(rows,installed).map(r=>r.id),['023-nric-adult-purchase-eligibility.sql','024-group-video-storage.sql']);
+ assert.deepEqual(pendingMigrations(rows,rows.slice(0,-1)).map(r=>r.id),['024-group-video-storage.sql']);
+});

@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 const ROLE='schoolday_runtime';
-const REVIEWED=['001-baseline.sql','002-startup-quiz.sql','003-institution-rooms.sql','004-file-storage.sql','005-community-groups.sql','006-welcome-and-tic-tac-toe.sql','007-awards-records.sql','008-account-family-support.sql','009-learning-records.sql','010-awards-leaderboard.sql','011-notifications.sql','012-sandbox-payments.sql','013-institution-names-mrsm.sql','014-notification-branding.sql','015-group-photo-references.sql','016-production-payment-ledger.sql','017-production-stripe-checkout.sql','018-room-polls.sql','019-subgroup-sessions.sql','020-account-avatars.sql','021-connect.sql','022-room-quiz-and-voter-avatars.sql','023-nric-adult-purchase-eligibility.sql'];
+export const REVIEWED=Object.freeze(['001-baseline.sql','002-startup-quiz.sql','003-institution-rooms.sql','004-file-storage.sql','005-community-groups.sql','006-welcome-and-tic-tac-toe.sql','007-awards-records.sql','008-account-family-support.sql','009-learning-records.sql','010-awards-leaderboard.sql','011-notifications.sql','012-sandbox-payments.sql','013-institution-names-mrsm.sql','014-notification-branding.sql','015-group-photo-references.sql','016-production-payment-ledger.sql','017-production-stripe-checkout.sql','018-room-polls.sql','019-subgroup-sessions.sql','020-account-avatars.sql','021-connect.sql','022-room-quiz-and-voter-avatars.sql','023-nric-adult-purchase-eligibility.sql','024-group-video-storage.sql']);
 const DIR=new URL('../migrations/',import.meta.url);
 const digest=v=>createHash('sha256').update(v).digest('hex');
 const safeCode=e=>/^[0-9A-Z]{5}$/.test(e?.code||'')?e.code:'unknown';
@@ -28,6 +28,7 @@ const identities=['messages','institution_room_messages'];
 export async function manifest(directory=DIR){
  const names=(await readdir(directory)).filter(n=>n.endsWith('.sql')).sort();
  if(!names.length||names.some(n=>!/^\d{3}-[a-z0-9-]+\.sql$/.test(n)))throw Error('Invalid migration manifest');
+ if(new Set(names.map(n=>n.slice(0,3))).size!==names.length)throw Error('Duplicate migration sequence');
  return Promise.all(names.map(async id=>{const sql=await readFile(new URL(id,directory),'utf8');return {id,sql,checksum:digest(sql)}}));
 }
 export const planHash=rows=>digest(rows.map(r=>r.id+':'+r.checksum+'\n').join(''));
@@ -264,7 +265,7 @@ async function main(){
  }catch(e){
   if(db)await db.query('ROLLBACK').catch(()=>{});
   const code=safeCode(e);
-  const fixedReasons=new Set(['Migration config must be owner-only','Dedicated SCHOOLDAY_MIGRATION_DATABASE_URL required','SCHOOLDAY_DB_AUTO_MIGRATE must be yes or no','Expected schoolday database and distinct administrator with verified TLS','Unexpected database identity','Another database migration is active','Clean synchronized main required','Source verification failed','CI query unavailable','Exact-main database CI has not passed','Backup directory must be owner-only','Backup command failed','Backup verification failed','Source changed during backup','Migration ledger changed during backup','Migration approval blocked','Runtime role missing or elevated','Runtime grant verification failed','Duplicate migration ledger','Migration ledger has a gap']);
+  const fixedReasons=new Set(['Migration config must be owner-only','Dedicated SCHOOLDAY_MIGRATION_DATABASE_URL required','SCHOOLDAY_DB_AUTO_MIGRATE must be yes or no','Expected schoolday database and distinct administrator with verified TLS','Unexpected database identity','Another database migration is active','Clean synchronized main required','Source verification failed','CI query unavailable','Exact-main database CI has not passed','Backup directory must be owner-only','Backup command failed','Backup verification failed','Source changed during backup','Migration ledger changed during backup','Migration approval blocked','Runtime role missing or elevated','Runtime grant verification failed','Duplicate migration ledger','Duplicate migration sequence','Migration ledger has a gap']);
   if(fixedReasons.has(e?.message))console.error('Schoolday DB blocker: '+e.message);
   const mismatch=/^Migration ledger mismatch: (\d{3}-[a-z0-9-]+\.sql)$/.exec(e?.message||'');
   if(mismatch)active=mismatch[1];
