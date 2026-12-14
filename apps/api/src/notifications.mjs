@@ -1,5 +1,6 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {fcmCredentials} from './fcm-credentials.mjs';
+import {notificationPresentation,notificationBrandJoin} from './notification-presentation.mjs';
 const root='/v1/auth/notifications';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const hostAllowed=h=>h==='fcm.googleapis.com'||h==='updates.push.services.mozilla.com'||h==='push.services.mozilla.com'||h==='web.push.apple.com'||h.endsWith('.push.apple.com')||h==='wns.notify.windows.com'||h.endsWith('.notify.windows.com');
@@ -43,11 +44,11 @@ export async function notificationRoute({path,req,res,user,pool,one,body,transac
  if(!installed?.ready)fail(503,'Notifications require database migration 011');
  if(path===root&&req.method==='GET'){
   await rate('notify:read:'+id,720);
-  const {rows}=await pool.query('SELECT id,kind,created,read_at FROM notifications WHERE user_id=$1 AND created>$2 ORDER BY created DESC,id LIMIT 100',[id,now-30*86400000]);
+  const {rows}=await pool.query(`SELECT n.id,n.kind,n.created,n.read_at,brand.* FROM notifications n ${notificationBrandJoin} WHERE n.user_id=$1 AND n.created>$2 ORDER BY n.created DESC,n.id LIMIT 100`,[id,now-30*86400000]);
   const n=await one(pool,'SELECT count(*) AS n FROM notifications WHERE user_id=$1 AND read_at IS NULL AND created>$2',[id,now-30*86400000]);
   const d=await one(pool,"SELECT count(*) AS n,COALESCE(bool_and(COALESCE((to_jsonb(d)->>'show_institution')::boolean,false)),false) AS branded FROM notification_devices d WHERE user_id=$1 AND session_digest=$2",[id,currentDigest]);
   const branding=await one(pool,"SELECT EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='notification_devices' AND column_name='show_institution') AS ready",[]);
-  return send(res,200,{items:rows.map(r=>({id:r.id,kind:r.kind,created:Number(r.created),read:r.read_at!==null})),unread:Number(n.n),devices:Number(d.n),institutionBranding:branding?.ready===true,showInstitution:d.branded===true,providers:pushConfig()});
+  return send(res,200,{items:rows.map(r=>({id:r.id,kind:r.kind,created:Number(r.created),read:r.read_at!==null,...notificationPresentation({...r,show_institution:true})})),unread:Number(n.n),devices:Number(d.n),institutionBranding:branding?.ready===true,showInstitution:d.branded===true,providers:pushConfig()});
  }
  if(req.method!=='POST')fail(404,'Notification action unavailable');
  await rate('notify:write:'+id,120);
