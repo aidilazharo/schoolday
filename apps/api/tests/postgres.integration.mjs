@@ -322,7 +322,10 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.ok(initial.leaders.some(r=>r.fullName==='GAME TESTER 1'&&r.points===101));
  assert.equal((await call(rank+'/visibility',{enabled:'true'},a)).status,400);
  const leaders=(await call(rank,undefined,c)).data.leaders;
- assert.ok(leaders.length>=3&&leaders.length<=5);
+ // Ranking contract is top ten; every account participates, with identity visibility enforced below.
+ const {rows:[{count:participantCount}]}=await pool.query('SELECT count(*)::int AS count FROM users');
+ assert.ok(participantCount>=3);
+ assert.equal(leaders.length,Math.min(participantCount,10));
  assert.deepEqual(leaders.map(r=>r.rank),leaders.map((_,i)=>i+1));
  assert.ok(leaders.every((r,i)=>i===0||leaders[i-1].points>=r.points));
  assert.ok(leaders.every(r=>r.institutions.length===0&&(r.fullName==='GAME TESTER 3'||r.fullName==='Member '+r.rank)));
