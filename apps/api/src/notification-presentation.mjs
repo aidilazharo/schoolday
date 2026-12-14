@@ -6,11 +6,24 @@ export function notificationPresentation(row){
  if(row.kind!=='group'||row.show_institution!==true||typeof row.institution_name!=='string'||typeof row.institution_id!=='string')return generic;
  const clean=normalizeInstitutionName(row.institution_name,row.institution_kind).replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,120);
  if(!clean)return generic;
- // Future subgroup delivery must supply server-derived metadata only after
- // verifying active membership in the specific subgroup/session. A parent
- // institution membership alone is not enough. Never use message text as title.
+ // Subgroup metadata is supplied only by the server's active-membership join.
  const subgroup=row.subgroup_authorized===true&&typeof row.subgroup_name==='string'
   ?row.subgroup_name.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,120):'';
  const institution=Object.hasOwn(knownNames,row.institution_id)?knownNames[row.institution_id]:clean;
  return {...generic,title:subgroup||institution,logoKey:Object.hasOwn(known,row.institution_id)?known[row.institution_id]:'schoolday'};
 }
+
+// Shared inbox/push metadata. An exact active room membership is required;
+// subgroup identity additionally requires current parent membership.
+export const notificationBrandJoin = `LEFT JOIN LATERAL (
+ SELECT i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,
+ (r.id LIKE 'subgroup-%') AS subgroup_authorized,r.name AS subgroup_name
+ FROM institution_room_messages m JOIN institution_rooms r ON r.id=m.room_id
+ JOIN institutions i ON i.id=r.institution_id
+ JOIN institution_room_members a ON a.room_id=r.id AND a.user_id=n.user_id
+ WHERE n.kind='group' AND m.id=n.source_id AND NOT m.hidden AND r.active AND i.active AND a.active
+ AND (r.id NOT LIKE 'subgroup-%' OR EXISTS (
+ SELECT 1 FROM institution_rooms p JOIN institution_room_members pm ON pm.room_id=p.id
+ WHERE p.institution_id=i.id AND p.community_group AND p.active AND pm.user_id=n.user_id AND pm.active))
+ LIMIT 1
+ ) brand ON true`;
