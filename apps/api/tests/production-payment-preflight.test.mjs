@@ -29,11 +29,11 @@ test('checks production endpoints, handles pagination and never enables live cha
    assert.equal(init.headers.Authorization,'Bearer fixture-token');
    return Response.json(url.includes('pageToken=next')?{oneTimeProducts:catalog.slice(5)}:{oneTimeProducts:catalog.slice(0,5),nextPageToken:'next'});
   }
-  assert.equal(url,'https://api.storekit.apple.com/inApps/v1/notifications/history');assert.equal(init.method,'POST');assert.equal(JSON.parse(init.body).endDate,1700000000000);
+  assert.match(url,/^https:\/\/api\.storekit(?:-sandbox)?\.apple\.com\/inApps\/v1\/notifications\/history$/);assert.equal(init.method,'POST');assert.equal(JSON.parse(init.body).endDate,1700000000000);
   const token=init.headers.Authorization.slice(7);const claims=JSON.parse(Buffer.from(token.split('.')[1],'base64url'));assert.equal(claims.bid,'com.schoolday.aidilazhar');assert.equal(claims.aud,'appstoreconnect-v1');
   return Response.json({notificationHistory:[]});
  }});
- assert.equal(calls,4);assert.equal(r.providerAuthenticationReady,true);assert.equal(r.liveChargingEnabled,false);assert.equal(r.providers.stripe.webhookSignatureVerified,false);assert.equal(r.providers.apple.signedTransactionVerified,false);
+ assert.equal(calls,5);assert.equal(r.providerAuthenticationReady,true);assert.equal(r.liveChargingEnabled,false);assert.equal(r.providers.stripe.webhookSignatureVerified,false);assert.equal(r.providers.apple.signedTransactionVerified,false);
  assert.ok(!JSON.stringify(r).includes('fixture'));
 });
 test('provider errors are independent and never expose response bodies or secrets',async()=>{
@@ -43,4 +43,28 @@ test('provider errors are independent and never expose response bodies or secret
 test('rejects test Stripe response and reports missing Google products',async()=>{
  const r=await productionPaymentPreflight({env,getGoogleToken:async()=> 'token',fetchImpl:async url=>Response.json(url.includes('stripe.com')?{data:[{livemode:false}]}:url.includes('googleapis.com')?{oneTimeProducts:catalog.slice(0,1)}:{notificationHistory:[]})});
  assert.equal(r.providers.stripe.status,'unexpected_response');assert.equal(r.providers.google.status,'catalog_incomplete');assert.equal(r.providers.google.missingProducts.length,9);assert.equal(r.liveChargingEnabled,false);
+});
+
+test('partial production authentication is independent of Apple sandbox success',async()=>{
+ const flags={...env,SCHOOLDAY_STRIPE_LIVE_CHECKOUT:'true',SCHOOLDAY_GOOGLE_LIVE_CHECKOUT:'true',SCHOOLDAY_APPLE_LIVE_CHECKOUT:'true'};
+ const r=await productionPaymentPreflight({env:flags,getGoogleToken:async()=> 'token',fetchImpl:async url=>{
+  if(url.includes('stripe.com'))return Response.json({data:[]});
+  if(url.includes('googleapis.com'))return Response.json({oneTimeProducts:catalog});
+  if(url.includes('sandbox'))return Response.json({notificationHistory:[]});
+  return new Response('',{status:401});
+ }});
+ assert.equal(r.providerAuthenticationReady,false);assert.equal(r.anyProviderAuthenticationReady,true);
+ assert.deepEqual(r.availableProviders,['stripe','google']);assert.equal(r.appleSandbox.status,'ok');
+ assert.equal(r.appleDiagnostic,'production_access_rejected_sandbox_authenticated');
+ assert.equal(r.liveTransactionVerified,false);
+});
+test('Google empty catalogue response is not reported as authentication success or a parser crash',async()=>{
+ const r=await productionPaymentPreflight({env,getGoogleToken:async()=> 'token',fetchImpl:async url=>url.includes('googleapis.com')?new Response(null,{status:204}):Response.json(url.includes('stripe.com')?{data:[]}:{notificationHistory:[]})});
+ assert.equal(r.providers.google.status,'catalog_incomplete');assert.equal(r.providers.google.httpStatus,204);assert.equal(r.providers.google.missingProducts.length,10);
+ assert.equal(r.authenticationByProvider.google,false);
+});
+test('provider diagnostic reasons are allowlisted and raw messages never leak',async()=>{
+ const r=await productionPaymentPreflight({env,getGoogleToken:async()=> 'token',fetchImpl:async url=>url.includes('googleapis.com')?Response.json({error:{status:'PERMISSION_DENIED',message:'secret fixture',details:[{reason:'SERVICE_DISABLED'},{reason:'secret fixture'}]}},{status:403}):Response.json(url.includes('stripe.com')?{data:[]}:{notificationHistory:[]})});
+ assert.deepEqual(r.providers.google.reasons,['PERMISSION_DENIED','SERVICE_DISABLED']);
+ assert.equal(JSON.stringify(r).includes('secret fixture'),false);
 });

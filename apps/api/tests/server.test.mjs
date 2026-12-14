@@ -164,3 +164,21 @@ test('schema health times out safely, coalesces stalled probes and recovers',asy
 });
 
 test('subject practice API covers every school year without points',async t=>{const url=await serve(t,{});const response=await fetch(url+'/v1/quiz/subject-practice');assert.equal(response.status,200);const p=await response.json();assert.equal(p.rewardPoints,0);assert.equal(p.levels.length,11);for(const level of p.levels){assert.ok(p.questions.some(q=>q.minLevel<=level.id&&q.maxLevel>=level.id&&q.subject==='Matematik'))}});
+
+test('payment health reports independent provider readiness without claiming transaction verification',async t=>{
+ const {generateKeyPairSync}=await import('node:crypto');
+ const rsa=generateKeyPairSync('rsa',{modulusLength:2048,privateKeyEncoding:{type:'pkcs8',format:'pem'}}).privateKey;
+ const account={type:'service_account',project_id:'test',client_email:'test@test.iam.gserviceaccount.com',private_key:rsa,token_uri:'https://oauth2.googleapis.com/token'};
+ const env={SCHOOLDAY_PAYMENTS_MODE:'production',SCHOOLDAY_STRIPE_LIVE_CHECKOUT:'true',STRIPE_SECRET_KEY:'rk_live_fixture',STRIPE_WEBHOOK_SECRET:'whsec_fixture',SCHOOLDAY_GOOGLE_LIVE_CHECKOUT:'true',SCHOOLDAY_GOOGLE_BILLING_B64:Buffer.from(JSON.stringify(account)).toString('base64')};
+ let probes=0;
+ const pool={query:async sql=>({rows:[sql.includes('count(*)')?{count:5}:{allowed:true}]})};
+ const url=await serve(t,{pool,accountRoutes:async()=>{},mode:'production',paymentEnv:env,paymentPreflight:async()=>{probes++;return {providers:{stripe:{status:'ok'},google:{status:'ok'},apple:{status:'http_error'}},appleSandbox:{status:'ok'}}}});
+ const initial=await(await fetch(url+'/health')).json();assert.equal(initial.capabilities.walletSettlement,false);assert.equal(probes,0);
+ const h=await(await fetch(url+'/health/payments')).json();
+ assert.equal(h.ledger,'ready');assert.equal(h.walletSettlement,true);assert.equal(h.allProvidersReady,false);
+ assert.equal(h.providers.stripe.readyForPurchaseVerification,true);assert.equal(h.providers.google.readyForPurchaseVerification,true);assert.equal(h.providers.apple.readyForPurchaseVerification,false);
+ assert.equal(h.liveTransactionVerified,false);assert.equal(h.appleSandbox,'ok');
+ assert.equal((await(await fetch(url+'/health')).json()).capabilities.walletSettlement,true);
+ await fetch(url+'/health/payments');assert.equal(probes,1);
+ assert.equal(JSON.stringify(h).includes('fixture'),false);
+});

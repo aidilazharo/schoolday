@@ -19,6 +19,7 @@ import { createBrevoSender } from './brevo.mjs';
 import { serviceConfig } from './service-config.mjs';
 import { build } from '../scripts/build-content.mjs';
 import {createSchemaHealth} from './schema-health.mjs';
+import {createPaymentHealth} from './payment-health.mjs';
 const { Pool } = pg;
 const publicDir = fileURLToPath(new URL('../public/', import.meta.url));
 const contentPath = /^\/v1\/(?:manifest(?:\.sig)?\.json|points\/(?:policy|versions\/v[1-9][0-9]*)\.json|quizzes\/[A-Z]{2}\/[a-z0-9-]+\/[a-z0-9-]+\/[a-z0-9-]+\/[a-zA-Z0-9-]+\/v[1-9][0-9]*\.json)$/;
@@ -33,9 +34,10 @@ export function safeInstitutionDirectory(path=process.env.SCHOOLDAY_INSTITUTION_
     return loadDirectory('');
   }
 }
-export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false, institutionRoomsEnabled = false, institutionDirectory = safeInstitutionDirectory(), storage = disabledStorage, schemaHealthTimeoutMs = 4000 } = {}) {
+export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false, institutionRoomsEnabled = false, institutionDirectory = safeInstitutionDirectory(), storage = disabledStorage, schemaHealthTimeoutMs = 4000, paymentEnv = process.env, paymentPreflight } = {}) {
   const allowedOrigins = new Set(origins);
   const schemaHealth=createSchemaHealth(pool,{timeoutMs:schemaHealthTimeoutMs});
+  const paymentHealth=createPaymentHealth({pool,accountRoutes,env:paymentEnv,preflight:paymentPreflight});
   const registrationOpen = Boolean(accountRoutes && registrationEnabled);
   const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateStorage:Boolean(accountRoutes&&storage.available),storageUploads:Boolean(accountRoutes&&storage.available&&storage.uploadsEnabled),institutionRooms:Boolean(accountRoutes && institutionRoomsEnabled),privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
   // Keep public diagnostics coarse; never expose credentials, errors or account records.
@@ -97,14 +99,18 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
         }
         if(path==='/v1/auth/status'){
           if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});
-          return json(200,{mode,capabilities,registrationMode:registrationOpen?registrationMode:'closed',serviceHealth:await serviceHealth()});
+          return json(200,{mode,capabilities:{...capabilities,walletSettlement:paymentHealth.snapshot()?.walletSettlement===true},registrationMode:registrationOpen?registrationMode:'closed',serviceHealth:await serviceHealth()});
         }
         if(!accountRoutes)return json(503,{error:'Account authentication is currently unavailable.'});
         return await accountRoutes(req,res,path);
       }
       if (!['GET','HEAD'].includes(req.method)) return json(405, {error:'method_not_allowed'});
       if (path === '/health' || path === '/v1/health' || path === '/') {
-        return json(200, {status:'ok', apiVersion:1, mode, capabilities});
+        return json(200, {status:'ok', apiVersion:1, mode, capabilities:{...capabilities,walletSettlement:paymentHealth.snapshot()?.walletSettlement===true}});
+      }
+      if (path === '/health/payments' || path === '/v1/health/payments') {
+        const result=await paymentHealth();
+        return json(200,result);
       }
       if (path === '/health/schema' || path === '/v1/health/schema') {
         const result=await schemaHealth();

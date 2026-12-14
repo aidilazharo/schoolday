@@ -33,21 +33,52 @@ export function productionCredentialStatus(env=process.env){
  return {mode:env.SCHOOLDAY_PAYMENTS_MODE==='production'?'production':env.SCHOOLDAY_PAYMENTS_MODE==='sandbox'?'sandbox':'disabled',stripe:c.stripe,google:!!c.google,apple:!!c.apple};
 }
 
+const safeReasons=new Set(['SERVICE_DISABLED','PERMISSION_DENIED','ACCESS_TOKEN_SCOPE_INSUFFICIENT','IAM_PERMISSION_DENIED','API_KEY_SERVICE_BLOCKED','RATE_LIMIT_EXCEEDED','RESOURCE_EXHAUSTED','UNAUTHENTICATED','NOT_FOUND']);
+const safeNetworkCodes=new Set(['ETIMEDOUT','ECONNRESET','ECONNREFUSED','ENOTFOUND','EAI_AGAIN','UND_ERR_CONNECT_TIMEOUT','UND_ERR_HEADERS_TIMEOUT','UND_ERR_BODY_TIMEOUT']);
+function unavailable(error,stage){
+ const code=error?.cause?.code??error?.code;
+ const reason=safeNetworkCodes.has(code)?code:error?.name==='TimeoutError'?'timeout':error?.name==='AbortError'?'aborted':'request_failed';
+ return {status:'unavailable',stage,reason};
+}
 async function request(fetchImpl,url,token,init={}){
- const r=await fetchImpl(url,{...init,headers:{...init.headers,Authorization:'Bearer '+token},redirect:'error',signal:AbortSignal.timeout(10000)});
- if(!r.ok)return {status:'http_error',httpStatus:r.status};
- return {status:'ok',body:await r.json()};
+ let r;
+ try{r=await fetchImpl(url,{...init,headers:{...init.headers,Authorization:'Bearer '+token,Accept:'application/json'},redirect:'error',signal:AbortSignal.timeout(10000)})}
+ catch(error){return unavailable(error,'provider_request')}
+ if(r.status===204)return {status:'no_content',httpStatus:204};
+ let body;
+ try{body=await r.json()}catch{return r.ok?{status:'unexpected_response',httpStatus:r.status,reason:'invalid_json'}:{status:'http_error',httpStatus:r.status}}
+ if(!r.ok){
+  const reasons=new Set();
+  if(safeReasons.has(body?.error?.status))reasons.add(body.error.status);
+  for(const detail of Array.isArray(body?.error?.details)?body.error.details:[])if(safeReasons.has(detail?.reason))reasons.add(detail.reason);
+  const code=body?.errorCode;
+  return {status:'http_error',httpStatus:r.status,...(reasons.size?{reasons:[...reasons]}:{}),...(Number.isSafeInteger(code)&&code>=1000000&&code<=9999999?{providerErrorCode:code}:{})};
+ }
+ return {status:'ok',body};
 }
 
 async function probe(ready,work){
  if(!ready)return {status:'invalid_configuration'};
- try{return await work()}catch{return {status:'unavailable'}}
+ try{return await work()}catch(error){return unavailable(error,'provider_check')}
 }
 
+export function checkoutFlags(env=process.env){
+ return Object.fromEntries(['stripe','google','apple'].map(name=>[name,env.SCHOOLDAY_PAYMENTS_MODE==='production'&&env['SCHOOLDAY_'+name.toUpperCase()+'_LIVE_CHECKOUT']==='true']));
+}
+export function summarizeProviders(providers,env){
+ const enabled=checkoutFlags(env);
+ const authenticationByProvider=Object.fromEntries(['stripe','google','apple'].map(name=>[name,providers[name].status==='ok']));
+ const configuredAndAuthenticated=Object.fromEntries(Object.keys(enabled).map(name=>[name,enabled[name]&&authenticationByProvider[name]]));
+ const availableProviders=Object.keys(configuredAndAuthenticated).filter(name=>configuredAndAuthenticated[name]);
+ return {providerAuthenticationReady:Object.values(authenticationByProvider).every(Boolean),anyProviderAuthenticationReady:Object.values(authenticationByProvider).some(Boolean),authenticationByProvider,checkoutEnabledByProvider:enabled,configuredAndAuthenticated,availableProviders};
+}
 export async function productionPaymentPreflight({env=process.env,fetchImpl=fetch,getGoogleToken,now=Date.now()}={}){
  const c=credentials(env),mode=productionCredentialStatus(env).mode;
- if(mode!=='production')return {mode,providerAuthenticationReady:false,liveChargingEnabled:false,providers:{stripe:{status:'skipped'},google:{status:'skipped'},apple:{status:'skipped'}}};
- const [stripe,google,apple]=await Promise.all([
+ if(mode!=='production'){
+  const providers={stripe:{status:'skipped'},google:{status:'skipped'},apple:{status:'skipped'}};
+  return {mode,...summarizeProviders(providers,env),liveChargingEnabled:false,liveTransactionVerified:false,providers};
+ }
+ const [stripe,google,apple,appleSandbox]=await Promise.all([
   probe(c.stripe,async()=>{
    const r=await request(fetchImpl,'https://api.stripe.com/v1/checkout/sessions?limit=1',env.STRIPE_SECRET_KEY);
    if(r.status!=='ok')return r;
@@ -55,17 +86,19 @@ export async function productionPaymentPreflight({env=process.env,fetchImpl=fetc
    return {status:'ok',scope:'checkout_read',webhookSignatureVerified:false};
   }),
   probe(c.google,async()=>{
-   if(typeof getGoogleToken!=='function')return {status:'unavailable'};
-   const token=await getGoogleToken(c.google);
-   if(typeof token!=='string'||!token)return {status:'unavailable'};
+   if(typeof getGoogleToken!=='function')return {status:'unavailable',stage:'oauth',reason:'token_client_unavailable'};
+   let token;
+   try{token=await getGoogleToken(c.google)}catch(error){return unavailable(error,'oauth')}
+   if(typeof token!=='string'||!token)return {status:'unavailable',stage:'oauth',reason:'token_missing'};
    const found=new Set(),seen=new Set();
    let page='';
    for(let i=0;i<20;i++){
     const query=new URLSearchParams({pageSize:'100'});
     if(page)query.set('pageToken',page);
     const r=await request(fetchImpl,'https://androidpublisher.googleapis.com/androidpublisher/v3/applications/'+bundle+'/oneTimeProducts?'+query,token);
-    if(r.status!=='ok')return r;
-    if(!r.body||typeof r.body!=='object'||(r.body.oneTimeProducts!==undefined&&!Array.isArray(r.body.oneTimeProducts)))return {status:'unexpected_response'};
+    if(r.status==='no_content')return {status:'catalog_incomplete',scope:'catalog_read',httpStatus:204,reason:'empty_catalog_response',missingProducts:products.filter(p=>!found.has(p))};
+    if(r.status!=='ok')return {...r,stage:r.stage??'catalogue'};
+    if(!r.body||typeof r.body!=='object'||Array.isArray(r.body)||(r.body.oneTimeProducts!==undefined&&!Array.isArray(r.body.oneTimeProducts)))return {status:'unexpected_response',stage:'catalogue'};
     for(const p of r.body.oneTimeProducts||[])if(p.packageName===bundle&&products.includes(p.productId))found.add(p.productId);
     page=r.body.nextPageToken||'';
     if(!page)return {status:found.size===products.length?'ok':'catalog_incomplete',scope:'catalog_read',missingProducts:products.filter(p=>!found.has(p))};
@@ -74,13 +107,14 @@ export async function productionPaymentPreflight({env=process.env,fetchImpl=fetc
    }
    return {status:'pagination_limit'};
   }),
-  probe(c.apple,async()=>{
-   const r=await request(fetchImpl,'https://api.storekit.apple.com/inApps/v1/notifications/history',appleToken(env,c.apple,now),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({startDate:now-86400000,endDate:now})});
+  ...['api.storekit.apple.com','api.storekit-sandbox.apple.com'].map(host=>probe(c.apple,async()=>{
+   const r=await request(fetchImpl,'https://'+host+'/inApps/v1/notifications/history',appleToken(env,c.apple,now),{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({startDate:now-86400000,endDate:now})});
    if(r.status!=='ok')return r;
    if(!Array.isArray(r.body?.notificationHistory))return {status:'unexpected_response'};
    return {status:'ok',scope:'notification_history_read',signedTransactionVerified:false};
-  })
+  }))
  ]);
  const providers={stripe,google,apple};
- return {mode,providerAuthenticationReady:Object.values(providers).every(p=>p.status==='ok'),liveChargingEnabled:false,providers};
+ const appleDiagnostic=apple.status==='ok'?'production_authenticated':apple.httpStatus===401&&appleSandbox.status==='ok'?'production_access_rejected_sandbox_authenticated':'production_unverified';
+ return {mode,...summarizeProviders(providers,env),liveChargingEnabled:false,liveTransactionVerified:false,providers,appleSandbox,appleDiagnostic};
 }
