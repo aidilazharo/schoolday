@@ -1,0 +1,105 @@
+name: Mobile testing manager
+on:
+  workflow_dispatch:
+    inputs:
+      apply:
+        description: Apply explicitly approved beta promotions (never production)
+        type: boolean
+        default: false
+      platform:
+        description: Platform
+        type: choice
+        options: [both, android, ios]
+        default: both
+  workflow_run:
+    workflows: [Android signed release, iOS signed release]
+    types: [completed]
+    branches: [main]
+  schedule:
+    - cron: '35 * * * *'
+permissions:
+  contents: read
+jobs:
+  unit:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.head_repository.full_name == github.repository && github.event.workflow_run.conclusion == 'success'))
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python scripts/test-mobile-testing.py
+  android:
+    needs: unit
+    if: vars.GOOGLE_PLAY_INTERNAL_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.platform != 'ios') && (github.event_name != 'workflow_run' || github.event.workflow_run.name == 'Android signed release')
+    concurrency:
+      group: schoolday-android-release
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'google-auth==2.40.3' 'requests==2.32.5'
+      - name: Inspect or promote approved Android beta
+        env:
+          GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
+          SCHOOLDAY_AUTO_TEST_PROMOTION: ${{ vars.SCHOOLDAY_AUTO_TEST_PROMOTION }}
+          SCHOOLDAY_AUTO_BETA_REVIEW: ${{ vars.SCHOOLDAY_AUTO_BETA_REVIEW }}
+          GOOGLE_PLAY_CLOSED_ENABLED: ${{ vars.GOOGLE_PLAY_CLOSED_ENABLED }}
+          GOOGLE_PLAY_OPEN_ENABLED: ${{ vars.GOOGLE_PLAY_OPEN_ENABLED }}
+          SCHOOLDAY_ANDROID_APPROVED_VERSION_CODE: ${{ vars.SCHOOLDAY_ANDROID_APPROVED_VERSION_CODE }}
+          SCHOOLDAY_GOOGLE_TESTER_GROUPS_JSON: ${{ secrets.SCHOOLDAY_GOOGLE_TESTER_GROUPS_JSON }}
+          APPLY: ${{ (github.event_name == 'workflow_dispatch' && inputs.apply) || (github.event_name == 'workflow_run' && vars.SCHOOLDAY_AUTO_TEST_PROMOTION == 'true' && vars.SCHOOLDAY_ANDROID_APPROVED_VERSION_CODE != '') }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$APPLY" == true ]]; then args+=(--apply); fi
+          python scripts/manage-mobile-testing.py android "${args[@]}"
+  ios:
+    needs: unit
+    if: vars.IOS_TESTFLIGHT_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.platform != 'android') && (github.event_name != 'workflow_run' || github.event.workflow_run.name == 'iOS signed release')
+    concurrency:
+      group: schoolday-ios-release
+      cancel-in-progress: false
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: main
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install 'PyJWT[crypto]==2.10.1' 'requests==2.32.5'
+      - name: Inspect or promote approved TestFlight build
+        env:
+          APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
+          APP_STORE_CONNECT_ISSUER_ID: ${{ secrets.APP_STORE_CONNECT_ISSUER_ID }}
+          APP_STORE_CONNECT_PRIVATE_KEY: ${{ secrets.APP_STORE_CONNECT_PRIVATE_KEY }}
+          IOS_TESTFLIGHT_ENABLED: ${{ vars.IOS_TESTFLIGHT_ENABLED }}
+          IOS_EXTERNAL_TESTFLIGHT_ENABLED: ${{ vars.IOS_EXTERNAL_TESTFLIGHT_ENABLED }}
+          IOS_TESTFLIGHT_PUBLIC_LINK_ENABLED: ${{ vars.IOS_TESTFLIGHT_PUBLIC_LINK_ENABLED }}
+          SCHOOLDAY_AUTO_TEST_PROMOTION: ${{ vars.SCHOOLDAY_AUTO_TEST_PROMOTION }}
+          SCHOOLDAY_AUTO_BETA_REVIEW: ${{ vars.SCHOOLDAY_AUTO_BETA_REVIEW }}
+          SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER: ${{ vars.SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER }}
+          SCHOOLDAY_IOS_INTERNAL_GROUP: ${{ vars.SCHOOLDAY_IOS_INTERNAL_GROUP }}
+          SCHOOLDAY_IOS_EXTERNAL_GROUP: ${{ vars.SCHOOLDAY_IOS_EXTERNAL_GROUP }}
+          SCHOOLDAY_IOS_PUBLIC_TESTER_LIMIT: ${{ vars.SCHOOLDAY_IOS_PUBLIC_TESTER_LIMIT }}
+          SCHOOLDAY_IOS_INTERNAL_TESTER_IDS_JSON: ${{ secrets.SCHOOLDAY_IOS_INTERNAL_TESTER_IDS_JSON }}
+          SCHOOLDAY_IOS_EXTERNAL_TESTER_IDS_JSON: ${{ secrets.SCHOOLDAY_IOS_EXTERNAL_TESTER_IDS_JSON }}
+          APPLY: ${{ (github.event_name == 'workflow_dispatch' && inputs.apply) || (github.event_name == 'workflow_run' && vars.SCHOOLDAY_AUTO_TEST_PROMOTION == 'true' && vars.SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER != '') }}
+        run: |
+          set -euo pipefail
+          args=()
+          if [[ "$APPLY" == true ]]; then args+=(--apply); fi
+          python scripts/manage-mobile-testing.py ios "${args[@]}"
