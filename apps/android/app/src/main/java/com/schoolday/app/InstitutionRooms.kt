@@ -1,6 +1,8 @@
 package com.schoolday.app
 
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
 import androidx.compose.ui.graphics.asImageBitmap
@@ -186,9 +188,10 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         }
     }
 }
-@OptIn(ExperimentalMaterial3Api::class)
+@OptIn(ExperimentalMaterial3Api::class,ExperimentalFoundationApi::class)
 @Composable private fun RoomThread(room:InstitutionRoom,token:String,modifier:Modifier,onBack:(()->Unit)?){
     var messages by remember{mutableStateOf(emptyList<RoomLine>())}
+    var messageSearch by remember{mutableStateOf("")};var showMessageSearch by remember{mutableStateOf(false)};var hidden by remember{mutableStateOf(setOf<String>())};var messageActions by remember{mutableStateOf<RoomLine?>(null)}
     var draft by remember{mutableStateOf("")}
     var status by remember{mutableStateOf("")}
     var loaded by remember{mutableStateOf(false)}
@@ -306,9 +309,10 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         try{if(!busy)refresh()}catch(e:CancellationException){throw e}catch(_:Exception){messages=emptyList();loaded=false;status="Room unavailable. Check access or connection."}
         delay(8000)
     }}
+    val visibleMessages=messages.filter{it.id !in hidden && (messageSearch.isBlank()||(it.sender+" "+it.text).contains(messageSearch.trim(),ignoreCase=true))}
     val listState=rememberLazyListState()
     var initialScroll by remember{mutableStateOf(true)}
-    LaunchedEffect(messages.lastOrNull()?.id,profileMessage,showSubgroups){if(profileMessage==null&&!showSubgroups&&messages.isNotEmpty()&&(initialScroll||messages.last().own)){listState.scrollToItem(messages.lastIndex+1);initialScroll=false}}
+    LaunchedEffect(messages.lastOrNull()?.id,profileMessage,showSubgroups){if(profileMessage==null&&!showSubgroups&&visibleMessages.isNotEmpty()&&messageSearch.isBlank()&&(initialScroll||visibleMessages.last().own)){listState.scrollToItem(visibleMessages.lastIndex+1);initialScroll=false}}
     val viewedMessage=profileMessage
     if(viewedMessage!=null){
         androidx.activity.compose.BackHandler{profileMessage=null}
@@ -328,21 +332,23 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 DropdownMenu(expanded=chatMenu,onDismissRequest={chatMenu=false}){
                     if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Groups")},onClick={chatMenu=false;showSubgroups=true})
                     if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Members & admins")},onClick={chatMenu=false;showMembers=true})
-                    DropdownMenuItem(text={Text("Search messages")},onClick={chatMenu=false;unavailable="Message search"})
+                    DropdownMenuItem(text={Text("Search messages")},onClick={chatMenu=false;showMessageSearch=!showMessageSearch;if(!showMessageSearch)messageSearch=""})
                     DropdownMenuItem(text={Text("Mute notifications")},onClick={chatMenu=false;unavailable="Mute notifications"})
                 }
             }
         }
         HorizontalDivider()
+        if(showMessageSearch)OutlinedTextField(messageSearch,{messageSearch=it},placeholder={Text("Search recent messages")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(8.dp),trailingIcon={TextButton(onClick={showMessageSearch=false;messageSearch=""}){Text("×")}})
+        if(hidden.isNotEmpty())TextButton(onClick={hidden=emptySet()}){Text("Restore hidden messages")}
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             item{Surface(color=Color(0xFFFFF4D4),shape=RoundedCornerShape(10.dp),modifier=Modifier.fillMaxWidth()){Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.",modifier=Modifier.padding(10.dp),style=MaterialTheme.typography.labelSmall,color=Color(0xFF333333))}}
             if(loaded&&messages.isEmpty())item{Text("No messages yet.")}
-            items(messages,key={it.id}){m->Row(Modifier.fillMaxWidth(),horizontalArrangement=if(m.own)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.Bottom){
+            items(visibleMessages,key={it.id}){m->Column{val index=visibleMessages.indexOf(m);val format=java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM);val day=format.format(java.util.Date(m.created));if(index==0||day!=format.format(java.util.Date(visibleMessages[index-1].created))){Box(Modifier.fillMaxWidth().padding(vertical=4.dp),contentAlignment=Alignment.Center){Surface(color=Color.White,shape=RoundedCornerShape(12.dp)){Text(day,modifier=Modifier.padding(horizontal=12.dp,vertical=5.dp),style=MaterialTheme.typography.labelSmall)}}};Row(Modifier.fillMaxWidth(),horizontalArrangement=if(m.own)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.Bottom){
                 if(!m.own){
                     Box(Modifier.size(30.dp).background(Color(0xFFE8D9FA),CircleShape),contentAlignment=Alignment.Center){Text(m.sender.trim().split(Regex("\\s+")).take(2).map{it.take(1)}.joinToString("").uppercase(),style=MaterialTheme.typography.labelSmall,color=Color(0xFF522680))}
                     Spacer(Modifier.width(6.dp))
                 }
-                Surface(color=if(m.own)Color(0xFFD9F7CA) else Color.White,contentColor=Color.Black,shape=RoundedCornerShape(12.dp),shadowElevation=1.dp,modifier=Modifier.widthIn(max=300.dp).weight(1f,fill=false)){
+                Surface(color=if(m.own)Color(0xFFD9F7CA) else Color.White,contentColor=Color.Black,shape=RoundedCornerShape(12.dp),shadowElevation=1.dp,modifier=Modifier.widthIn(max=300.dp).weight(1f,fill=false).combinedClickable(onClick={messageActions=m},onLongClick={messageActions=m},onClickLabel="Message actions")){
                     Column(Modifier.padding(horizontal=11.dp,vertical=7.dp)){
                         if(!m.own)Text(m.sender,modifier=Modifier.clickable(onClickLabel="Open public profile"){profileMessage=m.id},style=MaterialTheme.typography.labelSmall,color=Color(0xFF572890),fontWeight=FontWeight.SemiBold)
                         val poll=polls.firstOrNull{it.optString("id")==m.id}
@@ -365,8 +371,9 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                         if(m.created>0)Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(m.created)),style=MaterialTheme.typography.labelSmall,color=Color(0xFF595959),modifier=Modifier.align(Alignment.End))
                     }
                 }
-            }}
+            }}}
         }
+        messageActions?.let{m->AlertDialog(onDismissRequest={messageActions=null},title={Text("Message actions")},text={Column{Text(m.text.take(200),style=MaterialTheme.typography.bodySmall);if(room.canPost)TextButton(onClick={draft="> "+m.sender.take(100)+": "+m.text.take(350).replace("\n"," ")+"\n\n"+draft;messageActions=null}){Text("↩ Reply with quote")};TextButton(onClick={val clip=attachmentContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager;clip.setPrimaryClip(android.content.ClipData.newPlainText("Schoolday message",m.text));messageActions=null}){Text("Copy text")};if(media[m.id]==null&&polls.none{it.optString("id")==m.id})TextButton(onClick={messageActions=null;val intent=android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,m.text);try{attachmentContext.startActivity(android.content.Intent.createChooser(intent,"Share text"))}catch(_:Exception){status="Sharing unavailable."}}){Text("Share text")};TextButton(onClick={hidden=hidden+m.id;messageActions=null}){Text("Hide in this view")}}},confirmButton={TextButton(onClick={messageActions=null}){Text("Cancel")}})}
         if(status.isNotEmpty())Text(status,modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.labelSmall)
         if(room.canPost&&attachmentLabel.isNotEmpty()){
             Column(Modifier.fillMaxWidth().background(Color.White).padding(8.dp)){

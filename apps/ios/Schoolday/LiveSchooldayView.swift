@@ -239,8 +239,8 @@ struct LiveSchooldayView: View {
                     }
                     Section("Preferences"){
                         Button{page="Notifications"}label:{HStack{Label("Notifications & permissions",systemImage:"bell");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
-                        Button{page="Chats"}label:{HStack{Label("Chats",systemImage:"bubble.left.and.bubble.right");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
-                        Button{page="Rankings"}label:{HStack{Label("Rankings",systemImage:"trophy");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
+                        Button{menuCategory="Connect";joinedRoomID=nil;page="Chats"}label:{HStack{Label("Chats",systemImage:"bubble.left.and.bubble.right");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
+                        Button{menuCategory="Achievements";page="Rankings"}label:{HStack{Label("Rankings",systemImage:"trophy");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
                     }
                     Section("Privacy & account"){PrivateProfileControls(token:session.token)}
                     Section{Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)}
@@ -911,6 +911,11 @@ private struct LiveInstitutionThread:View {
     let back:(()->Void)?
     @State private var messages:[InstitutionRoomMessage]=[]
     @State private var profileMessage:InstitutionRoomMessage?
+    @State private var messageSearch=""
+    @State private var showMessageSearch=false
+    @State private var hiddenMessageIDs:Set<String>=[]
+    private var visibleMessages:[InstitutionRoomMessage]{messages.filter{!hiddenMessageIDs.contains($0.id) && (messageSearch.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || ($0.senderName+" "+$0.text).localizedCaseInsensitiveContains(messageSearch.trimmingCharacters(in:.whitespacesAndNewlines)))}}
+    private func quote(_ m:InstitutionRoomMessage){let excerpt=String(m.text.prefix(350)).replacingOccurrences(of:"\n",with:" ");draft="> "+String(m.senderName.prefix(100))+": "+excerpt+"\n\n"+draft}
     @State private var draft=""
     @State private var status=""
     @State private var loaded=false
@@ -985,11 +990,13 @@ private struct LiveInstitutionThread:View {
                 Menu{
                     if room.id.hasPrefix("community-"){Button("Groups",systemImage:"person.3"){showSubgroups=true}}
                     if room.id.hasPrefix("community-"){Button("Members & admins",systemImage:"person.2"){showMembers=true}}
-                    Button("Search messages",systemImage:"magnifyingglass"){placeholder("Message search")}
+                    Button("Search messages",systemImage:"magnifyingglass"){showMessageSearch.toggle();if !showMessageSearch{messageSearch=""}}
                     Button("Mute notifications",systemImage:"bell.slash"){placeholder("Mute notifications")}
                 }label:{Image(systemName:"ellipsis").rotationEffect(.degrees(90)).frame(width:44,height:44)}.accessibilityLabel("Chat menu")
             }.padding(.horizontal,5).padding(.vertical,4).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
             Divider()
+            if showMessageSearch{HStack{Image(systemName:"magnifyingglass");TextField("Search recent messages",text:$messageSearch);Button{showMessageSearch=false;messageSearch=""}label:{Image(systemName:"xmark.circle.fill")}.accessibilityLabel("Close search")}.padding(12).background(Color(uiColor:.systemBackground))}
+            if !hiddenMessageIDs.isEmpty{Button("Restore hidden messages"){hiddenMessageIDs.removeAll()}.font(.caption).padding(6)}
             ScrollViewReader{proxy in
                 ScrollView{
                     LazyVStack(spacing:7){
@@ -998,7 +1005,12 @@ private struct LiveInstitutionThread:View {
                             .background(Color(red:1,green:0.96,blue:0.83),in:RoundedRectangle(cornerRadius:10)).padding(.horizontal,12)
                         if loaded && online && messages.isEmpty { Text("No messages yet.").foregroundStyle(.secondary).padding() }
                         if !loaded && status.isEmpty {ProgressView("Loading conversation…").padding()}
-                        ForEach(messages){m in
+                        if !messageSearch.isEmpty && visibleMessages.isEmpty{Text("No matching recent messages.").font(.caption).foregroundStyle(.secondary)}
+                        ForEach(Array(visibleMessages.enumerated()),id:\.element.id){index,m in
+                            let day=Date(timeIntervalSince1970:Double(m.created)/1000)
+                            if index==0 || !Calendar.current.isDate(day,inSameDayAs:Date(timeIntervalSince1970:Double(visibleMessages[index-1].created)/1000)){
+                                Text(day.formatted(date:.abbreviated,time:.omitted)).font(.caption.weight(.medium)).foregroundStyle(Color(white:0.30)).padding(.horizontal,12).padding(.vertical,5).background(Color.white.opacity(0.85),in:Capsule()).frame(maxWidth:.infinity)
+                            }
                             HStack(alignment:.bottom,spacing:6){
                                 if m.own{Spacer(minLength:42)}
                                 else{
@@ -1024,7 +1036,12 @@ private struct LiveInstitutionThread:View {
                                     .shadow(color:.black.opacity(0.05),radius:1,y:1)
                                 }
                                 if !m.own{Spacer(minLength:32)}
-                            }.id(m.id)
+                            }.id(m.id).contextMenu{
+                                if room.canPost{Button("Reply with quote",systemImage:"arrowshape.turn.up.left"){quote(m)}}
+                                Button("Copy text",systemImage:"doc.on.doc"){UIPasteboard.general.string=m.text}
+                                if !photoIDs.contains(m.id) && polls[m.id]==nil{ShareLink(item:m.text){Label("Share text",systemImage:"square.and.arrow.up")}}
+                                Button("Hide in this view",systemImage:"eye.slash"){hiddenMessageIDs.insert(m.id)}
+                            }
                         }
                         if !accessDenied{
                             ForEach(mediaQueue.filter{entry in !messages.contains{$0.id==entry.id}}){entry in
@@ -1050,7 +1067,7 @@ private struct LiveInstitutionThread:View {
                 .background(Color(red:0.94,green:0.92,blue:0.88))
                 .onChange(of:mediaQueue.last?.id){_,id in if let id{proxy.scrollTo(id,anchor:.bottom)}}
                 .onChange(of:messages.last?.id){old,new in
-                    if let new,old == nil || messages.last?.own == true {proxy.scrollTo(new,anchor:.bottom)}
+                    if messageSearch.isEmpty,let new,old == nil || messages.last?.own == true {proxy.scrollTo(new,anchor:.bottom)}
                 }
             }
             if !status.isEmpty{Text(status).font(.caption).foregroundStyle(.secondary).padding(8)}
