@@ -521,13 +521,18 @@ struct LiveSchooldayView: View {
             catch {if let expiry=current.expiresAt,expiry<=Int64(Date().timeIntervalSince1970*1000),session?.token==current.token{reset()}}
         }else if restoring {
             guard let token=LiveSessionStore.load() else {restoring=false;return}
-            do {let restored:LiveSession=try await liveRequest("/v1/auth/session",token:token);if restoring{cacheSession(restored);session=restored;restoring=false}}
-            catch let e as LiveError where e.status==401 || e.status==403 {if restoring{reset();restoring=false}}
-            catch {
-                if restoring,!Task.isCancelled,let cached=LiveRoomCache.load(OfflineSessionSnapshot.self,token:token,key:"session"),cached.expiresAt>Int64(Date().timeIntervalSince1970*1000){
-                    session=LiveSession(token:token,user:cached.user,welcomePointsGranted:nil,expiresAt:cached.expiresAt);restoring=false
-                }
+            // Restore the locally authenticated session before waiting for a network response.
+            if !Task.isCancelled,let cached=LiveRoomCache.load(OfflineSessionSnapshot.self,token:token,key:"session"),cached.expiresAt>Int64(Date().timeIntervalSince1970*1000){
+                session=LiveSession(token:token,user:cached.user,welcomePointsGranted:nil,expiresAt:cached.expiresAt);restoring=false
             }
+            do {
+                let restored:LiveSession=try await liveRequest("/v1/auth/session",token:token)
+                if !Task.isCancelled,restoring || session?.token==token{cacheSession(restored);session=restored;restoring=false}
+            }
+            catch let e as LiveError where e.status==401 || e.status==403 {
+                if restoring || session?.token==token{reset();restoring=false}
+            }
+            catch {}
         }
     }
     private func sendLoginCode(registration:Bool) {
