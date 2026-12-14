@@ -37,3 +37,11 @@ test('registration accepts JPN domestic, overseas and unknown codes and rejects 
  assert.equal(registrationIdentity('100101010099',1910,now).age,116);
  assert.equal(registrationIdentity('100101010099',2010,now).age,16);
 });
+
+ test('automatic adult purchase eligibility rejects a plausible minor century',()=>{
+ const now=new Date('2026-12-14T00:00:00Z');
+ assert.ok(registrationIdentity('790101060001',undefined,now));
+ assert.ok(registrationIdentity('080101060001',undefined,now));
+ assert.equal(registrationIdentity('100101060001',undefined,now),null);
+ assert.equal(registrationIdentity('080101000001',undefined,now),null);
+ });

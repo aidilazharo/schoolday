@@ -1994,7 +1994,7 @@ private struct LivePaymentSections:View {
     private let root="/v1/auth/payments"
     private var appleBlockerTitle:String{
         switch wallet?.purchaseStatus?.apple{
-        case "authorization_required":return "Purchase authorization required"
+        case "authorization_required":return "Adult age confirmation required"
         case "checkout_disabled":return "Purchases temporarily paused"
         case "configuration_required":return "App Store setup incomplete"
         default:return "Purchases unavailable"
@@ -2002,7 +2002,7 @@ private struct LivePaymentSections:View {
     }
     private var appleBlocker:String{
         switch wallet?.purchaseStatus?.apple{
-        case "authorization_required":return "Contact Schoolday support to verify adult purchase eligibility. Then refresh your wallet."
+        case "authorization_required":return "Confirm your registration NRIC once to unlock purchases if eligible. If age is ambiguous or a restriction applies, contact support."
         case "checkout_disabled":return "Schoolday has paused new Apple purchases. You can still use your existing points."
         case "configuration_required":return "Schoolday needs to complete its Apple payment configuration before you can buy points."
         default:return "Refresh your wallet to check whether Apple purchases are available."
@@ -2038,14 +2038,14 @@ private struct LivePaymentSections:View {
                         purchaseNotice(appleBlockerTitle,appleBlocker,icon:"lock.circle")
                         if wallet.purchaseStatus?.apple == "authorization_required"{
                             DisclosureGroup("Check age using Malaysian NRIC",isExpanded:$showAgeCheck){
-                                Text("Enter the NRIC used during registration and your full birth year. This checks age only, not identity or payment authorization.").font(.footnote).foregroundStyle(.secondary)
+                                Text("Enter the NRIC used during registration and your full birth year. Eligible adults can unlock purchases automatically. This does not independently verify identity.").font(.footnote).foregroundStyle(.secondary)
                                 SecureField("Registration NRIC",text:$ageNRIC).keyboardType(.numberPad)
                                 TextField("Full birth year (YYYY)",text:$ageBirthYear).keyboardType(.numberPad)
                                 Button{Task{await checkNRICAge()}}label:{
                                     if ageCheckBusy{ProgressView()}else{Label("Check age",systemImage:"person.badge.shield.checkmark")}
                                 }.disabled(ageCheckBusy || ageNRIC.isEmpty || ageBirthYear.count != 4)
                                 if let declaredAdult{
-                                    purchaseNotice(declaredAdult ? "Age 18 or older":"Under 18",declaredAdult ? "Your registered NRIC indicates adult age. Verified purchase authorization is still required." : "This age does not meet the adult purchase requirement.",icon:declaredAdult ? "checkmark.circle":"lock.circle")
+                                    purchaseNotice(declaredAdult ? "Age 18 or older":"Under 18",declaredAdult ? "Your registered NRIC indicates adult age. If the date is ambiguous or your account is restricted, additional verification is needed." : "This age does not meet the adult purchase requirement.",icon:declaredAdult ? "checkmark.circle":"lock.circle")
                                 }
                                 if !ageCheckError.isEmpty{Text(ageCheckError).font(.footnote).foregroundStyle(.secondary)}
                             }.onChange(of:showAgeCheck){_,expanded in
@@ -2113,7 +2113,7 @@ private struct LivePaymentSections:View {
         defer{ageCheckBusy=false;ageNRIC="";ageBirthYear=""}
         do{
             let result:PrivateIdentityResponse=try await liveRequest("/v1/auth/me/identity-preview",["nric":ageNRIC,"birthYear":year],token:token)
-            if showAgeCheck && !Task.isCancelled{declaredAdult=result.profile.age>=18}
+            if showAgeCheck && !Task.isCancelled{declaredAdult=result.profile.age>=18;await load()}
         }catch{
             if showAgeCheck && !Task.isCancelled{ageCheckError="Age check failed. Check your registration NRIC and birth year, or try again later."}
         }

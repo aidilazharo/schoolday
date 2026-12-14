@@ -72,6 +72,6 @@ export async function recordVerifiedAdjustment(db,input,now=Date.now()){
 
 export async function hasVerifiedPurchaseAuthorization(db,userId,now=Date.now()){
  if(!uuid(userId))return false;
- const result=await db.query('SELECT EXISTS(SELECT 1 FROM production_payment_authorizations WHERE user_id=$1 AND verified_at<=$2 AND expires_at>$2 AND revoked_at IS NULL) AS allowed',[userId,now]);
+ const result=await db.query('SELECT EXISTS(SELECT 1 FROM users u WHERE u.id=$1 AND (EXISTS(SELECT 1 FROM production_payment_authorizations a WHERE a.user_id=u.id AND a.verified_at<=$2 AND a.expires_at>$2 AND a.revoked_at IS NULL) OR (u.nric_adult_confirmed AND NOT EXISTS(SELECT 1 FROM production_payment_authorizations a WHERE a.user_id=u.id AND (a.revoked_at IS NOT NULL OR a.expires_at<=$2))))) AS allowed',[userId,now]);
  return result.rows[0]?.allowed===true;
 }

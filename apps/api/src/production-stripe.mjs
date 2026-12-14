@@ -7,7 +7,7 @@ const pi=/^pi_[A-Za-z0-9_]+$/;
 const cs=/^cs_live_[A-Za-z0-9_]+$/;
 const stripeSecret=env=>/^(sk|rk)_live_[A-Za-z0-9]+$/.test(env.STRIPE_SECRET_KEY||'')&&/^whsec_[A-Za-z0-9]+$/.test(env.STRIPE_WEBHOOK_SECRET||'');
 export const productionStripeEnabled=env=>env.SCHOOLDAY_PAYMENTS_MODE==='production'&&env.SCHOOLDAY_STRIPE_LIVE_CHECKOUT==='true'&&stripeSecret(env);
-const ready=async(one,pool)=>Boolean((await one(pool,"SELECT to_regclass('production_checkout_intents') IS NOT NULL AND to_regclass('production_wallet_spends') IS NOT NULL AND to_regclass('production_payment_orders') IS NOT NULL AND to_regclass('production_payment_authorizations') IS NOT NULL AND to_regclass('production_payment_adjustments') IS NOT NULL AS ready",[]))?.ready);
+const ready=async(one,pool)=>Boolean((await one(pool,"SELECT to_regclass('production_checkout_intents') IS NOT NULL AND to_regclass('production_wallet_spends') IS NOT NULL AND to_regclass('production_payment_orders') IS NOT NULL AND to_regclass('production_payment_authorizations') IS NOT NULL AND to_regclass('production_payment_adjustments') IS NOT NULL AND EXISTS(SELECT 1 FROM information_schema.columns WHERE table_schema='public' AND table_name='users' AND column_name='nric_adult_confirmed') AS ready",[]))?.ready);
 const userLock=(db,id)=>db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['live-wallet:'+id]);
 const retainedSQL="CASE WHEN COALESCE(a.disputed,false) THEN 0 ELSE GREATEST(0,o.credits-CEIL(o.credits::numeric*LEAST(o.amount_minor,COALESCE(a.refunded,0))/o.amount_minor)) END";
 async function wallet(db,one,id){
@@ -26,7 +26,7 @@ export function validLiveCheckout(o,intent){
  return !!intent&&o?.livemode===true&&o.mode==='payment'&&o.payment_status==='paid'&&o.currency==='myr'&&o.amount_total===intent.amount_minor&&cs.test(o.id||'')&&o.id===intent.checkout_id&&pi.test(o.payment_intent||'')&&o.metadata?.schoolday_order===intent.id;
 }
 export async function productionRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,env,packages}){
- if(!await ready(one,pool))fail(503,'Production wallet requires approved migrations 016 and 017');
+ if(!await ready(one,pool))fail(503,'Production wallet requires approved payment and age eligibility migrations');
  const id=user.id;
  if(path===root&&req.method==='GET'){
   await rate('production-wallet:read:'+id,120);
