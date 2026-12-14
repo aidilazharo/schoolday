@@ -229,7 +229,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
         const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
-        return await (path.startsWith('/v1/auth/payments')?paymentRoute:path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage,currentDigest:digest('session',match[1])});
+        return await (path.startsWith('/v1/auth/payments')?paymentRoute:path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage,directory,currentDigest:digest('session',match[1])});
       }
       if(req.method!=='POST')fail(405,'Method not allowed');
       if(path==='/v1/auth/register'||path==='/v1/auth/login'){
@@ -245,6 +245,8 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           if(identity.age<18)fail(400,'Registration age requirement not met.');
         }
         await rate('auth:global',120);await rate('auth:email:'+email,5);
+        const primaryInstitutionId=kind==='register'&&typeof b.primaryInstitutionId==='string'&&b.primaryInstitutionId?b.primaryInstitutionId:null;
+        if(primaryInstitutionId&&!directory?.institutions?.some(i=>i.id===primaryInstitutionId))fail(400,'Choose a valid primary institution from the directory.');
         const nd=nric?digest('nric',nric):null;
         const adultConfirmed=kind==='register' && registrationIdentity(nric,undefined,new Date(clock()))!==null;
         if(nd)await rate('auth:nric:'+nd,5);
@@ -257,7 +259,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           const previous=await one(db,'SELECT * FROM challenges WHERE email=$1 AND kind=$2 ORDER BY expires DESC LIMIT 1 FOR UPDATE',[email,kind]);
           const issued=issueLoginCode({digest,id,email,kind,name,nricDigest:nd,previous,now:clock(),ttl:TTL});
           await db.query('DELETE FROM challenges WHERE email=$1 AND kind=$2',[email,kind]);
-          await db.query('INSERT INTO challenges(id,email,kind,name,nric_digest,code_digest,expires,attempts,nric_adult_confirmed) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9)',[id,email,kind,name,nd,issued.stored,issued.expires,issued.attempts,adultConfirmed]);
+          await db.query('INSERT INTO challenges(id,email,kind,name,nric_digest,code_digest,expires,attempts,nric_adult_confirmed,primary_institution_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[id,email,kind,name,nd,issued.stored,issued.expires,issued.attempts,adultConfirmed,primaryInstitutionId]);
           return issued;
         });
         // Keep the challenge on temporary delivery failure so a retry can resend it.
@@ -281,7 +283,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           let welcomePointsGranted=0;
           if(r.kind==='register'){
             // Read the actual database default from the newly inserted row. Legacy schemas report zero; never invent or re-award points on login.
-            const u=await db.query("INSERT INTO users(id,name,email,nric_digest,created,nric_adult_confirmed) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT DO NOTHING RETURNING id, COALESCE((to_jsonb(users)->>'welcome_points')::integer,0) AS welcome_points",[randomUUID(),r.name,r.email,r.nric_digest,clock(),r.nric_adult_confirmed===true]);
+            const u=await db.query("INSERT INTO users(id,name,email,nric_digest,created,nric_adult_confirmed,primary_institution_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id, COALESCE((to_jsonb(users)->>'welcome_points')::integer,0) AS welcome_points",[randomUUID(),r.name,r.email,r.nric_digest,clock(),r.nric_adult_confirmed===true,r.primary_institution_id??null]);
             if(!u.rowCount)return null;
             welcomePointsGranted=Number(u.rows[0].welcome_points);
           }

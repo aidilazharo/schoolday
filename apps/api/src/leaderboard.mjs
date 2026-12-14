@@ -16,7 +16,7 @@ const query=`WITH participants AS (
 ), selected AS (
  SELECT *,row_number() OVER(ORDER BY points DESC,id) AS rank FROM ranked
 )
-SELECT s.id,s.points,s.rank,u.name,u.email,m.enabled AS name_consent FROM selected s JOIN users u ON u.id=s.id LEFT JOIN leaderboard_members m ON m.user_id=s.id WHERE `;
+SELECT s.id,s.points,s.rank,u.name,u.email,to_jsonb(u)->>'primary_institution_id' AS primary_institution_id,m.enabled AS name_consent FROM selected s JOIN users u ON u.id=s.id LEFT JOIN leaderboard_members m ON m.user_id=s.id WHERE `;
  // Session-scoped opaque identifiers prevent public ranking entries exposing user IDs.
 export function defaultNameAdults(env=process.env){
  const explicit=(env.SCHOOLDAY_PUBLIC_PROFILE_DEFAULT_VISIBLE_ADULT_EMAILS||'').split(',');
@@ -55,13 +55,13 @@ export async function roomSenderPublicProfile({pool,viewerId,roomId,messageId,se
  const showRoomName=row.name_consent!==false&&typeof row.name==='string'&&row.name.trim().length>0;
  return {fullName:showRoomName?row.name.toUpperCase():'Schoolday member',publicProfile:false};
 }
-export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest}){
+export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest,directory}){
  const id=user.id;
  const verifiedAdults=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
  const defaultAdults=defaultNameAdults();
  const eligible=typeof user.email==='string'&&verifiedAdults.has(user.email.toLowerCase());
  if(typeof currentDigest!=='string'||!currentDigest)fail(503,'Rankings unavailable');
- const top=async()=>{const {rows}=await pool.query(query+'s.rank<=10 ORDER BY s.rank');return rows.map(r=>rankingView(r,id,currentDigest,verifiedAdults,defaultAdults));};
+ const top=async()=>{const {rows}=await pool.query(query+'s.rank<=10 ORDER BY s.rank');return rows.map(r=>{const view=rankingView(r,id,currentDigest,verifiedAdults,defaultAdults);const selected=(view.publicProfile||r.id===id)&&r.primary_institution_id?directory?.institutions?.find(i=>i.id===r.primary_institution_id):null;return selected?{...view,primaryInstitution:{id:selected.id,name:selected.name}}:view;});};
  const ready=await one(pool,"SELECT to_regclass('leaderboard_members') IS NOT NULL AS ready",[]);
  if(!ready?.ready)fail(503,'Rankings require database migration 010');
  if(path===root&&req.method==='GET'){

@@ -120,6 +120,9 @@ struct LiveSchooldayView: View {
     @State private var registering = false
     @State private var registrationConsent = false
     @State private var birthYear = ""
+    @State private var primaryInstitutionId=""
+    @State private var primaryInstitutionSearch=""
+    @State private var registrationInstitutions:[PublicInstitution]=[]
     private var nricError:String?{registrationNricError(nric,birthYear)}
     @State private var service: LiveServiceStatus?
     @State private var serviceError = false
@@ -313,6 +316,11 @@ struct LiveSchooldayView: View {
                                 TextField("Full name",text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters)
                                 TextField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad).onChange(of:nric){_,v in nric=String(v.filter{"0123456789-".contains($0)}.prefix(14));registrationConsent=false}
                                 TextField("Birth year (YYYY)",text:$birthYear).keyboardType(.numberPad).onChange(of:birthYear){_,v in birthYear=String(v.filter{"0123456789".contains($0)}.prefix(4));registrationConsent=false}
+                                TextField("Search primary institution",text:$primaryInstitutionSearch)
+                                Picker("Primary institution (optional)",selection:$primaryInstitutionId){Text("Not selected").tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || primaryInstitutionSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(primaryInstitutionSearch)}.prefix(100))){Text($0.name).tag($0.id)}}
+                                .onChange(of:primaryInstitutionId){_,_ in registrationConsent=false}
+                                .task{if let pack:PublicInstitutionPack=try? await liveRequest("/v1/institutions/MY"),pack.valid{registrationInstitutions=pack.institutions}}
+                                Text("Self-declared affiliation. Your institution may appear with your name if public rankings are enabled.").font(.caption2).foregroundStyle(.secondary)
                                 if !nric.isEmpty,let nricError{Text(nricError).font(.caption).foregroundStyle(.red)}
                             }
                             TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}
@@ -329,7 +337,7 @@ struct LiveSchooldayView: View {
                             Button("Verify code") { perform {
                                 guard let challenge else { return }
                                 let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);cacheSession(verified);session=verified
-                                code="";self.challenge=nil;name="";nric="";email="";birthYear="";status=verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : ""
+                                code="";self.challenge=nil;name="";nric="";email="";birthYear="";primaryInstitutionId="";primaryInstitutionSearch="";status=verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : ""
                             } }.disabled(busy || code.count != 6)
                             if !registering{Button(resendSeconds>0 ? "Resend in "+String(resendSeconds)+"s":"Resend same code"){sendLoginCode(registration:false)}.disabled(busy || resendSeconds>0)}
                             Button(resendSeconds > 0 ? "Change email · resend in \(resendSeconds)s" : "Use another email or request a new code") { challenge=nil;code="";status="" }.disabled(busy)
@@ -540,7 +548,7 @@ struct LiveSchooldayView: View {
         guard resendSeconds == 0, !registration || (registrationConsent && nricError == nil) else { return }
         perform {
             var b:[String:Any]=["email":email]
-            if registration { b["fullName"]=name; b["nric"]=nric; b["birthYear"]=Int(birthYear)!; b["adult"]=nricError == nil; b["consent"]=registrationConsent }
+            if registration { b["fullName"]=name; b["nric"]=nric; b["birthYear"]=Int(birthYear)!; b["primaryInstitutionId"]=primaryInstitutionId; b["adult"]=nricError == nil; b["consent"]=registrationConsent }
             let r:LiveChallenge=try await liveRequest(registration ? "/v1/auth/register" : "/v1/auth/login",b)
             challenge=r.requestId; nric=""; resendSeconds=60; status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
             Task { @MainActor in
@@ -1746,7 +1754,8 @@ private struct LiveMeView:View {
 
 private let liveLearnModules:Set<String>=["Quiz","Courses","Materials","Assignments","Grades","Research"]
 private struct LiveRankMember:Decodable,Identifiable {
-    let id:String;let fullName:String;let points:Int;let rank:Int;let institutions:[String];let publicProfile:Bool?
+    struct PrimaryInstitution:Decodable{let id:String;let name:String}
+    let id:String;let fullName:String;let points:Int;let rank:Int;let institutions:[String];let publicProfile:Bool?;let primaryInstitution:PrimaryInstitution?
 }
 private struct LiveRankings:Decodable {let leaders:[LiveRankMember];let enabled:Bool;let automatic:Bool?}
 private struct LiveRankProfile:Decodable {let profile:LiveRankMember}
@@ -1821,7 +1830,7 @@ private struct LiveLeaderboardSection:View {
                 else {
                     ForEach(data.leaders){r in
                         Button{perform{let response:LiveRankProfile=try await liveRequest(root+"/profile/"+r.id,token:token);profile=response.profile}}label:{
-                            HStack(spacing:10){Text(String(r.rank)).font(.headline);Text(r.fullName).font(.headline);Spacer();Text(String(r.points)+" pts").font(.subheadline.bold())}
+                            HStack(spacing:10){Text(String(r.rank)).font(.headline);if let school=r.primaryInstitution{GroupAvatar(channel:liveInstitutionLogoChannel(school.id),title:school.name,size:34)};VStack(alignment:.leading,spacing:3){Text(r.fullName).font(.headline);if let school=r.primaryInstitution{Text(school.name).font(.caption2).foregroundStyle(.secondary)}};Spacer();Text(String(r.points)+" pts").font(.subheadline.bold())}.foregroundStyle(Color.primary)
                         }
                     }
                 }

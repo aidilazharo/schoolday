@@ -86,8 +86,10 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     var nric by remember{mutableStateOf("")}
     var email by remember{mutableStateOf("")}
     var birthYear by remember{mutableStateOf("")}
+    var primaryInstitutionId by remember{mutableStateOf("")};var primaryInstitutionSearch by remember{mutableStateOf("")};var primaryInstitutions by remember{mutableStateOf(emptyList<JSONObject>())};var primaryInstitutionMenu by remember{mutableStateOf(false)}
+    LaunchedEffect(registering){if(registering)try{val a=LiveTransport.request("/v1/institutions/MY").getJSONArray("institutions");primaryInstitutions=(0 until a.length()).map{a.getJSONObject(it)}}catch(e:CancellationException){throw e}catch(_:Exception){primaryInstitutions=emptyList()}}
     val nricError=registrationNricError(nric,birthYear)
-    var registrationConsent by remember(registering,fullName,nric,email,birthYear){mutableStateOf(false)}
+    var registrationConsent by remember(registering,fullName,nric,email,birthYear,primaryInstitutionId){mutableStateOf(false)}
     var challenge by remember{mutableStateOf("")}
     var resendSeconds by remember{mutableStateOf(0)}
     LaunchedEffect(resendSeconds){if(resendSeconds>0){delay(1000);resendSeconds--}}
@@ -155,7 +157,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     }
     fun sendLoginCode(registration:Boolean){if(resendSeconds>0||(registration&&(!registrationConsent||nricError!=null)))return;act{
         val b=JSONObject().put("email",email)
-        if(registration)b.put("fullName",fullName).put("nric",nric).put("birthYear",birthYear.toInt()).put("adult",nricError==null).put("consent",registrationConsent)
+        if(registration)b.put("fullName",fullName).put("nric",nric).put("birthYear",birthYear.toInt()).put("primaryInstitutionId",primaryInstitutionId).put("adult",nricError==null).put("consent",registrationConsent)
         val v=LiveTransport.request(if(registration)"/v1/auth/register" else "/v1/auth/login",b)
         challenge=v.getString("requestId");nric="";resendSeconds=60;status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
@@ -284,6 +286,9 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     OutlinedTextField(fullName,{fullName=it.uppercase(java.util.Locale.ROOT)},label={Text("Full name")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     OutlinedTextField(nric,{nric=it.filter{ch->ch in '0'..'9'||ch=='-'}.take(14)},label={Text("NRIC (12 digits)")},singleLine=true,modifier=Modifier.fillMaxWidth())
                     OutlinedTextField(birthYear,{birthYear=it.filter{ch->ch in '0'..'9'}.take(4)},label={Text("Birth year (YYYY)")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(primaryInstitutionSearch,{primaryInstitutionSearch=it},label={Text("Search primary institution")},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    Box{OutlinedButton(onClick={primaryInstitutionMenu=true},modifier=Modifier.fillMaxWidth()){Text(primaryInstitutions.firstOrNull{it.optString("id")==primaryInstitutionId}?.optString("name")?:"Primary institution (optional)")};DropdownMenu(expanded=primaryInstitutionMenu,onDismissRequest={primaryInstitutionMenu=false}){DropdownMenuItem(text={Text("Not selected")},onClick={primaryInstitutionId="";primaryInstitutionMenu=false});primaryInstitutions.filter{it.optString("name").contains(primaryInstitutionSearch,ignoreCase=true)}.take(100).forEach{school->DropdownMenuItem(text={Text(school.optString("name"))},onClick={primaryInstitutionId=school.optString("id");primaryInstitutionMenu=false})}}}
+                    Text("Self-declared affiliation. Your institution may appear with your name if public rankings are enabled.",style=MaterialTheme.typography.bodySmall)
                     if(nric.isNotEmpty()&&nricError!=null)Text(nricError,color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 }
                 OutlinedTextField(email,{email=it},label={Text("Email")},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -302,7 +307,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                 Button(onClick={act{
                     val v=LiveTransport.request("/v1/auth/verify",JSONObject().put("requestId",challenge).put("code",code))
                     val verified=parseLiveSession(v);LiveSessionStore.save(context,verified.token);session=verified
-                    challenge="";code="";nric="";fullName="";email="";birthYear="";if(v.optInt("welcomePointsGranted",0)==100)status="Welcome to Schoolday! You received 100 activity points."
+                    challenge="";code="";nric="";fullName="";email="";birthYear="";primaryInstitutionId="";primaryInstitutionSearch="";if(v.optInt("welcomePointsGranted",0)==100)status="Welcome to Schoolday! You received 100 activity points."
                 }},enabled=!busy&&code.length==6){Text("Verify code")}
                 if(!registering)TextButton(onClick={sendLoginCode(false)},enabled=!busy&&resendSeconds==0){Text(if(resendSeconds>0)"Resend in "+resendSeconds+"s" else "Resend same code")}
                 TextButton(onClick={challenge="";code="";status=""},enabled=!busy){Text(if(resendSeconds>0)"Change email · resend in ${resendSeconds}s" else "Use another email or request a new code")}
