@@ -6,6 +6,7 @@ import os
 import re
 import sys
 import time
+from datetime import datetime, timezone, timedelta
 from urllib.parse import quote, urlparse
 
 PACKAGE = "com.schoolday.aidilazhar"
@@ -181,7 +182,101 @@ def apple_testers(session, group, key):
              json={"data": [relation("betaTesters", i) for i in sorted(missing)]})
 
 
-def apple_manage(session, apply):
+def uploaded_at(build):
+    value = build["attributes"].get("uploadedDate")
+    if not isinstance(value, str):
+        raise Blocked("Build upload timestamp missing")
+    stamp = datetime.fromisoformat(value.replace("Z", "+00:00"))
+    if stamp.tzinfo is None:
+        raise Blocked("Build upload timestamp lacks timezone")
+    return stamp
+
+
+def retention_candidate(old, successor, now):
+    a = old["attributes"]
+    b = successor["attributes"]
+    return (old["id"] != successor["id"] and a.get("expired") is False
+            and a.get("processingState") == "VALID"
+            and b.get("expired") is False and b.get("processingState") == "VALID"
+            and uploaded_at(old) < uploaded_at(successor)
+            and now - uploaded_at(old) >= timedelta(hours=24))
+
+
+def beta_states(session, build_id):
+    linkage = call(session, "GET", APPLE + f"/v1/builds/{identifier(build_id)}/relationships/buildBetaDetail").get("data")
+    if not linkage:
+        raise Blocked("Build beta details unavailable")
+    return call(session, "GET", APPLE + f"/v1/buildBetaDetails/{identifier(linkage['id'])}")["data"]["attributes"]
+
+
+def apple_cleanup(session, builds, groups):
+    if not flag("SCHOOLDAY_AUTO_EXPIRE_OLD_TEST_BUILDS"):
+        raise Blocked("24-hour TestFlight expiry is not enabled")
+    version = os.getenv("SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER", "")
+    matches = [b for b in builds if b["attributes"].get("version") == version
+               and b["attributes"].get("expired") is False
+               and b["attributes"].get("processingState") == "VALID"]
+    if len(matches) != 1:
+        print("Retention skipped: approved successor unavailable or ambiguous")
+        return
+    successor = matches[0]
+    # Never clean up against an older approval while a newer valid build exists.
+    if any(b["attributes"].get("expired") is False and b["attributes"].get("processingState") == "VALID"
+           and uploaded_at(b) > uploaded_at(successor) for b in builds):
+        print("Retention skipped: a newer valid build awaits approval")
+        return
+    sid = identifier(successor["id"])
+    detail = beta_states(session, sid)
+    if detail.get("internalBuildState") not in READY:
+        print("Retention skipped: replacement not internally ready")
+        return
+    if flag("IOS_EXTERNAL_TESTFLIGHT_ENABLED") and detail.get("externalBuildState") not in READY:
+        print("Retention skipped: replacement not externally ready")
+        return
+    # Fetch all group memberships before any expiry. No production or review mutation.
+    memberships = []
+    for g in groups:
+        gid = identifier(g["id"])
+        members = {b["id"] for b in apple_pages(session, f"/v1/betaGroups/{gid}/builds", {"limit": 200})}
+        memberships.append((g, members))
+    if not any(g["attributes"].get("isInternalGroup") is True and sid in ids for g, ids in memberships):
+        print("Retention skipped: successor has no verified internal group")
+        return
+    if flag("IOS_EXTERNAL_TESTFLIGHT_ENABLED") and not any(
+        g["attributes"].get("isInternalGroup") is False and sid in ids for g, ids in memberships):
+        print("Retention skipped: successor has no verified external group")
+        return
+    now = datetime.now(timezone.utc)
+    expired = 0
+    # Bound each run, fail closed on unknown metadata or permissions.
+    for old in builds:
+        if expired >= 20:
+            break
+        if not retention_candidate(old, successor, now):
+            continue
+        bid = identifier(old["id"])
+        if any((bid in ids or g["attributes"].get("hasAccessToAllBuilds") is True)
+               and (sid not in ids or (g["attributes"].get("isInternalGroup") is False
+                                      and detail.get("externalBuildState") not in READY))
+               for g, ids in memberships):
+            continue
+        linkage = call(session, "GET", APPLE + f"/v1/builds/{bid}/relationships/appStoreVersion")
+        if "data" not in linkage or linkage["data"] is not None:
+            continue
+        if next(apple_pages(session, f"/v1/builds/{bid}/individualTesters", {"limit": 1}), None) is not None:
+            continue
+        states = beta_states(session, bid)
+        if states.get("internalBuildState") not in READY or states.get("externalBuildState") not in (
+                READY | {"READY_FOR_BETA_SUBMISSION", "BETA_REJECTED", "NOT_APPLICABLE"}):
+            continue
+        call(session, "PATCH", APPLE + f"/v1/builds/{bid}", json={"data": {
+            "type": "builds", "id": bid, "attributes": {"expired": True}}})
+        expired += 1
+        print(f"Expired superseded TestFlight build {old['attributes']['version']} (24-hour retention)")
+    print(f"Retention complete: {expired} builds expired")
+
+
+def apple_manage(session, apply, cleanup=False):
     app = call(session, "GET", APPLE + f"/v1/apps/{APP}")["data"]
     if app["attributes"]["bundleId"] != PACKAGE:
         raise Blocked("Unexpected Apple app identity")
@@ -200,6 +295,8 @@ def apple_manage(session, apply):
             if linkage:
                 detail = call(session, "GET", APPLE + f"/v1/buildBetaDetails/{identifier(linkage['id'])}")["data"]["attributes"]
                 print(f"  internal={detail.get('internalBuildState')}; external={detail.get('externalBuildState')}")
+    if cleanup:
+        apple_cleanup(session, builds, groups)
     if not apply:
         return
     version = os.getenv("SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER", "")
@@ -264,7 +361,10 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("platform", choices=["android", "ios"])
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--cleanup", action="store_true", help="Expire eligible older TestFlight builds")
     args = parser.parse_args()
+    if args.cleanup and (args.platform != "ios" or args.apply):
+        raise Blocked("Retention runs separately from promotion and only on iOS")
     if args.apply and not flag("SCHOOLDAY_AUTO_TEST_PROMOTION"):
         raise Blocked("Test promotion is not enabled")
     if args.platform == "android":
@@ -285,7 +385,7 @@ def main():
                            headers={"kid": os.environ["APP_STORE_CONNECT_KEY_ID"], "typ": "JWT"})
         with requests.Session() as session:
             session.headers["Authorization"] = "Bearer " + token
-            apple_manage(session, args.apply)
+            apple_manage(session, args.apply, args.cleanup)
 
 
 if __name__ == "__main__":

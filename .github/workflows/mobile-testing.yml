@@ -12,6 +12,10 @@ on:
         description: Apply explicitly approved beta promotions (never production)
         type: boolean
         default: false
+      cleanup:
+        description: Expire eligible old TestFlight builds (separate from apply)
+        type: boolean
+        default: false
       platform:
         description: Platform
         type: choice
@@ -98,6 +102,8 @@ jobs:
           SCHOOLDAY_AUTO_TEST_PROMOTION: ${{ vars.SCHOOLDAY_AUTO_TEST_PROMOTION }}
           SCHOOLDAY_AUTO_BETA_REVIEW: ${{ vars.SCHOOLDAY_AUTO_BETA_REVIEW }}
           SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER: ${{ vars.SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER }}
+          SCHOOLDAY_AUTO_EXPIRE_OLD_TEST_BUILDS: ${{ vars.SCHOOLDAY_AUTO_EXPIRE_OLD_TEST_BUILDS }}
+          CLEANUP: ${{ vars.SCHOOLDAY_AUTO_EXPIRE_OLD_TEST_BUILDS == 'true' && (github.event_name == 'schedule' || (github.event_name == 'workflow_dispatch' && inputs.cleanup)) }}
           SCHOOLDAY_IOS_INTERNAL_GROUP: ${{ vars.SCHOOLDAY_IOS_INTERNAL_GROUP }}
           SCHOOLDAY_IOS_EXTERNAL_GROUP: ${{ vars.SCHOOLDAY_IOS_EXTERNAL_GROUP }}
           SCHOOLDAY_IOS_PUBLIC_TESTER_LIMIT: ${{ vars.SCHOOLDAY_IOS_PUBLIC_TESTER_LIMIT }}
@@ -108,4 +114,5 @@ jobs:
           set -euo pipefail
           args=()
           if [[ "$APPLY" == true ]]; then args+=(--apply); fi
+          if [[ "$CLEANUP" == true ]]; then args+=(--cleanup); fi
           python scripts/manage-mobile-testing.py ios "${args[@]}"

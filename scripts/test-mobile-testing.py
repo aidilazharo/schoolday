@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from datetime import datetime, timezone, timedelta
 
 spec = importlib.util.spec_from_file_location("manager", Path(__file__).with_name("manage-mobile-testing.py"))
 m = importlib.util.module_from_spec(spec)
@@ -41,6 +42,18 @@ class PromotionTests(unittest.TestCase):
     def test_preserves_release_notes(self):
         result = m.promote_payload(track(8), track(7), 8, "alpha")
         self.assertEqual(result["releases"][0]["releaseNotes"], track(8)["releases"][0]["releaseNotes"])
+
+    def test_retention_age_and_successor(self):
+        now = datetime(2026, 12, 15, tzinfo=timezone.utc)
+        def build(i, age, expired=False):
+            return {"id": str(i), "attributes": {"uploadedDate": (now - timedelta(hours=age)).isoformat(),
+                    "processingState": "VALID", "expired": expired}}
+        successor = build(3, 1)
+        self.assertTrue(m.retention_candidate(build(1, 25), successor, now))
+        self.assertFalse(m.retention_candidate(build(2, 23), successor, now))
+        self.assertFalse(m.retention_candidate(successor, successor, now))
+        self.assertFalse(m.retention_candidate(build(1, 25, True), successor, now))
+        self.assertFalse(m.retention_candidate(build(4, 0), successor, now))
 
     def test_identifier(self):
         with self.assertRaises(m.Blocked):

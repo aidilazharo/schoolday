@@ -43,3 +43,6 @@ or review completes. Scheduled monitoring never changes releases, groups or link
 The implementation uses fake/unit tests for promotion guards. Live credentials, review
 eligibility, tester membership and real public access need verification in the store consoles.
 No secrets or tester email addresses are printed. Do not commit credentials or tester data.
+
+## 24-hour TestFlight retention (optional)
+Set SCHOOLDAY_AUTO_EXPIRE_OLD_TEST_BUILDS=true to enable hourly expiry of eligible superseded builds. The approved iOS build number must identify the latest valid replacement, which must be available to internal groups and, when enabled, external groups. Old builds must be uploaded at least 24 hours ago. The manager preserves App Store-linked builds, individual tester assignments, builds under review, and builds without verified replacement group coverage. A maximum of 20 builds is expired per run. Expiry stops beta access, not build history deletion. Without the flag, all existing hourly monitoring remains read-only. Manual cleanup: gh workflow run mobile-testing.yml --ref main -f platform=ios -f cleanup=true -f apply=false. Google tracks already replace old releases when a new approved release is promoted; uploaded AAB history is retained and no production track is changed. Automatic build approval is not part of this retention change.
