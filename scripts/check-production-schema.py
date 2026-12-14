@@ -1,5 +1,6 @@
 #!/usr/bin/env python3
 """Fail closed before publishing clients if the deployed API schema is not current."""
+import argparse
 import hashlib
 import json
 from pathlib import Path
@@ -78,10 +79,35 @@ def verify():
     result = diagnostics()
     return all(result.get(name) == "PASS" for name in ("schema", "community", "readiness", "auth"))
 
-if __name__ == "__main__":
-    result = diagnostics()
+def report(result):
     for key, value in result.items():
-        print(f"Schoolday production {key}: {value}")
-    ok = all(result.get(name) == "PASS" for name in ("schema", "community", "readiness", "auth"))
-    print("Schoolday production schema gate: " + ("PASS" if ok else "BLOCKED; synchronize database and API first"))
+        print(f"Schoolday production {key}: {value}", flush=True)
+
+
+def wait_for_gate(seconds=0, clock=time.monotonic, sleep=time.sleep, inspect=diagnostics):
+    """Wait only for recoverable deployment lag; never accept an older plan."""
+    deadline = clock() + seconds
+    transient = {"plan-mismatch", "not-ready", "unavailable", "HTTP-408", "HTTP-429",
+                 "HTTP-500", "HTTP-502", "HTTP-503", "HTTP-504"}
+    while True:
+        result = inspect()
+        report(result)
+        statuses = [result.get(name) for name in ("schema", "community", "readiness", "auth")]
+        if all(value == "PASS" for value in statuses):
+            return True
+        remaining = deadline - clock()
+        if remaining <= 0 or any(value != "PASS" and value not in transient for value in statuses):
+            return False
+        print("Schoolday production schema gate: WAITING for verified migration/API rollout", flush=True)
+        sleep(min(30, remaining))
+
+
+if __name__ == "__main__":
+    parser = argparse.ArgumentParser()
+    parser.add_argument("--wait-seconds", type=int, default=0)
+    args = parser.parse_args()
+    if not 0 <= args.wait_seconds <= 900:
+        parser.error("wait-seconds must be between 0 and 900")
+    ok = wait_for_gate(args.wait_seconds)
+    print("Schoolday production schema gate: " + ("PASS" if ok else "BLOCKED; synchronize database and API first"), flush=True)
     sys.exit(0 if ok else 1)

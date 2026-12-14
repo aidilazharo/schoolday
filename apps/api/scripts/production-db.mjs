@@ -179,7 +179,7 @@ async function main(){
   if(!['check','migrate','permissions','verify','auto'].includes(mode))throw Error('Invalid database command');
   await loadConfig();
   const url=process.env.SCHOOLDAY_MIGRATION_DATABASE_URL;
-  if(!url&&mode==='auto'){console.log('Schoolday DB: migration connection not configured; no schema changes');return 0}
+  if(!url&&mode==='auto'){console.error('Schoolday DB: dedicated migration administrator connection not configured; automatic recovery blocked');return 1}
   if(!url)throw Error('Dedicated SCHOOLDAY_MIGRATION_DATABASE_URL required');
   if(mode==='auto'){
    mode=automaticMode(process.env.SCHOOLDAY_DB_AUTO_MIGRATE);
@@ -264,6 +264,8 @@ async function main(){
  }catch(e){
   if(db)await db.query('ROLLBACK').catch(()=>{});
   const code=safeCode(e);
+  const fixedReasons=new Set(['Migration config must be owner-only','Dedicated SCHOOLDAY_MIGRATION_DATABASE_URL required','SCHOOLDAY_DB_AUTO_MIGRATE must be yes or no','Expected schoolday database and distinct administrator with verified TLS','Unexpected database identity','Another database migration is active','Clean synchronized main required','Source verification failed','CI query unavailable','Exact-main database CI has not passed','Backup directory must be owner-only','Backup command failed','Backup verification failed','Source changed during backup','Migration ledger changed during backup','Migration approval blocked','Runtime role missing or elevated','Runtime grant verification failed','Duplicate migration ledger','Migration ledger has a gap']);
+  if(fixedReasons.has(e?.message))console.error('Schoolday DB blocker: '+e.message);
   const mismatch=/^Migration ledger mismatch: (\d{3}-[a-z0-9-]+\.sql)$/.exec(e?.message||'');
   if(mismatch)active=mismatch[1];
   console.error('Schoolday DB failed: stage='+stage+' migration='+active+' SQLSTATE='+code);

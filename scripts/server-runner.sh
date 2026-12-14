@@ -25,7 +25,7 @@ db_self_check() {
   gate_output=$(python3 "$ROOT/scripts/check-production-schema.py") || gate_rc=$?
   printf '%s\n' "$gate_output"
   if (( db_rc != 0 )); then
-    echo 'Schoolday DB self-check: database verification/migration blocked; review protected configuration and diagnostics'
+    echo "Schoolday DB self-check: database verification/migration blocked (manager exit $db_rc); inspect the Schoolday DB blocker/stage above"
     echo 'SCHOOLDAY_CLOUD api readiness database-schema'
     return 1
   fi

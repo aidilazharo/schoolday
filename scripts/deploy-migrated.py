@@ -33,8 +33,11 @@ def main():
     if not current():
         print("Schoolday release: clean synchronized main required")
         return 1
-    # An operator must turn off direct Autodeploy, which bypasses this gate.
-    items = {}
+    # Verify database first, then inspect and deploy API before even requiring web inventory.
+    result = subprocess.run(["node", str(ROOT / "apps/api/scripts/production-db.mjs"), "verify"], timeout=60)
+    if result.returncode:
+        print("Schoolday release: database verification failed; no deployment requested")
+        return 1
     for kind in ("api", "app"):
         app_id = do.watch.APPS[kind][0]
         app = do.watch.release_app(app_id)
@@ -49,13 +52,6 @@ def main():
             print(f"Schoolday release: {kind} Autodeploy enabled or invalid; disable in DigitalOcean")
             return 1
         print(f"Schoolday release: {kind} source verified; Autodeploy off")
-        items[kind] = (app_id, app, component)
-    result = subprocess.run(["node", str(ROOT / "apps/api/scripts/production-db.mjs"), "verify"], timeout=60)
-    if result.returncode:
-        print("Schoolday release: database verification failed; no deployment requested")
-        return 1
-    for kind in ("api", "app"):
-        app_id, app, component = items[kind]
         fresh = do.watch.release_app(app_id)
         if not fresh or fresh.get("spec") != app.get("spec") or not current():
             print("Schoolday release: source or configuration changed; retry")

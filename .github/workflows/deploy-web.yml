@@ -36,7 +36,7 @@ jobs:
         with:
           fetch-depth: 0
       - name: Verify live production schema before release
-        run: python3 scripts/check-production-schema.py
+        run: python3 scripts/check-production-schema.py --wait-seconds 600
       - name: Validate database migration definitions
         run: python3 scripts/generate-database-schema.py --check
       - name: Determine release version

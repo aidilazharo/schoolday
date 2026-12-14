@@ -114,7 +114,7 @@ jobs:
           python3 scripts/ios-sdk.py check
           python3 scripts/ios-sdk.py validate "${ipas[0]}"
       - name: Verify live production schema before release
-        run: python3 scripts/check-production-schema.py
+        run: python3 scripts/check-production-schema.py --wait-seconds 600
       - name: Upload to App Store Connect for TestFlight
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}
