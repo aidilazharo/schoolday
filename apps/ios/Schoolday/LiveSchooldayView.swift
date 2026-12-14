@@ -1963,7 +1963,7 @@ private struct LiveLearningView:View {
 
 private func notificationSessionKey(_ token:String)->String{SHA256.hash(data:Data(token.utf8)).map{String(format:"%02x",$0)}.joined()}
 private struct NotificationInbox:Decodable {
-    struct Item:Decodable,Identifiable {let id:String;let kind:String;let created:Int64;let read:Bool}
+    struct Item:Decodable,Identifiable {let id:String;let kind:String;let created:Int64;let read:Bool;let title:String?;let logoKey:String?}
     struct Providers:Decodable {let ios:Bool}
     let items:[Item];let unread:Int;let devices:Int;let providers:Providers;let institutionBranding:Bool?;let showInstitution:Bool?
 }
@@ -2022,7 +2022,15 @@ private struct LiveNotificationsView:View {
                 Section("Inbox · "+String(data.unread)+" unread"){
                     Button("Mark all read"){perform{let _:LiveOK=try await liveRequest(root+"/read",[:],token:token)}}.disabled(busy || data.unread==0)
                     if data.items.isEmpty{Text("No notifications yet.")}
-                    ForEach(data.items){n in VStack(alignment:.leading){Text((n.kind=="group" ? "New group message":n.kind=="private" ? "New private message":"Test notification")+(n.read ? " · Read":" · Unread"));Text(Date(timeIntervalSince1970:Double(n.created)/1000).formatted()).font(.caption)}}
+                    ForEach(data.items){n in
+                        HStack(spacing:12){
+                            GroupAvatar(channel:n.logoKey ?? "schoolday",title:n.title ?? "Schoolday",size:40)
+                            VStack(alignment:.leading,spacing:4){
+                                Text(n.kind=="group" ? ((n.title != nil && n.title != "Schoolday") ? (n.title ?? "New group message") : "New group message") : n.kind=="private" ? "New private message":"Test notification").font(.headline)
+                                Text((n.read ? "Read":"Unread")+" · "+Date(timeIntervalSince1970:Double(n.created)/1000).formatted()).font(.caption).foregroundStyle(.secondary)
+                            }
+                        }
+                    }
                 }
             }
             Section{Button("Refresh"){Task{await load()}}.disabled(busy)}
