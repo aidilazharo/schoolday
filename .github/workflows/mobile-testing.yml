@@ -1,5 +1,11 @@
 name: Mobile testing manager
 on:
+  push:
+    branches: [main]
+    paths:
+      - scripts/manage-mobile-testing.py
+      - scripts/test-mobile-testing.py
+      - .github/workflows/mobile-testing.yml
   workflow_dispatch:
     inputs:
       apply:
@@ -34,7 +40,7 @@ jobs:
       - run: python scripts/test-mobile-testing.py
   android:
     needs: unit
-    if: vars.GOOGLE_PLAY_INTERNAL_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.platform != 'ios') && (github.event_name != 'workflow_run' || github.event.workflow_run.name == 'Android signed release')
+    if: github.event_name != 'push' && vars.GOOGLE_PLAY_INTERNAL_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.platform != 'ios') && (github.event_name != 'workflow_run' || github.event.workflow_run.name == 'Android signed release')
     concurrency:
       group: schoolday-android-release
       cancel-in-progress: false
@@ -66,7 +72,7 @@ jobs:
           python scripts/manage-mobile-testing.py android "${args[@]}"
   ios:
     needs: unit
-    if: vars.IOS_TESTFLIGHT_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.platform != 'android') && (github.event_name != 'workflow_run' || github.event.workflow_run.name == 'iOS signed release')
+    if: github.event_name != 'push' && vars.IOS_TESTFLIGHT_ENABLED == 'true' && (github.event_name != 'workflow_dispatch' || inputs.platform != 'android') && (github.event_name != 'workflow_run' || github.event.workflow_run.name == 'iOS signed release')
     concurrency:
       group: schoolday-ios-release
       cancel-in-progress: false

@@ -1,7 +1,7 @@
 # Schoolday mobile testing manager
 
 The Mobile testing manager workflow shares the existing platform release concurrency groups.
-Hourly runs inspect only; no hourly promotion or native build. A successful native release
+Changes to the manager trigger credential-free unit tests. Hourly runs inspect only; no hourly promotion or native build. A successful native release
 workflow can reconcile an explicitly approved build when SCHOOLDAY_AUTO_TEST_PROMOTION=true.
 Manual dispatch defaults to read-only. No production track or App Store release endpoint is used.
 Inspect the actual platform jobs, not just the workflow conclusion.
@@ -35,7 +35,7 @@ Android open promotion requires that the exact build was already completed in th
 before the edit started. Enable closed first, verify actual testing and review, then enable open.
 Google review/managed publishing and first-time open eligibility cannot be bypassed. Existing
 draft/staged releases and newer target builds cause a block. Google groups are additive.
-Apple processing, export compliance and review must clear before external distribution.
+Read-only iOS monitoring includes internal and external build states. Apple processing, export compliance and review must clear before external distribution.
 A public link can be enabled only after the approved build is externally ready. Existing public
 links and tester membership are not automatically removed. Retry explicitly after processing
 or review completes. Scheduled monitoring never changes releases, groups or links.

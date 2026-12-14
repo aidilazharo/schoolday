@@ -188,12 +188,18 @@ def apple_manage(session, apply):
     groups = list(apple_pages(session, f"/v1/apps/{APP}/betaGroups"))
     for group in groups:
         a = group["attributes"]
-        count = sum(1 for _ in apple_pages(session, f"/v1/betaGroups/{identifier(group['id'])}/betaTesters"))
+        count = sum(1 for _ in apple_pages(session, f"/v1/betaGroups/{identifier(group['id'])}/betaTesters", {"limit": 200}))
         print(f"TestFlight {'internal' if a.get('isInternalGroup') else 'external'} group: {count} testers; public link enabled={a.get('publicLinkEnabled') is True}")
     builds = list(apple_pages(session, "/v1/builds", {"filter[app]": APP, "sort": "-uploadedDate", "limit": 20}))
     for b in builds[:5]:
         a = b["attributes"]
         print(f"TestFlight build {a.get('version')}: {a.get('processingState')}; expired={a.get('expired')}")
+        if a.get("processingState") == "VALID" and a.get("expired") is False:
+            bid = identifier(b["id"])
+            linkage = call(session, "GET", APPLE + f"/v1/builds/{bid}/relationships/buildBetaDetail").get("data")
+            if linkage:
+                detail = call(session, "GET", APPLE + f"/v1/buildBetaDetails/{identifier(linkage['id'])}")["data"]["attributes"]
+                print(f"  internal={detail.get('internalBuildState')}; external={detail.get('externalBuildState')}")
     if not apply:
         return
     version = os.getenv("SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER", "")
