@@ -45,7 +45,7 @@ enum LiveRoomCache {
         let savedAt:Date
         let value:Value
     }
-    private static func folder(token:String,base:URL?) throws -> URL {
+    fileprivate static func folder(token:String,base:URL?) throws -> URL {
         let root = try base ?? FileManager.default.url(for:.applicationSupportDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
         let scope=SHA256.hash(data:Data(token.utf8)).map{String(format:"%02x",$0)}.joined()
         return root.appendingPathComponent("schoolday-room-cache",isDirectory:true).appendingPathComponent(scope,isDirectory:true)
@@ -78,4 +78,59 @@ enum LiveRoomCache {
         guard let url=try? folder(token:token,base:base) else{return}
         try? FileManager.default.removeItem(at:url)
     }
+}
+
+
+// Durable, session-scoped media outbox. Private device storage, never backed up.
+enum LiveMediaOutbox {
+    struct Entry: Codable, Identifiable {
+        let id:String
+        let type:String
+        let caption:String
+        let created:Date
+        var uploadID:String? = nil
+        var nextAttempt:Date = .distantPast
+        var accepted=false
+        var failure:String? = nil
+        var isVideo:Bool { type.hasPrefix("video/") }
+    }
+    private static func folder(_ token:String,_ room:String)throws->URL {
+        let key=SHA256.hash(data:Data(room.utf8)).map{String(format:"%02x",$0)}.joined()
+        return try LiveRoomCache.folder(token:token,base:nil).appendingPathComponent("media-outbox",isDirectory:true).appendingPathComponent(key,isDirectory:true)
+    }
+    private static func item(_ token:String,_ room:String,_ id:String)throws->URL {
+        guard UUID(uuidString:id) != nil else{throw CocoaError(.fileReadCorruptFile)}
+        return try folder(token,room).appendingPathComponent(id,isDirectory:true)
+    }
+    static func load(_ token:String,_ room:String)->[Entry] {
+        guard let root=try? folder(token,room),let dirs=try? FileManager.default.contentsOfDirectory(at:root,includingPropertiesForKeys:nil) else{return []}
+        return dirs.compactMap{url in
+            guard let bytes=try? Data(contentsOf:url.appendingPathComponent("entry.json")),bytes.count<65536,
+                  let entry=try? JSONDecoder().decode(Entry.self,from:bytes),entry.id==url.lastPathComponent else{return nil}
+            return entry
+        }.sorted{$0.created<$1.created}
+    }
+    static func enqueue(_ bytes:Data,type:String,caption:String,token:String,room:String)throws->Entry {
+        guard !bytes.isEmpty,bytes.count<=10*1024*1024,["image/jpeg","video/mp4","video/quicktime"].contains(type),load(token,room).count<5 else{throw CocoaError(.fileWriteOutOfSpace)}
+        let entry=Entry(id:UUID().uuidString.lowercased(),type:type,caption:caption,created:Date())
+        let root=try item(token,room,entry.id)
+        var sessionFolder=try LiveRoomCache.folder(token:token,base:nil)
+        try FileManager.default.createDirectory(at:sessionFolder,withIntermediateDirectories:true,attributes:[.protectionKey:FileProtectionType.complete])
+        var options=URLResourceValues();options.isExcludedFromBackup=true
+        try sessionFolder.setResourceValues(options)
+        try FileManager.default.createDirectory(at:root,withIntermediateDirectories:true,attributes:[.protectionKey:FileProtectionType.complete])
+        do{
+            try bytes.write(to:mediaURL(entry,token,room),options:[.atomic,.completeFileProtection])
+            try save(entry,token,room)
+            return entry
+        }catch{try? FileManager.default.removeItem(at:root);throw error}
+    }
+    static func mediaURL(_ entry:Entry,_ token:String,_ room:String)throws->URL {
+        try item(token,room,entry.id).appendingPathComponent(entry.type=="video/quicktime" ? "media.mov":entry.isVideo ? "media.mp4":"media.jpg")
+    }
+    static func save(_ entry:Entry,_ token:String,_ room:String)throws {
+        try JSONEncoder().encode(entry).write(to:item(token,room,entry.id).appendingPathComponent("entry.json"),options:[.atomic,.completeFileProtection])
+    }
+    static func remove(_ entry:Entry,_ token:String,_ room:String)throws {try FileManager.default.removeItem(at:item(token,room,entry.id))}
+    static func clearRoom(_ token:String,_ room:String){if let url=try? folder(token,room){try? FileManager.default.removeItem(at:url)}}
 }

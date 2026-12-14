@@ -1,4 +1,5 @@
 import SwiftUI
+import AVKit
 import StoreKit
 import CryptoKit
 import UIKit
@@ -730,7 +731,7 @@ private struct InstitutionRoomMessage:Codable,Identifiable {
     let id:String;let senderName:String;let own:Bool;let text:String;let created:Int64
 }
 private struct InstitutionRoomHistory:Decodable {let messages:[InstitutionRoomMessage]}
-private struct GroupPhotoList:Decodable {struct Photo:Decodable{let id:String;let contentType:String};let testSendEnabled:Bool;let production:Bool?;let reason:String?;let photos:[Photo]}
+private struct GroupPhotoList:Decodable {struct Photo:Decodable{let id:String;let contentType:String};let testSendEnabled:Bool;let production:Bool?;let reason:String?;let videoSendEnabled:Bool?;let photos:[Photo]}
 private struct GroupPhotoUpload:Decodable {let id:String}
 private struct GroupPhotoDownload:Decodable {let url:URL}
 
@@ -915,16 +916,18 @@ private struct LiveInstitutionThread:View {
     @State private var photoItem:PhotosPickerItem?
     @State private var showDocuments=false
     @State private var previewImage:UIImage?
+    @State private var previewVideo:Data?
+    @State private var previewVideoType="video/mp4"
+    @State private var mediaQueue:[LiveMediaOutbox.Entry]=[]
+    @State private var syncingMediaID:String?
+    @State private var videoSendEnabled=false
+    @State private var photoTypes:[String:String]=[:]
     @State private var attachmentLabel=""
     @State private var attachmentError=""
     @State private var photoTestEnabled=false
     @State private var photoProduction=false
     @State private var photoAvailability="Checking photo service…"
-    @State private var photoProgress=""
     @State private var photoIDs:Set<String>=[]
-    @State private var uploadedPhotoID=""
-    @State private var photoMessageID=""
-    @State private var confirmPhoto=false
     @State private var attachmentMenu=false
     @State private var activityCreator:SchooldayActivityKind?
     @State private var polls:[String:LiveRoomPoll]=[:]
@@ -947,6 +950,7 @@ private struct LiveInstitutionThread:View {
         }
     }
     private func placeholder(_ feature:String){unavailable=feature;showUnavailable=true}
+    private var hasMedia:Bool{previewImage != nil || previewVideo != nil}
     private var hasText:Bool{!draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty}
     private var path:String { "/v1/rooms/"+room.id+"/messages" }
     var body:some View {
@@ -990,7 +994,7 @@ private struct LiveInstitutionThread:View {
                                 }
                                 VStack(alignment:.leading,spacing:3){
                                     if !m.own{Button{profileMessage=m}label:{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}.buttonStyle(.plain).accessibilityLabel("Open public profile of "+m.senderName)}
-                                    if photoIDs.contains(m.id){GroupPhotoPreview(token:token,path:photosPath+"/"+m.id)}
+                                    if photoIDs.contains(m.id){GroupPhotoPreview(token:token,path:photosPath+"/"+m.id,contentType:photoTypes[m.id] ?? "image/jpeg")}
                                     if let poll=polls[m.id]{LiveRoomPollCard(poll:poll,canVote:room.canPost && online,token:token,path:pollsPath+"/"+poll.id,onVote:{choices in try await votePoll(poll,choices)})}else{Text(m.text).font(.body).foregroundStyle(.black).textSelection(.enabled)}
                                     HStack{Spacer(minLength:12);Text(Date(timeIntervalSince1970:Double(m.created)/1000),style:.time).font(.caption2).foregroundStyle(Color(white:0.35))}
                                 }.padding(.horizontal,11).padding(.vertical,7)
@@ -1000,9 +1004,29 @@ private struct LiveInstitutionThread:View {
                                 if !m.own{Spacer(minLength:32)}
                             }.id(m.id)
                         }
+                        if !accessDenied{
+                            ForEach(mediaQueue.filter{entry in !messages.contains{$0.id==entry.id}}){entry in
+                                HStack{Spacer(minLength:42);VStack(alignment:.leading,spacing:6){
+                                    if let url=try? LiveMediaOutbox.mediaURL(entry,token,room.id){
+                                        if entry.isVideo{LocalOutboxVideo(url:url)}
+                                        else if let image=UIImage(contentsOfFile:url.path){Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:180)}
+                                    }
+                                    if !entry.caption.isEmpty{Text(entry.caption).foregroundStyle(.black)}
+                                    HStack(spacing:5){
+                                        if syncingMediaID==entry.id{ProgressView().controlSize(.small)}
+                                        else{Image(systemName:entry.failure != nil ? "exclamationmark.circle":entry.accepted ? "checkmark":"clock")}
+                                        Text(entry.failure ?? (entry.accepted ? "Sent · refreshing chat":syncingMediaID==entry.id ? "Syncing…":entry.isVideo && !videoSendEnabled && online ? "Saved on device · video service unavailable":"Saved on device · waiting to sync")).font(.caption)
+                                    }.foregroundStyle(Color(white:0.30))
+                                    if syncingMediaID != entry.id && !entry.accepted{
+                                        Button("Remove from queue",role:.destructive){do{try LiveMediaOutbox.remove(entry,token,room.id);mediaQueue=LiveMediaOutbox.load(token,room.id)}catch{attachmentError="Could not remove queued media."}}.font(.caption)
+                                    }
+                                }.padding(10).frame(maxWidth:280,alignment:.leading).background(Color(red:0.85,green:0.97,blue:0.79),in:RoundedRectangle(cornerRadius:12))}.id(entry.id)
+                            }
+                        }
                     }.padding(10)
                 }
                 .background(Color(red:0.94,green:0.92,blue:0.88))
+                .onChange(of:mediaQueue.last?.id){_,id in if let id{proxy.scrollTo(id,anchor:.bottom)}}
                 .onChange(of:messages.last?.id){old,new in
                     if let new,old == nil || messages.last?.own == true {proxy.scrollTo(new,anchor:.bottom)}
                 }
@@ -1014,13 +1038,10 @@ private struct LiveInstitutionThread:View {
                         Text("Attachment preview · not sent").font(.headline)
                         if let previewImage{Image(uiImage:previewImage).resizable().scaledToFit().frame(maxHeight:160)}
                         Text(attachmentLabel).font(.caption)
-                        if previewImage != nil{
-                            if busy && !photoProgress.isEmpty{ProgressView(photoProgress).font(.caption)}
-                            else{Text(photoTestEnabled ? (photoProduction ? "Photo will be delivered after security scanning." : "Controlled photo test · no points charged. Photo must pass security scanning.") : photoAvailability).font(.caption).foregroundStyle(.secondary)}
-                            if !photoTestEnabled{Button("Retry photo service"){Task{await refreshPhotoAvailability()}}.disabled(busy)}
+                        if hasMedia{
+                            Text("Saved on this device when you tap Send. Syncs when online.").font(.caption).foregroundStyle(.secondary)
                         }else{Text("This attachment type cannot be sent yet.").font(.caption).foregroundStyle(.secondary)}
-                        Button("Remove attachment"){previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";attachmentError=""}.disabled(busy)
-                        if !photoTestEnabled && hasText{Button("Send text only"){previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";attachmentError="";Task{await send()}}.disabled(busy || !loaded)}
+                        Button("Remove attachment"){clearAttachment()}.disabled(busy)
                     }.padding(8)
                 }
                 if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
@@ -1031,9 +1052,9 @@ private struct LiveInstitutionThread:View {
                         Button{placeholder("Stickers")}label:{Image(systemName:"face.smiling").frame(width:44,height:44)}.accessibilityLabel("Stickers")
                     }.background(Color(uiColor:.systemBackground),in:Capsule())
                     Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:44,height:44)}.accessibilityLabel("Camera").disabled(busy)
-                    if hasText || previewImage != nil{
-                        Button{if previewImage != nil{confirmPhoto=true}else{Task{await send()}}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
-                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(!online || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil)).opacity(!online || busy || (previewImage != nil && !photoTestEnabled) || (!attachmentLabel.isEmpty && previewImage == nil) ? 0.45 : 1)
+                    if hasText || hasMedia{
+                        Button{if hasMedia{enqueueMedia()}else{Task{await send()}}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
+                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(accessDenied || busy || (!hasMedia && (!online || !attachmentLabel.isEmpty))).opacity(accessDenied || busy || (!hasMedia && (!online || !attachmentLabel.isEmpty)) ? 0.45 : 1)
                     }else{
                         Button{placeholder("Voice messages")}label:{Image(systemName:"mic.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}.buttonStyle(.plain).accessibilityLabel("Voice message")
                     }
@@ -1056,7 +1077,6 @@ private struct LiveInstitutionThread:View {
                 })
             }
         }
-        .confirmationDialog(photoProduction ? "Send photo?" : "Send photo in controlled test?",isPresented:$confirmPhoto,titleVisibility:.visible){Button(photoProduction ? "Send photo" : "Send test photo"){Task{await sendPhoto()}};Button("Cancel",role:.cancel){}}message:{Text("The image must pass security scanning before delivery. No points will be charged.")}
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
         .sheet(isPresented:$showCamera){SchooldayChatCamera{image in
@@ -1066,7 +1086,7 @@ private struct LiveInstitutionThread:View {
                 let size=CGSize(width:image.size.width*ratio,height:image.size.height*ratio)
                 let format=UIGraphicsImageRendererFormat();format.scale=1
                 previewImage=UIGraphicsImageRenderer(size:size,format:format).image{_ in image.draw(in:CGRect(origin:.zero,size:size))}
-                attachmentLabel="Camera photo";attachmentError="";uploadedPhotoID="";photoMessageID=""
+                previewVideo=nil;attachmentLabel="Camera photo";attachmentError=""
             }
         }.ignoresSafeArea()}
         .photosPicker(isPresented:$showPhotos,selection:$photoItem,matching:.images)
@@ -1078,7 +1098,7 @@ private struct LiveInstitutionThread:View {
                       let thumbnail=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary)
                 else{throw LiveError(text:"Select a supported photo up to 10 MB.")}
                 guard !Task.isCancelled else{return}
-                previewImage=UIImage(cgImage:thumbnail);attachmentLabel="Photo · "+String((data.count+1023)/1024)+" KB";attachmentError="";uploadedPhotoID="";photoMessageID=""
+                previewVideo=nil;previewImage=UIImage(cgImage:thumbnail);attachmentLabel="Photo · "+String((data.count+1023)/1024)+" KB";attachmentError=""
             }catch{if !Task.isCancelled{attachmentError="Unable to preview this photo. Select a photo up to 10 MB."}}
         }
         .fileImporter(isPresented:$showDocuments,allowedContentTypes:[.pdf,.movie]){result in
@@ -1088,17 +1108,24 @@ private struct LiveInstitutionThread:View {
                 defer{if scoped{url.stopAccessingSecurityScopedResource()}}
                 let values=try url.resourceValues(forKeys:[.fileSizeKey,.contentTypeKey,.isRegularFileKey])
                 guard values.isRegularFile==true,let size=values.fileSize,size>0,size<=10*1024*1024,let type=values.contentType,type.conforms(to:.pdf)||type.conforms(to:.movie) else{throw LiveError(text:"Unsupported file or size.")}
-                previewImage=nil;uploadedPhotoID="";photoMessageID="";attachmentLabel=(type.conforms(to:.pdf) ? "PDF document":"Video")+" · "+String((size+1023)/1024)+" KB";attachmentError=""
+                previewImage=nil;previewVideo=nil
+                if type.conforms(to:.movie){
+                    guard ["mp4","mov"].contains(url.pathExtension.lowercased()) else{throw LiveError(text:"Choose an MP4 or MOV video.")}
+                    let bytes=try Data(contentsOf:url);guard bytes.count<=10*1024*1024 else{throw LiveError(text:"Video is too large.")}
+                    previewVideo=bytes;previewVideoType=url.pathExtension.lowercased()=="mov" ? "video/quicktime":"video/mp4"
+                }
+                attachmentLabel=(type.conforms(to:.pdf) ? "PDF document":"Video")+" · "+String((size+1023)/1024)+" KB";attachmentError=""
             }catch{attachmentError="Unable to select file. Choose a PDF or video up to 10 MB."}
         }
         .task(id:room.id){
+            mediaQueue=LiveMediaOutbox.load(token,room.id)
             if let cached=LiveRoomCache.load([InstitutionRoomMessage].self,token:token,key:"messages/"+room.id){messages=cached;loaded=true;status="Showing saved messages · syncing…"}
             while !Task.isCancelled{
-                do {if !busy {try await refresh()}}catch{
+                do {if !busy {try await refresh();await syncQueuedMedia()}}catch{
                     if Task.isCancelled{return}
-                    online=false;photoTestEnabled=false;pollsReady=false
+                    online=false;photoTestEnabled=false;videoSendEnabled=false;pollsReady=false
                     if let e=error as? LiveError,[401,403,404].contains(e.status ?? 0){
-                        messages=[];loaded=false;accessDenied=true;polls=[:];photoIDs=[]
+                        messages=[];loaded=false;accessDenied=true;polls=[:];photoIDs=[];photoTypes=[:];mediaQueue=[];LiveMediaOutbox.clearRoom(token,room.id)
                         LiveRoomCache.remove(token:token,key:"messages/"+room.id)
                         status="Chat access unavailable. Check your membership or sign in again."
                     }else{
@@ -1116,12 +1143,14 @@ private struct LiveInstitutionThread:View {
         try? LiveRoomCache.save(messages,token:token,key:"messages/"+room.id)
         if let response:LiveRoomPollList=try? await liveRequest(pollsPath,token:token),!Task.isCancelled{polls=Dictionary(uniqueKeysWithValues:response.polls.map{($0.id,$0)});pollsReady=true}else{polls=[:];pollsReady=false}
         await refreshPhotoAvailability()
+        for entry in mediaQueue where messages.contains(where:{$0.id==entry.id}) && photoIDs.contains(entry.id){try? LiveMediaOutbox.remove(entry,token,room.id)}
+        mediaQueue=LiveMediaOutbox.load(token,room.id)
     }
     @MainActor private func refreshPhotoAvailability() async{
         do{
             let photos:GroupPhotoList=try await liveRequest(photosPath,token:token)
             guard !Task.isCancelled else{return}
-            photoTestEnabled=photos.testSendEnabled;photoProduction=photos.production==true;photoIDs=Set(photos.photos.map(\.id))
+            photoTestEnabled=photos.testSendEnabled;photoProduction=photos.production==true;videoSendEnabled=photos.videoSendEnabled==true;photoIDs=Set(photos.photos.map(\.id));photoTypes=Dictionary(photos.photos.map{($0.id,$0.contentType)},uniquingKeysWith:{first,_ in first})
             switch photos.reason{
             case "storage_unavailable":photoAvailability="Private photo storage is unavailable. Please retry later."
             case "uploads_disabled":photoAvailability="Photo uploads are paused by Schoolday."
@@ -1132,7 +1161,7 @@ private struct LiveInstitutionThread:View {
             }
         }catch{
             guard !Task.isCancelled else{return}
-            photoTestEnabled=false;photoProduction=false
+            photoTestEnabled=false;photoProduction=false;videoSendEnabled=false
             photoAvailability=(error as? LiveError)?.status==503 ? "Photo service is temporarily unavailable. Please retry." : "Could not check photo availability. Check your connection and retry."
         }
     }
@@ -1147,37 +1176,49 @@ private struct LiveInstitutionThread:View {
         let _:LiveOK=try await liveRequest(pollsPath+"/"+poll.id+"/vote",["choices":choices,"quiz":poll.isQuiz,"visible":poll.anonymous == false],token:token)
         try await refresh()
     }
-    @MainActor private func sendPhoto() async {
-        guard !busy,online,room.canPost,photoTestEnabled,let image=previewImage else{return}
+    private func clearAttachment(){previewImage=nil;previewVideo=nil;attachmentLabel="";photoItem=nil;attachmentError=""}
+    @MainActor private func enqueueMedia(){
+        guard !busy,!accessDenied,room.canPost else{return}
         let caption=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard caption.utf8.count<=4000 else{attachmentError="Caption is too long.";return}
-        busy=true;attachmentError="";photoProgress="Preparing photo…";defer{busy=false;photoProgress=""}
+        guard let bytes=previewVideo ?? previewImage?.jpegData(compressionQuality:0.8) else{return}
         do{
-            if uploadedPhotoID.isEmpty{
-                photoProgress="Uploading photo…"
-                guard let bytes=image.jpegData(compressionQuality:0.8),bytes.count<=10*1024*1024,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload") else{throw LiveError(text:"Unable to prepare photo.")}
-                var request=URLRequest(url:url);request.httpMethod="POST";request.timeoutInterval=45;request.httpBody=bytes
-                request.setValue("image/jpeg",forHTTPHeaderField:"Content-Type");request.setValue("photo.jpg",forHTTPHeaderField:"X-Schoolday-Filename");request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
+            _=try LiveMediaOutbox.enqueue(bytes,type:previewVideo != nil ? previewVideoType:"image/jpeg",caption:caption,token:token,room:room.id)
+            mediaQueue=LiveMediaOutbox.load(token,room.id)
+            clearAttachment();draft=""
+        }catch{attachmentError="Unable to save media. Maximum five queued items per group, 10 MB each. Check device storage."}
+    }
+    @MainActor private func syncQueuedMedia() async{
+        guard !busy,online,!accessDenied,room.canPost,syncingMediaID==nil,photoTestEnabled,
+              var entry=mediaQueue.first(where:{!$0.accepted && $0.failure==nil && $0.nextAttempt<=Date() && (!$0.isVideo || videoSendEnabled)}) else{return}
+        syncingMediaID=entry.id;defer{syncingMediaID=nil;mediaQueue=LiveMediaOutbox.load(token,room.id)}
+        do{
+            if entry.uploadID==nil{
+                let bytes=try Data(contentsOf:LiveMediaOutbox.mediaURL(entry,token,room.id))
+                guard bytes.count<=10*1024*1024,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload") else{throw LiveError(text:"Unable to prepare media.",status:400)}
+                var request=URLRequest(url:url);request.httpMethod="POST";request.timeoutInterval=90;request.httpBody=bytes
+                request.setValue(entry.type,forHTTPHeaderField:"Content-Type")
+                request.setValue(entry.type=="video/quicktime" ? "video.mov":entry.isVideo ? "video.mp4":"photo.jpg",forHTTPHeaderField:"X-Schoolday-Filename")
+                request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
                 let (data,response)=try await liveNetwork.data(for:request)
-                guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode) else{throw LiveError(text:(try? JSONDecoder().decode(LiveFailure.self,from:data).error) ?? "Photo upload unavailable.")}
-                uploadedPhotoID=try JSONDecoder().decode(GroupPhotoUpload.self,from:data).id
+                guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode) else{throw LiveError(text:"Media upload unavailable.",status:(response as? HTTPURLResponse)?.statusCode)}
+                entry.uploadID=try JSONDecoder().decode(GroupPhotoUpload.self,from:data).id
+                try LiveMediaOutbox.save(entry,token,room.id)
             }
-            photoProgress="Checking photo security…"
-            var scanClean=false
-            for _ in 0..<15 {
-                struct Scan:Decodable{let state:String;let scanStatus:String}
-                let file:Scan=try await liveRequest("/v1/storage/files/"+uploadedPhotoID,token:token)
-                if file.scanStatus == "clean"{scanClean=true;break}
-                if file.scanStatus == "rejected"{throw LiveError(text:"Photo rejected by security scanning. Remove this attachment.")}
-                try await Task.sleep(nanoseconds:2_000_000_000)
-            }
-            guard scanClean else{attachmentError="Photo uploaded. Security scanning is still pending. Tap Send again to retry without uploading again.";return}
-            photoProgress="Sending photo…"
-            if photoMessageID.isEmpty{photoMessageID=UUID().uuidString.lowercased()}
-            let _:LiveOK=try await liveRequest(photosPath,["id":photoMessageID,"fileId":uploadedPhotoID,"text":caption],token:token)
-            previewImage=nil;attachmentLabel="";photoItem=nil;uploadedPhotoID="";photoMessageID="";draft="";attachmentError=""
+            guard let fileID=entry.uploadID else{return}
+            struct Scan:Decodable{let state:String;let scanStatus:String}
+            let file:Scan=try await liveRequest("/v1/storage/files/"+fileID,token:token)
+            if file.scanStatus=="rejected"{throw LiveError(text:"Media rejected by validation.",status:422)}
+            guard file.state=="quarantined",file.scanStatus=="clean" else{entry.nextAttempt=Date().addingTimeInterval(15);try LiveMediaOutbox.save(entry,token,room.id);return}
+            let _:LiveOK=try await liveRequest(photosPath,["id":entry.id,"fileId":fileID,"text":entry.caption],token:token)
+            entry.accepted=true;try LiveMediaOutbox.save(entry,token,room.id)
             try? await refresh()
-        }catch{attachmentError=error.localizedDescription}
+        }catch{
+            if Task.isCancelled{return}
+            if let status=(error as? LiveError)?.status,[400,413,415,422].contains(status){entry.failure="Media rejected · remove and select another file"}
+            else{entry.nextAttempt=Date().addingTimeInterval(30)}
+            try? LiveMediaOutbox.save(entry,token,room.id)
+        }
     }
     @MainActor private func send() async {
         guard !busy,online,room.canPost else{return}
@@ -2225,23 +2266,35 @@ private struct PrivateProfileControls:View {
  }
 }
 
+private struct LocalOutboxVideo:View {
+    let url:URL
+    @State private var player:AVPlayer?
+    var body:some View{
+        Group{if let player{VideoPlayer(player:player).frame(height:180)}else{Label("Video",systemImage:"video.fill").frame(height:80)}}
+            .task(id:url){player=AVPlayer(url:url)}
+            .onDisappear{player?.pause();player=nil}
+    }
+}
 private struct GroupPhotoPreview:View {
- let token:String;let path:String
+ let token:String;let path:String;var contentType:String="image/jpeg"
+ @State private var videoURL:URL?
  @State private var image:UIImage?
  @State private var busy=false
  @State private var status=""
  var body:some View{
   VStack(alignment:.leading){
-   if let image{Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:220)}
-   else{Button(busy ? "Loading photo…" : "View photo"){Task{await load()}}.disabled(busy)}
+   if let videoURL{LocalOutboxVideo(url:videoURL)}
+   else if let image{Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:220)}
+   else{Button(busy ? "Loading media…" : contentType=="video/mp4" ? "Play video":"View photo"){Task{await load()}}.disabled(busy)}
    if !status.isEmpty{Text(status).font(.caption)}
-  }.onDisappear{image=nil}
+  }.onDisappear{image=nil;videoURL=nil}
  }
  @MainActor private func load() async{
   busy=true;status="";defer{busy=false}
   do{
    let result:GroupPhotoDownload=try await liveRequest(path,token:token)
    guard result.url.scheme=="https",let host=result.url.host,host.hasSuffix(".digitaloceanspaces.com"),result.url.user==nil,result.url.password==nil else{throw LiveError(text:"Invalid photo URL.")}
+   if contentType=="video/mp4"{videoURL=result.url;return}
    let (data,response)=try await liveNetwork.data(from:result.url)
    guard let http=response as? HTTPURLResponse,http.statusCode==200,data.count<=10*1024*1024,let source=CGImageSourceCreateWithData(data as CFData,nil),let thumbnail=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary) else{throw LiveError(text:"Unable to display photo.")}
    guard !Task.isCancelled else{return}
