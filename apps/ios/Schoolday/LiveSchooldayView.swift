@@ -1867,6 +1867,12 @@ private struct LivePaymentSections:View {
     @State private var showBuyPoints=false
     @State private var catalogLoading=false
     @State private var catalogError=""
+    @State private var showAgeCheck=false
+    @State private var ageNRIC=""
+    @State private var ageBirthYear=""
+    @State private var ageCheckBusy=false
+    @State private var declaredAdult:Bool?
+    @State private var ageCheckError=""
     private let root="/v1/auth/payments"
     private var appleBlockerTitle:String{
         switch wallet?.purchaseStatus?.apple{
@@ -1912,6 +1918,22 @@ private struct LivePaymentSections:View {
                 if wallet.mode == "production"{
                     if !wallet.providers.apple{
                         purchaseNotice(appleBlockerTitle,appleBlocker,icon:"lock.circle")
+                        if wallet.purchaseStatus?.apple == "authorization_required"{
+                            DisclosureGroup("Check age using Malaysian NRIC",isExpanded:$showAgeCheck){
+                                Text("Enter the NRIC used during registration and your full birth year. This checks age only, not identity or payment authorization.").font(.footnote).foregroundStyle(.secondary)
+                                SecureField("Registration NRIC",text:$ageNRIC).keyboardType(.numberPad)
+                                TextField("Full birth year (YYYY)",text:$ageBirthYear).keyboardType(.numberPad)
+                                Button{Task{await checkNRICAge()}}label:{
+                                    if ageCheckBusy{ProgressView()}else{Label("Check age",systemImage:"person.badge.shield.checkmark")}
+                                }.disabled(ageCheckBusy || ageNRIC.isEmpty || ageBirthYear.count != 4)
+                                if let declaredAdult{
+                                    purchaseNotice(declaredAdult ? "Age 18 or older":"Under 18",declaredAdult ? "Your registered NRIC indicates adult age. Verified purchase authorization is still required." : "This age does not meet the adult purchase requirement.",icon:declaredAdult ? "checkmark.circle":"lock.circle")
+                                }
+                                if !ageCheckError.isEmpty{Text(ageCheckError).font(.footnote).foregroundStyle(.secondary)}
+                            }.onChange(of:showAgeCheck){_,expanded in
+                                if !expanded{ageNRIC="";ageBirthYear="";declaredAdult=nil;ageCheckError=""}
+                            }
+                        }
                     }else{
                         Button{withAnimation(.easeInOut(duration:0.2)){showBuyPoints.toggle()}}label:{
                             HStack{
@@ -1965,6 +1987,17 @@ private struct LivePaymentSections:View {
                 if wallet.orders.isEmpty{Text("No purchases.")}
                 ForEach(wallet.orders){o in VStack(alignment:.leading){Text(String(o.credits)+(wallet.mode == "production" ? " points · " : " credits · ")+o.provider+" · "+o.status);Text(Date(timeIntervalSince1970:Double(o.created)/1000).formatted()).font(.caption)}}
             }
+        }
+    }
+    @MainActor private func checkNRICAge() async{
+        guard !ageCheckBusy,let year=Int(ageBirthYear) else{return}
+        ageCheckBusy=true;declaredAdult=nil;ageCheckError=""
+        defer{ageCheckBusy=false;ageNRIC="";ageBirthYear=""}
+        do{
+            let result:PrivateIdentityResponse=try await liveRequest("/v1/auth/me/identity-preview",["nric":ageNRIC,"birthYear":year],token:token)
+            if showAgeCheck && !Task.isCancelled{declaredAdult=result.profile.age>=18}
+        }catch{
+            if showAgeCheck && !Task.isCancelled{ageCheckError="Age check failed. Check your registration NRIC and birth year, or try again later."}
         }
     }
     @MainActor private func load() async{
