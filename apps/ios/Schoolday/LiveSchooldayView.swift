@@ -994,7 +994,7 @@ private struct LiveInstitutionThread:View {
                                         .font(.caption.bold()).foregroundStyle(Color(red:0.25,green:0.13,blue:0.45)).frame(width:30,height:30)
                                         .background(Color(red:0.91,green:0.85,blue:0.98),in:Circle()).accessibilityHidden(true)
                                 }
-                                if photoIDs.contains(m.id) && photoTypes[m.id] != "video/mp4"{
+                                if photoIDs.contains(m.id) && (photoTypes[m.id] ?? "image/jpeg").hasPrefix("image/"){
                                     VStack(alignment:.leading,spacing:4){
                                         if !m.own{Button{profileMessage=m}label:{Text(m.senderName).font(.caption.weight(.semibold)).foregroundStyle(Color(red:0.34,green:0.16,blue:0.56))}.buttonStyle(.plain).accessibilityLabel("Open public profile of "+m.senderName)}
                                         GroupPhotoPreview(token:token,path:photosPath+"/"+m.id,contentType:photoTypes[m.id] ?? "image/jpeg",created:m.created)
@@ -1019,6 +1019,7 @@ private struct LiveInstitutionThread:View {
                                 HStack{Spacer(minLength:42);VStack(alignment:.leading,spacing:6){
                                     if let url=try? LiveMediaOutbox.mediaURL(entry,token,room.id){
                                         if entry.isVideo{LocalOutboxVideo(url:url)}
+                                        else if entry.type=="application/pdf"{Label("PDF document",systemImage:"doc.fill").foregroundStyle(.black)}
                                         else if let image=UIImage(contentsOfFile:url.path){Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:260).clipShape(RoundedRectangle(cornerRadius:12))}
                                     }
                                     if !entry.caption.isEmpty{Text(entry.caption).foregroundStyle(.black)}
@@ -1128,7 +1129,7 @@ private struct LiveInstitutionThread:View {
                     guard ["mp4","mov"].contains(url.pathExtension.lowercased()) else{throw LiveError(text:"Choose an MP4 or MOV video.")}
                     let bytes=try Data(contentsOf:url);guard bytes.count<=10*1024*1024 else{throw LiveError(text:"Video is too large.")}
                     previewVideo=bytes;previewVideoType=url.pathExtension.lowercased()=="mov" ? "video/quicktime":"video/mp4"
-                }
+                }else{let bytes=try Data(contentsOf:url);guard bytes.count<=10*1024*1024 else{throw LiveError(text:"Document is too large.")};previewVideo=bytes;previewVideoType="application/pdf"}
                 attachmentLabel=(type.conforms(to:.pdf) ? "PDF document":"Video")+" · "+String((size+1023)/1024)+" KB";attachmentError=""
             }catch{attachmentError="Unable to select file. Choose a PDF or video up to 10 MB."}
         }
@@ -1213,7 +1214,7 @@ private struct LiveInstitutionThread:View {
                 guard bytes.count<=10*1024*1024,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload") else{throw LiveError(text:"Unable to prepare media.",status:400)}
                 var request=URLRequest(url:url);request.httpMethod="POST";request.timeoutInterval=90;request.httpBody=bytes
                 request.setValue(entry.type,forHTTPHeaderField:"Content-Type")
-                request.setValue(entry.type=="video/quicktime" ? "video.mov":entry.isVideo ? "video.mp4":"photo.jpg",forHTTPHeaderField:"X-Schoolday-Filename")
+                request.setValue(entry.type=="video/quicktime" ? "video.mov":entry.isVideo ? "video.mp4":entry.type=="application/pdf" ? "document.pdf":"photo.jpg",forHTTPHeaderField:"X-Schoolday-Filename")
                 request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
                 let (data,response)=try await liveNetwork.data(for:request)
                 guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode) else{throw LiveError(text:"Media upload unavailable.",status:(response as? HTTPURLResponse)?.statusCode)}
@@ -2272,6 +2273,7 @@ private struct LocalOutboxVideo:View {
     }
 }
 private struct GroupPhotoPreview:View {
+ @Environment(\.openURL) private var openURL
  let token:String;let path:String;var contentType:String="image/jpeg";var created:Int64?=nil
  @State private var videoURL:URL?
  @State private var image:UIImage?
@@ -2298,7 +2300,7 @@ private struct GroupPhotoPreview:View {
       }
      }
    }
-   else if contentType=="video/mp4"{Button(busy ? "Loading media…" : "Play video"){Task{await load()}}.disabled(busy)}
+   else if contentType=="video/mp4" || contentType=="application/pdf"{Button(busy ? "Loading media…" : contentType=="application/pdf" ? "Open document":"Play video"){Task{await load()}}.disabled(busy)}
    else{
     VStack(spacing:8){
      if status.isEmpty{ProgressView().accessibilityLabel("Loading photo")}
@@ -2307,7 +2309,7 @@ private struct GroupPhotoPreview:View {
     }.foregroundStyle(.secondary).frame(width:200,height:140).background(Color(uiColor:.secondarySystemBackground),in:RoundedRectangle(cornerRadius:12))
    }
    if !status.isEmpty{Text(status).font(.caption)}
-  }.task(id:retry){if contentType != "video/mp4" && image==nil{await load()}}
+  }.task(id:retry){if contentType.hasPrefix("image/") && image==nil{await load()}}
    .onDisappear{image=nil;videoURL=nil}
  }
  @MainActor private func load() async{
@@ -2316,6 +2318,7 @@ private struct GroupPhotoPreview:View {
    let result:GroupPhotoDownload=try await liveRequest(path,token:token)
    guard result.url.scheme=="https",let host=result.url.host,host.hasSuffix(".digitaloceanspaces.com"),result.url.user==nil,result.url.password==nil else{throw LiveError(text:"Invalid photo URL.")}
    if contentType=="video/mp4"{videoURL=result.url;return}
+   if contentType=="application/pdf"{openURL(result.url);return}
    let (data,response)=try await liveNetwork.data(from:result.url)
    guard let http=response as? HTTPURLResponse,http.statusCode==200,data.count<=10*1024*1024,let source=CGImageSourceCreateWithData(data as CFData,nil),let thumbnail=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary) else{throw LiveError(text:"Unable to display photo.")}
    guard !Task.isCancelled else{return}

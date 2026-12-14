@@ -81,6 +81,15 @@ internal object LiveTransport {
             val code=con.responseCode;val stream=if(code in 200..299)con.inputStream else con.errorStream;val result=JSONObject(stream?.bufferedReader(Charsets.UTF_8)?.use{it.readText()}?:"{}");if(code !in 200..299)throw LiveHttpError(code,result.optString("error","Upload failed"));result.getString("id")
         }finally{con.disconnect()}
     }
+    suspend fun uploadRoomMedia(bytes:ByteArray,type:String,token:String):String=withContext(Dispatchers.IO){
+        val names=mapOf("image/jpeg" to "photo.jpg","image/png" to "photo.png","video/mp4" to "video.mp4","video/quicktime" to "video.mov","application/pdf" to "document.pdf")
+        val name=names[type]?:throw IllegalArgumentException("Unsupported attachment")
+        require(configured()&&bytes.size in 1..10*1024*1024)
+        val con=URL(base+"/v1/storage/upload").openConnection() as HttpsURLConnection
+        try{con.connectTimeout=20000;con.readTimeout=90000;con.instanceFollowRedirects=false;con.useCaches=false;con.requestMethod="POST";con.doOutput=true;con.setRequestProperty("Authorization","Bearer "+token);con.setRequestProperty("Content-Type",type);con.setRequestProperty("X-Schoolday-Filename",name);con.setFixedLengthStreamingMode(bytes.size);con.outputStream.use{it.write(bytes)}
+            val code=con.responseCode;val stream=if(code in 200..299)con.inputStream else con.errorStream;val result=JSONObject(stream?.bufferedReader(Charsets.UTF_8)?.use{it.readText()}?:"{}");if(code !in 200..299)throw LiveHttpError(code,result.optString("error","Upload failed"));result.getString("id")
+        }finally{con.disconnect()}
+    }
     fun seal(chat:LiveChat,id:String,sender:String,text:String):String {
         val nonce=ByteArray(12);SecureRandom().nextBytes(nonce)
         val c=Cipher.getInstance("AES/GCM/NoPadding")

@@ -212,8 +212,18 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var attachmentPreview by remember(room.id,token){mutableStateOf<Bitmap?>(null)}
     var attachmentLabel by remember(room.id,token){mutableStateOf("")}
     var attachmentError by remember(room.id,token){mutableStateOf("")}
+    var attachmentBytes by remember(room.id,token){mutableStateOf<ByteArray?>(null)}
+    var attachmentType by remember(room.id,token){mutableStateOf("")}
+    var attachmentId by remember(room.id,token){mutableStateOf("")}
+    var uploadId by remember(room.id,token){mutableStateOf("")}
+    var attachmentCaption by remember(room.id,token){mutableStateOf("")}
+    val mediaPath="/v1/rooms/"+room.id+"/photos"
+    var media by remember(room.id,token){mutableStateOf<Map<String,String>>(emptyMap())}
+    suspend fun loadMedia(){try{val a=LiveTransport.request(mediaPath,token=token).getJSONArray("photos");media=(0 until a.length()).associate{val item=a.getJSONObject(it);item.getString("id") to item.getString("contentType")}}catch(e:CancellationException){throw e}catch(_:Exception){media=emptyMap()}}
+    fun resetAttachment(){attachmentPreview=null;attachmentBytes=null;attachmentType="";attachmentId="";uploadId="";attachmentCaption="";attachmentLabel="";attachmentError=""}
+    fun jpeg(bitmap:Bitmap):ByteArray=java.io.ByteArrayOutputStream().use{out->require(bitmap.compress(Bitmap.CompressFormat.JPEG,85,out));out.toByteArray()}
     fun pick(uri:Uri?){
-        if(uri==null)return
+        if(uri==null||busy)return
         scope.launch{
             try{
                 val result=withContext(Dispatchers.IO){
@@ -233,18 +243,19 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                         var sample=1;while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1024)sample*=2
                         BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=sample})?:throw IllegalArgumentException()
                     }else null
-                    Pair(image,(if(type.startsWith("image/"))"Photo" else if(type.startsWith("video/"))"Video" else "PDF document")+" · "+((bytes.size+1023)/1024)+" KB")
+                    Triple(image,if(image!=null)"image/jpeg" else type,if(image!=null)jpeg(image) else bytes)
                 }
-                attachmentPreview=result.first;attachmentLabel=result.second;attachmentError=""
+                resetAttachment();attachmentPreview=result.first;attachmentType=result.second;attachmentBytes=result.third;attachmentLabel=(if(result.second.startsWith("image/"))"Photo" else if(result.second.startsWith("video/"))"Video" else "PDF document")+" · "+((result.third.size+1023)/1024)+" KB"
             }catch(e:CancellationException){throw e}catch(_:Exception){attachmentError="Unable to preview this file. Select a supported file up to 10 MB."}
         }
     }
     val galleryPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->pick(uri)}
     val documentPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->pick(uri)}
     val cameraPicker=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap->
-        if(bitmap!=null){attachmentPreview=bitmap;attachmentLabel="Camera photo";attachmentError=""}
+        if(bitmap!=null&&!busy){resetAttachment();attachmentPreview=bitmap;attachmentBytes=jpeg(bitmap);attachmentType="image/jpeg";attachmentLabel="Camera photo"}
     }
     fun chooseAttachment(feature:String){
+        if(busy)return
         attachments=false
         try{when(feature){
             "Photos"->galleryPicker.launch("image/*")
@@ -290,7 +301,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     suspend fun refresh(){
         val a=LiveTransport.request(path,token=token).getJSONArray("messages")
         messages=(0 until a.length()).map{n->val m=a.getJSONObject(n);RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.optLong("created",0L))}
-        loaded=true;status="";loadPolls()
+        loaded=true;status="";loadPolls();loadMedia()
     }
     LaunchedEffect(token,room.id){while(true){
         try{if(!busy)refresh()}catch(e:CancellationException){throw e}catch(_:Exception){messages=emptyList();loaded=false;status="Room unavailable. Check access or connection."}
@@ -336,6 +347,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     Column(Modifier.padding(horizontal=11.dp,vertical=7.dp)){
                         if(!m.own)Text(m.sender,modifier=Modifier.clickable(onClickLabel="Open public profile"){profileMessage=m.id},style=MaterialTheme.typography.labelSmall,color=Color(0xFF572890),fontWeight=FontWeight.SemiBold)
                         val poll=polls.firstOrNull{it.optString("id")==m.id}
+                        media[m.id]?.let{type->RoomSharedMedia(token,mediaPath+"/"+m.id,type)}
                         if(poll==null)Text(m.text)else{
                             Text(poll.getString("question"),fontWeight=FontWeight.Bold)
                             val quiz=poll.optString("kind")=="quiz";val anonymous=poll.optBoolean("anonymous",true)
@@ -361,8 +373,22 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             Column(Modifier.fillMaxWidth().background(Color.White).padding(8.dp)){
                 Text("Attachment preview · not sent",fontWeight=FontWeight.Bold)
                 attachmentPreview?.let{Image(bitmap=it.asImageBitmap(),contentDescription="Selected photo",modifier=Modifier.heightIn(max=160.dp).fillMaxWidth())}
-                Text(attachmentLabel);Text("Secure attachment sending is not available yet.",style=MaterialTheme.typography.bodySmall)
-                TextButton(onClick={attachmentPreview=null;attachmentLabel="";attachmentError=""}){Text("Remove attachment")}
+                Text(attachmentLabel);Text("Attachments are delivered only after server security validation.",style=MaterialTheme.typography.bodySmall)
+                Button(enabled=loaded&&!busy&&attachmentBytes!=null,onClick={
+                    val bytes=attachmentBytes?:return@Button;val type=attachmentType;val caption=draft.trim()
+                    if(caption.toByteArray(Charsets.UTF_8).size>4000){attachmentError="Caption is too long.";return@Button}
+                    if(attachmentId.isEmpty()){attachmentId=UUID.randomUUID().toString();attachmentCaption=caption}
+                    busy=true;attachmentError="";scope.launch{try{
+                        val ready=LiveTransport.request(mediaPath,token=token);require(ready.optBoolean("testSendEnabled")&&(!type.startsWith("video/")||ready.optBoolean("videoSendEnabled"))){"Attachment delivery is not enabled for this group."}
+                        if(uploadId.isEmpty())uploadId=LiveTransport.uploadRoomMedia(bytes,type,token)
+                        val scan=LiveTransport.request("/v1/storage/files/"+uploadId,token=token)
+                        require(scan.optString("scanStatus")!="rejected"){"Attachment rejected by security validation. Select another file."}
+                        require(scan.optString("state")=="quarantined"&&scan.optString("scanStatus")=="clean"){"Awaiting security scan. Retry this attachment later."}
+                        LiveTransport.request(mediaPath,JSONObject().put("id",attachmentId).put("fileId",uploadId).put("text",attachmentCaption),token)
+                        if(draft.trim()==attachmentCaption)draft="";resetAttachment();refresh()
+                    }catch(e:CancellationException){throw e}catch(e:Exception){attachmentError=e.message?:"Delivery not confirmed. Retry."}finally{busy=false}}
+                }){Text(if(busy)"Sending…" else "Send attachment")}
+                TextButton(enabled=!busy,onClick={resetAttachment()}){Text("Remove attachment")}
             }
         }
         if(attachmentError.isNotEmpty())Text(attachmentError,modifier=Modifier.padding(8.dp))
@@ -621,4 +647,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             if(status.isNotEmpty())Text(status,Modifier.padding(16.dp))
         }
     }
+}
+
+@Composable private fun RoomSharedMedia(token:String,path:String,type:String){
+ val context=LocalContext.current;val scope=rememberCoroutineScope();var bitmap by remember(path,token){mutableStateOf<Bitmap?>(null)};var busy by remember(path,token){mutableStateOf(false)};var notice by remember(path,token){mutableStateOf("")}
+ suspend fun load(){busy=true;notice="";try{val raw=LiveTransport.request(path,token=token).getString("url");val url=java.net.URI(raw);require(url.scheme=="https"&&url.host?.endsWith(".digitaloceanspaces.com")==true&&url.userInfo==null)
+  if(type.startsWith("image/")){bitmap=withContext(Dispatchers.IO){val con=url.toURL().openConnection() as javax.net.ssl.HttpsURLConnection;try{con.instanceFollowRedirects=false;con.connectTimeout=15000;con.readTimeout=30000;require(con.responseCode==200);val bytes=con.inputStream.use{input->val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(16384);while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=10*1024*1024);out.write(buffer,0,n)};out.toByteArray()};val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds);require(bounds.outWidth>0&&bounds.outHeight>0);var sample=1;while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1024)sample*=2;BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=sample})?:throw IllegalArgumentException()}finally{con.disconnect()}}}else{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(raw)))}
+ }catch(e:CancellationException){throw e}catch(_:Exception){notice="Attachment unavailable. Retry."}finally{busy=false}}
+ LaunchedEffect(path,token,type){if(type.startsWith("image/"))load()}
+ val photo=bitmap;if(photo!=null){Image(bitmap=photo.asImageBitmap(),contentDescription="Shared photo",modifier=Modifier.fillMaxWidth().heightIn(max=300.dp))}else{TextButton(enabled=!busy,onClick={scope.launch{load()}}){Text(if(busy)"Loading…" else if(type=="application/pdf")"Open document" else if(type=="video/mp4")"Play video" else "Load photo")}}
+ if(notice.isNotEmpty())Text(notice,style=MaterialTheme.typography.labelSmall)
 }

@@ -24,7 +24,7 @@ export function createSpaces(config){
     async getSmall(key){const result=await call(new GetObjectCommand({Bucket:bucket,Key:key}));return Buffer.from(await result.Body.transformToByteArray());},
     async remove(key){await call(new DeleteObjectCommand({Bucket:bucket,Key:key}));},
     async signedDownload(key,type){return getSignedUrl(client,new GetObjectCommand({Bucket:bucket,Key:key,
-      ResponseContentType:type==='video/mp4'?'video/mp4':'application/octet-stream',ResponseContentDisposition:type==='video/mp4'?'inline':'attachment',
+      ResponseContentType:['video/mp4','image/jpeg','image/png'].includes(type)?type:'application/octet-stream',ResponseContentDisposition:['video/mp4','image/jpeg','image/png'].includes(type)?'inline':'attachment',
       ResponseCacheControl:'private, no-store'}),{expiresIn:60});},
     close(){client.destroy()}
   };

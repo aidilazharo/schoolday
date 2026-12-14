@@ -36,3 +36,11 @@ test('photo capability reports disabled storage, uploads, delivery, and read-onl
   assert.equal(value.testSendEnabled,expected==='ready');
  }
 });
+
+test('clean scanned PDF is delivered only through the authorized room route',async()=>{
+ const id='11111111-1111-4111-8111-111111111111';let signed=0,body;
+ const row={id,object_key:'schoolday/quarantine/'+id,content_type:'application/pdf',state:'quarantined',scan_status:'pending'};
+ const args={req:{method:'GET'},res:{},path:'/v1/rooms/test-room/photos/'+id,user,storage:{...storage,spaces:{signedDownload:async(key,type)=>{assert.equal(key,row.object_key);assert.equal(type,'application/pdf');signed++;return 'fixture'}}},env,rate:async()=>{},one:async(_db,sql)=>sql.includes('to_regclass')?{ready:true}:sql.startsWith('SELECT m.can_post')?{can_post:true}:row,fail:status=>{throw Object.assign(Error('denied'),{status})},send:(_res,status,value)=>{assert.equal(status,200);body=value}};
+ await assert.rejects(groupPhotoRoute(args),e=>e.status===404);assert.equal(signed,0);
+ row.scan_status='clean';await groupPhotoRoute(args);assert.equal(signed,1);assert.equal(body.expiresIn,60);
+});

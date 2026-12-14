@@ -111,7 +111,7 @@ enum LiveMediaOutbox {
         }.sorted{$0.created<$1.created}
     }
     static func enqueue(_ bytes:Data,type:String,caption:String,token:String,room:String)throws->Entry {
-        guard !bytes.isEmpty,bytes.count<=10*1024*1024,["image/jpeg","video/mp4","video/quicktime"].contains(type),load(token,room).count<5 else{throw CocoaError(.fileWriteOutOfSpace)}
+        guard !bytes.isEmpty,bytes.count<=10*1024*1024,["image/jpeg","video/mp4","video/quicktime","application/pdf"].contains(type),load(token,room).count<5 else{throw CocoaError(.fileWriteOutOfSpace)}
         let entry=Entry(id:UUID().uuidString.lowercased(),type:type,caption:caption,created:Date())
         let root=try item(token,room,entry.id)
         var sessionFolder=try LiveRoomCache.folder(token:token,base:nil)
@@ -126,7 +126,7 @@ enum LiveMediaOutbox {
         }catch{try? FileManager.default.removeItem(at:root);throw error}
     }
     static func mediaURL(_ entry:Entry,_ token:String,_ room:String)throws->URL {
-        try item(token,room,entry.id).appendingPathComponent(entry.type=="video/quicktime" ? "media.mov":entry.isVideo ? "media.mp4":"media.jpg")
+        try item(token,room,entry.id).appendingPathComponent(entry.type=="video/quicktime" ? "media.mov":entry.isVideo ? "media.mp4":entry.type=="application/pdf" ? "media.pdf":"media.jpg")
     }
     static func save(_ entry:Entry,_ token:String,_ room:String)throws {
         try JSONEncoder().encode(entry).write(to:item(token,room,entry.id).appendingPathComponent("entry.json"),options:[.atomic,.completeFileProtection])
