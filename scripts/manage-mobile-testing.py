@@ -74,7 +74,7 @@ def marker_versions(platform, rows, is_ancestor):
     for row in rows:
         ref, sha = row.split()
         suffix = ref.removeprefix(prefix)
-        match = re.fullmatch(r"v0\\.0\\.([1-9][0-9]{0,9})/([a-f0-9]{40})", suffix)
+        match = re.fullmatch(r"v0\.0\.([1-9][0-9]{0,9})/([a-f0-9]{40})", suffix)
         if not ref.startswith(prefix):
             raise Blocked("Unexpected publication marker")
         if re.fullmatch(r"[a-f0-9]{40}", suffix) and suffix == sha:
@@ -351,7 +351,7 @@ def apple_manage(session, apply, cleanup=False):
         apple_cleanup(session, builds, groups)
     if not apply:
         return
-    version = os.getenv("SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER", "")
+    version = selected_build("ios")
     if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version):
         raise Blocked("Set an explicitly approved iOS build number")
     found = [b for b in builds if b["attributes"].get("version") == version and
