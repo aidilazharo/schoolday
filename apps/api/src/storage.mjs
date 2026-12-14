@@ -1,18 +1,26 @@
 import {randomUUID,createHash} from 'node:crypto';
 import {createSpaces,spacesConfig} from './spaces.mjs';
+import {sanitizeImage,verifyImageValidator} from './image-validation.mjs';
 
 const MAX=10*1024*1024,QUOTA=100*1024*1024,COUNT=100;
 const TYPES=new Set(['image/png','image/jpeg','application/pdf']);
 const ID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const safeName=/^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,119}$/;
 const keyFor=id=>'schoolday/quarantine/'+id;
-export const disabledStorage=Object.freeze({available:false,uploadsEnabled:false,reason:'disabled'});
+export const disabledStorage=Object.freeze({available:false,uploadsEnabled:false,reason:'disabled',imageValidationReady:false,scanMode:null});
 export async function initializeStorage({env,pool,authEnabled,makeSpaces=createSpaces,warn=console.warn}){
   if(env.SCHOOLDAY_STORAGE_ENABLED!=='true')return disabledStorage;
   let reason='configuration',spaces;
   try{
     if(!authEnabled||!pool)throw Error('Authentication required');
     const config=spacesConfig(env);
+    const scanMode=env.SCHOOLDAY_STORAGE_SCAN_MODE??'image-validation';
+    if(!['image-validation','clamav'].includes(scanMode))throw Error('Invalid storage scan mode');
+    let imageValidationReady=false;
+    if(scanMode==='image-validation'){
+      reason='image-validation';
+      imageValidationReady=await verifyImageValidator();
+    }
     reason='migration';
     const migration=await pool.query("SELECT id FROM schema_migrations WHERE id='004-file-storage.sql'");
     if(migration.rowCount!==1)throw Error('Storage migration required');
@@ -23,7 +31,7 @@ export async function initializeStorage({env,pool,authEnabled,makeSpaces=createS
     spaces=makeSpaces(config);
     await spaces.probe();
     return {available:true,uploadsEnabled:env.SCHOOLDAY_STORAGE_UPLOADS_ENABLED==='true',
-      reason:'ready',spaces};
+      reason:'ready',spaces,scanMode,imageValidationReady};
   }catch{
     spaces?.close();
     warn('Schoolday API warning [storage-'+reason+']: private storage unavailable; other services unaffected.');
@@ -61,27 +69,38 @@ export async function storageRoute({req,res,path,storage,user,pool,transaction,r
     if(activeUploads>=2)fail(429,'Upload capacity reached');
     activeUploads++;
     try{
-      const bytes=await boundedBody(req,length,fail);
+      let bytes=await boundedBody(req,length,fail);
       if(!validateFile(type,name,bytes))fail(400,'File content or extension does not match');
+      let scanStatus='pending';
+      if(storage.scanMode==='image-validation'&&type!=='application/pdf'){
+        if(storage.imageValidationReady!==true)fail(503,'Image validation unavailable');
+        try{bytes=await sanitizeImage(bytes,type)}catch{fail(400,'Invalid or unsupported image. Select a JPEG or PNG photo up to 20 megapixels.');}
+        scanStatus='clean';
+      }
+      const storedLength=bytes.length;
       const id=randomUUID(),key=keyFor(id),digest=createHash('sha256').update(bytes).digest('hex'),now=clock();
       await transaction(async db=>{
         await db.query("SELECT pg_advisory_xact_lock(hashtext($1))",['schoolday-storage:'+user.id]);
         const used=await one(db,'SELECT COUNT(*) AS count,COALESCE(SUM(size_bytes),0) AS bytes FROM storage_files WHERE owner_id=$1',[user.id]);
-        if(Number(used.count)>=COUNT||Number(used.bytes)+length>QUOTA)fail(413,'Storage quota exceeded');
-        await db.query("INSERT INTO storage_files(id,owner_id,object_key,filename,content_type,size_bytes,sha256,state,created,updated) VALUES($1,$2,$3,$4,$5,$6,$7,'pending',$8,$8)",
-          [id,user.id,key,name,type,length,digest,now]);
+        if(Number(used.count)>=COUNT||Number(used.bytes)+storedLength>QUOTA)fail(413,'Storage quota exceeded');
+        // The API can insert a decision only for bytes it has just sanitized. It never
+        // updates scan_status on an existing file. Pending state prevents delivery until
+        // the private object write is confirmed; PDFs and clamav-mode uploads stay pending.
+        await db.query("INSERT INTO storage_files(id,owner_id,object_key,filename,content_type,size_bytes,sha256,state,created,updated,scan_status) VALUES($1,$2,$3,$4,$5,$6,$7,'pending',$8,$8,$9)",
+          [id,user.id,key,name,type,storedLength,digest,now,scanStatus]);
       });
       try{
         await spaces.put(key,bytes);
         const object=await spaces.head(key);
-        if(object.size!==length)throw Error('Size mismatch');
-        await pool.query("UPDATE storage_files SET state='quarantined',updated=$2 WHERE id=$1 AND state='pending'",[id,clock()]);
+        if(object.size!==storedLength)throw Error('Size mismatch');
+        const confirmed=await pool.query("UPDATE storage_files SET state='quarantined',updated=$2 WHERE id=$1 AND state='pending'",[id,clock()]);
+        if(confirmed.rowCount!==1)throw Error('Upload reservation unavailable');
       }catch{
         // Retain failed reservation for reconciliation; do not assume remote write did not happen.
         await pool.query("UPDATE storage_files SET state='failed',updated=$2 WHERE id=$1 AND state='pending'",[id,clock()]).catch(()=>{});
         fail(503,'Upload could not be confirmed; contact support');
       }
-      return send(res,201,{id,filename:name,contentType:type,sizeBytes:length,state:'quarantined',scanStatus:'pending'});
+      return send(res,201,{id,filename:name,contentType:type,sizeBytes:storedLength,state:'quarantined',scanStatus});
     }finally{activeUploads--}
   }
   if(path==='/v1/storage/files'&&req.method==='GET'){
@@ -96,7 +115,7 @@ export async function storageRoute({req,res,path,storage,user,pool,transaction,r
   if(!row||row.object_key!==keyFor(row.id))fail(404,'File unavailable');
   if(req.method==='GET'){
     if(!match[2])return send(res,200,publicFile(row));
-    // Only a trusted, separately implemented scanner may set clean.
+    // Only server-sanitized new images or a trusted scanner can qualify as clean.
     if(row.state!=='quarantined'||row.scan_status!=='clean')fail(409,'File has not passed security scanning');
     return send(res,200,{url:await spaces.signedDownload(row.object_key),expiresIn:60});
   }
