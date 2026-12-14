@@ -2066,8 +2066,29 @@ private struct SchooldayChatCamera:UIViewControllerRepresentable {
     }
 }
 
-private struct PrivateIdentityDetails:Decodable {let age:Int;let birthState:String;let recordedSex:String}
-private struct PrivateIdentityResponse:Decodable {let profile:PrivateIdentityDetails}
+private struct NRICIdentityCandidate:Identifiable {
+    let year:Int;let birthDate:String;let birthState:String;let recordedSex:String
+    var id:Int{year}
+}
+private func nricIdentityCandidates(_ raw:String)->[NRICIdentityCandidate]{
+    let n=raw.trimmingCharacters(in:.whitespacesAndNewlines)
+    guard n.range(of:"^(?:[0-9]{12}|[0-9]{6}-[0-9]{2}-[0-9]{4})$",options:.regularExpression) != nil else{return []}
+    let d=Array(n.filter{$0 != "-"})
+    guard let yy=Int(String(d[0..<2])),let month=Int(String(d[2..<4])),let day=Int(String(d[4..<6])),let last=Int(String(d[11])) else{return []}
+    let code=String(d[6..<8])
+    let groups:[String:String]=["Johor":"01 21 22 23 24","Kedah":"02 25 26 27","Kelantan":"03 28 29","Melaka":"04 30","Negeri Sembilan":"05 31 59","Pahang":"06 32 33","Pulau Pinang":"07 34 35","Perak":"08 36 37 38 39","Perlis":"09 40","Selangor":"10 41 42 43 44","Terengganu":"11 45 46","Sabah":"12 47 48 49","Sarawak":"13 50 51 52 53","Kuala Lumpur":"14 54 55 56 57","Labuan":"15 58","Putrajaya":"16"]
+    let state=groups.first{ $0.value.split(separator:" ").contains(Substring(code)) }?.key ?? "Unknown or outside Malaysia"
+    let allowed="01 02 03 04 05 06 07 08 09 10 11 12 13 14 15 16 21 22 23 24 25 26 27 28 29 30 31 32 33 34 35 36 37 38 39 40 41 42 43 44 45 46 47 48 49 50 51 52 53 54 55 56 57 58 59 60 61 62 63 64 65 66 67 68 71 72 74 75 76 77 78 79 82 83 84 85 86 87 88 89 90 91 92 93 98 99"
+    guard allowed.split(separator:" ").contains(Substring(code)) else{return []}
+    var cal=Calendar(identifier:.gregorian);cal.timeZone=TimeZone(identifier:"Asia/Kuala_Lumpur") ?? .current
+    let now=cal.startOfDay(for:Date())
+    return [1900+yy,2000+yy].compactMap{year in
+        guard let date=cal.date(from:DateComponents(year:year,month:month,day:day)),cal.component(.year,from:date)==year,cal.component(.month,from:date)==month,cal.component(.day,from:date)==day,date<=now,let age=cal.dateComponents([.year],from:date,to:now).year,age<=125 else{return nil}
+        return NRICIdentityCandidate(year:year,birthDate:String(format:"%02d/%02d/%04d",day,month,year),birthState:state,recordedSex:last%2==1 ? "Male":"Female")
+    }
+}
+private struct PrivateIdentityDetails:Decodable {let age:Int;let birthState:String;let recordedSex:String;let birthDate:String?}
+private struct PrivateIdentityResponse:Decodable {let profile:PrivateIdentityDetails;let registrationMatched:Bool?}
 private struct PublicNameVisibility:Decodable {let publicProfileEligible:Bool?;let publicProfileEnabled:Bool?}
 private struct PrivateProfileControls:View {
  let token:String
@@ -2076,24 +2097,47 @@ private struct PrivateProfileControls:View {
  @State private var enabled=false
  @State private var confirm=false
  @State private var nric=""
- @State private var year=""
+ @State private var selectedYear:Int?
  @State private var details:PrivateIdentityDetails?
  @State private var status=""
  @State private var busy=false
  private let root="/v1/auth/awards/leaderboard"
+ private var candidates:[NRICIdentityCandidate]{nricIdentityCandidates(nric)}
+ private var candidate:NRICIdentityCandidate?{candidates.count==1 ? candidates.first:candidates.first{$0.year==selectedYear}}
  var body:some View{
   Group{
    Text("Public profile").font(.headline)
    if eligible {
     Toggle("Show full name in rankings",isOn:Binding(get:{enabled},set:{value in if value{confirm=true}else{Task{await update(false)}}})).disabled(busy)
    }else{Text("Public names require independently verified adult eligibility.").font(.caption)}
-   Button(visible ? "Hide private identity details":"Private identity details"){visible.toggle();nric="";year="";details=nil;status=""}
+   Button(visible ? "Hide private identity details":"Private identity details"){visible.toggle();nric="";selectedYear=nil;details=nil;status=""}
    if visible{
-    Text("Only you can view these details. Confirm your full birth year.").font(.caption)
-    TextField("Registration NRIC",text:$nric).keyboardType(.numberPad)
-    TextField("Full birth year",text:$year).keyboardType(.numberPad)
-    Button("Verify private details"){Task{await preview()}}.disabled(busy||nric.isEmpty||year.count != 4)
-    if let details{Text("Age: \(details.age)");Text("Birth state: \(details.birthState)");Text("NRIC recorded sex: \(details.recordedSex)")}
+    Text("Enter your registration NRIC. Review the details before verifying. Only you can view them.").font(.caption)
+    SecureField("Registration NRIC",text:$nric).keyboardType(.numberPad).disabled(busy)
+        .onChange(of:nric){_,value in if !busy && !value.isEmpty{selectedYear=nil;details=nil;status=""}}
+    if candidates.count>1{
+        Picker("Confirm birth date",selection:$selectedYear){
+            Text("Select your birth date").tag(nil as Int?)
+            ForEach(candidates){item in Text(item.birthDate).tag(Optional(item.year))}
+        }.disabled(busy)
+    }
+    if let item=candidate{
+        LabeledContent("Birth date",value:item.birthDate)
+        LabeledContent("Birth state",value:item.birthState)
+        LabeledContent("Recorded sex",value:item.recordedSex)
+    }else if nric.filter({$0 != "-"}).count>=12 && candidates.isEmpty{
+        Text("Invalid NRIC birth date or birthplace code.").font(.caption).foregroundStyle(.secondary)
+    }
+    Button{Task{await preview()}}label:{
+        if busy{ProgressView()}else{Label("Verify",systemImage:"checkmark.shield")}
+    }.disabled(busy || candidate==nil)
+    if let details{
+        Label("NRIC matches your registration",systemImage:"checkmark.circle").foregroundStyle(.secondary)
+        if let date=details.birthDate{LabeledContent("Birth date",value:date)}
+        LabeledContent("Birth state",value:details.birthState)
+        LabeledContent("Recorded sex",value:details.recordedSex)
+        LabeledContent("Age",value:String(details.age))
+    }
    }
    if !status.isEmpty{Text(status).font(.caption)}
   }.task(id:token){do{let result:PublicNameVisibility=try await liveRequest(root,token:token);eligible=result.publicProfileEligible==true;enabled=result.publicProfileEnabled==true}catch{}}
@@ -2104,9 +2148,16 @@ private struct PrivateProfileControls:View {
   do{let _:PublicNameVisibility=try await liveRequest(root+"/visibility",["enabled":value,"confirmPublicName":value],token:token);enabled=value;status="Profile visibility updated."}catch{status="Unable to update profile visibility."}
  }
  @MainActor private func preview() async{
-  guard let birthYear=Int(year) else{return}
-  busy=true;details=nil;status="";defer{busy=false;nric="";year=""}
-  do{let result:PrivateIdentityResponse=try await liveRequest("/v1/auth/me/identity-preview",["nric":nric,"birthYear":birthYear],token:token);details=result.profile}catch{status="Unable to verify private details."}
+  guard !busy,let item=candidate else{return}
+  busy=true;details=nil;status="";defer{nric="";selectedYear=nil;busy=false}
+  do{
+    let result:PrivateIdentityResponse=try await liveRequest("/v1/auth/me/identity-preview",["nric":nric,"birthYear":item.year],token:token)
+    if visible && !Task.isCancelled{
+        details=PrivateIdentityDetails(age:result.profile.age,birthState:result.profile.birthState,recordedSex:result.profile.recordedSex,birthDate:result.profile.birthDate ?? item.birthDate)
+    }
+  }catch{
+    if visible && !Task.isCancelled{status="NRIC could not be matched to your registration. Check your details or contact Schoolday support."}
+  }
  }
 }
 
