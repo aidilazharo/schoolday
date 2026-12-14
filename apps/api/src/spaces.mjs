@@ -23,8 +23,8 @@ export function createSpaces(config){
     async head(key){const result=await call(new HeadObjectCommand({Bucket:bucket,Key:key}));return {size:result.ContentLength};},
     async getSmall(key){const result=await call(new GetObjectCommand({Bucket:bucket,Key:key}));return Buffer.from(await result.Body.transformToByteArray());},
     async remove(key){await call(new DeleteObjectCommand({Bucket:bucket,Key:key}));},
-    async signedDownload(key){return getSignedUrl(client,new GetObjectCommand({Bucket:bucket,Key:key,
-      ResponseContentType:'application/octet-stream',ResponseContentDisposition:'attachment',
+    async signedDownload(key,type){return getSignedUrl(client,new GetObjectCommand({Bucket:bucket,Key:key,
+      ResponseContentType:type==='video/mp4'?'video/mp4':'application/octet-stream',ResponseContentDisposition:type==='video/mp4'?'inline':'attachment',
       ResponseCacheControl:'private, no-store'}),{expiresIn:60});},
     close(){client.destroy()}
   };

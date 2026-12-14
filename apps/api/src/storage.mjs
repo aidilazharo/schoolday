@@ -1,13 +1,15 @@
 import {randomUUID,createHash} from 'node:crypto';
 import {createSpaces,spacesConfig} from './spaces.mjs';
 import {sanitizeImage,verifyImageValidator} from './image-validation.mjs';
+import {sanitizeVideo,validVideoHeader,verifyVideoValidator} from './video-validation.mjs';
 
 const MAX=10*1024*1024,QUOTA=100*1024*1024,COUNT=100;
-const TYPES=new Set(['image/png','image/jpeg','application/pdf']);
+const TYPES=new Set(['image/png','image/jpeg','application/pdf','video/mp4','video/quicktime']);
+const isVideo=type=>type==='video/mp4'||type==='video/quicktime';
 const ID=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const safeName=/^[A-Za-z0-9][A-Za-z0-9 ._()-]{0,119}$/;
 const keyFor=id=>'schoolday/quarantine/'+id;
-export const disabledStorage=Object.freeze({available:false,uploadsEnabled:false,reason:'disabled',imageValidationReady:false,scanMode:null});
+export const disabledStorage=Object.freeze({available:false,uploadsEnabled:false,reason:'disabled',imageValidationReady:false,videoValidationReady:false,scanMode:null});
 export async function initializeStorage({env,pool,authEnabled,makeSpaces=createSpaces,warn=console.warn}){
   if(env.SCHOOLDAY_STORAGE_ENABLED!=='true')return disabledStorage;
   let reason='configuration',spaces;
@@ -30,8 +32,16 @@ export async function initializeStorage({env,pool,authEnabled,makeSpaces=createS
     reason='spaces-connectivity';
     spaces=makeSpaces(config);
     await spaces.probe();
+    let videoValidationReady=false;
+    if(scanMode==='image-validation'&&env.SCHOOLDAY_VIDEO_VALIDATION_ENABLED==='true'){
+      try{
+        const installed=await pool.query("SELECT id FROM schema_migrations WHERE id='023-group-video-storage.sql'");
+        if(installed.rowCount!==1)throw Error('Video migration required');
+        videoValidationReady=await verifyVideoValidator();
+      }catch{warn('Schoolday API warning [video-validation]: video uploads unavailable; photos unaffected.');}
+    }
     return {available:true,uploadsEnabled:env.SCHOOLDAY_STORAGE_UPLOADS_ENABLED==='true',
-      reason:'ready',spaces,scanMode,imageValidationReady};
+      reason:'ready',spaces,scanMode,imageValidationReady,videoValidationReady};
   }catch{
     spaces?.close();
     warn('Schoolday API warning [storage-'+reason+']: private storage unavailable; other services unaffected.');
@@ -42,6 +52,7 @@ export function validateFile(type,name,data){
   if(!TYPES.has(type)||typeof name!=='string'||!safeName.test(name)||name.includes('..')||!Buffer.isBuffer(data)||data.length<1||data.length>MAX)return false;
   if(type==='image/png')return data.subarray(0,8).equals(Buffer.from([137,80,78,71,13,10,26,10]))&&/\.png$/i.test(name);
   if(type==='image/jpeg')return data.length>=3&&data[0]===255&&data[1]===216&&data[2]===255&&/\.jpe?g$/i.test(name);
+  if(isVideo(type))return validVideoHeader(data)&&(type==='video/mp4'?/\.mp4$/i.test(name):/\.mov$/i.test(name));
   if(type==='application/pdf')return data.subarray(0,5).toString('ascii')==='%PDF-'&&/\.pdf$/i.test(name);
   return false;
 }
@@ -59,12 +70,13 @@ export async function storageRoute({req,res,path,storage,user,pool,transaction,r
   const spaces=storage.spaces;
   if(path==='/v1/storage/upload'&&req.method==='POST'){
     if(!storage.uploadsEnabled)fail(503,'Storage uploads are not enabled');
-    const type=req.headers['content-type'],name=req.headers['x-schoolday-filename'];
+    let type=req.headers['content-type'],name=req.headers['x-schoolday-filename'];
     const raw=req.headers['content-length'];
     if(typeof raw!=='string'||!/^[0-9]{1,8}$/.test(raw)||req.headers['transfer-encoding'])fail(411,'Content length required');
     const length=Number(raw);
     if(length<1||length>MAX)fail(413,'File too large');
     if(!TYPES.has(type)||typeof name!=='string'||!safeName.test(name)||name.includes('..'))fail(400,'Unsupported file');
+    if(isVideo(type)&&storage.videoValidationReady!==true)fail(503,'Video validation unavailable');
     await rate('storage:global',120);await rate('storage:upload:'+user.id,20);
     if(activeUploads>=2)fail(429,'Upload capacity reached');
     activeUploads++;
@@ -72,7 +84,10 @@ export async function storageRoute({req,res,path,storage,user,pool,transaction,r
       let bytes=await boundedBody(req,length,fail);
       if(!validateFile(type,name,bytes))fail(400,'File content or extension does not match');
       let scanStatus='pending';
-      if(storage.scanMode==='image-validation'&&type!=='application/pdf'){
+      if(isVideo(type)){
+        try{bytes=await sanitizeVideo(bytes)}catch{fail(400,'Invalid video. Use MP4 or MOV, up to 10 MB and 30 seconds.');}
+        type='video/mp4';name='video.mp4';scanStatus='clean';
+      }else if(storage.scanMode==='image-validation'&&type!=='application/pdf'){
         if(storage.imageValidationReady!==true)fail(503,'Image validation unavailable');
         try{bytes=await sanitizeImage(bytes,type)}catch{fail(400,'Invalid or unsupported image. Select a JPEG or PNG photo up to 20 megapixels.');}
         scanStatus='clean';

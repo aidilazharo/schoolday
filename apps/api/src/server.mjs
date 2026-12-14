@@ -75,7 +75,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
         if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
         if(path==='/v1/storage/status'){
           if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});
-          return json(200,{available:capabilities.privateStorage,uploadsEnabled:capabilities.storageUploads,reason:storage.reason,scanMode:storage.scanMode??null,scanPipelineReady:Boolean(capabilities.storageUploads&&storage.imageValidationReady),imageValidationReady:Boolean(capabilities.storageUploads&&storage.imageValidationReady),documentScanPipelineReady:false});
+          return json(200,{available:capabilities.privateStorage,uploadsEnabled:capabilities.storageUploads,reason:storage.reason,scanMode:storage.scanMode??null,scanPipelineReady:Boolean(capabilities.storageUploads&&storage.imageValidationReady),imageValidationReady:Boolean(capabilities.storageUploads&&storage.imageValidationReady),videoValidationReady:Boolean(capabilities.storageUploads&&storage.videoValidationReady),documentScanPipelineReady:false});
         }
         if(path==='/v1/institutions/MY'){
           if(!['GET','HEAD'].includes(req.method))return json(405,{error:'method_not_allowed'});

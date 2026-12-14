@@ -941,8 +941,8 @@ private struct LiveInstitutionThread:View {
         case "Camera":
             if UIImagePickerController.isSourceTypeAvailable(.camera){showCamera=true}
             else{attachmentError="Camera is unavailable on this device."}
-        case "Photos":showPhotos=true
-        case "Documents","Videos":showDocuments=true
+        case "Photos","Videos":showPhotos=true
+        case "Documents":showDocuments=true
         case "Poll":if pollsReady{activityCreator = .poll}else{attachmentError="Live polls require the updated service. Refresh this chat to retry."}
         case "Event":activityCreator = .event
         case "Quiz":if pollsReady{activityCreator = .quiz}else{attachmentError="Live quizzes require the updated service. Refresh this chat to retry."}
@@ -1089,17 +1089,22 @@ private struct LiveInstitutionThread:View {
                 previewVideo=nil;attachmentLabel="Camera photo";attachmentError=""
             }
         }.ignoresSafeArea()}
-        .photosPicker(isPresented:$showPhotos,selection:$photoItem,matching:.images)
+        .photosPicker(isPresented:$showPhotos,selection:$photoItem,matching:.any(of:[.images,.videos]))
         .task(id:photoItem){
             guard let item=photoItem else{return}
             do{
+                if item.supportedContentTypes.contains(where:{$0.conforms(to:.movie)}){
+                    guard let bytes=try await item.loadTransferable(type:Data.self),!bytes.isEmpty,bytes.count<=10*1024*1024 else{throw LiveError(text:"Select a video up to 10 MB.")}
+                    guard !Task.isCancelled else{return}
+                    previewImage=nil;previewVideo=bytes;previewVideoType=item.supportedContentTypes.contains(.mpeg4Movie) ? "video/mp4":"video/quicktime";attachmentLabel="Video · "+String((bytes.count+1023)/1024)+" KB";attachmentError="";return
+                }
                 guard let data=try await item.loadTransferable(type:Data.self),data.count<=10*1024*1024,
                       let source=CGImageSourceCreateWithData(data as CFData,nil),
                       let thumbnail=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary)
                 else{throw LiveError(text:"Select a supported photo up to 10 MB.")}
                 guard !Task.isCancelled else{return}
                 previewVideo=nil;previewImage=UIImage(cgImage:thumbnail);attachmentLabel="Photo · "+String((data.count+1023)/1024)+" KB";attachmentError=""
-            }catch{if !Task.isCancelled{attachmentError="Unable to preview this photo. Select a photo up to 10 MB."}}
+            }catch{if !Task.isCancelled{attachmentError="Unable to preview media. Select a photo or video up to 10 MB."}}
         }
         .fileImporter(isPresented:$showDocuments,allowedContentTypes:[.pdf,.movie]){result in
             do{
