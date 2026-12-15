@@ -214,7 +214,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){
             for(id in LiveJoinQueue.pending(context,token)){
                 try{LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",id),token);LiveJoinQueue.remove(context,token,id)}
-                catch(e:CancellationException){throw e}catch(_:Exception){break}
+                catch(e:CancellationException){throw e}catch(e:LiveHttpError){if(e.status in listOf(400,403,404,409,422))continue else break}catch(_:Exception){break}
             };delay(10000)
         }}
         key(session?.token,quizRevision){StartupQuiz(session?.token)}
@@ -578,7 +578,8 @@ internal fun StartupQuiz(token:String?,embedded:Boolean=false,onDone:()->Unit={}
 @Composable
 private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(String)->Unit,modifier:Modifier=Modifier){
     val scope=rememberCoroutineScope()
-    var joining by remember{mutableStateOf("")}
+    val context=LocalContext.current.applicationContext
+    var pendingJoins by remember(token){mutableStateOf(LiveJoinQueue.pending(context,token))}
     var joinError by remember{mutableStateOf("")}
     var joinedGroups by remember(token){mutableStateOf<List<JSONObject>>(emptyList())}
     var membershipError by remember(token){mutableStateOf("")}
@@ -586,8 +587,15 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
     var search by remember{mutableStateOf("")}
     var retry by remember{mutableStateOf(0)}
     var error by remember{mutableStateOf("")}
-    LaunchedEffect(retry){error="";try{pack=LiveTransport.request("/v1/institutions/MY")}catch(e:CancellationException){throw e}catch(_:Exception){error="Directory unavailable. Try again."}}
-    LaunchedEffect(token,enabled,retry){membershipError="";if(enabled){try{val rows=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms");joinedGroups=(0 until rows.length()).map{rows.getJSONObject(it)}}catch(e:CancellationException){throw e}catch(_:Exception){membershipError="Unable to load your groups."}}else{joinedGroups=emptyList();membershipError="Group service unavailable."}}
+    LaunchedEffect(retry){while(true){
+        val cached=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.read(context)}
+        if(cached!=null)pack=cached.pack
+        if(cached==null||System.currentTimeMillis()-cached.checkedAt>=InstitutionDirectoryCache.refreshMs){
+            try{val next=LiveTransport.request("/v1/institutions/MY");if(InstitutionDirectoryCache.valid(next)){pack=next;kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.write(context,next)};error=""}}
+            catch(e:CancellationException){throw e}catch(_:Exception){error=if(pack==null)"Institutions will appear after the first sync." else ""}
+        };delay(30000)
+    }}
+    LaunchedEffect(token,enabled,retry){while(true){pendingJoins=LiveJoinQueue.pending(context,token);membershipError="";if(enabled){try{val rows=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms");joinedGroups=(0 until rows.length()).map{rows.getJSONObject(it)}}catch(e:CancellationException){throw e}catch(_:Exception){}}else{joinedGroups=emptyList();membershipError="Group service unavailable."};delay(10000)}}
     val data=pack
     val institutions=remember(data,search){val rows=data?.optJSONArray("institutions");if(rows==null||search.trim().length<2)emptyList() else (0 until rows.length()).asSequence().map{rows.getJSONObject(it)}.filter{val name=it.optString("name");val alias=name.lowercase().replace("sekolah menengah kebangsaan ","smk ").replace("sekolah kebangsaan ","sk ");(name+" "+alias+" "+it.optString("state")+" "+it.optString("code")).contains(search.trim(),ignoreCase=true)}.take(250).toList()}
     Column(modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -598,9 +606,9 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
         if(joinError.isNotEmpty())Text(joinError)
         OutlinedTextField(search,{search=it},label={Text("Search schools and universities")},singleLine=true,modifier=Modifier.fillMaxWidth())
         if(data==null&&error.isEmpty())CircularProgressIndicator()
-        if(error.isNotEmpty()){Text(error);TextButton(onClick={retry++}){Text("Retry")}}
+        if(error.isNotEmpty())Text(error)
         if(data!=null)Text(if(data.optString("coverage")=="featured-only")"Featured institutions only · Nationwide data pending" else "Imported directory · "+data.getJSONArray("institutions").length()+" institutions",style=MaterialTheme.typography.bodySmall)
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){item{Text("My groups",style=MaterialTheme.typography.titleMedium);if(membershipError.isNotEmpty()){Text(membershipError);TextButton(onClick={retry++}){Text("Retry")}}else if(joinedGroups.isEmpty())Text("No joined groups yet.")};items(joinedGroups.size){i->val room=joinedGroups[i];TextButton(onClick={onJoined(room.getString("id"))}){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){GroupAvatar(liveInstitutionLogoChannel(room.optString("institutionId")),room.optString("institutionName"),36.dp);Text((if(room.getString("id").startsWith("community-"))room.getString("name").uppercase() else room.getString("name"))+" · Open")}}};item{Text("Find a group",style=MaterialTheme.typography.titleMedium)};items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){GroupAvatar(liveInstitutionLogoChannel(item.getString("id")),item.getString("name"),40.dp);Column(Modifier.weight(1f)){Text(item.getString("name").uppercase(),style=MaterialTheme.typography.titleMedium);Text(item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall)}};TextButton(enabled=enabled&&joining.isEmpty(),onClick={joining=item.getString("id");joinError="";scope.launch{try{val result=LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",item.getString("id")),token);onJoined(result.getString("roomId"))}catch(e:CancellationException){throw e}catch(e:LiveHttpError){joinError=if(e.status==404&&e.message=="Room unavailable")"Group joining is not available on this server. Update the Schoolday API and retry." else e.message?:"Group joining unavailable."}catch(_:Exception){joinError="Unable to join group. Check connection and retry."}finally{joining=""}}}){Text(if(joining==item.getString("id"))"Joining…" else "Join / open chat")}};HorizontalDivider()}}
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){item{Text("My groups",style=MaterialTheme.typography.titleMedium);if(membershipError.isNotEmpty()){Text(membershipError);TextButton(onClick={retry++}){Text("Retry")}}else if(joinedGroups.isEmpty())Text("No joined groups yet.")};items(joinedGroups.size){i->val room=joinedGroups[i];TextButton(onClick={onJoined(room.getString("id"))}){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){GroupAvatar(liveInstitutionLogoChannel(room.optString("institutionId")),room.optString("institutionName"),36.dp);Text((if(room.getString("id").startsWith("community-"))room.getString("name").uppercase() else room.getString("name"))+" · Open")}}};item{Text("Find a group",style=MaterialTheme.typography.titleMedium)};items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){GroupAvatar(liveInstitutionLogoChannel(item.getString("id")),item.getString("name"),40.dp);Column(Modifier.weight(1f)){Text(item.getString("name").uppercase(),style=MaterialTheme.typography.titleMedium);Text(item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall)}};TextButton(enabled=enabled&&item.getString("id") !in pendingJoins,onClick={try{LiveJoinQueue.add(context,token,item.getString("id"));pendingJoins=LiveJoinQueue.pending(context,token);joinError=""}catch(_:Exception){joinError="Unable to save group request on this device."}}){Text(if(item.getString("id") in pendingJoins)"Requested" else "Join")}};HorizontalDivider()}}
     }
 }
 
