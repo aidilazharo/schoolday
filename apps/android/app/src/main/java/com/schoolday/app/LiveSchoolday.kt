@@ -32,6 +32,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.text.input.PasswordVisualTransformation
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
@@ -96,7 +98,8 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     var primaryInstitutionId by remember{mutableStateOf("")};var primaryInstitutionSearch by remember{mutableStateOf("")};var primaryInstitutions by remember{mutableStateOf(RegistrationPresentation.featured())};var primaryInstitutionMenu by remember{mutableStateOf(false)}
     LaunchedEffect(registering){if(registering){
         val cached=withContext(Dispatchers.IO){InstitutionDirectoryCache.read(context)}
-        cached?.pack?.getJSONArray("institutions")?.let{a->primaryInstitutions=(0 until a.length()).map{a.getJSONObject(it)}}
+        if(cached==null)primaryInstitutions=withContext(Dispatchers.IO){RegistrationPresentation.bundled(context)}
+        else cached.pack.getJSONArray("institutions").let{a->primaryInstitutions=(0 until a.length()).map{a.getJSONObject(it)}}
         try{val p=LiveTransport.request("/v1/institutions/MY");if(InstitutionDirectoryCache.valid(p)&&(cached==null||cached.pack.optString("coverage")=="featured-only"||p.optString("coverage")!="featured-only")){val a=p.getJSONArray("institutions");primaryInstitutions=(0 until a.length()).map{a.getJSONObject(it)};withContext(Dispatchers.IO){InstitutionDirectoryCache.write(context,p)}}}catch(e:CancellationException){throw e}catch(_:Exception){}
     }}
     val nricError=registrationNricError(nric,birthYear)
@@ -298,7 +301,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             if(challenge.isEmpty()){
                 Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
                     OutlinedButton(onClick={registering=false},enabled=!busy){Text(tr("Login"))}
-                    OutlinedButton(onClick={registering=true},enabled=!busy&&capabilities?.optBoolean("accountRegistration")==true){Text(tr("Register"))}
+                    OutlinedButton(onClick={registering=true},enabled=!busy&&capabilities?.optBoolean("accountRegistration")!=false){Text(tr("Register"))}
                 }
                 if(registering){
                     OutlinedTextField(fullName,{fullName=it.uppercase(java.util.Locale.ROOT)},label={Text(tr("Full name"))},singleLine=true,modifier=Modifier.fillMaxWidth())
