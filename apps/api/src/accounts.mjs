@@ -2,6 +2,7 @@ import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
 import {storageRoute,disabledStorage} from './storage.mjs';
 import {subgroupRoute} from './subgroups.mjs';
+import {messageActionRoute,messageActionsReady,visibleToMember,reactionSelect} from './room-message-actions.mjs';
 import {roomPollRoute} from './room-polls.mjs';
 import {groupPhotoRoute} from './group-photos.mjs';
 import {communityRoute} from './community-groups.mjs';
@@ -89,8 +90,9 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
         if(path==='/v1/rooms/list'&&req.method==='GET'){
           await rate('rooms:list:'+u.id,300);
+          const actionsReady=await messageActionsReady(pool);
           const rows=(await pool.query(
-            'SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post,last.id AS last_id,last.body AS last_body,last.sender_id AS last_sender,last.name AS last_name,last.created AS last_created FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,left(x.body,160) AS body,x.sender_id,s.name,x.created FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden ORDER BY x.seq DESC LIMIT 1) last ON true WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY last.created DESC NULLS LAST,i.name,r.kind,r.name,r.id LIMIT 500',[u.id])).rows;
+            `SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post,last.id AS last_id,last.body AS last_body,last.sender_id AS last_sender,last.name AS last_name,last.created AS last_created FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,left(x.body,160) AS body,x.sender_id,s.name,x.created FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden${actionsReady?visibleToMember:''} ORDER BY x.seq DESC LIMIT 1) last ON true WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY last.created DESC NULLS LAST,i.name,r.kind,r.name,r.id LIMIT 500`,[u.id])).rows;
           return send(res,200,{rooms:rows.map(r=>({id:r.id,name:r.name,kind:r.kind,institutionId:r.institution_id,institutionName:r.institution_name,institutionKind:r.institution_kind,logoKey:r.logo_key,role:r.role,canPost:r.can_post,lastMessage:r.last_id?{id:r.last_id,text:r.last_body,senderName:r.last_name,own:r.last_sender===u.id,created:Number(r.last_created)}:null}))});
         }
         const senderProfile=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages\/([0-9a-f-]{36})\/profile$/.exec(path);
@@ -103,6 +105,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           if(!profile)fail(404,'Public profile unavailable');
           return send(res,200,{profile});
         }
+        if(await messageActionRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body}))return;
         if(await subgroupRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock}))return;
         if(await roomPollRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await groupPhotoRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
@@ -112,11 +115,12 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const id=matchRoom[1];
         if(req.method==='GET'){
           await rate('rooms:read:'+u.id,1000);
+          const actionsReady=await messageActionsReady(pool);
           // Membership and active institution checked in the same statement as message retrieval.
           const result=(await pool.query(
-            'SELECT a.id,a.name,a.body,a.created,a.sender_id FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,s.name,x.body,x.created,x.sender_id,x.seq FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden ORDER BY x.seq DESC LIMIT 100) a ON true WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active ORDER BY a.seq ASC',[u.id,id])).rows;
+            `SELECT a.id,a.name,a.body,a.created,a.sender_id${actionsReady?',a.reactions':''} FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,s.name,x.body,x.created,x.sender_id,x.seq${actionsReady?reactionSelect:''} FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden${actionsReady?visibleToMember:''} ORDER BY x.seq DESC LIMIT 100) a ON true WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active ORDER BY a.seq ASC`,[u.id,id])).rows;
           if(!result.length)fail(404,'Room unavailable');
-          return send(res,200,{messages:result.filter(r=>r.id!==null).map(r=>({id:r.id,senderName:r.name,own:r.sender_id===u.id,text:r.body,created:Number(r.created)}))});
+          return send(res,200,{messages:result.filter(r=>r.id!==null).map(r=>({id:r.id,senderName:r.name,own:r.sender_id===u.id,text:r.body,created:Number(r.created),reactions:r.reactions??[]})),messageActions:actionsReady});
         }
         if(req.method==='POST'){
           const b=await body(req),text=typeof b.text==='string'?b.text.trim():'';
