@@ -9,7 +9,7 @@ export function friendPolicy(env=process.env){
  const raw=parse(env.SCHOOLDAY_VERIFIED_STUDENT_FRIEND_COHORTS,{});
  const students=new Map();
  if(raw&&typeof raw==='object'&&!Array.isArray(raw))for(const [email,band] of Object.entries(raw)){
-  const e=normalize(email);if(validEmail(e)&&bands.has(band)&&!adults.has(e))students.set(e,band);
+  const e=normalize(email);if(validEmail(e)&&bands.has(band)){if(adults.has(e)){adults.delete(e);continue}students.set(e,band);}
  }
  const rawPairs=parse(env.SCHOOLDAY_VERIFIED_FRIEND_RELATIONSHIPS,[]);
  const pairs=new Map();
@@ -24,7 +24,7 @@ export function friendPolicy(env=process.env){
   if(adults.has(a)&&adults.has(b))return 'allow';
   const relationship=pairs.get(a+'\0'+b)||pairs.get(b+'\0'+a);
   if(relationship==='guardian')return 'allow';
-  if(relationship==='teacher')return 'shared-room';
+  if(relationship==='teacher'&&students.get(a)!=='child-under-6'&&students.get(b)!=='child-under-6')return 'shared-room';
   if(students.has(a)&&students.get(a)!=='child-under-6'&&students.get(a)===students.get(b))return 'shared-room';
   return 'deny';
  }};
