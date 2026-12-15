@@ -334,7 +334,7 @@ struct LiveSchooldayView: View {
                                 Picker(tr("Primary institution (optional)"),selection:$primaryInstitutionId){Text(tr("Not selected")).tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || primaryInstitutionSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(primaryInstitutionSearch)}.prefix(100))){Text($0.name).tag($0.id)}}
                                 .onChange(of:primaryInstitutionId){_,_ in registrationConsent=false}
                                 .task{let cached=InstitutionDirectoryCache.read();if let cached{registrationInstitutions=cached.pack.institutions}else{registrationInstitutions=RegistrationPresentation.bundledInstitutions()};if let (pack,_)=try? await InstitutionDirectoryCache.refresh(cached){registrationInstitutions=pack.institutions}}
-                                if !nric.isEmpty,let nricError{Text(tr(nricError)).font(.caption).foregroundStyle(.red)}
+                                if !nric.isEmpty,let nricError,birthYears.count != 2 || !birthYear.isEmpty{Text(tr(nricError)).font(.caption).foregroundStyle(.red)}
                             }
                             TextField(tr("Email"),text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}
                             if registering {
@@ -1313,7 +1313,7 @@ private struct LiveInstitutionThread:View {
     }
 }
 
-private struct PublicInstitution:Codable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?;let code:String?;let canonicalName:String?}
+struct PublicInstitution:Codable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?;let code:String?;let canonicalName:String?}
 private extension PublicInstitution {
     var compactSchoolName:String { name.replacingOccurrences(of:"SJK(C)",with:"SJKC",options:.caseInsensitive).replacingOccurrences(of:"SJK(T)",with:"SJKT",options:.caseInsensitive) }
 }
