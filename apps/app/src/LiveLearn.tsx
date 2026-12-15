@@ -1,4 +1,5 @@
 import {useEffect,useState} from 'react';
+import {StartupQuiz} from './StartupQuiz';
 import type {LearnModule} from './liveModuleIds';
 export {learnModules} from './liveModuleIds';
 export type {LearnModule} from './liveModuleIds';
@@ -36,7 +37,7 @@ function AssessmentDashboard({token,request,onBack,onQuiz}:{token:string;request
  const questions=pack?.questions.filter(q=>q.minLevel<=level&&q.maxLevel>=level)??[];
  const subjects=[...new Set(questions.map(q=>q.subject))].sort();
  const generalScore=progress&&progress.attempts>0?Math.round(100*progress.correct/progress.attempts)+'%':'—';
- if(general)return <section className="live-card"><button type="button" onClick={()=>setGeneral(false)}>‹ Assessments</button><h2>General knowledge quiz</h2><p>Accuracy: {generalScore}</p><button onClick={onQuiz}>Start quiz</button></section>;
+ if(general)return <section className="live-card"><button type="button" onClick={()=>setGeneral(false)}>‹ Assessments</button><h2>General knowledge quiz</h2><p>Accuracy: {generalScore}</p><StartupQuiz token={token} request={request} embedded onDone={()=>setGeneral(false)}/></section>;
  if(subject)return <SubjectAssessment key={level+':'+subject} title={subject} questions={questions.filter(q=>q.subject===subject)} onBack={()=>setSubject(null)} onComplete={score=>{const next={...scores,[level+':'+subject]:score};setScores(next);try{if(storageKey)localStorage.setItem(storageKey,JSON.stringify(next))}catch{}}}/>;
  return <section className="live-card"><button type="button" onClick={onBack}>‹ Learn</button><h2>Assessments</h2><button className="live-assessment-row" onClick={()=>setGeneral(true)}><span>General knowledge quiz</span><strong>{generalScore}</strong></button><h3>School subject assessments</h3>{pack?<><label>Year / Form<select value={level} onChange={e=>setLevel(Number(e.target.value))}>{pack.levels.map(l=><option key={l.id} value={l.id}>{l.label} (age {l.typicalAge})</option>)}</select></label>{subjects.map(name=><button className="live-assessment-row" key={name} onClick={()=>setSubject(name)}><span>{name}</span><strong>{Number.isFinite(scores[level+':'+name])?scores[level+':'+name]+'%':'Not attempted'}</strong></button>)}</>:<p>Assessments will appear after the first sync.</p>}</section>;
 }
