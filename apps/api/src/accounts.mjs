@@ -15,6 +15,7 @@ import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
 import {roomSenderPublicProfile} from './leaderboard.mjs';
 import {roomSenderAvatar} from './avatars.mjs';
+import {roomFriendRoute,acceptedFriend,verifiedFriendEmails} from './room-friends.mjs';
 import {registrationIdentity,validRegistrationBirthplace} from './private-identity.mjs';
 import {issueLoginCode,readLoginCodeDigest} from './login-code.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=30*DAY;
@@ -97,6 +98,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
             `SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post,last.id AS last_id,last.body AS last_body,last.sender_id AS last_sender,last.name AS last_name,last.created AS last_created FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,left(x.body,160) AS body,x.sender_id,s.name,x.created FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden${actionsReady?visibleToMember:''} ORDER BY x.seq DESC LIMIT 1) last ON true WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY last.created DESC NULLS LAST,i.name,r.kind,r.name,r.id LIMIT 500`,[u.id])).rows;
           return send(res,200,{rooms:rows.map(r=>({id:r.id,name:r.name,kind:r.kind,institutionId:r.institution_id,institutionName:r.institution_name,institutionKind:r.institution_kind,logoKey:r.logo_key,role:r.role,canPost:r.can_post,lastMessage:r.last_id?{id:r.last_id,text:r.last_body,senderName:r.last_name,own:r.last_sender===u.id,created:Number(r.last_created)}:null}))});
         }
+        if(await roomFriendRoute({path,req,res,user:u,pool,one,body,transaction,rate,send,fail,clock,messagingEnabled}))return;
         const senderAvatar=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages\/([0-9a-f-]{36})\/avatar$/.exec(path);
         if(senderAvatar&&req.method==='GET'){
           await rate('rooms:avatar:'+u.id,1200);
@@ -157,13 +159,14 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
         if(path==='/v1/chat/list'&&req.method==='GET'){
           await rate('chat:list:'+u.id,300);
-          // Only list own conversations and unexpired invitations addressed to this verified email.
-          // The creator sees the address they entered, never a directory lookup.
+          // List only conversations between accepted friends; never expose their email from a room-profile invitation.
           const rows=(await pool.query(`
             SELECT c.id,c.creator,c.recipient,c.created,
-                   CASE WHEN c.creator=$1 THEN c.target_email ELSE sender.email END AS peer_email,
+                   CASE WHEN c.creator=$1 THEN target.name ELSE sender.name END AS peer_email,
                    COALESCE(last_message.created,c.created) AS activity
             FROM conversations c JOIN users sender ON sender.id=c.creator
+            JOIN users target ON target.id=c.recipient OR (c.recipient IS NULL AND target.email=c.target_email)
+            JOIN connect_contacts f ON f.status='accepted' AND ((f.requester_id=c.creator AND f.recipient_id=target.id) OR (f.recipient_id=c.creator AND f.requester_id=target.id))
             LEFT JOIN LATERAL (SELECT created FROM messages WHERE conversation=c.id ORDER BY seq DESC LIMIT 1) last_message ON true
             WHERE (c.creator=$1 OR c.recipient=$1 OR (c.recipient IS NULL AND c.target_email=$2))
               AND (c.recipient IS NOT NULL OR c.created >= $3)
@@ -176,8 +179,14 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           if(!email||email===u.email)fail(400,'Invalid recipient');
           await rate('chat:invite:'+u.id,20);
           const id=randomUUID();
-          // A pending invitation does not reveal whether an email is registered.
-          await pool.query('INSERT INTO conversations(id,creator,target_email,created) VALUES($1,$2,$3,$4)',[id,u.id,email,clock()]);
+          await transaction(async db=>{
+            const target=await one(db,'SELECT id,email FROM users WHERE email=$1',[email]);
+            const verified=verifiedFriendEmails();
+            if(!target||!verified.has(u.email.toLowerCase())||!verified.has(target.email.toLowerCase()))fail(403,'An accepted friend is required');
+            await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [u.id,target.id].sort().join(':')]);
+            if(!await acceptedFriend(db,one,u.id,target.id))fail(403,'An accepted friend is required');
+            await db.query('INSERT INTO conversations(id,creator,target_email,created) VALUES($1,$2,$3,$4)',[id,u.id,email,clock()]);
+          });
           return send(res,200,{conversationId:id});
         }
         if(path==='/v1/chat/join'&&req.method==='POST'){
@@ -187,6 +196,8 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           await transaction(async db=>{
             const c=await one(db,'SELECT * FROM conversations WHERE id=$1 FOR UPDATE',[id]);
             if(!c||!(c.creator===u.id||c.recipient===u.id||c.target_email===u.email)||(!c.recipient&&Number(c.created)<clock()-DAY))fail(404,'Conversation unavailable');
+            const target=c.recipient?{id:c.recipient}:await one(db,'SELECT id FROM users WHERE email=$1',[c.target_email]);
+            if(!target||!await acceptedFriend(db,one,c.creator,target.id))fail(403,'An accepted friend is required');
             if(c.target_email===u.email&&!c.recipient)await db.query('UPDATE conversations SET recipient=$1 WHERE id=$2',[u.id,id]);
           });
           return send(res,200,{conversationId:id});
@@ -195,6 +206,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!m||!uuid.test(m[1]))fail(404,'Conversation unavailable');
         const c=await one(pool,'SELECT id,creator,recipient FROM conversations WHERE id=$1 AND (creator=$2 OR recipient=$2)',[m[1],u.id]);
         if(!c)fail(404,'Conversation unavailable');
+        if(c.recipient&&!await acceptedFriend(pool,one,c.creator,c.recipient))fail(403,'An accepted friend is required');
         if(req.method==='GET'){
           await rate('chat:read:'+u.id,1800);
           if(!c.recipient)return send(res,200,{accepted:false,messages:[]});
@@ -207,6 +219,8 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           if(typeof b.id!=='string'||!uuid.test(b.id)||typeof b.ciphertext!=='string'||!/^[0-9a-f]{58,8248}$/.test(b.ciphertext)||b.ciphertext.length%2)fail(400,'Invalid encrypted message');
           await rate('chat:send:'+u.id,240);
           await transaction(async db=>{
+            await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [c.creator,c.recipient].sort().join(':')]);
+            if(!await acceptedFriend(db,one,c.creator,c.recipient))fail(403,'An accepted friend is required');
             const inserted=await db.query('INSERT INTO messages(id,conversation,sender,ciphertext,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING',[b.id,c.id,u.id,b.ciphertext,clock()]);
             const old=await one(db,'SELECT conversation,sender,ciphertext FROM messages WHERE id=$1',[b.id]);
             if(!old||old.conversation!==c.id||old.sender!==u.id||old.ciphertext!==b.ciphertext)fail(409,'Message ID conflict');
