@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import {fcmCredentials} from '../src/fcm-credentials.mjs';
 import {validDevice,pushConfig,enqueueMessage,deviceBrandingInsert,notificationDeviceUpsert} from '../src/notifications.mjs';
-import {notificationPresentation,notificationBrandJoin} from '../src/notification-presentation.mjs';
+import {notificationPresentation,notificationBrandJoin,apnsNotificationPayload} from '../src/notification-presentation.mjs';
 test('push device validation rejects arbitrary URL hosts, credentials and invalid tokens',()=>{
  const keys={p256dh:'A'.repeat(87),auth:'A'.repeat(22)};
  for(const endpoint of ['https://127.0.0.1/push','https://fcm.googleapis.com.evil.invalid/push','http://fcm.googleapis.com/push','https://user:password@fcm.googleapis.com/push','https://fcm.googleapis.com:8443/push'])assert.equal(validDevice({platform:'web',subscription:{endpoint,keys}}),null);
@@ -80,4 +80,19 @@ test('shared branding SQL requires active exact membership and current parent fo
  assert.match(notificationBrandJoin,/NOT m\.hidden AND r\.active AND i\.active AND a\.active/);
  assert.match(notificationBrandJoin,/p\.community_group AND p\.active AND pm\.user_id=n\.user_id AND pm\.active/);
  assert.match(notificationBrandJoin,/r\.id LIKE 'subgroup-%'/);
+});
+
+test('APNs sends mutable group logo metadata only for opted-in branded group notifications',()=>{
+ const row={kind:'group',show_institution:true,institution_id:'my-um',institution_name:'Universiti Malaya',institution_kind:'university',room_id:'community-my-um'};
+ const branded=apnsNotificationPayload(row);
+ assert.equal(branded.aps.alert.title,'Universiti Malaya');
+ assert.equal(branded.aps.alert.body,'You have a new notification.');
+ assert.equal(branded.aps['mutable-content'],1);
+ assert.equal(branded.aps['thread-id'],row.room_id);
+ assert.equal(branded.logoKey,'um');
+ assert.equal(branded.conversationId,row.room_id);
+ for(const patch of [{show_institution:false},{kind:'private'},{kind:'test'},{institution_id:'unknown'},{room_id:'invalid/path'}]){
+  const p=apnsNotificationPayload({...row,...patch});
+  assert.equal(p.logoKey,undefined);assert.equal(p.conversationId,undefined);assert.equal(p.aps['mutable-content'],undefined);
+ }
 });
