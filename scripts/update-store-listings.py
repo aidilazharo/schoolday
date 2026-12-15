@@ -47,7 +47,35 @@ def load_manifest():
 def request(session, method, url, **kwargs):
     response = session.request(method, url, timeout=30, allow_redirects=False, **kwargs)
     if not 200 <= response.status_code < 300:
-        raise StoreError(f"Store API {method} HTTP {response.status_code}")
+        # Report a fixed operation name, never a URL, edit ID, raw response or credential.
+        parsed = urlparse(url)
+        operation = "request"
+        if parsed.hostname == "androidpublisher.googleapis.com":
+            if parsed.path.endswith(":validate"):
+                operation = "edits.validate"
+            elif parsed.path.endswith(":commit"):
+                operation = "edits.commit"
+            elif parsed.path.endswith("/edits"):
+                operation = "edits.insert"
+            elif "/listings/" in parsed.path and parsed.path.startswith("/upload/"):
+                operation = "images.upload"
+            elif "/listings" in parsed.path:
+                operation = "listings/images"
+            else:
+                operation = "edits"
+        reason = ""
+        try:
+            error = response.json().get("error", {})
+            status = error.get("status")
+            details = error.get("details", [])
+            reasons = {d.get("reason") for d in details if isinstance(d, dict) and isinstance(d.get("reason"), str)}
+            if "CHANGES_ALREADY_IN_REVIEW" in reasons:
+                reason = "; changes already in review: wait for review completion"
+            elif status in ("INVALID_ARGUMENT", "FAILED_PRECONDITION", "PERMISSION_DENIED", "NOT_FOUND", "RESOURCE_EXHAUSTED", "ABORTED"):
+                reason = "; " + status
+        except (ValueError, TypeError, AttributeError):
+            pass
+        raise StoreError(f"Store API {method} {operation} HTTP {response.status_code}{reason}")
     return response.json() if response.content else {}
 
 
@@ -116,12 +144,19 @@ def google_sync(session, manifest, icon=None, screenshots=None):
             return
         request(session, "POST", path + ":validate")
         # Only the operator-enabled, serialized listing workflow may reach this commit.
-        request(session, "POST", path + ":commit", params={"changesNotSentForReview": "true"})
+        request(session, "POST", path + ":commit", params={"changesNotSentForReview": "true", "changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
         committed = True
         print(f"Android listing edit committed: {changed} localization(s); check Play Console review status")
     finally:
         if not committed:
-            request(session, "DELETE", path)
+            # Preserve the original validation/commit failure if cleanup also fails.
+            original_failure = sys.exc_info()[0] is not None
+            try:
+                request(session, "DELETE", path)
+            except StoreError:
+                if not original_failure:
+                    raise
+                print("Android edit cleanup failed; original error preserved", file=sys.stderr)
 
 
 def apple_pages(session, path, params=None):
