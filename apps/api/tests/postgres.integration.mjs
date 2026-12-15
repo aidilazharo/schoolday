@@ -15,7 +15,7 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
   const call=async(path,data,token)=>{const r=await fetch('http://127.0.0.1:'+server.address().port+path,{method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:'Bearer '+token}:{})},body:JSON.stringify(data)});return {status:r.status,data:await r.json()}};
   const register={email,fullName:'Synthetic adult tester',nric:'900101010099',adult:true,consent:true};
-  assert.equal((await call('/v1/auth/register',{...register,adult:false})).status,400);
+  assert.equal((await call('/v1/auth/register',{...register,consent:false})).status,400);
   const start=await call('/v1/auth/register',register);assert.equal(start.status,200);
   const code=mail.get(email);let requestId=start.data.requestId;
   assert.equal((await call('/v1/auth/verify',{requestId,code:code==='000000'?'000001':'000000'})).status,400);
@@ -90,7 +90,6 @@ test('public registration accepts new emails without approval and preserves OTP 
   const call=async(path,data)=>{const r=await fetch(base+path,{method:'POST',headers:{'Content-Type':'application/json',Origin:'https://app.schoolday.my'},body:JSON.stringify(data)});return {status:r.status,data:await r.json()}};
   assert.equal((await(await fetch(base+'/v1/auth/status')).json()).registrationMode,'public');
   const register={email:'public@example.invalid',fullName:'Synthetic public account',nric:'910101010088',adult:true,consent:true};
-  assert.equal((await call('/v1/auth/register',{...register,adult:false})).status,400);
   assert.equal((await call('/v1/auth/register',{...register,consent:false})).status,400);
   assert.equal(mail.size,0);
   const start=await call('/v1/auth/register',register);assert.equal(start.status,200);
@@ -107,6 +106,16 @@ test('public registration accepts new emails without approval and preserves OTP 
   assert.equal(mail.size,0);
   const login=await call('/v1/auth/login',{email:register.email});assert.equal(login.status,200);
   assert.equal((await call('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get(register.email)})).status,200);
+  // A valid younger user can register without an adult assertion; forged assertions never grant adult eligibility.
+  const minorYear=new Date().getUTCFullYear()-12;
+  const minor={email:'public-minor@example.invalid',fullName:'Synthetic younger account',nric:String(minorYear%100).padStart(2,'0')+'0101010086',birthYear:minorYear,consent:true,adult:true};
+  assert.equal((await call('/v1/auth/register',{...minor,birthYear:minorYear+1})).status,400);
+  const minorStart=await call('/v1/auth/register',minor);assert.equal(minorStart.status,200);
+  assert.match(mail.get(minor.email),/^\d{6}$/);
+  const minorVerified=await call('/v1/auth/verify',{requestId:minorStart.data.requestId,code:mail.get(minor.email)});assert.equal(minorVerified.status,200);
+  const minorRow=(await pool.query('SELECT nric_adult_confirmed FROM users WHERE id=$1',[minorVerified.data.user.id])).rows[0];assert.equal(minorRow.nric_adult_confirmed,false);
+  const minorLogin=await call('/v1/auth/login',{email:minor.email});assert.equal(minorLogin.status,200);
+  assert.equal((await call('/v1/auth/verify',{requestId:minorLogin.data.requestId,code:mail.get(minor.email)})).status,200);
 });
 
 test('PostgreSQL private messaging enforces invitation recipient, membership and idempotent delivery',async t=>{
