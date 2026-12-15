@@ -85,7 +85,7 @@ try{
     const rooms=[{id:'school-fixture-class',name:'Class 5 Ruby',kind:'class',institutionId:'school-fixture',institutionName:'Fixture School',institutionKind:'school',logoKey:null,role:'teacher',canPost:true,lastMessage:{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}},{id:'uni-fixture-course',name:'Research Methods',kind:'course',institutionId:'uni-fixture',institutionName:'Fixture University',institutionKind:'university',logoKey:null,role:'student',canPost:false}];
     if(p.endsWith('/community/join')&&method==='POST')joined=true;
     if(joined)rooms.push({id:communityId,name:'Fixture Community (FC)',kind:'wall',institutionId:'fixture-community',institutionName:'Fixture Community (FC)',institutionKind:'school',logoKey:null,role:'administrator',canPost:true});
-    const data=p.endsWith('/community/join')?{roomId:communityId,role:'administrator'}:p.endsWith('/list')?{rooms}:method==='GET'?{messages:[{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}]}:{ok:true};
+    const data=p.endsWith('/community/join')?{roomId:communityId,role:'administrator'}:p.endsWith('/list')?{rooms}:p.endsWith('/photos')?{photos:[],testSendEnabled:false,videoSendEnabled:false}:p.endsWith('/polls')?{polls:[]}:method==='GET'?{messages:[{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}],messageActions:true}:{ok:true};
     await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
    await page.getByRole('button',{name:'Login',exact:true}).click();
@@ -128,6 +128,8 @@ try{
    await detail.getByRole('heading',{name:'FIXTURE COMMUNITY',exact:true}).waitFor();
    const composer=detail.getByLabel('Room message',{exact:true});
    await composer.waitFor();
+   // The mocked room must finish loading and allow a draft before we continue.
+   await composer.evaluate(el=>{if(!el.isConnected)throw Error('Room composer detached')});
    assert.equal(await navigation.isVisible(),false);
    for(const name of ['Voice call','Video call','Chat menu','Add attachment','Stickers','Camera','Voice message'])assert.ok(await detail.getByRole('button',{name,exact:true}).isVisible());
    await detail.getByRole('button',{name:'Chat menu',exact:true}).click();
