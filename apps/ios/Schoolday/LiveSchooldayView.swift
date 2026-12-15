@@ -745,8 +745,10 @@ private struct InstitutionRoomRecord: Codable, Identifiable {
 private struct InstitutionRoomListResponse:Decodable {let rooms:[InstitutionRoomRecord]}
 private struct InstitutionRoomMessage:Codable,Identifiable {
     let id:String;let senderName:String;let own:Bool;let text:String;let created:Int64
+    struct Reaction:Codable,Identifiable{let emoji:String;let count:Int;let mine:Bool;var id:String{emoji}}
+    let reactions:[Reaction]?
 }
-private struct InstitutionRoomHistory:Decodable {let messages:[InstitutionRoomMessage]}
+private struct InstitutionRoomHistory:Decodable {let messages:[InstitutionRoomMessage];let messageActions:Bool?}
 private struct GroupPhotoList:Decodable {struct Photo:Decodable{let id:String;let contentType:String};let testSendEnabled:Bool;let production:Bool?;let reason:String?;let videoSendEnabled:Bool?;let photos:[Photo]}
 private struct GroupPhotoUpload:Decodable {let id:String}
 private struct GroupPhotoDownload:Decodable {let url:URL}
@@ -917,6 +919,9 @@ private struct LiveInstitutionThread:View {
     @State private var messageSearch=""
     @State private var showMessageSearch=false
     @State private var hiddenMessageIDs:Set<String>=[]
+    @State private var actionsReady=false
+    @State private var deleteTarget:InstitutionRoomMessage?
+    @State private var confirmMessageDelete=false
     private var visibleMessages:[InstitutionRoomMessage]{messages.filter{!hiddenMessageIDs.contains($0.id) && (messageSearch.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || ($0.senderName+" "+$0.text).localizedCaseInsensitiveContains(messageSearch.trimmingCharacters(in:.whitespacesAndNewlines)))}}
     private func quote(_ m:InstitutionRoomMessage){let excerpt=String(m.text.prefix(350)).replacingOccurrences(of:"\n",with:" ");draft="> "+String(m.senderName.prefix(100))+": "+excerpt+"\n\n"+draft}
     @State private var draft=""
@@ -1040,10 +1045,15 @@ private struct LiveInstitutionThread:View {
                                 }
                                 if !m.own{Spacer(minLength:32)}
                             }.id(m.id).contextMenu{
+                                if actionsReady && online && room.canPost{Menu("React",systemImage:"face.smiling"){ForEach(["👍","❤️","😂","😮","😢","🙏","🔥","🎉","😍","👏","😡","💯"],id:\.self){e in Button(e){messageAction(m,"react",emoji:m.reactions?.contains(where:{$0.mine && $0.emoji==e})==true ? nil:e)}}}}
                                 if room.canPost{Button("Reply with quote",systemImage:"arrowshape.turn.up.left"){quote(m)}}
                                 Button("Copy text",systemImage:"doc.on.doc"){UIPasteboard.general.string=m.text}
                                 if !photoIDs.contains(m.id) && polls[m.id]==nil{ShareLink(item:m.text){Label("Share text",systemImage:"square.and.arrow.up")}}
-                                Button("Hide in this view",systemImage:"eye.slash"){hiddenMessageIDs.insert(m.id)}
+                                if actionsReady && online{Button(role:.destructive){messageAction(m,"deleteForMe")}label:{Label("Delete for me",systemImage:"trash")};if m.own{Button(role:.destructive){deleteTarget=m;confirmMessageDelete=true}label:{Label("Delete for everyone",systemImage:"trash")}}}else{Button("Hide in this view",systemImage:"eye.slash"){hiddenMessageIDs.insert(m.id)}}
+                            }
+                            if let reactions=m.reactions,!reactions.isEmpty{
+                                HStack(spacing:6){ForEach(reactions){r in Button{messageAction(m,"react",emoji:r.mine ? nil:r.emoji)}label:{Text(r.emoji+" "+String(r.count)).font(.caption).padding(4).background(Color(uiColor:.systemBackground),in:Capsule())}.buttonStyle(.plain).disabled(!actionsReady || !online || !room.canPost || busy)}}
+                                .frame(maxWidth:.infinity,alignment:m.own ? .trailing:.leading).padding(.horizontal,12)
                             }
                         }
                         if !accessDenied{
@@ -1164,6 +1174,10 @@ private struct LiveInstitutionThread:View {
                 attachmentLabel=(type.conforms(to:.pdf) ? "PDF document":"Video")+" · "+String((size+1023)/1024)+" KB";attachmentError=""
             }catch{attachmentError="Unable to select file. Choose a PDF or video up to 10 MB."}
         }
+        .confirmationDialog("Delete this message for everyone?",isPresented:$confirmMessageDelete,titleVisibility:.visible){
+            Button("Delete for everyone",role:.destructive){if let m=deleteTarget{messageAction(m,"deleteForEveryone")};deleteTarget=nil}
+            Button("Cancel",role:.cancel){deleteTarget=nil}
+        }
         .task(id:room.id){
             mediaQueue=LiveMediaOutbox.load(token,room.id)
             if let cached=LiveRoomCache.load([InstitutionRoomMessage].self,token:token,key:"messages/"+room.id){messages=cached;loaded=true;status="Showing saved messages · syncing…"}
@@ -1183,10 +1197,21 @@ private struct LiveInstitutionThread:View {
             }
         }
     }
+    @MainActor private func messageAction(_ message:InstitutionRoomMessage,_ action:String,emoji:String?=nil){
+        guard online && actionsReady && !busy else{return}
+        busy=true
+        Task{defer{busy=false};do{
+            var payload:[String:Any]=["action":action]
+            if action=="react"{payload["emoji"]=emoji.map{ $0 as Any } ?? NSNull()}
+            let _:LiveOK=try await liveRequest(path+"/"+message.id+"/actions",payload,token:token)
+            if action.hasPrefix("delete"){messages.removeAll{$0.id==message.id};try? LiveRoomCache.save(messages,token:token,key:"messages/"+room.id)}
+            try await refresh()
+        }catch{status=error.localizedDescription}}
+    }
     @MainActor private func refresh() async throws {
         let result:InstitutionRoomHistory=try await liveRequest(path,token:token)
         guard !Task.isCancelled else{return}
-        messages=result.messages;loaded=true;online=true;accessDenied=false;status=""
+        messages=result.messages;actionsReady=result.messageActions==true;loaded=true;online=true;accessDenied=false;status=""
         try? LiveRoomCache.save(messages,token:token,key:"messages/"+room.id)
         if let response:LiveRoomPollList=try? await liveRequest(pollsPath,token:token),!Task.isCancelled{polls=Dictionary(uniqueKeysWithValues:response.polls.map{($0.id,$0)});pollsReady=true}else{polls=[:];pollsReady=false}
         await refreshPhotoAvailability()
