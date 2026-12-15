@@ -1,0 +1,26 @@
+# Opt-in signed communication-notification build; existing project remains valid.
+include:
+  - project.yml
+targets:
+  Schoolday:
+    dependencies:
+      - target: SchooldayNotificationService
+        embed: true
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: Schoolday-Communication.entitlements
+        PROVISIONING_PROFILE_SPECIFIER: "$(SCHOOLDAY_APP_PROFILE)"
+  SchooldayNotificationService:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SchooldayNotificationService
+      - path: Schoolday/InstitutionLogoData.swift
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.schoolday.aidilazhar.NotificationService
+        INFOPLIST_FILE: SchooldayNotificationService-Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        PROVISIONING_PROFILE_SPECIFIER: "$(SCHOOLDAY_EXTENSION_PROFILE)"
