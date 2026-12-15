@@ -42,3 +42,28 @@ test('refund before settlement, receipt replay, event replay and account binding
  assert.equal((await recordVerifiedAdjustment(db,adj('full',1000))).retainedCredits,0);
  assert.equal(await hasVerifiedPurchaseAuthorization(db,p.userId),false);
 });
+
+test('native stores use age-neutral eligibility but keep explicit account restrictions; Stripe remains adult-authorized',async()=>{
+ const now=1000;let calls=0;
+ function db(adult=false,authorization=null,exists=true){return {query:async(sql,args)=>{
+  calls++;
+  assert.match(sql,/\$3::boolean OR u\.nric_adult_confirmed/);
+  assert.match(sql,/a\.revoked_at IS NOT NULL OR a\.expires_at<=\$2/);
+  assert.deepEqual(args.slice(0,2),[p.userId,now]);
+  const valid=authorization&&authorization.verified<=now&&authorization.expires>now&&!authorization.revoked;
+  const blocked=authorization&&(authorization.revoked||authorization.expires<=now);
+  return {rows:[{allowed:!!(exists&&(valid||((args[2]||adult)&&!blocked)))}]};
+ }}}
+ for(const provider of ['apple','google']){
+  assert.equal(await hasVerifiedPurchaseAuthorization(db(),p.userId,now,provider),true);
+  assert.equal(await hasVerifiedPurchaseAuthorization(db(false,{verified:1,expires:2000,revoked:true}),p.userId,now,provider),false);
+  assert.equal(await hasVerifiedPurchaseAuthorization(db(false,{verified:1,expires:900}),p.userId,now,provider),false);
+  assert.equal(await hasVerifiedPurchaseAuthorization(db(false,null,false),p.userId,now,provider),false);
+ }
+ assert.equal(await hasVerifiedPurchaseAuthorization(db(),p.userId,now),false);
+ assert.equal(await hasVerifiedPurchaseAuthorization(db(true),p.userId,now),true);
+ assert.equal(await hasVerifiedPurchaseAuthorization(db(false,{verified:1,expires:2000}),p.userId,now),true);
+ const before=calls;
+ assert.equal(await hasVerifiedPurchaseAuthorization(db(),p.userId,now,'unknown'),false);
+ assert.equal(calls,before);
+});
