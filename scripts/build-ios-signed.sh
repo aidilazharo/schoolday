@@ -98,6 +98,8 @@ PY
   extension_profile_path="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$extension_uuid.mobileprovision"
   cp "$work/notification.mobileprovision" "$extension_profile_path"
   xcodegen generate --spec project-communication.yml
+else
+  xcodegen generate --spec project.yml
 fi
 # Signing runs in an isolated checkout. Normalize opaque grayscale/palette assets
 # to RGB without changing appearance or rewriting the managed server checkout.
