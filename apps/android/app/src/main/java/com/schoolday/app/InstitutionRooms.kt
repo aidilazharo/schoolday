@@ -670,7 +670,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
 @Composable private fun RoomPublicProfileScreen(path:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit,onChat:(String)->Unit){
     val scope=rememberCoroutineScope();val friendPath=path.removeSuffix("/profile")+"/friend"
     var friend by remember(path,token){mutableStateOf<JSONObject?>(null)};var friendBusy by remember(path,token){mutableStateOf(false)};var friendError by remember(path,token){mutableStateOf("")}
-    fun action(op:String?=null){if(friendBusy)return;friendBusy=true;scope.launch{try{val r=LiveTransport.request(friendPath,op?.let{JSONObject().put("action",it)},token);friend=r;friendError="";if(r.has("conversationId"))onChat(r.getString("conversationId"))}catch(e:CancellationException){throw e}catch(e:Exception){friendError=e.message?:"Friend action unavailable."}finally{friendBusy=false}}}
+    fun action(op:String?=null){if(friendBusy)return;friendBusy=true;scope.launch{try{val r=LiveTransport.request(friendPath,op?.let{JSONObject().put("action",it)},token);friend=r;friendError=if(r.optBoolean("reported"))"Safety report submitted." else "";if(r.has("conversationId"))onChat(r.getString("conversationId"))}catch(e:CancellationException){throw e}catch(e:Exception){friendError=e.message?:"Friend action unavailable."}finally{friendBusy=false}}}
     LaunchedEffect(path,token){action()}
     var profile by remember(path,token){mutableStateOf<JSONObject?>(null)}
     var status by remember(path,token){mutableStateOf("Loading profile…")}
@@ -686,7 +686,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     "outgoing"->Row{Text("Friend request sent");TextButton(onClick={action("remove")},enabled=!friendBusy){Text("Cancel")}}
                     "accepted"->Column{Text("Friends");Button(onClick={action("chat")},enabled=!friendBusy&&friend?.optBoolean("chatEnabled")==true){Text("Message")};Row{TextButton(onClick={action("remove")},enabled=!friendBusy){Text("Remove friend")};TextButton(onClick={action("block")},enabled=!friendBusy){Text("Block")}}}
                     "unavailable"->Text("Friend requests unavailable for this account.")
-                };if(friendError.isNotEmpty())Text(friendError);TextButton(onClick={action()},enabled=!friendBusy){Text("Refresh friend status")}
+                };if(friend!=null)Row{TextButton(onClick={action("report")},enabled=!friendBusy){Text("Report")};if(friend?.optString("state")!="accepted")TextButton(onClick={action("block")},enabled=!friendBusy){Text("Block")}};if(friendError.isNotEmpty())Text(friendError);TextButton(onClick={action()},enabled=!friendBusy){Text("Refresh friend status")}
             }})}
             if(status.isNotEmpty())Text(status,Modifier.padding(16.dp))
         }
