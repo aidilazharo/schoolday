@@ -324,7 +324,7 @@ struct LiveSchooldayView: View {
                         Text("Schoolday").font(.system(size:38,weight:.black,design:.serif).italic()).frame(maxWidth:.infinity).foregroundStyle(.primary)
                         Picker(tr("Language"),selection:$authLanguage){ForEach(RegistrationPresentation.languages.map{$0.0},id:\.self){lang in Text(RegistrationPresentation.languages.first{$0.0==lang}?.1 ?? lang).tag(lang)}}
                         if challenge == nil {
-                            Picker("Action", selection: $registering) { Text(tr("Login")).tag(false); if service?.capabilities.accountRegistration == true { Text(tr("Register")).tag(true) } }.pickerStyle(.segmented).disabled(busy).onChange(of:registering){_,_ in registrationConsent=false}
+                            Picker("Action", selection: $registering) { Text(tr("Login")).tag(false); if service?.capabilities.accountRegistration != false { Text(tr("Register")).tag(true) } }.pickerStyle(.segmented).disabled(busy).onChange(of:registering){_,_ in registrationConsent=false}
                             if registering {
                                 TextField(tr("Full name"),text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters)
                                 TextField(tr("NRIC (12 digits)"),text:$nric).keyboardType(.numberPad).onChange(of:nric){_,v in nric=String(v.filter{"0123456789-".contains($0)}.prefix(14));let years=RegistrationPresentation.years(nric,valid:registrationNricError);birthYear=years.count==1 ? years[0] : "";registrationConsent=false}
@@ -333,7 +333,7 @@ struct LiveSchooldayView: View {
                                 TextField(tr("Search primary institution"),text:$primaryInstitutionSearch)
                                 Picker(tr("Primary institution (optional)"),selection:$primaryInstitutionId){Text(tr("Not selected")).tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || primaryInstitutionSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(primaryInstitutionSearch)}.prefix(100))){Text($0.name).tag($0.id)}}
                                 .onChange(of:primaryInstitutionId){_,_ in registrationConsent=false}
-                                .task{let cached=InstitutionDirectoryCache.read();if let cached{registrationInstitutions=cached.pack.institutions};if let (pack,_)=try? await InstitutionDirectoryCache.refresh(cached){registrationInstitutions=pack.institutions}}
+                                .task{let cached=InstitutionDirectoryCache.read();if let cached{registrationInstitutions=cached.pack.institutions}else{registrationInstitutions=RegistrationPresentation.bundledInstitutions()};if let (pack,_)=try? await InstitutionDirectoryCache.refresh(cached){registrationInstitutions=pack.institutions}}
                                 if !nric.isEmpty,let nricError{Text(tr(nricError)).font(.caption).foregroundStyle(.red)}
                             }
                             TextField(tr("Email"),text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}
