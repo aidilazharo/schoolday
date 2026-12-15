@@ -66,7 +66,7 @@ private data class InstitutionRoom(val id:String,val name:String,val institution
 private data class RoomReaction(val emoji:String,val count:Int,val mine:Boolean)
 private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String,val created:Long,val reactions:List<RoomReaction> = emptyList())
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onMore:()->Unit={},onThreadChanged:(Boolean)->Unit={}){
+@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onMore:()->Unit={},onThreadChanged:(Boolean)->Unit={},onChat:(String)->Unit={}){
     var rooms by remember(token){mutableStateOf(emptyList<InstitutionRoom>())}
     var selected by remember(token,initialRoomId){mutableStateOf(initialRoomId)}
     var search by remember(token){mutableStateOf("")}
@@ -184,13 +184,13 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 }
             }
             if(wide)VerticalDivider()
-            if(current!=null)key(current.id){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),{selected=""})}
+            if(current!=null)key(current.id){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),{selected=""},onChat)}
             else if(wide)Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center){Text("Select a school or university room")}
         }
     }
 }
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalFoundationApi::class)
-@Composable private fun RoomThread(room:InstitutionRoom,token:String,modifier:Modifier,onBack:(()->Unit)?){
+@Composable private fun RoomThread(room:InstitutionRoom,token:String,modifier:Modifier,onBack:(()->Unit)?,onChat:(String)->Unit){
     var messages by remember{mutableStateOf(emptyList<RoomLine>())}
     var messageSearch by remember{mutableStateOf("")};var showMessageSearch by remember{mutableStateOf(false)};var hidden by remember{mutableStateOf(setOf<String>())};var messageActions by remember{mutableStateOf<RoomLine?>(null)}
     var draft by remember{mutableStateOf("")}
@@ -332,7 +332,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     val viewedMessage=profileMessage
     if(viewedMessage!=null){
         androidx.activity.compose.BackHandler{profileMessage=null}
-        RoomPublicProfileScreen(path+"/"+viewedMessage+"/profile",token,modifier,onBack={profileMessage=null})
+        RoomPublicProfileScreen(path+"/"+viewedMessage+"/profile",token,modifier,onBack={profileMessage=null},onChat=onChat)
         return
     }
     if(showSubgroups){androidx.activity.compose.BackHandler{showSubgroups=false};InstitutionGroupsScreen(room.id,token,modifier){showSubgroups=false};return}
@@ -648,7 +648,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     }
 }
 
-@Composable internal fun SchooldayPublicProfileContent(name:String,rank:Int?,points:Long?,visible:Boolean){
+@Composable internal fun SchooldayPublicProfileContent(name:String,rank:Int?,points:Long?,visible:Boolean,friendActions:@Composable ()->Unit={}){
     val initials=name.trim().split(Regex("\\s+")).take(2).mapNotNull{it.firstOrNull()}.joinToString("").uppercase()
     Column(Modifier.fillMaxWidth().padding(bottom=24.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Box(Modifier.fillMaxWidth().height(216.dp)){
@@ -658,6 +658,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             }
         }
         Column(Modifier.padding(horizontal=16.dp)){Text(name,style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold);Text("Schoolday member",style=MaterialTheme.typography.bodyMedium)}
+        friendActions()
         HorizontalDivider()
         Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
             Text("Details",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)
@@ -666,7 +667,11 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         HorizontalDivider()
     }
 }
-@Composable private fun RoomPublicProfileScreen(path:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit){
+@Composable private fun RoomPublicProfileScreen(path:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit,onChat:(String)->Unit){
+    val scope=rememberCoroutineScope();val friendPath=path.removeSuffix("/profile")+"/friend"
+    var friend by remember(path,token){mutableStateOf<JSONObject?>(null)};var friendBusy by remember(path,token){mutableStateOf(false)};var friendError by remember(path,token){mutableStateOf("")}
+    fun action(op:String?=null){if(friendBusy)return;friendBusy=true;scope.launch{try{val r=LiveTransport.request(friendPath,op?.let{JSONObject().put("action",it)},token);friend=r;friendError="";if(r.has("conversationId"))onChat(r.getString("conversationId"))}catch(e:CancellationException){throw e}catch(e:Exception){friendError=e.message?:"Friend action unavailable."}finally{friendBusy=false}}}
+    LaunchedEffect(path,token){action()}
     var profile by remember(path,token){mutableStateOf<JSONObject?>(null)}
     var status by remember(path,token){mutableStateOf("Loading profile…")}
     LaunchedEffect(path,token){try{profile=LiveTransport.request(path,token=token).getJSONObject("profile");status=""}catch(e:CancellationException){throw e}catch(_:Exception){status="Public profile unavailable."}}
@@ -674,7 +679,15 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onBack,colors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.onSurface)){Text("‹ Back")};Text("Public profile",style=MaterialTheme.typography.titleLarge,fontWeight=FontWeight.Bold)}
         HorizontalDivider()
         Column(Modifier.weight(1f).verticalScroll(rememberScrollState())){
-            profile?.let{p->SchooldayPublicProfileContent(p.getString("fullName"),if(p.has("rank"))p.optInt("rank")else null,if(p.has("points"))p.optLong("points")else null,p.optBoolean("publicProfile"))}
+            profile?.let{p->SchooldayPublicProfileContent(p.getString("fullName"),if(p.has("rank"))p.optInt("rank")else null,if(p.has("points"))p.optLong("points")else null,p.optBoolean("publicProfile"),friendActions={Column(Modifier.padding(horizontal=16.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
+                when(friend?.optString("state")){
+                    "none"->Button(onClick={action("add")},enabled=!friendBusy){Text("Add friend")}
+                    "incoming"->Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){Button(onClick={action("accept")},enabled=!friendBusy){Text("Accept friend")};TextButton(onClick={action("decline")},enabled=!friendBusy){Text("Decline")}}
+                    "outgoing"->Row{Text("Friend request sent");TextButton(onClick={action("remove")},enabled=!friendBusy){Text("Cancel")}}
+                    "accepted"->Column{Text("Friends");Button(onClick={action("chat")},enabled=!friendBusy&&friend?.optBoolean("chatEnabled")==true){Text("Message")};Row{TextButton(onClick={action("remove")},enabled=!friendBusy){Text("Remove friend")};TextButton(onClick={action("block")},enabled=!friendBusy){Text("Block")}}}
+                    "unavailable"->Text("Friend requests unavailable for this account.")
+                };if(friendError.isNotEmpty())Text(friendError);TextButton(onClick={action()},enabled=!friendBusy){Text("Refresh friend status")}
+            }})}
             if(status.isNotEmpty())Text(status,Modifier.padding(16.dp))
         }
     }
