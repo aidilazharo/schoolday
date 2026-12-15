@@ -7,7 +7,7 @@ export const friendState=(row,uid,now)=>!row?'none':row.status==='pending'?(Numb
 export const verifiedFriendEmails=(env=process.env)=>new Set((env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
 export const acceptedFriendSql="SELECT f.id,a.email AS a_email,b.email AS b_email FROM connect_contacts f JOIN users a ON a.id=$1 JOIN users b ON b.id=$2 WHERE f.status='accepted' AND ((f.requester_id=$1 AND f.recipient_id=$2) OR (f.requester_id=$2 AND f.recipient_id=$1)) FOR SHARE OF f";
 // Transactional callers hold a shared row lock until their message/invitation commits.
-export async function acceptedFriend(db,one,a,b){if(!b)return false;const row=await one(db,acceptedFriendSql,[a,b]);return !!row?.id&&await friendPairAllowed(db,one,{id:a,email:row.a_email},{id:b,email:row.b_email})}
+export async function acceptedFriend(db,one,a,b,policy=friendPolicy()){if(!b)return false;const row=await one(db,acceptedFriendSql,[a,b]);return !!row?.id&&await friendPairAllowed(db,one,{id:a,email:row.a_email},{id:b,email:row.b_email},policy)}
 export async function roomFriendRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,messagingEnabled}){
  const match=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages\/([0-9a-f-]{36})\/friend$/.exec(path);
  if(!match)return false;
