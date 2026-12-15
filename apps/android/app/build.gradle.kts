@@ -3,7 +3,12 @@ plugins {
     id("org.jetbrains.kotlin.android")
     id("org.jetbrains.kotlin.plugin.compose")
 }
+val registrationCatalogue = tasks.register<Copy>("bundleRegistrationCatalogue") {
+    from(rootProject.file("../api/src")) { include("malaysia-institutions.json", "malaysia-mrsm.json") }
+    into(layout.buildDirectory.dir("generated/registrationCatalogue"))
+}
 android {
+    sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/registrationCatalogue"))
     namespace = "com.schoolday.app"
     compileSdk = 36
     defaultConfig {
@@ -52,6 +57,7 @@ android {
         targetCompatibility = JavaVersion.VERSION_17
     }
 }
+tasks.named("preBuild").configure { dependsOn(registrationCatalogue) }
 kotlin { jvmToolchain(17) }
 dependencies {
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
