@@ -139,6 +139,9 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   const a=await register('lan-a@example.invalid','900101010071');
   const b=await register('lan-b@example.invalid','900101010072');
   const stranger=await register('lan-c@example.invalid','900101010073');
+  const oldVerified=process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS;
+  process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS=[a.user.email,b.user.email,stranger.user.email].join(',');
+  t.after(()=>{if(oldVerified===undefined)delete process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS;else process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS=oldVerified});
   assert.equal((await call('/v1/auth/status')).data.capabilities.institutionRooms,true);
   await pool.query("INSERT INTO institutions(id,name,kind) VALUES('test-school','Fixture School','school'),('test-university','Fixture University','university')");
   await pool.query("INSERT INTO institution_rooms(id,institution_id,name,kind) VALUES('test-class','test-school','Class 5 Ruby','class'),('test-course','test-university','Research Methods','course')");
@@ -189,6 +192,19 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   assert.equal((await call(actions,{action:'deleteForEveryone'},a.token)).status,200);
   assert.equal((await call(roomList,undefined,b.token)).data.rooms[0].lastMessage,null);
   assert.deepEqual((await call(roomPath,undefined,b.token)).data.messages,[]);
+  // Two visible messages let each verified room member reach the other's profile without exposing an email.
+  const fromA='96388e2c-763a-4580-b9a8-bcba13e85a02',fromB='96388e2c-763a-4580-b9a8-bcba13e85a03';
+  await pool.query("INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) VALUES($1,'test-class',$2,'Fixture friend A',$5),($3,'test-class',$4,'Fixture friend B',$5)",[fromA,a.user.id,fromB,b.user.id,Date.now()]);
+  const aProfile=roomPath+'/'+fromB+'/friend',bProfile=roomPath+'/'+fromA+'/friend';
+  assert.equal((await call(aProfile,undefined,a.token)).data.state,'none');
+  assert.equal((await call(aProfile,undefined,stranger.token)).status,404);
+  assert.equal((await call('/v1/chat/invite',{email:b.user.email},a.token)).status,403);
+  assert.equal((await call(aProfile,{action:'chat'},a.token)).status,403);
+  assert.equal((await call(aProfile,{action:'add'},a.token)).data.state,'outgoing');
+  assert.equal((await call(aProfile,{action:'accept'},a.token)).status,409);
+  assert.equal((await call(bProfile,undefined,b.token)).data.state,'incoming');
+  assert.equal((await call(bProfile,{action:'accept'},b.token)).data.state,'accepted');
+  assert.equal((await call(aProfile,undefined,a.token)).data.state,'accepted');
   await pool.query("UPDATE institution_room_members SET active=false WHERE room_id='test-class' AND user_id=$1",[b.user.id]);
   assert.equal((await call(roomPath,undefined,b.token)).status,404);
   assert.deepEqual((await call(roomList,undefined,b.token)).data.rooms,[]);
@@ -202,10 +218,10 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   assert.deepEqual((await list(stranger.token)).data.conversations,[]);
   const outgoing=(await list(a.token)).data.conversations;
   assert.equal(outgoing.length,1);assert.equal(outgoing[0].id,id);
-  assert.equal(outgoing[0].peerEmail,b.user.email);assert.equal(outgoing[0].accepted,false);assert.equal(outgoing[0].incoming,false);
+  assert.equal(outgoing[0].peerEmail,b.user.fullName);assert.equal(outgoing[0].accepted,false);assert.equal(outgoing[0].incoming,false);
   const incoming=(await list(b.token)).data.conversations;
   assert.equal(incoming.length,1);assert.equal(incoming[0].id,id);
-  assert.equal(incoming[0].peerEmail,a.user.email);assert.equal(incoming[0].incoming,true);
+  assert.equal(incoming[0].peerEmail,a.user.fullName);assert.equal(incoming[0].incoming,true);
   assert.equal('ciphertext' in incoming[0],false);
   assert.equal((await call(path,undefined,a.token)).data.accepted,false);
   assert.equal((await call('/v1/chat/join',{conversationId:id},stranger.token)).status,404);
@@ -230,6 +246,10 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   assert.equal((await call(notifications,undefined,stranger.token)).data.items.length,0);
   assert.equal((await call(notifications+'/test',{},b.token)).status,200);
   assert.equal((await call(notifications,undefined,b.token)).data.unread,2);
+  await pool.query("UPDATE connect_contacts SET status='blocked' WHERE requester_id=$1 AND recipient_id=$2",[a.user.id,b.user.id]);
+  assert.equal((await call(path,payload,a.token)).status,403);
+  assert.equal((await call(path,undefined,b.token)).status,403);
+  assert.deepEqual((await list(a.token)).data.conversations,[]);
 });
 
 test('self-join community groups serialize first five admins and require four unique removal votes',async t=>{
