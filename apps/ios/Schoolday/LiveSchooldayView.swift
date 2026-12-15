@@ -2093,7 +2093,7 @@ private struct LivePaymentSections:View {
     }
     private var appleBlocker:String{
         switch wallet?.purchaseStatus?.apple{
-        case "authorization_required":return "Purchases use the eligibility recorded during registration. If your account is restricted or has no eligible registration record, contact Schoolday support."
+        case "authorization_required":return "Purchases are available across age groups through the App Store, subject to Apple purchase approvals and account restrictions. Contact Schoolday support if your account is restricted."
         case "checkout_disabled":return "Schoolday has paused new Apple purchases. You can still use your existing points."
         case "configuration_required":return "Schoolday needs to complete its Apple payment configuration before you can buy points."
         default:return "Refresh your wallet to check whether Apple purchases are available."
@@ -2156,7 +2156,7 @@ private struct LivePaymentSections:View {
                                         .accessibilityLabel(String(points)+" points, "+product.displayPrice)
                                     }
                                 }.padding(.vertical,5)
-                                Text("Secure checkout through the App Store. Real-money purchases for verified adult accounts only.").font(.footnote).foregroundStyle(.secondary)
+                                Text("Secure checkout through the App Store. Parent or guardian approval may be required by Apple.").font(.footnote).foregroundStyle(.secondary)
                             }
                         }
                     }
@@ -2217,7 +2217,7 @@ private struct LivePaymentSections:View {
         do{
             switch try await p.purchase(options:[.appAccountToken(account)]){
             case .success(let result):try await settle(result);await load()
-            case .pending:status="Purchase pending; credits are not granted yet."
+            case .pending:status="Purchase pending (including Ask to Buy approval). Points are granted only after verification."
             case .userCancelled:status="Purchase cancelled."
             @unknown default:status="Purchase unavailable."
             }
