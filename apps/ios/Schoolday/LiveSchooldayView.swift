@@ -556,7 +556,7 @@ struct LiveSchooldayView: View {
         guard resendSeconds == 0, !registration || (registrationConsent && nricError == nil) else { return }
         perform {
             var b:[String:Any]=["email":email]
-            if registration { b["fullName"]=name; b["nric"]=nric; b["birthYear"]=Int(birthYear)!; b["primaryInstitutionId"]=primaryInstitutionId; b["adult"]=nricError == nil; b["consent"]=registrationConsent }
+            if registration { b["fullName"]=name; b["nric"]=nric; b["birthYear"]=Int(birthYear)!; b["primaryInstitutionId"]=primaryInstitutionId; b["consent"]=registrationConsent }
             let r:LiveChallenge=try await liveRequest(registration ? "/v1/auth/register" : "/v1/auth/login",b)
             challenge=r.requestId; nric=""; resendSeconds=60; status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
             Task { @MainActor in
@@ -2776,7 +2776,6 @@ private func registrationNricError(_ raw:String,_ yearText:String)->String?{
     let now=cal.startOfDay(for:Date())
     guard let date=cal.date(from:DateComponents(year:year,month:month,day:day)),cal.component(.year,from:date)==year,cal.component(.month,from:date)==month,cal.component(.day,from:date)==day,date<=now,let age=cal.dateComponents([.year],from:date,to:now).year else{return "NRIC birth date and year do not match."}
     if age>125{return "Enter a valid birth year."}
-    if age<18{return "Registration age requirement not met."}
     return nil
 }
 
