@@ -101,7 +101,7 @@ export function LiveApp(){
  useEffect(()=>{
   if(!session||!roomCapability){setRooms([]);setRoomId('');return}
   let active=true,timer:number|undefined;setRoomsLoading(true);
-  const poll=async()=>{try{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);if(active){setRooms(v.rooms);setRoomError('')}}catch(e){if(active){if(e instanceof ApiError&&(e.status===401||e.status===403)){setRooms([]);setRoomId('')}setRoomError('Connection unavailable. Retrying…')}}finally{if(active){setRoomsLoading(false);timer=window.setTimeout(poll,20000)}}};
+  const poll=async()=>{try{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);if(active){setRooms(v.rooms);setRoomError('')}}catch(e){if(active){if(e instanceof ApiError&&(e.status===401||e.status===403)){setRooms([]);setRoomId('')}setRoomError('')}}finally{if(active){setRoomsLoading(false);timer=window.setTimeout(poll,20000)}}};
   void poll();return()=>{active=false;window.clearTimeout(timer)};
  },[session,roomCapability,roomRevision]);
  const activeRoom=rooms.find(r=>r.id===roomId);
@@ -119,7 +119,7 @@ export function LiveApp(){
   const load=async()=>{try{
    const data=await api<{conversations:Conversation[]}>('/v1/chat/list',undefined,session.token);
    if(!stopped){setConversations(data.conversations);setListError('')}
-  }catch{if(!stopped)setListError('Unable to load chats. Check the connection and API deployment.')}
+  }catch{if(!stopped)setListError('')}
   finally{if(!stopped){setListLoading(false);timer=window.setTimeout(load,20000)}}};
   void load();return()=>{stopped=true;window.clearTimeout(timer)};
  },[session,messagingAvailable,listRevision,panel]);
@@ -145,7 +145,7 @@ export function LiveApp(){
     }
     const decoded=await Promise.all(v.messages.map(async m=>({id:m.id,own:m.sender===session.user.id,text:await open(chat.key,m,chat.id)})));
     if(!stopped){setMessages(previous=>Array.from(new Map([...previous,...decoded].map(m=>[m.id,m])).values()).slice(-500));setPendingCount((await pendingEncryptedMessages(session.user.id,chat.id)).length)}
-  }catch{if(!stopped)setStatus('Unable to synchronize. Encrypted pending messages are retained on this device.')}finally{if(!stopped)timer=window.setTimeout(poll,3000)}};
+  }catch{if(!stopped)setStatus('')}finally{if(!stopped)timer=window.setTimeout(poll,3000)}};
   void poll();return()=>{stopped=true;window.clearTimeout(timer)};
  },[chat,session]);
  function enter(id:string,key:CryptoKey,code:string){
@@ -223,7 +223,7 @@ export function LiveApp(){
   <div className="live-thread-empty"><h2>Your groups</h2><p>Choose a group or search for an institution to join.</p></div>}
  </section>
  {submenuCategory&&<LiveSubmenu category={submenuCategory} onClose={()=>setSubmenuCategory(null)} onCategory={setSubmenuCategory} busy={busy}>
- {submenuCategory==='Achievements'&&<button type="button" onClick={()=>{setMenuCategory('Achievements');setSubmenuCategory(null);showPanel('rankings')}}>Top 10 rankings</button>}
+ {submenuCategory==='Achievements'&&<button type="button" onClick={()=>{setMenuCategory('Achievements');setSubmenuCategory(null);showPanel('rankings')}}><span className="live-module-label"><LiveIcon name="Achievements"/>Top 10 rankings</span></button>}
  {destinations(submenuCategory,'',false,undefined,18).filter(m=>submenuCategory!=='Connect'||!['Institutions','Private'].includes(m.id)).map(m=>{const ready=['Chats','Institutions','Profile','Quiz','Games','Calls','Friends',...awardModules,...meModules,...learnModules].includes(m.id);return <button type="button" key={m.id} disabled={!ready} onClick={()=>{setMenuCategory(submenuCategory);setSubmenuCategory(null);if(m.id==='Chats'){clearChat();setPanel(null);setMobileDetail(false)}else if(m.id==='Institutions')showPanel('directory');else if(m.id==='Profile')showPanel('profile');else if(m.id==='Games')showPanel('games');else if(m.id==='Calls')showPanel('meetings');else if(m.id==='Friends')showPanel('contacts');else if((learnModules as readonly string[]).includes(m.id)){setLearnModule(m.id as LearnModule);showPanel('learn')}else if((meModules as readonly string[]).includes(m.id)){setMeModule(m.id as MeModule);showPanel('me')}else if((awardModules as readonly string[]).includes(m.id)){setAwardModule(m.id as AwardModule);showPanel('awards')}else if(m.id==='Quiz')setQuizRevision(n=>n+1)}}><span className="live-module-label"><LiveIcon name={m.id}/>{navLabel(m.id,'en')}</span><small>{ready?({"Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"} as Record<string,string>)[m.id]??'Open':'In development'}</small></button>})}{submenuCategory==='Campus'&&<button onClick={()=>showPanel('community')}>My institutions</button>}
 
  </LiveSubmenu>}
