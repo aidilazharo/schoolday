@@ -782,7 +782,6 @@ private struct LiveInstitutionRooms:View {
     @State private var directory:PublicInstitutionPack?
     @State private var directoryError=""
     @State private var pendingJoins:[String]=[]
-    @State private var joining:String?
     @State private var joinError=""
     @State private var refreshID=0
     @State private var refreshingRooms=false
@@ -814,7 +813,7 @@ private struct LiveInstitutionRooms:View {
             }
         }.onChange(of:current?.id,initial:true){_,value in onThreadChanged(value != nil)}
         .onDisappear{onThreadChanged(false)}
-        .task(id:token){await loadDirectory()}
+        .task(id:token){while !Task.isCancelled{await loadDirectory();do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}}}
         .task(id:"\(enabled)-\(refreshID)"){
             if refreshID==0{selected=initialRoomID}
             if !enabled { rooms=[];selected=nil;loading=false;LiveRoomCache.clear(token:token);return }
@@ -1362,7 +1361,7 @@ private struct CommunityJoinResult:Decodable {let roomId:String;let role:String}
             let _:CommunityJoinResult=try await liveRequest("/v1/rooms/community/join",["institutionId":id],token:token)
             if Task.isCancelled{return};try LiveJoinQueue.remove(id,token:token)
         }catch let e as LiveError{
-            if [400,404,409,422].contains(e.status ?? 0){try? LiveJoinQueue.remove(id,token:token)}else{return}
+            if [400,403,404,409,422].contains(e.status ?? 0){continue}else{return}
         }catch{return}
     }
 }
@@ -1371,7 +1370,6 @@ private struct LiveInstitutionDirectory: View {
     let enabled:Bool
     let onJoined:(String)->Void
     @State private var pendingJoins:[String]=[]
-    @State private var joining:String? = nil
     @State private var joinError = ""
     @MainActor private func join(_ item:PublicInstitution) async {
         guard enabled,!pendingJoins.contains(item.id) else{return}
@@ -1408,7 +1406,7 @@ private struct LiveInstitutionDirectory: View {
     var body: some View {
         List {
             Section("My groups") {
-                if !membershipError.isEmpty { Text(membershipError).foregroundStyle(.secondary); Button("Retry"){Task{await loadMemberships()}} }
+                if !membershipError.isEmpty { Text(membershipError).foregroundStyle(.secondary) }
                 else if joinedGroups.isEmpty { Text("No joined groups yet.").foregroundStyle(.secondary) }
                 ForEach(joinedGroups){room in Button{onJoined(room.id)} label:{HStack{GroupAvatar(channel:room.logoChannel,title:liveInstitutionDisplayName(room.institutionName),size:36);Text(room.id.hasPrefix("community-") ? liveInstitutionDisplayName(room.name).uppercased() : room.name);Spacer();Text("Open").font(.caption)}}}
             }
@@ -2630,7 +2628,7 @@ private struct AssessmentDashboard:View {
                     }
                 }
             }
-        }.task(id:token){scores=LiveRoomCache.load([String:Int].self,token:token,key:"assessment-scores",maxAge:.infinity) ?? [:];pack=LiveRoomCache.load(SubjectPracticePack.self,token:token,key:"assessment-pack",maxAge:.infinity);progress=LiveRoomCache.load(LearningProgress.self,token:token,key:"assessment-progress");await reload()}
+        }.task(id:token){scores=LiveRoomCache.load([String:Int].self,token:token,key:"assessment-scores",maxAge:.infinity) ?? [:];pack=LiveRoomCache.load(SubjectPracticePack.self,token:token,key:"assessment-pack",maxAge:.infinity);progress=LiveRoomCache.load(LearningProgress.self,token:token,key:"assessment-progress");while !Task.isCancelled{if subject==nil{await reload()};do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}}}
         .onChange(of:general){_,open in if !open{Task{await reload()}}}
     }
     @MainActor private func reload() async{
