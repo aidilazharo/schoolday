@@ -136,15 +136,18 @@ fi
 python3 "$ROOT/scripts/ios-sdk.py" validate "$app"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = "$BUNDLE_ID"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleVersion' "$app/Info.plist")" = "$SCHOOLDAY_BUILD_NUMBER"
-# App Store validation 90474: universal iPad apps need all four orientations.
+# Verify the intended full-screen device-specific orientation policy in the signed archive.
 python3 - "$app/Info.plist" <<'PY'
 import plistlib, sys
 with open(sys.argv[1], "rb") as f:
     p = plistlib.load(f)
-required = {"UIInterfaceOrientation" + x for x in ("Portrait", "PortraitUpsideDown", "LandscapeLeft", "LandscapeRight")}
-for key in ("UISupportedInterfaceOrientations", "UISupportedInterfaceOrientations~ipad"):
-    if not required.issubset(p.get(key, [])):
-        raise SystemExit(f"Missing required iPad orientations in archived Info.plist: {key}")
+phone = {"UIInterfaceOrientationPortrait"}
+tablet = {"UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"}
+for key, required in (("UISupportedInterfaceOrientations", phone), ("UISupportedInterfaceOrientations~iphone", phone), ("UISupportedInterfaceOrientations~ipad", tablet)):
+    if set(p.get(key, [])) != required:
+        raise SystemExit(f"Incorrect device orientation policy in archived Info.plist: {key}")
+if p.get("UIRequiresFullScreen") is not True:
+    raise SystemExit("Full-screen compatibility setting missing from archived Info.plist")
 print("Archived Info.plist orientation validation passed.")
 PY
 xcodebuild -exportArchive -archivePath "$work/Schoolday.xcarchive" -exportPath "$work/export" -exportOptionsPlist "$work/export.plist"
