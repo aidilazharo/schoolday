@@ -44,6 +44,6 @@ test('reviewed production grant policy covers the exact numbered migration manif
  assert.deepEqual(ids,REVIEWED);
  assert.equal(new Set(ids.map(id=>id.slice(0,3))).size,ids.length);
  const installed=rows.filter(r=>Number(r.id.slice(0,3))<=22);
- assert.deepEqual(pendingMigrations(rows,installed).map(r=>r.id),['023-nric-adult-purchase-eligibility.sql','024-group-video-storage.sql','025-primary-institution.sql']);
- assert.deepEqual(pendingMigrations(rows,rows.slice(0,-1)).map(r=>r.id),['025-primary-institution.sql']);
+ assert.deepEqual(pendingMigrations(rows,installed).map(r=>r.id),['023-nric-adult-purchase-eligibility.sql','024-group-video-storage.sql','025-primary-institution.sql','026-room-message-actions.sql']);
+ assert.deepEqual(pendingMigrations(rows,rows.slice(0,-1)).map(r=>r.id),['026-room-message-actions.sql']);
 });
