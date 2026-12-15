@@ -124,7 +124,7 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
    Text("General knowledge quiz",style=MaterialTheme.typography.headlineSmall)
    val p=progress;val n=p?.optLong("attempts")?:0
    Text(if(n>0)"Accuracy: "+kotlin.math.round(100.0*(p?.optLong("correct")?:0)/n).toInt()+"%" else "Not attempted")
-   Button(onClick=onQuiz){Text("Start quiz")}
+   StartupQuiz(token,embedded=true,onDone={general=false})
   }else if(active!=null){
    key(level,active){SubjectAssessment(active,questions.filter{it.getString("subject")==active},onBack={subject=null},onComplete={score->scores=JSONObject(scores.toString()).put("$level:$active",score);prefs.edit().putString("scores",scores.toString()).apply()})}
   }else{
