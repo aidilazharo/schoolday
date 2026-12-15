@@ -361,7 +361,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             if(loaded&&messages.isEmpty())item{Text("No messages yet.")}
             items(visibleMessages,key={it.id}){m->Column{val index=visibleMessages.indexOf(m);val format=java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM);val day=format.format(java.util.Date(m.created));if(index==0||day!=format.format(java.util.Date(visibleMessages[index-1].created))){Box(Modifier.fillMaxWidth().padding(vertical=4.dp),contentAlignment=Alignment.Center){Surface(color=Color.White,shape=RoundedCornerShape(12.dp)){Text(day,modifier=Modifier.padding(horizontal=12.dp,vertical=5.dp),style=MaterialTheme.typography.labelSmall)}}};Row(Modifier.fillMaxWidth(),horizontalArrangement=if(m.own)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.Bottom){
                 if(!m.own){
-                    Box(Modifier.size(30.dp).background(Color(0xFFE8D9FA),CircleShape),contentAlignment=Alignment.Center){Text(m.sender.trim().split(Regex("\\s+")).take(2).map{it.take(1)}.joinToString("").uppercase(),style=MaterialTheme.typography.labelSmall,color=Color(0xFF522680))}
+                    RoomVoterAvatar(token,path+"/"+m.id+"/avatar",m.sender,size=30)
                     Spacer(Modifier.width(6.dp))
                 }
                 Surface(color=if(m.own)Color(0xFFD9F7CA) else Color.White,contentColor=Color.Black,shape=RoundedCornerShape(12.dp),shadowElevation=1.dp,modifier=Modifier.widthIn(max=300.dp).weight(1f,fill=false).combinedClickable(onClick={messageActions=m},onLongClick={messageActions=m},onClickLabel="Message actions")){
@@ -613,10 +613,10 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     confirm?.let{payload->AlertDialog(onDismissRequest={confirm=null},title={Text("Confirm action")},text={Text(if(payload.optString("action")=="close")"Close the session permanently and make its chat read-only?" else "Remove this member’s access?")},confirmButton={TextButton(onClick={confirm=null;act(payload)}){Text("Confirm")}},dismissButton={TextButton(onClick={confirm=null}){Text("Cancel")}})}
 }
 
-@Composable private fun RoomVoterAvatar(token:String,path:String,name:String){
+@Composable private fun RoomVoterAvatar(token:String,path:String,name:String,size:Int=24){
     var bitmap by remember(token,path){mutableStateOf<Bitmap?>(null)}
     LaunchedEffect(token,path){try{val r=LiveTransport.request(path,token=token);val encoded=if(r.isNull("image"))"" else r.optString("image");if(encoded.length in 1..350000){bitmap=withContext(Dispatchers.Default){val bytes=android.util.Base64.decode(encoded,android.util.Base64.DEFAULT);BitmapFactory.decodeByteArray(bytes,0,bytes.size)}}}catch(e:CancellationException){throw e}catch(_:Exception){}}
-    Surface(shape=CircleShape,color=Color(0xFFE4D7FA),modifier=Modifier.size(24.dp).semantics{contentDescription=name}){
+    Surface(shape=CircleShape,color=Color(0xFFE4D7FA),modifier=Modifier.size(size.dp).semantics{contentDescription=name}){
         Box(contentAlignment=Alignment.Center){val photo=bitmap;if(photo!=null)Image(photo.asImageBitmap(),contentDescription=name,modifier=Modifier.fillMaxSize(),contentScale=androidx.compose.ui.layout.ContentScale.Crop)else Text(name.trim().split(Regex("\\s+")).take(2).mapNotNull{it.firstOrNull()}.joinToString("").uppercase(),style=MaterialTheme.typography.labelSmall,color=Color(0xFF452475))}
     }
 }
