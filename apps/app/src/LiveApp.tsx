@@ -101,7 +101,7 @@ export function LiveApp(){
  useEffect(()=>{
   if(!session||!roomCapability){setRooms([]);setRoomId('');return}
   let active=true,timer:number|undefined;setRoomsLoading(true);
-  const poll=async()=>{try{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);if(active){setRooms(v.rooms);setRoomError('')}}catch(e){if(active){if(e instanceof ApiError&&(e.status===401||e.status===403)){setRooms([]);setRoomId('')}setRoomError('')}}finally{if(active){setRoomsLoading(false);timer=window.setTimeout(poll,20000)}}};
+  const poll=async()=>{try{await syncJoinQueue(session.token,()=>active);if(!active)return;const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);if(active){setRooms(v.rooms);setRoomError('')}}catch(e){if(active){if(e instanceof ApiError&&(e.status===401||e.status===403)){setRooms([]);setRoomId('')}setRoomError('')}}finally{if(active){setRoomsLoading(false);timer=window.setTimeout(poll,20000)}}};
   void poll();return()=>{active=false;window.clearTimeout(timer)};
  },[session,roomCapability,roomRevision]);
  const activeRoom=rooms.find(r=>r.id===roomId);
@@ -163,7 +163,7 @@ export function LiveApp(){
   enter(id,key,code);setListRevision(n=>n+1);
  }
 
- function reset(){setSubmenuCategory(null);setRooms([]);setRoomId('');setRoomError('');keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');}
+ function reset(){if(session)void clearJoinQueue(session.token);setSubmenuCategory(null);setRooms([]);setRoomId('');setRoomError('');keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');}
  useEffect(()=>{
   if(!base||(!restoring&&!session))return;
   let active=true, timer:number|undefined;
@@ -231,9 +231,16 @@ export function LiveApp(){
  {status&&<p role="status">{status}</p>}{!session&&<footer className="live-auth-version"><span className="version-status"><button type="button" className="service-dot-button" aria-label={dotLabel+". Check again"} title={dotLabel} onClick={()=>void refreshService()} disabled={checking}><span className={"service-dot "+dot} aria-hidden="true"/></button><small>Service status</small></span></footer>}</main>
 }
 
+// Store only institution IDs in a session-scoped local outbox. Never store the bearer token.
+async function joinQueueKey(token:string){const digest=await crypto.subtle.digest('SHA-256',new TextEncoder().encode(token));return 'schoolday.group-joins.'+Array.from(new Uint8Array(digest),b=>b.toString(16).padStart(2,'0')).join('')}
+async function readJoinQueue(token:string):Promise<string[]>{const key=await joinQueueKey(token);const v:unknown=JSON.parse(localStorage.getItem(key)||'[]');return Array.isArray(v)?v.filter((id):id is string=>typeof id==='string'&&id.length<=100).slice(0,100):[]}
+async function enqueueJoin(token:string,id:string){const key=await joinQueueKey(token);const ids=await readJoinQueue(token);if(ids.includes(id))return;if(ids.length>=100)throw Error('Group request limit');localStorage.setItem(key,JSON.stringify([...ids,id]))}
+async function clearJoinQueue(token:string){try{localStorage.removeItem(await joinQueueKey(token))}catch{}}
+async function syncJoinQueue(token:string,active:()=>boolean){let ids:string[];try{ids=await readJoinQueue(token)}catch{return}for(const id of ids){if(!active())return;try{await api<{roomId:string}>('/v1/rooms/community/join',{institutionId:id},token);if(!active())return;const key=await joinQueueKey(token);localStorage.setItem(key,JSON.stringify((await readJoinQueue(token)).filter(x=>x!==id)))}catch{return}}}
 function LiveInstitutionDirectory({token,enabled,onJoined,queryOverride,joinedIds=[],refreshRevision=0}:{token:string;enabled:boolean;onJoined:(id:string)=>Promise<void>;queryOverride?:string;joinedIds?:string[];refreshRevision?:number}){
- const [joining,setJoining]=useState(''),[joinError,setJoinError]=useState('');
- async function join(id:string){if(joining)return;setJoining(id);setJoinError('');let joined=false;try{const v=await api<{roomId:string}>('/v1/rooms/community/join',{institutionId:id},token);if(typeof v.roomId!=='string'||!/^community-[a-f0-9]{64}$/.test(v.roomId))throw Error('Invalid group response');joined=true;await onJoined(v.roomId)}catch(e){const detail=e instanceof ApiError?(e.status===404&&e.message.startsWith('Room unavailable')?'Group joining is not available on this server (HTTP 404).':e.message):'Check connection and retry.';setJoinError((joined?'Group joined, but opening the room failed: ':'Unable to join group: ')+detail)}finally{setJoining('')}}
+ const [pendingJoins,setPendingJoins]=useState<string[]>([]),[joinError,setJoinError]=useState('');
+ useEffect(()=>{let active=true;const update=()=>{void readJoinQueue(token).then(ids=>{if(active)setPendingJoins(ids)}).catch(()=>{})};update();const timer=window.setInterval(update,1000);return()=>{active=false;window.clearInterval(timer)}},[token]);
+ async function join(id:string){if(pendingJoins.includes(id))return;try{await enqueueJoin(token,id);setPendingJoins(await readJoinQueue(token));setJoinError('')}catch{setJoinError('Unable to save group request on this device.')}}
  const [pack,setPack]=useState<InstitutionPack|null>(null),[search,setSearch]=useState(''),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  useEffect(()=>{let active=true;setError('');
   async function load(){
@@ -250,12 +257,12 @@ function LiveInstitutionDirectory({token,enabled,onJoined,queryOverride,joinedId
     if(cached&&cached.pack.coverage!=='featured-only'&&next.coverage==='featured-only')throw Error('Incomplete catalogue');
     setPack(next);
     await writeInstitutionCache(base,{pack:next,checkedAt:Date.now()}).catch(()=>{if(active)setError('Catalogue available for this session; local save failed.')});
-   }catch{if(active)setError(cached?'Using saved institutions. Update unavailable.':'Download institutions to search offline. Try again.')}
+   }catch{if(active)setError(cached?'':'Institutions will appear after the first sync.')}
   }
   void load();return()=>{active=false}
  },[retry,refreshRevision]);
  const query=(queryOverride??search).trim().toLowerCase();const matching=query.length<2?[]:pack?.institutions.filter(x=>{const name=x.name.toLowerCase();const alias=name.replace(/^sekolah menengah kebangsaan /,'smk ').replace(/^sekolah kebangsaan /,'sk ').replace(/^sekolah jenis kebangsaan \(c\) /,'sjkc ').replace(/^sekolah jenis kebangsaan \(t\) /,'sjkt ');return !joinedIds.includes(x.id)&&[name,alias,name.replace(/\(([ct])\)/g,'$1'),x.canonicalName||'',x.state||'',x.code||''].join(' ').toLowerCase().includes(query)})??[];
- return <div className={queryOverride===undefined?"live-detail-scroll":"live-inline-directory"}><section className="live-card live-module-menu"><h2>Find a group</h2><p>Join a school or university community chat. Membership does not verify affiliation.</p>{!enabled&&<p role="status">Group joining is unavailable. The API must enable institution rooms.</p>}{joinError&&<p role="alert">{joinError}</p>}{queryOverride===undefined&&<label>Search schools and universities<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>}{!pack&&!error&&<p>Downloading directory…</p>}{error&&<><p role="alert">{error}</p><button onClick={()=>setRetry(n=>n+1)}>Retry</button></>}{pack&&<><p>{pack.coverage==='featured-only'?'Featured institutions only · Nationwide data pending':pack.institutions.length+' searchable groups · Local search'}</p>{!error&&queryOverride===undefined&&<button type="button" onClick={()=>setRetry(n=>n+1)}>Update directory</button>}{matching.slice(0,250).map(i=><button type="button" className="live-directory-row" key={i.id} disabled={!enabled||!!joining} onClick={()=>void join(i.id)}><GroupAvatar channel={institutionLogoChannel(i.id)} title={institutionDisplayName(i.name)} size={40}/><strong>{institutionDisplayName(i.name).toUpperCase()}</strong><small>{i.kind} · {joining===i.id?'Joining…':'Join'}</small></button>)}{matching.length>250&&<p>Refine your search to see more results.</p>}{query.length<2?<p>Enter at least 2 characters to find a group.</p>:!matching.length&&<p>No matching institutions.</p>}</>}</section></div>
+ return <div className={queryOverride===undefined?"live-detail-scroll":"live-inline-directory"}><section className="live-card live-module-menu"><h2>Find a group</h2><p>Join a school or university community chat. Membership does not verify affiliation.</p>{!enabled&&<p role="status">Group joining is unavailable. The API must enable institution rooms.</p>}{joinError&&<p role="alert">{joinError}</p>}{queryOverride===undefined&&<label>Search schools and universities<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>}{!pack&&!error&&<p>Downloading directory…</p>}{error&&<p>{error}</p>}{pack&&<><p>{pack.coverage==='featured-only'?'Featured institutions only · Nationwide data pending':pack.institutions.length+' searchable groups · Local search'}</p>{matching.slice(0,250).map(i=><button type="button" className="live-directory-row" key={i.id} disabled={!enabled||pendingJoins.includes(i.id)} onClick={()=>void join(i.id)}><GroupAvatar channel={institutionLogoChannel(i.id)} title={institutionDisplayName(i.name)} size={40}/><strong>{institutionDisplayName(i.name).toUpperCase()}</strong><small>{i.kind} · {pendingJoins.includes(i.id)?'Requested':'Join'}</small></button>)}{matching.length>250&&<p>Refine your search to see more results.</p>}{query.length<2?<p>Enter at least 2 characters to find a group.</p>:!matching.length&&<p>No matching institutions.</p>}</>}</section></div>
 }
 
 function LiveActivityBalance({token}:{token:string}){const [balance,setBalance]=useState<number|null>(null);useEffect(()=>{let active=true;api<{balance:number}>('/v1/auth/activity-points',undefined,token).then(v=>{if(active)setBalance(v.balance)}).catch(()=>{if(active)setBalance(null)});return()=>{active=false}},[token]);return <p>Activity points: {balance??'—'}</p>}
