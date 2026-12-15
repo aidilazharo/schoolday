@@ -482,7 +482,7 @@ private fun LivePointsWallet(token: String) {
 }
 
 @Composable
-private fun StartupQuiz(token:String?) {
+internal fun StartupQuiz(token:String?,embedded:Boolean=false,onDone:()->Unit={}) {
     var open by remember(token){mutableStateOf(true)}
     var question by remember(token){mutableStateOf<JSONObject?>(null)}
     var balance by remember(token){mutableStateOf<Int?>(null)}
@@ -512,11 +512,8 @@ private fun StartupQuiz(token:String?) {
         }catch(e:CancellationException){throw e}catch(_:Exception){error="Unable to download the quiz. Retry or skip."}
     }
     if(open&&balance!=null)Text("Activity points: "+balance)
-    if(open) AlertDialog(
-        onDismissRequest={if(!busy)open=false},
-        title={Text("Quick quiz",style=MaterialTheme.typography.headlineSmall)},
-        text={
-            Column(Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
+    val quizContent:@Composable ()->Unit={
+            Column(if(embedded)Modifier.fillMaxWidth() else Modifier.verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)){
                 Text(if(token==null)"Practice mode · Sign in to earn points" else "Correct +1 · Incorrect −1 · Skip 0",style=MaterialTheme.typography.bodySmall)
                 val q=question
                 if(q==null&&error.isEmpty())CircularProgressIndicator(Modifier.size(28.dp))
@@ -573,9 +570,9 @@ private fun StartupQuiz(token:String?) {
                     }
                 },enabled=!busy&&selected.isNotEmpty(),modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){Text(if(busy)"Checking…" else "Submit answer")}
             }
-        },
-        confirmButton={TextButton(onClick={open=false},enabled=!busy){Text(if(result==null&&! (question?.optBoolean("settled")?:false))"Skip" else "Continue")}}
-    )
+        }
+    val closeButton:@Composable ()->Unit={TextButton(onClick={if(embedded)onDone() else open=false},enabled=!busy){Text(if(result==null&&!(question?.optBoolean("settled")?:false))"Skip" else "Continue")}}
+    if(embedded){quizContent();closeButton()}else if(open)AlertDialog(onDismissRequest={if(!busy)open=false},title={Text("Quick quiz",style=MaterialTheme.typography.headlineSmall)},text=quizContent,confirmButton=closeButton)
 }
 
 @Composable
