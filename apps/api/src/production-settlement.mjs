@@ -70,8 +70,11 @@ export async function recordVerifiedAdjustment(db,input,now=Date.now()){
  return {duplicate:!inserted.rowCount,retainedCredits:old?retainedCredits(asPurchase(old),await readAdjustments(db,a.provider,a.receiptId)):null};
 }
 
-export async function hasVerifiedPurchaseAuthorization(db,userId,now=Date.now()){
- if(!uuid(userId))return false;
- const result=await db.query('SELECT EXISTS(SELECT 1 FROM users u WHERE u.id=$1 AND (EXISTS(SELECT 1 FROM production_payment_authorizations a WHERE a.user_id=u.id AND a.verified_at<=$2 AND a.expires_at>$2 AND a.revoked_at IS NULL) OR (u.nric_adult_confirmed AND NOT EXISTS(SELECT 1 FROM production_payment_authorizations a WHERE a.user_id=u.id AND (a.revoked_at IS NOT NULL OR a.expires_at<=$2))))) AS allowed',[userId,now]);
+// Native stores authorize their own buyers (including family purchase approvals).
+// Web checkout still requires adult or independently verified operator authorization.
+export async function hasVerifiedPurchaseAuthorization(db,userId,now=Date.now(),provider='stripe'){
+ if(!uuid(userId)||!['stripe','apple','google'].includes(provider))return false;
+ const nativeStore=provider==='apple'||provider==='google';
+ const result=await db.query('SELECT EXISTS(SELECT 1 FROM users u WHERE u.id=$1 AND (EXISTS(SELECT 1 FROM production_payment_authorizations a WHERE a.user_id=u.id AND a.verified_at<=$2 AND a.expires_at>$2 AND a.revoked_at IS NULL) OR (($3::boolean OR u.nric_adult_confirmed) AND NOT EXISTS(SELECT 1 FROM production_payment_authorizations a WHERE a.user_id=u.id AND (a.revoked_at IS NOT NULL OR a.expires_at<=$2))))) AS allowed',[userId,now,nativeStore]);
  return result.rows[0]?.allowed===true;
 }
