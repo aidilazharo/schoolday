@@ -1,4 +1,5 @@
 import {randomUUID} from 'node:crypto';
+import {friendPolicy,friendPairAllowed} from './friend-policy.mjs';
 const ROOT='/v1/auth/me/connect/',DAY=86400000;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export function meetingLink(v){
@@ -26,14 +27,17 @@ export function contactTransition(status,outgoing,action){
 export async function connectRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock}){
  const id=user.id,now=clock(),op=path.slice(ROOT.length);
  const verified=[...new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean))];
- if(!verified.includes(user.email?.toLowerCase()))fail(403,'Contacts and meetings require independently verified adult eligibility.');
+ const policy=friendPolicy();
+ const adult=verified.includes(user.email?.toLowerCase());
+ if(!adult&&(!policy.classified(user.email)||!['contacts','contact'].includes(op)))fail(403,'Verified friendship eligibility required; meetings and email discovery remain adult-only.');
  if(!(await one(pool,"SELECT to_regclass('public.connect_contacts') IS NOT NULL AND to_regclass('public.connect_preferences') IS NOT NULL AND to_regclass('public.connect_meetings') IS NOT NULL AS ready",[]))?.ready)fail(503,'Connect requires migration 021');
  if(req.method==='GET'){
   await rate('connect:read:'+id,180);
   if(op==='contacts'){
    const pref=await one(pool,'SELECT discoverable FROM connect_preferences WHERE user_id=$1',[id]);
-   const {rows}=await pool.query("SELECT c.id,c.requester_id=$1 AS outgoing,c.status,u.name FROM connect_contacts c JOIN users u ON u.id=CASE WHEN c.requester_id=$1 THEN c.recipient_id ELSE c.requester_id END WHERE (c.requester_id=$1 OR c.recipient_id=$1) AND (c.status='accepted' OR (c.status='pending' AND c.created>$3)) AND lower(u.email)=ANY($2::text[]) ORDER BY c.created DESC LIMIT 200",[id,verified,now-30*DAY]);
-   return send(res,200,{discoverable:pref?.discoverable===true,contacts:rows});
+   const {rows}=await pool.query("SELECT c.id,c.requester_id=$1 AS outgoing,c.status,u.name,u.id AS peer_id,u.email AS peer_email FROM connect_contacts c JOIN users u ON u.id=CASE WHEN c.requester_id=$1 THEN c.recipient_id ELSE c.requester_id END WHERE (c.requester_id=$1 OR c.recipient_id=$1) AND (c.status='accepted' OR (c.status='pending' AND c.created>$2)) ORDER BY c.created DESC LIMIT 200",[id,now-30*DAY]);
+   const contacts=[];for(const r of rows){if(await friendPairAllowed(pool,one,user,{id:r.peer_id,email:r.peer_email},policy))contacts.push({id:r.id,outgoing:r.outgoing,status:r.status,name:r.name});}
+   return send(res,200,{discoverable:adult&&pref?.discoverable===true,contacts});
   }
   if(op==='meetings'){
    const {rows}=await pool.query("SELECT m.id,m.contact_id AS contact,m.title,m.starts,m.duration,m.status,m.organizer_id=$1 AS outgoing,u.name,CASE WHEN m.status='accepted' THEN m.url ELSE NULL END AS url FROM connect_meetings m JOIN connect_contacts c ON c.id=m.contact_id AND c.status='accepted' JOIN users u ON u.id=CASE WHEN c.requester_id=$1 THEN c.recipient_id ELSE c.requester_id END WHERE (c.requester_id=$1 OR c.recipient_id=$1) AND lower(u.email)=ANY($2::text[]) AND m.starts+m.duration*60000>$3 ORDER BY m.starts LIMIT 100",[id,verified,now-7*DAY]);
@@ -63,10 +67,10 @@ export async function connectRoute({path,req,res,user,pool,one,body,transaction,
  }else if(op==='contact'){
   if(typeof b.id!=='string'||!uuid.test(b.id))fail(400,'Invalid contact');
   await transaction(async db=>{
-   const r=await one(db,'SELECT c.*,u.email AS peer_email FROM connect_contacts c JOIN users u ON u.id=CASE WHEN c.requester_id=$2 THEN c.recipient_id ELSE c.requester_id END WHERE c.id=$1 AND (c.requester_id=$2 OR c.recipient_id=$2) FOR UPDATE OF c',[b.id,id]);
+   const r=await one(db,'SELECT c.*,u.id AS peer_id,u.email AS peer_email FROM connect_contacts c JOIN users u ON u.id=CASE WHEN c.requester_id=$2 THEN c.recipient_id ELSE c.requester_id END WHERE c.id=$1 AND (c.requester_id=$2 OR c.recipient_id=$2) FOR UPDATE OF c',[b.id,id]);
    if(!r)fail(404,'Contact unavailable');
    const next=contactTransition(r.status,r.requester_id===id,b.action);
-   if(!next||next==='accepted'&&(!verified.includes(r.peer_email.toLowerCase())||Number(r.created)<=now-30*DAY))fail(409,'Contact action unavailable');
+   if(!next||next==='accepted'&&(!await friendPairAllowed(db,one,user,{id:r.peer_id,email:r.peer_email},policy)||Number(r.created)<=now-30*DAY))fail(409,'Contact action unavailable');
    await db.query('UPDATE connect_contacts SET status=$2 WHERE id=$1',[r.id,next]);
   });
  }else if(op==='schedule'){
