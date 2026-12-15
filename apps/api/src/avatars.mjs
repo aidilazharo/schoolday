@@ -1,9 +1,31 @@
 import {createHash} from 'node:crypto';
+import {messageActionsReady,visibleToMember} from './room-message-actions.mjs';
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 export function avatarState(f){
  if(!f)return 'none';
  if(f.state!=='quarantined'||f.scan_status==='rejected'||f.content_type!=='image/jpeg'||Number(f.size_bytes)>262144||Number(f.size_bytes)<1||f.object_key!=='schoolday/quarantine/'+f.id)return 'rejected';
  return f.scan_status==='clean'?'ready':'pending';
+}
+// Resolve only the sender of a visible message in a room shared by both active members.
+export async function roomSenderAvatar({pool,one,storage,viewerId,roomId,messageId}){
+ if(!uuid.test(messageId)||!storage?.available)return null;
+ if(!(await one(pool,"SELECT to_regclass('public.account_avatars') IS NOT NULL AS ready",[]))?.ready)return null;
+ const actionsReady=await messageActionsReady(pool);
+ const f=await one(pool,`SELECT f.id,f.object_key,f.sha256,f.size_bytes,f.content_type,f.state,f.scan_status
+ FROM institution_room_messages x
+ JOIN institution_rooms r ON r.id=x.room_id AND r.active
+ JOIN institutions i ON i.id=r.institution_id AND i.active
+ JOIN institution_room_members viewer ON viewer.room_id=x.room_id AND viewer.user_id=$1 AND viewer.active
+ JOIN institution_room_members sender ON sender.room_id=x.room_id AND sender.user_id=x.sender_id AND sender.active
+ JOIN account_avatars a ON a.user_id=x.sender_id
+ JOIN storage_files f ON f.id=a.file_id AND f.owner_id=a.user_id
+ WHERE x.room_id=$2 AND x.id=$3 AND NOT x.hidden${actionsReady?visibleToMember:''}`,[viewerId,roomId,messageId]);
+ if(avatarState(f)!=='ready')return null;
+ try{
+  const bytes=await storage.spaces.getSmall(f.object_key);
+  if(bytes.length===Number(f.size_bytes)&&createHash('sha256').update(bytes).digest('hex')===f.sha256)return bytes.toString('base64');
+ }catch{}
+ return null;
 }
 export async function avatarRoute({req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage}){
  const id=user.id,uploadEnabled=storage?.available===true&&storage.uploadsEnabled===true;
