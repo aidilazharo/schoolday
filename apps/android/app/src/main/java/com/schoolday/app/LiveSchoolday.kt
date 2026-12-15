@@ -163,7 +163,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         challenge=v.getString("requestId");nric="";resendSeconds=60;status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
-    fun reset(){clearSchooldayPush(context);LiveSessionStore.clear(context);nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
+    fun reset(){session?.token?.let{LiveJoinQueue.clear(context,it)};clearSchooldayPush(context);LiveSessionStore.clear(context);nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
     LaunchedEffect(Unit){
         val token=LiveSessionStore.load(context)
         if(token==null)restoring=false
@@ -211,6 +211,12 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     Surface(Modifier.fillMaxSize()){
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
         LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){try{refreshSchooldayPush(context,token)}catch(e:CancellationException){throw e}catch(_:Exception){};delay(300000)}}
+        LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){
+            for(id in LiveJoinQueue.pending(context,token)){
+                try{LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",id),token);LiveJoinQueue.remove(context,token,id)}
+                catch(e:CancellationException){throw e}catch(_:Exception){break}
+            };delay(10000)
+        }}
         key(session?.token,quizRevision){StartupQuiz(session?.token)}
         fun returnToSubmenu(){submenuCategory=menuCategory;page="Chats";joinedRoomId="";nearbyEnabled=false}
         val activeSession=session
