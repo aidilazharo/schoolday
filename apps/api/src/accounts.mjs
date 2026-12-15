@@ -15,7 +15,7 @@ import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
 import {roomSenderPublicProfile} from './leaderboard.mjs';
 import {roomSenderAvatar} from './avatars.mjs';
-import {roomFriendRoute,acceptedFriend,verifiedFriendEmails} from './room-friends.mjs';
+import {roomFriendRoute,acceptedFriend} from './room-friends.mjs';
 import {registrationIdentity,validRegistrationBirthplace} from './private-identity.mjs';
 import {issueLoginCode,readLoginCodeDigest} from './login-code.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=30*DAY;
@@ -161,7 +161,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           await rate('chat:list:'+u.id,300);
           // List only conversations between accepted friends; never expose their email from a room-profile invitation.
           const rows=(await pool.query(`
-            SELECT c.id,c.creator,c.recipient,c.created,
+            SELECT c.id,c.creator,c.recipient,c.created,target.id AS target_id,
                    CASE WHEN c.creator=$1 THEN target.name ELSE sender.name END AS peer_email,
                    COALESCE(last_message.created,c.created) AS activity
             FROM conversations c JOIN users sender ON sender.id=c.creator
@@ -172,7 +172,8 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
               AND (c.recipient IS NOT NULL OR c.created >= $3)
             ORDER BY activity DESC,c.id LIMIT 200
           `,[u.id,u.email,clock()-DAY])).rows;
-          return send(res,200,{conversations:rows.map(c=>({id:c.id,peerEmail:c.peer_email,accepted:Boolean(c.recipient),incoming:c.creator!==u.id,updated:Number(c.activity)}))});
+          const visible=[];for(const c of rows)if(await acceptedFriend(pool,one,c.creator,c.target_id))visible.push(c);
+          return send(res,200,{conversations:visible.map(c=>({id:c.id,peerEmail:c.peer_email,accepted:Boolean(c.recipient),incoming:c.creator!==u.id,updated:Number(c.activity)}))});
         }
         if(path==='/v1/chat/invite'&&req.method==='POST'){
           const b=await body(req),email=emailOf(b.email);
@@ -181,8 +182,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           const id=randomUUID();
           await transaction(async db=>{
             const target=await one(db,'SELECT id,email FROM users WHERE email=$1',[email]);
-            const verified=verifiedFriendEmails();
-            if(!target||!verified.has(u.email.toLowerCase())||!verified.has(target.email.toLowerCase()))fail(403,'An accepted friend is required');
+            if(!target)fail(403,'An accepted friend is required');
             await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [u.id,target.id].sort().join(':')]);
             if(!await acceptedFriend(db,one,u.id,target.id))fail(403,'An accepted friend is required');
             await db.query('INSERT INTO conversations(id,creator,target_email,created) VALUES($1,$2,$3,$4)',[id,u.id,email,clock()]);
