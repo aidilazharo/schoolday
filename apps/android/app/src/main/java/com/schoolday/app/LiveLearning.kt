@@ -54,6 +54,7 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
  HorizontalDivider()
 }
 @Composable internal fun LiveLearning(module:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit,onQuiz:()->Unit){
+ if(module=="Quiz"){AssessmentDashboard(token,modifier,onBack,onQuiz);return}
  val root="/v1/auth/learn";val kind=kinds[module];val context=LocalContext.current
  val scope=rememberCoroutineScope()
  var data by remember{mutableStateOf<JSONObject?>(null)}
@@ -70,7 +71,6 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
   TextButton(onClick=onBack){Text("‹ Learn")}
   Text(when(module){"Quiz"->"Assessments";"Materials"->"Resources";"Assignments"->"Tasks";"Grades"->"Progress";else->module},style=MaterialTheme.typography.headlineSmall)
   if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
-  if(module=="Quiz"){Button(onClick=onQuiz){Text("General knowledge quiz")};SubjectPractice()}
   if(loading)CircularProgressIndicator()
   else if(kind==null)data?.let{v->
    val attempts=v.getLong("attempts");val correct=v.getLong("correct")
@@ -96,33 +96,61 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
  delete?.let{id->AlertDialog(onDismissRequest={delete=null},title={Text("Delete private record?")},confirmButton={TextButton(onClick={delete=null;run{LiveTransport.request(root+"/delete",JSONObject().put("id",id),token);draft=null;revision++}}){Text("Delete")}},dismissButton={TextButton(onClick={delete=null}){Text("Cancel")}})}
 }
 
-@Composable private fun SubjectPractice(){
- var pack by remember{mutableStateOf<JSONObject?>(null)}
- var error by remember{mutableStateOf("")}
+@Composable private fun AssessmentDashboard(token:String,modifier:Modifier,onBack:()->Unit,onQuiz:()->Unit){
+ val context=LocalContext.current
+ val scope=rememberCoroutineScope()
+ val sessionKey=remember(token){java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString(""){"%02x".format(it.toInt() and 255)}}
+ val prefs=remember(sessionKey){context.getSharedPreferences("assessment-"+sessionKey,android.content.Context.MODE_PRIVATE)}
+ var pack by remember(token){mutableStateOf<JSONObject?>(try{JSONObject(prefs.getString("pack",null)?:"")}catch(_:Exception){null})}
+ var progress by remember(token){mutableStateOf<JSONObject?>(null)}
+ var scores by remember(token){mutableStateOf(try{JSONObject(prefs.getString("scores","{}")?:"{}")}catch(_:Exception){JSONObject()})}
  var level by remember{mutableIntStateOf(1)}
- var subject by remember{mutableStateOf("Matematik")}
- var index by remember{mutableIntStateOf(0)}
- var answer by remember{mutableStateOf("")}
+ var subject by remember{mutableStateOf<String?>(null)}
+ var general by remember{mutableStateOf(false)}
  var yearsOpen by remember{mutableStateOf(false)}
- var subjectsOpen by remember{mutableStateOf(false)}
- LaunchedEffect(Unit){try{pack=LiveTransport.request("/v1/quiz/subject-practice")}catch(e:CancellationException){throw e}catch(_:Exception){error="Subject practice unavailable."}}
- Text("School subject practice",style=MaterialTheme.typography.titleLarge)
- Text("Choose your actual school year. Practice does not change points.")
- if(error.isNotEmpty())Text(error)
- pack?.let{p->
-  val levels=p.getJSONArray("levels").objects()
-  val available=p.getJSONArray("questions").objects().filter{it.getInt("minLevel")<=level&&it.getInt("maxLevel")>=level}
-  val subjects=available.map{it.getString("subject")}.distinct().sorted()
-  Box{OutlinedButton(onClick={yearsOpen=true}){Text(levels.first{it.getInt("id")==level}.getString("label"))};DropdownMenu(expanded=yearsOpen,onDismissRequest={yearsOpen=false}){levels.forEach{l->DropdownMenuItem(text={Text(l.getString("label")+" (age "+l.getInt("typicalAge")+")")},onClick={level=l.getInt("id");subject="Matematik";index=0;answer="";yearsOpen=false})}}}
-  Box{OutlinedButton(onClick={subjectsOpen=true}){Text(subject)};DropdownMenu(expanded=subjectsOpen,onDismissRequest={subjectsOpen=false}){subjects.forEach{s->DropdownMenuItem(text={Text(s)},onClick={subject=s;index=0;answer="";subjectsOpen=false})}}}
-  val qs=available.filter{it.getString("subject")==subject}
-  if(qs.isNotEmpty()){
-   val q=qs[index%qs.size]
-   Text((index%qs.size+1).toString()+"/"+qs.size)
-   Text(q.getString("prompt"),style=MaterialTheme.typography.titleMedium)
-   q.getJSONArray("options").objects().forEach{o->OutlinedButton(onClick={answer=o.getString("id")},enabled=answer.isEmpty(),modifier=Modifier.fillMaxWidth()){Text(o.getString("text"))}}
-   if(answer.isNotEmpty()){Text((if(answer==q.getString("correctAnswer"))"Correct! " else "Not quite. ")+q.getString("explanation"));TextButton(onClick={index++;answer=""}){Text("Next question")}}
+ LaunchedEffect(token,general,subject){
+  while(true){
+   try{if(pack==null){pack=LiveTransport.request("/v1/quiz/subject-practice");prefs.edit().putString("pack",pack.toString()).apply()};progress=LiveTransport.request("/v1/auth/learn/progress",token=token)}
+   catch(e:CancellationException){throw e}catch(_:Exception){}
+   kotlinx.coroutines.delay(20000)
   }
  }
- HorizontalDivider()
+ val questions=pack?.getJSONArray("questions")?.objects()?.filter{it.getInt("minLevel")<=level&&it.getInt("maxLevel")>=level}.orEmpty()
+ val active=subject
+ androidx.activity.compose.BackHandler(enabled=active!=null||general){subject=null;general=false}
+ Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
+  if(general){
+   TextButton(onClick={general=false}){Text("‹ Assessments")}
+   Text("General knowledge quiz",style=MaterialTheme.typography.headlineSmall)
+   val p=progress;val n=p?.optLong("attempts")?:0
+   Text(if(n>0)"Accuracy: "+kotlin.math.round(100.0*(p?.optLong("correct")?:0)/n).toInt()+"%" else "Not attempted")
+   Button(onClick=onQuiz){Text("Start quiz")}
+  }else if(active!=null){
+   key(level,active){SubjectAssessment(active,questions.filter{it.getString("subject")==active},onBack={subject=null},onComplete={score->scores=JSONObject(scores.toString()).put("$level:$active",score);prefs.edit().putString("scores",scores.toString()).apply()})}
+  }else{
+   TextButton(onClick=onBack){Text("‹ Learn")}
+   Text("Assessments",style=MaterialTheme.typography.headlineSmall)
+   val p=progress;val n=p?.optLong("attempts")?:0
+   OutlinedButton(onClick={general=true},modifier=Modifier.fillMaxWidth()){Text("General knowledge quiz",modifier=Modifier.weight(1f));Text(if(n>0)kotlin.math.round(100.0*(p?.optLong("correct")?:0)/n).toInt().toString()+"%" else "—")}
+   pack?.let{v->
+    val levels=v.getJSONArray("levels").objects()
+    Box{OutlinedButton(onClick={yearsOpen=true}){Text(levels.firstOrNull{it.getInt("id")==level}?.getString("label")?:"Year / Form")};DropdownMenu(expanded=yearsOpen,onDismissRequest={yearsOpen=false}){levels.forEach{l->DropdownMenuItem(text={Text(l.getString("label"))},onClick={level=l.getInt("id");yearsOpen=false})}}}
+    questions.map{it.getString("subject")}.distinct().sorted().forEach{name->val k="$level:$name";OutlinedButton(onClick={subject=name},modifier=Modifier.fillMaxWidth()){Text(name,modifier=Modifier.weight(1f));Text(if(scores.has(k))scores.getInt(k).toString()+"%" else "Not attempted")}}
+   }?:Text("Assessments will appear after the first sync.")
+  }
+ }
+}
+@Composable private fun SubjectAssessment(title:String,questions:List<JSONObject>,onBack:()->Unit,onComplete:(Int)->Unit){
+ var index by remember{mutableIntStateOf(0)};var correct by remember{mutableIntStateOf(0)}
+ var answer by remember{mutableStateOf("")};var result by remember{mutableStateOf<Int?>(null)}
+ TextButton(onClick=onBack){Text("‹ Assessments")};Text(title,style=MaterialTheme.typography.headlineSmall)
+ val score=result
+ if(score!=null){Text("$score%",style=MaterialTheme.typography.headlineLarge);Text("$correct / "+questions.size+" correct");Button(onClick={index=0;correct=0;answer="";result=null}){Text("Try again")};TextButton(onClick=onBack){Text("Done")}}
+ else if(index in questions.indices){
+  val q=questions[index]
+  LinearProgressIndicator(progress={index.toFloat()/questions.size},modifier=Modifier.fillMaxWidth())
+  Text("${index+1}/${questions.size}");Text(q.getString("prompt"),style=MaterialTheme.typography.titleMedium)
+  q.getJSONArray("options").objects().forEach{o->OutlinedButton(onClick={if(answer.isEmpty()){answer=o.getString("id");if(answer==q.getString("correctAnswer"))correct++}},enabled=answer.isEmpty(),modifier=Modifier.fillMaxWidth()){Text(o.getString("text"))}}
+  if(answer.isNotEmpty()){Text((if(answer==q.getString("correctAnswer"))"Correct! " else "Not quite. ")+q.getString("explanation"));Button(onClick={if(index+1==questions.size){val value=kotlin.math.round(100.0*correct/questions.size).toInt();result=value;onComplete(value)}else{index++;answer=""}}){Text(if(index+1==questions.size)"Finish assessment" else "Next question")}}
+ }else Text("No questions available.")
 }
