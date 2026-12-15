@@ -9,7 +9,12 @@ targets:
   Schoolday:
     type: application
     platform: iOS
-    sources: [Schoolday]
+    sources:
+      - Schoolday
+      - path: ../api/src/malaysia-institutions.json
+        buildPhase: resources
+      - path: ../api/src/malaysia-mrsm.json
+        buildPhase: resources
     postBuildScripts:
       - name: Bundle installed version release notes
         script: |
