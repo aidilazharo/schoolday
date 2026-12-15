@@ -37,7 +37,7 @@ private const val paymentRoot="/v1/auth/payments"
         if(enabled){
             GoogleSandboxPurchases(token,w.getString("accountId"),live,onStatus={status=it},onRefresh={revision++})
         }else{
-            Text(if(live)"Purchases use eligibility recorded during registration. If Google Play is configured but your account is restricted or has no eligible registration record, contact support." else if(w.getJSONObject("providers").optBoolean("google"))"This build cannot initiate sandbox checkout. Use a sandbox-enabled debug build and a Google Play license tester." else "Google Play sandbox is unavailable for this account. Verify approved tester eligibility and API provider configuration.")
+            Text(if(live)"Google Play purchases are available across age groups, subject to store approval and account restrictions. Contact support if your account is restricted or billing is unavailable." else if(w.getJSONObject("providers").optBoolean("google"))"This build cannot initiate sandbox checkout. Use a sandbox-enabled debug build and a Google Play license tester." else "Google Play sandbox is unavailable for this account. Verify approved tester eligibility and API provider configuration.")
             val packages=w.getJSONArray("packages")
             for(i in 0 until packages.length()){
                 val p=packages.getJSONObject(i)
@@ -109,7 +109,7 @@ private const val paymentRoot="/v1/auth/payments"
         })
         onDispose{b.endConnection();client=null}
     }
-    Text(if(live)"Real-money purchase. Purchased points are separate from activity points." else "License-test accounts only. Cancel any real-money payment.")
+    Text(if(live)"Real-money purchase through Google Play. Parent or guardian approval may be required. Purchased points are separate from activity points." else "License-test accounts only. Cancel any real-money payment.")
     products.forEach{product->
         val offer=product.oneTimePurchaseOfferDetails
         if(offer!=null&&(!live||offer.priceCurrencyCode=="MYR"))OutlinedButton(onClick={selected=product},enabled=ready&&activity!=null,modifier=Modifier.fillMaxWidth()){Text(product.productId.removePrefix("points_")+" credits · "+offer.formattedPrice)}
