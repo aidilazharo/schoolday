@@ -157,7 +157,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     }
     fun sendLoginCode(registration:Boolean){if(resendSeconds>0||(registration&&(!registrationConsent||nricError!=null)))return;act{
         val b=JSONObject().put("email",email)
-        if(registration)b.put("fullName",fullName).put("nric",nric).put("birthYear",birthYear.toInt()).put("primaryInstitutionId",primaryInstitutionId).put("adult",nricError==null).put("consent",registrationConsent)
+        if(registration)b.put("fullName",fullName).put("nric",nric).put("birthYear",birthYear.toInt()).put("primaryInstitutionId",primaryInstitutionId).put("consent",registrationConsent)
         val v=LiveTransport.request(if(registration)"/v1/auth/register" else "/v1/auth/login",b)
         challenge=v.getString("requestId");nric="";resendSeconds=60;status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
@@ -689,7 +689,7 @@ private fun registrationNricError(raw:String,yearText:String):String?{
     val date=runCatching{java.time.LocalDate.of(year,n.substring(2,4).toInt(),n.substring(4,6).toInt())}.getOrNull()
     if(year<1900||year%100!=n.substring(0,2).toInt()||date==null||date.isAfter(today))return "NRIC birth date and year do not match."
     val age=java.time.Period.between(date,today).years
-    return when{age>125->"Enter a valid birth year.";age<18->"Registration age requirement not met.";else->null}
+    return when{age>125->"Enter a valid birth year.";else->null}
 }
 
 @Composable private fun PrimaryInstitutionSetting(token:String){
