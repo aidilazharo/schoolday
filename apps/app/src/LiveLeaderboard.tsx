@@ -5,10 +5,12 @@ type Leader={id:string;fullName:string;points:number;rank:number;institutions:st
 type Ranking={leaders:Leader[];enabled:boolean;automatic?:boolean;publicProfileEligible?:boolean;publicProfileEnabled?:boolean};
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 const root='/v1/auth/awards/leaderboard';
+// In-memory, session-bound ranking snapshot; do not persist other members' identities in browser storage.
+let rankingSnapshot:{token:string;data:Ranking;at:number}|null=null;
 export function LiveLeaderboard({token,request}:{token:string;request:Request}){
  const [data,setData]=useState<Ranking|null>(null),[profile,setProfile]=useState<Leader|null>(null),[error,setError]=useState('');
- useEffect(()=>{let active=true;let timer:number;setData(null);setProfile(null);setError('');
-  const load=async()=>{try{const v=await request<Ranking>(root,undefined,token);if(active){setData(v);setProfile(previous=>previous?v.leaders.find(r=>r.id===previous.id)??null:null);setError('')}}catch(e){if(active&&[401,403].includes((e as {status?:number})?.status??0)){setData(null);setProfile(null)}}finally{if(active)timer=window.setTimeout(load,20000)}};
+ useEffect(()=>{let active=true;let timer:number;if(rankingSnapshot?.token!==token||Date.now()-rankingSnapshot.at>300000)rankingSnapshot=null;setData(rankingSnapshot?.data??null);setProfile(null);setError('');
+  const load=async()=>{try{const v=await request<Ranking>(root,undefined,token);if(active){rankingSnapshot={token,data:v,at:Date.now()};setData(v);setProfile(previous=>previous?v.leaders.find(r=>r.id===previous.id)??null:null);setError('')}}catch(e){if(active&&[401,403].includes((e as {status?:number})?.status??0)){rankingSnapshot=null;setData(null);setProfile(null)}}finally{if(active)timer=window.setTimeout(load,20000)}};
   void load();return()=>{active=false;window.clearTimeout(timer)}
  },[token,request]);
  return <section className="live-rankings" aria-label="Top ten rankings">
