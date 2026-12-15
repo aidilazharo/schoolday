@@ -27,6 +27,23 @@ class ListingTests(unittest.TestCase):
             self.assertEqual([c.args[1] for c in req.call_args_list], ["POST", "GET", "PATCH", "POST", "POST"])
             self.assertEqual(set(req.call_args_list[2].kwargs["json"]), {"title", "shortDescription", "fullDescription"})
             self.assertTrue(req.call_args_list[-1].args[2].endswith(":commit"))
+            self.assertEqual(req.call_args_list[-1].kwargs["params"], {"changesNotSentForReview": "true", "changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
+
+    def test_google_error_reports_safe_operation_and_review_conflict(self):
+        from unittest.mock import Mock
+        session = Mock()
+        session.request.return_value.status_code = 400
+        session.request.return_value.json.return_value = {"error": {"status": "FAILED_PRECONDITION", "message": "private raw detail", "details": [{"reason": "CHANGES_ALREADY_IN_REVIEW"}]}}
+        with self.assertRaises(listing.StoreError) as ctx:
+            listing.request(session, "POST", listing.PLAY + "package/edits/private-id:commit")
+        self.assertIn("edits.commit HTTP 400", str(ctx.exception))
+        self.assertIn("changes already in review", str(ctx.exception))
+        self.assertNotIn("private", str(ctx.exception))
+
+    def test_google_cleanup_does_not_mask_original_error(self):
+        with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, listing.StoreError("original failure"), listing.StoreError("cleanup failed")]):
+            with self.assertRaisesRegex(listing.StoreError, "original failure"):
+                listing.google_sync(None, listing.load_manifest())
 
     def test_google_failure_discards(self):
         with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, listing.StoreError("failed"), {}]) as req:
