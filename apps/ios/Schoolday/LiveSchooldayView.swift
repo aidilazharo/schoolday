@@ -119,10 +119,13 @@ struct LiveSchooldayView: View {
     @State private var learningBalance: Int?
     @State private var registering = false
     @State private var registrationConsent = false
+    @AppStorage("schoolday.auth.language") private var authLanguage="en"
+    private func tr(_ key:String)->String{RegistrationPresentation.text(authLanguage,key)}
     @State private var birthYear = ""
+    private var birthYears:[String]{RegistrationPresentation.years(nric,valid:registrationNricError)}
     @State private var primaryInstitutionId=""
     @State private var primaryInstitutionSearch=""
-    @State private var registrationInstitutions:[PublicInstitution]=[]
+    @State private var registrationInstitutions:[PublicInstitution]=(try? JSONDecoder().decode([PublicInstitution].self,from:RegistrationPresentation.featuredJSON)) ?? []
     private var nricError:String?{registrationNricError(nric,birthYear)}
     @State private var service: LiveServiceStatus?
     @State private var serviceError = false
@@ -317,39 +320,40 @@ struct LiveSchooldayView: View {
                     } else { Section { Text("Private messaging is not currently available.").font(.caption) } }
                     }
                 } else {
-                    Section(registering ? "Register" : "Sign in") {
+                    Section(registering ? tr("Register") : tr("Sign in")) {
                         Text("Schoolday").font(.system(size:38,weight:.black,design:.serif).italic()).frame(maxWidth:.infinity).foregroundStyle(.primary)
-                        Text("Verify your email once to stay signed in for up to 30 days. Unused login codes are valid for up to 30 days. Request again to resend the same code.").font(.caption).foregroundStyle(.secondary)
+                        Picker(tr("Language"),selection:$authLanguage){ForEach(RegistrationPresentation.languages.map{$0.0},id:\.self){lang in Text(RegistrationPresentation.languages.first{$0.0==lang}?.1 ?? lang).tag(lang)}}
                         if challenge == nil {
-                            Picker("Action", selection: $registering) { Text("Login").tag(false); if service?.capabilities.accountRegistration == true { Text("Register").tag(true) } }.pickerStyle(.segmented).disabled(busy).onChange(of:registering){_,_ in registrationConsent=false}
+                            Picker("Action", selection: $registering) { Text(tr("Login")).tag(false); if service?.capabilities.accountRegistration == true { Text(tr("Register")).tag(true) } }.pickerStyle(.segmented).disabled(busy).onChange(of:registering){_,_ in registrationConsent=false}
                             if registering {
-                                TextField("Full name",text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters)
-                                TextField("NRIC (12 digits)",text:$nric).keyboardType(.numberPad).onChange(of:nric){_,v in nric=String(v.filter{"0123456789-".contains($0)}.prefix(14));registrationConsent=false}
-                                TextField("Birth year (YYYY)",text:$birthYear).keyboardType(.numberPad).onChange(of:birthYear){_,v in birthYear=String(v.filter{"0123456789".contains($0)}.prefix(4));registrationConsent=false}
-                                TextField("Search primary institution",text:$primaryInstitutionSearch)
-                                Picker("Primary institution (optional)",selection:$primaryInstitutionId){Text("Not selected").tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || primaryInstitutionSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(primaryInstitutionSearch)}.prefix(100))){Text($0.name).tag($0.id)}}
+                                TextField(tr("Full name"),text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters)
+                                TextField(tr("NRIC (12 digits)"),text:$nric).keyboardType(.numberPad).onChange(of:nric){_,v in nric=String(v.filter{"0123456789-".contains($0)}.prefix(14));let years=RegistrationPresentation.years(nric,valid:registrationNricError);birthYear=years.count==1 ? years[0] : "";registrationConsent=false}
+                                if birthYears.count>1{Picker(tr("Confirm birth year"),selection:$birthYear){Text(tr("Not selected")).tag("");ForEach(birthYears,id:\.self){year in Text(year).tag(year)}}.onChange(of:birthYear){_,_ in registrationConsent=false}}
+                                if nricError==nil{let info=RegistrationPresentation.preview(nric,birthYear);LabeledContent(tr("Birth date"),value:info.date);LabeledContent(tr("Birth state"),value:tr(info.state));LabeledContent(tr("NRIC sex indicator (estimated)"),value:tr(info.sex))}
+                                TextField(tr("Search primary institution"),text:$primaryInstitutionSearch)
+                                Picker(tr("Primary institution (optional)"),selection:$primaryInstitutionId){Text(tr("Not selected")).tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || primaryInstitutionSearch.isEmpty || $0.name.localizedCaseInsensitiveContains(primaryInstitutionSearch)}.prefix(100))){Text($0.name).tag($0.id)}}
                                 .onChange(of:primaryInstitutionId){_,_ in registrationConsent=false}
-                                .task{if let pack:PublicInstitutionPack=try? await liveRequest("/v1/institutions/MY"),pack.valid{registrationInstitutions=pack.institutions}}
-                                Text("Self-declared affiliation. Your institution may appear with your name if public rankings are enabled.").font(.caption2).foregroundStyle(.secondary)
-                                if !nric.isEmpty,let nricError{Text(nricError).font(.caption).foregroundStyle(.red)}
+                                .task{let cached=InstitutionDirectoryCache.read();if let cached{registrationInstitutions=cached.pack.institutions};if let (pack,_)=try? await InstitutionDirectoryCache.refresh(cached){registrationInstitutions=pack.institutions}}
+                                if !nric.isEmpty,let nricError{Text(tr(nricError)).font(.caption).foregroundStyle(.red)}
                             }
-                            TextField("Email",text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}
+                            TextField(tr("Email"),text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}
                             if registering {
-                                Toggle("I agree to registration data processing.",isOn:$registrationConsent).font(.caption).disabled(busy)
-                                Link("Privacy policy",destination:URL(string:"https://schoolday.my/privacy/")!).font(.caption)
+                                Toggle(tr("I agree to registration data processing and the Terms of Service."),isOn:$registrationConsent).font(.caption).disabled(busy)
+                                Link(tr("Privacy policy"),destination:URL(string:"https://schoolday.my/privacy/")!).font(.caption)
+                                 Link(tr("Terms of Service"),destination:URL(string:authLanguage=="ms" ? "https://schoolday.my/terms/#malay" : "https://schoolday.my/terms")!).font(.caption)
                             }
-                            Button(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : "Send login code") {
+                            Button(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : tr("Send login code")) {
                                 sendLoginCode(registration:registering)
                             }.disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (!registrationConsent || nricError != nil || service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
                         } else {
-                            Text("Check your email for the six-digit login code. An unused code is valid for up to 30 days.")
-                            TextField("Login code",text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
-                            Button("Verify code") { perform {
+                            Text(tr("Check your email for the six-digit login code."))
+                            TextField(tr("Login code"),text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                            Button(tr("Verify code")) { perform {
                                 guard let challenge else { return }
                                 let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);cacheSession(verified);session=verified
                                 code="";self.challenge=nil;name="";nric="";email="";birthYear="";primaryInstitutionId="";primaryInstitutionSearch="";status=verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : ""
                             } }.disabled(busy || code.count != 6)
-                            if !registering{Button(resendSeconds>0 ? "Resend in "+String(resendSeconds)+"s":"Resend same code"){sendLoginCode(registration:false)}.disabled(busy || resendSeconds>0)}
+                            if !registering{Button(resendSeconds>0 ? "Resend in "+String(resendSeconds)+"s":tr("Resend same code")){sendLoginCode(registration:false)}.disabled(busy || resendSeconds>0)}
                             Button(resendSeconds > 0 ? "Change email · resend in \(resendSeconds)s" : "Use another email or request a new code") { challenge=nil;code="";status="" }.disabled(busy)
                         }
                     }
@@ -366,7 +370,8 @@ struct LiveSchooldayView: View {
                 } label: {
                     HStack(spacing: 6) {
                         Circle().fill(serviceDotColor).frame(width: 8, height: 8)
-                        Text("Service status").font(.caption).foregroundStyle(.primary)
+                        Text(tr("Service status")).font(.caption).foregroundStyle(.primary)
+                         Spacer();Text("v"+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "—")).font(.caption).foregroundStyle(.secondary)
                     }
                 }.buttonStyle(.plain).disabled(checkingService).accessibilityLabel(serviceDotLabel + ". Check again") }
             }
