@@ -2,6 +2,7 @@ import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
 import {storageRoute,disabledStorage} from './storage.mjs';
 import {subgroupRoute} from './subgroups.mjs';
+import {roomCallRoute} from './room-calls.mjs';
 import {messageActionRoute,messageActionsReady,visibleToMember,reactionSelect} from './room-message-actions.mjs';
 import {roomPollRoute} from './room-polls.mjs';
 import {groupPhotoRoute} from './group-photos.mjs';
@@ -106,6 +107,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           return send(res,200,{profile});
         }
         if(await messageActionRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body}))return;
+        if(await roomCallRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,currentDigest:digest('session',match[1])}))return;
         if(await subgroupRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock}))return;
         if(await roomPollRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await groupPhotoRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
