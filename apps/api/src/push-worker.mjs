@@ -4,7 +4,7 @@ import {connect} from 'node:http2';
 import {createPrivateKey,sign} from 'node:crypto';
 import {pushConfig,validDevice} from './notifications.mjs';
 import {fcmCredentials} from './fcm-credentials.mjs';
-import {notificationPresentation,notificationBrandJoin} from './notification-presentation.mjs';
+import {notificationPresentation,notificationBrandJoin,apnsNotificationPayload} from './notification-presentation.mjs';
 const ttl=300;
 const invalid=(error)=>Object.assign(new Error('Push device invalid'),{permanent:error===true});
 export function makeSender(env=process.env){
@@ -41,7 +41,7 @@ export function makeSender(env=process.env){
     let finished=false;const done=(e)=>{if(finished)return;finished=true;clearTimeout(timer);client.destroy();e?reject(e):resolve()};
     const timer=setTimeout(()=>done(Error('APNs timeout')),10000);client.on('error',()=>done(Error('APNs connection failed')));
     const req=client.request({':method':'POST',':path':'/3/device/'+row.subscription,authorization:'bearer '+jwt,'apns-topic':env.SCHOOLDAY_APNS_TOPIC,'apns-push-type':'alert','apns-priority':'10','apns-expiration':String(Math.floor(Date.now()/1000)+ttl),'apns-collapse-id':'schoolday'});
-    let status=0,data='';req.on('response',h=>{status=Number(h[':status'])});req.setEncoding('utf8');req.on('data',v=>{if(data.length<4096)data+=v});req.on('error',()=>done(Error('APNs request failed')));req.on('end',()=>{let reason;try{reason=JSON.parse(data).reason}catch{}done(status===200?null:invalid(status===410||reason==='BadDeviceToken'||reason==='DeviceTokenNotForTopic'))});req.end(JSON.stringify({aps:{alert:{title:presentation.title,body:presentation.body},sound:'default'}}));
+    let status=0,data='';req.on('response',h=>{status=Number(h[':status'])});req.setEncoding('utf8');req.on('data',v=>{if(data.length<4096)data+=v});req.on('error',()=>done(Error('APNs request failed')));req.on('end',()=>{let reason;try{reason=JSON.parse(data).reason}catch{}done(status===200?null:invalid(status===410||reason==='BadDeviceToken'||reason==='DeviceTokenNotForTopic'))});req.end(JSON.stringify(apnsNotificationPayload(row,presentation)));
    });
   }else throw invalid(true);
  };
