@@ -53,7 +53,7 @@ export function InstitutionRoomThread({room,token,request}:{room:Room;token:stri
  const mediaPath='/v1/rooms/'+encodeURIComponent(room.id)+'/photos';
  const [media,setMedia]=useState<RoomMediaItem[]>([]);
  const mediaRetry=useRef<{file:File;id:string;fileId?:string;caption:string}|null>(null);
- useEffect(()=>{let active=true;async function read(){try{const r=await request<RoomMediaList>(mediaPath,undefined,token);if(active)setMedia(r.photos)}catch{if(active)setMedia([])}}void read();const timer=window.setInterval(read,8000);return()=>{active=false;clearInterval(timer);mediaRetry.current=null}},[mediaPath,token,request]);
+ useEffect(()=>{let active=true;async function read(){try{const r=await request<RoomMediaList>(mediaPath,undefined,token);if(active)setMedia(Array.isArray(r?.photos)?r.photos:[])}catch{if(active)setMedia([])}}void read();const timer=window.setInterval(read,8000);return()=>{active=false;clearInterval(timer);mediaRetry.current=null}},[mediaPath,token,request]);
  async function sendMedia(file:File){
   if(lock.current||!loaded||!room.canPost)throw Error('Chat is not ready. Retry.');
   const caption=draft.trim();if(new TextEncoder().encode(caption).length>4000)throw Error('Caption exceeds 4000 UTF-8 bytes.');
@@ -65,7 +65,7 @@ export function InstitutionRoomThread({room,token,request}:{room:Room;token:stri
    if(scan.scanStatus==='rejected')throw Error('Attachment rejected by security validation. Select another file.');
    if(scan.state!=='quarantined'||scan.scanStatus!=='clean')throw Error('Awaiting security scan. Retry this attachment later.');
    await request(mediaPath,{id:row.id,fileId:row.fileId,text:row.caption},token);mediaRetry.current=null;setDraft(v=>v.trim()===row.caption?'':v);
-   try{const m=await request<RoomMediaList>(mediaPath,undefined,token);setMedia(m.photos);const v=await request<{messages:RoomMessage[];messageActions?:boolean}>('/v1/rooms/'+encodeURIComponent(room.id)+'/messages',undefined,token);setMessages(v.messages)}catch{setError('Attachment accepted. Refreshing conversation…')}
+   try{const m=await request<RoomMediaList>(mediaPath,undefined,token);setMedia(Array.isArray(m?.photos)?m.photos:[]);const v=await request<{messages:RoomMessage[];messageActions?:boolean}>('/v1/rooms/'+encodeURIComponent(room.id)+'/messages',undefined,token);setMessages(v.messages)}catch{setError('Attachment accepted. Refreshing conversation…')}
   }finally{lock.current=false;setBusy(false)}
  }
  async function readPolls(){setPolls(await fetchRoomPolls(request,pollsPath,token));setPollsReady(true)}
