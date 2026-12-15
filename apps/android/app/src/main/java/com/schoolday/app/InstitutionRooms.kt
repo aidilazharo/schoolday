@@ -5,6 +5,7 @@ import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.Image
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.asImageBitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -360,12 +361,13 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     RoomVoterAvatar(token,path+"/"+m.id+"/avatar",m.sender,size=30)
                     Spacer(Modifier.width(6.dp))
                 }
-                Surface(color=if(m.own)Color(0xFFD9F7CA) else Color.White,contentColor=Color.Black,shape=RoundedCornerShape(12.dp),shadowElevation=1.dp,modifier=Modifier.widthIn(max=300.dp).weight(1f,fill=false).combinedClickable(onClick={messageActions=m},onLongClick={messageActions=m},onClickLabel="Message actions")){
-                    Column(Modifier.padding(horizontal=11.dp,vertical=7.dp)){
+                val imageMessage=media[m.id]?.startsWith("image/")==true
+                Surface(color=if(imageMessage)Color.Transparent else if(m.own)Color(0xFFD9F7CA) else Color.White,contentColor=Color.Black,shape=RoundedCornerShape(12.dp),shadowElevation=if(imageMessage)0.dp else 1.dp,modifier=Modifier.widthIn(max=300.dp).weight(1f,fill=false).combinedClickable(onClick={messageActions=m},onLongClick={messageActions=m},onClickLabel="Message actions")){
+                    Column(if(imageMessage)Modifier else Modifier.padding(horizontal=11.dp,vertical=7.dp)){
                         if(!m.own)Text(m.sender,modifier=Modifier.clickable(onClickLabel="Open public profile"){profileMessage=m.id},style=MaterialTheme.typography.labelSmall,color=Color(0xFF572890),fontWeight=FontWeight.SemiBold)
                         val poll=polls.firstOrNull{it.optString("id")==m.id}
                         media[m.id]?.let{type->RoomSharedMedia(token,mediaPath+"/"+m.id,type)}
-                        if(poll==null)Text(m.text)else{
+                        if(poll==null){if(!imageMessage||m.text.trim().isNotEmpty()&&!m.text.trim().equals("Photo",ignoreCase=true))Text(m.text)}else{
                             Text(poll.getString("question"),fontWeight=FontWeight.Bold)
                             val quiz=poll.optString("kind")=="quiz";val anonymous=poll.optBoolean("anonymous",true)
                             Text((if(quiz)"Quiz · One answer" else if(anonymous)"Anonymous poll" else "Poll · Voters visible")+(if(poll.optBoolean("closed"))" · Closed" else ""))
@@ -695,6 +697,6 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
   if(type.startsWith("image/")){bitmap=withContext(Dispatchers.IO){val con=url.toURL().openConnection() as javax.net.ssl.HttpsURLConnection;try{con.instanceFollowRedirects=false;con.connectTimeout=15000;con.readTimeout=30000;require(con.responseCode==200);val bytes=con.inputStream.use{input->val out=java.io.ByteArrayOutputStream();val buffer=ByteArray(16384);while(true){val n=input.read(buffer);if(n<0)break;require(out.size()+n<=10*1024*1024);out.write(buffer,0,n)};out.toByteArray()};val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true};BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds);require(bounds.outWidth>0&&bounds.outHeight>0);var sample=1;while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1024)sample*=2;BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=sample})?:throw IllegalArgumentException()}finally{con.disconnect()}}}else{context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW,Uri.parse(raw)))}
  }catch(e:CancellationException){throw e}catch(_:Exception){notice="Attachment unavailable. Retry."}finally{busy=false}}
  LaunchedEffect(path,token,type){if(type.startsWith("image/"))load()}
- val photo=bitmap;if(photo!=null){Image(bitmap=photo.asImageBitmap(),contentDescription="Shared photo",modifier=Modifier.fillMaxWidth().heightIn(max=300.dp))}else{TextButton(enabled=!busy,onClick={scope.launch{load()}}){Text(if(busy)"Loading…" else if(type=="application/pdf")"Open document" else if(type=="video/mp4")"Play video" else "Load photo")}}
+ val photo=bitmap;if(photo!=null){Image(bitmap=photo.asImageBitmap(),contentDescription="Shared photo",modifier=Modifier.widthIn(max=300.dp).heightIn(max=300.dp).aspectRatio(photo.width.toFloat()/photo.height.coerceAtLeast(1),matchHeightConstraintsFirst=true).clip(RoundedCornerShape(10.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Fit)}else{TextButton(enabled=!busy,onClick={scope.launch{load()}}){Text(if(busy)"Loading…" else if(type=="application/pdf")"Open document" else if(type=="video/mp4")"Play video" else "Load photo")}}
  if(notice.isNotEmpty())Text(notice,style=MaterialTheme.typography.labelSmall)
 }

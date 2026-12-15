@@ -345,7 +345,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             Text("Activity points: "+(activityPoints?.toString()?:"—"))
             OutlinedButton(onClick={act{try{LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}catch(e:LiveHttpError){if(e.status!=401)throw e};reset()}},enabled=!busy){Text("Sign out")}
             HorizontalDivider()
-            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){LivePayments(token=s.token)}}
+            Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFFF7F7F7))){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){LivePayments(token=s.token)}}
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("About Schoolday",style=MaterialTheme.typography.titleMedium);TextButton(onClick={page="VersionUpdates"},modifier=Modifier.fillMaxWidth()){Text("Version",Modifier.weight(1f));Text(BuildConfig.VERSION_NAME+" ›")};HorizontalDivider();TextButton(onClick={page="Credits"},modifier=Modifier.fillMaxWidth()){Text("Credits",Modifier.weight(1f));Text("›")}}}
             }
             if(page=="Private"){
@@ -415,12 +415,12 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         }
         }
         if(activeSession!=null)submenuCategory?.let{category->
-            ModalBottomSheet(onDismissRequest={submenuCategory=null},containerColor=Color.White,contentColor=Color.Black){
+            ModalBottomSheet(onDismissRequest={submenuCategory=null},containerColor=Color.White,contentColor=Color.Black,contentWindowInsets={WindowInsets.safeDrawing}){
                 val menuButtonColors=ButtonDefaults.textButtonColors(contentColor=Color.Black,disabledContentColor=Color.Black.copy(alpha=.38f))
-                Column(Modifier.fillMaxWidth().padding(horizontal=20.dp,vertical=8.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    Row(verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,color=Color.Black);TextButton(onClick={submenuCategory=null},colors=menuButtonColors){Text("Close")}}
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,color=Color.Black);TextButton(onClick={submenuCategory=null},colors=menuButtonColors){Text("Close")}}
                     fun choose(destination:String){menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false}
-                    Column(Modifier.weight(1f,fill=false).heightIn(max=440.dp).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Column(Modifier.weight(1f,fill=false).heightIn(max=440.dp).verticalScroll(rememberScrollState()).padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){ModuleIcon("Achievements",Color.Black);Spacer(Modifier.width(12.dp));Text("Top 10 rankings",modifier=Modifier.weight(1f))}
                         SchoolModules.destinations(category,"",false,age=18).filter{category!="Connect"||it.id !in listOf("Institutions","Private")}.forEach{m->
                             val available=m.id in listOf("Chats","Institutions","Profile","Quiz","Games","Calls","Friends") || m.id in liveAwardModules || m.id in liveMeModules || m.id in liveLearnModules
@@ -429,22 +429,24 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                             }
                         }
                     }
-                    Surface(modifier=Modifier.padding(horizontal=8.dp,vertical=5.dp),shape=RoundedCornerShape(36.dp),color=Color.White.copy(alpha=.92f),shadowElevation=8.dp){NavigationBar(containerColor=Color.Transparent,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0)){
+                    HorizontalDivider(color=Color(0xFFE5E5E5))
+                    NavigationBar(containerColor=Color.White,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0),tonalElevation=0.dp){
                         listOf("Connect","Learn","Achievements","Me").forEach{name->
                             val selected=category==name
                             NavigationBarItem(selected=selected,onClick={if(!busy)submenuCategory=name},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
                         }
-                    }}
+                    }
                 }
             }
         }
         if(activeSession!=null&&!(page=="Chats"&&groupThreadOpen)){
-            Surface(modifier=Modifier.padding(horizontal=16.dp,vertical=5.dp),shape=RoundedCornerShape(36.dp),color=Color.White.copy(alpha=.92f),shadowElevation=8.dp){NavigationBar(containerColor=Color.Transparent){
+            HorizontalDivider(color=Color(0xFFE5E5E5))
+            NavigationBar(containerColor=Color.White,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0),tonalElevation=0.dp){
                 listOf("Connect","Learn","Achievements","Me").forEach{name->
                     val selected=menuCategory==name
                     NavigationBarItem(selected=selected,onClick={if(!busy){submenuCategory=name}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
                 }
-            }}
+            }
         }
       }
     }

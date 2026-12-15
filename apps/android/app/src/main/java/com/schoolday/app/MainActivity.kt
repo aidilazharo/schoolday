@@ -80,7 +80,7 @@ class MainActivity:ComponentActivity(){
         val orientation=resources.getInteger(R.integer.schoolday_screen_orientation)
         if(requestedOrientation!=orientation)requestedOrientation=orientation
         enableEdgeToEdge()
-        setContent{MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF171717),background=Color.White,surface=Color.White)){LiveSchoolday()}}
+        setContent{MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF171717),background=Color.White,surface=Color.White,surfaceVariant=Color(0xFFF1F1F1),surfaceContainerHighest=Color(0xFFF3F3F3),surfaceContainerHigh=Color(0xFFF5F5F5),surfaceContainer=Color(0xFFF7F7F7))){LiveSchoolday()}}
     }
 }
 @Composable private fun Schoolday(db:LocalDatabase){
