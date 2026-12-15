@@ -13,10 +13,21 @@ export function notificationPresentation(row){
  return {...generic,title:subgroup||institution,logoKey:Object.hasOwn(known,row.institution_id)?known[row.institution_id]:'schoolday'};
 }
 
+// APNs requires mutable-content to invoke the iOS Notification Service Extension.
+export function apnsNotificationPayload(row,presentation=notificationPresentation(row)){
+ const payload={aps:{alert:{title:presentation.title,body:presentation.body},sound:'default'}};
+ if(row.kind==='group'&&row.show_institution===true&&presentation.logoKey!=='schoolday'&&typeof row.room_id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(row.room_id)){
+  payload.aps['mutable-content']=1;
+  payload.aps['thread-id']=row.room_id;
+  payload.logoKey=presentation.logoKey;
+  payload.conversationId=row.room_id;
+ }
+ return payload;
+}
 // Shared inbox/push metadata. An exact active room membership is required;
 // subgroup identity additionally requires current parent membership.
 export const notificationBrandJoin = `LEFT JOIN LATERAL (
- SELECT i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,
+ SELECT r.id AS room_id,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,
  (r.id LIKE 'subgroup-%') AS subgroup_authorized,r.name AS subgroup_name
  FROM institution_room_messages m JOIN institution_rooms r ON r.id=m.room_id
  JOIN institutions i ON i.id=r.institution_id
