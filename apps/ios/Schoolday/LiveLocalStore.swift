@@ -62,12 +62,12 @@ enum LiveRoomCache {
         let data=try JSONEncoder().encode(Snapshot(savedAt:now,value:value))
         try data.write(to:file(token:token,key:key,base:base),options:[.atomic,.completeFileProtection])
     }
-    static func load<Value:Codable>(_ type:Value.Type,token:String,key:String,base:URL?=nil,now:Date=Date()) -> Value? {
+    static func load<Value:Codable>(_ type:Value.Type,token:String,key:String,base:URL?=nil,now:Date=Date(),maxAge:TimeInterval=24*60*60) -> Value? {
         guard let url=try? file(token:token,key:key,base:base),
               let data=try? Data(contentsOf:url),data.count<=8*1024*1024,
               let snapshot=try? JSONDecoder().decode(Snapshot<Value>.self,from:data),
               now.timeIntervalSince(snapshot.savedAt)>=0,
-              now.timeIntervalSince(snapshot.savedAt)<=24*60*60 else{return nil}
+              now.timeIntervalSince(snapshot.savedAt)<=maxAge else{return nil}
         return snapshot.value
     }
     static func remove(token:String,key:String,base:URL?=nil) {
@@ -133,4 +133,13 @@ enum LiveMediaOutbox {
     }
     static func remove(_ entry:Entry,_ token:String,_ room:String)throws {try FileManager.default.removeItem(at:item(token,room,entry.id))}
     static func clearRoom(_ token:String,_ room:String){if let url=try? folder(token,room){try? FileManager.default.removeItem(at:url)}}
+}
+
+@MainActor enum LiveJoinQueue {
+    private static let key="pending-group-joins"
+    static func pending(_ token:String)->[String]{LiveRoomCache.load([String].self,token:token,key:key,maxAge:.infinity) ?? []}
+    static func add(_ id:String,token:String)throws{
+        var items=pending(token);if !items.contains(id){guard items.count<100 else{throw CocoaError(.fileWriteOutOfSpace)};items.append(id);try LiveRoomCache.save(items,token:token,key:key)}
+    }
+    static func remove(_ id:String,token:String)throws{try LiveRoomCache.save(pending(token).filter{$0 != id},token:token,key:key)}
 }
