@@ -84,11 +84,12 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var directoryRefreshing by remember{mutableStateOf(false)}
     fun refreshList(){if(loading||directoryRefreshing)return;directoryRefreshing=true;retry++;if(enabled){loading=true;refresh++}}
     LaunchedEffect(retry){
+      while(true){
         directoryError=""
         val cache=withContext(Dispatchers.IO){InstitutionDirectoryCache.read(context)}
         if(cache!=null)directory=cache.pack
         val age=System.currentTimeMillis()-(cache?.checkedAt?:0)
-        if(cache==null||retry>0||age<0||age>=InstitutionDirectoryCache.refreshMs){
+        if(cache==null||directoryRefreshing||age<0||age>=InstitutionDirectoryCache.refreshMs){
             try{
                 val response=LiveTransport.request("/v1/institutions/MY"+(cache?.let{"?version="+it.pack.getString("version")}?:""))
                 val next=if(cache!=null&&response.optBoolean("unchanged")&&response.optString("version")==cache.pack.getString("version"))cache.pack else response
@@ -99,7 +100,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 if(!saved)directoryError="Catalogue available for this session; local save failed."
             }catch(e:CancellationException){throw e}catch(_:Exception){directoryError=if(cache!=null)"" else "Institutions will appear after the first sync."}
         }
-        directoryRefreshing=false
+        directoryRefreshing=false;delay(30000)
+      }
     }
     val matches=remember(directory,search,rooms){
         val rows=directory?.optJSONArray("institutions")
