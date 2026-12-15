@@ -87,16 +87,19 @@ private fun parseAward(r:JSONObject)=Award(r.getString("id"),r.getString("title"
  delete?.let{id->AlertDialog(onDismissRequest={delete=null},title={Text("Delete private record?")},confirmButton={TextButton(onClick={delete=null;run{LiveTransport.request(root+"/delete",JSONObject().put("id",id),token);records=records.filter{it.id!=id};if(draft?.id==id)draft=null}}){Text("Delete")}},dismissButton={TextButton(onClick={delete=null}){Text("Cancel")}})}
 }
 
+// Session-scoped memory snapshot avoids writing other members' identities to disk.
+private data class RankingSnapshot(val token:String,val data:JSONObject,val at:Long)
+private var rankingSnapshot:RankingSnapshot?=null
 @Composable internal fun AutomaticActivityLeaderboard(token:String,onBack:()->Unit){
  val scope=rememberCoroutineScope()
- var data by remember(token){mutableStateOf<JSONObject?>(null)}
+ var data by remember(token){val snapshot=rankingSnapshot;if(snapshot?.token!=token||System.currentTimeMillis()-(snapshot?.at?:0)>300000)rankingSnapshot=null;mutableStateOf(rankingSnapshot?.data)}
  var error by remember(token){mutableStateOf("")}
  var selected by remember(token){mutableStateOf<JSONObject?>(null)}
  LaunchedEffect(token){
   while(true){
-   try{val next=LiveTransport.request(root+"/leaderboard",token=token);data=next;selected?.let{old->val rows=next.getJSONArray("leaders");selected=(0 until rows.length()).map{rows.getJSONObject(it)}.firstOrNull{it.getString("id")==old.getString("id")}};error=""}
+   try{val next=LiveTransport.request(root+"/leaderboard",token=token);data=next;rankingSnapshot=RankingSnapshot(token,next,System.currentTimeMillis());selected?.let{old->val rows=next.getJSONArray("leaders");selected=(0 until rows.length()).map{rows.getJSONObject(it)}.firstOrNull{it.getString("id")==old.getString("id")}};error=""}
    catch(e:CancellationException){throw e}
-   catch(e:Exception){if(e is LiveHttpError&&(e.status==401||e.status==403)){data=null;selected=null};error=""}
+   catch(e:Exception){if(e is LiveHttpError&&(e.status==401||e.status==403)){data=null;selected=null;rankingSnapshot=null};error=""}
    kotlinx.coroutines.delay(20000)
   }
  }
