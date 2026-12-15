@@ -57,7 +57,7 @@ export async function nativeVerify({path,b,user,pool,one,transaction,send,res,fa
   await lock(db,user.id);
   const old=await one(db,'SELECT user_id,product_id FROM production_payment_orders WHERE provider=$1 AND receipt_id=$2',[provider,receipt]);
   if(old){if(old.user_id!==user.id||old.product_id!==product.id)fail(409,'Receipt unavailable');return}
-  if(consumed||!nativeProviders(env)[provider]||!await hasVerifiedPurchaseAuthorization(db,user.id,clock()))fail(403,'Live purchase authorization required');
+  if(consumed||!nativeProviders(env)[provider]||!await hasVerifiedPurchaseAuthorization(db,user.id,clock(),provider))fail(403,'Live purchase authorization required');
   await recordVerifiedPurchase(db,{provider,receiptId:receipt,userId:user.id,productId:product.id,credits:product.points,currency:'MYR',amountMinor:amount},clock());
  });
  if(consume&&!consumed){try{await consume()}catch{return send(res,200,{settled:true,finished:false})}}
