@@ -223,7 +223,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         }
         if(activeSession!=null)PushPermissionOnboarding(activeSession.token)
         if(activeSession!=null&&page=="Chats"){
-            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{submenuCategory="Connect"},{groupThreadOpen=it})}
+            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{submenuCategory="Connect"},{groupThreadOpen=it},onChat={id->val key=LiveTransport.newKey();pairing=id+"."+LiveTransport.hex(key);enter(LiveChat(id,key));page="Private"})}
         }else if(activeSession!=null&&page=="Institutions"){
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&(page=="Calls"||page=="Friends")){
@@ -329,7 +329,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             if(page=="Private"){
             if(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&chat!=null&&accepted)){
             Text("Private chat",style=MaterialTheme.typography.titleLarge)
-            Text("Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.",style=MaterialTheme.typography.bodySmall)
+            Text("Only accepted friends can start a private chat. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.",style=MaterialTheme.typography.bodySmall)
             OutlinedTextField(target,{target=it},label={Text("Recipient email")},singleLine=true,modifier=Modifier.fillMaxWidth())
             Button(onClick={act{
                 val v=LiveTransport.request("/v1/chat/invite",JSONObject().put("email",target),s.token)
