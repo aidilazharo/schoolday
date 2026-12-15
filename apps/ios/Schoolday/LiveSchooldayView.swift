@@ -450,6 +450,7 @@ struct LiveSchooldayView: View {
         .task(id:page == "Profile" ? session?.token : nil) {
             if page=="Profile",let session {do {let v:LiveActivityPoints=try await liveRequest("/v1/auth/activity-points",token:session.token);if !Task.isCancelled {learningBalance=v.balance}}catch{}}
         }
+        .task(id:session?.token){guard let token=session?.token else{return};while !Task.isCancelled{await syncLiveJoins(token);do{try await Task.sleep(nanoseconds:10_000_000_000)}catch{return}}}
         .onChange(of: session?.token) { _, _ in learningBalance = nil; showStartupQuiz = true; updateNearby() }
         .onChange(of: scenePhase) { _, _ in updateNearby() }
         .task(id: (session?.token ?? "")+String(describing:scenePhase)) {
@@ -570,7 +571,7 @@ struct LiveSchooldayView: View {
             }
         }
     }
-    private func reset() { showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
+    private func reset() { if let token=session?.token{LiveRoomCache.clear(token:token)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
@@ -780,6 +781,7 @@ private struct LiveInstitutionRooms:View {
     @State private var error=""
     @State private var directory:PublicInstitutionPack?
     @State private var directoryError=""
+    @State private var pendingJoins:[String]=[]
     @State private var joining:String?
     @State private var joinError=""
     @State private var refreshID=0
@@ -819,6 +821,7 @@ private struct LiveInstitutionRooms:View {
             if let saved=LiveRoomCache.load([InstitutionRoomRecord].self,token:token,key:"rooms"){rooms=saved}
             loading=rooms.isEmpty
             while !Task.isCancelled {
+                pendingJoins=LiveJoinQueue.pending(token)
                 await reloadRooms()
                 do { try await Task.sleep(nanoseconds:self.error.isEmpty ? 20_000_000_000 : 5_000_000_000) } catch { return }
             }
@@ -878,15 +881,15 @@ private struct LiveInstitutionRooms:View {
                     if search.trimmingCharacters(in:.whitespacesAndNewlines).count>=2 {
                         Text("Find a group").font(.caption.bold()).foregroundStyle(.secondary).padding(10).accessibilityAddTraits(.isHeader)
                         if !joinError.isEmpty{Text(joinError).font(.caption).padding(8)}
-                        if !directoryError.isEmpty{Text(directoryError).font(.caption);Button("Retry"){Task{await loadDirectory(force:true)}}}
+                        if !directoryError.isEmpty{Text(directoryError).font(.caption)}
                         else if directory==nil{ProgressView("Loading institutions…")}
                         else if matches.isEmpty{Text("No new matching institutions.").font(.caption).padding(8)}
-                        if directory != nil && directoryError.isEmpty{Button("Update directory"){Task{await loadDirectory(force:true)}}.font(.caption)}
+                        
                         ForEach(matches){item in
                             Button{Task{await join(item)}}label:{
-                                HStack{LiveInstitutionDirectoryRow(item:item);Spacer();Text(joining==item.id ? "Joining…" : "Join").font(.caption)}
+                                HStack{LiveInstitutionDirectoryRow(item:item);Spacer();Text(pendingJoins.contains(item.id) ? "Requested" : "Join").font(.caption)}
                                     .padding(10)
-                            }.disabled(!enabled || joining != nil)
+                            }.disabled(!enabled || pendingJoins.contains(item.id))
                         }
                         Text("Membership does not verify affiliation.").font(.caption2).foregroundStyle(.secondary).padding(8)
                     }
@@ -902,16 +905,13 @@ private struct LiveInstitutionRooms:View {
         if let cached{directory=cached.pack}
         if !force && InstitutionDirectoryCache.fresh(cached){return}
         do{let (p,saved)=try await InstitutionDirectoryCache.refresh(cached);if !Task.isCancelled{directory=p;if !saved{directoryError="Catalogue available for this session; local save failed."}}}
-        catch{if !Task.isCancelled{directoryError=cached == nil ? "Download institutions to search offline. Try again." : "Using saved institutions. Update unavailable."}}
+        catch{if !Task.isCancelled{directoryError=cached == nil ? "Institutions will appear after the first sync." : ""}}
     }
     @MainActor private func join(_ item:PublicInstitution) async {
-        guard enabled,joining==nil else{return};joining=item.id;joinError="";defer{joining=nil}
-        do {
-            let result:CommunityJoinResult=try await liveRequest("/v1/rooms/community/join",["institutionId":item.id],token:token)
-            let list:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token)
-            guard !Task.isCancelled else{return}
-            rooms=list.rooms;try? LiveRoomCache.save(rooms,token:token,key:"rooms");search="";searchFocused=false;selected=result.roomId;refreshID+=1
-        }catch{if !Task.isCancelled{joinError="Unable to open group. Check connection and retry."}}
+        guard enabled,!pendingJoins.contains(item.id) else{return}
+        do{try LiveJoinQueue.add(item.id,token:token);pendingJoins=LiveJoinQueue.pending(token);joinError="";searchFocused=false}
+        catch{joinError="Unable to save group request on this device."}
+
     }
 }
 private struct LiveInstitutionThread:View {
@@ -1355,18 +1355,29 @@ private enum InstitutionDirectoryCache {
     }
 }
 private struct CommunityJoinResult:Decodable {let roomId:String;let role:String}
+@MainActor private func syncLiveJoins(_ token:String) async {
+    for id in LiveJoinQueue.pending(token) {
+        if Task.isCancelled{return}
+        do {
+            let _:CommunityJoinResult=try await liveRequest("/v1/rooms/community/join",["institutionId":id],token:token)
+            if Task.isCancelled{return};try LiveJoinQueue.remove(id,token:token)
+        }catch let e as LiveError{
+            if [400,404,409,422].contains(e.status ?? 0){try? LiveJoinQueue.remove(id,token:token)}else{return}
+        }catch{return}
+    }
+}
 private struct LiveInstitutionDirectory: View {
     let token:String
     let enabled:Bool
     let onJoined:(String)->Void
+    @State private var pendingJoins:[String]=[]
     @State private var joining:String? = nil
     @State private var joinError = ""
     @MainActor private func join(_ item:PublicInstitution) async {
-        guard enabled,joining == nil else{return};joining=item.id;joinError=""
-        defer{joining=nil}
-        do { let result:CommunityJoinResult = try await liveRequest("/v1/rooms/community/join",["institutionId":item.id],token:token); if !Task.isCancelled {onJoined(result.roomId)} }
-        catch let error as LiveError {if !Task.isCancelled {joinError=error.status == 404 && error.text == "Room unavailable" ? "Group joining is not available on this server. Update the Schoolday API and retry." : error.text}}
-        catch {if !Task.isCancelled {joinError="Unable to join group. Check connection and retry."}}
+        guard enabled,!pendingJoins.contains(item.id) else{return}
+        do{try LiveJoinQueue.add(item.id,token:token);pendingJoins=LiveJoinQueue.pending(token);joinError=""}
+        catch{joinError="Unable to save group request on this device."}
+
     }
     @State private var joinedGroups:[InstitutionRoomRecord]=[]
     @State private var membershipError=""
@@ -1404,15 +1415,15 @@ private struct LiveInstitutionDirectory: View {
             directoryStatus
             ForEach(Array(filteredInstitutions.prefix(250))) { item in
                 Button {Task {await join(item)}} label: {
-                    HStack {LiveInstitutionDirectoryRow(item:item);Spacer();Text(joining==item.id ? "Joining…" : "Join / open").font(.caption)}
-                }.disabled(!enabled || joining != nil)
+                    HStack {LiveInstitutionDirectoryRow(item:item);Spacer();Text(pendingJoins.contains(item.id) ? "Requested" : "Join").font(.caption)}
+                }.disabled(!enabled || pendingJoins.contains(item.id))
             }
         }
         .searchable(text: $search, prompt: "Search schools and universities")
         .task(id: retry) {
             await loadDirectory()
         }
-        .task(id: enabled) { await loadMemberships() }
+        .task(id: enabled) { while !Task.isCancelled{pendingJoins=LiveJoinQueue.pending(token);await loadMemberships();do{try await Task.sleep(nanoseconds:10_000_000_000)}catch{return}} }
         .refreshable { await loadMemberships(); await loadDirectory(force:true) }
     }
 
