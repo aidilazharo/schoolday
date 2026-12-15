@@ -77,7 +77,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     val focus=remember{FocusRequester()}
     var directory by remember{mutableStateOf<JSONObject?>(null)}
     var directoryError by remember{mutableStateOf("")}
-    var joining by remember{mutableStateOf("")}
+    var pendingJoins by remember(token){mutableStateOf(LiveJoinQueue.pending(context,token))}
     var joinError by remember{mutableStateOf("")}
     var retry by remember{mutableStateOf(0)}
     var refresh by remember{mutableStateOf(0)}
@@ -97,7 +97,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 directory=next
                 val saved=withContext(Dispatchers.IO){InstitutionDirectoryCache.write(context,next)}
                 if(!saved)directoryError="Catalogue available for this session; local save failed."
-            }catch(e:CancellationException){throw e}catch(_:Exception){directoryError=if(cache!=null)"Using saved institutions. Update unavailable." else "Download institutions to search offline. Try again."}
+            }catch(e:CancellationException){throw e}catch(_:Exception){directoryError=if(cache!=null)"" else "Institutions will appear after the first sync."}
         }
         directoryRefreshing=false
     }
@@ -113,6 +113,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     LaunchedEffect(token,enabled,refresh){
         if(!enabled){rooms=emptyList();selected="";loading=false;return@LaunchedEffect}
         while(true){
+            pendingJoins=LiveJoinQueue.pending(context,token)
             try{
                 val a=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms")
                 rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optString("logoKey",""),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
@@ -155,26 +156,19 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                             item{
                                 Text("Find a group",modifier=Modifier.padding(12.dp).semantics{heading()},style=MaterialTheme.typography.titleSmall)
                                 if(joinError.isNotEmpty())Text(joinError,modifier=Modifier.padding(12.dp))
-                                if(directoryError.isNotEmpty()){Text(directoryError);TextButton(onClick={retry++}){Text("Retry")}}
+                                if(directoryError.isNotEmpty())Text(directoryError)
                                 else if(directory==null)CircularProgressIndicator()
                                 else if(matches.isEmpty())Text("No new matching institutions.",modifier=Modifier.padding(12.dp))
-                                if(directory!=null&&directoryError.isEmpty())TextButton(onClick={retry++}){Text("Update directory")}
+                                
                             }
                             items(matches,key={"directory-"+it.getString("id")}){item->
                                 val id=item.getString("id")
-                                TextButton(enabled=enabled&&joining.isEmpty(),onClick={
-                                    joining=id;joinError=""
-                                    scope.launch{try{
-                                        val result=LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",id),token)
-                                        // The room list is refreshed before selecting the new room.
-                                        val a=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms")
-                                        rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optString("logoKey",""),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
-                                        search="";selected=result.getString("roomId");refresh++
-                                    }catch(e:CancellationException){throw e}catch(e:Exception){joinError=e.message?:"Unable to join group. Try again."}finally{joining=""}}
+                                TextButton(enabled=enabled&&id !in pendingJoins,onClick={
+                                    try{LiveJoinQueue.add(context,token,id);pendingJoins=LiveJoinQueue.pending(context,token);joinError=""}catch(_:Exception){joinError="Unable to save group request on this device."}
                                 },modifier=Modifier.fillMaxWidth().padding(8.dp)){
                                     GroupAvatar(liveInstitutionLogoChannel(id),institutionDisplayName(item.getString("name")),40.dp)
                                     Column(Modifier.weight(1f).padding(horizontal=8.dp)){Text(institutionDisplayName(item.getString("name")).uppercase());Text(item.optString("kind"),style=MaterialTheme.typography.labelSmall)}
-                                    Text(if(joining==id)"Joining…" else "Join")
+                                    Text(if(id in pendingJoins)"Requested" else "Join")
                                 }
                             }
                             item{Text("Membership does not verify affiliation.",modifier=Modifier.padding(12.dp),style=MaterialTheme.typography.bodySmall)}
