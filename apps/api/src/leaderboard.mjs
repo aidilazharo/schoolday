@@ -34,6 +34,14 @@ export function rankingView(r,viewerId,sessionKey,verifiedAdults=new Set(),defau
  const id=[hex.slice(0,8),hex.slice(8,12),hex.slice(12,16),hex.slice(16,20),hex.slice(20)].join('-');
  return {id,fullName:(visible||r.id===viewerId)&&typeof r.name==='string'?r.name.toUpperCase():r.id===viewerId?'You':'Member '+Number(r.rank),points:Number(r.points),rank:Number(r.rank),institutions:[],publicProfile:visible};
 }
+// Leaderboard identity is separate from access to the full public profile.
+// A session-scoped non-identifying display name is always available; never infer
+// permission to expose a child's legal name from registration or group membership.
+export function rankingDisplay(view,row,viewerId){
+ if(view.publicProfile||row.id===viewerId)return {...view,displayName:view.fullName};
+ const alias='Learner '+view.id.slice(0,6).toUpperCase();
+ return {...view,fullName:alias,displayName:alias};
+}
 // Resolve a visible chat message to its sender without exposing raw account IDs.
 export async function roomSenderPublicProfile({pool,viewerId,roomId,messageId,sessionKey,verifiedAdults}){
  if(!uuid.test(messageId)||!sessionKey)return null;
@@ -66,7 +74,7 @@ export async function leaderboardRoute({path,req,res,user,pool,one,body,rate,sen
  const defaultAdults=defaultNameAdults();
  const eligible=typeof user.email==='string'&&verifiedAdults.has(user.email.toLowerCase());
  if(typeof currentDigest!=='string'||!currentDigest)fail(503,'Rankings unavailable');
- const top=async()=>{const {rows}=await pool.query(query+'s.rank<=10 ORDER BY s.rank');return rows.map(r=>{const view=rankingView(r,id,currentDigest,verifiedAdults,defaultAdults);return rankingInstitution(view,r,id,directory);});};
+ const top=async()=>{const {rows}=await pool.query(query+'s.rank<=10 ORDER BY s.rank');return rows.map(r=>{const view=rankingView(r,id,currentDigest,verifiedAdults,defaultAdults);return rankingDisplay(rankingInstitution(view,r,id,directory),r,id);});};
  const ready=await one(pool,"SELECT to_regclass('leaderboard_members') IS NOT NULL AS ready",[]);
  if(!ready?.ready)fail(503,'Rankings require database migration 010');
  if(path===root&&req.method==='GET'){
