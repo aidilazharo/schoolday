@@ -16,6 +16,7 @@ test('registration forms use compact privacy consent and validate NRIC birth yea
   assert.ok(source.includes('https://schoolday.my/privacy/'));
   assert.ok(!source.includes('By requesting a code, you confirm you are 18 or older'));
   assert.ok(!source.includes('I am 18+ and agree'));
+  assert.ok(!source.includes('Registration age requirement not met.'));
  }
  assert.ok(web.includes('consent:registrationConsent'));
  assert.ok(android.includes('.put("consent",registrationConsent)'));
