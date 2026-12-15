@@ -1,0 +1,688 @@
+{
+  "schema_version": 1,
+  "repository": "aidilazharo/schoolday",
+  "branch": "main",
+  "history_complete": false,
+  "scope": "partial snapshot of latest 100 main commits; full tagged history requires generator",
+  "unresolved_tag_count": 143,
+  "releases": [
+    {
+      "source_sha": "599599fa0480bc000a8757480999fc8c23e8558f",
+      "tags": [
+        "schoolday-published/android/v0.0.433/599599fa0480bc000a8757480999fc8c23e8558f",
+        "schoolday-published/web/v0.0.429/599599fa0480bc000a8757480999fc8c23e8558f",
+        "v0.0.429"
+      ],
+      "status": "published",
+      "github_releases": [
+        {
+          "tag": "v0.0.429",
+          "draft": false,
+          "published_at": "2026-12-15T07:07:36Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.429"
+        }
+      ],
+      "commit_count": 24,
+      "commits": [
+        {
+          "sha": "4369924b09b160c9888a9da5e123eab71cf65027",
+          "date": "2026-12-15T06:47:17Z",
+          "subject": "Implement iOS communication notification branding"
+        },
+        {
+          "sha": "ad2776bfa72283828caf817b1bd3f30ed5109529",
+          "date": "2026-12-15T06:47:19Z",
+          "subject": "Implement iOS communication notification branding"
+        },
+        {
+          "sha": "664ded06ffbdd6f242b6f7aad794d518cdce1fec",
+          "date": "2026-12-15T06:47:21Z",
+          "subject": "Implement iOS communication notification branding"
+        },
+        {
+          "sha": "1064cb4b074dfd979dc18e5ccca76a57fa5eb56d",
+          "date": "2026-12-15T06:47:24Z",
+          "subject": "Implement iOS communication notification branding"
+        },
+        {
+          "sha": "b3c41cf8c1d20dfa470a22b6ce7c31b06769d558",
+          "date": "2026-12-15T06:47:35Z",
+          "subject": "Deliver group logo metadata and opt-in iOS signing configuration"
+        },
+        {
+          "sha": "fc3dddfe0b5b326bed6be248d9ec0bc710b63b0d",
+          "date": "2026-12-15T06:47:38Z",
+          "subject": "Deliver group logo metadata and opt-in iOS signing configuration"
+        },
+        {
+          "sha": "65610c3308ec4e354aa58a2e8516f4bce6f33dd7",
+          "date": "2026-12-15T06:47:41Z",
+          "subject": "Deliver group logo metadata and opt-in iOS signing configuration"
+        },
+        {
+          "sha": "cb24a46ff0156565cf6b4b9d6655f8e240518223",
+          "date": "2026-12-15T06:47:44Z",
+          "subject": "Deliver group logo metadata and opt-in iOS signing configuration"
+        },
+        {
+          "sha": "dd7a096390850bc99ccb64d57b2752a8a2c6be86",
+          "date": "2026-12-15T06:48:06Z",
+          "subject": "Support separately provisioned communication notification extension"
+        },
+        {
+          "sha": "d1e9ac7cad6d3d39599cc247714dcb68af815d34",
+          "date": "2026-12-15T06:48:24Z",
+          "subject": "Test group notification payload and document extension release"
+        },
+        {
+          "sha": "b9b46c53889343779bb32328cc0c658d85ab4723",
+          "date": "2026-12-15T06:48:27Z",
+          "subject": "Test group notification payload and document extension release"
+        },
+        {
+          "sha": "8e73f616c1bc5d37a5ddc2055ceabbfb05b5c231",
+          "date": "2026-12-15T06:48:30Z",
+          "subject": "Test group notification payload and document extension release"
+        },
+        {
+          "sha": "820f4557212723ff886c29f305f77763144e112e",
+          "date": "2026-12-15T06:48:33Z",
+          "subject": "Test group notification payload and document extension release"
+        },
+        {
+          "sha": "1b5b2b80c63f714ce438a86e5806626e5162865a",
+          "date": "2026-12-15T06:57:31Z",
+          "subject": "Add room-scoped mutual friend requests and private chat entry"
+        },
+        {
+          "sha": "6583687d9dade26a3e0363cfc990723c14c6bacc",
+          "date": "2026-12-15T06:57:48Z",
+          "subject": "Require accepted friendship for private invitations, join, list and messaging"
+        },
+        {
+          "sha": "f0622029bf2b177442a3fb92921286bc40b39315",
+          "date": "2026-12-15T06:58:09Z",
+          "subject": "Add iOS profile friend request and accepted-friend chat controls"
+        },
+        {
+          "sha": "be81e4015eaf9deb18f7bf7fdf56b973af49912b",
+          "date": "2026-12-15T06:58:34Z",
+          "subject": "Add profile friendship controls: InstitutionRooms.kt"
+        },
+        {
+          "sha": "18c10a7e68657c3f3da3b884d0c32a7ae0d7ee0b",
+          "date": "2026-12-15T06:58:38Z",
+          "subject": "Add profile friendship controls: LiveSchoolday.kt"
+        },
+        {
+          "sha": "41d7073366b6dd30c5c27ccaa9debd017527dfc5",
+          "date": "2026-12-15T06:58:41Z",
+          "subject": "Add profile friendship controls: InstitutionRooms.tsx"
+        },
+        {
+          "sha": "62424d1ad9bbfcd2ac8d5207038e48475baeb986",
+          "date": "2026-12-15T06:58:45Z",
+          "subject": "Add profile friendship controls: LiveApp.tsx"
+        },
+        {
+          "sha": "ad3b9730243c20c86a1a21417afbff13f6db9933",
+          "date": "2026-12-15T06:58:54Z",
+          "subject": "Place web friend actions beneath profile name"
+        },
+        {
+          "sha": "bca84547c1b732a2d37cc16660335eeb67db8eba",
+          "date": "2026-12-15T06:59:18Z",
+          "subject": "Cover mutual acceptance, direct invite rejection and blocking in integration tests"
+        },
+        {
+          "sha": "1bdf8f3c3930bd57f480784f65586251dc8528c4",
+          "date": "2026-12-15T06:59:43Z",
+          "subject": "Serialize accepted-friend checks with contact revocation"
+        },
+        {
+          "sha": "599599fa0480bc000a8757480999fc8c23e8558f",
+          "date": "2026-12-15T06:59:45Z",
+          "subject": "Test friend status, accepted relationship gate and eligibility"
+        }
+      ],
+      "changes": [
+        "Implement iOS communication notification branding",
+        "Deliver group logo metadata and opt-in iOS signing configuration",
+        "Support separately provisioned communication notification extension",
+        "Test group notification payload and document extension release",
+        "Add room-scoped mutual friend requests and private chat entry",
+        "Require accepted friendship for private invitations, join, list and messaging",
+        "Add iOS profile friend request and accepted-friend chat controls",
+        "Add profile friendship controls: InstitutionRooms.kt",
+        "Add profile friendship controls: LiveSchoolday.kt",
+        "Add profile friendship controls: InstitutionRooms.tsx",
+        "Add profile friendship controls: LiveApp.tsx",
+        "Place web friend actions beneath profile name",
+        "Cover mutual acceptance, direct invite rejection and blocking in integration tests",
+        "Serialize accepted-friend checks with contact revocation",
+        "Test friend status, accepted relationship gate and eligibility"
+      ]
+    },
+    {
+      "source_sha": "cde49b90c16406c77c6e90782bf909500c92c59c",
+      "tags": [
+        "schoolday-published/android/v0.0.434/cde49b90c16406c77c6e90782bf909500c92c59c",
+        "schoolday-published/web/v0.0.430/cde49b90c16406c77c6e90782bf909500c92c59c",
+        "v0.0.430"
+      ],
+      "status": "published",
+      "github_releases": [
+        {
+          "tag": "v0.0.430",
+          "draft": false,
+          "published_at": "2026-12-15T09:38:51Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.430"
+        }
+      ],
+      "commit_count": 12,
+      "commits": [
+        {
+          "sha": "24840d0fd31e0b73cfba8fd9f7a1290aed4b06e6",
+          "date": "2026-12-15T09:28:06Z",
+          "subject": "Add verified age cohort and relationship policy for friendships"
+        },
+        {
+          "sha": "2c278f65136db16b19bacd303eb0eb6f93199683",
+          "date": "2026-12-15T09:28:18Z",
+          "subject": "Apply verified friendship policy to profile requests and chat access"
+        },
+        {
+          "sha": "567b43d3a1fa23ce9ba1c4a3dfc2b059f79539dd",
+          "date": "2026-12-15T09:28:32Z",
+          "subject": "Enforce verified pair policy in contacts and private conversations"
+        },
+        {
+          "sha": "05a3ce49ef6cbdd77c2ddb244737b8e84a92611f",
+          "date": "2026-12-15T09:28:35Z",
+          "subject": "Enforce verified pair policy in contacts and private conversations"
+        },
+        {
+          "sha": "a19994bd85c388537f6ea4b462f48cda4752ccb1",
+          "date": "2026-12-15T09:29:10Z",
+          "subject": "Add age-appropriate relationship rules and profile safety actions"
+        },
+        {
+          "sha": "0205831bbb0b76500e92532941d5c61388d5762f",
+          "date": "2026-12-15T09:29:13Z",
+          "subject": "Add age-appropriate relationship rules and profile safety actions"
+        },
+        {
+          "sha": "3c00f4ba5eaf29653896d767adf33e1163294d96",
+          "date": "2026-12-15T09:29:18Z",
+          "subject": "Add age-appropriate relationship rules and profile safety actions"
+        },
+        {
+          "sha": "fd806c949b3553d864b450eeac6a1896c075a557",
+          "date": "2026-12-15T09:29:22Z",
+          "subject": "Add age-appropriate relationship rules and profile safety actions"
+        },
+        {
+          "sha": "82ccd82133c1778c6a0b8898c4e9aa9ee7a694f6",
+          "date": "2026-12-15T09:29:26Z",
+          "subject": "Add age-appropriate relationship rules and profile safety actions"
+        },
+        {
+          "sha": "e108e4bc39f65c97616fd8a49d2c4766ad307919",
+          "date": "2026-12-15T09:29:43Z",
+          "subject": "Cover verified age cohorts, explicit relationships and ongoing chat eligibility"
+        },
+        {
+          "sha": "fc864e6661ebfefbc6ac4a66d8cb642d634860eb",
+          "date": "2026-12-15T09:29:46Z",
+          "subject": "Document operator verification and deployment requirements"
+        },
+        {
+          "sha": "cde49b90c16406c77c6e90782bf909500c92c59c",
+          "date": "2026-12-15T09:30:01Z",
+          "subject": "Fail closed on conflicting age verification and restrict under-six relationships"
+        }
+      ],
+      "changes": [
+        "Add verified age cohort and relationship policy for friendships",
+        "Apply verified friendship policy to profile requests and chat access",
+        "Enforce verified pair policy in contacts and private conversations",
+        "Add age-appropriate relationship rules and profile safety actions",
+        "Cover verified age cohorts, explicit relationships and ongoing chat eligibility",
+        "Document operator verification and deployment requirements",
+        "Fail closed on conflicting age verification and restrict under-six relationships"
+      ]
+    },
+    {
+      "source_sha": "f241a531e202a355f692896690eee275f1d106e1",
+      "tags": [
+        "schoolday-published/android/v0.0.435/f241a531e202a355f692896690eee275f1d106e1",
+        "schoolday-published/web/v0.0.431/f241a531e202a355f692896690eee275f1d106e1",
+        "v0.0.431"
+      ],
+      "status": "published",
+      "github_releases": [
+        {
+          "tag": "v0.0.431",
+          "draft": false,
+          "published_at": "2026-12-15T10:28:20Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.431"
+        }
+      ],
+      "commit_count": 11,
+      "commits": [
+        {
+          "sha": "839d078beb517c4b001b2514a23822c679449bf4",
+          "date": "2026-12-15T10:16:13Z",
+          "subject": "Separate leaderboard display names from public profile access"
+        },
+        {
+          "sha": "68d86bfb1d53d0bd4a2cca67b6b64c1c9b3c4d14",
+          "date": "2026-12-15T10:16:18Z",
+          "subject": "iOS offline ranking cache and floating material footer with sliding menu"
+        },
+        {
+          "sha": "f0232d7ec1a764c4e14447c45af67f9fa429aa34",
+          "date": "2026-12-15T10:16:41Z",
+          "subject": "Offline ranking refresh and floating footer: LiveAwards.kt"
+        },
+        {
+          "sha": "bdc90ed9ee38172e8f48afbc009df6bc9e95a931",
+          "date": "2026-12-15T10:16:45Z",
+          "subject": "Offline ranking refresh and floating footer: LiveSchoolday.kt"
+        },
+        {
+          "sha": "8ab3a729f62a5a1dd356cc8210d20d5b64bd7f05",
+          "date": "2026-12-15T10:16:49Z",
+          "subject": "Offline ranking refresh and floating footer: InstitutionRooms.kt"
+        },
+        {
+          "sha": "d7fdb09d99f81b2eee1d4f08751b0a7e75c2f50b",
+          "date": "2026-12-15T10:16:52Z",
+          "subject": "Offline ranking refresh and floating footer: LiveLeaderboard.tsx"
+        },
+        {
+          "sha": "401e03647c2678d09e0cb60ef8bba7fa846d3d6c",
+          "date": "2026-12-15T10:16:56Z",
+          "subject": "Offline ranking refresh and floating footer: LiveApp.tsx"
+        },
+        {
+          "sha": "1168eb5426a666a4a1f49d771867d324c56e2989",
+          "date": "2026-12-15T10:17:09Z",
+          "subject": "Style floating glass footer and upward submenu transition"
+        },
+        {
+          "sha": "ea9e4dadd4577444ea3aa82901bac89da7d281d1",
+          "date": "2026-12-15T10:17:12Z",
+          "subject": "Test ranking display names and private identity protection"
+        },
+        {
+          "sha": "b4d95f4ca2a17e16aa388678fbea30254f8eb2e6",
+          "date": "2026-12-15T10:17:28Z",
+          "subject": "Retain session-bound ranking snapshot across screen navigation"
+        },
+        {
+          "sha": "f241a531e202a355f692896690eee275f1d106e1",
+          "date": "2026-12-15T10:17:32Z",
+          "subject": "Retain session-bound ranking snapshot across screen navigation"
+        }
+      ],
+      "changes": [
+        "Separate leaderboard display names from public profile access",
+        "iOS offline ranking cache and floating material footer with sliding menu",
+        "Offline ranking refresh and floating footer: LiveAwards.kt",
+        "Offline ranking refresh and floating footer: LiveSchoolday.kt",
+        "Offline ranking refresh and floating footer: InstitutionRooms.kt",
+        "Offline ranking refresh and floating footer: LiveLeaderboard.tsx",
+        "Offline ranking refresh and floating footer: LiveApp.tsx",
+        "Style floating glass footer and upward submenu transition",
+        "Test ranking display names and private identity protection",
+        "Retain session-bound ranking snapshot across screen navigation"
+      ]
+    },
+    {
+      "source_sha": "b68f13edf04541780154aae0f6f4de57a53918bb",
+      "tags": [
+        "schoolday-published/android/v0.0.436/b68f13edf04541780154aae0f6f4de57a53918bb"
+      ],
+      "status": "tagged",
+      "github_releases": [],
+      "commit_count": 17,
+      "commits": [
+        {
+          "sha": "b07ecf14c0e9e9e1afea6dcbce287a2b3c983ced",
+          "date": "2026-12-15T10:38:45Z",
+          "subject": "Persist deduplicated offline group join requests per session"
+        },
+        {
+          "sha": "2b518773e5ca4d6d122d5e93418eee60361cba8b",
+          "date": "2026-12-15T10:38:49Z",
+          "subject": "Queue iOS joins locally and synchronize from authenticated app lifecycle"
+        },
+        {
+          "sha": "f033b2e3f6788bfda4a2ab5d15a17e356bbc43db",
+          "date": "2026-12-15T10:39:17Z",
+          "subject": "Add durable Android group join outbox"
+        },
+        {
+          "sha": "865579cc832315b07eb403ca3574997d68db2bef",
+          "date": "2026-12-15T10:39:22Z",
+          "subject": "Make Android group joining offline-first without blocking other results"
+        },
+        {
+          "sha": "4037b94ce74b9b7819ed041798c516a69a128334",
+          "date": "2026-12-15T10:39:27Z",
+          "subject": "Sync saved Android join intents throughout signed-in session"
+        },
+        {
+          "sha": "0df4d729430c2fdc064127162f08d193d2dfcbd2",
+          "date": "2026-12-15T10:39:45Z",
+          "subject": "Queue web group requests locally and synchronize via signed-in room poll"
+        },
+        {
+          "sha": "387c12b516a444c448d795f4bf10b728d428c5db",
+          "date": "2026-12-15T10:40:16Z",
+          "subject": "Create iOS assessment dashboard and individual scored subject pages"
+        },
+        {
+          "sha": "5911745e3c6004e087cc05fabe521c5676e0ee32",
+          "date": "2026-12-15T10:40:38Z",
+          "subject": "Create Android assessment dashboard and completed subject percentages"
+        },
+        {
+          "sha": "17de6cac60ce93c992f7aa9d8235659fc445810d",
+          "date": "2026-12-15T10:40:58Z",
+          "subject": "Separate web assessment pages and display completed percentages"
+        },
+        {
+          "sha": "de52765f44184ed44a6e9142af56c8099caa4c25",
+          "date": "2026-12-15T10:42:00Z",
+          "subject": "Allow existing scored web quiz to render in a dedicated page"
+        },
+        {
+          "sha": "8812be19d19b902d66b0f98e69b972be935f77da",
+          "date": "2026-12-15T10:42:04Z",
+          "subject": "Render general knowledge assessment in its own web page"
+        },
+        {
+          "sha": "9bc5fd0dfcf68fff2f8712295ac649acc9164910",
+          "date": "2026-12-15T10:42:07Z",
+          "subject": "Reuse Android scored quiz content in full assessment page"
+        },
+        {
+          "sha": "37177789f17281f7505f12135a5b6678a1cb6f36",
+          "date": "2026-12-15T10:42:11Z",
+          "subject": "Show Android general knowledge quiz directly on assessment page"
+        },
+        {
+          "sha": "71ec9994abc26a22a3f3ef78304b076e2e9e268c",
+          "date": "2026-12-15T10:42:34Z",
+          "subject": "Retry directory and assessment downloads silently and retain unconfirmed join intents"
+        },
+        {
+          "sha": "653163be95ba061722ed78c7d73711d85217bd50",
+          "date": "2026-12-15T10:42:38Z",
+          "subject": "Refresh Android offline institution catalogue automatically"
+        },
+        {
+          "sha": "94535d288e2d3bd47a704d4356996c84e1ce0bf2",
+          "date": "2026-12-15T10:42:42Z",
+          "subject": "Keep web catalogue sync automatic and preserve pending request updates"
+        },
+        {
+          "sha": "b68f13edf04541780154aae0f6f4de57a53918bb",
+          "date": "2026-12-15T10:43:10Z",
+          "subject": "Use offline join queue in alternate Android group directory too"
+        }
+      ],
+      "changes": [
+        "Persist deduplicated offline group join requests per session",
+        "Queue iOS joins locally and synchronize from authenticated app lifecycle",
+        "Add durable Android group join outbox",
+        "Make Android group joining offline-first without blocking other results",
+        "Sync saved Android join intents throughout signed-in session",
+        "Queue web group requests locally and synchronize via signed-in room poll",
+        "Create iOS assessment dashboard and individual scored subject pages",
+        "Create Android assessment dashboard and completed subject percentages",
+        "Separate web assessment pages and display completed percentages",
+        "Allow existing scored web quiz to render in a dedicated page",
+        "Render general knowledge assessment in its own web page",
+        "Reuse Android scored quiz content in full assessment page",
+        "Show Android general knowledge quiz directly on assessment page",
+        "Retry directory and assessment downloads silently and retain unconfirmed join intents",
+        "Refresh Android offline institution catalogue automatically",
+        "Keep web catalogue sync automatic and preserve pending request updates",
+        "Use offline join queue in alternate Android group directory too"
+      ]
+    },
+    {
+      "source_sha": "2c5388a4b41beae4a67af475f14103a10b05323f",
+      "tags": [
+        "schoolday-published/android/v0.0.437/2c5388a4b41beae4a67af475f14103a10b05323f",
+        "schoolday-published/ios/v0.0.437/2c5388a4b41beae4a67af475f14103a10b05323f"
+      ],
+      "status": "tagged",
+      "github_releases": [],
+      "commit_count": 36,
+      "commits": [
+        {
+          "sha": "f73f2cce5160025c3330336167dba45ea2c8bc88",
+          "date": "2026-12-15T10:51:19Z",
+          "subject": "Set phone portrait and tablet landscape orientation: Schoolday-Info.plist"
+        },
+        {
+          "sha": "ac1251413ac8503ffd30687371b8e6eaef96b3bb",
+          "date": "2026-12-15T10:51:23Z",
+          "subject": "Set phone portrait and tablet landscape orientation: build-ios-signed.sh"
+        },
+        {
+          "sha": "929b3458e0b229fe328ab97601649544b531dbcf",
+          "date": "2026-12-15T10:51:26Z",
+          "subject": "Set phone portrait and tablet landscape orientation: AndroidManifest.xml"
+        },
+        {
+          "sha": "152fb0037d292fb7eee2d0805d7e8878238906f5",
+          "date": "2026-12-15T10:51:34Z",
+          "subject": "Choose orientation using Android values resource configuration"
+        },
+        {
+          "sha": "4fa74b5a19c136947d9cd8c4e221de7589523f95",
+          "date": "2026-12-15T10:51:37Z",
+          "subject": "Choose orientation using Android values-sw600dp resource configuration"
+        },
+        {
+          "sha": "6fda968c7d515f179ab2bf5832d60315f235d721",
+          "date": "2026-12-15T10:51:51Z",
+          "subject": "Resolve orientation at activity startup for the current device size"
+        },
+        {
+          "sha": "acffa2733d0510b45fe12889453d16d49ee23194",
+          "date": "2026-12-15T10:51:54Z",
+          "subject": "Request device-specific orientation in supported installed mobile web apps"
+        },
+        {
+          "sha": "4b70cccc3a4cdbf04ff08f6c31a95cd7e0712334",
+          "date": "2026-12-15T10:52:07Z",
+          "subject": "Add orientation configuration checks to release validation"
+        },
+        {
+          "sha": "63afda6d46244a7ffd69b39ebb3d1ab632559b05",
+          "date": "2026-12-15T11:44:14Z",
+          "subject": "Add bilingual public Schoolday Terms of Service"
+        },
+        {
+          "sha": "77b4da4516231164ea6a16536bf1249df2604f16",
+          "date": "2026-12-15T11:44:25Z",
+          "subject": "Link public terms from apps/web/index.html"
+        },
+        {
+          "sha": "917b20db67aee705853e8a95078b968091009d1f",
+          "date": "2026-12-15T11:44:29Z",
+          "subject": "Link public terms from apps/web/ms/index.html"
+        },
+        {
+          "sha": "49dbec5bfa27bd29e202464d60978f7fa8d04ced",
+          "date": "2026-12-15T11:44:33Z",
+          "subject": "Link public terms from apps/web/zh/index.html"
+        },
+        {
+          "sha": "92c145579f49527b116010227b2b345b03241024",
+          "date": "2026-12-15T11:44:37Z",
+          "subject": "Link public terms from apps/web/ta/index.html"
+        },
+        {
+          "sha": "739edc7c045848f9071e9a19fb51dd79bcc22079",
+          "date": "2026-12-15T11:44:42Z",
+          "subject": "Link public terms from apps/web/privacy/index.html"
+        },
+        {
+          "sha": "129ced12a291dd09d7aa4dfb37fe44729c8cd10c",
+          "date": "2026-12-15T11:44:47Z",
+          "subject": "Link public terms from apps/web/privacy/ms/index.html"
+        },
+        {
+          "sha": "b511432a93e006b8d3675c36f3107f26547f7837",
+          "date": "2026-12-15T11:44:51Z",
+          "subject": "Link public terms from apps/web/privacy/zh/index.html"
+        },
+        {
+          "sha": "0d3309b241c33e08447e7f3af36e3a596e129bbd",
+          "date": "2026-12-15T11:44:55Z",
+          "subject": "Link public terms from apps/web/privacy/ta/index.html"
+        },
+        {
+          "sha": "d910e50eead207ab7a8a0c366d630e48b1651edc",
+          "date": "2026-12-15T12:01:23Z",
+          "subject": "Add four-language registration strings and local NRIC presentation"
+        },
+        {
+          "sha": "c1240d944275eeb497d91d62b308915ece9c485f",
+          "date": "2026-12-15T12:01:26Z",
+          "subject": "Add four-language registration strings and local NRIC presentation"
+        },
+        {
+          "sha": "aee494af241a29688bcdd72b29b0979d7ec72c87",
+          "date": "2026-12-15T12:01:29Z",
+          "subject": "Add four-language registration strings and local NRIC presentation"
+        },
+        {
+          "sha": "62d3b2b2ac9defd7bc9e0f065804cd7aa704647f",
+          "date": "2026-12-15T12:01:48Z",
+          "subject": "Localize iOS authentication, derive private NRIC fields and load offline institution cache"
+        },
+        {
+          "sha": "253a3e83564bfa0166d7213f8a909fc957b95e61",
+          "date": "2026-12-15T12:02:10Z",
+          "subject": "Localize Android registration, derive NRIC preview and reuse offline institution cache"
+        },
+        {
+          "sha": "546c1859c7419bebc27794f297a83de7bbc79768",
+          "date": "2026-12-15T12:02:27Z",
+          "subject": "Localize web registration with offline directory and NRIC preview"
+        },
+        {
+          "sha": "7da8f59d8f18a958cbf0edcdcbc2ec662a673db2",
+          "date": "2026-12-15T12:03:38Z",
+          "subject": "Bundle Malaysian institution catalogue for offline registration: project.yml"
+        },
+        {
+          "sha": "af9b35db864582118fe4a5a2bd9514b9d9fa2773",
+          "date": "2026-12-15T12:03:41Z",
+          "subject": "Bundle Malaysian institution catalogue for offline registration: build.gradle.kts"
+        },
+        {
+          "sha": "b7b0da39dc31ee5ebd154fcc144b43c09833b1d6",
+          "date": "2026-12-15T12:03:45Z",
+          "subject": "Bundle Malaysian institution catalogue for offline registration: registrationPresentation.ts"
+        },
+        {
+          "sha": "04f747fdfa5b5ab0bff7db26092fdc35953f1359",
+          "date": "2026-12-15T12:03:48Z",
+          "subject": "Bundle Malaysian institution catalogue for offline registration: LiveSchoolday.kt"
+        },
+        {
+          "sha": "f73703e437625c66c38dd3137b0f95ad1b748d6d",
+          "date": "2026-12-15T12:03:53Z",
+          "subject": "Bundle Malaysian institution catalogue for offline registration: LiveSchooldayView.swift"
+        },
+        {
+          "sha": "b3dccfa3334a25945b9484c2721a1af51354f0ca",
+          "date": "2026-12-15T12:04:11Z",
+          "subject": "Load offline bundled institution data on native devices"
+        },
+        {
+          "sha": "38186bf1d723131b81c5ce2859261cd4c8c51625",
+          "date": "2026-12-15T12:04:15Z",
+          "subject": "Load offline bundled institution data on native devices"
+        },
+        {
+          "sha": "b8d864a849c35eca9f1634d2f76728953f910e6f",
+          "date": "2026-12-15T12:04:37Z",
+          "subject": "Validate registration presentation and shared catalogue configuration"
+        },
+        {
+          "sha": "3bb963175a000365568e2e4fe496e914bb81c73f",
+          "date": "2026-12-15T12:04:42Z",
+          "subject": "Validate registration presentation and shared catalogue configuration"
+        },
+        {
+          "sha": "e338ff27bbe341812795748c9d7ec1198a9229ab",
+          "date": "2026-12-15T12:04:45Z",
+          "subject": "Validate registration presentation and shared catalogue configuration"
+        },
+        {
+          "sha": "92bafe308b77e1186f5152a3679afe1b8670bfb9",
+          "date": "2026-12-15T12:04:48Z",
+          "subject": "Validate registration presentation and shared catalogue configuration"
+        },
+        {
+          "sha": "225b9f751f9f71c14e57284029a1a273d09cab1d",
+          "date": "2026-12-15T12:40:42Z",
+          "subject": "Fix Android photo framing, fixed navigation, billing catalogue and launcher branding"
+        },
+        {
+          "sha": "2c5388a4b41beae4a67af475f14103a10b05323f",
+          "date": "2026-12-15T21:37:21Z",
+          "subject": "Fix Schoolday publishing blockers across Android, iOS, web and PostgreSQL CI"
+        }
+      ],
+      "changes": [
+        "Set phone portrait and tablet landscape orientation: Schoolday-Info.plist",
+        "Set phone portrait and tablet landscape orientation: build-ios-signed.sh",
+        "Set phone portrait and tablet landscape orientation: AndroidManifest.xml",
+        "Choose orientation using Android values resource configuration",
+        "Choose orientation using Android values-sw600dp resource configuration",
+        "Resolve orientation at activity startup for the current device size",
+        "Request device-specific orientation in supported installed mobile web apps",
+        "Add orientation configuration checks to release validation",
+        "Add bilingual public Schoolday Terms of Service",
+        "Link public terms from apps/web/index.html",
+        "Link public terms from apps/web/ms/index.html",
+        "Link public terms from apps/web/zh/index.html",
+        "Link public terms from apps/web/ta/index.html",
+        "Link public terms from apps/web/privacy/index.html",
+        "Link public terms from apps/web/privacy/ms/index.html",
+        "Link public terms from apps/web/privacy/zh/index.html",
+        "Link public terms from apps/web/privacy/ta/index.html",
+        "Add four-language registration strings and local NRIC presentation",
+        "Localize iOS authentication, derive private NRIC fields and load offline institution cache",
+        "Localize Android registration, derive NRIC preview and reuse offline institution cache",
+        "Localize web registration with offline directory and NRIC preview",
+        "Bundle Malaysian institution catalogue for offline registration: project.yml",
+        "Bundle Malaysian institution catalogue for offline registration: build.gradle.kts",
+        "Bundle Malaysian institution catalogue for offline registration: registrationPresentation.ts",
+        "Bundle Malaysian institution catalogue for offline registration: LiveSchoolday.kt",
+        "Bundle Malaysian institution catalogue for offline registration: LiveSchooldayView.swift",
+        "Load offline bundled institution data on native devices",
+        "Validate registration presentation and shared catalogue configuration",
+        "Fix Android photo framing, fixed navigation, billing catalogue and launcher branding",
+        "Fix Schoolday publishing blockers across Android, iOS, web and PostgreSQL CI"
+      ]
+    }
+  ],
+  "unreleased": {
+    "commit_count": 0,
+    "commits": [],
+    "changes": []
+  },
+  "draft_releases": []
+}
