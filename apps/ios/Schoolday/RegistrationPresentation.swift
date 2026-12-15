@@ -40,4 +40,23 @@ enum RegistrationPresentation {
  static func years(_ raw:String,valid:(String,String)->String?)->[String]{let n=raw.replacingOccurrences(of:"-",with:"");guard n.range(of:"^[0-9]{12}$",options:.regularExpression) != nil,let yy=Int(n.prefix(2)) else{return []};return [1900+yy,2000+yy].map(String.init).filter{valid(raw,$0)==nil}}
  static func preview(_ raw:String,_ year:String)->(date:String,state:String,sex:String){let n=Array(raw.replacingOccurrences(of:"-",with:""));guard n.count==12 else{return ("","","")};return (year+"-"+String(n[2..<4])+"-"+String(n[4..<6]),states[String(n[6..<8])] ?? "Unknown or outside Malaysia",(Int(String(n[11])) ?? 0)%2==1 ? "Male":"Female")}
  static let featuredJSON=Data("[{\"id\":\"my-smk-cyberjaya\",\"name\":\"SMK Cyberjaya\",\"kind\":\"school\",\"level\":\"secondary\",\"featured\":true},{\"id\":\"my-sk-cyberjaya\",\"name\":\"SK Cyberjaya\",\"kind\":\"school\",\"level\":\"primary\",\"featured\":true},{\"id\":\"my-sk-jerantut\",\"name\":\"SK Jerantut\",\"kind\":\"school\",\"level\":\"primary\",\"featured\":true},{\"id\":\"my-um\",\"name\":\"Universiti Malaya\",\"kind\":\"university\",\"level\":\"higher\",\"featured\":true},{\"id\":\"my-unikl\",\"name\":\"Universiti Kuala Lumpur (UniKL)\",\"kind\":\"university\",\"level\":\"higher\",\"featured\":true},{\"id\":\"my-uia\",\"name\":\"Universiti Islam Antarabangsa Malaysia (UIA / UIAM)\",\"kind\":\"university\",\"level\":\"higher\",\"featured\":true},{\"id\":\"my-perdana\",\"name\":\"Perdana University\",\"kind\":\"university\",\"level\":\"higher\",\"featured\":true},{\"id\":\"my-upm\",\"name\":\"Universiti Putra Malaysia (UPM)\",\"kind\":\"university\",\"level\":\"higher\",\"featured\":true}]".utf8)
+
+ private struct BundledDirectory:Decodable{let schools:[[String]];let universities:[[String]]}
+ private struct BundledMRSM:Decodable{let schools:[[String]]}
+ static func bundledInstitutions()->[PublicInstitution]{
+    var merged=Dictionary(uniqueKeysWithValues:((try? JSONDecoder().decode([PublicInstitution].self,from:featuredJSON)) ?? []).map{($0.id,$0)})
+    func normalize(_ name:String)->String{
+      let rules=[("^SEKOLAH JENIS KEBANGSAAN\\s*\\(\\s*(?:TAMIL|T)\\s*\\)","SJK(T)"),("^SEKOLAH JENIS KEBANGSAAN\\s*\\(\\s*(?:CINA|C)\\s*\\)","SJK(C)"),("^SEKOLAH MENENGAH KEBANGSAAN\\b","SMK"),("^SEKOLAH KEBANGSAAN\\b","SK")]
+      return rules.reduce(name){value,rule in value.replacingOccurrences(of:rule.0,with:rule.1,options:[.regularExpression,.caseInsensitive])}
+    }
+    if let url=Bundle.main.url(forResource:"malaysia-institutions",withExtension:"json"),let data=try? Data(contentsOf:url),let pack=try? JSONDecoder().decode(BundledDirectory.self,from:data){
+       for row in pack.schools where row.count>=5{let id=row[0];merged[id]=PublicInstitution(id:id,name:normalize(row[1]),kind:"school",level:row[3],featured:merged[id] != nil,state:row[4],code:row[2],canonicalName:row[1])}
+       for row in pack.universities where row.count>=3{let id=row[0];merged[id]=PublicInstitution(id:id,name:row[1],kind:row[2],level:"higher",featured:merged[id] != nil,state:nil,code:nil,canonicalName:nil)}
+    }
+    if let url=Bundle.main.url(forResource:"malaysia-mrsm",withExtension:"json"),let data=try? Data(contentsOf:url),let pack=try? JSONDecoder().decode(BundledMRSM.self,from:data){
+       let existing=Set(merged.values.map{$0.name.uppercased()})
+       for row in pack.schools where row.count>=3 && merged[row[0]]==nil && !existing.contains(row[1].uppercased()){merged[row[0]]=PublicInstitution(id:row[0],name:row[1],kind:"school",level:"secondary",featured:false,state:row[2],code:nil,canonicalName:nil)}
+    }
+    return merged.values.sorted{a,b in a.featured != b.featured ? a.featured : a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending}
+ }
 }
