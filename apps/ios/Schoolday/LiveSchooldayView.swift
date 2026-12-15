@@ -604,7 +604,7 @@ struct LiveSchooldayView: View {
     }
 }
 
-private struct StartupQuizOption: Decodable, Identifiable { let id:String; let text:String }
+private struct StartupQuizOption: Codable, Identifiable { let id:String; let text:String }
 private struct StartupQuizImage: Decodable { let data:String; let alt:String }
 private struct StartupQuizQuestion: Decodable {
     let id:String
@@ -1444,7 +1444,7 @@ private struct LiveInstitutionDirectory: View {
             }
             if !loadError.isEmpty {
                 Text(loadError).foregroundStyle(.secondary)
-                Button("Retry") { retry += 1 }
+                
             }
         }
     }
@@ -1453,7 +1453,7 @@ private struct LiveInstitutionDirectory: View {
         guard enabled else {joinedGroups=[];membershipError="Group service unavailable.";return}
         membershipError=""
         do {let result:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token);if !Task.isCancelled {joinedGroups=result.rooms}}
-        catch {if !Task.isCancelled {membershipError="Unable to load your groups. Pull to refresh."}}
+        catch {if !Task.isCancelled {membershipError=""}}
     }
     @MainActor private func loadDirectory(force:Bool=false) async {
         loadError=""
@@ -1461,7 +1461,7 @@ private struct LiveInstitutionDirectory: View {
         if let cached{pack=cached.pack}
         if !force && InstitutionDirectoryCache.fresh(cached){return}
         do{let (p,saved)=try await InstitutionDirectoryCache.refresh(cached);if !Task.isCancelled{pack=p;if !saved{loadError="Catalogue available for this session; local save failed."}}}
-        catch{if !Task.isCancelled{loadError=cached == nil ? "Download institutions to search offline. Try again." : "Using saved institutions. Update unavailable."}}
+        catch{if !Task.isCancelled{loadError=cached == nil ? "Institutions will appear after the first sync." : ""}}
     }
 }
 
@@ -1958,9 +1958,9 @@ private struct LearningItem:Codable,Identifiable {
 }
 private struct LearningItems:Decodable {let records:[LearningItem]}
 private struct LearningSaved:Decodable {let record:LearningItem}
-private struct LearningProgress:Decodable {
-    struct Count:Decodable {let kind:String;let total:Int;let done:Int}
-    struct Attempt:Decodable {let slot:String;let correct:Bool;let delta:Int;let created:Int64}
+private struct LearningProgress:Codable {
+    struct Count:Codable {let kind:String;let total:Int;let done:Int}
+    struct Attempt:Codable {let slot:String;let correct:Bool;let delta:Int;let created:Int64}
     let attempts:Int;let correct:Int;let quizPoints:Int;let counts:[Count];let history:[Attempt]
 }
 private struct LiveLearningView:View {
@@ -1978,10 +1978,9 @@ private struct LiveLearningView:View {
     private var options:[String]{switch kind{case "courses":return ["planned","studying","completed"];case "resources":return ["saved","reviewed"];case "tasks":return ["pending","in_progress","completed"];default:return ["idea","researching","completed"]}}
     private func field(_ key:WritableKeyPath<LearningItem,String>,_ limit:Int)->Binding<String>{Binding(get:{draft?[keyPath:key] ?? ""},set:{draft?[keyPath:key]=String($0.prefix(limit))})}
     var body:some View{
-        Form{
+        if module=="Quiz"{AssessmentDashboard(token:token,onBack:onBack)}else{Form{
             Section{Button("‹ Learn",action:onBack);Text(title).font(.title2.bold())}
             if !error.isEmpty{Section{Text(error).foregroundStyle(.red)}}
-            if module=="Quiz"{Section{Button("General knowledge quiz",action:onQuiz)};SchoolSubjectPractice()}
             if loading{Section{ProgressView()}}
             else if let kind{
                 Section{Text("Private personal learning records, not official school records.").font(.caption);Button("Add record"){draft=LearningItem(id:UUID().uuidString.lowercased(),kind:kind,title:"",subject:"",notes:"",link:"",dueDate:"",status:options[0])}.disabled(busy)}
@@ -2017,6 +2016,7 @@ private struct LiveLearningView:View {
         }
         .task(id:token+module){await load()}
         .alert("Delete private record?",isPresented:Binding(get:{deleting != nil},set:{if !$0{deleting=nil}}),presenting:deleting){r in Button("Delete",role:.destructive){perform{let _:LiveOK=try await liveRequest(root+"/delete",["id":r.id],token:token);draft=nil;await load()}};Button("Cancel",role:.cancel){}}
+    }
     }
     @MainActor private func load() async{
         loading=true;error="";defer{loading=false}
@@ -2589,39 +2589,76 @@ private struct SchooldayActivityCreator:View{
     }
 }
 
-private struct SubjectPracticePack:Decodable {
-    struct Level:Decodable,Identifiable {let id:Int;let label:String;let typicalAge:Int}
-    struct Question:Decodable,Identifiable {let id:String;let subject:String;let prompt:String;let options:[StartupQuizOption];let correctAnswer:String;let explanation:String;let minLevel:Int;let maxLevel:Int}
+private struct SubjectPracticePack:Codable {
+    struct Level:Codable,Identifiable {let id:Int;let label:String;let typicalAge:Int}
+    struct Question:Codable,Identifiable {let id:String;let subject:String;let prompt:String;let options:[StartupQuizOption];let correctAnswer:String;let explanation:String;let minLevel:Int;let maxLevel:Int}
     let levels:[Level];let questions:[Question]
 }
-private struct SchoolSubjectPractice:View {
+private struct AssessmentDashboard:View {
+    let token:String;let onBack:()->Void
     @State private var pack:SubjectPracticePack?
     @State private var level=1
-    @State private var subject="Matematik"
-    @State private var index=0
-    @State private var answer=""
-    @State private var error=""
+    @State private var subject:String?
+    @State private var general=false
+    @State private var balance:Int?
+    @State private var progress:LearningProgress?
+    @State private var scores:[String:Int]=[:]
+    private func key(_ name:String)->String{String(level)+":"+name}
+    private func percent(_ score:Int?)->String{score.map{String($0)+"%"} ?? "Not attempted"}
     var body:some View {
-        Section("School subject practice"){
-            Text("Choose your actual school year. Practice does not change points.").font(.caption)
-            if !error.isEmpty{Text(error)}
-            if let pack {
-                let available=pack.questions.filter{$0.minLevel<=level && $0.maxLevel>=level}
-                let subjects=Array(Set(available.map{$0.subject})).sorted()
-                Picker("Year / Form",selection:$level){ForEach(pack.levels){l in Text(l.label+" (age "+String(l.typicalAge)+")").tag(l.id)}}
-                    .onChange(of:level){_,_ in subject="Matematik";index=0;answer=""}
-                Picker("Subject",selection:$subject){ForEach(subjects,id:\.self){Text($0).tag($0)}}
-                    .onChange(of:subject){_,_ in index=0;answer=""}
-                let questions=available.filter{$0.subject==subject}
-                if !questions.isEmpty {
-                    let q=questions[index%questions.count]
-                    Text(String(index%questions.count+1)+"/"+String(questions.count)).font(.caption)
-                    Text(q.prompt).font(.headline)
-                    ForEach(q.options){o in Button(o.text){answer=o.id}.disabled(!answer.isEmpty)}
-                    if !answer.isEmpty{Text((answer==q.correctAnswer ? "Correct! ":"Not quite. ")+q.explanation);Button("Next question"){index+=1;answer=""}}
+        Group{
+            if general{
+                VStack(spacing:0){HStack{Button("‹ Assessments"){general=false};Spacer();Text("General knowledge").font(.headline);Spacer()}.padding();StartupQuizSheet(token:token,showing:$general,balance:$balance)}
+            }else if let subject,let pack{
+                let questions=pack.questions.filter{$0.minLevel<=level && $0.maxLevel>=level && $0.subject==subject}
+                SubjectAssessmentPage(title:subject,questions:questions,onBack:{self.subject=nil},onComplete:{score in
+                    scores[key(subject)]=score
+                    try? LiveRoomCache.save(scores,token:token,key:"assessment-scores")
+                }).id(key(subject))
+            }else{
+                Form{
+                    Section{Button("‹ Learn",action:onBack);Text("Assessments").font(.title2.bold())}
+                    Section{
+                        Button{general=true}label:{HStack{Text("General knowledge quiz");Spacer();Text(progress.flatMap{$0.attempts>0 ? Int((100*Double($0.correct)/Double($0.attempts)).rounded()):nil}.map{String($0)+"%"} ?? "—").foregroundStyle(.secondary);Image(systemName:"chevron.right").font(.caption)}}
+                    }
+                    Section("School subject assessments"){
+                        if let pack{
+                            Picker("Year / Form",selection:$level){ForEach(pack.levels){l in Text(l.label+" (age "+String(l.typicalAge)+")").tag(l.id)}}
+                            let subjects=Array(Set(pack.questions.filter{$0.minLevel<=level && $0.maxLevel>=level}.map{$0.subject})).sorted()
+                            ForEach(subjects,id:\.self){name in Button{subject=name}label:{HStack{Text(name);Spacer();Text(percent(scores[key(name)])).foregroundStyle(.secondary);Image(systemName:"chevron.right").font(.caption)}}}
+                        }else{Text("Assessments will appear after the first sync.").foregroundStyle(.secondary)}
+                    }
                 }
-            }else if error.isEmpty{ProgressView()}
-        }.task{do{pack=try await liveRequest("/v1/quiz/subject-practice")}catch{if !Task.isCancelled{self.error="Subject practice unavailable."}}}
+            }
+        }.task(id:token){scores=LiveRoomCache.load([String:Int].self,token:token,key:"assessment-scores",maxAge:.infinity) ?? [:];pack=LiveRoomCache.load(SubjectPracticePack.self,token:token,key:"assessment-pack",maxAge:.infinity);progress=LiveRoomCache.load(LearningProgress.self,token:token,key:"assessment-progress");await reload()}
+        .onChange(of:general){_,open in if !open{Task{await reload()}}}
+    }
+    @MainActor private func reload() async{
+        if let fresh:SubjectPracticePack=try? await liveRequest("/v1/quiz/subject-practice"){pack=fresh;try? LiveRoomCache.save(fresh,token:token,key:"assessment-pack")}
+        if let fresh:LearningProgress=try? await liveRequest("/v1/auth/learn/progress",token:token){progress=fresh;try? LiveRoomCache.save(fresh,token:token,key:"assessment-progress")}
+    }
+}
+private struct SubjectAssessmentPage:View {
+    let title:String;let questions:[SubjectPracticePack.Question];let onBack:()->Void;let onComplete:(Int)->Void
+    @State private var index=0
+    @State private var correct=0
+    @State private var answer=""
+    @State private var result:Int?
+    var body:some View{
+        Form{
+            Section{Button("‹ Assessments",action:onBack);Text(title).font(.title2.bold())}
+            if let result{Section("Assessment result"){Text(String(result)+"%").font(.largeTitle.bold());Text(String(correct)+" / "+String(questions.count)+" correct");Button("Try again"){index=0;correct=0;answer="";self.result=nil};Button("Done",action:onBack)}}
+            else if questions.indices.contains(index){
+                let q=questions[index]
+                Section{
+                    ProgressView(value:Double(index),total:Double(max(1,questions.count)))
+                    Text(String(index+1)+"/"+String(questions.count)).font(.caption)
+                    Text(q.prompt).font(.headline)
+                    ForEach(q.options){o in Button(o.text){guard answer.isEmpty else{return};answer=o.id;if o.id==q.correctAnswer{correct+=1}}.disabled(!answer.isEmpty)}
+                    if !answer.isEmpty{Text((answer==q.correctAnswer ? "Correct! ":"Not quite. ")+q.explanation);Button(index+1==questions.count ? "Finish assessment":"Next question"){if index+1==questions.count{let score=Int((100*Double(correct)/Double(questions.count)).rounded());result=score;onComplete(score)}else{index+=1;answer=""}}}
+                }
+            }else{Text("No questions available.")}
+        }
     }
 }
 
