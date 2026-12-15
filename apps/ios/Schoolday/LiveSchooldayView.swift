@@ -1863,13 +1863,13 @@ private struct RoomSenderProfileView:View {
     let onBack:()->Void
     let onChat:(String)->Void
     @State private var profile:RoomSenderProfile?
-    private struct Friend:Decodable{let state:String;let chatEnabled:Bool;let conversationId:String?}
+    private struct Friend:Decodable{let state:String;let chatEnabled:Bool;let conversationId:String?;let reported:Bool?}
     @State private var friend:Friend?
     @State private var friendBusy=false
     @State private var friendError=""
     private var friendPath:String{String(path.dropLast("/profile".count))+"/friend"}
     @MainActor private func refreshFriend() async{do{friend=try await liveRequest(friendPath,token:token);friendError=""}catch{if !Task.isCancelled{friend=nil;friendError="Friend status unavailable."}}}
-    @MainActor private func friendAction(_ action:String) async{guard !friendBusy else{return};friendBusy=true;defer{friendBusy=false};do{let result:Friend=try await liveRequest(friendPath,["action":action],token:token);friend=result;friendError="";if let id=result.conversationId{onChat(id)}}catch{friendError=error.localizedDescription}}
+    @MainActor private func friendAction(_ action:String) async{guard !friendBusy else{return};friendBusy=true;defer{friendBusy=false};do{let result:Friend=try await liveRequest(friendPath,["action":action],token:token);friend=result;friendError=result.reported==true ? "Safety report submitted." : "";if let id=result.conversationId{onChat(id)}}catch{friendError=error.localizedDescription}}
     @ViewBuilder private var actions:some View{
         VStack(alignment:.leading,spacing:8){
             if let friend{
@@ -1882,6 +1882,7 @@ private struct RoomSenderProfileView:View {
                 }
             }
             if !friendError.isEmpty{Text(friendError).font(.caption).foregroundStyle(.secondary)}
+            if friend != nil{HStack{Button("Report"){Task{await friendAction("report")}};if friend?.state != "accepted"{Button("Block"){Task{await friendAction("block")}}}}.font(.caption)}
             Button("Refresh friend status"){Task{await refreshFriend()}}.font(.caption)
         }.disabled(friendBusy)
     }
