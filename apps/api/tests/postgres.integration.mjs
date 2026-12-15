@@ -363,14 +363,16 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.ok(initial.leaders.some(r=>r.fullName==='GAME TESTER 1'&&r.points===101));
  assert.equal((await call(rank+'/visibility',{enabled:'true'},a)).status,400);
  const leaders=(await call(rank,undefined,c)).data.leaders;
- // Ranking contract is top ten; every account participates, with identity visibility enforced below.
+ // Top ten includes every account; unverified peers use session-scoped display names.
  const {rows:[{count:participantCount}]}=await pool.query('SELECT count(*)::int AS count FROM users');
  assert.ok(participantCount>=3);
  assert.equal(leaders.length,Math.min(participantCount,10));
  assert.deepEqual(leaders.map(r=>r.rank),leaders.map((_,i)=>i+1));
  assert.ok(leaders.every((r,i)=>i===0||leaders[i-1].points>=r.points));
- assert.ok(leaders.every(r=>r.institutions.length===0&&(r.fullName==='GAME TESTER 3'||r.fullName==='Member '+r.rank)));
- assert.deepEqual(Object.keys(leaders[0]).sort(),['fullName','id','institutions','points','publicProfile','rank']);
+ assert.ok(leaders.some(r=>r.fullName==='GAME TESTER 3'));
+ assert.ok(leaders.some(r=>r.fullName.startsWith('Learner ')));
+ assert.ok(leaders.every(r=>r.institutions.length===0&&r.displayName===r.fullName&&(r.fullName==='GAME TESTER 3'||r.fullName==='Learner '+r.id.slice(0,6).toUpperCase())));
+ assert.deepEqual(Object.keys(leaders[0]).sort(),['displayName','fullName','id','institutions','points','publicProfile','rank']);
  assert.ok(leaders.every(r=>r.publicProfile===false));
  assert.equal((await call(rank+'/profile/'+leaders[0].id,undefined,c)).data.profile.points,leaders[0].points);
  assert.equal((await call(rank+'/profile/'+leaders[0].id,undefined,a)).status,404);

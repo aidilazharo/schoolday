@@ -75,8 +75,8 @@ class MainActivity:ComponentActivity(){
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
-        // Re-resolve the device-size resource at runtime; the manifest is parsed
-        // at install time and may have resolved only the default phone value.
+        // Resolve phone/tablet orientation at runtime: Android manifest resources
+        // cannot vary by screen-size qualifiers.
         val orientation=resources.getInteger(R.integer.schoolday_screen_orientation)
         if(requestedOrientation!=orientation)requestedOrientation=orientation
         enableEdgeToEdge()

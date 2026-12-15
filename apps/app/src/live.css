@@ -296,3 +296,9 @@
 .live-submenu[open]{margin:auto auto max(8px,env(safe-area-inset-bottom));border-radius:24px;animation:schoolday-menu-rise .28s cubic-bezier(.2,.75,.3,1) both}
 @keyframes schoolday-menu-rise{from{transform:translateY(105%);opacity:.7}to{transform:translateY(0);opacity:1}}
 @media(prefers-reduced-motion:reduce){.live-submenu[open]{animation:none}}
+
+/* Registration selects may contain very long institution names. Constrain their
+   intrinsic width without hiding overflow or changing the signed-in layout. */
+.live-shell:not(.live-workspace),.live-shell:not(.live-workspace)>.live-card,.live-shell:not(.live-workspace) .live-card form,.live-shell:not(.live-workspace) .live-card label{grid-template-columns:minmax(0,1fr)}
+.live-shell:not(.live-workspace) .live-card select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;font:inherit;min-height:44px}
+.live-shell:not(.live-workspace) .live-card .live-check>*{min-width:0}

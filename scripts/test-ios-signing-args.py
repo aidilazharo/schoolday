@@ -50,6 +50,14 @@ for directory, expected in (("values", "1"), ("values-sw600dp", "6")):
 manifest = ET.parse(android / "AndroidManifest.xml")
 ns = "{http://schemas.android.com/apk/res/android}"
 activity = manifest.find(".//activity")
-assert activity is not None and activity.attrib[ns + "screenOrientation"] == "@integer/schoolday_screen_orientation"
+assert activity is not None and ns + "screenOrientation" not in activity.attrib
+main_activity = (android / "java/com/schoolday/app/MainActivity.kt").read_text()
+assert "resources.getInteger(R.integer.schoolday_screen_orientation)" in main_activity
+assert "requestedOrientation=orientation" in main_activity
 assert any(p.attrib.get(ns + "name") == "android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" and p.attrib.get(ns + "value") == "true" for p in activity.findall("property"))
 print("PASS: phone portrait / tablet landscape source configuration")
+with (root / "apps/ios/SchooldayNotificationService-Info.plist").open("rb") as f:
+    extension = plistlib.load(f)
+assert extension["CFBundleVersion"] == "$(CURRENT_PROJECT_VERSION)"
+assert extension["CFBundleShortVersionString"] == "$(MARKETING_VERSION)"
+print("PASS: notification extension version metadata")

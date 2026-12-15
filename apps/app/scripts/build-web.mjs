@@ -1,7 +1,15 @@
 // Derive the release label from the actual checked-out commit whenever full history exists.
 import {execFileSync,spawnSync} from 'node:child_process';
 import {fileURLToPath} from 'node:url';
-import {writeFileSync} from 'node:fs';
+import {writeFileSync,readFileSync,existsSync} from 'node:fs';
+import assert from 'node:assert/strict';
+// The app must build offline from its own source directory. When the API source
+// is present, reject catalogue drift instead of silently using stale data.
+for(const name of ['malaysia-institutions.json','malaysia-mrsm.json']){
+ const local=new URL('../src/data/'+name,import.meta.url);
+ const canonical=new URL('../../api/src/'+name,import.meta.url);
+ if(existsSync(canonical))assert.deepEqual(readFileSync(local),readFileSync(canonical),'Institution catalogue drift: copy '+name+' from apps/api/src into apps/app/src/data');
+}
 const base='d99a6aafc6a71a00fee199893964148ea863985c';
 const cwd=fileURLToPath(new URL('..',import.meta.url));
 function git(...args){try{return execFileSync('git',args,{cwd,encoding:'utf8',stdio:['ignore','pipe','ignore'],timeout:5000}).trim()}catch{return ''}}
