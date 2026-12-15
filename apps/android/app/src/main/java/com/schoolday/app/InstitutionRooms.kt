@@ -63,7 +63,8 @@ internal fun institutionDisplayName(name:String):String {
 private data class InstitutionRoom(val id:String,val name:String,val institutionId:String,val institutionName:String,val role:String,val canPost:Boolean,val logoKey:String,val lastMessage:RoomLine?=null){
     val logoChannel:String get()=when(logoKey){"sk"->"school";"smk"->"secondary";"um"->"university";else->liveInstitutionLogoChannel(institutionId)}
 }
-private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String,val created:Long)
+private data class RoomReaction(val emoji:String,val count:Int,val mine:Boolean)
+private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String,val created:Long,val reactions:List<RoomReaction> = emptyList())
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onMore:()->Unit={},onThreadChanged:(Boolean)->Unit={}){
     var rooms by remember(token){mutableStateOf(emptyList<InstitutionRoom>())}
@@ -300,10 +301,25 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
     val path="/v1/rooms/"+room.id+"/messages"
     var profileMessage by remember(room.id,token){mutableStateOf<String?>(null)}
+    var actionsReady by remember(room.id,token){mutableStateOf(false)}
+    var confirmDelete by remember(room.id,token){mutableStateOf<RoomLine?>(null)}
     suspend fun refresh(){
-        val a=LiveTransport.request(path,token=token).getJSONArray("messages")
-        messages=(0 until a.length()).map{n->val m=a.getJSONObject(n);RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.optLong("created",0L))}
+        val result=LiveTransport.request(path,token=token)
+        actionsReady=result.optBoolean("messageActions")
+        val a=result.getJSONArray("messages")
+        messages=(0 until a.length()).map{n->val m=a.getJSONObject(n);val rs=m.optJSONArray("reactions");RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.optLong("created",0L),(0 until (rs?.length()?:0)).mapNotNull{rs?.optJSONObject(it)?.let{r->RoomReaction(r.getString("emoji"),r.getInt("count"),r.optBoolean("mine"))}})}
         loaded=true;status="";loadPolls();loadMedia()
+    }
+    fun action(m:RoomLine,kind:String,emoji:String?=null){
+        if(busy||!actionsReady)return
+        busy=true;messageActions=null
+        scope.launch{try{
+            val payload=JSONObject().put("action",kind)
+            if(kind=="react")payload.put("emoji",emoji?:JSONObject.NULL)
+            LiveTransport.request(path+"/"+m.id+"/actions",payload,token)
+            if(kind.startsWith("delete"))messages=messages.filter{it.id!=m.id}
+            refresh()
+        }catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Message action not confirmed. Retry."}finally{busy=false}}
     }
     LaunchedEffect(token,room.id){while(true){
         try{if(!busy)refresh()}catch(e:CancellationException){throw e}catch(_:Exception){messages=emptyList();loaded=false;status="Room unavailable. Check access or connection."}
@@ -368,12 +384,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                             Text(poll.optInt("totalVotes").toString()+(if(quiz)" participants" else " total voters"),style=MaterialTheme.typography.bodySmall)
                             if(quiz&&mine.isNotEmpty()){Text(if(mine[0]==poll.optInt("correctChoice",-1))"Correct!" else "Incorrect.",fontWeight=FontWeight.Bold);if(!poll.isNull("explanation"))Text(poll.optString("explanation"),style=MaterialTheme.typography.bodySmall)}
                         }
+                        if(m.reactions.isNotEmpty())Row(horizontalArrangement=Arrangement.spacedBy(3.dp)){m.reactions.take(6).forEach{r->TextButton(enabled=actionsReady&&!busy&&room.canPost,onClick={action(m,"react",if(r.mine)null else r.emoji)},contentPadding=PaddingValues(2.dp)){Text(r.emoji+" "+r.count)}}}
                         if(m.created>0)Text(java.text.DateFormat.getTimeInstance(java.text.DateFormat.SHORT).format(java.util.Date(m.created)),style=MaterialTheme.typography.labelSmall,color=Color(0xFF595959),modifier=Modifier.align(Alignment.End))
                     }
                 }
             }}}
         }
-        messageActions?.let{m->AlertDialog(onDismissRequest={messageActions=null},title={Text("Message actions")},text={Column{Text(m.text.take(200),style=MaterialTheme.typography.bodySmall);if(room.canPost)TextButton(onClick={draft="> "+m.sender.take(100)+": "+m.text.take(350).replace("\n"," ")+"\n\n"+draft;messageActions=null}){Text("↩ Reply with quote")};TextButton(onClick={val clip=attachmentContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager;clip.setPrimaryClip(android.content.ClipData.newPlainText("Schoolday message",m.text));messageActions=null}){Text("Copy text")};if(media[m.id]==null&&polls.none{it.optString("id")==m.id})TextButton(onClick={messageActions=null;val intent=android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,m.text);try{attachmentContext.startActivity(android.content.Intent.createChooser(intent,"Share text"))}catch(_:Exception){status="Sharing unavailable."}}){Text("Share text")};TextButton(onClick={hidden=hidden+m.id;messageActions=null}){Text("Hide in this view")}}},confirmButton={TextButton(onClick={messageActions=null}){Text("Cancel")}})}
+        messageActions?.let{m->AlertDialog(onDismissRequest={messageActions=null},title={Text("Message actions")},text={Column{Text(m.text.take(200),style=MaterialTheme.typography.bodySmall);if(actionsReady&&room.canPost){listOf("👍","❤️","😂","😮","😢","🙏","🔥","🎉","😍","👏","😡","💯").chunked(6).forEach{row->Row{row.forEach{e->TextButton(modifier=Modifier.weight(1f),contentPadding=PaddingValues(0.dp),onClick={action(m,"react",if(m.reactions.any{it.mine&&it.emoji==e})null else e)}){Text(e)}}}}};if(room.canPost)TextButton(onClick={draft="> "+m.sender.take(100)+": "+m.text.take(350).replace("\n"," ")+"\n\n"+draft;messageActions=null}){Text("↩ Reply with quote")};TextButton(onClick={val clip=attachmentContext.getSystemService(android.content.Context.CLIPBOARD_SERVICE) as android.content.ClipboardManager;clip.setPrimaryClip(android.content.ClipData.newPlainText("Schoolday message",m.text));messageActions=null}){Text("Copy text")};if(media[m.id]==null&&polls.none{it.optString("id")==m.id})TextButton(onClick={messageActions=null;val intent=android.content.Intent(android.content.Intent.ACTION_SEND).setType("text/plain").putExtra(android.content.Intent.EXTRA_TEXT,m.text);try{attachmentContext.startActivity(android.content.Intent.createChooser(intent,"Share text"))}catch(_:Exception){status="Sharing unavailable."}}){Text("Share text")};if(actionsReady){TextButton(onClick={action(m,"deleteForMe")}){Text("Delete for me")};if(m.own)TextButton(onClick={messageActions=null;confirmDelete=m}){Text("Delete for everyone",color=MaterialTheme.colorScheme.error)}}else TextButton(onClick={hidden=hidden+m.id;messageActions=null}){Text("Hide in this view")}}},confirmButton={TextButton(onClick={messageActions=null}){Text("Cancel")}})}
+        confirmDelete?.let{m->AlertDialog(onDismissRequest={confirmDelete=null},title={Text("Delete for everyone?")},text={Text("This message will be removed from the group chat.")},confirmButton={TextButton(onClick={confirmDelete=null;action(m,"deleteForEveryone")}){Text("Delete")}},dismissButton={TextButton(onClick={confirmDelete=null}){Text("Cancel")}})}
         if(status.isNotEmpty())Text(status,modifier=Modifier.padding(8.dp),style=MaterialTheme.typography.labelSmall)
         if(room.canPost&&attachmentLabel.isNotEmpty()){
             Column(Modifier.fillMaxWidth().background(Color(0xFFF0EBE3)).padding(8.dp)){
