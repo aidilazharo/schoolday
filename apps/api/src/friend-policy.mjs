@@ -3,7 +3,7 @@
 const normalize=v=>typeof v==='string'?v.trim().toLowerCase():'';
 const validEmail=v=>/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v);
 const parse=(value,fallback)=>{try{return JSON.parse(value||'')}catch{return fallback}};
-const bands=new Set(['child-6-9','child-10-12','teen-13-15','teen-16-17']);
+const bands=new Set(['child-under-6','child-6-9','child-10-12','teen-13-15','teen-16-17']);
 export function friendPolicy(env=process.env){
  const adults=new Set((env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(normalize).filter(validEmail));
  const raw=parse(env.SCHOOLDAY_VERIFIED_STUDENT_FRIEND_COHORTS,{});
@@ -12,18 +12,20 @@ export function friendPolicy(env=process.env){
   const e=normalize(email);if(validEmail(e)&&bands.has(band)&&!adults.has(e))students.set(e,band);
  }
  const rawPairs=parse(env.SCHOOLDAY_VERIFIED_FRIEND_RELATIONSHIPS,[]);
- const pairs=new Set();
+ const pairs=new Map();
  if(Array.isArray(rawPairs))for(const p of rawPairs){
   const a=normalize(p?.adult),b=normalize(p?.student);
-  if(adults.has(a)&&students.has(b)&&['guardian','teacher'].includes(p?.kind))pairs.add(a+'\0'+b);
+  if(adults.has(a)&&students.has(b)&&['guardian','teacher'].includes(p?.kind))pairs.set(a+'\0'+b,p.kind);
  }
  const classified=email=>adults.has(normalize(email))||students.has(normalize(email));
  return {adults,students,classified,decision(a,b){
   a=normalize(a);b=normalize(b);
   if(!a||a===b||!classified(a)||!classified(b))return 'deny';
   if(adults.has(a)&&adults.has(b))return 'allow';
-  if(pairs.has(a+'\0'+b)||pairs.has(b+'\0'+a))return 'allow';
-  if(students.has(a)&&students.get(a)===students.get(b))return 'shared-room';
+  const relationship=pairs.get(a+'\0'+b)||pairs.get(b+'\0'+a);
+  if(relationship==='guardian')return 'allow';
+  if(relationship==='teacher')return 'shared-room';
+  if(students.has(a)&&students.get(a)!=='child-under-6'&&students.get(a)===students.get(b))return 'shared-room';
   return 'deny';
  }};
 }
