@@ -63,7 +63,7 @@ jobs:
           python scripts/generate-logos.py
           command -v xcodegen >/dev/null || brew install xcodegen
           cd apps/ios
-          xcodegen generate
+          xcodegen generate --spec project-communication.yml
       - name: Run iOS unit tests
         working-directory: apps/ios
         run: |
