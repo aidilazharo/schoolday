@@ -14,6 +14,7 @@ import {notificationRoute,enqueueMessage} from './notifications.mjs';
 import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
 import {roomSenderPublicProfile} from './leaderboard.mjs';
+import {roomSenderAvatar} from './avatars.mjs';
 import {registrationIdentity,validRegistrationBirthplace} from './private-identity.mjs';
 import {issueLoginCode,readLoginCodeDigest} from './login-code.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=30*DAY;
@@ -95,6 +96,12 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           const rows=(await pool.query(
             `SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post,last.id AS last_id,last.body AS last_body,last.sender_id AS last_sender,last.name AS last_name,last.created AS last_created FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,left(x.body,160) AS body,x.sender_id,s.name,x.created FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden${actionsReady?visibleToMember:''} ORDER BY x.seq DESC LIMIT 1) last ON true WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY last.created DESC NULLS LAST,i.name,r.kind,r.name,r.id LIMIT 500`,[u.id])).rows;
           return send(res,200,{rooms:rows.map(r=>({id:r.id,name:r.name,kind:r.kind,institutionId:r.institution_id,institutionName:r.institution_name,institutionKind:r.institution_kind,logoKey:r.logo_key,role:r.role,canPost:r.can_post,lastMessage:r.last_id?{id:r.last_id,text:r.last_body,senderName:r.last_name,own:r.last_sender===u.id,created:Number(r.last_created)}:null}))});
+        }
+        const senderAvatar=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages\/([0-9a-f-]{36})\/avatar$/.exec(path);
+        if(senderAvatar&&req.method==='GET'){
+          await rate('rooms:avatar:'+u.id,1200);
+          const image=await roomSenderAvatar({pool,one,storage,viewerId:u.id,roomId:senderAvatar[1],messageId:senderAvatar[2]});
+          return send(res,200,{image});
         }
         const senderProfile=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages\/([0-9a-f-]{36})\/profile$/.exec(path);
         if(senderProfile&&req.method==='GET'){
