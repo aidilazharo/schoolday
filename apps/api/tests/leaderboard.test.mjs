@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {rankingView,roomSenderPublicProfile,nameVisible,defaultNameAdults,rankingInstitution,primaryInstitutionSelection} from '../src/leaderboard.mjs';
+import {rankingDisplay,rankingView,roomSenderPublicProfile,nameVisible,defaultNameAdults,rankingInstitution,primaryInstitutionSelection} from '../src/leaderboard.mjs';
 test('automatic rank views do not expose identity or institutions',()=>{
  const row={id:'private-user',name:'Private Name',institutions:['Private school'],points:'101',rank:'1'};
  const a=rankingView(row,'other','session-a'),b=rankingView(row,'other','session-b');
@@ -50,3 +50,15 @@ test('room-scoped default names are not globally visible and explicit opt-outs r
 test('primary institution is only disclosed to its owner or eligible visible ranking member',()=>{const row={id:'member',primary_institution_id:'my-example'},directory={institutions:[{id:'my-example',name:'Example school'}]},hidden={publicProfile:false},visible={publicProfile:true};assert.deepEqual(rankingInstitution(hidden,row,'other',directory),hidden);assert.deepEqual(rankingInstitution(hidden,row,'member',directory).primaryInstitution,{id:'my-example',name:'Example school'});assert.deepEqual(rankingInstitution(visible,row,'other',directory).primaryInstitution,{id:'my-example',name:'Example school'});assert.deepEqual(rankingInstitution(visible,{...row,primary_institution_id:'missing'},'other',directory),visible)});
 
 test('primary institution selection accepts only directory IDs and explicit clearing',()=>{const directory={institutions:[{id:'my-school',name:'School'}]};assert.equal(primaryInstitutionSelection('my-school',directory),'my-school');assert.equal(primaryInstitutionSelection('',directory),null);assert.equal(primaryInstitutionSelection(null,directory),null);assert.equal(primaryInstitutionSelection('fake',directory),undefined);assert.equal(primaryInstitutionSelection(undefined,directory),undefined)});
+
+test('ranking display names are always populated without exposing protected identities',()=>{
+ const row={id:'private-user',name:'Private Name',points:101,rank:1};
+ const view=rankingView(row,'other','session-a');
+ const ranked=rankingDisplay(view,row,'other');
+ assert.match(ranked.fullName,/^Learner [0-9A-F]{6}$/);
+ assert.equal(ranked.displayName,ranked.fullName);
+ assert.equal(ranked.publicProfile,false);
+ assert.equal(rankingDisplay(rankingView(row,row.id,'session-a'),row,row.id).fullName,'PRIVATE NAME');
+ assert.equal(rankingDisplay(view,row,'other').fullName,ranked.fullName);
+ assert.notEqual(rankingDisplay(rankingView(row,'other','session-b'),row,'other').fullName,ranked.fullName);
+});
