@@ -1022,9 +1022,7 @@ private struct LiveInstitutionThread:View {
                             HStack(alignment:.bottom,spacing:6){
                                 if m.own{Spacer(minLength:42)}
                                 else{
-                                    Text(m.senderName.split(separator:" ").prefix(2).map{String($0.prefix(1))}.joined().uppercased())
-                                        .font(.caption.bold()).foregroundStyle(Color(red:0.25,green:0.13,blue:0.45)).frame(width:30,height:30)
-                                        .background(Color(red:0.91,green:0.85,blue:0.98),in:Circle()).accessibilityHidden(true)
+                                    RoomVoterAvatar(voter:RoomPollVoter(id:m.id,name:m.senderName),path:"/v1/rooms/"+room.id+"/messages/"+m.id+"/avatar",token:token,size:30).accessibilityHidden(true)
                                 }
                                 if photoIDs.contains(m.id) && (photoTypes[m.id] ?? "image/jpeg").hasPrefix("image/"){
                                     VStack(alignment:.leading,spacing:4){
@@ -2781,14 +2779,14 @@ private func registrationNricError(_ raw:String,_ yearText:String)->String?{
 
 private struct RoomVoterAvatar:View{
     struct Photo:Decodable{let image:String?}
-    let voter:RoomPollVoter;let path:String;let token:String
+    let voter:RoomPollVoter;let path:String;let token:String;var size:CGFloat=23
     @State private var image:UIImage?
     var body:some View{
         ZStack{
             Circle().fill(Color.purple.opacity(0.15))
             if let image{Image(uiImage:image).resizable().scaledToFill()}
             else{Text(voter.name.split(whereSeparator:{$0.isWhitespace}).prefix(2).compactMap{$0.first}.map{String($0)}.joined().uppercased()).font(.caption2.bold()).foregroundStyle(.purple)}
-        }.frame(width:23,height:23).clipShape(Circle()).accessibilityLabel(voter.name)
+        }.frame(width:size,height:size).clipShape(Circle()).accessibilityLabel(voter.name)
         .task(id:path+"|"+token){image=nil;if let r:Photo=try? await liveRequest(path,token:token),let encoded=r.image,encoded.count<=350000,let data=Data(base64Encoded:encoded),!Task.isCancelled{image=UIImage(data:data)}}
     }
 }
