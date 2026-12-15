@@ -391,7 +391,7 @@ struct LiveSchooldayView: View {
                                 }
                                 ScrollView{
                                     VStack(alignment:.leading,spacing:4){
-                                        if submenuCategory=="Achievements"{Button("Top 10 rankings"){selectSubmenu("Rankings")}.frame(minHeight:44)}
+                                        if submenuCategory=="Achievements"{Button{selectSubmenu("Rankings")}label:{HStack{Label("Top 10 rankings",systemImage:"trophy");Spacer()}.frame(minHeight:44)};Divider()}
                                         ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18).filter{!["Institutions","Private"].contains($0.id) || submenuCategory != "Connect"}){m in
                                             let available=m.id=="Chats" || m.id=="Institutions" || m.id=="Profile" || m.id=="Quiz" || m.id=="Games" || m.id=="Calls" || m.id=="Friends" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id)
                                             Button{selectSubmenu(m.id)}label:{HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text(available ? (["Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"][m.id] ?? "Open"): "In development").font(.caption).foregroundStyle(Color.black.opacity(0.55))}.frame(minHeight:44).contentShape(Rectangle())}.disabled(!available)
@@ -411,7 +411,7 @@ struct LiveSchooldayView: View {
                             }
                             .environment(\.colorScheme,.light)
                             .accessibilityAction(.escape){showSubmenu=false}
-                            .transition(.move(edge:.bottom))
+                            .transition(.offset(y:geometry.size.height))
                         }
                     }
                     .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom)
@@ -435,8 +435,11 @@ struct LiveSchooldayView: View {
                                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(Color.black).contentShape(Rectangle())
                             }.buttonStyle(.plain).disabled(busy).accessibilityLabel(ModuleNavigation.label(name,"en")).accessibilityAddTraits(selected ? .isSelected:[])
                         }
-                    }.padding(.top,5).background { Color.white.ignoresSafeArea(edges:.bottom) }
-                    .overlay(alignment:.top){Divider()}
+                    }.padding(.vertical,7).padding(.horizontal,8)
+                    .background(.regularMaterial,in:Capsule())
+                    .overlay{Capsule().strokeBorder(Color.white.opacity(0.65),lineWidth:1)}
+                    .shadow(color:.black.opacity(0.13),radius:12,y:4)
+                    .padding(.horizontal,16).padding(.bottom,5)
                 }
             }
         }
@@ -835,7 +838,7 @@ private struct LiveInstitutionRooms:View {
         } catch {
             if Task.isCancelled{return}
             if let e=error as? LiveError,e.status==401 || e.status==403{rooms=[];selected=nil;LiveRoomCache.clear(token:token);self.error="Access unavailable. Sign in again."}
-            else{self.error=rooms.isEmpty ? "Connection unavailable. Retrying…" : "Showing saved chats · reconnecting…"}
+            else{self.error=""}
         }
     }
     @MainActor private func refreshList() async {
@@ -1180,7 +1183,7 @@ private struct LiveInstitutionThread:View {
         }
         .task(id:room.id){
             mediaQueue=LiveMediaOutbox.load(token,room.id)
-            if let cached=LiveRoomCache.load([InstitutionRoomMessage].self,token:token,key:"messages/"+room.id){messages=cached;loaded=true;status="Showing saved messages · syncing…"}
+            if let cached=LiveRoomCache.load([InstitutionRoomMessage].self,token:token,key:"messages/"+room.id){messages=cached;loaded=true;status=""}
             while !Task.isCancelled{
                 do {if !busy {try await refresh();await syncQueuedMedia()}}catch{
                     if Task.isCancelled{return}
@@ -1190,7 +1193,7 @@ private struct LiveInstitutionThread:View {
                         LiveRoomCache.remove(token:token,key:"messages/"+room.id)
                         status="Chat access unavailable. Check your membership or sign in again."
                     }else{
-                        status=loaded ? "Offline · showing saved messages. Reconnecting…" : "No saved messages available. Reconnecting…"
+                        status=""
                     }
                 }
                 do{try await Task.sleep(nanoseconds:8_000_000_000)}catch{return}
@@ -1821,11 +1824,11 @@ private struct LiveMeView:View {
 }
 
 private let liveLearnModules:Set<String>=["Quiz","Courses","Materials","Assignments","Grades","Research"]
-private struct LiveRankMember:Decodable,Identifiable {
-    struct PrimaryInstitution:Decodable{let id:String;let name:String}
+private struct LiveRankMember:Codable,Identifiable {
+    struct PrimaryInstitution:Codable{let id:String;let name:String}
     let id:String;let fullName:String;let points:Int;let rank:Int;let institutions:[String];let publicProfile:Bool?;let primaryInstitution:PrimaryInstitution?
 }
-private struct LiveRankings:Decodable {let leaders:[LiveRankMember];let enabled:Bool;let automatic:Bool?}
+private struct LiveRankings:Codable {let leaders:[LiveRankMember];let enabled:Bool;let automatic:Bool?}
 private struct LiveRankProfile:Decodable {let profile:LiveRankMember}
 private struct RoomSenderProfile:Decodable {let fullName:String;let rank:Int?;let points:Int?;let publicProfile:Bool}
 private struct RoomSenderProfileResponse:Decodable {let profile:RoomSenderProfile}
@@ -1924,20 +1927,19 @@ private struct LiveLeaderboardSection:View {
                 else if data.leaders.isEmpty{Text("No ranked members yet.")}
                 else {
                     ForEach(data.leaders){r in
-                        Button{perform{let response:LiveRankProfile=try await liveRequest(root+"/profile/"+r.id,token:token);profile=response.profile}}label:{
+                        Button{profile=r;perform{let response:LiveRankProfile=try await liveRequest(root+"/profile/"+r.id,token:token);if profile?.id==r.id{profile=response.profile}}}label:{
                             HStack(spacing:10){Text(String(r.rank)).font(.headline.monospacedDigit()).frame(width:24,alignment:.leading);Text(r.fullName).font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,alignment:.leading);Group{if let school=r.primaryInstitution{GroupAvatar(channel:liveInstitutionLogoChannel(school.id),title:school.name,size:36).accessibilityLabel(school.name)}else{Color.clear.frame(width:36,height:36).accessibilityHidden(true)}}.frame(width:42);Text(String(r.points)+" pts").font(.subheadline.bold().monospacedDigit()).frame(width:72,alignment:.trailing)}.foregroundStyle(Color.primary).padding(.vertical,4)
                         }
                     }
                 }
-                Text("Names and primary institutions appear according to each member’s profile visibility settings.").font(.caption).foregroundStyle(.secondary)
-            }else if error.isEmpty{ProgressView()}
+            }else{Text("Rankings will appear after the first sync.").foregroundStyle(.secondary)}
             }
             }}
         }
-        .task(id:token){while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
+         .task(id:token){data=LiveRoomCache.load(LiveRankings.self,token:token,key:"rankings");while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
     }
-    @MainActor private func load() async {error="";do{let next:LiveRankings=try await liveRequest(root,token:token);data=next;if let current=profile{profile=next.leaders.first{$0.id==current.id}}}catch{if !Task.isCancelled{profile=nil;self.error=error.localizedDescription}}}
-    @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;error="";Task{defer{busy=false};do{try await action()}catch{self.error=error.localizedDescription}}}
+    @MainActor private func load() async {error="";do{let next:LiveRankings=try await liveRequest(root,token:token);guard !Task.isCancelled else{return};data=next;try? LiveRoomCache.save(next,token:token,key:"rankings");if let current=profile{profile=next.leaders.first{$0.id==current.id}}}catch{if !Task.isCancelled,let e=error as? LiveError,[401,403].contains(e.status ?? 0){data=nil;profile=nil;LiveRoomCache.remove(token:token,key:"rankings")}}}
+    @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;error="";Task{defer{busy=false};do{try await action()}catch{if let e=error as? LiveError,[401,403].contains(e.status ?? 0){data=nil;profile=nil;LiveRoomCache.remove(token:token,key:"rankings")}}}}
 }
 private struct LearningItem:Codable,Identifiable {
     let id:String;let kind:String
