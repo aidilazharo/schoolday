@@ -74,7 +74,12 @@ class MainActivity:ComponentActivity(){
         }
     }
     override fun onCreate(savedInstanceState:Bundle?){
-        super.onCreate(savedInstanceState);enableEdgeToEdge()
+        super.onCreate(savedInstanceState)
+        // Re-resolve the device-size resource at runtime; the manifest is parsed
+        // at install time and may have resolved only the default phone value.
+        val orientation=resources.getInteger(R.integer.schoolday_screen_orientation)
+        if(requestedOrientation!=orientation)requestedOrientation=orientation
+        enableEdgeToEdge()
         setContent{MaterialTheme(colorScheme=lightColorScheme(primary=Color(0xFF171717),background=Color.White,surface=Color.White)){LiveSchoolday()}}
     }
 }
