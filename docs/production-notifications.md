@@ -43,3 +43,14 @@ For a class, faculty, club or other subgroup, display its canonical subgroup nam
 
 ### Default titles on updated clients
 New registrations from updated iOS, Android and web clients request institution titles by default (migration 014 must already be present). Existing per-account/device preferences are retained, even across session refreshes. A device rebound to another account starts generic; the new account can choose institution titles under the collapsed Notification privacy section. Older clients retain their previous generic default. The optional privacy action is free and is not required for new registrations. Message text and sender names stay hidden; unauthorized and private/test alerts remain generic. OS lock-screen settings apply. Existing users who previously had generic titles can use the privacy action; do not silently overwrite existing preferences. Real-device and CI acceptance remain pending.
+
+## iOS group logo on the lock screen (communication notifications)
+APNs now sends a mutable-content alert with a bundled logo key and opaque room identifier for opted-in, authorized group notifications with supported artwork (SK Cyberjaya, SMK Cyberjaya, Universiti Malaya). The notification service extension uses the existing bundled logo data and Apple's incoming communication intent; no remote image URL, sender identity or message text is exposed. Unbranded, unknown-logo and failed extension notifications remain ordinary Schoolday alerts.
+
+To enable the signed extension:
+1. In Apple Developer Certificates, Identifiers & Profiles, enable Communication Notifications for the parent App ID `com.schoolday.aidilazhar` and regenerate its App Store distribution provisioning profile. Replace GitHub Actions secret `APPLE_PROVISIONING_PROFILE_BASE64`.
+2. Register explicit extension App ID `com.schoolday.aidilazhar.NotificationService`, create an App Store distribution provisioning profile using the same distribution certificate and team, and set its base64-encoded file in GitHub Actions secret `APPLE_NOTIFICATION_PROFILE_BASE64`.
+3. Set repository variables `SCHOOLDAY_IOS_PUSH_ENABLED=true` and `SCHOOLDAY_IOS_COMMUNICATION_NOTIFICATIONS=true`. Trigger the iOS signed release and install the new build. APNs topic remains the parent app bundle ID.
+4. Verify on a physical iPhone, with institution branding enabled, that a new group alert shows the group avatar and generic message body. Verify opt-out, unknown artwork, timeout and normal notification fallback. Apple controls final lock-screen presentation and may also show the small app badge.
+
+The opt-in build preserves existing signed releases when not configured. Existing installed binaries cannot render the communication avatar until replaced. No database migration is required.
