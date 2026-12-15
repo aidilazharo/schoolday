@@ -30,3 +30,26 @@ xcodebuild() { printf '%s\\n' "$@"; }
     assert "/tmp/schoolday signing/Schoolday.xcarchive" in args, args
     assert "CODE_SIGN_STYLE=Manual" in args, args
     print(f"PASS: push flag {flag!r}")
+
+# Guard the device-specific orientation settings alongside release signing checks.
+import plistlib
+import xml.etree.ElementTree as ET
+root = Path(__file__).resolve().parents[1]
+with (root / "apps/ios/Schoolday-Info.plist").open("rb") as f:
+    plist = plistlib.load(f)
+phone = {"UIInterfaceOrientationPortrait"}
+tablet = {"UIInterfaceOrientationLandscapeLeft", "UIInterfaceOrientationLandscapeRight"}
+assert set(plist["UISupportedInterfaceOrientations"]) == phone
+assert set(plist["UISupportedInterfaceOrientations~iphone"]) == phone
+assert set(plist["UISupportedInterfaceOrientations~ipad"]) == tablet
+assert plist["UIRequiresFullScreen"] is True
+android = root / "apps/android/app/src/main"
+for directory, expected in (("values", "1"), ("values-sw600dp", "6")):
+    value = ET.parse(android / "res" / directory / "screen_orientation.xml").find("./integer[@name='schoolday_screen_orientation']")
+    assert value is not None and value.text == expected
+manifest = ET.parse(android / "AndroidManifest.xml")
+ns = "{http://schemas.android.com/apk/res/android}"
+activity = manifest.find(".//activity")
+assert activity is not None and activity.attrib[ns + "screenOrientation"] == "@integer/schoolday_screen_orientation"
+assert any(p.attrib.get(ns + "name") == "android.window.PROPERTY_COMPAT_ALLOW_RESTRICTED_RESIZABILITY" and p.attrib.get(ns + "value") == "true" for p in activity.findall("property"))
+print("PASS: phone portrait / tablet landscape source configuration")
