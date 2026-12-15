@@ -243,18 +243,18 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(kind==='register'&&!registrationEnabled)fail(403,'New account registration is currently closed.');
         if(!email)fail(400,'Enter a valid email address');
         const name=kind==='register'?nameOf(b.fullName):null,nric=kind==='register'?nricOf(b.nric):null;
+        let identity=null;
         if(kind==='register'){
-          if(!name||!nric||b.adult!==true||b.consent!==true)fail(400,'Full name, valid NRIC and registration consent required');
+          if(!name||!nric||b.consent!==true)fail(400,'Full name, valid NRIC and registration consent required');
           if(!validRegistrationBirthplace(nric))fail(400,'NRIC birthplace code is not recognized. Check your number or contact support.');
-          const identity=registrationIdentity(nric,b.birthYear,new Date(clock()));
+          identity=registrationIdentity(nric,b.birthYear,new Date(clock()));
           if(!identity)fail(400,'Enter a valid NRIC and matching birth year.');
-          if(identity.age<18)fail(400,'Registration age requirement not met.');
         }
         await rate('auth:global',120);await rate('auth:email:'+email,5);
         const primaryInstitutionId=kind==='register'&&typeof b.primaryInstitutionId==='string'&&b.primaryInstitutionId?b.primaryInstitutionId:null;
         if(primaryInstitutionId&&!directory?.institutions?.some(i=>i.id===primaryInstitutionId))fail(400,'Choose a valid primary institution from the directory.');
         const nd=nric?digest('nric',nric):null;
-        const adultConfirmed=kind==='register' && registrationIdentity(nric,undefined,new Date(clock()))!==null;
+        const adultConfirmed=Boolean(identity && identity.age>=18 && registrationIdentity(nric,undefined,new Date(clock()))!==null);
         if(nd)await rate('auth:nric:'+nd,5);
         const id=randomUUID();
         const delivery=eligible(kind,email)&&await transaction(async db=>{
