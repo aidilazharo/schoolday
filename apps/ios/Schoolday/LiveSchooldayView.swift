@@ -184,7 +184,7 @@ struct LiveSchooldayView: View {
         NavigationStack {
             Group {
             if let session, page == "Chats" {
-                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms ?? true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0}).id(session.user.id)
+                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms ?? true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0},onChat:{id in let k=SymmetricKey(size:.bits256);pairing=id+"."+k.withUnsafeBytes{Data($0).liveHex};open(id,k);page="Private"}).id(session.user.id)
             } else if let session, page == "Institutions" {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Calls" || page == "Friends" {
@@ -254,7 +254,7 @@ struct LiveSchooldayView: View {
                     if page == "Private" {
                     if service?.capabilities.privateSync == true || (service == nil && accepted && !conversationID.isEmpty) {
                     Section("Private chat") {
-                        Text("Invite a registered user by email. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.").font(.caption)
+                        Text("Only accepted friends can start a private chat. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.").font(.caption)
                         TextField("Recipient email", text: $target).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                         Button("Create invitation") { perform {
                             let c: LiveConversation = try await liveRequest("/v1/chat/invite", ["email":target], token:session.token)
@@ -769,6 +769,7 @@ private struct LiveInstitutionRooms:View {
     let initialRoomID:String?
     let onMore:()->Void
     let onThreadChanged:(Bool)->Void
+    let onChat:(String)->Void
     @State private var rooms:[InstitutionRoomRecord]=[]
     @State private var selected:String?
     @State private var search=""
@@ -803,7 +804,7 @@ private struct LiveInstitutionRooms:View {
             HStack(spacing:0){
                 if wide || current==nil { sidebar.frame(width:wide ? min(max(geo.size.width*0.30,250),390):geo.size.width) }
                 if wide { Divider() }
-                if let current { LiveInstitutionThread(room:current,token:token,back:{selected=nil}).id(current.id) }
+                if let current { LiveInstitutionThread(room:current,token:token,back:{selected=nil},onChat:onChat).id(current.id) }
                 else if wide { Text("Select a school or university room").foregroundStyle(.secondary).frame(maxWidth:.infinity,maxHeight:.infinity) }
             }
         }.onChange(of:current?.id,initial:true){_,value in onThreadChanged(value != nil)}
@@ -914,6 +915,7 @@ private struct LiveInstitutionThread:View {
     let room:InstitutionRoomRecord
     let token:String
     let back:(()->Void)?
+    let onChat:(String)->Void
     @State private var messages:[InstitutionRoomMessage]=[]
     @State private var profileMessage:InstitutionRoomMessage?
     @State private var messageSearch=""
@@ -982,7 +984,7 @@ private struct LiveInstitutionThread:View {
     private var path:String { "/v1/rooms/"+room.id+"/messages" }
     var body:some View {
         if let message=profileMessage{
-            RoomSenderProfileView(path:path+"/"+message.id+"/profile",token:token,onBack:{profileMessage=nil}).id(message.id)
+            RoomSenderProfileView(path:path+"/"+message.id+"/profile",token:token,onBack:{profileMessage=nil},onChat:onChat).id(message.id)
         }else if showSubgroups{LiveSubgroupsView(roomID:room.id,token:token,onBack:{showSubgroups=false})}
         else{chatBody}
     }
@@ -1829,6 +1831,7 @@ private struct RoomSenderProfile:Decodable {let fullName:String;let rank:Int?;le
 private struct RoomSenderProfileResponse:Decodable {let profile:RoomSenderProfile}
 private struct SchooldayPublicProfileContent:View{
     let name:String;let rank:Int?;let points:Int?;let visible:Bool
+    var friendActions:AnyView?=nil
     var initials:String{name.split(whereSeparator:{$0.isWhitespace}).prefix(2).map{String($0.prefix(1))}.joined().uppercased()}
     var body:some View{
         ScrollView{
@@ -1839,6 +1842,7 @@ private struct SchooldayPublicProfileContent:View{
                         .padding(.leading,14).padding(.top,-55).accessibilityHidden(true)
                     Text(name).font(.title2.bold()).padding(.horizontal,14).padding(.top,8)
                     Text("Schoolday member").font(.subheadline).foregroundStyle(.secondary).padding(.horizontal,14).padding(.bottom,16)
+                    if let friendActions{friendActions.padding(.horizontal,14).padding(.bottom,16)}
                 }
                 Divider()
                 VStack(alignment:.leading,spacing:14){
@@ -1857,18 +1861,42 @@ private struct RoomSenderProfileView:View {
     let path:String
     let token:String
     let onBack:()->Void
+    let onChat:(String)->Void
     @State private var profile:RoomSenderProfile?
+    private struct Friend:Decodable{let state:String;let chatEnabled:Bool;let conversationId:String?}
+    @State private var friend:Friend?
+    @State private var friendBusy=false
+    @State private var friendError=""
+    private var friendPath:String{String(path.dropLast("/profile".count))+"/friend"}
+    @MainActor private func refreshFriend() async{do{friend=try await liveRequest(friendPath,token:token);friendError=""}catch{if !Task.isCancelled{friend=nil;friendError="Friend status unavailable."}}}
+    @MainActor private func friendAction(_ action:String) async{guard !friendBusy else{return};friendBusy=true;defer{friendBusy=false};do{let result:Friend=try await liveRequest(friendPath,["action":action],token:token);friend=result;friendError="";if let id=result.conversationId{onChat(id)}}catch{friendError=error.localizedDescription}}
+    @ViewBuilder private var actions:some View{
+        VStack(alignment:.leading,spacing:8){
+            if let friend{
+                switch friend.state{
+                case "none":Button{Task{await friendAction("add")}}label:{Label("Add friend",systemImage:"person.badge.plus")}.buttonStyle(.borderedProminent)
+                case "incoming":HStack{Button("Accept friend"){Task{await friendAction("accept")}}.buttonStyle(.borderedProminent);Button("Decline"){Task{await friendAction("decline")}}.buttonStyle(.bordered)}
+                case "outgoing":HStack{Text("Friend request sent").foregroundStyle(.secondary);Button("Cancel"){Task{await friendAction("remove")}}}
+                case "accepted":HStack{Label("Friends",systemImage:"checkmark.circle");Button("Message"){Task{await friendAction("chat")}}.buttonStyle(.borderedProminent).disabled(!friend.chatEnabled);Menu("More"){Button("Remove friend",role:.destructive){Task{await friendAction("remove")}};Button("Block",role:.destructive){Task{await friendAction("block")}}}}
+                default:Text("Friend requests unavailable for this account.").font(.caption).foregroundStyle(.secondary)
+                }
+            }
+            if !friendError.isEmpty{Text(friendError).font(.caption).foregroundStyle(.secondary)}
+            Button("Refresh friend status"){Task{await refreshFriend()}}.font(.caption)
+        }.disabled(friendBusy)
+    }
     @State private var status="Loading profile…"
     var body:some View{
         VStack(spacing:0){
             HStack{Button(action:onBack){Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel("Back to chat");Text("Public profile").font(.headline);Spacer()}.padding(.horizontal,8).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
             Divider()
-            if let profile{SchooldayPublicProfileContent(name:profile.fullName,rank:profile.rank,points:profile.points,visible:profile.publicProfile)}
+            if let profile{SchooldayPublicProfileContent(name:profile.fullName,rank:profile.rank,points:profile.points,visible:profile.publicProfile,friendActions:AnyView(actions))}
             else{VStack{Text(status);Spacer()}.padding().frame(maxWidth:.infinity)}
         }.frame(maxWidth:.infinity,maxHeight:.infinity).task(id:path){
             profile=nil;status="Loading profile…"
             do{let response:RoomSenderProfileResponse=try await liveRequest(path,token:token);if !Task.isCancelled{profile=response.profile;status=""}}
             catch{if !Task.isCancelled{status="Public profile unavailable."}}
+            if profile != nil{await refreshFriend()}
         }
     }
 }
