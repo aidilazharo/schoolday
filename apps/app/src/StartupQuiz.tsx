@@ -7,10 +7,10 @@ function validQuestion(q:Question,scored:boolean){
  if(!q||typeof q.id!=='string'||!q.id||typeof q.prompt!=='string'||!q.prompt||!Array.isArray(q.options)||q.options.length<2||q.options.some(o=>typeof o?.id!=='string'||!o.id||typeof o.text!=='string'||!o.text)||new Set(q.options.map(o=>o.id)).size!==q.options.length)return false;
  return scored?Number.isSafeInteger(q.slot)&&Number.isSafeInteger(q.bankVersion)&&Number.isFinite(q.balance)&&typeof q.settled==='boolean':q.options.some(o=>o.id===q.correctAnswer);
 }
-export function StartupQuiz({token,request}:{token?:string;request:Request}){
+export function StartupQuiz({token,request,embedded=false,onDone}:{token?:string;request:Request;embedded?:boolean;onDone?:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),lock=useRef(false);
  const [open,setOpen]=useState(true),[q,setQ]=useState<Question|null>(null),[result,setResult]=useState<string|null>(null),[detail,setDetail]=useState(''),[balance,setBalance]=useState<number|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false),[selected,setSelected]=useState(''),[attempt,setAttempt]=useState(0);
- useEffect(()=>{const el=dialog.current;if(open&&el&&!el.open)el.showModal();else if(!open&&el?.open)el.close()},[open]);
+ useEffect(()=>{if(embedded)return;const el=dialog.current;if(open&&el&&!el.open)el.showModal();else if(!open&&el?.open)el.close()},[open,embedded]);
  useEffect(()=>{let active=true;setError('');setQ(null);setSelected('');setResult(null);setDetail('');
   const load=async()=>{try{if(token){const v=await request<Question>('/v1/auth/startup-quiz/v2',{},token);if(!validQuestion(v,true))throw Error('Invalid scored question');if(active){setQ(v);setBalance(v.balance??null)}}
    else{const pack=await request<{questions:Question[]}>('/v1/quiz/quick-practice');const valid=pack.questions.filter(q=>validQuestion(q,false));const next=valid[Math.floor(Math.random()*valid.length)];if(!next)throw Error();if(active)setQ(next)}
@@ -25,7 +25,7 @@ export function StartupQuiz({token,request}:{token?:string;request:Request}){
    else{const correct=q.options.find(o=>o.id===q.correctAnswer);setResult(selected===q.correctAnswer?'Correct!':'Incorrect.');setDetail('Correct answer: '+(correct?.text??'')+' · '+(q.explanation??'')+' Sign in to earn points.')}
   }catch(e){if(e&&typeof e==='object'&&'status' in e&&e.status===400){setQ(null);setSelected('');setError('This question is no longer valid. Load a new question; no new score was recorded.')}else setError('Score not confirmed. Retry the answer or reload the question to check its status.')}finally{lock.current=false;setBusy(false)}
  }
- return <>{token&&balance!==null&&open&&<p role="status">Activity points: {balance}</p>}<dialog ref={dialog} className="startup-quiz live-card" aria-labelledby="startup-title" onCancel={e=>{e.preventDefault();if(!busy)setOpen(false)}} onClose={()=>setOpen(false)}>
+ const content=<>
  <div className="startup-header"><h2 id="startup-title">Quick quiz</h2><span>{token?'Learning points':'Practice'}</span></div>
  <p className="startup-rules">{token?'Correct +1 · Incorrect −1 · Skip 0':'Practice mode · Sign in to earn points'}</p>
  {q&&!q.settled&&<><p className="startup-subject">{q.subject}</p><h3>{q.prompt}</h3>{q.image&&<img className="startup-image" src={q.image.data} alt={q.image.alt}/>}
@@ -33,6 +33,7 @@ export function StartupQuiz({token,request}:{token?:string;request:Request}){
  {q?.settled&&<p role="status">Points already recorded for this interval. Try again in a few minutes.</p>}
  {!q&&!error&&<p role="status">Downloading question…</p>}{result!==null&&<div className="startup-feedback" role="status"><strong>{result}</strong><p>{detail}</p></div>}{error&&<p role="alert">{error}</p>}
  <div className="startup-actions">{error&&<button type="button" disabled={busy} onClick={()=>setAttempt(n=>n+1)}>{q?'Load question again':'Retry download'}</button>}{q&&!q.settled&&result===null&&<button type="button" className="startup-submit" disabled={!selected||busy} onClick={()=>void answer()}>{busy?'Checking…':'Submit answer'}</button>}
- <button type="button" className="startup-skip" disabled={busy} onClick={()=>setOpen(false)}>{result!==null||q?.settled?'Continue':'Skip'}</button></div>
- </dialog></>;
+ <button type="button" className="startup-skip" disabled={busy} onClick={()=>{if(embedded)onDone?.();else setOpen(false)}}>{result!==null||q?.settled?'Continue':'Skip'}</button></div>
+ </>;
+ return <>{token&&balance!==null&&open&&<p role="status">Activity points: {balance}</p>}{embedded?<section className="startup-quiz live-card">{content}</section>:<dialog ref={dialog} className="startup-quiz live-card" aria-labelledby="startup-title" onCancel={e=>{e.preventDefault();if(!busy)setOpen(false)}} onClose={()=>setOpen(false)}>{content}</dialog>}</>;
 }
