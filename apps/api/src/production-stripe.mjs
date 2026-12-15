@@ -30,13 +30,14 @@ export async function productionRoute({path,req,res,user,pool,one,body,transacti
  const id=user.id;
  if(path===root&&req.method==='GET'){
   await rate('production-wallet:read:'+id,120);
-  const authorized=await hasVerifiedPurchaseAuthorization(pool,id,clock());
+  const now=clock();
+  const authorized=await hasVerifiedPurchaseAuthorization(pool,id,now);
+  const nativeAuthorized=await hasVerifiedPurchaseAuthorization(pool,id,now,'apple');
   await reconcileNative({pool,one,transaction,user,env,clock,fail});
   const native=nativeProviders(env);
-  // Only coarse status for the authenticated buyer; never return secrets or
-  // change the authorization/settlement policy.
-  const purchaseStatus={authorized,apple:!authorized?'authorization_required':env.SCHOOLDAY_APPLE_LIVE_CHECKOUT!=='true'?'checkout_disabled':!native.apple?'configuration_required':'ready'};
-  return send(res,200,{mode:'production',accountId:id,providers:{stripe:authorized&&productionStripeEnabled(env),google:authorized&&native.google,apple:authorized&&native.apple},purchaseStatus,packages,...await wallet(pool,one,id)});
+  // Report per-provider eligibility without exposing identity details.
+  const purchaseStatus={authorized:nativeAuthorized,stripeAuthorized:authorized,apple:!nativeAuthorized?'authorization_required':env.SCHOOLDAY_APPLE_LIVE_CHECKOUT!=='true'?'checkout_disabled':!native.apple?'configuration_required':'ready'};
+  return send(res,200,{mode:'production',accountId:id,providers:{stripe:authorized&&productionStripeEnabled(env),google:nativeAuthorized&&native.google,apple:nativeAuthorized&&native.apple},purchaseStatus,packages,...await wallet(pool,one,id)});
  }
  if(req.method!=='POST')fail(404,'Payment action unavailable');
  await rate('production-wallet:write:'+id,30);
@@ -56,12 +57,12 @@ export async function productionRoute({path,req,res,user,pool,one,body,transacti
  }
  if(path!==root+'/stripe/checkout')fail(404,'Production provider unavailable');
  if(!productionStripeEnabled(env))fail(503,'Live checkout not enabled');
- if(!await hasVerifiedPurchaseAuthorization(pool,id,clock()))fail(403,'Verified adult purchase authorization required');
+ if(!await hasVerifiedPurchaseAuthorization(pool,id,clock()))fail(403,'Adult or independently verified purchase authorization required');
  const p=packages.find(x=>x.id===b.productId);
  if(!p||typeof b.orderId!=='string'||!uuid.test(b.orderId)||b.confirmRealPayment!==true)fail(400,'Confirm the real payment and valid package');
  const intent=await transaction(async db=>{
   await userLock(db,id);
-  if(!await hasVerifiedPurchaseAuthorization(db,id,clock()))fail(403,'Verified adult purchase authorization required');
+  if(!await hasVerifiedPurchaseAuthorization(db,id,clock()))fail(403,'Adult or independently verified purchase authorization required');
   await db.query('INSERT INTO production_checkout_intents(id,user_id,product_id,amount_minor,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT DO NOTHING',[b.orderId,id,p.id,p.amountSen,clock()]);
   const i=await one(db,'SELECT * FROM production_checkout_intents WHERE id=$1',[b.orderId]);
   if(!i||i.user_id!==id||i.product_id!==p.id||clock()-Number(i.created)>1800000)fail(409,'Checkout expired or unavailable');
