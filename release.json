@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 743,
+  "total_commit_count": 745,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -7089,25 +7089,58 @@
           "Fix iOS store screenshot dimensions, capture native review assets and verify publication"
         ]
       }
+    },
+    {
+      "source_sha": "549842e8bbaf2e90247c0e3d18c6cec139ac1cb6",
+      "tags": [
+        "schoolday-published/ios/v0.0.439/549842e8bbaf2e90247c0e3d18c6cec139ac1cb6"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "ios"
+      ],
+      "github_releases": [],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "73eb1cbb8c129c1d0cee8b4d29a1417b86f700ea",
+          "date": "2026-12-16T16:22:00+08:00",
+          "subject": "chore(api): declare initial API source version 0.0.1"
+        },
+        {
+          "sha": "bcb90dca167fb638b9624d95c31b1e764ca2a738",
+          "date": "2026-12-16T21:10:05+08:00",
+          "subject": "fix(auth): retain reusable 30-day login codes and update Brevo email and tests"
+        },
+        {
+          "sha": "549842e8bbaf2e90247c0e3d18c6cec139ac1cb6",
+          "date": "2026-12-16T21:30:57+08:00",
+          "subject": "feat(ios): add local Dynamic Island Live Activities and signed widget opt-in"
+        }
+      ],
+      "changes": [
+        "chore(api): declare initial API source version 0.0.1",
+        "fix(auth): retain reusable 30-day login codes and update Brevo email and tests",
+        "feat(ios): add local Dynamic Island Live Activities and signed widget opt-in"
+      ],
+      "changes_by_category": {
+        "Build, testing and maintenance": [
+          "chore(api): declare initial API source version 0.0.1"
+        ],
+        "Fixes": [
+          "fix(auth): retain reusable 30-day login codes and update Brevo email and tests"
+        ],
+        "Features": [
+          "feat(ios): add local Dynamic Island Live Activities and signed widget opt-in"
+        ]
+      }
     }
   ],
   "unreleased": {
-    "commit_count": 1,
-    "commits": [
-      {
-        "sha": "73eb1cbb8c129c1d0cee8b4d29a1417b86f700ea",
-        "date": "2026-12-16T16:22:00+08:00",
-        "subject": "chore(api): declare initial API source version 0.0.1"
-      }
-    ],
-    "changes": [
-      "chore(api): declare initial API source version 0.0.1"
-    ],
-    "changes_by_category": {
-      "Build, testing and maintenance": [
-        "chore(api): declare initial API source version 0.0.1"
-      ]
-    }
+    "commit_count": 0,
+    "commits": [],
+    "changes": [],
+    "changes_by_category": {}
   },
   "draft_releases": [],
   "unresolved_releases": [],

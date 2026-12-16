@@ -5,13 +5,29 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **743**. Release groups: **80**.
+Tracked source commits: **745**. Release groups: **81**.
 
 ## Unreleased
+
+No additional source commits.
+
+## schoolday-published/ios/v0.0.439/549842e8bbaf2e90247c0e3d18c6cec139ac1cb6
+
+Status: **tagged** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/549842e8bbaf2e90247c0e3d18c6cec139ac1cb6)
+
+Platform publishing markers: ios
 
 ### Build, testing and maintenance
 
 - chore(api): declare initial API source version 0.0.1
+
+### Fixes
+
+- fix(auth): retain reusable 30-day login codes and update Brevo email and tests
+
+### Features
+
+- feat(ios): add local Dynamic Island Live Activities and signed widget opt-in
 
 ## schoolday-published/ios/v0.0.438/03c6cc4870e682243a806bd5a044ebc807171523
 
