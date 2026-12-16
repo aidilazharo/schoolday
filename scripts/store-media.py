@@ -4,7 +4,9 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1] / "store-listing/screenshots"
 APPLE_SIZES = {"APP_IPHONE_67": {(1320,2868),(1290,2796),(1260,2736)},
-               "APP_IPAD_PRO_3GEN_129": {(2064,2752),(2048,2732)}}
+               "APP_IPHONE_61": {(1179,2556),(1206,2622)},
+               "APP_IPHONE_65": {(1284,2778),(1242,2688)},
+               "APP_IPAD_PRO_3GEN_129": {(2064,2752),(2048,2732),(2752,2064),(2732,2048)}}
 ANDROID_TYPES = {"phoneScreenshots", "sevenInchScreenshots", "tenInchScreenshots"}
 
 def load(platform, manifest):

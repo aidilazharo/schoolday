@@ -241,7 +241,48 @@ def apple_sync_media(session, loc_id, media):
         for name, raw in files:
             if name not in present:
                 apple_upload_screenshot(session, set_id, name, raw)
-        print("Apple screenshot set synchronized; verify asset processing in App Store Connect")
+        verify_apple_set(session, set_id, desired)
+        print(f"Apple screenshot set {display}: {len(desired)} assets processed and verified")
+
+def verify_apple_set(session, set_id, desired=None, attempts=12, interval=10):
+    """Wait for Apple processing, verifying exact reviewed checksums when supplied."""
+    for attempt in range(attempts):
+        rows = list(apple_pages(session, "/v1/appScreenshotSets/" + quote(set_id, safe="") + "/appScreenshots"))
+        attrs = [row["attributes"] for row in rows]
+        states = [(a.get("assetDeliveryState") or {}).get("state") for a in attrs]
+        if "FAILED" in states:
+            raise StoreError("Apple screenshot processing failed; inspect the asset in App Store Connect")
+        if attrs and all(state == "COMPLETE" for state in states):
+            if desired is not None and (
+                len(attrs) != len(desired) or
+                {a.get("fileName"): a.get("sourceFileChecksum") for a in attrs} != desired
+            ):
+                raise StoreError("Apple screenshot checksum or count verification mismatch")
+            return len(attrs)
+        if attempt + 1 < attempts:
+            time.sleep(interval)
+    raise StoreError("Apple screenshot assets are absent or not yet processed; listing is not verified")
+
+
+def verify_apple_required_media(session, loc_id):
+    sets = {row["attributes"]["screenshotDisplayType"]: row["id"]
+            for row in apple_pages(session, "/v1/appStoreVersionLocalizations/" + quote(loc_id, safe="") + "/appScreenshotSets")}
+    required = [("APP_IPHONE_61",), ("APP_IPHONE_67", "APP_IPHONE_65"), ("APP_IPAD_PRO_3GEN_129",)]
+    missing = [" or ".join(group) for group in required if not any(kind in sets for kind in group)]
+    if missing:
+        raise StoreError("Missing required English (UK) screenshot sets: " + ", ".join(missing)
+                         + "; capture, review and commit native assets before rerunning")
+    for group in required:
+        candidates = [sets[kind] for kind in group if kind in sets]
+        for set_id in candidates:
+            rows = list(apple_pages(session, "/v1/appScreenshotSets/" + quote(set_id, safe="") + "/appScreenshots"))
+            if rows:
+                verify_apple_set(session, set_id)
+                break
+        else:
+            raise StoreError("Empty English (UK) screenshot set: " + " or ".join(group))
+    print("English (UK) iPhone medium, iPhone large and iPad screenshot sets verified")
+
 
 def apple_sync(session, manifest, screenshots=None):
     screenshots = screenshots or {}
@@ -258,6 +299,7 @@ def apple_sync(session, manifest, screenshots=None):
             continue
         version_id = quote(version["id"], safe="")
         locales = list(apple_pages(session, "/v1/appStoreVersions/" + version_id + "/appStoreVersionLocalizations", {"limit": 50}))
+        uk_draft = False
         for localization in locales:
             current = localization["attributes"]
             language = manifest["iosLocales"].get(current["locale"])
@@ -269,10 +311,14 @@ def apple_sync(session, manifest, screenshots=None):
             if state in DRAFT:
                 wanted["description"] = item["description"]
             loc_id = localization["id"]
+            if state in DRAFT and current["locale"] == "en-GB":
+                uk_draft = True
             if state in DRAFT and current["locale"] in screenshots:
                 apple_sync_media(session, loc_id, screenshots[current["locale"]])
             patch = delta(current, wanted)
             if not patch:
+                if state in DRAFT and current["locale"] == "en-GB":
+                    verify_apple_required_media(session, loc_id)
                 continue
             payload = {"data": {"type": "appStoreVersionLocalizations", "id": loc_id, "attributes": patch}}
             url = APPLE + "/v1/appStoreVersionLocalizations/" + quote(loc_id, safe="")
@@ -281,6 +327,10 @@ def apple_sync(session, manifest, screenshots=None):
             if delta(actual, wanted):
                 raise StoreError("Apple listing verification mismatch")
             count += 1
+            if state in DRAFT and current["locale"] == "en-GB":
+                verify_apple_required_media(session, loc_id)
+        if state in DRAFT and not uk_draft:
+            print("English (UK) localization absent; existing editable localizations only")
     print(f"iOS listing: {count} localization(s) changed; existing editable versions only")
 
 

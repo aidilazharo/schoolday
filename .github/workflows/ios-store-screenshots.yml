@@ -1,0 +1,68 @@
+name: iOS store screenshot capture
+on:
+  push:
+    branches: [main]
+    paths:
+      - 'apps/ios/**'
+      - 'scripts/export-ios-store-screenshots.py'
+      - 'scripts/store-media.py'
+      - '.github/workflows/ios-store-screenshots.yml'
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: ios-store-screenshot-capture
+  cancel-in-progress: true
+jobs:
+  capture:
+    runs-on: xcode-27
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - display: APP_IPHONE_61
+            device: 'iPhone 17 Pro'
+          - display: APP_IPHONE_67
+            device: 'iPhone 17 Pro Max'
+          - display: APP_IPAD_PRO_3GEN_129
+            device: 'iPad Pro 13-inch (M5)'
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - run: python3 scripts/ios-sdk.py select
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - name: Prepare simulator build
+        run: |
+          python -m pip install -r scripts/logo-requirements.txt
+          python scripts/generate-logos.py
+          command -v xcodegen >/dev/null || brew install xcodegen
+          cd apps/ios
+          xcodegen generate
+      - name: Capture actual iOS application
+        env:
+          DEVICE: ${{ matrix.device }}
+          DISPLAY: ${{ matrix.display }}
+          SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
+        run: |
+          set -euo pipefail
+          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,os,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS-" in k for x in d[k] if x["name"]==os.environ["DEVICE"] and x.get("isAvailable")))')
+          xcrun simctl shutdown "$udid" || true
+          xcrun simctl erase "$udid"
+          xcrun simctl boot "$udid"
+          xcrun simctl bootstatus "$udid" -b
+          xcrun simctl status_bar "$udid" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
+          trap 'xcrun simctl shutdown "$udid" || true' EXIT
+          xcodebuild -project apps/ios/Schoolday.xcodeproj -scheme SchooldayStoreScreenshots -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/store.xcresult" CODE_SIGNING_ALLOWED=NO SCHOOLDAY_API_URL="$SCHOOLDAY_API_URL" test
+          xcrun xcresulttool export attachments --path "$RUNNER_TEMP/store.xcresult" --output-path "$RUNNER_TEMP/store-attachments"
+          python scripts/export-ios-store-screenshots.py "$RUNNER_TEMP/store-attachments" "$RUNNER_TEMP/reviewed-candidates" "$DISPLAY"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schoolday-ios-screenshots-${{ matrix.display }}
+          path: ${{ runner.temp }}/reviewed-candidates/
+          if-no-files-found: error
+          retention-days: 30

@@ -95,6 +95,36 @@ class ListingTests(unittest.TestCase):
                 listing.apple_sync_media(None,"locale",media)
             req.assert_not_called()
 
+    def test_apple_schoolday_display_dimensions(self):
+        self.assertIn((1206, 2622), listing.assets.APPLE_SIZES["APP_IPHONE_61"])
+        self.assertIn((1179, 2556), listing.assets.APPLE_SIZES["APP_IPHONE_61"])
+        self.assertIn((2752, 2064), listing.assets.APPLE_SIZES["APP_IPAD_PRO_3GEN_129"])
+
+    def test_apple_required_media_missing_is_not_success(self):
+        with patch.object(listing, "apple_pages", return_value=[]):
+            with self.assertRaisesRegex(listing.StoreError, "Missing required"):
+                listing.verify_apple_required_media(None, "locale")
+
+    def test_apple_processing_pending_then_complete(self):
+        def row(state):
+            return {"attributes": {"fileName": "01-welcome.png", "sourceFileChecksum": "hash",
+                                   "assetDeliveryState": {"state": state}}}
+        with patch.object(listing, "apple_pages", side_effect=[[row("PROCESSING")], [row("COMPLETE")]]):
+            self.assertEqual(listing.verify_apple_set(None, "set", {"01-welcome.png": "hash"}, attempts=2, interval=0), 1)
+
+    def test_apple_processing_failure_and_checksum_mismatch(self):
+        for state, error in [("FAILED", "processing failed"), ("COMPLETE", "checksum")]:
+            row = {"attributes": {"fileName": "01-welcome.png", "sourceFileChecksum": "wrong",
+                                  "assetDeliveryState": {"state": state}}}
+            with patch.object(listing, "apple_pages", return_value=[row]):
+                with self.assertRaisesRegex(listing.StoreError, error):
+                    listing.verify_apple_set(None, "set", {"01-welcome.png": "hash"}, attempts=1)
+
+    def test_apple_empty_set_is_not_success(self):
+        with patch.object(listing, "apple_pages", return_value=[]):
+            with self.assertRaisesRegex(listing.StoreError, "absent"):
+                listing.verify_apple_set(None, "set", attempts=1)
+
     def test_apple_live_only_promotion(self):
         m = listing.load_manifest()
         promo = m["content"]["en"]["promo"]
