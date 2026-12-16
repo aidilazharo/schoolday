@@ -793,7 +793,7 @@
     {
       "id": "SD-039",
       "area": "Games",
-      "title": "Chess, tic-tac-toe and 3D game production integration",
+      "title": "Schoolday World replaces Tic-Tac-Toe; retain existing Chess",
       "priority": "P2",
       "status": "partial",
       "dependsOn": [
@@ -802,12 +802,12 @@
         "SD-028"
       ],
       "platform": "all",
-      "acceptance": "Private authorized games, WebGPU/WebGL fallback, native integration and battery tests.",
+      "acceptance": "Superseded 3D scope by SD-090–SD-099; replace all visible Tic-Tac-Toe game entry points with Schoolday World once a playable offline MVP passes cross-platform acceptance; preserve historic game results and point ledger; retain Chess and other unrelated games. Reject new legacy Tic-Tac-Toe sessions after cutover while allowing safe completion of existing matches.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "User requested replacement on 2026-12-16. Track new implementation under SD-090–SD-099; do not claim legacy replacement until acceptance passes."
     },
     {
       "id": "SD-040",
@@ -1796,6 +1796,181 @@
       "autoEligible": false,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+    },
+    {
+      "id": "SD-090",
+      "area": "Schoolday World",
+      "title": "Game engine and Tic-Tac-Toe replacement",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [],
+      "platform": "Web + Android + iOS + API as applicable",
+      "acceptance": "Implement shared Babylon.js TypeScript offline playable original 3D obstacle course MVP, avatar movement/camera/touch/keyboard, local assets and save/checkpoint; integrate in web, Android and iOS via bundled local content, respect phone portrait and tablet landscape. Replace Tic-Tac-Toe launchers only after playable fallback tested; preserve historical results and points, retain Chess; no new legacy matches after cutover. Feature flag and rollback; automated tests and device acceptance.",
+      "evidence": [],
+      "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+    },
+    {
+      "id": "SD-091",
+      "area": "Schoolday World",
+      "title": "Avatar and virtual school campus",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-090"
+      ],
+      "platform": "Web + Android + iOS + API as applicable",
+      "acceptance": "Original low-poly avatar customization, virtual campus, collision, accessibility and low-power graphics; offline assets and local saves.",
+      "evidence": [],
+      "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+    },
+    {
+      "id": "SD-092",
+      "area": "Schoolday World",
+      "title": "Offline game catalogue and sandbox",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-090",
+        "SD-091"
+      ],
+      "platform": "Web + Android + iOS + API as applicable",
+      "acceptance": "Add obstacle courses, block-building, racing, school sports and learning adventures incrementally; deterministic local progress; downloadable validated GLB/JSON content with quotas.",
+      "evidence": [],
+      "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+    },
+    {
+      "id": "SD-093",
+      "area": "Schoolday World",
+      "title": "Child safety and moderation foundation",
+      "priority": "P0",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-090"
+      ],
+      "platform": "Web + Android + iOS + API as applicable",
+      "acceptance": "Institution-only rooms by default, age-appropriate access, report/block, rate limits, approved assets, parent/teacher controls, moderation audit, data minimization and restricted communications; independent review before public multiplayer or UGC.",
+      "evidence": [],
+      "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+    },
+    {
+      "id": "SD-094",
+      "area": "Schoolday World",
+      "title": "Authoritative multiplayer game server",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-091",
+        "SD-093"
+      ],
+      "platform": "Web + Android + iOS + API as applicable",
+      "acceptance": "Colyseus WebSocket rooms with existing Schoolday auth, server authority, institution membership checks, reconnect, anti-cheat, no TURN dependency; load and abuse tests; offline single player remains usable.",
+      "evidence": [],
+      "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+    },
+    {
+      "id": "SD-095",
+      "area": "Schoolday World",
+      "title": "Points, inventory and tournaments",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-092",
+        "SD-094"
+      ],
+      "platform": "Web + Android + iOS + API as applicable",
+      "acceptance": "Integrate existing wallet with idempotent server-validated rewards, no client-trusted offline credit, no paid random items, gambling, cash-out or pay-to-win; preserve legacy ledger; independent wallet and safeguarding review.",
+      "evidence": [],
+      "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+    },
+    {
+      "id": "SD-096",
+      "area": "Schoolday World",
+      "title": "Schoolday Studio world editor",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-092",
+        "SD-093"
+      ],
+      "platform": "Web + Android + iOS + API as applicable",
+      "acceptance": "Offline drag/drop block and terrain editor, validated versioned JSON rules, undo/redo, local preview, asset allowlist and quotas; no arbitrary user code.",
+      "evidence": [],
+      "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+    },
+    {
+      "id": "SD-097",
+      "area": "Schoolday World",
+      "title": "Visual programming and AI-assisted creation",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-096"
+      ],
+      "platform": "Web + Android + iOS + API as applicable",
+      "acceptance": "Constrained visual logic and moderated AI-generated draft worlds, schema validation, no arbitrary code, protect minors' data, manual approval.",
+      "evidence": [],
+      "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+    },
+    {
+      "id": "SD-098",
+      "area": "Schoolday World",
+      "title": "Moderated world publishing and collaboration",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-094",
+        "SD-096",
+        "SD-097"
+      ],
+      "platform": "Web + Android + iOS + API as applicable",
+      "acceptance": "Private drafts, teacher review and moderation before catalogue publication, reporting/takedown, permissions, versioning and safe collaboration.",
+      "evidence": [],
+      "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+    },
+    {
+      "id": "SD-099",
+      "area": "Schoolday World",
+      "title": "Cross-platform performance and production release",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-095",
+        "SD-098"
+      ],
+      "platform": "Web + Android + iOS + API as applicable",
+      "acceptance": "Web Android iOS device acceptance, memory/battery/frame rate/load/security regression, offline sync, orientations, accessibility, store compliance; release gates and release.json/RELEASE_NOTES.md reflect actual commits; no false completion.",
+      "evidence": [],
+      "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
     }
   ]
 }
