@@ -125,6 +125,12 @@ try{
    const groupResult=sidebar.locator('.live-inline-directory').getByRole('button',{name:/FIXTURE COMMUNITY/});
    assert.ok(!(await groupResult.textContent()).includes('(FC)'));
    await groupResult.click();
+   // Joining is local-first: wait for the background sync to authorize the room,
+   // then explicitly open the joined conversation rather than the directory result.
+   const syncedRoom=sidebar.locator('.live-chat-row').filter({has:page.getByText('FIXTURE COMMUNITY',{exact:true})});
+   await syncedRoom.waitFor({state:'visible',timeout:45000});
+   assert.ok(joined,'The background join request must reach the API');
+   await syncedRoom.click();
    await detail.getByRole('heading',{name:'FIXTURE COMMUNITY',exact:true}).waitFor();
    const composer=detail.getByLabel('Room message',{exact:true});
    await composer.waitFor();
