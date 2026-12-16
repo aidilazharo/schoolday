@@ -4,7 +4,7 @@ import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 import {createAccountRoutes} from '../src/accounts.mjs';
 import {createApi} from '../src/server.mjs';
-test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verification and logout',async t=>{
+test('PostgreSQL registration, reusable login codes, duplicate identity, atomic registration and logout',async t=>{
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
   const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
   const mail=new Map(),email='pilot@example.invalid',other='duplicate@example.invalid';
@@ -74,11 +74,22 @@ test('PostgreSQL adult pilot OTP, duplicate identity, one-time concurrent verifi
   const closed=async(path,data)=>{const r=await fetch('http://127.0.0.1:'+closedServer.address().port+path,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(data)});return {status:r.status,data:await r.json()}};
   assert.equal((await closed('/v1/auth/register',register)).status,403);
   assert.equal((await closed('/v1/auth/verify',{requestId:pending.data.requestId,code:mail.get(other)})).status,400);
-  const login=await closed('/v1/auth/login',{email});assert.equal(login.status,200);
-  assert.equal((await closed('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get(email)})).status,200);
+  const login=await closed('/v1/auth/login',{email});assert.equal(login.status,200);assert.equal(mail.get(email),code);
+  const firstLogin=await closed('/v1/auth/verify',{requestId:login.data.requestId,code});assert.equal(firstLogin.status,200);assert.equal(firstLogin.data.welcomePointsGranted,0);
+  const anotherLogin=await closed('/v1/auth/verify',{requestId:login.data.requestId,code});assert.equal(anotherLogin.status,200);assert.equal(anotherLogin.data.user.id,session.user.id);assert.notEqual(anotherLogin.data.token,firstLogin.data.token);
+  const sentAgain=await call('/v1/auth/login',{email});assert.equal(sentAgain.status,200);assert.equal(mail.get(email),code);
+  const retained=(await pool.query('SELECT expires,attempts FROM challenges WHERE id=$1',[sentAgain.data.requestId])).rows[0];assert.equal(Number(retained.expires),originalExpiry);assert.equal(Number(retained.attempts),1);
+  assert.equal((await call('/v1/auth/verify',{requestId:sentAgain.data.requestId,code})).status,200);
+  now=originalExpiry;
+  assert.equal((await call('/v1/auth/verify',{requestId:sentAgain.data.requestId,code})).status,400);
+  const renewed=await call('/v1/auth/login',{email});assert.equal(renewed.status,200);
+  const fresh=(await pool.query('SELECT expires,attempts FROM challenges WHERE id=$1',[renewed.data.requestId])).rows[0];assert.equal(Number(fresh.expires),now+30*86400000);assert.equal(Number(fresh.attempts),0);
+  const renewedSession=await call('/v1/auth/verify',{requestId:renewed.data.requestId,code:mail.get(email)});assert.equal(renewedSession.status,200);
+  assert.equal((await call('/v1/auth/login-code/revoke',{},renewedSession.data.token)).status,200);
+  assert.equal((await call('/v1/auth/verify',{requestId:renewed.data.requestId,code:mail.get(email)})).status,400);
 });
 
-test('public registration accepts new emails without approval and preserves OTP and duplicate protections',async t=>{
+test('public registration accepts new emails without approval and preserves login-code and duplicate protections',async t=>{
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
   const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
   const mail=new Map();
@@ -104,7 +115,7 @@ test('public registration accepts new emails without approval and preserves OTP 
   assert.equal(mail.size,0);
   assert.equal((await call('/v1/auth/register',{...register,nric:'910101010087'})).status,200);
   assert.equal(mail.size,0);
-  const login=await call('/v1/auth/login',{email:register.email});assert.equal(login.status,200);
+  const login=await call('/v1/auth/login',{email:register.email});assert.equal(login.status,200);assert.equal(mail.get(register.email),code);
   assert.equal((await call('/v1/auth/verify',{requestId:login.data.requestId,code:mail.get(register.email)})).status,200);
   // A valid younger user can register without an adult assertion; forged assertions never grant adult eligibility.
   const minorYear=new Date().getUTCFullYear()-12;

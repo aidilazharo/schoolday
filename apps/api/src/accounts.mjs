@@ -17,7 +17,7 @@ import {roomSenderPublicProfile} from './leaderboard.mjs';
 import {roomSenderAvatar} from './avatars.mjs';
 import {roomFriendRoute,acceptedFriend} from './room-friends.mjs';
 import {registrationIdentity,validRegistrationBirthplace} from './private-identity.mjs';
-import {issueLoginCode,readLoginCodeDigest} from './login-code.mjs';
+import {issueLoginCode,readLoginCodeDigest,promoteRegistrationCode} from './login-code.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=30*DAY;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
@@ -293,6 +293,17 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(delivery){try{await sendCode(email,delivery.code,{expiresAt:delivery.expires})}catch{fail(503,'Email delivery unavailable. Try again later.')}}
         return send(res,200,{requestId:id,message:'If eligible, a login code has been sent.'});
       }
+      if(path==='/v1/auth/login-code/revoke'){
+        const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
+        const u=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
+        if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
+        await rate('login-code:revoke:'+u.id,5,DAY);
+        await transaction(async db=>{
+          await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['schoolday-auth:'+u.email]);
+          await db.query('DELETE FROM challenges WHERE email=$1 AND kind=$2',[u.email,'login']);
+        });
+        return send(res,200,{revoked:true});
+      }
       if(path==='/v1/auth/verify'){
         const b=await body(req);
         if(typeof b.requestId!=='string'||!uuid.test(b.requestId)||typeof b.code!=='string'||!/^\d{6}$/.test(b.code))fail(400,'Invalid or expired code');
@@ -306,13 +317,21 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           if(wanted.length!==got.length||!timingSafeEqual(wanted,got)){
             await db.query('UPDATE challenges SET attempts=attempts+1 WHERE id=$1',[r.id]);return null;
           }
-          await db.query('DELETE FROM challenges WHERE id=$1',[r.id]);
           let welcomePointsGranted=0;
           if(r.kind==='register'){
+            // Registration remains single-use; login codes remain reusable until their fixed expiry.
+            await db.query('DELETE FROM challenges WHERE id=$1',[r.id]);
             // Read the actual database default from the newly inserted row. Legacy schemas report zero; never invent or re-award points on login.
             const u=await db.query("INSERT INTO users(id,name,email,nric_digest,created,nric_adult_confirmed,primary_institution_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id, COALESCE((to_jsonb(users)->>'welcome_points')::integer,0) AS welcome_points",[randomUUID(),r.name,r.email,r.nric_digest,clock(),r.nric_adult_confirmed===true,r.primary_institution_id??null]);
             if(!u.rowCount)return null;
             welcomePointsGranted=Number(u.rows[0].welcome_points);
+            if(eligible('login',r.email)){
+              const loginId=randomUUID(),stored=promoteRegistrationCode({digest,previous:r,id:loginId,code:b.code});
+              if(stored){
+                await db.query('DELETE FROM challenges WHERE email=$1 AND kind=$2',[r.email,'login']);
+                await db.query('INSERT INTO challenges(id,email,kind,name,nric_digest,code_digest,expires,attempts,nric_adult_confirmed,primary_institution_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[loginId,r.email,'login',null,null,stored,r.expires,r.attempts,false,null]);
+              }
+            }
           }
           const u=await one(db,'SELECT id,name,email FROM users WHERE email=$1',[r.email]);if(!u)return null;
           const token=randomBytes(32).toString('hex'),expiresAt=clock()+SESSION_AGE;

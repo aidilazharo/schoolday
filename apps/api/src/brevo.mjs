@@ -10,7 +10,7 @@ export function createBrevoSender(env, fetcher=fetch, warn=console.warn) {
     try {
       const response=await fetcher('https://api.brevo.com/v3/smtp/email',{
         method:'POST',headers:{'api-key':key,'Content-Type':'application/json','Accept':'application/json'},
-        body:JSON.stringify({sender:{email:sender,name},to:[{email:recipient}],subject:'Schoolday login code',textContent:text,htmlContent:html,...(reply?{replyTo:{email:reply}}:{}),tags:['schoolday-otp']}),
+        body:JSON.stringify({sender:{email:sender,name},to:[{email:recipient}],subject:'Schoolday – Your Login Code',textContent:text,htmlContent:html,...(reply?{replyTo:{email:reply}}:{}),tags:['schoolday-login-code']}),
         signal:AbortSignal.timeout(10000),redirect:'error'
       });
       if(response.status!==201) {
