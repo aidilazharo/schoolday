@@ -145,6 +145,7 @@ struct LiveSchooldayView: View {
     @State private var menuCategory = "Connect"
     @State private var submenuCategory = "Connect"
     @State private var showSubmenu = false
+    private let menuHorizontalInset:CGFloat = 16
     private func selectSubmenu(_ destination:String){menuCategory=submenuCategory;joinedRoomID=nil;page=destination;nearbyEnabled=false;showSubmenu=false}
     private func returnToSubmenu(){submenuCategory=menuCategory;joinedRoomID=nil;page="Chats";nearbyEnabled=false;showSubmenu=true}
     @State private var menuOpen = false
@@ -246,7 +247,7 @@ struct LiveSchooldayView: View {
                         Button{menuCategory="Achievements";page="Rankings"}label:{HStack{Label("Rankings",systemImage:"trophy");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
                     }
                     Section("Privacy & account"){PrivateProfileControls(token:session.token)}
-                    Section("Primary institution"){PrimaryInstitutionSettingView(token:session.token)}
+                    Section("Primary institution"){PrimaryInstitutionSettingView(token:session.token).id(session.user.id)}
                     Section{Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)}
                     LivePaymentSections(token: session.token).id(session.user.id)
                     Section("About Schoolday"){
@@ -410,10 +411,12 @@ struct LiveSchooldayView: View {
                             .frame(maxHeight:min(geometry.size.height * 0.68,CGFloat(84 + 50 * (SchoolModules.destinations(submenuCategory,"",minor:false,age:18).filter{!["Institutions","Private"].contains($0.id) || submenuCategory != "Connect"}.count + (submenuCategory=="Achievements" ? 1:0)))))
                             .foregroundStyle(Color.black).tint(Color.black)
                             .background {
-                                UnevenRoundedRectangle(topLeadingRadius:24,topTrailingRadius:24)
+                                RoundedRectangle(cornerRadius:24)
                                     .fill(Color.white)
                                     .shadow(color:.black.opacity(0.12),radius:12,y:-4)
                             }
+                            .padding(.horizontal,menuHorizontalInset)
+                            .padding(.bottom,5)
                             .environment(\.colorScheme,.light)
                             .accessibilityAction(.escape){showSubmenu=false}
                             .transition(.offset(y:geometry.size.height))
@@ -444,7 +447,7 @@ struct LiveSchooldayView: View {
                     .background(.regularMaterial,in:Capsule())
                     .overlay{Capsule().strokeBorder(Color.white.opacity(0.65),lineWidth:1)}
                     .shadow(color:.black.opacity(0.13),radius:12,y:4)
-                    .padding(.horizontal,16).padding(.bottom,5)
+                    .padding(.horizontal,menuHorizontalInset).padding(.bottom,5)
                 }
             }
         }
@@ -1840,7 +1843,7 @@ private struct LiveMeView:View {
 private let liveLearnModules:Set<String>=["Quiz","Courses","Materials","Assignments","Grades","Research"]
 private struct LiveRankMember:Codable,Identifiable {
     struct PrimaryInstitution:Codable{let id:String;let name:String}
-    let id:String;let fullName:String;let points:Int;let rank:Int;let institutions:[String];let publicProfile:Bool?;let primaryInstitution:PrimaryInstitution?
+    let id:String;let fullName:String;let points:Int;let rank:Int;let institutions:[String];let publicProfile:Bool?;let primaryInstitution:PrimaryInstitution?;let displayName:String?
 }
 private struct LiveRankings:Codable {let leaders:[LiveRankMember];let enabled:Bool;let automatic:Bool?}
 private struct LiveRankProfile:Decodable {let profile:LiveRankMember}
@@ -1942,7 +1945,7 @@ private struct LiveLeaderboardSection:View {
                 else {
                     ForEach(data.leaders){r in
                         Button{profile=r;perform{let response:LiveRankProfile=try await liveRequest(root+"/profile/"+r.id,token:token);if profile?.id==r.id{profile=response.profile}}}label:{
-                            HStack(spacing:10){Text(String(r.rank)).font(.headline.monospacedDigit()).frame(width:24,alignment:.leading);Text(r.fullName).font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,alignment:.leading);Group{if let school=r.primaryInstitution{GroupAvatar(channel:liveInstitutionLogoChannel(school.id),title:school.name,size:36).accessibilityLabel(school.name)}else{Color.clear.frame(width:36,height:36).accessibilityHidden(true)}}.frame(width:42);Text(String(r.points)+" pts").font(.subheadline.bold().monospacedDigit()).frame(width:72,alignment:.trailing)}.foregroundStyle(Color.primary).padding(.vertical,4)
+                            HStack(spacing:10){Text(String(r.rank)).font(.headline.monospacedDigit()).frame(width:24,alignment:.leading);Text(r.displayName ?? r.fullName).font(.subheadline.weight(.semibold)).fixedSize(horizontal:false,vertical:true).frame(maxWidth:.infinity,alignment:.leading);Group{if let school=r.primaryInstitution{GroupAvatar(channel:liveInstitutionLogoChannel(school.id),title:school.name,size:36).accessibilityHidden(false).accessibilityLabel(school.name)}else{Color.clear.frame(width:36,height:36).accessibilityHidden(true)}}.frame(width:42);Text(String(r.points)+" pts").font(.subheadline.bold().monospacedDigit()).frame(width:72,alignment:.trailing)}.foregroundStyle(Color.primary).padding(.vertical,4)
                         }
                     }
                 }
@@ -3013,35 +3016,65 @@ private struct PrimaryInstitutionSettingView:View{
  @State private var ready=false
  @State private var busy=false
  @State private var loading=true
+ @State private var editing=false
  @State private var reload=0
  @State private var status=""
  private let path="/v1/auth/awards/leaderboard/primary-institution"
- private var options:[PublicInstitution]{Array(schools.filter{$0.id==selected || query.isEmpty || $0.name.localizedCaseInsensitiveContains(query)}.sorted{a,b in if a.id==selected{return b.id != selected};if b.id==selected{return false};return a.name<b.name}.prefix(100))}
+ private var options:[PublicInstitution]{
+  let search=query.trimmingCharacters(in:.whitespacesAndNewlines)
+  return Array(schools.filter{$0.id==selected || search.isEmpty || ($0.name+" "+($0.canonicalName ?? "")+" "+($0.state ?? "")+" "+($0.code ?? "")).localizedCaseInsensitiveContains(search)}.sorted{a,b in if a.id==selected{return b.id != selected};if b.id==selected{return false};return a.name.localizedCaseInsensitiveCompare(b.name) == .orderedAscending}.prefix(100))
+ }
  var body:some View{
   Group{
-  if let saved{Text(saved.name).font(.subheadline)}
-  if loading{ProgressView("Loading institutions…")}
-  if !loading && !ready{Button("Retry loading institutions"){reload+=1}}
-  if ready{
-   TextField("Search institutions",text:$query)
-   Picker("Primary institution",selection:$selected){Text("Not selected").tag("");ForEach(options){Text($0.name).tag($0.id)}}
-   Text("Shown in rankings according to your profile visibility settings. Self-declared affiliation.").font(.caption).foregroundStyle(.secondary)
-   Button("Save institution"){Task{await save()}}.disabled(busy || selected==(saved?.id ?? ""))
-  }
-  if !status.isEmpty{Text(status).font(.caption)}
+   Button{
+    editing.toggle()
+   }label:{
+    HStack(spacing:12){
+     if let saved{GroupAvatar(channel:liveInstitutionLogoChannel(saved.id),title:saved.name,size:44)}
+     else{Image(systemName:"building.2").font(.title2).frame(width:44,height:44)}
+     VStack(alignment:.leading,spacing:4){
+      Text(saved?.name ?? (ready ? "Not selected":"Primary institution")).font(.subheadline.weight(.semibold)).fixedSize(horizontal:false,vertical:true)
+      Text("Edit primary institution").font(.caption).foregroundStyle(.secondary)
+     }
+     Spacer()
+     Image(systemName:editing ? "chevron.up":"chevron.down").font(.caption.weight(.semibold))
+    }.foregroundStyle(Color.primary).contentShape(Rectangle())
+   }.buttonStyle(.plain).accessibilityLabel("Edit primary institution")
+   if editing{
+    TextField("Search institutions",text:$query).autocorrectionDisabled()
+    Picker("Select institution",selection:$selected){
+     Text("Not selected").tag("")
+     if !selected.isEmpty && !options.contains(where:{$0.id==selected}){Text(saved?.name ?? "Current institution").tag(selected)}
+     ForEach(options){Text($0.name).tag($0.id)}
+    }
+    if loading{ProgressView("Checking saved institution…")}
+    if !loading && !ready{Button("Check saved institution"){reload+=1}.disabled(busy)}
+    Button("Save institution"){Task{await save()}}.disabled(!ready || busy || selected==(saved?.id ?? ""))
+    if !ready && !loading{Text("You can browse the local directory. Connect to save your choice.").font(.caption).foregroundStyle(.secondary)}
+   }
+   if !status.isEmpty{Text(status).font(.caption).foregroundStyle(.secondary)}
   }.task(id:token+":"+String(reload)){await load()}
  }
  @MainActor private func load() async{
   loading=true;ready=false;status="";defer{loading=false}
+  let cached=InstitutionDirectoryCache.read()
+  schools=cached?.pack.institutions ?? RegistrationPresentation.bundledInstitutions()
   do{
    let value:Selection=try await liveRequest(path,token:token)
-   saved=value.primaryInstitution;selected=saved?.id ?? ""
-   let cached=InstitutionDirectoryCache.read()
-   let pack:PublicInstitutionPack
-   do{pack=try await InstitutionDirectoryCache.refresh(cached).0}catch{guard !Task.isCancelled,let cached else{throw error};pack=cached.pack;status="Using cached institutions."}
    guard !Task.isCancelled else{return}
-   schools=pack.institutions;ready=true
-  }catch{if !Task.isCancelled{status="Primary institution unavailable. Retry to load the directory."}}
+   saved=value.primaryInstitution
+   selected=saved?.id ?? ""
+   ready=true
+  }catch{if !Task.isCancelled{status="Saved institution could not be checked."}}
+  if let (pack,_)=try? await InstitutionDirectoryCache.refresh(cached),!Task.isCancelled{schools=pack.institutions}
  }
- @MainActor private func save() async{busy=true;defer{busy=false};do{let v:Selection=try await liveRequest(path,["primaryInstitutionId":selected],token:token);saved=v.primaryInstitution;status="Primary institution saved."}catch{status="Unable to save institution."}}
+ @MainActor private func save() async{
+  guard ready,!busy else{return}
+  busy=true;defer{busy=false}
+  do{
+   let v:Selection=try await liveRequest(path,["primaryInstitutionId":selected],token:token)
+   guard !Task.isCancelled else{return}
+   saved=v.primaryInstitution;selected=saved?.id ?? "";status="Primary institution saved.";editing=false
+  }catch{status="Unable to save institution. Try again when connected."}
+ }
 }
