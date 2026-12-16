@@ -69,8 +69,13 @@ def request(session, method, url, **kwargs):
             status = error.get("status")
             details = error.get("details", [])
             reasons = {d.get("reason") for d in details if isinstance(d, dict) and isinstance(d.get("reason"), str)}
-            if "CHANGES_ALREADY_IN_REVIEW" in reasons:
+            message = str(error.get("message", "")).lower()
+            if "CHANGES_ALREADY_IN_REVIEW" in reasons or "already have changes in review" in message:
                 reason = "; changes already in review: wait for review completion"
+            elif operation == "edits.commit" and response.status_code == 400 and "changesnotsentforreview" in message:
+                reason = "; Play rejected the review submission setting; check Publishing overview and SCHOOLDAY_GOOGLE_LISTING_SEND_FOR_REVIEW"
+            elif operation == "edits.commit" and response.status_code == 400 and ("app content" in message or "declaration" in message):
+                reason = "; complete required app content declarations in Play Console"
             elif status in ("INVALID_ARGUMENT", "FAILED_PRECONDITION", "PERMISSION_DENIED", "NOT_FOUND", "RESOURCE_EXHAUSTED", "ABORTED"):
                 reason = "; " + status
         except (ValueError, TypeError, AttributeError):
@@ -83,7 +88,7 @@ def delta(current, wanted):
     return {key: value for key, value in wanted.items() if current.get(key) != value}
 
 
-def google_sync(session, manifest, icon=None, screenshots=None):
+def google_sync(session, manifest, icon=None, screenshots=None, *, send_for_review=False):
     screenshots = screenshots or {}
     if icon is not None and (not icon.startswith(b"\x89PNG\r\n\x1a\n") or len(icon)>1024*1024):
         raise StoreError("Invalid Google Play icon")
@@ -144,7 +149,7 @@ def google_sync(session, manifest, icon=None, screenshots=None):
             return
         request(session, "POST", path + ":validate")
         # Only the operator-enabled, serialized listing workflow may reach this commit.
-        request(session, "POST", path + ":commit", params={"changesNotSentForReview": "true", "changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
+        request(session, "POST", path + ":commit", params={"changesNotSentForReview": "false" if send_for_review else "true", "changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
         committed = True
         print(f"Android listing edit committed: {changed} localization(s); check Play Console review status")
     finally:
@@ -355,7 +360,8 @@ def main():
             scopes=["https://www.googleapis.com/auth/androidpublisher"],
         )
         with AuthorizedSession(credentials) as session:
-            google_sync(session, manifest, (ROOT / "store-listing/generated/icon.png").read_bytes(), assets.load("android", manifest))
+            google_sync(session, manifest, (ROOT / "store-listing/generated/icon.png").read_bytes(), assets.load("android", manifest),
+                        send_for_review=os.environ.get("SCHOOLDAY_GOOGLE_LISTING_SEND_FOR_REVIEW") == "true")
     else:
         import jwt
         import requests

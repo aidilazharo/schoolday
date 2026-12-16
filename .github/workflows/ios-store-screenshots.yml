@@ -5,6 +5,8 @@ on:
     paths:
       - 'apps/ios/**'
       - 'scripts/export-ios-store-screenshots.py'
+      - 'scripts/select-ios-screenshot-simulator.py'
+      - 'scripts/test-ios-screenshot-simulator.py'
       - 'scripts/store-media.py'
       - '.github/workflows/ios-store-screenshots.yml'
   workflow_dispatch:
@@ -38,6 +40,7 @@ jobs:
           python-version: '3.12'
       - name: Prepare simulator build
         run: |
+          python scripts/test-ios-screenshot-simulator.py
           python -m pip install -r scripts/logo-requirements.txt
           python scripts/generate-logos.py
           command -v xcodegen >/dev/null || brew install xcodegen
@@ -50,7 +53,7 @@ jobs:
           SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
         run: |
           set -euo pipefail
-          udid=$(xcrun simctl list devices available -j | python3 -c 'import json,os,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS-" in k for x in d[k] if x["name"]==os.environ["DEVICE"] and x.get("isAvailable")))')
+          udid=$(python3 scripts/select-ios-screenshot-simulator.py "$DISPLAY" "$DEVICE")
           xcrun simctl shutdown "$udid" || true
           xcrun simctl erase "$udid"
           xcrun simctl boot "$udid"

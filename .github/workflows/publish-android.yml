@@ -175,6 +175,7 @@ jobs:
       - name: Synchronize reviewed store metadata
         env:
           SCHOOLDAY_STORE_LISTINGS_ENABLED: ${{ vars.SCHOOLDAY_STORE_LISTINGS_ENABLED }}
+          SCHOOLDAY_GOOGLE_LISTING_SEND_FOR_REVIEW: ${{ vars.SCHOOLDAY_GOOGLE_LISTING_SEND_FOR_REVIEW }}
           GH_TOKEN: ${{ github.token }}
           GOOGLE_PLAY_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_PLAY_SERVICE_ACCOUNT_JSON }}
         run: |

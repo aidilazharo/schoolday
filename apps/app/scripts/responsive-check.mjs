@@ -77,13 +77,16 @@ try{
     const data=p.endsWith('/list')?{conversations:[{id,peerEmail:'contact@example.invalid',accepted:true,incoming:false,updated:Date.now()}]}:p.endsWith('/join')?{conversationId:id}:method==='GET'?{accepted:true,messages:[]}:{ok:true};
     await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
-   let joined=false;
+   let joined=false,allowJoin=false;
    const communityId='community-'+'a'.repeat(64);
    await page.route(base+'/v1/institutions/MY*',route=>route.fulfill({status:route.request().method()==='OPTIONS'?204:200,...(route.request().method()==='OPTIONS'?{}:{json:{schemaVersion:1,country:'MY',version:'0123456789abcdef',coverage:'featured-only',institutions:[{id:'fixture-community',name:'Fixture Community (FC)',kind:'school',level:'primary',featured:true}]}}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}}));
    await page.route(base+'/v1/rooms/**',async route=>{
     const p=route.request().url(),method=route.request().method();
     const rooms=[{id:'school-fixture-class',name:'Class 5 Ruby',kind:'class',institutionId:'school-fixture',institutionName:'Fixture School',institutionKind:'school',logoKey:null,role:'teacher',canPost:true,lastMessage:{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}},{id:'uni-fixture-course',name:'Research Methods',kind:'course',institutionId:'uni-fixture',institutionName:'Fixture University',institutionKind:'university',logoKey:null,role:'student',canPost:false}];
-    if(p.endsWith('/community/join')&&method==='POST')joined=true;
+    if(p.endsWith('/community/join')&&method==='POST'){
+     if(!allowJoin){await route.fulfill({status:503,json:{error:'Fixture temporarily unavailable'},headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true'}});return}
+     joined=true;
+    }
     if(joined)rooms.push({id:communityId,name:'Fixture Community (FC)',kind:'wall',institutionId:'fixture-community',institutionName:'Fixture Community (FC)',institutionKind:'school',logoKey:null,role:'administrator',canPost:true});
     const data=p.endsWith('/community/join')?{roomId:communityId,role:'administrator'}:p.endsWith('/list')?{rooms}:p.endsWith('/photos')?{photos:[],testSendEnabled:false,videoSendEnabled:false}:p.endsWith('/polls')?{polls:[]}:method==='GET'?{messages:[{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}],messageActions:true}:{ok:true};
     await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
@@ -125,6 +128,15 @@ try{
    const groupResult=sidebar.locator('.live-inline-directory').getByRole('button',{name:/FIXTURE COMMUNITY/});
    assert.ok(!(await groupResult.textContent()).includes('(FC)'));
    await groupResult.click();
+   // Joining is offline-first on web, Android and iOS: persist locally, then sync.
+   await groupResult.getByText('school · Requested',{exact:true}).waitFor();
+   assert.ok(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('schoolday.group-joins.')&&JSON.parse(localStorage.getItem(k)||'[]').includes('fixture-community'))));
+   allowJoin=true;
+   // The membership button is itself the .live-chat-row element.
+   const member=sidebar.locator('button.live-chat-row').filter({hasText:'FIXTURE COMMUNITY'});
+   await member.waitFor({timeout:45000});
+   await search.fill('');
+   await member.click();
    await detail.getByRole('heading',{name:'FIXTURE COMMUNITY',exact:true}).waitFor();
    const composer=detail.getByLabel('Room message',{exact:true});
    await composer.waitFor();
