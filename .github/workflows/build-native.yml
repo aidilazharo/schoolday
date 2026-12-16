@@ -83,7 +83,7 @@ jobs:
           python scripts/generate-logos.py
       - run: brew install xcodegen
       - working-directory: apps/ios
-        run: xcodegen generate
+        run: xcodegen generate --spec project-live-activities.yml
       - name: iOS simulator build and unit tests
         working-directory: apps/ios
         run: |

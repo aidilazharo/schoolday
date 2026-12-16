@@ -10,9 +10,11 @@ work=$(mktemp -d "${RUNNER_TEMP:-${TMPDIR:-/tmp}}/schoolday-sign.XXXXXXXX")
 keychain="$work/signing.keychain-db"
 profile_path=''
 extension_profile_path=''
+live_profile_path=''
 cleanup() {
   if [[ -n "$profile_path" ]]; then rm -f "$profile_path"; fi
   if [[ -n "$extension_profile_path" ]]; then rm -f "$extension_profile_path"; fi
+  if [[ -n "$live_profile_path" ]]; then rm -f "$live_profile_path"; fi
   security delete-keychain "$keychain" >/dev/null 2>&1 || true
   rm -rf "$work"
 }
@@ -101,6 +103,38 @@ PY
 else
   xcodegen generate --spec project.yml
 fi
+# Live Activities require a separate App Store widget profile. Opt in without breaking existing releases.
+if [[ "${SCHOOLDAY_IOS_LIVE_ACTIVITIES:-false}" == true ]]; then
+  : "${APPLE_LIVE_ACTIVITY_PROFILE_BASE64:?Missing Live Activity widget provisioning profile}"
+  printf '%s' "$APPLE_LIVE_ACTIVITY_PROFILE_BASE64" | base64 -D > "$work/live.mobileprovision"
+  unset APPLE_LIVE_ACTIVITY_PROFILE_BASE64
+  security cms -D -i "$work/live.mobileprovision" > "$work/live.plist"
+  live_bundle="$BUNDLE_ID.LiveActivityWidget"
+  live_uuid=$(/usr/libexec/PlistBuddy -c 'Print UUID' "$work/live.plist")
+  live_name=$(/usr/libexec/PlistBuddy -c 'Print Name' "$work/live.plist")
+  python3 - "$work/live.plist" "$work/export.plist" "$APPLE_TEAM_ID" "$live_bundle" "$live_name" <<'PY'
+import datetime, plistlib, sys
+profile, export, team, bundle, name = sys.argv[1:]
+with open(profile, "rb") as handle: p = plistlib.load(handle)
+e = p["Entitlements"]
+if team not in p.get("TeamIdentifier", []) or e.get("application-identifier") != f"{team}.{bundle}":
+    raise SystemExit("Live Activity profile team/bundle mismatch")
+if p.get("ProvisionedDevices") or p.get("ProvisionsAllDevices") or e.get("get-task-allow"):
+    raise SystemExit("Live Activity requires App Store distribution profile")
+if p["ExpirationDate"].replace(tzinfo=datetime.timezone.utc) <= datetime.datetime.now(datetime.timezone.utc):
+    raise SystemExit("Live Activity profile expired")
+with open(export, "rb") as handle: options = plistlib.load(handle)
+options["provisioningProfiles"][bundle] = name
+with open(export, "wb") as handle: plistlib.dump(options, handle)
+PY
+  live_profile_path="$HOME/Library/Developer/Xcode/UserData/Provisioning Profiles/$live_uuid.mobileprovision"
+  cp "$work/live.mobileprovision" "$live_profile_path"
+  if [[ "${SCHOOLDAY_IOS_COMMUNICATION_NOTIFICATIONS:-false}" == true ]]; then
+    xcodegen generate --spec project-communication-live-activities.yml
+  else
+    xcodegen generate --spec project-live-activities.yml
+  fi
+fi
 # Signing runs in an isolated checkout. Normalize opaque grayscale/palette assets
 # to RGB without changing appearance or rewriting the managed server checkout.
 python3 - <<'PY'
@@ -123,6 +157,16 @@ if [[ "${SCHOOLDAY_IOS_COMMUNICATION_NOTIFICATIONS:-false}" == true ]]; then
 else
   profile_args=(PROVISIONING_PROFILE_SPECIFIER="$name")
 fi
+if [[ "${SCHOOLDAY_IOS_LIVE_ACTIVITIES:-false}" == true ]]; then
+  profile_args=(SCHOOLDAY_APP_PROFILE="$name" SCHOOLDAY_LIVE_ACTIVITY_PROFILE="$live_name")
+  if [[ "${SCHOOLDAY_IOS_COMMUNICATION_NOTIFICATIONS:-false}" == true ]]; then
+    push_args=(SCHOOLDAY_EXTENSION_PROFILE="$extension_name" archive)
+  else
+    live_entitlements=''
+    if [[ "${SCHOOLDAY_IOS_PUSH_ENABLED:-false}" == true ]]; then live_entitlements=Schoolday-Push.entitlements; fi
+    push_args=(SCHOOLDAY_LIVE_APP_ENTITLEMENTS="$live_entitlements" archive)
+  fi
+fi
 xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -configuration Release \
   -destination 'generic/platform=iOS' -archivePath "$work/Schoolday.xcarchive" \
   DEVELOPMENT_TEAM="$APPLE_TEAM_ID" CODE_SIGN_STYLE=Manual CODE_SIGN_IDENTITY="Apple Distribution" \
@@ -132,6 +176,9 @@ app="$work/Schoolday.xcarchive/Products/Applications/Schoolday.app"
 codesign --verify --deep --strict "$app"
 if [[ "${SCHOOLDAY_IOS_COMMUNICATION_NOTIFICATIONS:-false}" == true ]]; then
   test -d "$app/PlugIns/SchooldayNotificationService.appex"
+fi
+if [[ "${SCHOOLDAY_IOS_LIVE_ACTIVITIES:-false}" == true ]]; then
+  test -d "$app/PlugIns/SchooldayLiveActivityWidget.appex"
 fi
 python3 "$ROOT/scripts/ios-sdk.py" validate "$app"
 test "$(/usr/libexec/PlistBuddy -c 'Print CFBundleIdentifier' "$app/Info.plist")" = "$BUNDLE_ID"

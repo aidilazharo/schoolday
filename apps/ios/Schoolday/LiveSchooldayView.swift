@@ -456,8 +456,23 @@ struct LiveSchooldayView: View {
             if page=="Profile",let session {do {let v:LiveActivityPoints=try await liveRequest("/v1/auth/activity-points",token:session.token);if !Task.isCancelled {learningBalance=v.balance}}catch{}}
         }
         .task(id:session?.token){guard let token=session?.token else{return};while !Task.isCancelled{await syncLiveJoins(token);do{try await Task.sleep(nanoseconds:10_000_000_000)}catch{return}}}
-        .onChange(of: session?.token) { _, _ in learningBalance = nil; showStartupQuiz = true; updateNearby() }
-        .onChange(of: scenePhase) { _, _ in updateNearby() }
+        .onChange(of: session?.token) { old, new in
+            if old != nil && old != new { SchooldayLiveActivities.shared.endAll() }
+            learningBalance = nil; showStartupQuiz = true; updateNearby()
+        }
+        .onOpenURL { url in
+            guard session != nil, url.scheme == "schoolday", url.host == "activity", url.pathComponents.count == 2 else { return }
+            switch url.lastPathComponent {
+            case "focus", "assessment":
+                if page != "Quiz" { page="Quiz";menuCategory="Learn";showSubmenu=false }
+            case "quiz":
+                if page != "Quiz" { showStartupQuiz=true }
+            case "upload":
+                if page != "Chats" { page="Chats";menuCategory="Connect";showSubmenu=false }
+            default: break
+            }
+        }
+        .onChange(of: scenePhase) { _, phase in updateNearby(); if phase == .active { SchooldayLiveActivities.shared.reconcile() } }
         .task(id: (session?.token ?? "")+String(describing:scenePhase)) {
             guard scenePhase == .active,let session,UserDefaults.standard.string(forKey:"schoolday.push.disabled") != notificationSessionKey(session.token) else{return}
             var settings=await UNUserNotificationCenter.current().notificationSettings()
@@ -486,6 +501,7 @@ struct LiveSchooldayView: View {
         .onChange(of: peerId) { _, _ in updateNearby() }
         .onDisappear { nearby?.stop();nearby=nil }
         .task {
+            SchooldayLiveActivities.shared.prepare()
             do { try LiveLocalStore.prepare() } catch { localStoreWarning = true }
             while !Task.isCancelled {
                 await restoreOrValidateSession()
@@ -576,7 +592,7 @@ struct LiveSchooldayView: View {
             }
         }
     }
-    private func reset() { if let token=session?.token{LiveRoomCache.clear(token:token)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
+    private func reset() { SchooldayLiveActivities.shared.endAll();if let token=session?.token{LiveRoomCache.clear(token:token)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
@@ -650,6 +666,7 @@ private struct StartupQuizSheet: View {
     @State private var error=""
     @State private var busy=false
     @State private var retry=0
+    @State private var activityOwner=UUID()
     var body:some View {
         ScrollView {
             VStack(alignment:.leading,spacing:16) {
@@ -705,6 +722,9 @@ private struct StartupQuizSheet: View {
             }.padding(.horizontal,24).padding(.vertical,10).frame(maxWidth:560).frame(maxWidth:.infinity).background(.regularMaterial)
         }
         .interactiveDismissDisabled(busy)
+        .onChange(of: question?.id) { _, _ in updateActivity() }
+        .onChange(of: result) { _, _ in updateActivity() }
+        .onDisappear { SchooldayLiveActivities.shared.finish(.quiz, owner: activityOwner) }
         .task(id:retry){
             error="";question=nil;selected=nil;result=nil;detail=""
             do{
@@ -721,6 +741,12 @@ private struct StartupQuizSheet: View {
                 }
             }catch{if !Task.isCancelled{self.error="Unable to download the quiz. Retry or skip."}}
         }
+    }
+    @MainActor private func updateActivity() {
+        let activities=SchooldayLiveActivities.shared
+        if token != nil, question?.settled != true, question != nil, result == nil {
+            activities.show(.quiz, owner: activityOwner, state: .init(completed: 0, total: 1, status: "Question ready"))
+        } else { activities.finish(.quiz, owner: activityOwner) }
     }
     private func answer(_ q:StartupQuizQuestion){
         guard let selected,!busy,result == nil,q.settled != true else{return}
@@ -1270,7 +1296,9 @@ private struct LiveInstitutionThread:View {
     @MainActor private func syncQueuedMedia() async{
         guard !busy,online,!accessDenied,room.canPost,syncingMediaID==nil,photoTestEnabled,
               var entry=mediaQueue.first(where:{!$0.accepted && $0.failure==nil && $0.nextAttempt<=Date() && (!$0.isVideo || videoSendEnabled)}) else{return}
-        syncingMediaID=entry.id;defer{syncingMediaID=nil;mediaQueue=LiveMediaOutbox.load(token,room.id)}
+        let activityOwner=UUID()
+        SchooldayLiveActivities.shared.show(.upload,owner:activityOwner,state:.init(completed:0,total:3,status:"Uploading"))
+        syncingMediaID=entry.id;defer{SchooldayLiveActivities.shared.finish(.upload,owner:activityOwner);syncingMediaID=nil;mediaQueue=LiveMediaOutbox.load(token,room.id)}
         do{
             if entry.uploadID==nil{
                 let bytes=try Data(contentsOf:LiveMediaOutbox.mediaURL(entry,token,room.id))
@@ -1285,10 +1313,12 @@ private struct LiveInstitutionThread:View {
                 try LiveMediaOutbox.save(entry,token,room.id)
             }
             guard let fileID=entry.uploadID else{return}
+            SchooldayLiveActivities.shared.show(.upload,owner:activityOwner,state:.init(completed:1,total:3,status:"Validating"))
             struct Scan:Decodable{let state:String;let scanStatus:String}
             let file:Scan=try await liveRequest("/v1/storage/files/"+fileID,token:token)
             if file.scanStatus=="rejected"{throw LiveError(text:"Media rejected by validation.",status:422)}
             guard file.state=="quarantined",file.scanStatus=="clean" else{entry.nextAttempt=Date().addingTimeInterval(15);try LiveMediaOutbox.save(entry,token,room.id);return}
+            SchooldayLiveActivities.shared.show(.upload,owner:activityOwner,state:.init(completed:2,total:3,status:"Sending"))
             let _:LiveOK=try await liveRequest(photosPath,["id":entry.id,"fileId":fileID,"text":entry.caption],token:token)
             entry.accepted=true;try LiveMediaOutbox.save(entry,token,room.id)
             try? await refresh()
@@ -2624,6 +2654,7 @@ private struct AssessmentDashboard:View {
                     Section{
                         Button{general=true}label:{HStack{Text("General knowledge quiz");Spacer();Text(progress.flatMap{$0.attempts>0 ? Int((100*Double($0.correct)/Double($0.attempts)).rounded()):nil}.map{String($0)+"%"} ?? "—").foregroundStyle(.secondary);Image(systemName:"chevron.right").font(.caption)}}
                     }
+                    StudyFocusSection()
                     Section("School subject assessments"){
                         if let pack{
                             Picker("Year / Form",selection:$level){ForEach(pack.levels){l in Text(l.label+" (age "+String(l.typicalAge)+")").tag(l.id)}}
@@ -2647,13 +2678,21 @@ private struct SubjectAssessmentPage:View {
     @State private var correct=0
     @State private var answer=""
     @State private var result:Int?
+    @State private var activityOwner=UUID()
+    @State private var deadline:Date?
     var body:some View{
         Form{
             Section{Button("‹ Assessments",action:onBack);Text(title).font(.title2.bold())}
-            if let result{Section("Assessment result"){Text(String(result)+"%").font(.largeTitle.bold());Text(String(correct)+" / "+String(questions.count)+" correct");Button("Try again"){index=0;correct=0;answer="";self.result=nil};Button("Done",action:onBack)}}
+            if let result{Section("Assessment result"){Text(String(result)+"%").font(.largeTitle.bold());Text(String(correct)+" / "+String(questions.count)+" correct");Button("Try again"){index=0;correct=0;answer="";deadline=nil;self.result=nil};Button("Done",action:onBack)}}
             else if questions.indices.contains(index){
                 let q=questions[index]
                 Section{
+                    if let deadline {
+                        Text(timerInterval: Date()...max(Date(),deadline), countsDown:true).monospacedDigit()
+                        Button("Remove practice timer"){self.deadline=nil}
+                    }else{
+                        Button("Start 15-minute practice timer"){deadline=Date().addingTimeInterval(900)}
+                    }
                     ProgressView(value:Double(index),total:Double(max(1,questions.count)))
                     Text(String(index+1)+"/"+String(questions.count)).font(.caption)
                     Text(q.prompt).font(.headline)
@@ -2661,6 +2700,20 @@ private struct SubjectAssessmentPage:View {
                     if !answer.isEmpty{Text((answer==q.correctAnswer ? "Correct! ":"Not quite. ")+q.explanation);Button(index+1==questions.count ? "Finish assessment":"Next question"){if index+1==questions.count{let score=Int((100*Double(correct)/Double(questions.count)).rounded());result=score;onComplete(score)}else{index+=1;answer=""}}}
                 }
             }else{Text("No questions available.")}
+        }
+        .onAppear { updateActivity() }
+        .onChange(of: index) { _, _ in updateActivity() }
+        .onChange(of: answer) { _, _ in updateActivity() }
+        .onChange(of: result) { _, _ in updateActivity() }
+        .onChange(of: deadline) { _, _ in updateActivity() }
+        .onDisappear { SchooldayLiveActivities.shared.finish(.assessment, owner: activityOwner) }
+    }
+    @MainActor private func updateActivity() {
+        let activities=SchooldayLiveActivities.shared
+        if result != nil || questions.isEmpty {
+            activities.finish(.assessment, owner: activityOwner)
+        }else{
+            activities.show(.assessment, owner: activityOwner, state:.init(completed:index+(answer.isEmpty ? 0:1),total:questions.count,deadline:deadline,status:"Practising"))
         }
     }
 }

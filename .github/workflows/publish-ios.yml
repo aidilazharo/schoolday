@@ -63,7 +63,7 @@ jobs:
           python scripts/generate-logos.py
           command -v xcodegen >/dev/null || brew install xcodegen
           cd apps/ios
-          xcodegen generate --spec project-communication.yml
+          xcodegen generate --spec project-communication-live-activities.yml
       - name: Run iOS unit tests
         working-directory: apps/ios
         run: |
@@ -76,6 +76,8 @@ jobs:
           APPLE_CERTIFICATE_PASSWORD: ${{ secrets.APPLE_CERTIFICATE_PASSWORD }}
           APPLE_PROVISIONING_PROFILE_BASE64: ${{ secrets.APPLE_PROVISIONING_PROFILE_BASE64 }}
           APPLE_NOTIFICATION_PROFILE_BASE64: ${{ secrets.APPLE_NOTIFICATION_PROFILE_BASE64 }}
+          APPLE_LIVE_ACTIVITY_PROFILE_BASE64: ${{ secrets.APPLE_LIVE_ACTIVITY_PROFILE_BASE64 }}
+          SCHOOLDAY_IOS_LIVE_ACTIVITIES: ${{ vars.SCHOOLDAY_IOS_LIVE_ACTIVITIES }}
           SCHOOLDAY_IOS_COMMUNICATION_NOTIFICATIONS: ${{ vars.SCHOOLDAY_IOS_COMMUNICATION_NOTIFICATIONS }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash scripts/build-ios-signed.sh

@@ -1,0 +1,8 @@
+include:
+  - project.yml
+  - live-activity-target.yml
+targets:
+  Schoolday:
+    settings:
+      base:
+        CODE_SIGN_ENTITLEMENTS: "$(SCHOOLDAY_LIVE_APP_ENTITLEMENTS)"

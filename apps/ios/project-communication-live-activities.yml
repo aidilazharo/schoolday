@@ -1,0 +1,3 @@
+include:
+  - project-communication.yml
+  - live-activity-target.yml

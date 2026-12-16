@@ -1,0 +1,25 @@
+targets:
+  Schoolday:
+    dependencies:
+      - target: SchooldayLiveActivityWidget
+        embed: true
+    settings:
+      base:
+        PROVISIONING_PROFILE_SPECIFIER: "$(SCHOOLDAY_APP_PROFILE)"
+  SchooldayLiveActivityWidget:
+    type: app-extension
+    platform: iOS
+    sources:
+      - SchooldayLiveActivityWidget
+      - LiveActivityShared
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.schoolday.aidilazhar.LiveActivityWidget
+        MARKETING_VERSION: "0.0.1"
+        CURRENT_PROJECT_VERSION: "1"
+        INFOPLIST_FILE: SchooldayLiveActivityWidget-Info.plist
+        GENERATE_INFOPLIST_FILE: YES
+        APPLICATION_EXTENSION_API_ONLY: YES
+        SKIP_INSTALL: YES
+        PROVISIONING_PROFILE_SPECIFIER: "$(SCHOOLDAY_LIVE_ACTIVITY_PROFILE)"
+        TARGETED_DEVICE_FAMILY: "1,2"

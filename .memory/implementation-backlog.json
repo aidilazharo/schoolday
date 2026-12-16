@@ -1971,6 +1971,56 @@
       "autoEligible": false,
       "implementationStatus": "code_pending",
       "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+    },
+    {
+      "id": "SD-100",
+      "area": "Live Activities",
+      "title": "iOS Dynamic Island and local Live Activities",
+      "priority": "P1",
+      "status": "partial",
+      "dependsOn": [],
+      "platform": "iOS",
+      "acceptance": "Widget and local study, assessment, quiz and media phases; verify real device lifecycle, expiry, background, Lock Screen privacy, signed widget and accessibility.",
+      "evidence": [
+        "apps/ios/Schoolday/SchooldayLiveActivities.swift",
+        "apps/ios/SchooldayLiveActivityWidget/SchooldayLiveActivityWidget.swift",
+        "apps/ios/SchooldayTests/LiveActivityTests.swift"
+      ],
+      "source": "User requested Dynamic Island support",
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending"
+    },
+    {
+      "id": "SD-101",
+      "area": "Live Activities",
+      "title": "Native voice/video call and PdPR Live Activities",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-100"
+      ],
+      "platform": "iOS",
+      "acceptance": "Connect actual WebRTC/CallKit call lifecycle and real classroom session events; no placeholder or external call claims.",
+      "evidence": [],
+      "source": "User requested Dynamic Island support",
+      "autoEligible": false,
+      "implementationStatus": "code_pending"
+    },
+    {
+      "id": "SD-102",
+      "area": "Live Activities",
+      "title": "Remote live game, event and upload progress",
+      "priority": "P1",
+      "status": "not_started",
+      "dependsOn": [
+        "SD-100"
+      ],
+      "platform": "iOS + Android + API",
+      "acceptance": "APNs ActivityKit token lifecycle and authorized remote game/event updates; real byte progress for uploads, background reconciliation and Android equivalent; adapt to Schoolday World.",
+      "evidence": [],
+      "source": "User requested Dynamic Island support",
+      "autoEligible": false,
+      "implementationStatus": "code_pending"
     }
   ]
 }

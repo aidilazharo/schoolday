@@ -11,6 +11,7 @@ targets:
     platform: iOS
     sources:
       - Schoolday
+      - LiveActivityShared
       - path: ../api/src/malaysia-institutions.json
         buildPhase: resources
       - path: ../api/src/malaysia-mrsm.json
