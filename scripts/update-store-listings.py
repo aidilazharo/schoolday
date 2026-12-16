@@ -32,6 +32,9 @@ def load_manifest():
         1, "com.schoolday.aidilazhar", "6842745633", "com.schoolday.aidilazhar"
     ):
         raise StoreError("Unexpected store identity")
+    for key, path in (("supportUrl", "support"), ("marketingUrl", "marketing")):
+        if data.get(key) != "https://schoolday.my/" + path + "/":
+            raise StoreError("Unexpected Schoolday listing URL: " + key)
     for item in data["content"].values():
         for key, limit in {"title": 30, "short": 80, "description": 4000, "promo": 170}.items():
             value = item[key]
@@ -284,7 +287,21 @@ def verify_apple_required_media(session, loc_id):
     print("English (UK) iPhone medium, iPhone large and iPad screenshot sets verified")
 
 
-def apple_sync(session, manifest, screenshots=None):
+def public_listing_urls_ready(manifest, get):
+    # A fresh unauthenticated request: never send Apple credentials to the website.
+    for key, page in (("supportUrl", "support"), ("marketingUrl", "marketing")):
+        try:
+            response = get(manifest[key], timeout=15, allow_redirects=False)
+            if response.status_code != 200 or f'name="schoolday-page" content="{page}"' not in response.text:
+                print("Public Schoolday " + page + " page not verified; defer Apple URL updates")
+                return False
+        except Exception:
+            print("Public Schoolday " + page + " page unreachable; defer Apple URL updates")
+            return False
+    return True
+
+
+def apple_sync(session, manifest, screenshots=None, publish_urls=False):
     screenshots = screenshots or {}
     app_path = "/v1/apps/" + manifest["appleAppId"]
     app = request(session, "GET", APPLE + app_path)["data"]
@@ -310,6 +327,8 @@ def apple_sync(session, manifest, screenshots=None):
             wanted = {"promotionalText": item["promo"]}
             if state in DRAFT:
                 wanted["description"] = item["description"]
+                if publish_urls:
+                    wanted.update(supportUrl=manifest["supportUrl"], marketingUrl=manifest["marketingUrl"])
             loc_id = localization["id"]
             if state in DRAFT and current["locale"] == "en-GB":
                 uk_draft = True
@@ -367,7 +386,8 @@ def main():
         )
         with requests.Session() as session:
             session.headers["Authorization"] = "Bearer " + token
-            apple_sync(session, manifest, assets.load("ios", manifest))
+            apple_sync(session, manifest, assets.load("ios", manifest),
+                       publish_urls=public_listing_urls_ready(manifest, requests.get))
 
 
 if __name__ == "__main__":

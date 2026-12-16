@@ -125,6 +125,29 @@ class ListingTests(unittest.TestCase):
             with self.assertRaisesRegex(listing.StoreError, "absent"):
                 listing.verify_apple_set(None, "set", attempts=1)
 
+    def test_public_listing_urls_require_both_actual_pages(self):
+        from unittest.mock import Mock
+        m = listing.load_manifest()
+        good = [Mock(status_code=200, text='<meta name="schoolday-page" content="support">'),
+                Mock(status_code=200, text='<meta name="schoolday-page" content="marketing">')]
+        with patch.object(listing, "print", create=True):
+            get = Mock(side_effect=good)
+            self.assertTrue(listing.public_listing_urls_ready(m, get))
+            self.assertEqual(get.call_count, 2)
+            self.assertFalse(listing.public_listing_urls_ready(m, Mock(return_value=Mock(status_code=200, text="Home"))))
+            self.assertFalse(listing.public_listing_urls_ready(m, Mock(side_effect=OSError("offline"))))
+
+    def test_apple_draft_urls_when_pages_verified(self):
+        m = listing.load_manifest()
+        item = m["content"]["en"]
+        versions = [{"id":"draft","attributes":{"platform":"IOS","appVersionState":"PREPARE_FOR_SUBMISSION"}}]
+        locales = [{"id":"loc","attributes":{"locale":"en-US","description":item["description"],"promotionalText":item["promo"]}}]
+        actual = {**locales[0]["attributes"],"supportUrl":m["supportUrl"],"marketingUrl":m["marketingUrl"]}
+        with patch.object(listing,"apple_pages",side_effect=[versions,locales]), patch.object(listing,"request",side_effect=[
+            {"data":{"attributes":{"bundleId":m["appleBundleId"]}}},{},{"data":{"attributes":actual}}]) as req:
+            listing.apple_sync(None,m,publish_urls=True)
+            self.assertEqual(req.call_args_list[1].kwargs["json"]["data"]["attributes"],{"supportUrl":m["supportUrl"],"marketingUrl":m["marketingUrl"]})
+
     def test_apple_live_only_promotion(self):
         m = listing.load_manifest()
         promo = m["content"]["en"]["promo"]
