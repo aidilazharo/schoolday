@@ -47,3 +47,17 @@ test('retired demo and reserved example recipients never reach the Brevo API',as
  }
  assert.equal(requests,0);
 });
+
+test('Brevo distinguishes login and registration OTP tags, including resends',async()=>{
+ const tags=[];
+ const send=createBrevoSender(env,async(_url,options)=>{
+   tags.push(JSON.parse(options.body).tags);
+   return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
+ });
+ await send('qa@schoolday.my','012345',{kind:'login'});
+ await send('qa@schoolday.my','012345',{kind:'register'});
+ await send('qa@schoolday.my','012345',{kind:'register',expiresAt:Date.parse('2027-01-12T10:00:00Z')});
+ await send('qa@schoolday.my','012345');
+ await assert.rejects(send('qa@schoolday.my','012345',{kind:'unknown'}),/Invalid OTP kind/);
+ assert.deepEqual(tags,[['schoolday-login-otp'],['schoolday-registration-otp'],['schoolday-registration-otp'],['schoolday-login-otp']]);
+});

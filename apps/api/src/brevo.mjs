@@ -14,12 +14,15 @@ export function createBrevoSender(env, fetcher=fetch, warn=console.warn) {
   if (!key || !email(sender) || (reply && !email(reply)) || name.length>100 || /[\r\n]/.test(name)) throw Error('Brevo configuration invalid');
   return async (recipient,code,options={}) => {
     if(!isDeliveryRecipient(recipient)||!/^\d{6}$/.test(code)) throw Error('Invalid email request');
+    const kind=options.kind??'login';
+    if(kind!=='login'&&kind!=='register') throw Error('Invalid OTP kind');
+    const tag=kind==='register'?'schoolday-registration-otp':'schoolday-login-otp';
     const {text,html}=loginEmail(code,options.expiresAt);
     let stage='transport';
     try {
       const response=await fetcher('https://api.brevo.com/v3/smtp/email',{
         method:'POST',headers:{'api-key':key,'Content-Type':'application/json','Accept':'application/json'},
-        body:JSON.stringify({sender:{email:sender,name},to:[{email:recipient}],subject:'Schoolday login code',textContent:text,htmlContent:html,...(reply?{replyTo:{email:reply}}:{}),tags:['schoolday-otp']}),
+        body:JSON.stringify({sender:{email:sender,name},to:[{email:recipient}],subject:'Schoolday login code',textContent:text,htmlContent:html,...(reply?{replyTo:{email:reply}}:{}),tags:[tag]}),
         signal:AbortSignal.timeout(10000),redirect:'error'
       });
       if(response.status!==201) {

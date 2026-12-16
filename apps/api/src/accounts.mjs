@@ -290,7 +290,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           return issued;
         });
         // Keep the challenge on temporary delivery failure so a retry can resend it.
-        if(delivery){try{await sendCode(email,delivery.code,{expiresAt:delivery.expires})}catch{fail(503,'Email delivery unavailable. Try again later.')}}
+        if(delivery){try{await sendCode(email,delivery.code,{expiresAt:delivery.expires,kind})}catch{fail(503,'Email delivery unavailable. Try again later.')}}
         return send(res,200,{requestId:id,message:'If eligible, a login code has been sent.'});
       }
       if(path==='/v1/auth/verify'){
