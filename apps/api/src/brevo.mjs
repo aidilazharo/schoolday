@@ -1,10 +1,19 @@
 import {loginEmail} from './login-email.mjs';
 const email = value => typeof value==='string' && value.length<=254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(value);
+// Retired demo mailbox and reserved documentation domains must never reach Brevo.
+export function isDeliveryRecipient(value) {
+  if (!email(value)) return false;
+  const normalized=value.toLowerCase(), domain=normalized.split('@').at(-1);
+  if (normalized==='demo@schoolday.my') return false;
+  if (['example.com','example.net','example.org'].some(d=>domain===d||domain.endsWith('.'+d))) return false;
+  if (['invalid','test','example','localhost'].some(d=>domain===d||domain.endsWith('.'+d))) return false;
+  return true;
+}
 export function createBrevoSender(env, fetcher=fetch, warn=console.warn) {
   const key=env.BREVO_API_KEY, sender=env.BREVO_SENDER_EMAIL||'cs@schoolday.my', name=env.BREVO_SENDER_NAME||'Schoolday', reply=env.BREVO_REPLY_TO||sender;
   if (!key || !email(sender) || (reply && !email(reply)) || name.length>100 || /[\r\n]/.test(name)) throw Error('Brevo configuration invalid');
   return async (recipient,code,options={}) => {
-    if(!email(recipient)||!/^\d{6}$/.test(code)) throw Error('Invalid email request');
+    if(!isDeliveryRecipient(recipient)||!/^\d{6}$/.test(code)) throw Error('Invalid email request');
     const {text,html}=loginEmail(code,options.expiresAt);
     let stage='transport';
     try {

@@ -5,16 +5,16 @@ const env={BREVO_API_KEY:'synthetic-test-key',BREVO_SENDER_EMAIL:'cs@schoolday.m
 test('Brevo OTP uses scoped HTTPS request and reply-to',async()=>{
   const send=createBrevoSender(env,async(url,options)=>{
     assert.equal(url,'https://api.brevo.com/v3/smtp/email');assert.equal(options.headers['api-key'],env.BREVO_API_KEY);
-    assert.equal(options.redirect,'error');const body=JSON.parse(options.body);assert.deepEqual(body.to,[{email:'test@example.invalid'}]);assert.deepEqual(body.sender,{email:'cs@schoolday.my',name:'Schoolday'});assert.equal(body.replyTo.email,'cs@schoolday.my');assert.match(body.textContent,/012345/);assert.match(body.textContent,/30 days/);assert.match(body.htmlContent,/data:image\/png;base64,/);assert.match(body.htmlContent,/Your login code/);
+    assert.equal(options.redirect,'error');const body=JSON.parse(options.body);assert.deepEqual(body.to,[{email:'qa@schoolday.my'}]);assert.deepEqual(body.sender,{email:'cs@schoolday.my',name:'Schoolday'});assert.equal(body.replyTo.email,'cs@schoolday.my');assert.match(body.textContent,/012345/);assert.match(body.textContent,/30 days/);assert.match(body.htmlContent,/data:image\/png;base64,/);assert.match(body.htmlContent,/Your login code/);
     return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
   });
-  assert.equal(await send('test@example.invalid','012345'),true);
-  await assert.rejects(send('test@example.invalid','<bad>'),/Invalid/);
+  assert.equal(await send('qa@schoolday.my','012345'),true);
+  await assert.rejects(send('qa@schoolday.my','<bad>'),/Invalid/);
 });
 test('Brevo errors never expose upstream response or credentials',async()=>{
   const logs=[];
   const send=createBrevoSender(env,async()=>new Response('secret-provider-response',{status:401}),line=>logs.push(line));
-  await assert.rejects(send('test@example.invalid','123456'),{message:'Email delivery unavailable'});
+  await assert.rejects(send('qa@schoolday.my','123456'),{message:'Email delivery unavailable'});
   assert.deepEqual(logs,['Schoolday email delivery failed [brevo:http_401]']);
 });
 
@@ -25,7 +25,7 @@ test('Brevo defaults to Schoolday customer service sender and reply-to',async()=
     assert.deepEqual(body.replyTo,{email:'cs@schoolday.my'});
     return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
   });
-  assert.equal(await send('test@example.invalid','123456'),true);
+  assert.equal(await send('qa@schoolday.my','123456'),true);
 });
 test('Explicit verified sender and reply-to configuration remains supported',async()=>{
   const send=createBrevoSender({...env,BREVO_SENDER_EMAIL:'verified@example.invalid',BREVO_REPLY_TO:'support@example.invalid'},async(_url,options)=>{
@@ -34,7 +34,16 @@ test('Explicit verified sender and reply-to configuration remains supported',asy
     assert.equal(body.replyTo.email,'support@example.invalid');
     return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
   });
-  assert.equal(await send('test@example.invalid','123456'),true);
+  assert.equal(await send('qa@schoolday.my','123456'),true);
 });
 
-test('resends display the original expiry and single-use warning',async()=>{const send=createBrevoSender(env,async(_url,options)=>{const body=JSON.parse(options.body);assert.match(body.textContent,/12 January 2027/);assert.match(body.htmlContent,/12 January 2027/);assert.match(body.textContent,/only once/);assert.doesNotMatch(body.textContent,/10 minutes/);return new Response(JSON.stringify({messageId:'synthetic'}),{status:201})});await send('test@example.invalid','012345',{expiresAt:Date.parse('2027-01-12T10:00:00Z')})});
+test('resends display the original expiry and single-use warning',async()=>{const send=createBrevoSender(env,async(_url,options)=>{const body=JSON.parse(options.body);assert.match(body.textContent,/12 January 2027/);assert.match(body.htmlContent,/12 January 2027/);assert.match(body.textContent,/only once/);assert.doesNotMatch(body.textContent,/10 minutes/);return new Response(JSON.stringify({messageId:'synthetic'}),{status:201})});await send('qa@schoolday.my','012345',{expiresAt:Date.parse('2027-01-12T10:00:00Z')})});
+
+test('retired demo and reserved example recipients never reach the Brevo API',async()=>{
+ let requests=0;
+ const send=createBrevoSender(env,async()=>{requests++;throw Error('Unexpected network request')});
+ for(const recipient of ['demo@schoolday.my','DEMO@SCHOOLDAY.MY','test@example.com','TEST@EXAMPLE.COM','qa@example.net','qa@example.org','qa@sub.example.com','qa@example.invalid','qa@local.test']){
+   await assert.rejects(send(recipient,'123456'),/Invalid email request/);
+ }
+ assert.equal(requests,0);
+});
