@@ -1,7 +1,8 @@
 import Foundation
 enum RegistrationPresentation {
  static let languages=[("en","English"),("ms","Bahasa Malaysia"),("zh","中文"),("ta","தமிழ்")]
- private static let strings:[String:[String]]=["Sign in":["Log masuk","登录","உள்நுழை"],
+ private static let strings:[String:[String]]=["Institution":["Institusi","院校","நிறுவனம்"],"Search institution":["Cari institusi","搜索院校","நிறுவனத்தைத் தேடுக"],"Customer support":["Khidmat pelanggan","客户支持","வாடிக்கையாளர் ஆதரவு"],
+"Sign in":["Log masuk","登录","உள்நுழை"],
 "Login":["Log masuk","登录","உள்நுழை"],
 "Register":["Daftar","注册","பதிவு"],
 "Full name":["Nama penuh","全名","முழுப் பெயர்"],
@@ -35,6 +36,13 @@ enum RegistrationPresentation {
 "Language":["Bahasa","语言","மொழி"],
 "Request code in":["Minta kod dalam","重新请求倒计时","குறியீடு கோர"],
 "Resend in":["Hantar semula dalam","重发倒计时","மீண்டும் அனுப்ப"]]
+ static func institutionName(_ name:String)->String{
+  var value=name.trimmingCharacters(in:.whitespacesAndNewlines)
+  let rules:[(String,String)]=[("^SJK\\s*\\(C\\)(?=\\s|$)","Sekolah Jenis Kebangsaan (Cina)"),("^SJK\\s*\\(T\\)(?=\\s|$)","Sekolah Jenis Kebangsaan (Tamil)"),("^SJKC(?=\\s|$)","Sekolah Jenis Kebangsaan (Cina)"),("^SJKT(?=\\s|$)","Sekolah Jenis Kebangsaan (Tamil)"),("^SMK(?=\\s|$)","Sekolah Menengah Kebangsaan"),("^SK(?=\\s|$)","Sekolah Kebangsaan"),("^MRSM(?=\\s|$)","Maktab Rendah Sains MARA"),("^SBPI(?=\\s|$)","Sekolah Berasrama Penuh Integrasi")]
+  for (pattern,full) in rules{value=value.replacingOccurrences(of:pattern,with:full,options:[.regularExpression,.caseInsensitive])}
+  if value.range(of:"^(universiti|university)\\b",options:[.regularExpression,.caseInsensitive]) != nil{value=value.replacingOccurrences(of:"\\s+\\([A-Za-z0-9 /-]{2,18}\\)\\s*$",with:"",options:.regularExpression)}
+  return value
+ }
  static func text(_ lang:String,_ key:String)->String{guard let i=["ms","zh","ta"].firstIndex(of:lang) else{return key};return strings[key]?[i] ?? key}
  private static let states:[String:String]=["10":"Selangor","11":"Terengganu","12":"Sabah","13":"Sarawak","14":"Kuala Lumpur","15":"Labuan","16":"Putrajaya","21":"Johor","22":"Johor","23":"Johor","24":"Johor","25":"Kedah","26":"Kedah","27":"Kedah","28":"Kelantan","29":"Kelantan","30":"Melaka","31":"Negeri Sembilan","32":"Pahang","33":"Pahang","34":"Pulau Pinang","35":"Pulau Pinang","36":"Perak","37":"Perak","38":"Perak","39":"Perak","40":"Perlis","41":"Selangor","42":"Selangor","43":"Selangor","44":"Selangor","45":"Terengganu","46":"Terengganu","47":"Sabah","48":"Sabah","49":"Sabah","50":"Sarawak","51":"Sarawak","52":"Sarawak","53":"Sarawak","54":"Kuala Lumpur","55":"Kuala Lumpur","56":"Kuala Lumpur","57":"Kuala Lumpur","58":"Labuan","59":"Negeri Sembilan","01":"Johor","02":"Kedah","03":"Kelantan","04":"Melaka","05":"Negeri Sembilan","06":"Pahang","07":"Pulau Pinang","08":"Perak","09":"Perlis"]
  static func years(_ raw:String,valid:(String,String)->String?)->[String]{let n=raw.replacingOccurrences(of:"-",with:"");guard n.range(of:"^[0-9]{12}$",options:.regularExpression) != nil,let yy=Int(n.prefix(2)) else{return []};return [1900+yy,2000+yy].map{String($0)}.filter{valid(raw,$0)==nil}}
