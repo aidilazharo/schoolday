@@ -302,3 +302,6 @@
 .live-shell:not(.live-workspace),.live-shell:not(.live-workspace)>.live-card,.live-shell:not(.live-workspace) .live-card form,.live-shell:not(.live-workspace) .live-card label{grid-template-columns:minmax(0,1fr)}
 .live-shell:not(.live-workspace) .live-card select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;font:inherit;min-height:44px}
 .live-shell:not(.live-workspace) .live-card .live-check>*{min-width:0}
+
+/* Matching registration rows across platforms. */
+.live-card .auth-pair{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,0.7fr);gap:12px;align-items:end}.live-card .auth-pair>label,.live-card .auth-pair select,.live-card .auth-pair input{min-width:0;width:100%}.auth-pair button{white-space:normal;min-width:0;overflow-wrap:anywhere}.auth-legal-row{display:flex;gap:12px;justify-content:space-between;align-items:center;flex-wrap:wrap}.live-auth-version{gap:6px;justify-content:space-between}.live-auth-version .auth-support{font-size:12px;line-height:1.25;padding:8px;min-width:0;white-space:normal}.live-auth-version small{font-size:11px;white-space:nowrap}
