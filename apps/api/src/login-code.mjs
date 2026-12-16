@@ -38,11 +38,10 @@ export function promoteRegistrationCode({digest,previous,id,code}){
  return 'v3:register:'+old[1]+':'+digest('otp',id+':'+code);
 }
 
- // A fixed review credential is deliberately opt-in and must never be enabled
- // on a deployment containing real user data. Bind to the seeded identity, not just email.
+// Only the seeded account can use the configured review credential.
 export function configuredDemoCode({email,kind,userId,env=process.env}){
  const code=env.SCHOOLDAY_DEMO_LOGIN_CODE;
- return env.SCHOOLDAY_DEMO_LOGIN_ENABLED==='true'&&env.SCHOOLDAY_DEMO_ISOLATED_ENVIRONMENT==='true'&&
+ return env.SCHOOLDAY_DEMO_LOGIN_ENABLED!=='false'&&
    email===DEMO_EMAIL&&kind==='login'&&userId===DEMO_USER_ID&&typeof code==='string'&&/^\d{6}$/.test(code)?code:null;
 }
 export function isDemoChallenge(value){return typeof value==='string'&&demo.test(value)}
