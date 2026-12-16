@@ -40,7 +40,7 @@ internal object RegistrationPresentation {
 "Resend in" to listOf("Hantar semula dalam","重发倒计时","மீண்டும் அனுப்ப"))
  fun institutionName(name:String):String{
   var value=name.trim()
-  val rules=listOf("^SJK\\s*\\(C\\)(?=\\s|$)" to "Sekolah Jenis Kebangsaan (Cina)","^SJK\\s*\\(T\\)(?=\\s|$)" to "Sekolah Jenis Kebangsaan (Tamil)","^SJKC(?=\\s|$)" to "Sekolah Jenis Kebangsaan (Cina)","^SJKT(?=\\s|$)" to "Sekolah Jenis Kebangsaan (Tamil)","^SMK(?=\\s|$)" to "Sekolah Menengah Kebangsaan","^SK(?=\\s|$)" to "Sekolah Kebangsaan","^MRSM(?=\\s|$)" to "Maktab Rendah Sains MARA","^SBPI(?=\\s|$)" to "Sekolah Berasrama Penuh Integrasi")
+  val rules=listOf("^(?:SEKOLAH\\s+JENIS\\s+KEBANGSAAN\\s*\\(\\s*(?:CINA|C)\\s*\\)|SJK\\s*\\(C\\)|SJKC)(?=\\s|$)" to "SJK(C)","^(?:SEKOLAH\\s+JENIS\\s+KEBANGSAAN\\s*\\(\\s*(?:TAMIL|T)\\s*\\)|SJK\\s*\\(T\\)|SJKT)(?=\\s|$)" to "SJK(T)","^(?:SEKOLAH\\s+MENENGAH\\s+KEBANGSAAN|SMK)(?=\\s|$)" to "SMK","^(?:SEKOLAH\\s+MENENG?GAH\\s+AGAMA|SMA)(?=\\s|$)" to "SMA","^(?:SEKOLAH\\s+BERASRAMA\\s+PENUH\\s+INTEGRASI|SBPI)(?=\\s|$)" to "SBPI","^(?:MAKTAB\\s+RENDAH\\s+SAINS\\s+MARA|MRSM)(?=\\s|$)" to "MRSM","^(?:SEKOLAH\\s+KEBANGSAAN|SK)(?=\\s|$)" to "SK")
   for((pattern,full) in rules)value=value.replace(Regex(pattern,RegexOption.IGNORE_CASE),full)
   if(Regex("^(universiti|university)\\b",RegexOption.IGNORE_CASE).containsMatchIn(value))value=value.replace(Regex("\\s+\\([A-Za-z0-9 /-]{2,18}\\)\\s*$"),"")
   return value

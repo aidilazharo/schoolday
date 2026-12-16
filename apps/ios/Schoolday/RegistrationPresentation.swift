@@ -38,7 +38,7 @@ enum RegistrationPresentation {
 "Resend in":["Hantar semula dalam","重发倒计时","மீண்டும் அனுப்ப"]]
  static func institutionName(_ name:String)->String{
   var value=name.trimmingCharacters(in:.whitespacesAndNewlines)
-  let rules:[(String,String)]=[("^SJK\\s*\\(C\\)(?=\\s|$)","Sekolah Jenis Kebangsaan (Cina)"),("^SJK\\s*\\(T\\)(?=\\s|$)","Sekolah Jenis Kebangsaan (Tamil)"),("^SJKC(?=\\s|$)","Sekolah Jenis Kebangsaan (Cina)"),("^SJKT(?=\\s|$)","Sekolah Jenis Kebangsaan (Tamil)"),("^SMK(?=\\s|$)","Sekolah Menengah Kebangsaan"),("^SK(?=\\s|$)","Sekolah Kebangsaan"),("^MRSM(?=\\s|$)","Maktab Rendah Sains MARA"),("^SBPI(?=\\s|$)","Sekolah Berasrama Penuh Integrasi")]
+  let rules:[(String,String)]=[("^(?:SEKOLAH\\s+JENIS\\s+KEBANGSAAN\\s*\\(\\s*(?:CINA|C)\\s*\\)|SJK\\s*\\(C\\)|SJKC)(?=\\s|$)","SJK(C)"),("^(?:SEKOLAH\\s+JENIS\\s+KEBANGSAAN\\s*\\(\\s*(?:TAMIL|T)\\s*\\)|SJK\\s*\\(T\\)|SJKT)(?=\\s|$)","SJK(T)"),("^(?:SEKOLAH\\s+MENENGAH\\s+KEBANGSAAN|SMK)(?=\\s|$)","SMK"),("^(?:SEKOLAH\\s+MENENG?GAH\\s+AGAMA|SMA)(?=\\s|$)","SMA"),("^(?:SEKOLAH\\s+BERASRAMA\\s+PENUH\\s+INTEGRASI|SBPI)(?=\\s|$)","SBPI"),("^(?:MAKTAB\\s+RENDAH\\s+SAINS\\s+MARA|MRSM)(?=\\s|$)","MRSM"),("^(?:SEKOLAH\\s+KEBANGSAAN|SK)(?=\\s|$)","SK")]
   for (pattern,full) in rules{value=value.replacingOccurrences(of:pattern,with:full,options:[.regularExpression,.caseInsensitive])}
   if value.range(of:"^(universiti|university)\\b",options:[.regularExpression,.caseInsensitive]) != nil{value=value.replacingOccurrences(of:"\\s+\\([A-Za-z0-9 /-]{2,18}\\)\\s*$",with:"",options:.regularExpression)}
   return value
