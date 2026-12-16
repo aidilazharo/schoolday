@@ -1,9 +1,12 @@
 import {randomBytes,timingSafeEqual} from 'node:crypto';
 const version=/^v2:([0-9a-f]{32}):([0-9a-f]{64})$/;
 const promoted=/^v3:register:([0-9a-f]{32}):([0-9a-f]{64})$/;
+const demo=/^v4:demo:([0-9a-f]{64})$/;
+export const DEMO_USER_ID='d38a90b1-12a4-4e88-9a20-000000000001';
+export const DEMO_EMAIL='demo@schoolday.my';
 export function readLoginCodeDigest(value){
  if(typeof value!=='string')return '';
- return (version.exec(value)??promoted.exec(value))?.[2]??(/^[0-9a-f]{64}$/.test(value)?value:'');
+ return demo.exec(value)?.[1]??(version.exec(value)??promoted.exec(value))?.[2]??(/^[0-9a-f]{64}$/.test(value)?value:'');
 }
 // Secret-keyed derivation with a random seed; no plaintext codes or reversible unkeyed encoding in the database.
 function codeFor(digest,email,kind,seed){
@@ -33,4 +36,22 @@ export function promoteRegistrationCode({digest,previous,id,code}){
  const old=version.exec(previous.code_digest??'');
  if(previous.kind!=='register'||!old||codeFor(digest,previous.email,'register',old[1])!==code)return null;
  return 'v3:register:'+old[1]+':'+digest('otp',id+':'+code);
+}
+
+ // A fixed review credential is deliberately opt-in and must never be enabled
+ // on a deployment containing real user data. Bind to the seeded identity, not just email.
+export function configuredDemoCode({email,kind,userId,env=process.env}){
+ const code=env.SCHOOLDAY_DEMO_LOGIN_CODE;
+ return env.SCHOOLDAY_DEMO_LOGIN_ENABLED==='true'&&env.SCHOOLDAY_DEMO_ISOLATED_ENVIRONMENT==='true'&&
+   email===DEMO_EMAIL&&kind==='login'&&userId===DEMO_USER_ID&&typeof code==='string'&&/^\d{6}$/.test(code)?code:null;
+}
+export function isDemoChallenge(value){return typeof value==='string'&&demo.test(value)}
+export function issueDemoLoginCode({digest,id,email,kind,userId,previous,now,ttl,env=process.env}){
+ const code=configuredDemoCode({email,kind,userId,env});
+ if(!code)return null;
+ // Resends preserve the original expiry and failed attempts, including a locked challenge.
+ const active=previous&&Number(previous.expires)>now&&isDemoChallenge(previous.code_digest)&&
+   readLoginCodeDigest(previous.code_digest)===digest('otp',previous.id+':'+code);
+ return {code,expires:active?Number(previous.expires):now+ttl,attempts:active?Number(previous.attempts):0,
+   stored:'v4:demo:'+digest('otp',id+':'+code),demo:true};
 }

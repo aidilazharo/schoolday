@@ -17,7 +17,7 @@ import {roomSenderPublicProfile} from './leaderboard.mjs';
 import {roomSenderAvatar} from './avatars.mjs';
 import {roomFriendRoute,acceptedFriend} from './room-friends.mjs';
 import {registrationIdentity,validRegistrationBirthplace} from './private-identity.mjs';
-import {issueLoginCode,readLoginCodeDigest,promoteRegistrationCode} from './login-code.mjs';
+import {issueLoginCode,readLoginCodeDigest,promoteRegistrationCode,issueDemoLoginCode,isDemoChallenge,configuredDemoCode,DEMO_EMAIL} from './login-code.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=30*DAY;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
@@ -284,13 +284,14 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           const duplicate=nd&&await one(db,'SELECT id FROM users WHERE nric_digest=$1',[nd]);
           if(kind==='login'?!existing:existing||duplicate)return false;
           const previous=await one(db,'SELECT * FROM challenges WHERE email=$1 AND kind=$2 ORDER BY expires DESC LIMIT 1 FOR UPDATE',[email,kind]);
-          const issued=issueLoginCode({digest,id,email,kind,name,nricDigest:nd,previous,now:clock(),ttl:TTL});
+          const options={digest,id,email,kind,name,nricDigest:nd,previous,now:clock(),ttl:TTL};
+          const issued=issueDemoLoginCode({...options,userId:existing?.id})??issueLoginCode(options);
           await db.query('DELETE FROM challenges WHERE email=$1 AND kind=$2',[email,kind]);
           await db.query('INSERT INTO challenges(id,email,kind,name,nric_digest,code_digest,expires,attempts,nric_adult_confirmed,primary_institution_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[id,email,kind,name,nd,issued.stored,issued.expires,issued.attempts,adultConfirmed,primaryInstitutionId]);
           return issued;
         });
         // Keep the challenge on temporary delivery failure so a retry can resend it.
-        if(delivery){try{await sendCode(email,delivery.code,{expiresAt:delivery.expires})}catch{fail(503,'Email delivery unavailable. Try again later.')}}
+        if(delivery&&!delivery.demo){try{await sendCode(email,delivery.code,{expiresAt:delivery.expires})}catch{fail(503,'Email delivery unavailable. Try again later.')}}
         return send(res,200,{requestId:id,message:'If eligible, a login code has been sent.'});
       }
       if(path==='/v1/auth/login-code/revoke'){
@@ -313,6 +314,13 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const result=await transaction(async db=>{
           const r=await one(db,'SELECT * FROM challenges WHERE id=$1 FOR UPDATE',[b.requestId]);
           if(!r||Number(r.expires)<=clock()||Number(r.attempts)>=5||!eligible(r.kind,r.email))return null;
+          // A demo challenge cannot be redeemed after the feature is disabled, the code rotates, or the account changes.
+          if(isDemoChallenge(r.code_digest)){
+            if(r.email!==DEMO_EMAIL||r.kind!=='login')return null;
+            const demoUser=await one(db,'SELECT id FROM users WHERE email=$1',[r.email]);
+            const current=configuredDemoCode({email:r.email,kind:r.kind,userId:demoUser?.id});
+            if(!current||readLoginCodeDigest(r.code_digest)!==digest('otp',r.id+':'+current))return null;
+          }
           const wanted=Buffer.from(readLoginCodeDigest(r.code_digest),'hex'),got=Buffer.from(digest('otp',r.id+':'+b.code),'hex');
           if(wanted.length!==got.length||!timingSafeEqual(wanted,got)){
             await db.query('UPDATE challenges SET attempts=attempts+1 WHERE id=$1',[r.id]);return null;
