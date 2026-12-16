@@ -1,4 +1,5 @@
 import {createHmac} from 'node:crypto';
+import {friendPolicy} from './friend-policy.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 export function turnConfig(env=process.env){
  if(env.SCHOOLDAY_CALLS_ENABLED!=='true')return null;
@@ -23,8 +24,8 @@ export async function roomCallRoute({req,res,path,user,pool,transaction,rate,one
  if(!match)return false;
  const room=match[1],uid=user.id,now=clock(),config=turnConfig(env);
  if(!config)fail(503,'Calling is disabled or TURN is not configured');
- const verified=[...new Set((env.SCHOOLDAY_CALL_PILOT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean))];
- if(!verified.includes(user.email.toLowerCase()))fail(403,'Calling is limited to independently verified adult pilot accounts');
+ const verified=[...friendPolicy(env).adults];
+ if(!verified.includes(user.email?.trim().toLowerCase()))fail(403,'Calling requires a verified adult account');
  const ready=await one(pool,"SELECT to_regclass('public.room_call_sessions') IS NOT NULL AS ready",[]);
  if(!ready?.ready)fail(503,'Calling requires migration 027');
  if(!await one(pool,"SELECT 1 FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id AND r.active JOIN institutions i ON i.id=r.institution_id AND i.active WHERE m.user_id=$1 AND m.room_id=$2 AND m.active",[uid,room]))fail(404,'Group unavailable');

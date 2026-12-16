@@ -64,7 +64,7 @@ Before deploying, run `npm run check:runtime` in an authorized runtime environme
 ## Private Spaces storage
 See [production-spaces.md](../../docs/production-spaces.md) for migration 004, restricted grants, runtime-only configuration, smoke test, and the independently gated owner-only quarantine API. Keep uploads disabled until scanning and reconciliation are ready.
 
-## Controlled WebRTC calling pilot
+## Production WebRTC calling for verified adults
 
 Deploy migration 027 before enabling. API runtime variables:
 
@@ -74,7 +74,7 @@ SCHOOLDAY_STUN_URL=stun:turn.schoolday.my:3478
 SCHOOLDAY_TURN_URL=turn:turn.schoolday.my:3478
 SCHOOLDAY_TURN_SECRET=<same raw Coturn secret; encrypted runtime setting>
 SCHOOLDAY_TURN_CREDENTIAL_TTL=3600
-SCHOOLDAY_CALL_PILOT_EMAILS=<comma-separated independently verified consenting adult test accounts>
+SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS=<existing independently verified adult accounts; no separate call pilot list>
 ```
 
-Default disabled. Both users need an accepted Connect contact and membership in the same active room. Both open the voice/video icon in that room on web; receiver explicitly accepts. No background ringing or native calling yet. The API issues temporary HMAC-SHA1 TURN credentials, never the static secret; offers/answers are bounded and routed through authenticated HTTPS polling. Invitations expire after 90 seconds, accepted calls after 30 minutes. Expired rows are removed on subsequent call actions; configure periodic expired-SDP cleanup before broader rollout. Select Force TURN relay on both devices to verify the Droplet from separate networks. Verify TLS TURN, real-device connectivity, privacy and load before wider release. No recording or media storage. Native Android/iOS, background ringing and group conferencing are pending.
+Default disabled until migration, TURN relay and physical-device acceptance are verified. The old SCHOOLDAY_CALL_PILOT_EMAILS variable is no longer used. Do not infer adult verification from email registration or NRIC format; student calling requires separate safeguarding acceptance. Both users need an accepted Connect contact and membership in the same active room. Both open the voice/video icon in that room on web; receiver explicitly accepts. No background ringing or native calling yet. The API issues temporary HMAC-SHA1 TURN credentials, never the static secret; offers/answers are bounded and routed through authenticated HTTPS polling. Invitations expire after 90 seconds, accepted calls after 30 minutes. Expired rows are removed on subsequent call actions; configure periodic expired-SDP cleanup before broader rollout. Select Force TURN relay on both devices to verify the Droplet from separate networks. Verify TLS TURN, real-device connectivity, privacy and load before wider release. No recording or media storage. Native Android/iOS, background ringing and group conferencing are pending.
