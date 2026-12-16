@@ -447,3 +447,20 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.deepEqual((await call(me+'/support',undefined,b)).data.requests,[]);
  assert.equal((await call(me+'/support/create',ticket,b)).status,409);
 });
+
+test('one-time primary institution backfill preserves existing selections',async()=>{
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+ const db=await pool.connect();
+ try{
+  await db.query('BEGIN');
+  await db.query('CREATE TEMP TABLE users (id text PRIMARY KEY, primary_institution_id text) ON COMMIT DROP');
+  await db.query("INSERT INTO users VALUES ('null',NULL),('blank',''),('space','  '),('existing','my-upm'),('um','my-um')");
+  const {readFile}=await import('node:fs/promises');
+  const sql=await readFile(new URL('../migrations/029-default-primary-institution.sql',import.meta.url),'utf8');
+  assert.equal((await db.query(sql)).rowCount,3);
+  assert.equal((await db.query(sql)).rowCount,0);
+  const rows=(await db.query('SELECT id,primary_institution_id FROM users ORDER BY id')).rows;
+  assert.deepEqual(Object.fromEntries(rows.map(r=>[r.id,r.primary_institution_id])),{blank:'my-um',existing:'my-upm',null:'my-um',space:'my-um',um:'my-um'});
+ }finally{try{await db.query('ROLLBACK')}finally{db.release();await pool.end()}}
+});
