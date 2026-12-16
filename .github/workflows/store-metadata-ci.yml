@@ -1,0 +1,66 @@
+name: Store metadata and website checks
+on:
+  pull_request:
+    paths:
+      - 'apps/web/**'
+      - 'store-listing/**'
+      - 'scripts/update-store-listings.py'
+      - 'scripts/test-store-listings.py'
+      - 'scripts/store-media.py'
+      - '.github/workflows/store-metadata-ci.yml'
+  push:
+    paths:
+      - 'apps/web/**'
+      - 'store-listing/**'
+      - 'scripts/update-store-listings.py'
+      - 'scripts/test-store-listings.py'
+      - 'scripts/store-media.py'
+      - '.github/workflows/store-metadata-ci.yml'
+permissions:
+  contents: read
+jobs:
+  validate:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/logo-requirements.txt
+      - run: python scripts/test-store-listings.py
+      - run: python scripts/update-store-listings.py validate
+      - name: Verify dedicated public listing pages
+        run: |
+          python - <<'PY'
+          from pathlib import Path
+          import json
+          from html.parser import HTMLParser
+          root = Path("apps/web")
+          manifest = json.loads(Path("store-listing/metadata.json").read_text())
+          class Page(HTMLParser):
+              def __init__(self):
+                  super().__init__()
+                  self.marker = None
+                  self.canonical = None
+                  self.links = []
+              def handle_starttag(self, tag, attrs):
+                  attrs = dict(attrs)
+                  if tag == "meta" and attrs.get("name") == "schoolday-page":
+                      self.marker = attrs.get("content")
+                  if tag == "link" and attrs.get("rel") == "canonical":
+                      self.canonical = attrs.get("href")
+                  if tag == "a":
+                      self.links.append(attrs.get("href", ""))
+          for kind in ("support", "marketing"):
+              path = root / kind / "index.html"
+              page = Page()
+              page.feed(path.read_text())
+              assert page.marker == kind
+              assert page.canonical == manifest[kind + "Url"]
+              assert "mailto:cs@schoolday.my" in page.links
+              for href in page.links:
+                  if href.startswith("../"):
+                      target = (path.parent / href.split("#")[0])
+                      assert target.exists(), href
+          print("Support and marketing page structure and links verified")
+          PY
