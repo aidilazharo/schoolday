@@ -280,9 +280,9 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const id=randomUUID();
         const delivery=eligible(kind,email)&&await transaction(async db=>{
           await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['schoolday-auth:'+email]);
-          const existing=await one(db,'SELECT id FROM users WHERE email=$1',[email]);
-          const duplicate=nd&&await one(db,'SELECT id FROM users WHERE nric_digest=$1',[nd]);
-          if(kind==='login'?!existing:existing||duplicate)return false;
+          // Do not disclose whether an email or NRIC is registered to unauthenticated callers.
+          // Registration always verifies mailbox ownership before reporting a uniqueness conflict.
+          if(kind==='login'&&!await one(db,'SELECT id FROM users WHERE email=$1',[email]))return false;
           const previous=await one(db,'SELECT * FROM challenges WHERE email=$1 AND kind=$2 ORDER BY expires DESC LIMIT 1 FOR UPDATE',[email,kind]);
           const issued=issueLoginCode({digest,id,email,kind,name,nricDigest:nd,previous,now:clock(),ttl:TTL});
           await db.query('DELETE FROM challenges WHERE email=$1 AND kind=$2',[email,kind]);
@@ -311,7 +311,9 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           if(r.kind==='register'){
             // Read the actual database default from the newly inserted row. Legacy schemas report zero; never invent or re-award points on login.
             const u=await db.query("INSERT INTO users(id,name,email,nric_digest,created,nric_adult_confirmed,primary_institution_id) VALUES($1,$2,$3,$4,$5,$6,$7) ON CONFLICT DO NOTHING RETURNING id, COALESCE((to_jsonb(users)->>'welcome_points')::integer,0) AS welcome_points",[randomUUID(),r.name,r.email,r.nric_digest,clock(),r.nric_adult_confirmed===true,r.primary_institution_id??null]);
-            if(!u.rowCount)return null;
+            // A valid registration OTP may encounter a duplicate email or NRIC.
+            // Commit the consumed challenge, but never create a session or award points.
+            if(!u.rowCount)return {registrationConflict:true};
             welcomePointsGranted=Number(u.rows[0].welcome_points);
           }
           const u=await one(db,'SELECT id,name,email FROM users WHERE email=$1',[r.email]);if(!u)return null;
@@ -320,6 +322,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
           return {token,expiresAt,welcomePointsGranted,user:{id:u.id,fullName:u.name.toUpperCase(),email:u.email}};
         });
         if(!result)fail(400,'Invalid or expired code');
+        if(result.registrationConflict)fail(409,'Email address or NRIC is already registered. Go back and log in using your registered email, or contact Schoolday support.');
         if(webClient(req)){cookie(res,result.token,SESSION_AGE/1000);result.token='cookie';}
         return send(res,200,result);
       }
