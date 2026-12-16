@@ -38,6 +38,8 @@ def load(platform, manifest):
                 if not re.fullmatch(r"[0-9]{2}-[a-z0-9-]+\.png", file.name) or file.is_symlink():
                     raise ValueError("Invalid screenshot filename")
                 with Image.open(file) as im:
+                    if im.info.get("schoolday_placeholder") or "placeholder" in file.name.lower():
+                        raise ValueError("Internal placeholder cannot be published")
                     if im.format != "PNG" or im.mode != "RGB":
                         raise ValueError("Screenshots must be opaque RGB PNG")
                     w, h = im.size

@@ -1,0 +1,27 @@
+name: Store screenshot placeholders
+on:
+  workflow_dispatch:
+  push:
+    branches: [main, store-screenshot-placeholders]
+    paths:
+      - 'scripts/generate-store-placeholders.py'
+      - '.github/workflows/store-placeholder-assets.yml'
+      - 'store-listing/metadata.json'
+permissions:
+  contents: read
+jobs:
+  placeholders:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r scripts/logo-requirements.txt
+      - run: python scripts/generate-store-placeholders.py --output "${{ runner.temp }}/store-placeholders"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: schoolday-internal-screenshot-placeholders
+          path: ${{ runner.temp }}/store-placeholders/
+          if-no-files-found: error
+          retention-days: 30
