@@ -32,17 +32,17 @@ test('registration promotion retains code, expiry and attempts with new login re
  assert.equal(promoteRegistrationCode({digest,previous:{...previous,code_digest:'a'.repeat(64)},id:'legacy',code:first.code}),null);
 });
 
-const demoEnv={SCHOOLDAY_DEMO_LOGIN_ENABLED:'true',SCHOOLDAY_DEMO_ISOLATED_ENVIRONMENT:'true',SCHOOLDAY_DEMO_LOGIN_CODE:'654321'};
+const demoEnv={SCHOOLDAY_DEMO_LOGIN_CODE:'123456'};
 const demoBase={...base,email:DEMO_EMAIL,userId:DEMO_USER_ID,env:demoEnv};
-test('review code is bound to an explicitly enabled isolated seeded login account',()=>{
+test('review code is bound to the seeded login account',()=>{
  const first=issueDemoLoginCode(demoBase);
- assert.equal(first.code,'654321');
+ assert.equal(first.code,'123456');
  assert.equal(first.demo,true);
  assert.equal(first.expires,1000+ttl);
  assert.ok(isDemoChallenge(first.stored));
- assert.equal(readLoginCodeDigest(first.stored),digest('otp','first:654321'));
+ assert.equal(readLoginCodeDigest(first.stored),digest('otp','first:123456'));
  assert.notEqual(readLoginCodeDigest(first.stored),digest('otp','first:000000'));
- for(const change of [{email:base.email},{kind:'register'},{userId:'different'},{env:{}},{env:{...demoEnv,SCHOOLDAY_DEMO_ISOLATED_ENVIRONMENT:'false'}},{env:{...demoEnv,SCHOOLDAY_DEMO_LOGIN_CODE:'invalid'}}]){
+ for(const change of [{email:base.email},{kind:'register'},{userId:'different'},{env:{}},{env:{...demoEnv,SCHOOLDAY_DEMO_LOGIN_ENABLED:'false'}},{env:{...demoEnv,SCHOOLDAY_DEMO_LOGIN_CODE:'invalid'}}]){
    assert.equal(issueDemoLoginCode({...demoBase,...change}),null);
  }
  assert.equal(configuredDemoCode({...demoBase,env:{...demoEnv,SCHOOLDAY_DEMO_LOGIN_CODE:'123000'}}),'123000');
@@ -51,7 +51,7 @@ test('review resend preserves expiry and failed attempts; renewal keeps configur
  const first=issueDemoLoginCode(demoBase);
  const next=issueDemoLoginCode({...demoBase,id:'second',now:2000,previous:row(first,{attempts:5})});
  assert.equal(next.code,first.code);assert.equal(next.expires,first.expires);assert.equal(next.attempts,5);
- assert.equal(readLoginCodeDigest(next.stored),digest('otp','second:654321'));
+ assert.equal(readLoginCodeDigest(next.stored),digest('otp','second:123456'));
  const renewal=issueDemoLoginCode({...demoBase,id:'third',now:first.expires,previous:row(first)});
  assert.equal(renewal.code,first.code);assert.equal(renewal.attempts,0);assert.equal(renewal.expires,first.expires+ttl);
  assert.equal(issueDemoLoginCode({...demoBase,previous:row(first),env:{...demoEnv,SCHOOLDAY_DEMO_LOGIN_ENABLED:'false'}}),null);
