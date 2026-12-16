@@ -3,7 +3,8 @@ import org.json.JSONArray
 import org.json.JSONObject
 internal object RegistrationPresentation {
  val languages=listOf("en" to "English","ms" to "Bahasa Malaysia","zh" to "中文","ta" to "தமிழ்")
- private val strings=mapOf("Sign in" to listOf("Log masuk","登录","உள்நுழை"),
+ private val strings=mapOf("Institution" to listOf("Institusi","院校","நிறுவனம்"),"Search institution" to listOf("Cari institusi","搜索院校","நிறுவனத்தைத் தேடுக"),"Customer support" to listOf("Khidmat pelanggan","客户支持","வாடிக்கையாளர் ஆதரவு"),
+"Sign in" to listOf("Log masuk","登录","உள்நுழை"),
 "Login" to listOf("Log masuk","登录","உள்நுழை"),
 "Register" to listOf("Daftar","注册","பதிவு"),
 "Full name" to listOf("Nama penuh","全名","முழுப் பெயர்"),
@@ -37,6 +38,13 @@ internal object RegistrationPresentation {
 "Language" to listOf("Bahasa","语言","மொழி"),
 "Request code in" to listOf("Minta kod dalam","重新请求倒计时","குறியீடு கோர"),
 "Resend in" to listOf("Hantar semula dalam","重发倒计时","மீண்டும் அனுப்ப"))
+ fun institutionName(name:String):String{
+  var value=name.trim()
+  val rules=listOf("^SJK\\s*\\(C\\)(?=\\s|$)" to "Sekolah Jenis Kebangsaan (Cina)","^SJK\\s*\\(T\\)(?=\\s|$)" to "Sekolah Jenis Kebangsaan (Tamil)","^SJKC(?=\\s|$)" to "Sekolah Jenis Kebangsaan (Cina)","^SJKT(?=\\s|$)" to "Sekolah Jenis Kebangsaan (Tamil)","^SMK(?=\\s|$)" to "Sekolah Menengah Kebangsaan","^SK(?=\\s|$)" to "Sekolah Kebangsaan","^MRSM(?=\\s|$)" to "Maktab Rendah Sains MARA","^SBPI(?=\\s|$)" to "Sekolah Berasrama Penuh Integrasi")
+  for((pattern,full) in rules)value=value.replace(Regex(pattern,RegexOption.IGNORE_CASE),full)
+  if(Regex("^(universiti|university)\\b",RegexOption.IGNORE_CASE).containsMatchIn(value))value=value.replace(Regex("\\s+\\([A-Za-z0-9 /-]{2,18}\\)\\s*$"),"")
+  return value
+ }
  fun text(lang:String,key:String):String{val i=listOf("ms","zh","ta").indexOf(lang);return if(i<0)key else strings[key]?.get(i)?:key}
  private val states=mapOf("10" to "Selangor","11" to "Terengganu","12" to "Sabah","13" to "Sarawak","14" to "Kuala Lumpur","15" to "Labuan","16" to "Putrajaya","21" to "Johor","22" to "Johor","23" to "Johor","24" to "Johor","25" to "Kedah","26" to "Kedah","27" to "Kedah","28" to "Kelantan","29" to "Kelantan","30" to "Melaka","31" to "Negeri Sembilan","32" to "Pahang","33" to "Pahang","34" to "Pulau Pinang","35" to "Pulau Pinang","36" to "Perak","37" to "Perak","38" to "Perak","39" to "Perak","40" to "Perlis","41" to "Selangor","42" to "Selangor","43" to "Selangor","44" to "Selangor","45" to "Terengganu","46" to "Terengganu","47" to "Sabah","48" to "Sabah","49" to "Sabah","50" to "Sarawak","51" to "Sarawak","52" to "Sarawak","53" to "Sarawak","54" to "Kuala Lumpur","55" to "Kuala Lumpur","56" to "Kuala Lumpur","57" to "Kuala Lumpur","58" to "Labuan","59" to "Negeri Sembilan","01" to "Johor","02" to "Kedah","03" to "Kelantan","04" to "Melaka","05" to "Negeri Sembilan","06" to "Pahang","07" to "Pulau Pinang","08" to "Perak","09" to "Perlis")
  fun years(raw:String,valid:(String,String)->String?):List<String>{val n=raw.replace("-","");if(!n.matches(Regex("[0-9]{12}")))return emptyList();val yy=n.take(2).toInt();return listOf(1900+yy,2000+yy).map{it.toString()}.filter{valid(raw,it)==null}}
