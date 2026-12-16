@@ -46,6 +46,7 @@ private enum LiveSessionStore {
     }
     static func clear(){if let token=load(){LiveRoomCache.clear(token:token)};SecItemDelete(query as CFDictionary)}
 }
+private let liveNavigationHorizontalInset: CGFloat = 16
 private let liveBase = Bundle.main.object(forInfoDictionaryKey: "SchooldayAPIBaseURL") as? String ?? ""
 private var liveURL: URL? {
     guard let url = URL(string: liveBase), url.scheme == "https", url.host != nil, url.user == nil, url.password == nil, url.query == nil, url.fragment == nil else { return nil }
@@ -410,10 +411,12 @@ struct LiveSchooldayView: View {
                             .frame(maxHeight:min(geometry.size.height * 0.68,CGFloat(84 + 50 * (SchoolModules.destinations(submenuCategory,"",minor:false,age:18).filter{!["Institutions","Private"].contains($0.id) || submenuCategory != "Connect"}.count + (submenuCategory=="Achievements" ? 1:0)))))
                             .foregroundStyle(Color.black).tint(Color.black)
                             .background {
-                                UnevenRoundedRectangle(topLeadingRadius:24,topTrailingRadius:24)
+                                RoundedRectangle(cornerRadius:24)
                                     .fill(Color.white)
                                     .shadow(color:.black.opacity(0.12),radius:12,y:-4)
                             }
+                            .padding(.horizontal,liveNavigationHorizontalInset)
+                            .padding(.bottom,6)
                             .environment(\.colorScheme,.light)
                             .accessibilityAction(.escape){showSubmenu=false}
                             .transition(.offset(y:geometry.size.height))
@@ -444,7 +447,7 @@ struct LiveSchooldayView: View {
                     .background(.regularMaterial,in:Capsule())
                     .overlay{Capsule().strokeBorder(Color.white.opacity(0.65),lineWidth:1)}
                     .shadow(color:.black.opacity(0.13),radius:12,y:4)
-                    .padding(.horizontal,16).padding(.bottom,5)
+                    .padding(.horizontal,liveNavigationHorizontalInset).padding(.bottom,5)
                 }
             }
         }
