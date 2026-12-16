@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 740,
+  "total_commit_count": 743,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -7053,13 +7053,61 @@
           "Add four-language registration strings and local NRIC presentation"
         ]
       }
+    },
+    {
+      "source_sha": "03c6cc4870e682243a806bd5a044ebc807171523",
+      "tags": [
+        "schoolday-published/ios/v0.0.438/03c6cc4870e682243a806bd5a044ebc807171523"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "ios"
+      ],
+      "github_releases": [],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "a275c923c2e08e23343d7b0aa3aae810b1252d59",
+          "date": "2026-12-16T08:00:00+08:00",
+          "subject": "Plan Schoolday World game replacement and phased implementation"
+        },
+        {
+          "sha": "03c6cc4870e682243a806bd5a044ebc807171523",
+          "date": "2026-12-16T13:49:43+08:00",
+          "subject": "Fix iOS store screenshot dimensions, capture native review assets and verify publication"
+        }
+      ],
+      "changes": [
+        "Plan Schoolday World game replacement and phased implementation",
+        "Fix iOS store screenshot dimensions, capture native review assets and verify publication"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Plan Schoolday World game replacement and phased implementation"
+        ],
+        "Fixes": [
+          "Fix iOS store screenshot dimensions, capture native review assets and verify publication"
+        ]
+      }
     }
   ],
   "unreleased": {
-    "commit_count": 0,
-    "commits": [],
-    "changes": [],
-    "changes_by_category": {}
+    "commit_count": 1,
+    "commits": [
+      {
+        "sha": "73eb1cbb8c129c1d0cee8b4d29a1417b86f700ea",
+        "date": "2026-12-16T16:22:00+08:00",
+        "subject": "chore(api): declare initial API source version 0.0.1"
+      }
+    ],
+    "changes": [
+      "chore(api): declare initial API source version 0.0.1"
+    ],
+    "changes_by_category": {
+      "Build, testing and maintenance": [
+        "chore(api): declare initial API source version 0.0.1"
+      ]
+    }
   },
   "draft_releases": [],
   "unresolved_releases": [],

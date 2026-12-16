@@ -5,11 +5,27 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **740**. Release groups: **79**.
+Tracked source commits: **743**. Release groups: **80**.
 
 ## Unreleased
 
-No additional source commits.
+### Build, testing and maintenance
+
+- chore(api): declare initial API source version 0.0.1
+
+## schoolday-published/ios/v0.0.438/03c6cc4870e682243a806bd5a044ebc807171523
+
+Status: **tagged** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/03c6cc4870e682243a806bd5a044ebc807171523)
+
+Platform publishing markers: ios
+
+### Updates
+
+- Plan Schoolday World game replacement and phased implementation
+
+### Fixes
+
+- Fix iOS store screenshot dimensions, capture native review assets and verify publication
 
 ## schoolday-published/android/v0.0.437/2c5388a4b41beae4a67af475f14103a10b05323f / schoolday-published/ios/v0.0.437/2c5388a4b41beae4a67af475f14103a10b05323f
 
