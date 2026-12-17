@@ -9,6 +9,9 @@ on:
       - 'scripts/test-ios-screenshot-simulator.py'
       - 'scripts/store-media.py'
       - '.github/workflows/ios-store-screenshots.yml'
+  pull_request:
+    branches: [main]
+    paths: ['.github/workflows/ios-store-screenshots.yml']
   workflow_dispatch:
 permissions:
   contents: read
@@ -17,6 +20,9 @@ concurrency:
   cancel-in-progress: true
 jobs:
   capture:
+    if: >-
+      github.event_name != 'pull_request' ||
+      (github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex-validation/'))
     runs-on: xcode-27
     timeout-minutes: 45
     strategy:
@@ -50,16 +56,16 @@ jobs:
         env:
           DEVICE: ${{ matrix.device }}
           DISPLAY: ${{ matrix.display }}
-          SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
+          SCHOOLDAY_API_URL: ${{ github.event_name != 'pull_request' && vars.SCHOOLDAY_API_URL || '' }}
         run: |
           set -euo pipefail
           udid=$(python3 scripts/select-ios-screenshot-simulator.py "$DISPLAY" "$DEVICE")
+          trap 'xcrun simctl shutdown "$udid" || true' EXIT
           xcrun simctl shutdown "$udid" || true
           xcrun simctl erase "$udid"
           xcrun simctl boot "$udid"
           xcrun simctl bootstatus "$udid" -b
-          xcrun simctl status_bar "$udid" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState unplugged --batteryLevel 100
-          trap 'xcrun simctl shutdown "$udid" || true' EXIT
+          xcrun simctl status_bar "$udid" override --time "9:41" --dataNetwork wifi --wifiMode active --wifiBars 3 --cellularMode active --cellularBars 4 --batteryState charged --batteryLevel 100
           xcodebuild -project apps/ios/Schoolday.xcodeproj -scheme SchooldayStoreScreenshots -destination "platform=iOS Simulator,id=$udid" -parallel-testing-enabled NO -resultBundlePath "$RUNNER_TEMP/store.xcresult" CODE_SIGNING_ALLOWED=NO SCHOOLDAY_API_URL="$SCHOOLDAY_API_URL" test
           xcrun xcresulttool export attachments --path "$RUNNER_TEMP/store.xcresult" --output-path "$RUNNER_TEMP/store-attachments"
           python scripts/export-ios-store-screenshots.py "$RUNNER_TEMP/store-attachments" "$RUNNER_TEMP/reviewed-candidates" "$DISPLAY"
