@@ -1,6 +1,8 @@
 name: Codex candidate checks
 run-name: Codex candidate ${{ inputs.platform }} ${{ github.sha }}
 on:
+  pull_request:
+    branches: [main]
   workflow_dispatch:
     inputs:
       platform:
@@ -11,12 +13,14 @@ on:
 permissions:
   contents: read
 env:
-  SCHOOLDAY_API_URL: https://api.schoolday.my
-  VITE_SCHOOLDAY_API_URL: https://api.schoolday.my
+  SCHOOLDAY_API_URL: https://schoolday-ci.example.invalid
+  VITE_SCHOOLDAY_API_URL: https://schoolday-ci.example.invalid
   SCHOOLDAY_WEB_PATH: /
 jobs:
   web:
-    if: startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'web'
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex-validation/')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'web')
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -46,8 +50,18 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium
           node scripts/responsive-check.mjs
+      - name: Offline shell and chat checks
+        working-directory: apps/app
+        if: github.event_name == 'pull_request'
+        run: |
+          env -u VITE_SCHOOLDAY_API_URL npm run build:production
+          node scripts/check-offline-shell.mjs
+          env -u VITE_SCHOOLDAY_API_URL npm run build
+          SCHOOLDAY_WEB_PATH=/schoolday/ node scripts/check-offline-shell.mjs
   android:
-    if: startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'android'
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex-validation/')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'android')
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
@@ -71,7 +85,9 @@ jobs:
       - name: Android debug build and unit tests
         run: gradle -p apps/android :app:assembleDebug :app:testDebugUnitTest
   ios:
-    if: startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'ios'
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex-validation/')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'ios')
     runs-on: xcode-27
     timeout-minutes: 40
     steps:
@@ -93,7 +109,7 @@ jobs:
           python scripts/generate-logos.py
           command -v xcodegen >/dev/null || brew install xcodegen
           cd apps/ios
-          xcodegen generate
+          xcodegen generate --spec project-live-activities.yml
       - name: iOS simulator build and unit tests
         working-directory: apps/ios
         run: |
