@@ -373,6 +373,13 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal(initial.automatic,true);
  assert.ok(initial.leaders.some(r=>r.fullName==='GAME TESTER 1'&&r.points===101));
  assert.equal((await call(rank+'/visibility',{enabled:'true'},a)).status,400);
+ // Give the viewer a unique, guaranteed top-ten score in the isolated test DB.
+ // Other subtests share this database and can add >10 users tied at 100;
+ // sorting those tied users by generated UUID cannot guarantee viewer inclusion.
+ const {rowCount:rankFixtureCount}=await pool.query(
+  'UPDATE users SET welcome_points=(SELECT max(welcome_points)+1000 FROM users) WHERE email=$1',
+  ['tic-3@example.invalid']);
+ assert.equal(rankFixtureCount,1);
  const leaders=(await call(rank,undefined,c)).data.leaders;
  // Top ten includes every account; unverified peers use session-scoped display names.
  const {rows:[{count:participantCount}]}=await pool.query('SELECT count(*)::int AS count FROM users');
