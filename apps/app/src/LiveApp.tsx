@@ -1,3 +1,4 @@
+import {chatRenderWindow} from './chatRenderWindow';
 import {useState,useEffect,useRef,lazy,Suspense} from 'react';
 import {LiveConnect} from './LiveConnect';
 import {LiveRoomCalls} from './LiveRoomCalls';
@@ -36,6 +37,15 @@ type Session={token:string;expiresAt:number;user:User;welcomePointsGranted?:numb
 class ApiError extends Error{constructor(message:string,readonly status:number){super(message)}}
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
 type Inbox={accepted:boolean;messages:Envelope[]};
+function PrivateChatWindow({messages}:{messages:{id:string;own:boolean;text:string}[]}){
+ const [before,setBefore]=useState<string|null>(null);
+ const page=chatRenderWindow(messages,before);
+ return <>
+  {page.olderBeforeId&&<button type="button" onClick={()=>setBefore(page.olderBeforeId)}>Older messages</button>}
+  {page.rows.map(m=><div key={m.id} className={"live-chat-bubble"+(m.own?" own":"")}><small>{m.own?'You':'Contact'}</small><p>{m.text}</p></div>)}
+  {page.hasNewer&&<button type="button" onClick={()=>setBefore(page.newerBeforeId)}>Newer messages</button>}
+ </>;
+}
 type Conversation={id:string;peerEmail:string;accepted:boolean;incoming:boolean;updated:number};
 type ServiceStatus={mode:string;capabilities:{accountAuthentication:boolean;accountRegistration:boolean;privateSync:boolean;institutionRooms?:boolean;walletSettlement:boolean};registrationMode:string;serviceHealth?:{database:string;authentication:string;email:string}};
 const config=(import.meta.env.VITE_SCHOOLDAY_API_URL||(location.origin==='https://app.schoolday.my'?'https://api.schoolday.my':'')).replace(/\/+$/,'');
@@ -223,7 +233,7 @@ export function LiveApp(){
   panel==='chat'&&chat?<><div className="live-chat-thread" aria-live="polite">
    {!accepted&&<section className="live-card live-pair-card"><h2>Waiting for your contact</h2><p>Share this private pairing code securely. The recipient must accept before you can send messages.</p><label>Pairing code<textarea readOnly value={keys.current.get(chat.id)?.code||''}/></label><button disabled={busy||!pairing} onClick={()=>void act(async()=>{await navigator.clipboard.writeText(keys.current.get(chat.id)?.code||'');setStatus('Pairing code copied. Share privately.')})}>Copy private pairing code</button></section>}
    {accepted&&!messages.length&&<p className="live-thread-empty">No messages yet. Start the conversation.</p>}
-   {messages.map(m=><div key={m.id} className={"live-chat-bubble"+(m.own?" own":"")}><small>{m.own?'You':'Contact'}</small><p>{m.text}</p></div>)}
+   <PrivateChatWindow key={session.user.id+":"+chat.id} messages={messages}/>
    {pendingCount>0&&<p className="live-thread-note" role="status">Pending encrypted messages: {pendingCount}</p>}
   </div><form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void act(async()=>{const text=message.trim();if(!text||utf8.encode(text).length>4096)throw Error('Enter up to 4096 UTF-8 bytes.');const id=crypto.randomUUID();const ciphertext=await seal(chat.key,id,session.user.id,chat.id,text);await queueEncryptedMessage({id,account:session.user.id,conversation:chat.id,ciphertext,created:Date.now()});setMessages(previous=>[...previous,{id,own:true,text}].slice(-500));setPendingCount(n=>n+1);setMessage('');setStatus('Message queued for delivery.')})}}><ChatComposerControls onDraft={text=>setMessage(previous=>previous.trim()?previous+'\n\n'+text:text)} hasText={!!message.trim()} canSend={!busy&&accepted&&!!message.trim()}><textarea aria-label="Message" placeholder="Write a message…" rows={1} value={message} onChange={e=>setMessage(e.target.value)} disabled={!accepted}/></ChatComposerControls></form></>:
   <div className="live-thread-empty"><h2>Your groups</h2><p>Choose a group or search for an institution to join.</p></div>}

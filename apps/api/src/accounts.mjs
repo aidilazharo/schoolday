@@ -1,3 +1,4 @@
+import {parseChatHistoryCursor,readChatHistoryPage} from './chat-history.mjs';
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
 import {storageRoute,disabledStorage} from './storage.mjs';
@@ -210,6 +211,14 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(req.method==='GET'){
           await rate('chat:read:'+u.id,1800);
           if(!c.recipient)return send(res,200,{accepted:false,messages:[]});
+          const search=new URL(req.url||'/', 'http://localhost').searchParams;
+          if(search.has('page')||search.has('before')){
+            if(search.getAll('page').length!==1||search.get('page')!=='1'||search.getAll('before').length>1)fail(400,'Invalid chat history page');
+            const before=search.has('before')?parseChatHistoryCursor(digest,c.id,search.get('before')):null;
+            if(search.has('before')&&before===null)fail(400,'Invalid chat history cursor');
+            const page=await readChatHistoryPage(pool.query.bind(pool),{digest,conversation:c.id,userId:u.id,before});
+            return send(res,200,{accepted:true,peerId:c.creator===u.id?c.recipient:c.creator,...page});
+          }
           const rows=(await pool.query('SELECT id,sender,ciphertext,created FROM messages WHERE conversation=$1 ORDER BY seq DESC LIMIT 200',[c.id])).rows.reverse();
           return send(res,200,{accepted:true,peerId:c.creator===u.id?c.recipient:c.creator,messages:rows.map(r=>({...r,created:Number(r.created)}))});
         }
