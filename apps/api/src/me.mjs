@@ -6,7 +6,7 @@ const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const clean=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)?v.trim():null;
 const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
 const categories=new Set(['technical','safety','account','privacy','feedback']);
-export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest,storage}){
+export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest,storage,lockAccount}){
  const id=user.id,now=clock();
  if(path.startsWith(root+'/connect/'))return connectRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock});
  if(path===root+'/avatar')return avatarRoute({req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage});
@@ -17,7 +17,12 @@ export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,
  }
  if(path===root+'/sessions/revoke-others'&&req.method==='POST'){
   await rate('me:revoke:'+id,15);
-  const result=await pool.query('DELETE FROM sessions WHERE user_id=$1 AND digest<>$2',[id,currentDigest]);
+  const result=await transaction(async db=>{
+   await lockAccount(db,user.email);
+   const current=await one(db,'SELECT 1 FROM sessions WHERE user_id=$1 AND digest=$2 AND expires>$3',[id,currentDigest,clock()]);
+   if(!current)fail(401,'Please sign in again');
+   return db.query('DELETE FROM sessions WHERE user_id=$1 AND digest<>$2',[id,currentDigest]);
+  });
   return send(res,200,{ok:true,revoked:result.rowCount});
  }
  const installed=await one(pool,"SELECT to_regclass('family_links') IS NOT NULL AND to_regclass('support_requests') IS NOT NULL AS ready",[]);

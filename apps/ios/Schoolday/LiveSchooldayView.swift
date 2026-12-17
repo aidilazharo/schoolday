@@ -10,7 +10,7 @@ import UserNotifications
 import Security
 
 private struct LiveUser: Codable { let id: String; let fullName: String; let email: String }
-private struct LiveSession: Decodable { let token: String; let user: LiveUser; let welcomePointsGranted: Int?; let expiresAt:Int64? }
+private struct LiveSession: Decodable { let token: String; let user: LiveUser; let welcomePointsGranted: Int?; let expiresAt:Int64?; var recovered:Bool? = nil }
 private struct OfflineSessionSnapshot:Codable {let user:LiveUser;let expiresAt:Int64}
 private struct LiveChallenge: Decodable { let requestId: String }
 private struct LiveCapabilities: Decodable {
@@ -135,6 +135,7 @@ struct LiveSchooldayView: View {
     @State private var name = ""
     @State private var nric = ""
     @State private var email = ""
+    @State private var recoveryChallenge = false
     @State private var challenge: String?
     @State private var resendSeconds = 0
     @State private var code = ""
@@ -346,16 +347,20 @@ struct LiveSchooldayView: View {
                             Button(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : tr("Send login code")) {
                                 sendLoginCode(registration:registering)
                             }.disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (!registrationConsent || nricError != nil || service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
+                            if !registering {
+                                Button("Recover account") { sendLoginCode(registration:false,recovery:true) }
+                                    .disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
+                            }
                         } else {
-                            Text(tr("Check your email for the six-digit login code."))
-                            TextField(tr("Login code"),text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                            Text(recoveryChallenge ? "Verifying this one-time code signs out your previous sessions and cancels earlier sign-in codes." : tr("Check your email for the six-digit login code."))
+                            TextField(recoveryChallenge ? "Recovery code" : tr("Login code"),text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
                             Button(tr("Verify code")) { perform {
                                 guard let challenge else { return }
                                 let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);cacheSession(verified);session=verified
-                                code="";self.challenge=nil;name="";nric="";email="";birthYear="";primaryInstitutionId="";primaryInstitutionSearch="";status=verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : ""
+                                recoveryChallenge=false;code="";self.challenge=nil;name="";nric="";email="";birthYear="";primaryInstitutionId="";primaryInstitutionSearch="";status=verified.recovered == true ? "Account recovered. Your previous sessions are signed out." : (verified.welcomePointsGranted == 100 ? "Welcome to Schoolday! You received 100 activity points." : "")
                             } }.disabled(busy || code.count != 6)
-                            if !registering{Button(resendSeconds>0 ? "Resend in "+String(resendSeconds)+"s":tr("Resend same code")){sendLoginCode(registration:false)}.disabled(busy || resendSeconds>0)}
-                            Button(resendSeconds > 0 ? "Change email · resend in \(resendSeconds)s" : "Use another email or request a new code") { challenge=nil;code="";status="" }.disabled(busy)
+                            if !registering{Button(resendSeconds>0 ? "Resend in "+String(resendSeconds)+"s":(recoveryChallenge ? "Resend recovery code" : tr("Resend same code"))){sendLoginCode(registration:false,recovery:recoveryChallenge)}.disabled(busy || resendSeconds>0)}
+                            Button(resendSeconds > 0 ? "Change email · resend in \(resendSeconds)s" : "Use another email or request a new code") { recoveryChallenge=false;challenge=nil;code="";status="" }.disabled(busy)
                         }
                     }
                 }
@@ -580,13 +585,13 @@ struct LiveSchooldayView: View {
             catch {}
         }
     }
-    private func sendLoginCode(registration:Bool) {
+    private func sendLoginCode(registration:Bool,recovery:Bool=false) {
         guard resendSeconds == 0, !registration || (registrationConsent && nricError == nil) else { return }
         perform {
             var b:[String:Any]=["email":email]
             if registration { b["fullName"]=name; b["nric"]=nric; b["birthYear"]=Int(birthYear)!; b["primaryInstitutionId"]=primaryInstitutionId; b["consent"]=registrationConsent }
-            let r:LiveChallenge=try await liveRequest(registration ? "/v1/auth/register" : "/v1/auth/login",b)
-            challenge=r.requestId; nric=""; resendSeconds=60; status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
+            let r:LiveChallenge=try await liveRequest(recovery ? "/v1/auth/recover" : (registration ? "/v1/auth/register" : "/v1/auth/login"),b)
+            recoveryChallenge=recovery; challenge=r.requestId; code=""; nric=""; resendSeconds=60; status=recovery ? "If eligible, a recovery code has been sent. Check your email." : "If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
             Task { @MainActor in
                 while resendSeconds > 0 {
                     do { try await Task.sleep(nanoseconds: 1_000_000_000) } catch { return }

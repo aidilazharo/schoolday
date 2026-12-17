@@ -38,3 +38,16 @@ test('Explicit verified sender and reply-to configuration remains supported',asy
 });
 
 test('resends display the original expiry and reusable login-code wording',async()=>{const send=createBrevoSender(env,async(_url,options)=>{const body=JSON.parse(options.body);assert.match(body.textContent,/12 January 2027/);assert.match(body.htmlContent,/12 January 2027/);assert.match(body.textContent,/multiple times/);assert.match(body.htmlContent,/multiple times/);assert.doesNotMatch(body.textContent,/only once/);assert.doesNotMatch(body.htmlContent,/only once/);assert.doesNotMatch(body.textContent,/10 minutes/);return new Response(JSON.stringify({messageId:'synthetic'}),{status:201})});await send('test@example.invalid','012345',{expiresAt:Date.parse('2027-01-12T10:00:00Z')})});
+
+test('recovery messages distinguish one-time recovery from reusable login',async()=>{
+  const send=createBrevoSender(env,async(_url,options)=>{
+    const body=JSON.parse(options.body);
+    assert.deepEqual(body.tags,['schoolday-recovery-code']);
+    assert.match(body.subject,/recovery/i);
+    assert.match(body.textContent,/works once/);
+    assert.match(body.htmlContent,/signs out your previous sessions/);
+    assert.doesNotMatch(body.textContent,/multiple times/);
+    return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
+  });
+  await send('test@example.invalid','012345',{kind:'recover',expiresAt:1800000000000});
+});

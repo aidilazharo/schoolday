@@ -104,6 +104,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     }}
     val nricError=registrationNricError(nric,birthYear)
     var registrationConsent by remember(registering,fullName,nric,email,birthYear,primaryInstitutionId){mutableStateOf(false)}
+    var recoveryChallenge by remember{mutableStateOf(false)}
     var challenge by remember{mutableStateOf("")}
     var resendSeconds by remember{mutableStateOf(0)}
     LaunchedEffect(resendSeconds){if(resendSeconds>0){delay(1000);resendSeconds--}}
@@ -169,11 +170,11 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         busy=true;status=""
         scope.launch{try{fn()}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Request failed"}finally{busy=false}}
     }
-    fun sendLoginCode(registration:Boolean){if(resendSeconds>0||(registration&&(!registrationConsent||nricError!=null)))return;act{
+    fun sendLoginCode(registration:Boolean,recovery:Boolean=false){if(resendSeconds>0||(registration&&(!registrationConsent||nricError!=null)))return;act{
         val b=JSONObject().put("email",email)
         if(registration)b.put("fullName",fullName).put("nric",nric).put("birthYear",birthYear.toInt()).put("primaryInstitutionId",primaryInstitutionId).put("consent",registrationConsent)
-        val v=LiveTransport.request(if(registration)"/v1/auth/register" else "/v1/auth/login",b)
-        challenge=v.getString("requestId");nric="";resendSeconds=60;status="If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
+        val v=LiveTransport.request(if(recovery)"/v1/auth/recover" else if(registration)"/v1/auth/register" else "/v1/auth/login",b)
+        recoveryChallenge=recovery;challenge=v.getString("requestId");code="";nric="";resendSeconds=60;status=if(recovery)"If eligible, a recovery code has been sent. Check your email." else "If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
     fun reset(){session?.token?.let{LiveJoinQueue.clear(context,it)};clearSchooldayPush(context);LiveSessionStore.clear(context);nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
@@ -323,16 +324,17 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                      TextButton(onClick={privacyUri.openUri(if(authLanguage=="ms")"https://schoolday.my/terms/#malay" else "https://schoolday.my/terms")}){Text(tr("Terms of Service"))}
                 }
                 Button(onClick={sendLoginCode(registering)},enabled=!busy&&resendSeconds==0&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(registrationConsent&&nricError==null&&capabilities?.optBoolean("accountRegistration")==true&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text(if(resendSeconds>0)"Request code in ${resendSeconds}s" else tr("Send login code"))}
+                if(!registering)TextButton(onClick={sendLoginCode(false,recovery=true)},enabled=!busy&&resendSeconds==0&&LiveTransport.configured()&&authReady&&email.isNotBlank()){Text("Recover account")}
             }else{
-                Text(tr("Check your email for the six-digit login code."))
-                OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text(tr("Login code"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                Text(if(recoveryChallenge)"Verifying this one-time code signs out your previous sessions and cancels earlier sign-in codes." else tr("Check your email for the six-digit login code."))
+                OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text(if(recoveryChallenge)"Recovery code" else tr("Login code"))},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Button(onClick={act{
                     val v=LiveTransport.request("/v1/auth/verify",JSONObject().put("requestId",challenge).put("code",code))
                     val verified=parseLiveSession(v);LiveSessionStore.save(context,verified.token);session=verified
-                    challenge="";code="";nric="";fullName="";email="";birthYear="";primaryInstitutionId="";primaryInstitutionSearch="";if(v.optInt("welcomePointsGranted",0)==100)status="Welcome to Schoolday! You received 100 activity points."
+                    recoveryChallenge=false;challenge="";code="";nric="";fullName="";email="";birthYear="";primaryInstitutionId="";primaryInstitutionSearch="";if(v.optBoolean("recovered"))status="Account recovered. Your previous sessions are signed out.";if(v.optInt("welcomePointsGranted",0)==100)status="Welcome to Schoolday! You received 100 activity points."
                 }},enabled=!busy&&code.length==6){Text(tr("Verify code"))}
-                if(!registering)TextButton(onClick={sendLoginCode(false)},enabled=!busy&&resendSeconds==0){Text(if(resendSeconds>0)"Resend in "+resendSeconds+"s" else tr("Resend same code"))}
-                TextButton(onClick={challenge="";code="";status=""},enabled=!busy){Text(if(resendSeconds>0)"Change email · resend in ${resendSeconds}s" else "Use another email or request a new code")}
+                if(!registering)TextButton(onClick={sendLoginCode(false,recovery=recoveryChallenge)},enabled=!busy&&resendSeconds==0){Text(if(resendSeconds>0)"Resend in "+resendSeconds+"s" else if(recoveryChallenge)"Resend recovery code" else tr("Resend same code"))}
+                TextButton(onClick={recoveryChallenge=false;challenge="";code="";status=""},enabled=!busy){Text(if(resendSeconds>0)"Change email · resend in ${resendSeconds}s" else "Use another email or request a new code")}
             }
         }else{
             if(page=="Profile"){

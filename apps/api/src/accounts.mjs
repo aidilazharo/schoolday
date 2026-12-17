@@ -19,8 +19,9 @@ import {roomSenderPublicProfile} from './leaderboard.mjs';
 import {roomSenderAvatar} from './avatars.mjs';
 import {roomFriendRoute,acceptedFriend} from './room-friends.mjs';
 import {registrationIdentity,validRegistrationBirthplace} from './private-identity.mjs';
-import {issueLoginCode,readLoginCodeDigest,promoteRegistrationCode,issueDemoLoginCode,isDemoChallenge,configuredDemoCode,DEMO_EMAIL} from './login-code.mjs';
+import {issueLoginCode,readLoginCodeDigest,promoteRegistrationCode,issueDemoLoginCode,isDemoChallenge,configuredDemoCode,DEMO_EMAIL,DEMO_USER_ID} from './login-code.mjs';
 const HOUR=3600000, DAY=24*HOUR, TTL=30*DAY;
+const RECOVERY_TTL=10*60*1000;
 const SESSION_AGE=30*DAY, COOKIE='__Host-schoolday_session';
 const webClient=req=>Boolean(req.headers.origin&&req.headers['x-schoolday-client']==='web');
 const sessionMatch=req=>{
@@ -47,7 +48,10 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
   if(((registrationEnabled&&registrationMode==='allowlist')||restrictLogin)&&!allow.size)throw Error('Adult account allowlist required');
-  const eligible=(kind,email)=>kind==='register'?registrationEnabled&&(registrationMode==='public'||allow.has(email)):!restrictLogin||allow.has(email);
+  const eligible=(kind,email)=>{
+    if(email===DEMO_EMAIL&&!configuredDemoCode({email,kind,userId:DEMO_USER_ID}))return false;
+    return kind==='register'?registrationEnabled&&(registrationMode==='public'||allow.has(email)):!restrictLogin||allow.has(email);
+  };
   const allowedOrigins=new Set(origins.map(v=>v.trim()).filter(Boolean));
   const digest=(purpose,value)=>createHmac('sha256',Buffer.from(secret,'hex')).update(purpose+'\0'+value).digest('hex');
   const transaction=async fn=>{const db=await pool.connect();try{await db.query('BEGIN');const result=await fn(db);await db.query('COMMIT');return result}catch(error){await db.query('ROLLBACK').catch(()=>{});throw error}finally{db.release()}};
@@ -59,6 +63,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
       WHERE limits.expires<=$3 OR limits.count<$4 RETURNING count`,[digest('rate',key),now+window,now,max]);
     if(!r.rowCount)fail(429,'Too many requests. Try again later.');
   };
+  const lockAccount=(db,email)=>db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['schoolday-auth:'+email]);
   const one=async(db,sql,args)=>(await db.query(sql,args)).rows[0];
   const send=(res,status,data)=>{if(res.headersSent||res.destroyed||res.writableEnded)return;res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))};
   return async function route(req,res,path){
@@ -292,11 +297,11 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
         const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
-        return await (path.startsWith('/v1/auth/payments')?paymentRoute:path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage,directory,currentDigest:digest('session',match[1])});
+        return await (path.startsWith('/v1/auth/payments')?paymentRoute:path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage,directory,lockAccount,currentDigest:digest('session',match[1])});
       }
       if(req.method!=='POST')fail(405,'Method not allowed');
-      if(path==='/v1/auth/register'||path==='/v1/auth/login'){
-        const b=await body(req),email=emailOf(b.email),kind=path.endsWith('register')?'register':'login';
+      if(path==='/v1/auth/register'||path==='/v1/auth/login'||path==='/v1/auth/recover'){
+        const b=await body(req),email=emailOf(b.email),kind=path.slice('/v1/auth/'.length);
         if(kind==='register'&&!registrationEnabled)fail(403,'New account registration is currently closed.');
         if(!email)fail(400,'Enter a valid email address');
         const name=kind==='register'?nameOf(b.fullName):null,nric=kind==='register'?nricOf(b.nric):null;
@@ -315,20 +320,24 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(nd)await rate('auth:nric:'+nd,5);
         const id=randomUUID();
         const delivery=eligible(kind,email)&&await transaction(async db=>{
-          await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['schoolday-auth:'+email]);
+          await lockAccount(db,email);
           const existing=await one(db,'SELECT id FROM users WHERE email=$1',[email]);
           const duplicate=nd&&await one(db,'SELECT id FROM users WHERE nric_digest=$1',[nd]);
-          if(kind==='login'?!existing:existing||duplicate)return false;
+          if(kind==='register'?existing||duplicate:!existing)return false;
           const previous=await one(db,'SELECT * FROM challenges WHERE email=$1 AND kind=$2 ORDER BY expires DESC LIMIT 1 FOR UPDATE',[email,kind]);
-          const options={digest,id,email,kind,name,nricDigest:nd,previous,now:clock(),ttl:TTL};
-          const issued=issueDemoLoginCode({...options,userId:existing?.id})??issueLoginCode(options);
+          const options={digest,id,email,kind,name,nricDigest:nd,previous,now:clock(),ttl:kind==='recover'?RECOVERY_TTL:TTL};
+          const issued=email===DEMO_EMAIL?issueDemoLoginCode({...options,userId:existing?.id}):issueLoginCode(options);
+          if(!issued)return false;
           await db.query('DELETE FROM challenges WHERE email=$1 AND kind=$2',[email,kind]);
           await db.query('INSERT INTO challenges(id,email,kind,name,nric_digest,code_digest,expires,attempts,nric_adult_confirmed,primary_institution_id) VALUES($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)',[id,email,kind,name,nd,issued.stored,issued.expires,issued.attempts,adultConfirmed,primaryInstitutionId]);
           return issued;
         });
         // Keep the challenge on temporary delivery failure so a retry can resend it.
-        if(delivery){try{await sendCode(email,delivery.code,{expiresAt:delivery.expires})}catch{fail(503,'Email delivery unavailable. Try again later.')}}
-        return send(res,200,{requestId:id,message:'If eligible, a login code has been sent.'});
+        if(delivery){try{await sendCode(email,delivery.code,{expiresAt:delivery.expires,kind})}catch{
+          // Do not disclose whether an account exists through a recovery delivery error.
+          if(kind!=='recover')fail(503,'Email delivery unavailable. Try again later.');
+        }}
+        return send(res,200,{requestId:id,message:kind==='recover'?'If eligible, a recovery code has been sent.':'If eligible, a login code has been sent.'});
       }
       if(path==='/v1/auth/login-code/revoke'){
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
@@ -336,7 +345,9 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
         await rate('login-code:revoke:'+u.id,5,DAY);
         await transaction(async db=>{
-          await db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['schoolday-auth:'+u.email]);
+          await lockAccount(db,u.email);
+          const current=await one(db,'SELECT 1 FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3',[digest('session',match[1]),u.id,clock()]);
+          if(!current)fail(401,'Please sign in again');
           await db.query('DELETE FROM challenges WHERE email=$1 AND kind=$2',[u.email,'login']);
         });
         return send(res,200,{revoked:true});
@@ -348,8 +359,12 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const pending=await one(pool,'SELECT email FROM challenges WHERE id=$1',[b.requestId]);
         if(pending)await rate('verify:account:'+pending.email,10,DAY);
         const result=await transaction(async db=>{
+          if(!pending)return null;
+          // Share the same account lock as challenge issuance and session revocation.
+          await lockAccount(db,pending.email);
           const r=await one(db,'SELECT * FROM challenges WHERE id=$1 FOR UPDATE',[b.requestId]);
-          if(!r||Number(r.expires)<=clock()||Number(r.attempts)>=5||!eligible(r.kind,r.email))return null;
+          if(!r||r.email!==pending.email||!['login','register','recover'].includes(r.kind)||Number(r.expires)<=clock()||Number(r.attempts)>=5||!eligible(r.kind,r.email))return null;
+          if(r.email===DEMO_EMAIL&&!isDemoChallenge(r.code_digest))return null;
           // A demo challenge cannot be redeemed after the feature is disabled, the code rotates, or the account changes.
           if(isDemoChallenge(r.code_digest)){
             if(r.email!==DEMO_EMAIL||r.kind!=='login')return null;
@@ -378,9 +393,14 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
             }
           }
           const u=await one(db,'SELECT id,name,email FROM users WHERE email=$1',[r.email]);if(!u)return null;
+          if(r.kind==='recover'){
+            // Email ownership was verified. Consume recovery and terminate all previous sessions and sign-in codes atomically.
+            await db.query('DELETE FROM challenges WHERE email=$1',[r.email]);
+            await db.query('DELETE FROM sessions WHERE user_id=$1',[u.id]);
+          }
           const token=randomBytes(32).toString('hex'),expiresAt=clock()+SESSION_AGE;
           await db.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest('session',token),u.id,expiresAt]);
-          return {token,expiresAt,welcomePointsGranted,user:{id:u.id,fullName:u.name.toUpperCase(),email:u.email}};
+          return {token,expiresAt,welcomePointsGranted,...(r.kind==='recover'?{recovered:true}:{}),user:{id:u.id,fullName:u.name.toUpperCase(),email:u.email}};
         });
         if(!result)fail(400,'Invalid or expired code');
         if(webClient(req)){cookie(res,result.token,SESSION_AGE/1000);result.token='cookie';}
