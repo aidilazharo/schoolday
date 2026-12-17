@@ -36,12 +36,32 @@ type User={id:string;fullName:string;email:string};
 type Session={token:string;expiresAt:number;user:User;welcomePointsGranted?:number};
 class ApiError extends Error{constructor(message:string,readonly status:number){super(message)}}
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
-type Inbox={accepted:boolean;messages:Envelope[]};
-function PrivateChatWindow({messages}:{messages:{id:string;own:boolean;text:string}[]}){
+type Inbox={accepted:boolean;messages:Envelope[];nextBefore?:string|null};
+type ChatLine={id:string;own:boolean;text:string};
+function PrivateChatWindow({messages,initialCursor,loadEarlier}:{messages:ChatLine[];initialCursor:string|null|undefined;loadEarlier:(cursor:string)=>Promise<{messages:ChatLine[];nextBefore:string|null}>}){
  const [before,setBefore]=useState<string|null>(null);
- const page=chatRenderWindow(messages,before);
+ const [older,setOlder]=useState<ChatLine[]>([]);
+ const [cursor,setCursor]=useState<string|null|undefined>(undefined);
+ const [loading,setLoading]=useState(false);
+ const [historyError,setHistoryError]=useState('');
+ const activeCursor=cursor===undefined?initialCursor:cursor;
+ const combined=Array.from(new Map([...older,...messages].map(row=>[row.id,row])).values());
+ const page=chatRenderWindow(combined,before);
+ async function earlier(){
+  if(!activeCursor||loading)return;
+  setLoading(true);setHistoryError('');
+  try{
+   const next=await loadEarlier(activeCursor);
+   if(next.nextBefore===activeCursor)throw Error('History page did not advance');
+   setOlder(old=>Array.from(new Map([...next.messages,...old].map(row=>[row.id,row])).values()));
+   setCursor(next.nextBefore);
+   if(next.messages.length&&combined.length)setBefore(combined[0].id);
+  }catch{setHistoryError('Unable to load older messages. Try again.')}
+  finally{setLoading(false)}
+ }
  return <>
-  {page.olderBeforeId&&<button type="button" onClick={()=>setBefore(page.olderBeforeId)}>Older messages</button>}
+  {page.olderBeforeId?<button type="button" onClick={()=>setBefore(page.olderBeforeId)}>Older messages</button>:activeCursor&&<button type="button" disabled={loading} onClick={()=>void earlier()}>{loading?'Loading older messages…':'Load older messages'}</button>}
+  {historyError&&<p role="status">{historyError}</p>}
   {page.rows.map(m=><div key={m.id} className={"live-chat-bubble"+(m.own?" own":"")}><small>{m.own?'You':'Contact'}</small><p>{m.text}</p></div>)}
   {page.hasNewer&&<button type="button" onClick={()=>setBefore(page.newerBeforeId)}>Newer messages</button>}
  </>;
@@ -143,6 +163,14 @@ export function LiveApp(){
  const selected=conversations.find(c=>c.id===selectedId);
 
  const [target,setTarget]=useState(''),[pairing,setPairing]=useState(''),[chat,setChat]=useState<{id:string;key:CryptoKey}|null>(null),[accepted,setAccepted]=useState(false),[messages,setMessages]=useState<{id:string;own:boolean;text:string}[]>([]),[message,setMessage]=useState('');
+ const [historyCursor,setHistoryCursor]=useState<string|null|undefined>(undefined);
+ async function loadEarlierChat(activeChat:{id:string;key:CryptoKey},activeSession:Session,cursor:string){
+  const path='/v1/chat/'+activeChat.id+'/messages?page=1&before='+encodeURIComponent(cursor);
+  const result=await api<Inbox>(path,undefined,activeSession.token);
+  if(!result.accepted||result.nextBefore===undefined)throw Error('Older history unavailable');
+  const rows=await Promise.all(result.messages.map(async m=>({id:m.id,own:m.sender===activeSession.user.id,text:await open(activeChat.key,m,activeChat.id)})));
+  return {messages:rows,nextBefore:result.nextBefore};
+ }
  async function act(fn:()=>Promise<void>){if(busy)return;setBusy(true);setStatus('');try{await fn()}catch(e){setStatus(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}}
  useEffect(()=>{if(!chat||!session)return;let stopped=false,timer:number|undefined;
   const poll=async()=>{try{
@@ -151,9 +179,10 @@ export function LiveApp(){
     if(stopped)return;setPendingCount(queued.length);
     const local=await Promise.all(queued.map(async m=>({id:m.id,own:true,text:await open(chat.key,{id:m.id,sender:session.user.id,ciphertext:m.ciphertext,created:m.created},chat.id)})));
     if(stopped)return;setMessages(previous=>Array.from(new Map([...previous,...local].map(m=>[m.id,m])).values()).slice(-500));
-    const v=await api<Inbox>(path,undefined,session.token);
+    const v=await api<Inbox>(path+'?page=1',undefined,session.token);
     if(stopped)return;
     setAccepted(v.accepted);
+    if(v.accepted&&v.messages.length)setHistoryCursor(last=>last==null?v.nextBefore:last);
     if(v.accepted)for(const row of queued.slice(0,10)){
       if(stopped)return;
       await api(path,{id:row.id,ciphertext:row.ciphertext},session.token);
@@ -161,14 +190,14 @@ export function LiveApp(){
     }
     const decoded=await Promise.all(v.messages.map(async m=>({id:m.id,own:m.sender===session.user.id,text:await open(chat.key,m,chat.id)})));
     if(!stopped){setMessages(previous=>Array.from(new Map([...previous,...decoded].map(m=>[m.id,m])).values()).slice(-500));setPendingCount((await pendingEncryptedMessages(session.user.id,chat.id)).length)}
-  }catch{if(!stopped)setStatus('')}finally{if(!stopped)timer=window.setTimeout(poll,3000)}};
+  }catch(error){if(!stopped){setStatus('');if(error instanceof ApiError&&[401,403,404].includes(error.status)){setAccepted(false);setMessages([]);setHistoryCursor(undefined)}}}finally{if(!stopped)timer=window.setTimeout(poll,3000)}};
   void poll();return()=>{stopped=true;window.clearTimeout(timer)};
  },[chat,session]);
  function enter(id:string,key:CryptoKey,code:string){
   keys.current.set(id,{key,code});setPairing(code);setSelectedId(id);setPanel('chat');setMobileDetail(true);
-  setAccepted(false);setPendingCount(0);setMessages([]);setMessage('');setChat({id,key});
+  setAccepted(false);setPendingCount(0);setMessages([]);setHistoryCursor(undefined);setMessage('');setChat({id,key});
  }
- function clearChat(){setRoomId('');setChat(null);setSelectedId('');setAccepted(false);setMessages([]);setPendingCount(0);setMessage('');setPairing('');setStatus('')}
+ function clearChat(){setRoomId('');setChat(null);setSelectedId('');setAccepted(false);setMessages([]);setHistoryCursor(undefined);setPendingCount(0);setMessage('');setPairing('');setStatus('')}
  function showPanel(next:'new'|'profile'|'community'|'modules'|'directory'|'games'|'awards'|'me'|'learn'|'notifications'|'credits'|'versionUpdates'|'contacts'|'meetings'|'rankings'){if(next==='modules'){setSubmenuCategory(menuCategory);return}clearChat();setTarget('');setPanel(next);setMobileDetail(true)}
  async function joinConversation(){
   if(!session)return;
@@ -233,7 +262,7 @@ export function LiveApp(){
   panel==='chat'&&chat?<><div className="live-chat-thread" aria-live="polite">
    {!accepted&&<section className="live-card live-pair-card"><h2>Waiting for your contact</h2><p>Share this private pairing code securely. The recipient must accept before you can send messages.</p><label>Pairing code<textarea readOnly value={keys.current.get(chat.id)?.code||''}/></label><button disabled={busy||!pairing} onClick={()=>void act(async()=>{await navigator.clipboard.writeText(keys.current.get(chat.id)?.code||'');setStatus('Pairing code copied. Share privately.')})}>Copy private pairing code</button></section>}
    {accepted&&!messages.length&&<p className="live-thread-empty">No messages yet. Start the conversation.</p>}
-   <PrivateChatWindow key={session.user.id+":"+chat.id} messages={messages}/>
+   {accepted&&<PrivateChatWindow key={session.user.id+":"+chat.id} messages={messages} initialCursor={historyCursor} loadEarlier={cursor=>loadEarlierChat(chat,session,cursor)}/>}
    {pendingCount>0&&<p className="live-thread-note" role="status">Pending encrypted messages: {pendingCount}</p>}
   </div><form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void act(async()=>{const text=message.trim();if(!text||utf8.encode(text).length>4096)throw Error('Enter up to 4096 UTF-8 bytes.');const id=crypto.randomUUID();const ciphertext=await seal(chat.key,id,session.user.id,chat.id,text);await queueEncryptedMessage({id,account:session.user.id,conversation:chat.id,ciphertext,created:Date.now()});setMessages(previous=>[...previous,{id,own:true,text}].slice(-500));setPendingCount(n=>n+1);setMessage('');setStatus('Message queued for delivery.')})}}><ChatComposerControls onDraft={text=>setMessage(previous=>previous.trim()?previous+'\n\n'+text:text)} hasText={!!message.trim()} canSend={!busy&&accepted&&!!message.trim()}><textarea aria-label="Message" placeholder="Write a message…" rows={1} value={message} onChange={e=>setMessage(e.target.value)} disabled={!accepted}/></ChatComposerControls></form></>:
   <div className="live-thread-empty"><h2>Your groups</h2><p>Choose a group or search for an institution to join.</p></div>}
