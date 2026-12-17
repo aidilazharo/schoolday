@@ -1,3 +1,4 @@
+import {parseRoomHistoryCursor,readInstitutionHistoryPage} from './institution-history.mjs';
 import {parseChatHistoryCursor,readChatHistoryPage} from './chat-history.mjs';
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
@@ -122,12 +123,38 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(await roomPollRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await groupPhotoRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory,stage}))return;
+        const roomSearch=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/history-search$/.exec(path);
+        if(roomSearch){
+          if(req.method!=='POST')fail(405,'Method not allowed');
+          const b=await body(req);
+          const search=typeof b.query==='string'?b.query.trim().replace(/\s+/gu,' '):'';
+          if(!search||Buffer.byteLength(search)>320||search.split(' ').length>16||(b.before!=null&&typeof b.before!=='string'))fail(400,'Invalid room search');
+          await rate('rooms:history-search:'+u.id,600);
+          if(!await messageActionsReady(pool))fail(503,'Room history search is unavailable');
+          const id=roomSearch[1],before=b.before==null?null:parseRoomHistoryCursor(digest,id,b.before,search);
+          if(b.before!=null&&before===null)fail(400,'Invalid room search cursor');
+          const result=await readInstitutionHistoryPage(pool.query.bind(pool),{digest,room:id,userId:u.id,before,search});
+          if(!result)fail(404,'Room unavailable');
+          return send(res,200,result);
+        }
         const matchRoom=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages$/.exec(path);
         if(!matchRoom)fail(404,'Room unavailable');
         const id=matchRoom[1];
         if(req.method==='GET'){
           await rate('rooms:read:'+u.id,1000);
           const actionsReady=await messageActionsReady(pool);
+          const search=new URL(req.url||'/', 'http://localhost').searchParams;
+          if(search.has('page')||search.has('before')){
+            if(search.getAll('page').length!==1||search.get('page')!=='1'||search.getAll('before').length>1)fail(400,'Invalid room history page');
+            const before=search.has('before')?parseRoomHistoryCursor(digest,id,search.get('before')):null;
+            if(search.has('before')&&before===null)fail(400,'Invalid room history cursor');
+            if(actionsReady){
+              const page=await readInstitutionHistoryPage(pool.query.bind(pool),{digest,room:id,userId:u.id,before});
+              if(!page)fail(404,'Room unavailable');
+              return send(res,200,page);
+            }
+            if(before!==null)fail(503,'Room history is unavailable');
+          }
           // Membership and active institution checked in the same statement as message retrieval.
           const result=(await pool.query(
             `SELECT a.id,a.name,a.body,a.created,a.sender_id${actionsReady?',a.reactions':''} FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,s.name,x.body,x.created,x.sender_id,x.seq${actionsReady?reactionSelect:''} FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden${actionsReady?visibleToMember:''} ORDER BY x.seq DESC LIMIT 100) a ON true WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active ORDER BY a.seq ASC`,[u.id,id])).rows;

@@ -21,9 +21,14 @@ decrypted messages, and labels the loaded-history scope. Queries and indexes
 stay in component memory and are discarded on account/conversation change
 or access revocation. Search does not trigger network history loading or
 persist plaintext. A person can explicitly load earlier pages and search those
-as well. Institution rooms use the same bounded rendering and text matching
-over their existing recent-message response. Their web room component resets
-across accounts and drops its visible history on a denied read.
+as well. Institution rooms use the same bounded rendering. Each older page is
+re-fetched independently under current room membership and hide/deletion
+checks. The browser keeps page boundaries, not bodies from other pages, drops
+the visible page on failed revalidation, and remounts across accounts.
+“Search entire room” explicitly sends a bounded POST search to PostgreSQL.
+That search shares the history query’s membership and moderation filters;
+signed cursors are scoped to both room and query. The institution search
+does not touch end-to-end encrypted conversations.
 
 Offline checks:
 - Web unit suite, production-mode build, and manifest game-chunk check.
@@ -33,7 +38,12 @@ Offline checks:
 - API history fixtures and `apps/api/scripts/check-chat-history-postgres.mjs`
   with PGlite installed, using the project baseline schema to exercise the
   real PostgreSQL query shape, paging, cross-room cursor and membership checks.
+- `apps/api/scripts/check-institution-history-postgres.mjs` verifies older
+  room pages, search, cursor scopes, member and institution revocation, hides,
+  reactions and deletions using the actual baseline and room migrations.
 
-Still pending: server pages beyond a room’s recent messages, room-history
-moderation revalidation, performance beyond the tested 50-element render
-bound, and full server integration.
+These are development checks, not a release or load test. Private full-text
+search intentionally covers only history already loaded and decrypted in the
+active view. Tests measured 50 rendered messages per page and no eager game
+chunk; larger production traffic and independent native builds were not run.
+The existing native unpaged API contract is unchanged.

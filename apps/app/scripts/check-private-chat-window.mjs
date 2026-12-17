@@ -29,7 +29,26 @@ try{
  }));
  window.showScope('old-account:chat1');
  const roomRows=Array.from({length:100},(_,i)=>({id:'room-'+i,own:true,text:'Institution fixture '+i,senderName:'Fixture sender',created:1700000000000+i}));
- const request=async path=>path.endsWith('/messages')?{messages:roomRows,messageActions:false}:path.endsWith('/photos')?{photos:[]}:path.endsWith('/polls')?{polls:[]}:{};
+ let moderated=false,revoked=false;
+ window.moderateRoom=()=>{moderated=true};
+ window.revokeRoom=()=>{revoked=true};
+ const request=async (path,body)=>{
+   const url=new URL(path,'http://fixture.invalid');
+   if(url.pathname.endsWith('/history-search')){
+    if(revoked)throw Error('Room access revoked');
+    if(!body?.query)throw Error('Search must submit a body');
+    return {messages:roomRows.filter(row=>row.text===body.query&&(!moderated||row.id!=='room-12')),messageActions:false,nextBefore:null};
+   }
+   if(url.pathname.endsWith('/messages')){
+    if(revoked)throw Error('Room access revoked');
+    if(url.searchParams.has('before')){
+      if(url.searchParams.get('before')!=='room-page-boundary')throw Error('Wrong room cursor');
+      return {messages:roomRows.slice(0,50).filter(row=>!moderated||row.id!=='room-12'),messageActions:false,nextBefore:null};
+    }
+    return {messages:roomRows.slice(50),messageActions:false,nextBefore:'room-page-boundary'};
+   }
+   return url.pathname.endsWith('/photos')?{photos:[]}:url.pathname.endsWith('/polls')?{polls:[]}:{};
+ };
  window.showRoom=()=>mount.render(createElement(InstitutionRoomThread,{
    key:'room-only',room:{id:'fixture-room',name:'Fixture room',kind:'class',institutionId:'fixture-school',institutionName:'Fixture school',institutionKind:'school',logoKey:null,role:'student',canPost:false},token:'fixture-token',request,onChat:async()=>{},
  }));
@@ -70,15 +89,31 @@ try{
  await page.evaluate(()=>window.showScope(null));
  await search.waitFor({state:'detached'});
  assert.equal(await page.locator('.live-chat-bubble').count(),0);
+ await page.clock.install();
  await page.evaluate(()=>window.showRoom());
  await page.getByText('Institution fixture 99',{exact:true}).waitFor();
  assert.equal(await page.locator('.schoolday-message-entry').count(),50);
- await page.getByRole('button',{name:'Older loaded messages',exact:true}).click();
+ await page.getByRole('button',{name:'Load older room messages',exact:true}).click();
  await page.getByText('Institution fixture 0',{exact:true}).waitFor();
  assert.equal(await page.locator('.schoolday-message-entry').count(),50);
  await page.getByRole('searchbox',{name:'Search recent messages'}).fill('fixture 12');
  await page.getByText('Institution fixture 12',{exact:true}).waitFor();
  assert.equal(await page.locator('.schoolday-message-entry').count(),1);
+ await page.evaluate(()=>window.moderateRoom());
+ await page.clock.fastForward(8100);
+ await page.getByText('No matching recent messages.',{exact:true}).waitFor();
+ assert.equal(await page.locator('.schoolday-message-entry').count(),0);
+ await page.getByRole('searchbox',{name:'Search recent messages'}).fill('');
+ await page.getByText('Institution fixture 13',{exact:true}).waitFor();
+ await page.getByRole('searchbox',{name:'Search recent messages'}).fill('Institution fixture 85');
+ await page.getByRole('button',{name:'Search entire room',exact:true}).click();
+ await page.getByText('Institution fixture 85',{exact:true}).waitFor();
+ assert.equal(await page.locator('.schoolday-message-entry').count(),1);
+ await page.evaluate(()=>window.revokeRoom());
+ await page.clock.fastForward(8100);
+ await page.getByText('Room unavailable. Check access or connection.',{exact:true}).waitFor();
+ assert.equal(await page.locator('.schoolday-message-entry').count(),0);
+ await page.clock.resume();
  assert.deepEqual(external,[]);
  console.log('Local Chromium: bounded history, deferred page fetch, local search, conversation/account switch, revoke, and room history bound passed.');
 }finally{
