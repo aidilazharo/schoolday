@@ -16,8 +16,21 @@ Conversation access, accepted friendship and rate limits remain enforced; the
 page SQL also checks membership. Unpaged calls retain the existing response and
 200-message limit, including unchanged Android and iOS calls.
 
-Offline checks: web unit tests and production-mode build; API history cursor
-and query fixtures. PostgreSQL integration and browser coverage for the paged controls
-remain pending. Full-text search of E2EE messages must be limited
-to authorized, locally decrypted history, without a server plaintext index.
-Room history and chat rendering performance measurement are not covered yet.
+Search normalizes Unicode, matches literal terms across loaded, locally
+decrypted messages, and labels the loaded-history scope. Queries and indexes
+stay in component memory and are discarded on account/conversation change
+or access revocation. Search does not trigger network history loading or
+persist plaintext. A person can explicitly load earlier pages and search those
+as well. Institution rooms are not included in this candidate.
+
+Offline checks:
+- Web unit suite, production-mode build, and manifest game-chunk check.
+- `node scripts/check-private-chat-window.mjs` from the web package with
+  Playwright Chromium installed, covering the actual chat controls, older
+  page loading, local search, account/conversation switch and revoke.
+- API history fixtures and `apps/api/scripts/check-chat-history-postgres.mjs`
+  with PGlite installed, using the project baseline schema to exercise the
+  real PostgreSQL query shape, paging, cross-room cursor and membership checks.
+
+Still pending: institution-room scope, chat performance beyond the tested
+50-element render bound, and full server integration.

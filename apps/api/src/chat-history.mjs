@@ -16,7 +16,7 @@ export function parseChatHistoryCursor(digest,conversation,value){
 export async function readChatHistoryPage(query,{digest,conversation,userId,before=null}){
   // The cursor is not authorization. Recheck current conversation membership
   // in the SQL that returns the user's ciphertext.
-  const filter=before===null?'':' AND m.seq<(SELECT seq FROM messages WHERE conversation=$1 AND id=$3::uuid)';
+  const filter=before===null?'':' AND m.seq<(SELECT seq FROM messages WHERE conversation=$1 AND id=$3)';
   const args=before===null?[conversation,userId]:[conversation,userId,before];
   const rows=(await query(`SELECT m.id,m.sender,m.ciphertext,m.created FROM messages m JOIN conversations c ON c.id=m.conversation WHERE m.conversation=$1 AND c.recipient IS NOT NULL AND (c.creator=$2 OR c.recipient=$2)${filter} ORDER BY m.seq DESC LIMIT ${pageSize+1}`,args)).rows;
   const selected=rows.slice(0,pageSize);

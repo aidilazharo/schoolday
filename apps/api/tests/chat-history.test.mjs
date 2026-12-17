@@ -22,7 +22,7 @@ test('older pages remain ordered and non-overlapping after new messages arrive',
   assert.match(sql,/JOIN conversations/);
   assert.match(sql,/c\.creator=\$2 OR c\.recipient=\$2/);
   assert.equal(conversation,'a');assert.equal(user,'member');
-  if(before!==undefined)assert.match(sql,/m\.seq<\(SELECT seq FROM messages WHERE conversation=\$1 AND id=\$3::uuid\)/);
+  if(before!==undefined)assert.match(sql,/m\.seq<\(SELECT seq FROM messages WHERE conversation=\$1 AND id=\$3\)/);
   return {rows:rows.filter(r=>before===undefined||BigInt(r.seq)<BigInt(rows.find(message=>message.id===before).seq)).slice().reverse().slice(0,51)};
  };
  const get=before=>readChatHistoryPage(query,{digest,conversation:'a',userId:'member',before});

@@ -1,4 +1,4 @@
-import {chatRenderWindow} from './chatRenderWindow';
+import {PrivateChatWindow,type ChatLine} from './PrivateChatWindow';
 import {useState,useEffect,useRef,lazy,Suspense} from 'react';
 import {LiveConnect} from './LiveConnect';
 import {LiveRoomCalls} from './LiveRoomCalls';
@@ -37,35 +37,6 @@ type Session={token:string;expiresAt:number;user:User;welcomePointsGranted?:numb
 class ApiError extends Error{constructor(message:string,readonly status:number){super(message)}}
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
 type Inbox={accepted:boolean;messages:Envelope[];nextBefore?:string|null};
-type ChatLine={id:string;own:boolean;text:string};
-function PrivateChatWindow({messages,initialCursor,loadEarlier}:{messages:ChatLine[];initialCursor:string|null|undefined;loadEarlier:(cursor:string)=>Promise<{messages:ChatLine[];nextBefore:string|null}>}){
- const [before,setBefore]=useState<string|null>(null);
- const [older,setOlder]=useState<ChatLine[]>([]);
- const [cursor,setCursor]=useState<string|null|undefined>(undefined);
- const [loading,setLoading]=useState(false);
- const [historyError,setHistoryError]=useState('');
- const activeCursor=cursor===undefined?initialCursor:cursor;
- const combined=Array.from(new Map([...older,...messages].map(row=>[row.id,row])).values());
- const page=chatRenderWindow(combined,before);
- async function earlier(){
-  if(!activeCursor||loading)return;
-  setLoading(true);setHistoryError('');
-  try{
-   const next=await loadEarlier(activeCursor);
-   if(next.nextBefore===activeCursor)throw Error('History page did not advance');
-   setOlder(old=>Array.from(new Map([...next.messages,...old].map(row=>[row.id,row])).values()));
-   setCursor(next.nextBefore);
-   if(next.messages.length&&combined.length)setBefore(combined[0].id);
-  }catch{setHistoryError('Unable to load older messages. Try again.')}
-  finally{setLoading(false)}
- }
- return <>
-  {page.olderBeforeId?<button type="button" onClick={()=>setBefore(page.olderBeforeId)}>Older messages</button>:activeCursor&&<button type="button" disabled={loading} onClick={()=>void earlier()}>{loading?'Loading older messages…':'Load older messages'}</button>}
-  {historyError&&<p role="status">{historyError}</p>}
-  {page.rows.map(m=><div key={m.id} className={"live-chat-bubble"+(m.own?" own":"")}><small>{m.own?'You':'Contact'}</small><p>{m.text}</p></div>)}
-  {page.hasNewer&&<button type="button" onClick={()=>setBefore(page.newerBeforeId)}>Newer messages</button>}
- </>;
-}
 type Conversation={id:string;peerEmail:string;accepted:boolean;incoming:boolean;updated:number};
 type ServiceStatus={mode:string;capabilities:{accountAuthentication:boolean;accountRegistration:boolean;privateSync:boolean;institutionRooms?:boolean;walletSettlement:boolean};registrationMode:string;serviceHealth?:{database:string;authentication:string;email:string}};
 const config=(import.meta.env.VITE_SCHOOLDAY_API_URL||(location.origin==='https://app.schoolday.my'?'https://api.schoolday.my':'')).replace(/\/+$/,'');

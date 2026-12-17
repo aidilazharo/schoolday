@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {basename,join} from 'node:path';
+import {chromium} from 'playwright';
+import {createServer} from 'vite';
+
+const fixture=await mkdtemp(join(process.cwd(),'.chat-fixture-'));
+const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0}, optimizeDeps:{include:['react','react-dom/client','react/jsx-runtime']}});
+let browser;
+try{
+ await writeFile(join(fixture,'entry.mjs'),`
+ import {createElement} from 'react';
+ import {createRoot} from 'react-dom/client';
+ import {PrivateChatWindow} from '../src/PrivateChatWindow.tsx';
+ const mount=createRoot(document.getElementById('root'));
+ const current=Array.from({length:50},(_,i)=>({id:'message-'+i,own:false,text:'Current fixture '+i}));
+ let requests=0;
+ const earlier=async cursor=>{
+   if(cursor!=='fixture-cursor')throw Error('unexpected cursor');
+   requests++;
+   return {messages:[{id:'older-1',own:false,text:'Kelas 中文 from an older page'}],nextBefore:null};
+ };
+ window.fixtureRequests=()=>requests;
+ window.showScope=scope=>mount.render(scope===null?null:createElement(PrivateChatWindow,{
+   key:scope,
+   messages:scope==='old-account:chat1'?current:[{id:'different',text:'Different active account and chat',own:true}],
+   initialCursor:scope==='old-account:chat1'?'fixture-cursor':null,loadEarlier:earlier,
+ }));
+ window.showScope('old-account:chat1');
+ `);
+ await server.listen();
+ const origin=server.resolvedUrls.local[0];
+ browser=await chromium.launch();
+ const context=await browser.newContext({serviceWorkers:'block'});
+ const external=[];
+ await context.route('**/*',route=>{
+  const url=new URL(route.request().url());
+  if(url.href===origin)return route.fulfill({contentType:'text/html',body:`<div id="root"></div><script type="module" src="/${basename(fixture)}/entry.mjs"></script>`});
+  if(url.origin===new URL(origin).origin)return route.continue();
+  external.push(url.origin);return route.abort();
+ });
+ const page=await context.newPage();
+ await page.goto(origin);
+ await page.getByText('Current fixture 49',{exact:true}).waitFor();
+ assert.equal(await page.locator('.live-chat-bubble').count(),50);
+ const search=page.getByRole('searchbox',{name:'Search loaded messages'});
+ await search.fill('kelas 中文');
+ await page.getByText('No matches in loaded messages',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>window.fixtureRequests()),0);
+ await page.getByRole('button',{name:'Load older messages',exact:true}).click();
+ await page.getByText('Kelas 中文 from an older page',{exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>window.fixtureRequests()),1);
+ assert.equal(await page.locator('.live-chat-bubble').count(),1);
+ await search.fill('');
+ await page.getByText('Current fixture 49',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Older messages',exact:true}).click();
+ await page.getByText('Kelas 中文 from an older page',{exact:true}).waitFor();
+ assert.equal(await page.locator('.live-chat-bubble').count(),1);
+ await search.fill('kelas 中文');
+ await page.evaluate(()=>window.showScope('different-account:chat2'));
+ await page.getByText('Different active account and chat',{exact:true}).waitFor();
+ assert.equal(await search.inputValue(),'');
+ assert.equal(await page.getByText('Kelas 中文 from an older page',{exact:true}).count(),0);
+ await page.evaluate(()=>window.showScope(null));
+ await search.waitFor({state:'detached'});
+ assert.equal(await page.locator('.live-chat-bubble').count(),0);
+ assert.deepEqual(external,[]);
+ console.log('Local Chromium: bounded history, deferred page fetch, local search, conversation/account switch and revoke passed.');
+}finally{
+ await browser?.close();
+ await server.close();
+ await rm(fixture,{recursive:true,force:true});
+}
