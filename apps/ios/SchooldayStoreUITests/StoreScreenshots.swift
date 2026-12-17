@@ -8,14 +8,19 @@ final class StoreScreenshots: XCTestCase {
                                "-schoolday.auth.language", "en"]
         XCUIDevice.shared.orientation = UIDevice.current.userInterfaceIdiom == .pad ? .landscapeLeft : .portrait
         app.launch()
+        // The startup quiz is modal, even when sign-in elements are visible in the tree.
+        let skipQuiz = app.buttons["Skip"].firstMatch
+        XCTAssertTrue(skipQuiz.waitForExistence(timeout: 30), "Expected the startup quiz")
+        skipQuiz.tap()
         XCTAssertTrue(app.staticTexts["Schoolday"].waitForExistence(timeout: 30))
         XCTAssertTrue(app.textFields["Email"].waitForExistence(timeout: 15))
         XCTAssertEqual(app.state, .runningForeground)
         capture("01-welcome")
         let register = app.buttons["Register"].firstMatch
-        XCTAssertTrue(register.waitForExistence(timeout: 10))
+        let registerHittable = XCTNSPredicateExpectation(predicate: NSPredicate(format: "hittable == true"), object: register)
+        XCTAssertEqual(XCTWaiter.wait(for: [registerHittable], timeout: 15), .completed, "Registration must be tappable after closing the quiz")
         register.tap()
-        XCTAssertTrue(app.textFields["Full name"].waitForExistence(timeout: 10))
+        XCTAssertTrue(app.textFields["Full name"].waitForExistence(timeout: 15), "Expected the registration form")
         XCTAssertEqual(app.state, .runningForeground)
         capture("02-registration")
     }
