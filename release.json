@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 745,
+  "total_commit_count": 754,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -7132,6 +7132,124 @@
         ],
         "Features": [
           "feat(ios): add local Dynamic Island Live Activities and signed widget opt-in"
+        ]
+      }
+    },
+    {
+      "source_sha": "bd5857f292f97d15def94859c8ae3028929758c6",
+      "tags": [
+        "schoolday-published/ios/v0.0.440/bd5857f292f97d15def94859c8ae3028929758c6"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "ios"
+      ],
+      "github_releases": [],
+      "commit_count": 7,
+      "commits": [
+        {
+          "sha": "4255da5e381c8694a4cc617464b2c0cc9108a308",
+          "date": "2026-12-17T06:59:35+08:00",
+          "subject": "Add isolated Apple review demo account and configurable login code"
+        },
+        {
+          "sha": "49f25624a3c7097814bad4518f0dda077f6ac6ac",
+          "date": "2026-12-17T07:07:38+08:00",
+          "subject": "Email demo login challenges through the standard delivery path"
+        },
+        {
+          "sha": "c08ee8265e570c7c54afb6eada122eb95b9ee591",
+          "date": "2026-12-17T07:07:39+08:00",
+          "subject": "Test demo code reuse on the existing API"
+        },
+        {
+          "sha": "35be5080b721fa88636a1029a7f6623a0d0910ee",
+          "date": "2026-12-17T07:07:41+08:00",
+          "subject": "Use the existing API runtime secret for the seeded demo login"
+        },
+        {
+          "sha": "6732bc7c10e0dbb51c0f784a360c450fccf7acf6",
+          "date": "2026-12-17T07:07:42+08:00",
+          "subject": "Document existing API demo email delivery"
+        },
+        {
+          "sha": "c5175d2d9dee156b2f14167a944f4e3f7654b1ad",
+          "date": "2026-12-17T07:13:20+08:00",
+          "subject": "Backfill missing primary institutions with Universiti Malaya"
+        },
+        {
+          "sha": "bd5857f292f97d15def94859c8ae3028929758c6",
+          "date": "2026-12-17T07:25:46+08:00",
+          "subject": "Align iOS secondary menu width with footer navigation"
+        }
+      ],
+      "changes": [
+        "Add isolated Apple review demo account and configurable login code",
+        "Email demo login challenges through the standard delivery path",
+        "Test demo code reuse on the existing API",
+        "Use the existing API runtime secret for the seeded demo login",
+        "Document existing API demo email delivery",
+        "Backfill missing primary institutions with Universiti Malaya",
+        "Align iOS secondary menu width with footer navigation"
+      ],
+      "changes_by_category": {
+        "Features": [
+          "Add isolated Apple review demo account and configurable login code"
+        ],
+        "Updates": [
+          "Email demo login challenges through the standard delivery path",
+          "Test demo code reuse on the existing API",
+          "Use the existing API runtime secret for the seeded demo login",
+          "Document existing API demo email delivery",
+          "Backfill missing primary institutions with Universiti Malaya",
+          "Align iOS secondary menu width with footer navigation"
+        ]
+      }
+    },
+    {
+      "source_sha": "f0e7394cd7cb7598a7609389a9494c3dd99d2bcd",
+      "tags": [
+        "schoolday-published/android/v0.0.438/f0e7394cd7cb7598a7609389a9494c3dd99d2bcd",
+        "schoolday-published/web/v0.0.432/f0e7394cd7cb7598a7609389a9494c3dd99d2bcd",
+        "v0.0.432"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.432",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-17T00:04:50Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.432"
+        }
+      ],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "1d0e063fb2b36916cf83a6e8b8f8998a31c4ba25",
+          "date": "2026-12-17T07:27:07+08:00",
+          "subject": "Record Schoolday cross-platform development preference"
+        },
+        {
+          "sha": "f0e7394cd7cb7598a7609389a9494c3dd99d2bcd",
+          "date": "2026-12-17T07:57:52+08:00",
+          "subject": "Repair Schoolday deployment checks and store publishing diagnostics"
+        }
+      ],
+      "changes": [
+        "Record Schoolday cross-platform development preference",
+        "Repair Schoolday deployment checks and store publishing diagnostics"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Record Schoolday cross-platform development preference"
+        ],
+        "Fixes": [
+          "Repair Schoolday deployment checks and store publishing diagnostics"
         ]
       }
     }

@@ -5,11 +5,44 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **745**. Release groups: **81**.
+Tracked source commits: **754**. Release groups: **83**.
 
 ## Unreleased
 
 No additional source commits.
+
+## schoolday-published/android/v0.0.438/f0e7394cd7cb7598a7609389a9494c3dd99d2bcd / schoolday-published/web/v0.0.432/f0e7394cd7cb7598a7609389a9494c3dd99d2bcd / v0.0.432
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/f0e7394cd7cb7598a7609389a9494c3dd99d2bcd)
+
+Platform publishing markers: android, web
+
+### Updates
+
+- Record Schoolday cross-platform development preference
+
+### Fixes
+
+- Repair Schoolday deployment checks and store publishing diagnostics
+
+## schoolday-published/ios/v0.0.440/bd5857f292f97d15def94859c8ae3028929758c6
+
+Status: **tagged** · 7 commits · [Source](https://github.com/aidilazharo/schoolday/commit/bd5857f292f97d15def94859c8ae3028929758c6)
+
+Platform publishing markers: ios
+
+### Features
+
+- Add isolated Apple review demo account and configurable login code
+
+### Updates
+
+- Email demo login challenges through the standard delivery path
+- Test demo code reuse on the existing API
+- Use the existing API runtime secret for the seeded demo login
+- Document existing API demo email delivery
+- Backfill missing primary institutions with Universiti Malaya
+- Align iOS secondary menu width with footer navigation
 
 ## schoolday-published/ios/v0.0.439/549842e8bbaf2e90247c0e3d18c6cec139ac1cb6
 
