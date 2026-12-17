@@ -62,6 +62,61 @@ try {
   };
  })), snapshot);
  console.log('Local Chromium: OPFS staging, concurrent import, and legacy preservation passed');
+ const lifecycle = await browser.newContext({serviceWorkers: 'block'});
+ await lifecycle.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
+ const demo = await lifecycle.newPage();
+ await demo.goto(new URL('src/database.ts', origin).href);
+ const draft = 'Persisted across restart';
+ const writeDraft = async text => {
+  const mod = await import('/src/database.ts');
+  const db = await mod.openDatabase();
+  try { await mod.write(db, mod.accountById(db, 'student'), 'open', text); }
+  finally { db.close(); }
+ };
+ const readDrafts = async () => {
+  const mod = await import('/src/database.ts');
+  const db = await mod.openDatabase();
+  try { return mod.drafts(db, mod.accountById(db, 'student'), 'open').map(row => row.text); }
+  finally { db.close(); }
+ };
+ await demo.evaluate(writeDraft, draft);
+ assert.ok(await demo.evaluate(async () => {
+  const root = await navigator.storage.getDirectory();
+  const file = await (await root.getFileHandle('schoolday-demo-active-v1.sqlite')).getFile();
+  return file.size > 100;
+ }));
+ await demo.evaluate(async () => {
+  const root = await navigator.storage.getDirectory();
+  const writer = await (await root.getFileHandle('schoolday-demo-active-v1.sqlite')).createWritable();
+  await writer.write('incomplete OPFS snapshot');
+  await writer.close();
+ });
+ await demo.reload();
+ assert.deepEqual(await demo.evaluate(readDrafts), [draft]);
+ assert.equal(await demo.evaluate(async () => {
+  const root = await navigator.storage.getDirectory();
+  const file = await (await root.getFileHandle('schoolday-demo-active-v1.sqlite')).getFile();
+  return file.slice(0, 15).text();
+ }), 'SQLite format 3');
+ const fallback = await lifecycle.newPage();
+ await fallback.addInitScript(() => Object.defineProperty(navigator, 'locks', {value: undefined}));
+ await fallback.goto(new URL('src/database.ts', origin).href);
+ await fallback.evaluate(writeDraft, 'Saved without OPFS');
+ await demo.reload();
+ assert.deepEqual((await demo.evaluate(readDrafts)).sort(), [draft, 'Saved without OPFS']);
+ assert.deepEqual(await demo.evaluate(async () => {
+  const mod = await import('/src/database.ts');
+  const older = await mod.openDatabase();
+  const newer = await mod.openDatabase();
+  try {
+   const user = mod.accountById(newer,'student');
+   await mod.write(newer,user,'open','Newer writer');
+   try { await mod.write(older,user,'open','Stale writer'); }
+   catch (error) { return {conflict: /changed in another tab/.test(String(error)), rolledBack: !mod.drafts(older,user,'open').some(r=>r.text==='Stale writer')}; }
+   return {conflict: false, rolledBack: false};
+  } finally { older.close(); newer.close(); }
+ }), {conflict: true, rolledBack: true});
+ console.log('Local Chromium: demo writes, restart, corrupt-copy repair, IndexedDB fallback, and stale-write rollback passed');
 } finally {
  await browser?.close();
  await server.close();

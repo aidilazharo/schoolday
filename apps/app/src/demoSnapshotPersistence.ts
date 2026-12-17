@@ -1,0 +1,52 @@
+export function snapshotBytes(value: unknown): Uint8Array | undefined {
+ if (value === undefined || value instanceof Uint8Array) return value;
+ if (value instanceof ArrayBuffer) return new Uint8Array(value);
+ throw Error('Unexpected demo snapshot format');
+}
+
+export function sameSnapshot(a?: Uint8Array, b?: Uint8Array): boolean {
+ if (!a || !b) return a === b;
+ return a.byteLength === b.byteLength && a.every((byte, i) => byte === b[i]);
+}
+
+const fileName = 'schoolday-demo-active-v1.sqlite';
+
+// IndexedDB remains the atomic commit record and complete fallback. A browser
+// crash can leave OPFS behind that record; it must never win on a mismatch.
+export async function syncDemoOpfs(
+ loadCommitted: () => Promise<Uint8Array | undefined>,
+): Promise<Uint8Array | undefined> {
+ if (!navigator.locks?.request || !navigator.storage?.getDirectory) return undefined;
+ try {
+  return await navigator.locks.request('schoolday-demo-active-v1', {ifAvailable: true}, async lock => {
+   if (!lock) return undefined;
+   const committed = await loadCommitted();
+   if (!committed) return undefined;
+   const root = await navigator.storage.getDirectory();
+   let handle: FileSystemFileHandle;
+   const read = async (file: FileSystemFileHandle) => new Uint8Array(await (await file.getFile()).arrayBuffer());
+   try {
+    handle = await root.getFileHandle(fileName);
+    const saved = await read(handle);
+    if (sameSnapshot(saved, committed)) return saved;
+   } catch (error) {
+    if (!(error instanceof DOMException && error.name === 'NotFoundError')) throw error;
+    handle = await root.getFileHandle(fileName, {create: true});
+   }
+   const writer = await handle.createWritable();
+   try {
+    await writer.write(committed.slice().buffer);
+    await writer.close();
+   } catch (error) {
+    await writer.abort().catch(() => {});
+    throw error;
+   }
+   const saved = await read(handle);
+   return sameSnapshot(saved, committed) ? saved : undefined;
+  });
+ } catch {
+  // The caller holds or can reload the committed IndexedDB snapshot. Don't
+  // report an application write as failed after the canonical commit succeeded.
+  return undefined;
+ }
+}
