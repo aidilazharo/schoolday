@@ -1,24 +1,60 @@
-// Run from apps/app after npm run build:production; install requested Playwright engines first.
+// Run from apps/app after npm run build:production (or npm run build for
+// SCHOOLDAY_WEB_PATH=/schoolday/). Install Playwright and its browser binaries.
 import assert from 'node:assert/strict';
+import {createServer,request} from 'node:http';
+import {once} from 'node:events';
 import {chromium,firefox,webkit} from 'playwright';
 import {preview} from 'vite';
 
-const engines={chromium,firefox,webkit};
+const engines={chromium,firefox,webkit,edge:chromium};
+const path=process.env.SCHOOLDAY_WEB_PATH||'/';
+assert.ok(['/', '/schoolday/'].includes(path),'Choose / or /schoolday/');
 const selected=(process.env.SCHOOLDAY_OFFLINE_ENGINES||'chromium').split(',').map(name=>name.trim());
-assert.ok(selected.length&&selected.every(name=>Object.hasOwn(engines,name)),'Choose chromium,firefox,webkit');
-const mode=process.env.SCHOOLDAY_WEB_PATH==='/'||!process.env.SCHOOLDAY_WEB_PATH?'production-site':'production';
+assert.ok(selected.length&&selected.every(name=>Object.hasOwn(engines,name)),'Choose chromium,firefox,webkit,edge');
+const mode=path==='/'?'production-site':'production';
 const server=await preview({mode,preview:{host:'127.0.0.1',port:0}});
-const origin=server.resolvedUrls.local[0];
+const backend=new URL(server.resolvedUrls.local[0]);
+let online=true;
+// Drop every connection to the origin when offline. Browser-wide offline
+// emulation can itself bypass navigation/service-worker handling in WebKit.
+const proxy=createServer((req,res)=>{
+ if(!online){res.destroy();return}
+ const upstream=request({hostname:backend.hostname,port:backend.port,path:req.url,method:req.method},response=>{
+  res.writeHead(response.statusCode,{...response.headers,'cache-control':'no-store'});
+  response.pipe(res);
+ });
+ upstream.on('error',()=>res.destroy());
+ req.pipe(upstream);
+});
+proxy.listen(0,'127.0.0.1');
+await once(proxy,'listening');
+const origin='http://127.0.0.1:'+proxy.address().port+backend.pathname;
+const failures=[];
 try {
+ assert.equal(new URL(origin).pathname,path);
  for(const name of selected){
-  const browser=await engines[name].launch();
+  let browser;
   try{
+   online=true;
+   const edge=process.env.SCHOOLDAY_EDGE_BINARY;
+   browser=await engines[name].launch({
+    timeout:15000,
+    ...(name==='edge'?(edge?{executablePath:edge}:{channel:'msedge'}):{}),
+   });
    const context=await browser.newContext({serviceWorkers:'allow'});
+   const setOffline=async offline=>{
+    if(engines[name]===chromium)await context.setOffline(offline);
+    else online=!offline;
+   };
+   await context.route('**/*',route=>new URL(route.request().url()).origin===new URL(origin).origin?route.continue():route.abort());
+   context.setDefaultTimeout(10000);
    let page=await context.newPage();
    await page.goto(origin);
    await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
-   await context.setOffline(true);
-   await page.reload();
+   await setOffline(true);
+   const offline=await page.reload({waitUntil:'domcontentloaded'});
+   assert.ok(offline?.ok(),'Offline shell must load while the origin is unavailable');
+   if(engines[name]===chromium)assert.ok(offline.fromServiceWorker());
    const quiz=page.getByRole('dialog',{name:'Quick quiz'});
    await quiz.waitFor();
    const skip=quiz.getByRole('button',{name:'Skip',exact:true});
@@ -32,6 +68,8 @@ try {
    const signIn=page.getByRole('heading',{name:'Sign in'});
    await signIn.waitFor();
    assert.match(await signIn.ariaSnapshot(),/heading .*Sign in/);
+   const emailLabel=page.getByLabel('Email',{exact:true});
+   assert.equal(await emailLabel.count(),1,'Sign-in email must have one accessible label');
    const cached=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async key=>({
     key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
    }))));
@@ -44,7 +82,7 @@ try {
    }
    // Simulate a browser clearing the full site storage while online. This
    // tests fresh installation, not restoring chat history or credentials.
-   await context.setOffline(false);
+   await setOffline(false);
    await page.evaluate(async()=>{
     for(const registration of await navigator.serviceWorker.getRegistrations())await registration.unregister();
     for(const key of await caches.keys())await caches.delete(key);
@@ -73,14 +111,18 @@ try {
      worker.addEventListener('statechange',()=>{if(worker.state==='activated')resolve()});
     });
    });
-   await context.setOffline(true);
+   await setOffline(true);
    await page.goto(origin);
    await page.getByRole('dialog',{name:'Quick quiz'}).waitFor();
-   console.log(name+': installed shell reopened offline; keyboard continued to sign-in; cache stayed public; shell reinstalled after site data loss.');
+   console.log(name+' '+path+': installed shell reopened offline; keyboard continued to sign-in; cache stayed public; shell reinstalled after site data loss.');
+  }catch(error){
+   failures.push(new Error(name+' '+path+': '+error.message,{cause:error}));
+   console.error(failures.at(-1).message);
   }finally{
-   await browser.close();
+   await browser?.close();
   }
  }
+ if(failures.length)throw new AggregateError(failures,'Offline browser checks failed');
 }finally{
- await new Promise((resolve,reject)=>server.httpServer.close(error=>error?reject(error):resolve()));
+ await Promise.all([proxy,server.httpServer].map(http=>new Promise((resolve,reject)=>http.close(error=>error?reject(error):resolve()))));
 }
