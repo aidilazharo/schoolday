@@ -12,6 +12,7 @@ try{
  import {createElement} from 'react';
  import {createRoot} from 'react-dom/client';
  import {PrivateChatWindow} from '../src/PrivateChatWindow.tsx';
+ import {InstitutionRoomThread} from '../src/InstitutionRooms.tsx';
  const mount=createRoot(document.getElementById('root'));
  const current=Array.from({length:50},(_,i)=>({id:'message-'+i,own:false,text:'Current fixture '+i}));
  let requests=0;
@@ -27,6 +28,11 @@ try{
    initialCursor:scope==='old-account:chat1'?'fixture-cursor':null,loadEarlier:earlier,
  }));
  window.showScope('old-account:chat1');
+ const roomRows=Array.from({length:100},(_,i)=>({id:'room-'+i,own:true,text:'Institution fixture '+i,senderName:'Fixture sender',created:1700000000000+i}));
+ const request=async path=>path.endsWith('/messages')?{messages:roomRows,messageActions:false}:path.endsWith('/photos')?{photos:[]}:path.endsWith('/polls')?{polls:[]}:{};
+ window.showRoom=()=>mount.render(createElement(InstitutionRoomThread,{
+   key:'room-only',room:{id:'fixture-room',name:'Fixture room',kind:'class',institutionId:'fixture-school',institutionName:'Fixture school',institutionKind:'school',logoKey:null,role:'student',canPost:false},token:'fixture-token',request,onChat:async()=>{},
+ }));
  `);
  await server.listen();
  const origin=server.resolvedUrls.local[0];
@@ -64,8 +70,17 @@ try{
  await page.evaluate(()=>window.showScope(null));
  await search.waitFor({state:'detached'});
  assert.equal(await page.locator('.live-chat-bubble').count(),0);
+ await page.evaluate(()=>window.showRoom());
+ await page.getByText('Institution fixture 99',{exact:true}).waitFor();
+ assert.equal(await page.locator('.schoolday-message-entry').count(),50);
+ await page.getByRole('button',{name:'Older loaded messages',exact:true}).click();
+ await page.getByText('Institution fixture 0',{exact:true}).waitFor();
+ assert.equal(await page.locator('.schoolday-message-entry').count(),50);
+ await page.getByRole('searchbox',{name:'Search recent messages'}).fill('fixture 12');
+ await page.getByText('Institution fixture 12',{exact:true}).waitFor();
+ assert.equal(await page.locator('.schoolday-message-entry').count(),1);
  assert.deepEqual(external,[]);
- console.log('Local Chromium: bounded history, deferred page fetch, local search, conversation/account switch and revoke passed.');
+ console.log('Local Chromium: bounded history, deferred page fetch, local search, conversation/account switch, revoke, and room history bound passed.');
 }finally{
  await browser?.close();
  await server.close();

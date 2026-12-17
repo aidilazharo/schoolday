@@ -21,7 +21,9 @@ decrypted messages, and labels the loaded-history scope. Queries and indexes
 stay in component memory and are discarded on account/conversation change
 or access revocation. Search does not trigger network history loading or
 persist plaintext. A person can explicitly load earlier pages and search those
-as well. Institution rooms are not included in this candidate.
+as well. Institution rooms use the same bounded rendering and text matching
+over their existing recent-message response. Their web room component resets
+across accounts and drops its visible history on a denied read.
 
 Offline checks:
 - Web unit suite, production-mode build, and manifest game-chunk check.
@@ -32,5 +34,6 @@ Offline checks:
   with PGlite installed, using the project baseline schema to exercise the
   real PostgreSQL query shape, paging, cross-room cursor and membership checks.
 
-Still pending: institution-room scope, chat performance beyond the tested
-50-element render bound, and full server integration.
+Still pending: server pages beyond a room’s recent messages, room-history
+moderation revalidation, performance beyond the tested 50-element render
+bound, and full server integration.
