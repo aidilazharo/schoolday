@@ -1,6 +1,7 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
 import {LiveRepositoryClient} from '../src/liveRepositoryClient.ts';
+import {createRepositoryQueue} from "../src/liveRepositoryQueue.ts";
 import type {Request,Reply} from '../src/liveRepositoryProtocol.ts';
 class FakePort{
  sent:Request[]=[];closed=false;
@@ -27,4 +28,26 @@ test('worker crash rejects pending work without replay',async()=>{
  const port=new FakePort();const client=new LiveRepositoryClient(()=>port);
  const request=client.call('removeMessage',{id:'x',account:'a',conversation:'b',ciphertext:'ab',created:1});
  port.onerror?.({} as ErrorEvent);await assert.rejects(request,/stopped/);assert.equal(port.sent.length,1);assert.ok(port.closed);
+});
+
+test('worker preserves request order and does not replay a write when both replies fail', async () => {
+ const sequence:number[]=[];const replies:Reply[]=[];
+ let finishWrite!:()=>void;
+ const writeGate=new Promise<void>(resolve=>{finishWrite=resolve;});
+ const enqueue=createRepositoryQueue(async request=>{
+  sequence.push(request.id);
+  if(request.id===1)await writeGate;
+  return request.id;
+ },reply=>{
+  if(reply.id===1)throw Error('Reply channel closed');
+  replies.push(reply);
+ });
+ const first=enqueue({id:1,op:'queueMessage',args:[{id:'x',account:'a',conversation:'b',ciphertext:'ab',created:1}]});
+ const second=enqueue({id:2,op:'prepare',args:[]});
+ await Promise.resolve();
+ assert.deepEqual(sequence,[1]);
+ finishWrite();
+ await Promise.all([first,second]);
+ assert.deepEqual(sequence,[1,2]);
+ assert.deepEqual(replies,[{id:2,ok:true,value:2}]);
 });

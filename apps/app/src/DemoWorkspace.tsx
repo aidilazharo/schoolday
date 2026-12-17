@@ -1,3 +1,4 @@
+import {requestPersistentDemoStorage,watchDemoSnapshotCommit} from './demoStorageCoordination';
 import {pilotMode,releaseAllows} from './releaseScope.ts';
 import {Games} from './Games';
 import {Calls} from './Calls';
@@ -32,6 +33,9 @@ export function DemoWorkspace(){
   const t=(key:string)=>translate(lang,key);
   const [db,setDb]=useState<Database|null>(null);
   const [user,setUser]=useState<User|null>(null);
+  const [storageChanged,setStorageChanged]=useState(false);
+  const [storageStatus,setStorageStatus]=useState<string>();
+  useEffect(()=>watchDemoSnapshotCommit(()=>setStorageChanged(true)),[]);
   useEffect(()=>{if(!user)document.documentElement.lang='ms'},[user]);
   const [error,setError]=useState('');
   const [normal,setNormal]=useState(false);
@@ -50,7 +54,13 @@ export function DemoWorkspace(){
     try{const u=await login(db,email,password);if(u){remember(u);setPassword('')}else setError('Invalid email or password.')}
     catch{setError('Sign-in unavailable.')}finally{setBusy(false)}
   }
-  if(user&&db)return <Workspace key={user.id} db={db} user={user} logout={logout}/>;
+  if(user&&db)return <>
+    <aside aria-label={t('Local storage')}>
+      {storageChanged&&<span role="status">{t('Local data changed in another tab.')} <button type="button" onClick={()=>window.location.reload()}>{t('Reload')}</button></span>}
+      {storageStatus ? <span role="status">{t(storageStatus)}</span> : <button type="button" onClick={async()=>setStorageStatus(await requestPersistentDemoStorage()?'Persistent storage enabled.':'Persistent storage unavailable; local storage still works.')}>{t('Keep data on this device')}</button>}
+    </aside>
+    <Workspace key={user.id} db={db} user={user} logout={logout}/>
+  </>;
   return <main className="login-screen"><section className="login-card">
     <div className="brand">schoolday</div><h1>{t("Sign in")}</h1>
     <label htmlFor="sample">{t("Sample user")}</label>

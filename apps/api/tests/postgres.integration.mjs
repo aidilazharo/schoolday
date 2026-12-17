@@ -373,6 +373,15 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal(initial.automatic,true);
  assert.ok(initial.leaders.some(r=>r.fullName==='GAME TESTER 1'&&r.points===101));
  assert.equal((await call(rank+'/visibility',{enabled:'true'},a)).status,400);
+ // Earn a real fixture point so the viewer does not tie with unrelated
+ // 100-point registrations and fall outside the ten displayed accounts.
+ const rankQuiz=await call('/v1/auth/startup-quiz',{},c);
+ assert.equal(rankQuiz.status,200);
+ const [left,right]=rankQuiz.data.prompt.match(/\d+/g).map(Number);
+ const rankAward=await call('/v1/auth/startup-quiz/answer',{slot:rankQuiz.data.slot,answer:left+right},c);
+ assert.equal(rankAward.status,200);
+ assert.equal(rankAward.data.delta,1);
+ assert.equal(await bal(c),101);
  const leaders=(await call(rank,undefined,c)).data.leaders;
  // Top ten includes every account; unverified peers use session-scoped display names.
  const {rows:[{count:participantCount}]}=await pool.query('SELECT count(*)::int AS count FROM users');
@@ -380,7 +389,7 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal(leaders.length,Math.min(participantCount,10));
  assert.deepEqual(leaders.map(r=>r.rank),leaders.map((_,i)=>i+1));
  assert.ok(leaders.every((r,i)=>i===0||leaders[i-1].points>=r.points));
- assert.ok(leaders.some(r=>r.fullName==='GAME TESTER 3'));
+ assert.ok(leaders.some(r=>r.fullName==='GAME TESTER 3'&&r.points===101));
  assert.ok(leaders.some(r=>r.fullName.startsWith('Learner ')));
  assert.ok(leaders.every(r=>r.institutions.length===0&&r.displayName===r.fullName&&(r.fullName==='GAME TESTER 3'||r.fullName==='Learner '+r.id.slice(0,6).toUpperCase())));
  assert.deepEqual(Object.keys(leaders[0]).sort(),['displayName','fullName','id','institutions','points','publicProfile','rank']);
