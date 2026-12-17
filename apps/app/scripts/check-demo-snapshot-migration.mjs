@@ -117,6 +117,26 @@ try {
   } finally { older.close(); newer.close(); }
  }), {conflict: true, rolledBack: true});
  console.log('Local Chromium: demo writes, restart, corrupt-copy repair, IndexedDB fallback, and stale-write rollback passed');
+ const observe = async () => {
+  const {watchDemoSnapshotCommit} = await import('/src/demoStorageCoordination.ts');
+  window.demoStorageChanged = new Promise((resolve,reject) => {
+   const timeout = setTimeout(() => { stop(); reject(Error('No demo invalidation received')); }, 4000);
+   const stop = watchDemoSnapshotCommit(() => { clearTimeout(timeout); stop(); resolve(true); });
+  });
+ };
+ const observer = await lifecycle.newPage();
+ await observer.goto(new URL('src/database.ts', origin).href);
+ await observer.evaluate(observe);
+ await demo.evaluate(writeDraft, 'Broadcast refresh fixture');
+ assert.equal(await observer.evaluate(() => window.demoStorageChanged), true);
+ const storageOnly = await lifecycle.newPage();
+ await storageOnly.addInitScript(() => Object.defineProperty(window, 'BroadcastChannel', {value: undefined}));
+ await storageOnly.goto(new URL('src/database.ts', origin).href);
+ await storageOnly.evaluate(observe);
+ await fallback.evaluate(() => Object.defineProperty(window, 'BroadcastChannel', {value: undefined}));
+ await fallback.evaluate(writeDraft, 'Storage event fallback fixture');
+ assert.equal(await storageOnly.evaluate(() => window.demoStorageChanged), true);
+ console.log('Local Chromium: cross-tab invalidation via BroadcastChannel and storage fallback passed');
 } finally {
  await browser?.close();
  await server.close();

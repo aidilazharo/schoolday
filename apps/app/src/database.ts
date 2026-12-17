@@ -1,3 +1,4 @@
+import {notifyDemoSnapshotCommit} from './demoStorageCoordination';
 import {sameSnapshot, snapshotBytes, syncDemoOpfs} from './demoSnapshotPersistence';
 import initSqlJs, {type Database, type SqlValue} from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
@@ -24,7 +25,7 @@ async function bytes():Promise<Uint8Array|undefined>{
   });
 }
 const openedSnapshots=new WeakMap<Database,Uint8Array|undefined>();
-async function persist(db:Database){
+async function persist(db:Database, announce=true){
   const expected=openedSnapshots.get(db);
   const data=db.export();
   db.run('PRAGMA foreign_keys=ON');
@@ -44,6 +45,7 @@ async function persist(db:Database){
     tx.onabort=()=>{storage.close();reject(conflict??tx.error??Error('Demo storage write aborted'))};
   });
   openedSnapshots.set(db,data);
+  if(announce)notifyDemoSnapshotCommit();
   // Keep the browser file up to date, without rolling back a completed
   // IndexedDB transaction if the optional filesystem is unavailable.
   await syncDemoOpfs(bytes);
@@ -65,7 +67,7 @@ export async function openDatabase(){
     }
     db.run(schema);
     openedSnapshots.set(db,committed);
-    await persist(db);
+    await persist(db,false);
     return db;
   }catch(error){db.close();throw error}
 }
