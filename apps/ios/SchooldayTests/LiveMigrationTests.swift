@@ -93,6 +93,32 @@ final class LiveMigrationTests: XCTestCase {
         XCTAssertEqual(LiveRoomCache.load(String.self,token:"cache-session-b",key:"first",base:root,keys:keys),"next session")
     }
 
+    func testRevokedLoginSnapshotCannotBeRestoredOrRecreated() throws {
+        struct LoginSnapshot: Codable, Equatable {
+            let user: String
+            let expiresAt: Int64
+        }
+        let root=try cacheRoot()
+        let keys=FixtureKeys().provider
+        let tokenA="revoked-login-fixture"
+        let tokenB="independent-login-fixture"
+        let now=Date(timeIntervalSince1970:1_800_000_001)
+        let original=LoginSnapshot(user:"fixture-a",expiresAt:1_800_003_600_000)
+        let independent=LoginSnapshot(user:"fixture-b",expiresAt:1_800_003_600_000)
+
+        // Use the same record name and revocation flag as the production
+        // session restore/reset path. Never read an actual Keychain item.
+        try LiveRoomCache.save(original,token:tokenA,key:"session",base:root,keys:keys,now:now)
+        try LiveRoomCache.save(independent,token:tokenB,key:"session",base:root,keys:keys,now:now)
+        XCTAssertEqual(LiveRoomCache.load(LoginSnapshot.self,token:tokenA,key:"session",base:root,keys:keys,now:now),original)
+        XCTAssertEqual(LiveRoomCache.load(LoginSnapshot.self,token:tokenB,key:"session",base:root,keys:keys,now:now),independent)
+
+        LiveRoomCache.clear(token:tokenA,base:root,keys:keys,revoke:true)
+        XCTAssertNil(LiveRoomCache.load(LoginSnapshot.self,token:tokenA,key:"session",base:root,keys:keys,now:now))
+        XCTAssertThrowsError(try LiveRoomCache.save(original,token:tokenA,key:"session",base:root,keys:keys,now:now))
+        XCTAssertEqual(LiveRoomCache.load(LoginSnapshot.self,token:tokenB,key:"session",base:root,keys:keys,now:now),independent)
+    }
+
     func testPendingJoinMigrationPreservesIntentAndDoesNotFallBackAfterRevocation() throws {
         struct LegacyQueue: Encodable {let savedAt:Date;let value:[String]}
         let root=try cacheRoot()

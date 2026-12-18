@@ -20,3 +20,11 @@ With Playwright Chromium installed, run `node scripts/check-world-keyboard.mjs`
 (or use `SCHOOLDAY_TEST_CHROMIUM` to select a local Chromium binary). The
 browser fixture blocks external requests and verifies the same local marker is
 reachable through both on-screen buttons and keyboard controls.
+
+**Obstacle practice** is a separate, explicitly selected local World mode.
+Guide the avatar around two fixed barriers to the visible checkpoint, then the
+next marker. Return to the most recent checkpoint or start this course again.
+Progress only lasts while the course is open; it does not change collection
+quest progress, benchmark results, points, or private multiplayer. The unit
+test models the complete reachable route and the local browser fixture checks
+collision, checkpoint credit, return and restart using the real WebGL UI.

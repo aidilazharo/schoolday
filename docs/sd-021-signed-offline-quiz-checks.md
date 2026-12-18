@@ -16,3 +16,14 @@ the module to live downloads until pin provisioning, expiry and rotation,
 durable checkpoint persistence, and browser support are independently verified.
 The web unit test uses ephemeral keys; the existing API integration fixture
 also checks interoperability against the actual signer and download route.
+
+`node scripts/check-signed-quiz-checkpoint.mjs` from `apps/app` (with Playwright
+and Chromium installed) exercises a separate, disposable IndexedDB origin
+fixture. It compares the expected catalog checkpoint inside the write
+transaction, atomically stores that checkpoint with the exact signed bytes,
+and surfaces a conflict rather than retrying a stale candidate. It races
+two tabs, reopens and verifies the winning record, and aborts a later write
+after the put succeeds to confirm that no partial state survives. This does
+not migrate or modify either Schoolday browser database. It also does not
+establish rollback resistance after browser storage deletion or binding to
+a provisioned key policy.

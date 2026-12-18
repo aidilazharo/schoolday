@@ -39,12 +39,13 @@
         "apps/api/src/service-config.mjs",
         "apps/api/tests/service-config.test.mjs",
         "apps/api/tests/server.test.mjs",
-        "apps/app/src/LiveApp.tsx"
+        "apps/app/src/LiveApp.tsx",
+        "apps/ios/SchooldayTests/LiveMigrationTests.swift"
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Browser recovery, revocation and the exact expiry boundary passed isolated migrated database fixtures. Native credential lifecycle verification remains."
+      "implementationReview": "Browser recovery, revocation and exact expiry boundary passed migration-backed fixtures. Added an iOS revoked snapshot regression; native XCTest and full credential lifecycle remain."
     },
     {
       "id": "SD-002",
@@ -458,12 +459,13 @@
       "acceptance": "Pinned signing key, rollback protection, hash checks, offline migration.",
       "evidence": [
         "apps/app/src/signedQuizVerification.ts",
-        "docs/sd-021-signed-offline-quiz-checks.md"
+        "docs/sd-021-signed-offline-quiz-checks.md",
+        "apps/app/scripts/check-signed-quiz-checkpoint.mjs"
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Isolated web verifier and signer interoperability tested; production trust pins, atomic checkpoint storage, and native wiring remain."
+      "implementationReview": "Chromium verified an isolated signed-byte checkpoint race, rollback and cancellation. Production trust pins, expiry, durable app wiring and native integration remain."
     },
     {
       "id": "SD-022",
@@ -1886,12 +1888,13 @@
       "evidence": [
         "apps/app/src/worldKeyboard.ts",
         "apps/app/tests/world-keyboard.test.mts",
-        "docs/games.md"
+        "docs/games.md",
+        "apps/app/scripts/check-world-keyboard.mjs"
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Local keyboard controls added to the offline World lab. Obstacles, collision, checkpoints, and native integration remain; live Tic-Tac-Toe stays unchanged."
+      "implementationReview": "Offline keyboard, collision barriers and ordered in-memory checkpoints verified in Chromium. Pilot bundle excludes the practice mode. Durable checkpoint storage, native integration and rollout controls remain."
     },
     {
       "id": "SD-091",

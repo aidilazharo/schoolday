@@ -63,12 +63,34 @@ try{
  for(let n=0;n<4;n++)await page.keyboard.press('ArrowUp');
  await page.getByText('1 / 6',{exact:true}).waitFor();
 
+ // The obstacle route is optional and has its own in-memory position and progress.
+ const practice=page.getByRole('button',{name:'Practice obstacle course'});
+ await practice.click();
+ await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
+ assert.ok(await page.getByRole('button',{name:'Return to checkpoint'}).isDisabled());
+ assert.equal(await page.getByRole('button',{name:'Run 60-second benchmark'}).count(),0);
+ await movement.focus();
+ for(let n=0;n<7;n++)await page.keyboard.press('ArrowRight');
+ await page.getByText('Checkpoints: 0 / 3. Way blocked.',{exact:true}).waitFor();
+ for(const key of ['a','a','w','w','w','w','w','w'])await page.keyboard.press(key);
+ await page.getByText('Checkpoints: 1 / 3.',{exact:true}).waitFor();
+ await movement.getByRole('button',{name:'left'}).click();
+ await page.getByRole('button',{name:'Return to checkpoint'}).click();
+ await page.getByText('Checkpoints: 1 / 3.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Restart obstacle course'}).click();
+ await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Back to collection quest'}).click();
+ await page.getByText('1 / 6',{exact:true}).waitFor();
+ await practice.click();
+
  await page.getByLabel('Mode').selectOption('online');
  await page.getByText('Off',{exact:true}).waitFor();
  assert.equal(await movement.getAttribute('tabindex'),null);
+ assert.equal(await practice.count(),0);
+ assert.equal(await page.getByRole('button',{name:'Return to checkpoint'}).count(),0);
  assert.ok(await movement.getByRole('button',{name:'up'}).isDisabled());
  assert.deepEqual(requests,[]);
- console.log('Local World keyboard/touch, default game, and multiplayer gate checks passed');
+ console.log('Local World keyboard/touch, obstacle checkpoints, default game, and multiplayer gate checks passed');
 }finally{
  await browser?.close();
  await server.close();
