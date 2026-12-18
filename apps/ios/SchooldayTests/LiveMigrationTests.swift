@@ -1,5 +1,6 @@
 import XCTest
 import SQLite3
+import CryptoKit
 @testable import Schoolday
 
 final class LiveMigrationTests: XCTestCase {
@@ -35,4 +36,65 @@ final class LiveMigrationTests: XCTestCase {
         LiveRoomCache.clear(token:"session-a",base:root)
         XCTAssertNil(LiveRoomCache.load([String].self,token:"session-a",key:"rooms",base:root,now:now))
     }
+    func testRoomCacheEncryptsBindsAndRetiresSessionKey() throws {
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        let token="cache-session-a"
+        defer{
+            LiveRoomCache.clear(token:token,base:root)
+            LiveRoomCache.clear(token:"cache-session-b",base:root)
+            try? FileManager.default.removeItem(at:root)
+        }
+        let text="private lesson fixture"
+        try LiveRoomCache.save(text,token:token,key:"first",base:root)
+        let cache=root.appendingPathComponent("schoolday-room-cache")
+        let scope=try XCTUnwrap(FileManager.default.contentsOfDirectory(at:cache,includingPropertiesForKeys:nil).first)
+        let first=try XCTUnwrap(FileManager.default.contentsOfDirectory(at:scope,includingPropertiesForKeys:nil).first)
+        let bytes=try Data(contentsOf:first)
+        XCTAssertNil(bytes.range(of:Data(text.utf8)))
+        try LiveRoomCache.save("second",token:token,key:"second",base:root)
+        let second=try XCTUnwrap(FileManager.default.contentsOfDirectory(at:scope,includingPropertiesForKeys:nil).first{$0 != first})
+        try bytes.write(to:second)
+        XCTAssertNil(LiveRoomCache.load(String.self,token:token,key:"second",base:root))
+        XCTAssertEqual(LiveRoomCache.load(String.self,token:token,key:"first",base:root),text)
+
+        LiveRoomCache.clear(token:token,base:root,revoke:true)
+        XCTAssertThrowsError(try LiveRoomCache.save("late write",token:token,key:"first",base:root))
+        try FileManager.default.createDirectory(at:scope,withIntermediateDirectories:true)
+        try bytes.write(to:first)
+        XCTAssertNil(LiveRoomCache.load(String.self,token:token,key:"first",base:root))
+        try LiveRoomCache.save("next session",token:"cache-session-b",key:"first",base:root)
+        XCTAssertEqual(LiveRoomCache.load(String.self,token:"cache-session-b",key:"first",base:root),"next session")
+    }
+
+    func testPendingJoinMigrationPreservesIntentAndDoesNotFallBackAfterRevocation() throws {
+        struct LegacyQueue: Encodable {let savedAt:Date;let value:[String]}
+        let root=FileManager.default.temporaryDirectory.appendingPathComponent(UUID().uuidString,isDirectory:true)
+        let token="legacy-queue-session"
+        let now=Date(timeIntervalSince1970:1_800_000_001)
+        defer{
+            LiveRoomCache.clear(token:token,base:root)
+            try? FileManager.default.removeItem(at:root)
+        }
+        func digest(_ input:String)->String {
+            SHA256.hash(data:Data(input.utf8)).map{String(format:"%02x",$0)}.joined()
+        }
+        let scope=root.appendingPathComponent("schoolday-room-cache").appendingPathComponent(digest(token))
+        let name=digest("pending-group-joins")
+        let clear=scope.appendingPathComponent(name+".json")
+        let sealed=scope.appendingPathComponent(name+".sealed")
+        let ids=["my-kpm-jba0001","my-kpm-jba0002"]
+        let old=try JSONEncoder().encode(LegacyQueue(savedAt:now.addingTimeInterval(-1),value:ids))
+        try FileManager.default.createDirectory(at:scope,withIntermediateDirectories:true)
+        try old.write(to:clear)
+        XCTAssertEqual(try LiveRoomCache.loadPendingJoins(token:token,base:root,now:now),ids)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:clear.path))
+        XCTAssertTrue(FileManager.default.fileExists(atPath:sealed.path))
+        XCTAssertEqual(try LiveRoomCache.loadPendingJoins(token:token,base:root,now:now),ids)
+        LiveRoomCache.clear(token:token,base:root,revoke:true)
+        try FileManager.default.createDirectory(at:scope,withIntermediateDirectories:true)
+        try old.write(to:clear)
+        XCTAssertThrowsError(try LiveRoomCache.loadPendingJoins(token:token,base:root,now:now))
+        XCTAssertFalse(FileManager.default.fileExists(atPath:sealed.path))
+    }
+
 }
