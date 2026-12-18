@@ -46,7 +46,16 @@ enum LiveRoomCache {
         let savedAt:Date
         let value:Value
     }
-    private enum Failure: Error { case keyUnavailable, revoked, oversized, invalidQueue }
+    private enum Failure: Error { case keyUnavailable, keychain(OSStatus), revoked, oversized, invalidQueue }
+    // Dependencies are scoped to an individual cache operation. Only tests
+    // supply a fixture; the app always uses the device Keychain and fails closed.
+    struct Keys {
+        let read: (String, Bool) throws -> SymmetricKey
+        let delete: (String) -> Void
+        static let device=Keys(read: LiveRoomCache.deviceKey, delete: { scope in
+            _ = SecItemDelete(LiveRoomCache.keyQuery(scope) as CFDictionary)
+        })
+    }
     private static let service="schoolday.room-cache.v1"
     private static let accessLock=NSRecursiveLock()
     fileprivate static let pendingJoinsKey="pending-group-joins"
@@ -76,41 +85,52 @@ enum LiveRoomCache {
     private static func keyQuery(_ scope:String)->[String:Any] {
         [kSecClass as String:kSecClassGenericPassword,kSecAttrService as String:service,kSecAttrAccount as String:scope]
     }
-    private static func encryptionKey(scope:String,create:Bool) throws -> SymmetricKey {
-        guard !retiredScopes.contains(scope) else{throw Failure.revoked}
+    private static func deviceKey(_ scope:String,_ create:Bool) throws -> SymmetricKey {
         let base=keyQuery(scope)
         let query=base.merging([kSecReturnData as String:true,kSecMatchLimit as String:kSecMatchLimitOne]){_,new in new}
         var found:CFTypeRef?
         let status=SecItemCopyMatching(query as CFDictionary,&found)
         if status==errSecSuccess,let data=found as? Data,data.count==32{return SymmetricKey(data:data)}
-        guard status==errSecItemNotFound,create else{throw Failure.keyUnavailable}
+        guard status==errSecItemNotFound else{
+            if status==errSecSuccess{throw Failure.keyUnavailable}
+            throw Failure.keychain(status)
+        }
+        guard create else{throw Failure.keyUnavailable}
         let key=SymmetricKey(size:.bits256)
         let attributes=base.merging([kSecValueData as String:key.withUnsafeBytes{Data($0)},kSecAttrAccessible as String:kSecAttrAccessibleWhenUnlockedThisDeviceOnly]){_,new in new}
         let added=SecItemAdd(attributes as CFDictionary,nil)
-        if added==errSecDuplicateItem{return try encryptionKey(scope:scope,create:false)}
-        guard added==errSecSuccess else{throw Failure.keyUnavailable}
+        if added==errSecDuplicateItem{return try deviceKey(scope,false)}
+        guard added==errSecSuccess else{throw Failure.keychain(added)}
         return key
+    }
+    private static func encryptionKey(scope:String,create:Bool,keys:Keys) throws -> SymmetricKey {
+        guard !retiredScopes.contains(scope) else{throw Failure.revoked}
+        return try keys.read(scope,create)
     }
     private static func context(scope:String,record:String)->Data {
         Data(("schoolday.room-cache.v1|"+scope+"|"+hash(record)).utf8)
     }
-    static func save<Value:Codable>(_ value:Value,token:String,key:String,base:URL?=nil,now:Date=Date()) throws {
+    static func save<Value:Codable>(_ value:Value,token:String,key:String,base:URL?=nil,keys:Keys = .device,now:Date=Date()) throws {
         try locked {
             let scope=Self.scope(token:token,base:base)
             let state=try JSONEncoder().encode(Snapshot(savedAt:now,value:value))
             guard state.count<=maxSnapshotBytes else{throw Failure.oversized}
-            let secret=try encryptionKey(scope:scope,create:true)
+            let secret=try encryptionKey(scope:scope,create:true,keys:keys)
             let box=try AES.GCM.seal(state,using:secret,authenticating:context(scope:scope,record:key))
             guard let sealed=box.combined else{throw Failure.keyUnavailable}
             var directory=try folder(token:token,base:base)
-            try FileManager.default.createDirectory(at:directory,withIntermediateDirectories:true,attributes:[.protectionKey:FileProtectionType.complete])
+            // Create missing parents first. Applying protection during recursive
+            // creation can fail while creating an intermediate URL on Simulator.
+            let manager=FileManager.default
+            try manager.createDirectory(at:directory,withIntermediateDirectories:true)
+            try manager.setAttributes([.protectionKey:FileProtectionType.complete],ofItemAtPath:directory.path)
             var options=URLResourceValues();options.isExcludedFromBackup=true
             try directory.setResourceValues(options)
             try sealed.write(to:file(token:token,key:key,base:base),options:[.atomic,.completeFileProtection])
             removeLegacy(token:token,key:key,base:base)
         }
     }
-    static func load<Value:Codable>(_ type:Value.Type,token:String,key:String,base:URL?=nil,now:Date=Date(),maxAge:TimeInterval=24*60*60) -> Value? {
+    static func load<Value:Codable>(_ type:Value.Type,token:String,key:String,base:URL?=nil,keys:Keys = .device,now:Date=Date(),maxAge:TimeInterval=24*60*60) -> Value? {
         locked {
             let scope=Self.scope(token:token,base:base)
             // Cleartext cache entries were never authoritative. Fetch fresh data after upgrade.
@@ -119,7 +139,7 @@ enum LiveRoomCache {
                   let size=(try? url.resourceValues(forKeys:[.fileSizeKey]))?.fileSize,
                   size<=maxSnapshotBytes+28,
                   let data=try? Data(contentsOf:url),data.count<=maxSnapshotBytes+28 else{return nil}
-            guard let secret=try? encryptionKey(scope:scope,create:false),
+            guard let secret=try? encryptionKey(scope:scope,create:false,keys:keys),
                   let box=try? AES.GCM.SealedBox(combined:data),
                   let clear=try? AES.GCM.open(box,using:secret,authenticating:context(scope:scope,record:key)),
                   let snapshot=try? JSONDecoder().decode(Snapshot<Value>.self,from:clear),
@@ -135,7 +155,7 @@ enum LiveRoomCache {
             }
         }
     }
-    static func loadPendingJoins(token:String,base:URL?=nil,now:Date=Date()) throws -> [String] {
+    static func loadPendingJoins(token:String,base:URL?=nil,keys:Keys = .device,now:Date=Date()) throws -> [String] {
         try locked {
             let key=pendingJoinsKey
             let scope=Self.scope(token:token,base:base)
@@ -143,7 +163,7 @@ enum LiveRoomCache {
             let sealed=try file(token:token,key:key,base:base)
             let old=try file(token:token,key:key,base:base,legacy:true)
             let manager=FileManager.default
-            if let items=load([String].self,token:token,key:key,base:base,now:now,maxAge:.infinity) {
+            if let items=load([String].self,token:token,key:key,base:base,keys:keys,now:now,maxAge:.infinity) {
                 guard validPendingJoins(items) else{throw Failure.invalidQueue}
                 removeLegacy(token:token,key:key,base:base)
                 return items
@@ -158,7 +178,7 @@ enum LiveRoomCache {
                   snapshot.savedAt<=now,validPendingJoins(snapshot.value) else{throw Failure.invalidQueue}
             // This import does not grant membership; replay still uses the existing
             // authenticated API. Leave the old file intact until sealed write commits.
-            try save(snapshot.value,token:token,key:key,base:base,now:snapshot.savedAt)
+            try save(snapshot.value,token:token,key:key,base:base,keys:keys,now:snapshot.savedAt)
             return snapshot.value
         }
     }
@@ -169,12 +189,12 @@ enum LiveRoomCache {
             try? FileManager.default.removeItem(at:url)
         }
     }
-    static func clear(token:String,base:URL?=nil,revoke:Bool=false) {
+    static func clear(token:String,base:URL?=nil,keys:Keys = .device,revoke:Bool=false) {
         locked {
             let scope=Self.scope(token:token,base:base)
             // A delayed network task may not re-create storage for a signed-out session.
             if revoke{retiredScopes.insert(scope)}
-            SecItemDelete(keyQuery(scope) as CFDictionary)
+            keys.delete(scope)
             guard let url=try? folder(token:token,base:base) else{return}
             try? FileManager.default.removeItem(at:url)
         }
