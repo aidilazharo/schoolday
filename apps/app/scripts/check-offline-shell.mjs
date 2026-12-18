@@ -92,6 +92,52 @@ async function waitForInstalledShell(page){
  assert.fail('The active service worker did not populate its public shell cache');
 }
 
+// An activated worker and a cached HTML response do not prove the app
+// mounted. Observe only this synthetic origin, and separate a module-load
+// failure from a missing dialog or an accessibility regression.
+async function openOfflineShell(page,setOffline,name,phase){
+ const failures=[];
+ const local=new URL(origin);
+ const assetPath=url=>{
+  const candidate=new URL(url);
+  return candidate.origin===local.origin&&candidate.pathname.startsWith(local.pathname+'assets/')
+   ?candidate.pathname.slice(local.pathname.length):null;
+ };
+ const failed=request=>{
+  const path=assetPath(request.url());
+  if(path)failures.push(path+' (request failed)');
+ };
+ const responded=response=>{
+  const path=assetPath(response.url());
+  if(path&&response.status()>=400)failures.push(path+' (HTTP '+response.status()+')');
+ };
+ let scriptErrors=0;
+ const crashed=()=>{scriptErrors++};
+ // Confirm the online app actually mounted before cutting transport. This
+ // rules out startup still being in flight when the test reloads the page.
+ const quiz=page.getByRole('dialog',{name:'Quick quiz'});
+ await quiz.waitFor();
+ page.on('requestfailed',failed);
+ page.on('response',responded);
+ page.on('pageerror',crashed);
+ try{
+  await setOffline(true);
+  const response=await page.reload({waitUntil:'domcontentloaded'});
+  assert.ok(response?.ok(),'Shell response unavailable while origin is offline');
+  if(engines[name]===chromium)assert.ok(response.fromServiceWorker());
+  await quiz.waitFor();
+ }catch(error){
+  const mounted=await page.evaluate(()=>document.querySelector('#root')?.hasChildNodes()===true).catch(()=>null);
+  throw new Error(phase+': '+error.message
+   +'; app root mounted='+mounted+'; script errors='+scriptErrors
+   +'; failed shell assets='+([...new Set(failures)].sort().join(', ')||'none'),{cause:error});
+ }finally{
+  page.off('requestfailed',failed);
+  page.off('response',responded);
+  page.off('pageerror',crashed);
+ }
+}
+
 async function checkOfflineKeyboard(page,name){
  const quiz=page.getByRole('dialog',{name:'Quick quiz'});
  await quiz.waitFor();
@@ -186,10 +232,7 @@ try {
    await page.goto(origin);
    await waitForInstalledShell(page);
    assert.equal(await page.evaluate(async url=>(await fetch(url)).text(),privatePath),'Synthetic private response');
-   await setOffline(true);
-   const offline=await page.reload({waitUntil:'domcontentloaded'});
-   assert.ok(offline?.ok(),'Offline shell must load while the origin is unavailable');
-   if(engines[name]===chromium)assert.ok(offline.fromServiceWorker());
+   await openOfflineShell(page,setOffline,name,'Initial offline reload');
    await checkOfflineKeyboard(page,name);
    assert.equal(await page.evaluate(async url=>fetch(url).then(()=>true,()=>false),privatePath),false,
     'The private response must not be served while offline');
@@ -210,10 +253,7 @@ try {
    page=await context.newPage();
    await page.goto(origin);
    await waitForInstalledShell(page);
-   await setOffline(true);
-   const reinstalled=await page.reload({waitUntil:'domcontentloaded'});
-   assert.ok(reinstalled?.ok(),'Reinstalled shell must reopen while the origin is unavailable');
-   if(engines[name]===chromium)assert.ok(reinstalled.fromServiceWorker());
+   await openOfflineShell(page,setOffline,name,'Offline reload after storage loss');
    await checkOfflineKeyboard(page,name);
    await checkPublicCache(page,()=>setOffline(false));
    console.log(name+' '+path+': installed shell reopened offline; keyboard continued to sign-in; cache stayed public; shell reinstalled after site data loss.');
