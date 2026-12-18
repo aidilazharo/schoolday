@@ -8,7 +8,7 @@ import {fileURLToPath} from 'node:url';
 import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 const ROLE='schoolday_runtime';
-export const REVIEWED=Object.freeze(['001-baseline.sql','002-startup-quiz.sql','003-institution-rooms.sql','004-file-storage.sql','005-community-groups.sql','006-welcome-and-tic-tac-toe.sql','007-awards-records.sql','008-account-family-support.sql','009-learning-records.sql','010-awards-leaderboard.sql','011-notifications.sql','012-sandbox-payments.sql','013-institution-names-mrsm.sql','014-notification-branding.sql','015-group-photo-references.sql','016-production-payment-ledger.sql','017-production-stripe-checkout.sql','018-room-polls.sql','019-subgroup-sessions.sql','020-account-avatars.sql','021-connect.sql','022-room-quiz-and-voter-avatars.sql','023-nric-adult-purchase-eligibility.sql','024-group-video-storage.sql','025-primary-institution.sql','026-room-message-actions.sql','027-room-calls.sql','028-apple-review-demo-user.sql','029-default-primary-institution.sql']);
+export const REVIEWED=Object.freeze(['001-baseline.sql','002-startup-quiz.sql','003-institution-rooms.sql','004-file-storage.sql','005-community-groups.sql','006-welcome-and-tic-tac-toe.sql','007-awards-records.sql','008-account-family-support.sql','009-learning-records.sql','010-awards-leaderboard.sql','011-notifications.sql','012-sandbox-payments.sql','013-institution-names-mrsm.sql','014-notification-branding.sql','015-group-photo-references.sql','016-production-payment-ledger.sql','017-production-stripe-checkout.sql','018-room-polls.sql','019-subgroup-sessions.sql','020-account-avatars.sql','021-connect.sql','022-room-quiz-and-voter-avatars.sql','023-nric-adult-purchase-eligibility.sql','024-group-video-storage.sql','025-primary-institution.sql','026-room-message-actions.sql','027-room-calls.sql','028-apple-review-demo-user.sql','029-default-primary-institution.sql','030-verified-institution-access.sql']);
 const DIR=new URL('../migrations/',import.meta.url);
 const digest=v=>createHash('sha256').update(v).digest('hex');
 const safeCode=e=>/^[0-9A-Z]{5}$/.test(e?.code||'')?e.code:'unknown';
@@ -19,12 +19,13 @@ const grants=[
  ['limits',['SELECT','INSERT','UPDATE']],['conversations',['SELECT','INSERT','UPDATE']],
  ['messages',['SELECT','INSERT']],['startup_quiz_attempts',['SELECT','INSERT']],
  ['institutions',['SELECT','INSERT']],['institution_rooms',['SELECT','INSERT']],
+ ['institution_enrollments',['SELECT']],['institution_guardianships',['SELECT']],['institution_guardian_decisions',['SELECT','INSERT']],
  ['institution_room_members',['SELECT','INSERT']],['institution_room_messages',['SELECT','INSERT']],['room_message_reactions',['SELECT','INSERT','DELETE']],['room_message_hides',['SELECT','INSERT']],['room_call_sessions',['SELECT','INSERT','DELETE']],
  ['storage_files',['SELECT','INSERT','DELETE']],['institution_room_photos',['SELECT','INSERT']],['community_admin_votes',['SELECT','INSERT','DELETE']],
  ['tic_tac_toe_games',['SELECT','INSERT','UPDATE']],['award_records',['SELECT','INSERT','DELETE']],['family_links',['SELECT','INSERT']],['support_requests',['SELECT','INSERT']],['learning_records',['SELECT','INSERT','DELETE']],['leaderboard_members',['SELECT','INSERT']],['notifications',['SELECT','INSERT','DELETE']],['notification_devices',['SELECT','INSERT','DELETE']],['notification_deliveries',['SELECT','INSERT','DELETE']],['sandbox_payment_orders',['SELECT','INSERT']],['sandbox_payment_ledger',['SELECT','INSERT']],['sandbox_payment_reversals',['SELECT','INSERT']],['production_payment_orders',['SELECT','INSERT']],['production_payment_adjustments',['SELECT','INSERT']],['production_payment_authorizations',['SELECT']],['production_checkout_intents',['SELECT','INSERT']],['production_wallet_spends',['SELECT','INSERT']],['room_polls',['SELECT','INSERT']],['room_poll_votes',['SELECT','INSERT','DELETE']],['subgroup_details',['SELECT','INSERT']],['subgroup_invites',['SELECT','INSERT','DELETE']],['account_avatars',['SELECT','INSERT','DELETE']],['connect_preferences',['SELECT','INSERT']],['connect_contacts',['SELECT','INSERT']],['connect_meetings',['SELECT','INSERT']]
 ];
 const columns=[...['status','callee_session','answer','expires'].map(c=>['room_call_sessions',c]),['institution_room_messages','hidden'],['room_message_reactions','emoji'],['users','nric_adult_confirmed'],['challenges','nric_adult_confirmed'],['connect_preferences','discoverable'],['connect_contacts','status'],['connect_meetings','status'],['account_avatars','file_id'],['account_avatars','updated'],['subgroup_details','closed'],['institution_room_members','active'],['institution_room_members','can_post'],['production_checkout_intents','checkout_id'],['sandbox_payment_orders','checkout_id'],['sandbox_payment_orders','receipt_id'],['sandbox_payment_orders','status'],['notifications','read_at'],...['user_id','session_digest','subscription','updated','show_institution'].map(c=>['notification_devices',c]),['notification_deliveries','attempts'],['notification_deliveries','next_attempt'],['leaderboard_members','enabled'],['leaderboard_members','updated'],...['title','subject','notes','link','due_date','status','updated'].map(c=>['learning_records',c]),['family_links','recipient_id'],['family_links','status'],['family_links','expires'],['family_links','updated'],['award_records','title'],['award_records','organization'],['award_records','details'],['award_records','status'],['award_records','updated'],['institution_room_members','role'],['institution_room_members','community_admin_retired'],['storage_files','state'],['storage_files','updated']];
-const identities=['messages','institution_room_messages'];
+const identities=['messages','institution_room_messages','institution_guardian_decisions'];
 export async function manifest(directory=DIR){
  const names=(await readdir(directory)).filter(n=>n.endsWith('.sql')).sort();
  if(!names.length||names.some(n=>!/^\d{3}-[a-z0-9-]+\.sql$/.test(n)))throw Error('Invalid migration manifest');
@@ -81,6 +82,15 @@ async function permissions(db,apply){
   ["SELECT has_schema_privilege($1,'public','CREATE') AS allowed",[ROLE],'schema CREATE']
  ]){
   if((await db.query(sql,args)).rows[0]?.allowed===true)throw Error('Unsafe runtime privilege: '+label);
+ }
+ // The runtime cannot establish trusted institutional facts, change consent history,
+ // issue foreign-key triggers on these records, or truncate/rewrite protections.
+ for(const table of ['institution_enrollments','institution_guardianships','institution_guardian_decisions']){
+  const relation='public.'+table,decisions=table==='institution_guardian_decisions';
+  const privilege=(await db.query(`SELECT has_any_column_privilege($1,$2,$3) OR
+      has_table_privilege($1,$2,'DELETE,TRUNCATE,TRIGGER') AS unsafe`,
+      [ROLE,relation,decisions?'UPDATE':'INSERT,UPDATE'])).rows[0];
+  if(privilege?.unsafe!==false)throw Error('Unsafe runtime privilege: '+table+' write');
  }
  return missing;
 }

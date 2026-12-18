@@ -36,7 +36,7 @@ type User={id:string;fullName:string;email:string};
 type Session={token:string;expiresAt:number;user:User;welcomePointsGranted?:number;recovered?:boolean};
 class ApiError extends Error{constructor(message:string,readonly status:number){super(message)}}
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
-type Inbox={accepted:boolean;messages:Envelope[];nextBefore?:string|null};
+type Inbox={accepted:boolean;messages:Envelope[];nextBefore?:string|null;nextAfter?:string;hasMore?:boolean};
 type Conversation={id:string;peerEmail:string;accepted:boolean;incoming:boolean;updated:number};
 type ServiceStatus={mode:string;capabilities:{accountAuthentication:boolean;accountRegistration:boolean;privateSync:boolean;institutionRooms?:boolean;walletSettlement:boolean};registrationMode:string;serviceHealth?:{database:string;authentication:string;email:string}};
 const config=(import.meta.env.VITE_SCHOOLDAY_API_URL||(location.origin==='https://app.schoolday.my'?'https://api.schoolday.my':'')).replace(/\/+$/,'');
@@ -145,24 +145,33 @@ export function LiveApp(){
  }
  async function act(fn:()=>Promise<void>){if(busy)return;setBusy(true);setStatus('');try{await fn()}catch(e){setStatus(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}}
  useEffect(()=>{if(!chat||!session)return;let stopped=false,timer:number|undefined;
-  const poll=async()=>{try{
+  let after:string|undefined,burst=0;
+  const poll=async()=>{let catchUp=false;try{
     const path='/v1/chat/'+chat.id+'/messages';
     const queued=await pendingEncryptedMessages(session.user.id,chat.id);
     if(stopped)return;setPendingCount(queued.length);
     const local=await Promise.all(queued.map(async m=>({id:m.id,own:true,text:await open(chat.key,{id:m.id,sender:session.user.id,ciphertext:m.ciphertext,created:m.created},chat.id)})));
     if(stopped)return;setMessages(previous=>Array.from(new Map([...previous,...local].map(m=>[m.id,m])).values()).slice(-500));
-    const v=await api<Inbox>(path+'?page=1',undefined,session.token);
+    const v=await api<Inbox>(path+(after?'?after='+encodeURIComponent(after):'?page=1'),undefined,session.token);
     if(stopped)return;
     setAccepted(v.accepted);
-    if(v.accepted&&v.messages.length)setHistoryCursor(last=>last==null?v.nextBefore:last);
-    if(v.accepted)for(const row of queued.slice(0,10)){
+    if(!v.accepted){after=undefined;return}
+    if(!after&&v.messages.length)setHistoryCursor(last=>last==null?v.nextBefore:last);
+    const decoded=await Promise.all(v.messages.map(async m=>({id:m.id,own:m.sender===session.user.id,text:await open(chat.key,m,chat.id)})));
+    if(stopped)return;
+    setMessages(previous=>Array.from(new Map([...previous,...decoded].map(m=>[m.id,m])).values()).slice(-500));
+    catchUp=v.hasMore===true&&!!v.nextAfter&&v.nextAfter!==after;
+    after=v.nextAfter;
+    for(const row of queued.slice(0,10)){
       if(stopped)return;
       await api(path,{id:row.id,ciphertext:row.ciphertext},session.token);
       await removeEncryptedMessage(row);
     }
-    const decoded=await Promise.all(v.messages.map(async m=>({id:m.id,own:m.sender===session.user.id,text:await open(chat.key,m,chat.id)})));
-    if(!stopped){setMessages(previous=>Array.from(new Map([...previous,...decoded].map(m=>[m.id,m])).values()).slice(-500));setPendingCount((await pendingEncryptedMessages(session.user.id,chat.id)).length)}
-  }catch(error){if(!stopped){setStatus('');if(error instanceof ApiError&&[401,403,404].includes(error.status)){setAccepted(false);setMessages([]);setHistoryCursor(undefined)}}}finally{if(!stopped)timer=window.setTimeout(poll,3000)}};
+    const pending=await pendingEncryptedMessages(session.user.id,chat.id);
+    if(!stopped)setPendingCount(pending.length);
+  }catch(error){if(!stopped){setStatus('');if(error instanceof ApiError&&error.status===400&&after){after=undefined;catchUp=false}if(error instanceof ApiError&&[401,403,404].includes(error.status)){after=undefined;catchUp=false;setAccepted(false);setMessages([]);setHistoryCursor(undefined)}}}finally{
+    if(!stopped){burst=catchUp&&burst<3?burst+1:0;timer=window.setTimeout(poll,burst?250:3000)}
+  }};
   void poll();return()=>{stopped=true;window.clearTimeout(timer)};
  },[chat,session]);
  function enter(id:string,key:CryptoKey,code:string){

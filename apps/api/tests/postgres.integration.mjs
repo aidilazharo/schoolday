@@ -1,5 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
+import {createHmac,randomBytes,randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 import {createAccountRoutes} from '../src/accounts.mjs';
@@ -529,4 +530,79 @@ test('email recovery consumes its code and atomically revokes only the recovered
   assert.equal((await verify(login,loginCode)).status,400);
   assert.equal((await call('session',undefined,unaffected.token)).status,200);
   assert.equal((await call('session',undefined,replacement.token)).status,200);
+});
+
+
+test('verified institution roles and guardian decisions are scoped and revocable',async t=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const config=databaseConfig(process.env,{allowLocalTest:true});
+  assert.ok(config&&config.ssl===false&&['127.0.0.1','localhost'].includes(config.host));
+  const pool=new pg.Pool(config);
+  const secret='c'.repeat(64),now=Date.now(),suffix=randomUUID();
+  const actor=role=>({id:randomUUID(),token:randomBytes(32).toString('hex'),enrollment:randomUUID(),email:role+'.'+suffix+'@example.invalid'});
+  const student=actor('student'),teacher=actor('teacher'),parent=actor('parent'),outsider=actor('outsider'),unknown=actor('unknown');
+  const actors=[student,teacher,parent,outsider,unknown];
+  const a='fixture-a-'+suffix,b='fixture-b-'+suffix,roomA=a+'-class',roomB=b+'-class';
+  const guardian=randomUUID(),otherGuardian=randomUUID();
+  const routes=createAccountRoutes({pool,clock:()=>now,secret,registrationEnabled:false,registrationMode:'closed',restrictLogin:false,institutionRoomsEnabled:true,sendCode:async()=>{throw Error('Email is not part of these fixtures')}});
+  const server=createApi({pool,accountRoutes:routes,institutionRoomsEnabled:true,mode:'production'});
+  t.after(async()=>{
+    server.closeAllConnections();
+    await new Promise(resolve=>server.close(resolve));
+    try{
+      await pool.query('DELETE FROM institution_room_members WHERE room_id=ANY($1::text[])',[[roomA,roomB]]);
+      await pool.query('DELETE FROM institution_rooms WHERE id=ANY($1::text[])',[[roomA,roomB]]);
+      await pool.query('DELETE FROM sessions WHERE user_id=ANY($1::text[])',[actors.map(x=>x.id)]);
+      await pool.query('DELETE FROM users WHERE id=ANY($1::text[])',[actors.map(x=>x.id)]);
+      await pool.query('DELETE FROM institutions WHERE id=ANY($1::text[])',[[a,b]]);
+    }finally{await pool.end()}
+  });
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  const origin='http://127.0.0.1:'+server.address().port+'/v1/auth/institution-access';
+  async function call(who,path,decision){
+    const response=await fetch(origin+path,{method:decision?'POST':'GET',
+      headers:{...(who?{Authorization:'Bearer '+who.token}:{}),...(decision?{'Content-Type':'application/json'}:{})},
+      body:decision&&JSON.stringify(decision)});
+    return{status:response.status,data:await response.json()};
+  }
+  for(const who of actors){
+    await pool.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$4,$5)',[who.id,'Synthetic fixture',who.email,who.id,now]);
+    const digest=createHmac('sha256',Buffer.from(secret,'hex')).update('session\0'+who.token).digest('hex');
+    await pool.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest,who.id,now+86400000]);
+  }
+  await pool.query("INSERT INTO institutions(id,name,kind) VALUES($1,'Fixture A','school'),($2,'Fixture B','school')",[a,b]);
+  await pool.query("INSERT INTO institution_rooms(id,institution_id,name,kind) VALUES($1,$2,'Class A','class'),($3,$4,'Class B','class')",[roomA,a,roomB,b]);
+  for(const [who,school,role,age] of [[student,a,'student','minor'],[teacher,a,'teacher','adult'],[parent,a,'parent','adult'],[outsider,b,'parent','adult'],[unknown,a,'student','unknown']]){
+    await pool.query('INSERT INTO institution_enrollments(id,institution_id,user_id,role,age_band,verified_at) VALUES($1,$2,$3,$4,$5,$6)',[who.enrollment,school,who.id,role,age,now-1000]);
+  }
+  await pool.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES($1,$2,'student'),($1,$3,'teacher'),($1,$4,'student'),($5,$2,'student')",[roomA,student.id,teacher.id,unknown.id,roomB]);
+  const link='INSERT INTO institution_guardianships(id,institution_id,guardian_enrollment_id,student_enrollment_id,verified_at,expires_at) VALUES($1,$2,$3,$4,$5,$6)';
+  await pool.query(link,[guardian,a,parent.enrollment,student.enrollment,now-500,now+100000]);
+  await assert.rejects(pool.query(link,[otherGuardian,a,outsider.enrollment,student.enrollment,now-500,now+100000]),{code:'23503'});
+  const list=school=>'/class-activities/'+school+'/rooms';
+  const choice=decision=>({guardianshipId:guardian,scope:'class-activities',policyVersion:1,decision});
+
+  assert.equal((await call(null,'/enrollments')).status,401);
+  assert.deepEqual((await call(teacher,'/enrollments')).data.enrollments.map(x=>x.role),['teacher']);
+  assert.equal((await call(student,list(a))).status,404);
+  assert.equal((await call(unknown,list(a))).status,404);
+  assert.equal((await call(parent,list(a))).status,404);
+  assert.equal((await call(teacher,list(b))).status,404);
+  assert.deepEqual((await call(teacher,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  assert.deepEqual((await call(outsider,'/guardianships')).data.guardianships,[]);
+  assert.equal((await call(outsider,'/consent',choice('grant'))).status,404);
+  assert.equal((await call(student,'/consent',choice('grant'))).status,404);
+  assert.equal((await call(parent,'/consent',{...choice('grant'),policyVersion:2})).status,400);
+  assert.equal((await call(parent,'/consent',choice('grant'))).status,200);
+  assert.deepEqual((await call(student,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  assert.equal((await call(student,list(b))).status,404);
+  assert.deepEqual((await call(parent,'/guardianships')).data.guardianships,[{id:guardian,institutionId:a,granted:true}]);
+  assert.equal((await call(parent,'/consent',choice('revoke'))).status,200);
+  assert.equal((await call(student,list(a))).status,404);
+  assert.equal((await call(parent,'/consent',choice('grant'))).status,200);
+  await pool.query('UPDATE institution_guardianships SET revoked_at=$2 WHERE id=$1',[guardian,now]);
+  assert.equal((await call(student,list(a))).status,404);
+  assert.equal((await call(parent,'/consent',choice('grant'))).status,404);
+  await pool.query('UPDATE institution_enrollments SET revoked_at=$2 WHERE id=$1',[teacher.enrollment,now]);
+  assert.equal((await call(teacher,list(a))).status,404);
 });

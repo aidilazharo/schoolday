@@ -1,5 +1,5 @@
 import {notifyDemoSnapshotCommit} from './demoStorageCoordination';
-import {sameSnapshot, snapshotBytes, syncDemoOpfs} from './demoSnapshotPersistence';
+import {sameSnapshot, snapshotBytes, syncDemoOpfs, validateLegacyDemoDatabase, verifiedDemoSnapshot} from './demoSnapshotPersistence';
 import initSqlJs, {type Database, type SqlValue} from 'sql.js';
 import wasmUrl from 'sql.js/dist/sql-wasm.wasm?url';
 import {nicknameOptions} from './names';
@@ -25,10 +25,12 @@ async function bytes():Promise<Uint8Array|undefined>{
   });
 }
 const openedSnapshots=new WeakMap<Database,Uint8Array|undefined>();
+const commitNotifiers=new WeakMap<Database,()=>void>();
 async function persist(db:Database, announce=true){
   const expected=openedSnapshots.get(db);
   const data=db.export();
   db.run('PRAGMA foreign_keys=ON');
+  const changed=!sameSnapshot(expected,data);
   const storage=await openStorage();
   await new Promise<void>((resolve,reject)=>{
     const tx=storage.transaction('database','readwrite');
@@ -38,14 +40,17 @@ async function persist(db:Database, announce=true){
     previous.onsuccess=()=>{
       try{
         if(!sameSnapshot(expected,snapshotBytes(previous.result)))throw Error('Demo storage changed in another tab. Reopen before retrying.');
-        store.put(data,'main');
+        if(changed)store.put(data,'main');
       }catch(error){conflict=error;tx.abort()}
     };
     tx.oncomplete=()=>{storage.close();resolve()};
     tx.onabort=()=>{storage.close();reject(conflict??tx.error??Error('Demo storage write aborted'))};
   });
   openedSnapshots.set(db,data);
-  if(announce)notifyDemoSnapshotCommit();
+  if(announce&&changed){
+    try{(commitNotifiers.get(db)??notifyDemoSnapshotCommit)()}
+    catch{/* The snapshot committed; notification is best effort. */}
+  }
   // Keep the browser file up to date, without rolling back a completed
   // IndexedDB transaction if the optional filesystem is unavailable.
   await syncDemoOpfs(bytes);
@@ -56,18 +61,19 @@ function rows<T>(db:Database,sql:string,params:SqlValue[]=[]):T[]{
   finally{statement.free()}
 }
 const userQuery="SELECT u.id,u.name,u.email,u.sample,(SELECT group_concat(role, ' + ') FROM (SELECT role FROM roles WHERE user_id=u.id ORDER BY role)) AS roles FROM users u";
-export async function openDatabase(){
+export async function openDatabase(onCommit?:()=>void){
   const SQL=await initSqlJs({locateFile:()=>wasmUrl});
   const committed=await bytes();
-  const db=new SQL.Database(committed);
+  // Use the OPFS copy only when it represents precisely the committed snapshot.
+  // Do not repair before validation; persist() rejects a concurrent writer.
+  const opfs=committed?await syncDemoOpfs(async()=>committed,{repair:false}):undefined;
+  const db=new SQL.Database(verifiedDemoSnapshot(committed,opfs));
   try{
-    if(committed){
-      const integrity=db.exec('PRAGMA quick_check')[0]?.values;
-      if(integrity?.length!==1||integrity[0]?.[0]!=='ok')throw Error('Invalid demo SQLite snapshot');
-    }
+    if(committed)validateLegacyDemoDatabase(db);
     db.run(schema);
     openedSnapshots.set(db,committed);
     await persist(db,false);
+    if(onCommit)commitNotifiers.set(db,onCommit);
     return db;
   }catch(error){db.close();throw error}
 }

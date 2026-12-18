@@ -1,8 +1,9 @@
 import {useState} from 'react';
 import {GroupAvatar} from './GroupAvatar';
-import type {Database} from 'sql.js';
+import type {DemoWorkerClient} from './demoWorkerClient';
+import {useDemoQuery} from './useDemoQuery';
 import {pilotMode,releaseAllows} from './releaseScope.ts';
-import {featureRows,voteGroupBan,type User} from './database';
+import type {User} from './database';
 import {translate,type Language} from './i18n';
 const sections=[["info","Group information","Group name;Description;Visibility","Save group information"],["members","Members","",""],["invite","Invitations & join requests","Member or invitation code;Invitation expiry;Join request note","Send invitation"],["roles","Administrators & roles","Member;Proposed role;Reason","Assign role"],["election","Admin election","",""],["recall","Administrator recall","Administrator;Reason for recall","Start recall vote"],["polls","Group polls","Question;Option 1;Option 2;Closing date","Publish poll"],["permissions","Permissions","",""],["rules","Group rules","Rules;Member responsibilities","Save rules"],["announcements","Announcements & pinned messages","Announcement;Message reference","Pin announcement"],["calls","Group calls","Meeting title;Start time","Start call"],["files","Media & documents","File name;Description","Share file"],["events","Group events","Event title;Date and time;Location","Create event"],["tasks","Group tasks","Task;Assigned member;Due date","Assign task"],["quizzes","Group quizzes","Quiz title;Question;Answer choices","Assign quiz"],["attendance","Attendance","Session;Date;Member reference","Record attendance"],["certificates","Certificates","Recipient;Achievement;Issuer","Issue certificate"],["notes","Shared notes","Title;Note","Save note"],["search","Search messages","Search text","Search messages"],["notifications","Notifications","Notification preference;Mute duration","Save preference"],["activity","Activity log","",""],["safety","Report & moderation","Member or message reference;Reason","Submit report"],["archive","Archive group","Reason","Archive group"],["leave","Leave group","Reason (optional)","Leave group"]];
 const groups:[string,string[]][]=[["Information",["info","rules","notifications"]],["Members",["members","invite","roles"]],["Governance",["election","recall","polls"]],["Shared resources",["announcements","files","notes","search"]],["Group activities",["calls","events","tasks","quizzes","attendance","certificates"]],["Safety & administration",["permissions","activity","safety","archive","leave"]]];
@@ -10,12 +11,13 @@ const policies:Record<string,string>={"open":"Community election with independen
 const permissions=["Send messages","Invite members","Edit group information","Remove members","Create polls","Start group video call"];
 const memberActions=["Remove member","Ban member","Temporarily mute","Assign moderator","Restore membership"].filter(a=>releaseAllows('memberAction',a,pilotMode));
 export const groupLabel=(lang:string)=>({"en":"Group settings","ms":"Tetapan kumpulan","zh":"群组设置","ta":"குழு அமைப்புகள்"} as Record<string,string>)[lang]??'Group settings';
-export function GroupSettings({db,user,channel,title,lang,onClose}:{db:Database;user:User;channel:string;title:string;lang:Language;onClose:()=>void}){
+export function GroupSettings({worker,user,channel,title,lang,onClose}:{worker:DemoWorkerClient;user:User;channel:string;title:string;lang:Language;onClose:()=>void}){
  const t=(s:string)=>translate(lang,s);
- const members=featureRows(db,"SELECT u.id,u.name,COALESCE((SELECT group_concat(r.role,' + ') FROM roles r WHERE r.user_id=u.id),'Member'),CASE WHEN d.age>=18 THEN '1' ELSE '0' END FROM memberships m JOIN users u ON u.id=m.user_id LEFT JOIN demographics d ON d.user_id=u.id WHERE m.channel_id=? AND EXISTS(SELECT 1 FROM memberships access WHERE access.user_id=? AND access.channel_id=m.channel_id) ORDER BY u.name,u.id",[channel,user.id]);
+ const group=useDemoQuery(worker,'group',{account:user.id,channel});
+ const members=group.data?.members??[];
  const [section,setSection]=useState(''),[search,setSearch]=useState(''),[target,setTarget]=useState(''),[action,setAction]=useState(memberActions[0]),[values,setValues]=useState<Record<string,string>>({});
  const [candidate,setCandidate]=useState(''),[voted,setVoted]=useState(false),[voteBusy,setVoteBusy]=useState(false),[voteFeedback,setVoteFeedback]=useState('');
- async function submitBan(){if(voteBusy||!releaseAllows('memberAction','Ban member',pilotMode))return;setVoteBusy(true);setVoteFeedback('');try{await voteGroupBan(db,user,channel,target,values.reason??'');setVoteFeedback('Vote saved locally. Five eligible voters activate the restriction.');}catch(e){setVoteFeedback(e instanceof Error?e.message:'Unable to vote.')}finally{setVoteBusy(false)}}
+ async function submitBan(){if(voteBusy||!releaseAllows('memberAction','Ban member',pilotMode))return;setVoteBusy(true);setVoteFeedback('');try{await worker.call('workspaceAction',{account:user.id,action:{kind:'groupBan',args:[channel,target,values.reason??'']}});setVoteFeedback('Vote saved locally. Five eligible voters activate the restriction.');}catch(e){setVoteFeedback(e instanceof Error?e.message:'Unable to vote.')}finally{setVoteBusy(false)}}
  const [period,setPeriod]=useState('24'),[term,setTerm]=useState('90'),[seats,setSeats]=useState('3'),[quorum,setQuorum]=useState('50'),[secret,setSecret]=useState(true),[recall,setRecall]=useState(true);
  const allowed=sections.filter(s=>releaseAllows('group',s[0],pilotMode)).filter(s=>s[0]!=='recall'||channel==='open').filter(s=>s[0]!=='election'||['open','class','uni-course'].includes(channel));
  const active=allowed.find(s=>s[0]===section);
