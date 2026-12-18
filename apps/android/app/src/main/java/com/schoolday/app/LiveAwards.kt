@@ -125,7 +125,7 @@ private var rankingSnapshot:RankingSnapshot?=null
    for(n in 0 until rows.length()){
     val r=rows.getJSONObject(n)
     TextButton(onClick={selected=r;scope.launch{try{val fresh=LiveTransport.request(root+"/leaderboard/profile/"+r.getString("id"),token=token).getJSONObject("profile");if(selected?.optString("id")==r.optString("id"))selected=fresh}catch(e:CancellationException){throw e}catch(e:Exception){if(e is LiveHttpError&&(e.status==401||e.status==403)){selected=null;data=null}}}},modifier=Modifier.fillMaxWidth()){
-     Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text(r.getInt("rank").toString(),modifier=Modifier.width(24.dp));Text(r.getString("fullName"),modifier=Modifier.weight(1f));val school=r.optJSONObject("primaryInstitution");Box(Modifier.width(42.dp),contentAlignment=androidx.compose.ui.Alignment.Center){if(school!=null)GroupAvatar(liveInstitutionLogoChannel(school.optString("id")),school.optString("name"),36.dp)};Text(r.getInt("points").toString()+" pts",modifier=Modifier.width(76.dp),textAlign=androidx.compose.ui.text.style.TextAlign.End)}
+     Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text(r.getInt("rank").toString(),modifier=Modifier.width(24.dp));Text(r.getString("fullName"),modifier=Modifier.weight(1f));val school=r.optJSONObject("primaryInstitution");Box(Modifier.width(42.dp),contentAlignment=androidx.compose.ui.Alignment.Center){if(school!=null)GroupAvatar(liveInstitutionLogoChannel(school.optString("id")),institutionDisplayName(school.optString("name")),36.dp)};Text(r.getInt("points").toString()+" pts",modifier=Modifier.width(76.dp),textAlign=androidx.compose.ui.text.style.TextAlign.End)}
     }
    }
   }

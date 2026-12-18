@@ -53,7 +53,8 @@ import org.json.JSONObject
 import java.util.UUID
 
 // Presentation only: IDs and original searchable names are retained.
-internal fun institutionDisplayName(name:String):String {
+internal fun institutionDisplayName(rawName:String):String {
+    val name=RegistrationInstitutionNames.display(rawName)
     val suffix=Regex("""\s+\(([A-Za-z0-9]{2,12})\)\s*$""").find(name)?:return name
     val base=name.substring(0,suffix.range.first).trimEnd()
     val short=suffix.groupValues[1].uppercase(java.util.Locale.ROOT)
@@ -109,8 +110,9 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         val joined=rooms.filter{it.id.startsWith("community-")}.map{it.institutionId}.toSet()
         if(rows==null||search.trim().length<2)emptyList() else (0 until rows.length()).asSequence().map{rows.getJSONObject(it)}.filter{
             val name=it.optString("name")
-            val alias=name.lowercase().replace("sekolah menengah kebangsaan ","smk ").replace("sekolah kebangsaan ","sk ").replace("sekolah jenis kebangsaan (c) ","sjkc ").replace("sekolah jenis kebangsaan (t) ","sjkt ")
-            it.optString("id") !in joined && (name+" "+alias+" "+name.replace("SJK(C)","SJKC",ignoreCase=true).replace("SJK(T)","SJKT",ignoreCase=true)+" "+it.optString("canonicalName")+" "+it.optString("state")+" "+it.optString("code")).contains(search.trim(),ignoreCase=true)
+            val query=search.trim()
+            it.optString("id") !in joined && (RegistrationInstitutionNames.matches(it.optString("id"),name,it.optString("canonicalName"),query) ||
+                (name+" "+it.optString("canonicalName")+" "+it.optString("state")+" "+it.optString("code")).contains(query,ignoreCase=true))
         }.take(250).toList()
     }
     LaunchedEffect(token,enabled,refresh){
@@ -129,7 +131,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     val current=rooms.firstOrNull{it.id==selected}
     LaunchedEffect(current?.id){onThreadChanged(current!=null)}
     DisposableEffect(Unit){onDispose{onThreadChanged(false)}}
-    val visible=rooms.filter{(it.name+" "+it.institutionName+" "+it.role).contains(search.trim(),ignoreCase=true)}.sortedWith(compareByDescending<InstitutionRoom>{it.lastMessage?.created?:0L}.thenBy{it.institutionName}.thenBy{it.name}.thenBy{it.id})
+    val visible=rooms.filter{(it.name+" "+it.institutionName+" "+it.role).contains(search.trim(),ignoreCase=true)||RegistrationInstitutionNames.matches(it.institutionId,it.institutionName,"",search)}.sortedWith(compareByDescending<InstitutionRoom>{it.lastMessage?.created?:0L}.thenBy{it.institutionName}.thenBy{it.name}.thenBy{it.id})
     BoxWithConstraints(modifier.fillMaxWidth()){
         val wide=maxWidth>=768.dp
         val sidebarWidth=(maxWidth*0.32f).coerceIn(250.dp,390.dp)

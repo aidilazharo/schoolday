@@ -77,20 +77,39 @@ try{
  await movement.getByRole('button',{name:'left'}).click();
  await page.getByRole('button',{name:'Return to checkpoint'}).click();
  await page.getByText('Checkpoints: 1 / 3.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Save checkpoint'}).click();
+ await page.getByText('Checkpoint saved on this browser.',{exact:true}).waitFor();
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('schoolday.world.lab.practice.v1'))),{version:1,reached:1});
  await page.getByRole('button',{name:'Restart obstacle course'}).click();
  await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Back to collection quest'}).click();
  await page.getByText('1 / 6',{exact:true}).waitFor();
- await practice.click();
+
+ // A new document must not resume automatically; explicit resume reads the durable point.
+ await page.reload();
+ assert.equal(await page.getByRole('button',{name:'Tic-Tac-Toe'}).getAttribute('aria-pressed'),'true');
+ await world.click();
+ await page.getByText(/^WebGL [12]$/).waitFor();
+ assert.equal(await page.getByText('Checkpoints: 1 / 3.',{exact:true}).count(),0);
+ const resume=page.getByRole('button',{name:'Resume saved checkpoint'});
+ await resume.click();
+ await page.getByText('Checkpoints: 1 / 3.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Forget saved checkpoint'}).click();
+ await page.getByText('Saved checkpoint forgotten. Current practice is unchanged.',{exact:true}).waitFor();
+ assert.ok(await page.getByText('Checkpoints: 1 / 3.',{exact:true}).isVisible());
+ await resume.click();
+ await page.getByText('No saved checkpoint on this browser.',{exact:true}).waitFor();
+ assert.ok(await page.getByText('Checkpoints: 1 / 3.',{exact:true}).isVisible());
 
  await page.getByLabel('Mode').selectOption('online');
  await page.getByText('Off',{exact:true}).waitFor();
  assert.equal(await movement.getAttribute('tabindex'),null);
  assert.equal(await practice.count(),0);
+ assert.equal(await resume.count(),0);
  assert.equal(await page.getByRole('button',{name:'Return to checkpoint'}).count(),0);
  assert.ok(await movement.getByRole('button',{name:'up'}).isDisabled());
  assert.deepEqual(requests,[]);
- console.log('Local World keyboard/touch, obstacle checkpoints, default game, and multiplayer gate checks passed');
+ console.log('Local World keyboard/touch, durable obstacle checkpoints, default game, and multiplayer gate checks passed');
 }finally{
  await browser?.close();
  await server.close();

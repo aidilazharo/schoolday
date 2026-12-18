@@ -878,7 +878,8 @@ private struct GroupPhotoUpload:Decodable {let id:String}
 private struct GroupPhotoDownload:Decodable {let url:URL}
 
 // Display only. Keep canonical names/IDs unchanged for search and API operations.
-private func liveInstitutionDisplayName(_ name:String)->String {
+private func liveInstitutionDisplayName(_ rawName:String)->String {
+    let name=RegistrationInstitutionNames.display(rawName)
     guard let range=name.range(of:#"\s+\(([A-Za-z0-9]{2,12})\)\s*$"#,options:.regularExpression) else{return name}
     let suffix=String(name[range]).trimmingCharacters(in:.whitespacesAndNewlines)
     let short=String(suffix.dropFirst().dropLast()).uppercased()
@@ -912,13 +913,14 @@ private struct LiveInstitutionRooms:View {
         guard q.count>=2,let directory else{return []}
         let joined=Set(rooms.filter{$0.id.hasPrefix("community-")}.map(\.institutionId))
         return Array(directory.institutions.lazy.filter{item in
-            let alias=item.name.lowercased().replacingOccurrences(of:"sekolah menengah kebangsaan ",with:"smk ").replacingOccurrences(of:"sekolah kebangsaan ",with:"sk ").replacingOccurrences(of:"sekolah jenis kebangsaan (c) ",with:"sjkc ").replacingOccurrences(of:"sekolah jenis kebangsaan (t) ",with:"sjkt ")
-            return !joined.contains(item.id) && (item.name+" "+alias+" "+item.compactSchoolName+" "+(item.canonicalName ?? "")+" "+(item.state ?? "")+" "+(item.code ?? "")).localizedCaseInsensitiveContains(q)
+            let searchableText = [item.name,item.canonicalName ?? "",item.state ?? "",item.code ?? ""].joined(separator:" ")
+            return !joined.contains(item.id) && (RegistrationInstitutionNames.matches(id:item.id,name:item.name,canonicalName:item.canonicalName,search:q) || searchableText.localizedCaseInsensitiveContains(q))
         }.prefix(250))
     }
     private var visible:[InstitutionRoomRecord] {
         rooms.filter { r in
-            (search.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (r.name+" "+r.institutionName+" "+r.role).localizedCaseInsensitiveContains(search))
+            (r.name+" "+r.institutionName+" "+r.role).localizedCaseInsensitiveContains(search.trimmingCharacters(in:.whitespacesAndNewlines)) ||
+                RegistrationInstitutionNames.matches(id:r.institutionId,name:r.institutionName,canonicalName:nil,search:search)
         }
     }
     private var current:InstitutionRoomRecord? { rooms.first{$0.id==selected} }
@@ -1443,9 +1445,6 @@ private struct LiveInstitutionThread:View {
 }
 
 struct PublicInstitution:Codable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?;let code:String?;let canonicalName:String?}
-private extension PublicInstitution {
-    var compactSchoolName:String { name.replacingOccurrences(of:"SJK(C)",with:"SJKC",options:.caseInsensitive).replacingOccurrences(of:"SJK(T)",with:"SJKT",options:.caseInsensitive) }
-}
 private struct PublicInstitutionPack:Codable {
     let schemaVersion:Int;let country:String;let version:String;let institutions:[PublicInstitution];let coverage:String
     var valid:Bool {
@@ -1523,9 +1522,8 @@ private struct LiveInstitutionDirectory: View {
         let query=search.trimmingCharacters(in:.whitespacesAndNewlines)
         guard query.count>=2 else {return []}
         return pack.institutions.filter { item in
-            let alias=item.name.lowercased().replacingOccurrences(of:"sekolah menengah kebangsaan ",with:"smk ").replacingOccurrences(of:"sekolah kebangsaan ",with:"sk ")
-            let searchableText = item.name + " " + alias + " " + item.compactSchoolName + " " + (item.canonicalName ?? "") + " " + (item.state ?? "") + " " + (item.code ?? "")
-            return searchableText.localizedCaseInsensitiveContains(query)
+            let searchableText = [item.name,item.canonicalName ?? "",item.state ?? "",item.code ?? ""].joined(separator:" ")
+            return RegistrationInstitutionNames.matches(id:item.id,name:item.name,canonicalName:item.canonicalName,search:query) || searchableText.localizedCaseInsensitiveContains(query)
         }
     }
 
@@ -1612,7 +1610,7 @@ private struct LiveInstitutionDirectoryRow: View {
 
     var body: some View {
         HStack(spacing:12) {
-            GroupAvatar(channel:liveInstitutionLogoChannel(item.id),title:item.name,size:40)
+            GroupAvatar(channel:liveInstitutionLogoChannel(item.id),title:liveInstitutionDisplayName(item.name),size:40)
             VStack(alignment: .leading, spacing: 4) {
                 Text(liveInstitutionDisplayName(item.name).uppercased()).font(.headline)
                 Text(subtitle).font(.caption).foregroundStyle(.secondary)
@@ -2199,7 +2197,7 @@ private struct LiveLeaderboardSection:View {
                 else {
                     ForEach(data.leaders){r in
                         Button{profile=r;perform{let response:LiveRankProfile=try await liveRequest(root+"/profile/"+r.id,token:token);if profile?.id==r.id{profile=response.profile}}}label:{
-                            HStack(spacing:10){Text(String(r.rank)).font(.headline.monospacedDigit()).frame(width:24,alignment:.leading);Text(r.fullName).font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,alignment:.leading);Group{if let school=r.primaryInstitution{GroupAvatar(channel:liveInstitutionLogoChannel(school.id),title:school.name,size:36).accessibilityLabel(school.name)}else{Color.clear.frame(width:36,height:36).accessibilityHidden(true)}}.frame(width:42);Text(String(r.points)+" pts").font(.subheadline.bold().monospacedDigit()).frame(width:72,alignment:.trailing)}.foregroundStyle(Color.primary).padding(.vertical,4)
+                            HStack(spacing:10){Text(String(r.rank)).font(.headline.monospacedDigit()).frame(width:24,alignment:.leading);Text(r.fullName).font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,alignment:.leading);Group{if let school=r.primaryInstitution{GroupAvatar(channel:liveInstitutionLogoChannel(school.id),title:liveInstitutionDisplayName(school.name),size:36).accessibilityLabel(liveInstitutionDisplayName(school.name))}else{Color.clear.frame(width:36,height:36).accessibilityHidden(true)}}.frame(width:42);Text(String(r.points)+" pts").font(.subheadline.bold().monospacedDigit()).frame(width:72,alignment:.trailing)}.foregroundStyle(Color.primary).padding(.vertical,4)
                         }
                     }
                 }

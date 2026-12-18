@@ -20,3 +20,11 @@ display abbreviation (including SJKC/SJKT), and the UIA/UIAM/IIUM aliases for
 the unchanged `my-uia` record. Search still submits the selected stable
 institution ID. This does not change group/notification logo selection,
 introduce any image download, or certify additional official crests.
+
+Joined room and directory screens use that same canonical display and alias
+matching over the institutions already visible to the current session.
+A legacy full name can match its displayed abbreviation, and UIAM/IIUM can
+still find the authorized `my-uia` room. School-specific room names are left
+unchanged. Rankings normalize the label of an institution only when the
+API includes it in an authorized row. Asset selection remains exact-ID and
+an unknown institution still shows initials.

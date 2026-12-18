@@ -4,6 +4,7 @@ import type {State,Direction} from './gameModel';
 import {BENCH_SECONDS,CAPS,coins,frameStats,benchmarkPosition,type Cap} from './worldBench';
 import {localWorldDirection} from './worldKeyboard';
 import {courseBarriers,courseCheckpoints,returnToCheckpoint,startCourse,stepCourse,type CourseState} from './worldCourse';
+import {forgetPractice,loadPractice,savePractice} from './worldCourseStorage';
 type Report={backend:string;cap:number;seconds:number;averageFps:number;p95Ms:number;frames:number;width:number;height:number;startBattery:number|null;endBattery:number|null};
 type Battery={level:number;charging:boolean};
 const battery=async():Promise<Battery|null>=>{try{const n=navigator as Navigator&{getBattery?:()=>Promise<Battery>};return await n.getBattery?.()??null}catch{return null}};
@@ -14,6 +15,7 @@ export default function World({positions,online,onStep,enabled,seat}:{positions:
  const collected=useRef(new Set<number>()),coinMeshes=useRef<Mesh[]>([]),run=useRef<{start:number;times:number[];battery:number|null}|null>(null),epoch=useRef(0),live=useRef(false);
  const engineRef=useRef<AbstractEngine|null>(null);
  const [course,setCourse]=useState<CourseState|null>(null),courseRef=useRef<CourseState|null>(null);
+ const [checkpointNotice,setCheckpointNotice]=useState('');
  const questMeshes=useRef<Mesh[]>([]),courseMeshes=useRef<Mesh[]>([]),checkpoints=useRef<Mesh[]>([]);
  const courseActive=!online&&course!==null;
  function switchCourse(next:CourseState|null){courseRef.current=next;setCourse(next)}
@@ -25,6 +27,7 @@ export default function World({positions,online,onStep,enabled,seat}:{positions:
   coinMeshes.current.forEach((m,i)=>m.setEnabled(!active&&!collected.current.has(i)));
  }
  useEffect(()=>{if(online&&courseRef.current)switchCourse(null);updateLayers()},[course,online]);
+ useEffect(()=>{if(online)setCheckpointNotice('')},[online]);
  useEffect(()=>{capRef.current=cap},[cap]);
  useEffect(()=>{latest.current=positions;mode.current=online;avatars.current.forEach((m,i)=>{if(!run.current){m.position.x=positions[i].x;m.position.z=positions[i].z}m.setEnabled(i===0||online)});
   if(!online&&!run.current&&!courseRef.current){coins.forEach(([x,z],i)=>{if(Math.hypot(x-positions[0].x,z-positions[0].z)<.8&&!collected.current.has(i)){collected.current.add(i);coinMeshes.current[i]?.setEnabled(false)}});setScore(collected.current.size)}
@@ -86,6 +89,24 @@ export default function World({positions,online,onStep,enabled,seat}:{positions:
   void init();
   return()=>{disposed=true;live.current=false;epoch.current++;run.current=null;document.removeEventListener('visibilitychange',suspend);observer?.disconnect();intersection?.disconnect();engine?.stopRenderLoop();engine?.dispose();if(engineRef.current===engine)engineRef.current=null;avatars.current=[];coinMeshes.current=[];questMeshes.current=[];courseMeshes.current=[];checkpoints.current=[]};
  },[backend]);
+ function resumeCourse(){
+  const saved=loadPractice(()=>window.localStorage);
+  if(saved.kind==='found'){
+   switchCourse(saved.course);
+   setCheckpointNotice('Saved checkpoint resumed.');
+  }else{
+   setCheckpointNotice(saved.kind==='missing'?'No saved checkpoint on this browser.':saved.kind==='invalid'?'Saved checkpoint is not recognized. Your current course was kept.':'Checkpoint storage is unavailable. Your current course was kept.');
+  }
+ }
+ function storeCheckpoint(){
+  const current=courseRef.current;
+  if(!current)return;
+  const outcome=savePractice(()=>window.localStorage,current.reached);
+  setCheckpointNotice(outcome==='saved'?'Checkpoint saved on this browser.':outcome==='unavailable'?'Could not save the checkpoint. Your current course was kept.':'Reach a checkpoint before saving.');
+ }
+ function forgetCheckpoint(){
+  setCheckpointNotice(forgetPractice(()=>window.localStorage)?'Saved checkpoint forgotten. Current practice is unchanged.':'Could not forget the saved checkpoint. Your current course was kept.');
+ }
  const courseFinished=courseActive&&course.reached===courseCheckpoints.length;
  const canMove=enabled&&!running&&actual!=='Unavailable'&&!courseFinished;
  function step(direction:Direction){
@@ -94,6 +115,7 @@ export default function World({positions,online,onStep,enabled,seat}:{positions:
   if(!online&&current)switchCourse(stepCourse(current,direction));else onStep(direction);
  }
  const localKeyboard=!online&&canMove&&actual!=='Starting';
+ const canResume=!online&&!running&&actual!=='Starting'&&actual!=='Unavailable';
  return <>
   <div className="world-settings"><label>Renderer<select value={backend} disabled={running} onChange={e=>{setReport(null);setBackend(e.target.value as 'webgl'|'webgpu')}}><option value="webgl">WebGL (offline baseline)</option><option value="webgpu">WebGPU (experimental)</option></select></label><label>FPS cap<select value={cap} disabled={running} onChange={e=>{setReport(null);setCap(Number(e.target.value) as Cap)}}>{CAPS.map(c=><option key={c} value={c}>{c} FPS</option>)}</select></label></div>
   <canvas key={backend} ref={canvas} className="world-canvas" aria-label="3D campus world"/>{error&&<p role="alert">{error}</p>}
@@ -108,10 +130,16 @@ export default function World({positions,online,onStep,enabled,seat}:{positions:
    <p role="status">{courseFinished?'Course complete.':`Checkpoints: ${course.reached} / ${courseCheckpoints.length}.${course.blocked?' Way blocked.':''}`}</p>
    <div className="game-actions">
     <button disabled={courseFinished||!course.reached} onClick={()=>switchCourse(returnToCheckpoint(course))}>Return to checkpoint</button>
-    <button onClick={()=>switchCourse(startCourse())}>Restart obstacle course</button>
-    <button onClick={()=>switchCourse(null)}>Back to collection quest</button>
+    <button disabled={!course.reached} onClick={storeCheckpoint}>Save checkpoint</button>
+    <button onClick={()=>{setCheckpointNotice('');switchCourse(startCourse())}}>Restart obstacle course</button>
+    <button onClick={()=>{setCheckpointNotice('');switchCourse(null)}}>Back to collection quest</button>
    </div>
-  </>:<div className="game-actions"><button disabled={running||actual==='Starting'||actual==='Unavailable'} onClick={()=>switchCourse(startCourse())}>Practice obstacle course</button><button disabled={running} onClick={resetQuest}>Reset quest</button><button disabled={running||actual==='Starting'||actual==='Unavailable'} onClick={()=>void startBench()}>Run 60-second benchmark</button><button disabled={!running} onClick={stopBench}>Stop benchmark</button></div>)}
+  </>:<div className="game-actions"><button disabled={!canResume} onClick={()=>{setCheckpointNotice('');switchCourse(startCourse())}}>Practice obstacle course</button><button disabled={running} onClick={resetQuest}>Reset quest</button><button disabled={running||actual==='Starting'||actual==='Unavailable'} onClick={()=>void startBench()}>Run 60-second benchmark</button><button disabled={!running} onClick={stopBench}>Stop benchmark</button></div>)}
+  {!online&&!running&&<div className="game-actions">
+   <button disabled={!canResume} onClick={resumeCourse}>Resume saved checkpoint</button>
+   <button onClick={forgetCheckpoint}>Forget saved checkpoint</button>
+  </div>}
+  {!online&&<p role="status">{checkpointNotice}</p>}
   {running&&<p role="status">Benchmark running: {elapsed} / {BENCH_SECONDS} s</p>}
   {report&&<><h4>Measured benchmark result</h4><pre className="world-report">{JSON.stringify(report,null,2)}</pre><button onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='schoolday-world-benchmark.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Export JSON report</button></>}
   <small>FPS and frame intervals are measured, not GPU timings. Battery reading is coarse and unavailable on some browsers; record OS battery percentage separately. WebGPU may need additional online compiler assets; WebGL is the offline baseline. Obstacle practice uses fixed local barrier checks, not a physics engine.</small>

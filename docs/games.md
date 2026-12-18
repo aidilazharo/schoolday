@@ -24,7 +24,16 @@ reachable through both on-screen buttons and keyboard controls.
 **Obstacle practice** is a separate, explicitly selected local World mode.
 Guide the avatar around two fixed barriers to the visible checkpoint, then the
 next marker. Return to the most recent checkpoint or start this course again.
-Progress only lasts while the course is open; it does not change collection
-quest progress, benchmark results, points, or private multiplayer. The unit
+Practice changes no collection quest progress, benchmark results, points, or
+private multiplayer gameplay. The unit
 test models the complete reachable route and the local browser fixture checks
 collision, checkpoint credit, return and restart using the real WebGL UI.
+
+After reaching a checkpoint, choose **Save checkpoint** to keep only the
+course format version and reached checkpoint number in this browser’s
+fictional World lab. **Resume saved checkpoint** restores the canonical spawn
+after reopening; no account, position, history, or timestamp is stored.
+**Restart obstacle course** resets the current attempt without overwriting a
+previous explicit save. **Forget saved checkpoint** removes that save without
+changing current play. An invalid or unavailable save never changes current
+practice and does not fall back to any network service.

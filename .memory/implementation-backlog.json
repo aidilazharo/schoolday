@@ -1563,12 +1563,13 @@
         "Migration 013 and logo importer committed previously; live migration and expanded logo assets remain pending.",
         "apps/app/tests/registration-institution-names.test.mts",
         "apps/ios/SchooldayTests/RegistrationInstitutionNamesTests.swift",
-        "docs/malaysia-institution-groups.md"
+        "docs/malaysia-institution-groups.md",
+        "apps/app/scripts/check-private-chat-window.mjs"
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Registration names and aliases normalized for web, Android and iOS without changing institution IDs or crest fallbacks. Node and Kotlin tests passed; Swift source parsed. All-view logo consistency, native XCTest and live migration verification are separate pending checks."
+      "implementationReview": "Canonical aliases and labels are reused in registration, discovery, and joined institution rooms. Rankings keep existing authorization and crest keys. Known crest and initials fallbacks preserved. Broader authorised artwork coverage and production migration verification remain open."
     },
     {
       "id": "SD-075",
@@ -1897,12 +1898,14 @@
         "apps/app/src/worldKeyboard.ts",
         "apps/app/tests/world-keyboard.test.mts",
         "docs/games.md",
-        "apps/app/scripts/check-world-keyboard.mjs"
+        "apps/app/scripts/check-world-keyboard.mjs",
+        "apps/app/src/worldCourseStorage.ts",
+        "apps/app/tests/world-course-storage.test.mts"
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Offline keyboard, collision barriers and ordered in-memory checkpoints verified in Chromium. Pilot bundle excludes the practice mode. Durable checkpoint storage, native integration and rollout controls remain."
+      "implementationReview": "Offline-only practice supports optional browser-local save and resume at canonical checkpoints. No account identifiers or coordinates are stored. Tests cover invalid data, unavailable storage and session reload. Native bundling and approved cutover remain."
     },
     {
       "id": "SD-091",

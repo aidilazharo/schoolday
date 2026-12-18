@@ -1,3 +1,4 @@
+import {matchesRegistrationInstitution,registrationInstitutionName} from './registrationInstitutionNames';
 import {chatRenderWindow} from './chatRenderWindow';
 import {createChatTextSearch} from './chatTextSearch';
 import {useEffect,useState,useRef,useMemo,type ReactNode} from 'react';
@@ -34,7 +35,8 @@ async function fetchRoomPolls(request:Request,path:string,token:string):Promise<
 }
 const logoChannel=(key:string|null)=>key==='sk'?'school':key==='smk'?'secondary':key==='um'?'university':'';
 // Display-only: retain canonical directory names, IDs and searchable aliases.
-export function institutionDisplayName(name:string):string{
+export function institutionDisplayName(rawName:string):string{
+ const name=registrationInstitutionName(rawName);
  const suffix=name.match(/\s+\(([A-Za-z0-9]{2,12})\)\s*$/);
  if(!suffix)return name;
  const base=name.slice(0,suffix.index).trimEnd(),short=suffix[1].toUpperCase();
@@ -45,7 +47,7 @@ export function institutionDisplayName(name:string):string{
 export function roomDisplayName(room:Room){return room.id.startsWith('community-')?institutionDisplayName(room.name).toUpperCase():room.name}
 export function InstitutionAvatar({room,size=44}:{room:Room;size?:number}){return <GroupAvatar channel={logoChannel(room.logoKey)||institutionLogoChannel(room.institutionId)} title={institutionDisplayName(room.institutionName)} size={size}/>}
 export function InstitutionRoomList({rooms,selected,search,onSelect}:{rooms:Room[];selected:string;search:string;onSelect:(r:Room)=>void}){
- const visible=rooms.filter(r=>(r.name+' '+r.institutionName+' '+r.role).toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>(b.lastMessage?.created??0)-(a.lastMessage?.created??0)||a.institutionName.localeCompare(b.institutionName)||a.name.localeCompare(b.name));
+ const visible=rooms.filter(r=>(r.name+' '+r.institutionName+' '+r.role).toLowerCase().includes(search.trim().toLowerCase())||matchesRegistrationInstitution({id:r.institutionId,name:r.institutionName},search)).sort((a,b)=>(b.lastMessage?.created??0)-(a.lastMessage?.created??0)||a.institutionName.localeCompare(b.institutionName)||a.name.localeCompare(b.name));
  return <>{visible.map(r=><button type="button" key={r.id} className={'live-chat-row'+(r.id===selected?' selected':'')} aria-pressed={r.id===selected} onClick={()=>onSelect(r)}><InstitutionAvatar room={r}/><span className="live-contact-label"><strong>{roomDisplayName(r)}</strong><small className="schoolday-room-preview">{!r.id.startsWith('community-')&&r.name!==r.institutionName?institutionDisplayName(r.institutionName)+' · ':''}{r.lastMessage?(r.lastMessage.own?'You':r.lastMessage.senderName)+': '+r.lastMessage.text:r.role+' · '+(r.canPost?'Group room':'Read only')}</small></span>{r.lastMessage&&Number.isFinite(r.lastMessage.created)?<time className="schoolday-room-preview-time" dateTime={new Date(r.lastMessage.created).toISOString()}>{new Date(r.lastMessage.created).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</time>:<span aria-hidden="true">›</span>}</button>)}</>;
 }
 export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;token:string;request:Request;onChat:(id:string)=>Promise<void>}){
