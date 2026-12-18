@@ -644,25 +644,45 @@ struct LiveSchooldayView: View {
         guard let expiry=value.expiresAt,expiry>Int64(Date().timeIntervalSince1970*1000) else{return}
         try? LiveRoomCache.save(OfflineSessionSnapshot(user:value.user,expiresAt:expiry),token:value.token,key:"session")
     }
-    private func restoreOrValidateSession() async {
-        if let current=session {
-            do { let fresh:LiveSession=try await liveRequest("/v1/auth/session",token:current.token);if session?.token==current.token{cacheSession(fresh);session=fresh} }
-            catch let e as LiveError where e.status==401 || e.status==403 {if session?.token==current.token{reset()}}
-            catch {if let expiry=current.expiresAt,expiry<=Int64(Date().timeIntervalSince1970*1000),session?.token==current.token{reset()}}
-        }else if restoring {
-            guard let token=LiveSessionStore.load() else {restoring=false;return}
-            // Restore the locally authenticated session before waiting for a network response.
-            if !Task.isCancelled,let cached=LiveRoomCache.load(OfflineSessionSnapshot.self,token:token,key:"session"),cached.expiresAt>Int64(Date().timeIntervalSince1970*1000){
-                session=LiveSession(token:token,user:cached.user,welcomePointsGranted:nil,expiresAt:cached.expiresAt);restoring=false
+    @MainActor private func restoreOrValidateSession() async {
+        guard !Task.isCancelled else { return }
+        let now = { Int64(Date().timeIntervalSince1970 * 1000) }
+        let token: String
+        let mode: LiveSessionValidation.Mode
+        if let current = session {
+            token = current.token
+            mode = .active
+        } else if restoring {
+            guard let savedToken = LiveSessionStore.load() else { restoring = false; return }
+            token = savedToken
+            mode = .restoring
+            // Display a locally authenticated snapshot only while it remains unexpired.
+            if let cached = LiveRoomCache.load(OfflineSessionSnapshot.self, token: token, key: "session"),
+               cached.expiresAt > now() {
+                session = LiveSession(token: token, user: cached.user, welcomePointsGranted: nil, expiresAt: cached.expiresAt)
+                restoring = false
             }
-            do {
-                let restored:LiveSession=try await liveRequest("/v1/auth/session",token:token)
-                if !Task.isCancelled,restoring || session?.token==token{cacheSession(restored);session=restored;restoring=false}
+        } else { return }
+        do {
+            let fresh: LiveSession = try await liveRequest("/v1/auth/session", token: token)
+            guard LiveSessionValidation.canApply(mode: mode, expectedToken: token,
+                currentToken: session?.token, restoring: restoring,
+                storedToken: session == nil && restoring ? LiveSessionStore.load() : nil, cancelled: Task.isCancelled) else { return }
+            cacheSession(fresh)
+            session = fresh
+            restoring = false
+        } catch is CancellationError {
+            return
+        } catch {
+            let decision = LiveSessionValidation.failure(mode: mode, expectedToken: token,
+                currentToken: session?.token, restoring: restoring,
+                storedToken: session == nil && restoring ? LiveSessionStore.load() : nil, cancelled: Task.isCancelled,
+                status: (error as? LiveError)?.status, expiresAt: session?.expiresAt, now: now())
+            if decision == .retire {
+                if session == nil { LiveRoomCache.clear(token: token, revoke: true) }
+                reset()
+                restoring = false
             }
-            catch let e as LiveError where e.status==401 || e.status==403 {
-                if restoring || session?.token==token{reset();restoring=false}
-            }
-            catch {}
         }
     }
     private func sendLoginCode(registration:Bool,recovery:Bool=false) {
