@@ -760,13 +760,14 @@
         "Central runner f971980429ae498e3156354c688bbb50d9657e2a: private Codex lifecycle audit; server status CI 49008084497 passed. Central runner 848a148a100c6d0064c01e59095c582d83c1e9da: release tracking by versioned, commit-bound successful publication markers, including skipped latest workflow handling; new runner CI pending.",
         "Central runner 848a148a100c6d0064c01e59095c582d83c1e9da: Server status checks 49012353009 and daily reporting 49012353003 passed; live automation verification pending.",
         "scripts/backlog.mjs",
-        "scripts/test-backlog.mjs"
+        "scripts/test-backlog.mjs",
+        "docs/partial-backlog-completion.md"
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "remaining": "Live server synchronization and real approved Codex execution from selection through independent checks, verified merge and publication marker.",
       "implementationStatus": "code_pending",
-      "implementationReview": "Read-only parallel planner validates dependency and exclusion handling; automatic execution and repair remain out of this increment."
+      "implementationReview": "Read-only planner validates dependency waves, exclusions, and the exact related tasks one verified prerequisite would unlock. Automatic execution, repair, and live release reconciliation remain outside this development slice."
     },
     {
       "id": "SD-035",

@@ -33,8 +33,14 @@ if(process.argv.includes('--parallel-plan')){
   waves.push(wave.map(summarize));
   for(const t of wave){waiting.delete(t.id);finished.add(t.id)}
  }
+ const readyNow=waves.shift()??[];
+ // Use the actual tracker, not the projected waves: a related task is only
+ // newly ready once every other prerequisite is already complete.
+ const unlocksIfVerified=Object.fromEntries(readyNow.map(({id})=>[id,
+  open.filter(t=>!exclude.has(t.id)&&t.dependsOn.includes(id)&&
+   t.dependsOn.every(dep=>dep===id||done(byId.get(dep)))).map(t=>t.id)]));
  console.log(JSON.stringify({open:open.length,excluded:open.filter(t=>exclude.has(t.id)).map(t=>t.id),
-  readyNow:waves.shift()??[],afterDependencies:waves,blockedByExcluded:[...waiting.values()].map(summarize)},null,2));
+  readyNow,unlocksIfVerified,afterDependencies:waves,blockedByExcluded:[...waiting.values()].map(summarize)},null,2));
 }
 else if(process.argv.includes('--implementation-plan')){
  const tasks=b.tasks.filter(t=>t.status==='partial'||t.status==='in_progress'||t.status==='not_started');

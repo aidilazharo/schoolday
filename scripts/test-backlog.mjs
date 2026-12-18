@@ -47,6 +47,12 @@ for(const plan of [allParallel,storeExcluded]){
  const verified=new Set(b.tasks.filter(t=>['verified','released'].includes(t.status)).map(t=>t.id));
  const tracked=b.tasks.filter(t=>!verified.has(t.id));
  assert.equal(plan.open,tracked.length);
+ assert.deepEqual(Object.keys(plan.unlocksIfVerified),plan.readyNow.map(x=>x.id));
+ for(const item of plan.readyNow){
+  const expected=tracked.filter(t=>!plan.excluded.includes(t.id)&&t.dependsOn.includes(item.id)&&
+   t.dependsOn.every(dep=>dep===item.id||verified.has(dep))).map(t=>t.id).sort();
+  assert.deepEqual([...plan.unlocksIfVerified[item.id]].sort(),expected);
+ }
  const ids=[];
  for(const [index,wave] of [plan.readyNow,...plan.afterDependencies].entries()){
   for(const item of wave){

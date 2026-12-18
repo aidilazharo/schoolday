@@ -20,3 +20,7 @@ tracked as active, acceptance review, and operator review are separated from
 runner eligibility. Later waves show what could start as prerequisites are
 verified, and separately list work blocked by exclusions. The planner does
 not start tasks, update status, or change the automatic runner queue.
+
+`unlocksIfVerified` lists direct successors whose other prerequisites are
+already complete, excluding out-of-scope tasks. Re-read the tracker before
+starting a successor; the forecast does not mark its prerequisite verified.
