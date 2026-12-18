@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 775,
+  "total_commit_count": 800,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -7481,6 +7481,437 @@
         "Updates": [
           "SD-002: Rehearse PostgreSQL backup and restore in isolation",
           "Merge pull request #269: SD-002 PostgreSQL backup and restore rehearsal"
+        ]
+      }
+    },
+    {
+      "source_sha": "75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9",
+      "tags": [
+        "schoolday-published/android/v0.0.440/75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9",
+        "schoolday-published/web/v0.0.435/75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9",
+        "v0.0.435"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.435",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T01:07:00Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.435"
+        }
+      ],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "8b7abe3bf95666cff2ffa3452592d378763bfed2",
+          "date": "2026-12-18T08:43:16+08:00",
+          "subject": "Candidate: validate Schoolday institution access, offline demo, and chat sync"
+        },
+        {
+          "sha": "75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9",
+          "date": "2026-12-18T08:54:44+08:00",
+          "subject": "Merge PR #272: tested Schoolday institution, offline, and messaging changes"
+        }
+      ],
+      "changes": [
+        "Candidate: validate Schoolday institution access, offline demo, and chat sync",
+        "Merge PR #272: tested Schoolday institution, offline, and messaging changes"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Candidate: validate Schoolday institution access, offline demo, and chat sync",
+          "Merge PR #272: tested Schoolday institution, offline, and messaging changes"
+        ]
+      }
+    },
+    {
+      "source_sha": "94ed272dd33a3a06a437d19a271838ee24b07994",
+      "tags": [
+        "schoolday-published/ios/v0.0.442/94ed272dd33a3a06a437d19a271838ee24b07994"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "ios"
+      ],
+      "github_releases": [],
+      "commit_count": 5,
+      "commits": [
+        {
+          "sha": "f2e94c93e7d1bb2cabe0da970482ce0da1aa756b",
+          "date": "2026-12-18T08:48:35+08:00",
+          "subject": "SD-005: approved moderation and appeal migrations with append-only runtime policy"
+        },
+        {
+          "sha": "7509394d147ccca462ddc592780a7d443242884c",
+          "date": "2026-12-18T09:40:09+08:00",
+          "subject": "Merge PR #274: approved Schoolday moderation and appeals migrations"
+        },
+        {
+          "sha": "a9e739916dcb952cf05cdd75190ca8795cd06f8e",
+          "date": "2026-12-18T08:43:51+08:00",
+          "subject": "Candidate: validate iOS cache protection and message delivery recovery"
+        },
+        {
+          "sha": "fe6b405449bce0efe669bbb586cdd5d5d8a188a7",
+          "date": "2026-12-18T10:41:06+08:00",
+          "subject": "Fix iOS cache migration simulator fixtures without weakening device protection"
+        },
+        {
+          "sha": "94ed272dd33a3a06a437d19a271838ee24b07994",
+          "date": "2026-12-18T12:32:01+08:00",
+          "subject": "Merge pull request #273 from aidilazharo/codex-validation/critical-ios-20261218"
+        }
+      ],
+      "changes": [
+        "SD-005: approved moderation and appeal migrations with append-only runtime policy",
+        "Merge PR #274: approved Schoolday moderation and appeals migrations",
+        "Candidate: validate iOS cache protection and message delivery recovery",
+        "Fix iOS cache migration simulator fixtures without weakening device protection",
+        "Merge pull request #273 from aidilazharo/codex-validation/critical-ios-20261218"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "SD-005: approved moderation and appeal migrations with append-only runtime policy",
+          "Merge PR #274: approved Schoolday moderation and appeals migrations",
+          "Candidate: validate iOS cache protection and message delivery recovery",
+          "Merge pull request #273 from aidilazharo/codex-validation/critical-ios-20261218"
+        ],
+        "Fixes": [
+          "Fix iOS cache migration simulator fixtures without weakening device protection"
+        ]
+      }
+    },
+    {
+      "source_sha": "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7",
+      "tags": [
+        "schoolday-published/android/v0.0.441/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7",
+        "schoolday-published/ios/v0.0.443/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7",
+        "schoolday-published/web/v0.0.436/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7",
+        "v0.0.436"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.436",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T05:19:12Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.436"
+        }
+      ],
+      "commit_count": 6,
+      "commits": [
+        {
+          "sha": "b6c8d5d21fc19c96f59b50fd2b161a79b7a1a9b8",
+          "date": "2026-12-18T12:45:11+08:00",
+          "subject": "SD-010: prevent lost Schoolday web updates across tabs"
+        },
+        {
+          "sha": "9f48c43a61f0110a598628a25f129291afda68ec",
+          "date": "2026-12-18T12:47:55+08:00",
+          "subject": "Only deliver queued group joins once the API confirms account binding"
+        },
+        {
+          "sha": "26dd603512055ee6c11d274f7eace5ac9e568c65",
+          "date": "2026-12-18T12:41:52+08:00",
+          "subject": "SD-050 groundwork: reconcile authorized offline chat history"
+        },
+        {
+          "sha": "733ac53ea1b11918961aa6155c23e7e40527e4b6",
+          "date": "2026-12-18T12:42:57+08:00",
+          "subject": "SD-006 groundwork: authenticated privacy requests and retention controls"
+        },
+        {
+          "sha": "6b7a2c0040a756a20845545a65c6033149b6f61b",
+          "date": "2026-12-18T12:50:52+08:00",
+          "subject": "Validate Schoolday storage, privacy and history together"
+        },
+        {
+          "sha": "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7",
+          "date": "2026-12-18T13:08:37+08:00",
+          "subject": "Merge pull request #280 from aidilazharo/codex-validation/sd010-multi-tab-storage-20261218"
+        }
+      ],
+      "changes": [
+        "SD-010: prevent lost Schoolday web updates across tabs",
+        "Only deliver queued group joins once the API confirms account binding",
+        "SD-050 groundwork: reconcile authorized offline chat history",
+        "SD-006 groundwork: authenticated privacy requests and retention controls",
+        "Validate Schoolday storage, privacy and history together",
+        "Merge pull request #280 from aidilazharo/codex-validation/sd010-multi-tab-storage-20261218"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "SD-010: prevent lost Schoolday web updates across tabs",
+          "Only deliver queued group joins once the API confirms account binding",
+          "SD-050 groundwork: reconcile authorized offline chat history",
+          "SD-006 groundwork: authenticated privacy requests and retention controls",
+          "Validate Schoolday storage, privacy and history together",
+          "Merge pull request #280 from aidilazharo/codex-validation/sd010-multi-tab-storage-20261218"
+        ]
+      }
+    },
+    {
+      "source_sha": "8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2",
+      "tags": [
+        "schoolday-published/android/v0.0.442/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2",
+        "schoolday-published/ios/v0.0.444/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2",
+        "schoolday-published/web/v0.0.437/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2",
+        "v0.0.437"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.437",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T05:45:02Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.437"
+        }
+      ],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "bfff700109a79c9640c6b0be262c7b8aded9bd43",
+          "date": "2026-12-18T13:13:05+08:00",
+          "subject": "Schoolday: improve Study-to-Play preview and browser call fallbacks"
+        },
+        {
+          "sha": "786bbbe051deb1dd086ecb463d75a201f25c7884",
+          "date": "2026-12-18T13:27:04+08:00",
+          "subject": "Fix React scenario readiness in the calling browser fixture"
+        },
+        {
+          "sha": "8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2",
+          "date": "2026-12-18T05:27:08Z",
+          "subject": "Merge 786bbbe051deb1dd086ecb463d75a201f25c7884 into 19d2cf1ed842fd21354ede424bf3b18c27ebd1f7"
+        }
+      ],
+      "changes": [
+        "Schoolday: improve Study-to-Play preview and browser call fallbacks",
+        "Fix React scenario readiness in the calling browser fixture",
+        "Merge 786bbbe051deb1dd086ecb463d75a201f25c7884 into 19d2cf1ed842fd21354ede424bf3b18c27ebd1f7"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: improve Study-to-Play preview and browser call fallbacks",
+          "Merge 786bbbe051deb1dd086ecb463d75a201f25c7884 into 19d2cf1ed842fd21354ede424bf3b18c27ebd1f7"
+        ],
+        "Fixes": [
+          "Fix React scenario readiness in the calling browser fixture"
+        ]
+      }
+    },
+    {
+      "source_sha": "863fd359a73cb39e70b70992c2ded160822741f7",
+      "tags": [
+        "schoolday-published/web/v0.0.438/863fd359a73cb39e70b70992c2ded160822741f7"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "beaa618fd77c1512f1ff546a29149045c44fcf22",
+          "date": "2026-12-18T13:44:59+08:00",
+          "subject": "Schoolday: verify private profile copy and recover demo storage"
+        },
+        {
+          "sha": "863fd359a73cb39e70b70992c2ded160822741f7",
+          "date": "2026-12-18T13:45:23+08:00",
+          "subject": "Schoolday: refresh web notification consent and respect revocation"
+        }
+      ],
+      "changes": [
+        "Schoolday: verify private profile copy and recover demo storage",
+        "Schoolday: refresh web notification consent and respect revocation"
+      ],
+      "changes_by_category": {
+        "Fixes": [
+          "Schoolday: verify private profile copy and recover demo storage"
+        ],
+        "Updates": [
+          "Schoolday: refresh web notification consent and respect revocation"
+        ]
+      }
+    },
+    {
+      "source_sha": "08506d97a2ea31603c59f43998380a508f3cd5a7",
+      "tags": [
+        "schoolday-published/android/v0.0.443/08506d97a2ea31603c59f43998380a508f3cd5a7",
+        "schoolday-published/ios/v0.0.445/08506d97a2ea31603c59f43998380a508f3cd5a7",
+        "schoolday-published/web/v0.0.439/08506d97a2ea31603c59f43998380a508f3cd5a7"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "08506d97a2ea31603c59f43998380a508f3cd5a7",
+          "date": "2026-12-18T13:50:37+08:00",
+          "subject": "Schoolday: add consented private support diagnostics"
+        }
+      ],
+      "changes": [
+        "Schoolday: add consented private support diagnostics"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: add consented private support diagnostics"
+        ]
+      }
+    },
+    {
+      "source_sha": "cf07811d27b5c4ed70e971e225981c1e1c223e61",
+      "tags": [
+        "schoolday-published/web/v0.0.440/cf07811d27b5c4ed70e971e225981c1e1c223e61"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "cf07811d27b5c4ed70e971e225981c1e1c223e61",
+          "date": "2026-12-18T13:57:04+08:00",
+          "subject": "Schoolday: verify offline recovery across browser engines"
+        }
+      ],
+      "changes": [
+        "Schoolday: verify offline recovery across browser engines"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: verify offline recovery across browser engines"
+        ]
+      }
+    },
+    {
+      "source_sha": "e7955b6a399944233099f74aefb6afdab7bfcfac",
+      "tags": [
+        "schoolday-published/web/v0.0.441/e7955b6a399944233099f74aefb6afdab7bfcfac"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "e7955b6a399944233099f74aefb6afdab7bfcfac",
+          "date": "2026-12-18T13:58:39+08:00",
+          "subject": "Schoolday: show browser storage estimates and persistence status"
+        }
+      ],
+      "changes": [
+        "Schoolday: show browser storage estimates and persistence status"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: show browser storage estimates and persistence status"
+        ]
+      }
+    },
+    {
+      "source_sha": "27872be86c625ae1765bab4390826af102675183",
+      "tags": [
+        "schoolday-published/web/v0.0.442/27872be86c625ae1765bab4390826af102675183"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "27872be86c625ae1765bab4390826af102675183",
+          "date": "2026-12-18T14:01:43+08:00",
+          "subject": "Schoolday: retry queued group joins on foreground reconnect"
+        }
+      ],
+      "changes": [
+        "Schoolday: retry queued group joins on foreground reconnect"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: retry queued group joins on foreground reconnect"
+        ]
+      }
+    },
+    {
+      "source_sha": "6e992eac29cdaf33d6657e04ba749068471c7997",
+      "tags": [
+        "schoolday-published/web/v0.0.443/6e992eac29cdaf33d6657e04ba749068471c7997",
+        "v0.0.443"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.443",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T06:32:49Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.443"
+        }
+      ],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "0a8a9a63e0b4f7d85e4ee71bff39886b2d4d51c0",
+          "date": "2026-12-18T14:03:54+08:00",
+          "subject": "Schoolday: verify signed offline quiz integrity and rollback"
+        },
+        {
+          "sha": "4b1990076e90b6b782d042be194d7b5b380116cc",
+          "date": "2026-12-18T14:08:40+08:00",
+          "subject": "Schoolday: stage default-off private class notice pin API"
+        },
+        {
+          "sha": "6e992eac29cdaf33d6657e04ba749068471c7997",
+          "date": "2026-12-18T14:22:35+08:00",
+          "subject": "Show read-only notices only in eligible official class rooms"
+        }
+      ],
+      "changes": [
+        "Schoolday: verify signed offline quiz integrity and rollback",
+        "Schoolday: stage default-off private class notice pin API",
+        "Show read-only notices only in eligible official class rooms"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: verify signed offline quiz integrity and rollback",
+          "Schoolday: stage default-off private class notice pin API",
+          "Show read-only notices only in eligible official class rooms"
         ]
       }
     }

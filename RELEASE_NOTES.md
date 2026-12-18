@@ -5,11 +5,135 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **775**. Release groups: **86**.
+Tracked source commits: **800**. Release groups: **96**.
 
 ## Unreleased
 
 No additional source commits.
+
+## schoolday-published/web/v0.0.443/6e992eac29cdaf33d6657e04ba749068471c7997 / v0.0.443
+
+Status: **published** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/6e992eac29cdaf33d6657e04ba749068471c7997)
+
+Platform publishing markers: web
+
+### Updates
+
+- Schoolday: verify signed offline quiz integrity and rollback
+- Schoolday: stage default-off private class notice pin API
+- Show read-only notices only in eligible official class rooms
+
+## schoolday-published/web/v0.0.442/27872be86c625ae1765bab4390826af102675183
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/27872be86c625ae1765bab4390826af102675183)
+
+Platform publishing markers: web
+
+### Updates
+
+- Schoolday: retry queued group joins on foreground reconnect
+
+## schoolday-published/web/v0.0.441/e7955b6a399944233099f74aefb6afdab7bfcfac
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/e7955b6a399944233099f74aefb6afdab7bfcfac)
+
+Platform publishing markers: web
+
+### Updates
+
+- Schoolday: show browser storage estimates and persistence status
+
+## schoolday-published/web/v0.0.440/cf07811d27b5c4ed70e971e225981c1e1c223e61
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/cf07811d27b5c4ed70e971e225981c1e1c223e61)
+
+Platform publishing markers: web
+
+### Updates
+
+- Schoolday: verify offline recovery across browser engines
+
+## schoolday-published/android/v0.0.443/08506d97a2ea31603c59f43998380a508f3cd5a7 / schoolday-published/ios/v0.0.445/08506d97a2ea31603c59f43998380a508f3cd5a7 / schoolday-published/web/v0.0.439/08506d97a2ea31603c59f43998380a508f3cd5a7
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/08506d97a2ea31603c59f43998380a508f3cd5a7)
+
+Platform publishing markers: android, ios, web
+
+### Updates
+
+- Schoolday: add consented private support diagnostics
+
+## schoolday-published/web/v0.0.438/863fd359a73cb39e70b70992c2ded160822741f7
+
+Status: **tagged** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/863fd359a73cb39e70b70992c2ded160822741f7)
+
+Platform publishing markers: web
+
+### Fixes
+
+- Schoolday: verify private profile copy and recover demo storage
+
+### Updates
+
+- Schoolday: refresh web notification consent and respect revocation
+
+## schoolday-published/android/v0.0.442/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2 / schoolday-published/ios/v0.0.444/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2 / schoolday-published/web/v0.0.437/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2 / v0.0.437
+
+Status: **published** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2)
+
+Platform publishing markers: android, ios, web
+
+### Updates
+
+- Schoolday: improve Study-to-Play preview and browser call fallbacks
+- Merge 786bbbe051deb1dd086ecb463d75a201f25c7884 into 19d2cf1ed842fd21354ede424bf3b18c27ebd1f7
+
+### Fixes
+
+- Fix React scenario readiness in the calling browser fixture
+
+## schoolday-published/android/v0.0.441/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 / schoolday-published/ios/v0.0.443/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 / schoolday-published/web/v0.0.436/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 / v0.0.436
+
+Status: **published** · 6 commits · [Source](https://github.com/aidilazharo/schoolday/commit/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7)
+
+Platform publishing markers: android, ios, web
+
+### Updates
+
+- SD-010: prevent lost Schoolday web updates across tabs
+- Only deliver queued group joins once the API confirms account binding
+- SD-050 groundwork: reconcile authorized offline chat history
+- SD-006 groundwork: authenticated privacy requests and retention controls
+- Validate Schoolday storage, privacy and history together
+- Merge pull request #280 from aidilazharo/codex-validation/sd010-multi-tab-storage-20261218
+
+## schoolday-published/ios/v0.0.442/94ed272dd33a3a06a437d19a271838ee24b07994
+
+Status: **tagged** · 5 commits · [Source](https://github.com/aidilazharo/schoolday/commit/94ed272dd33a3a06a437d19a271838ee24b07994)
+
+Platform publishing markers: ios
+
+### Updates
+
+- SD-005: approved moderation and appeal migrations with append-only runtime policy
+- Merge PR #274: approved Schoolday moderation and appeals migrations
+- Candidate: validate iOS cache protection and message delivery recovery
+- Merge pull request #273 from aidilazharo/codex-validation/critical-ios-20261218
+
+### Fixes
+
+- Fix iOS cache migration simulator fixtures without weakening device protection
+
+## schoolday-published/android/v0.0.440/75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9 / schoolday-published/web/v0.0.435/75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9 / v0.0.435
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9)
+
+Platform publishing markers: android, web
+
+### Updates
+
+- Candidate: validate Schoolday institution access, offline demo, and chat sync
+- Merge PR #272: tested Schoolday institution, offline, and messaging changes
 
 ## schoolday-published/android/v0.0.439/c986cfa9fd8c1ad2c6ab732694102596e1e75e9c
 
