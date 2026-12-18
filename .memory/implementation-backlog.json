@@ -40,12 +40,13 @@
         "apps/api/tests/service-config.test.mjs",
         "apps/api/tests/server.test.mjs",
         "apps/app/src/LiveApp.tsx",
-        "apps/ios/SchooldayTests/LiveMigrationTests.swift"
+        "apps/ios/SchooldayTests/LiveMigrationTests.swift",
+        "apps/android/app/src/test/java/com/schoolday/app/LiveSessionValidationTest.kt"
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Browser recovery, revocation and exact expiry boundary passed migration-backed fixtures. Added an iOS revoked snapshot regression; native XCTest and full credential lifecycle remain."
+      "implementationReview": "Migration-backed browser recovery and expiry passed. Android restore/revalidation coordinator passed isolated Kotlin tests for current and stale revocation and cancellation; native integration and production mail were not tested."
     },
     {
       "id": "SD-002",
@@ -1160,12 +1161,13 @@
         "apps/ios/Schoolday/LiveSchooldayView.swift",
         "docs/cross-platform-permissions.md",
         "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending.",
-        "apps/app/scripts/check-notification-permission.mjs"
+        "apps/app/scripts/check-notification-permission.mjs",
+        "apps/android/app/src/test/java/com/schoolday/app/NotificationPermissionPolicyTest.kt"
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Web permission presentation and consent revocation verified in Chromium. Native/shared permission controls and broader permission coverage remain."
+      "implementationReview": "Browser consent changes passed synthetic Chromium; Android manages prior denials through Settings and respects OS permission before push registration. Android policy tests passed. Full native permission coverage and broader lifecycle checks remain."
     },
     {
       "id": "SD-054",
@@ -1239,12 +1241,14 @@
       "acceptance": "Opt-in native biometric app unlock and supported web WebAuthn integration (SD-012); secure fallback/recovery, no biometric template storage, account switch/logout and invalidation tests.",
       "evidence": [
         "Android and iOS implement opt-in OS biometric app lock, session-scoped preferences, background relock, enrollment-change handling, local sign-out fallback, and automated stale-prompt state tests. See docs/sd-057-biometric-app-lock.md.",
-        "b2d7a7f6c5c9e1655e3632b175e2e17e26b561e1: Native build CI 50307770772 passed Android debug/unit and iOS simulator/unit steps."
+        "b2d7a7f6c5c9e1655e3632b175e2e17e26b561e1: Native build CI 50307770772 passed Android debug/unit and iOS simulator/unit steps.",
+        "1bc23c6c50dee297f41e9d11b2cafb0c687c7772: Native debug/unit validation passed in 50312722229; Android release lint failed in 50312722165. No release claimed.",
+        "Android biometric calls use an explicit API 30 boundary. Focused SDK 36 Kotlin compilation and app-lock JUnit tests passed; full unsigned release lint pending."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "remaining": "Complete web WebAuthn after SD-012 and its prerequisites. Native app lock does not perform server sign-in or encrypt the local database.",
+      "remaining": "Complete SD-012 web passkeys and verify Android release lint. Native debug and iOS simulator tests are already verified. No release or physical-device verification claimed.",
       "implementationReview": "Exact native builds and unit tests passed; supported web passkeys (SD-012) and their prerequisites remain open."
     },
     {

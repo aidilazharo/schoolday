@@ -1,5 +1,6 @@
 package com.schoolday.app
 import android.Manifest
+import android.app.Activity
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -7,6 +8,7 @@ import android.app.PendingIntent
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.content.Context
+import android.content.ContextWrapper
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
@@ -28,6 +30,9 @@ import androidx.compose.ui.semantics.heading
 import androidx.compose.ui.semantics.liveRegion
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
 import com.google.firebase.messaging.FirebaseMessagingService
@@ -47,6 +52,16 @@ private fun prefs(c:Context)=c.getSharedPreferences("schoolday.push",Context.MOD
 private fun permitted(c:Context)=Build.VERSION.SDK_INT<33||c.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS)==PackageManager.PERMISSION_GRANTED
 private fun configured(c:Context)=FirebaseApp.getApps(c).isNotEmpty()
 private fun notificationsAllowed(c:Context)=permitted(c)&&c.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+private fun Context.activity():Activity?=
+ generateSequence(this){(it as? ContextWrapper)?.baseContext?.takeIf{base->base!==it}}.filterIsInstance<Activity>().firstOrNull()
+private fun notificationManagement(c:Context):NotificationPermissionPolicy.Management {
+ val previouslyDenied=Build.VERSION.SDK_INT>=33 &&
+     c.activity()?.shouldShowRequestPermissionRationale(Manifest.permission.POST_NOTIFICATIONS)==true
+ return NotificationPermissionPolicy.management(
+  runtimePermission=Build.VERSION.SDK_INT>=33,alreadyGranted=permitted(c),
+  requestedBefore=prefs(c).getBoolean("permissionAsked",false)||previouslyDenied
+ )
+}
 private fun makeChannel(c:Context){c.getSystemService(NotificationManager::class.java).createNotificationChannel(NotificationChannel(channel,"Schoolday notifications",NotificationManager.IMPORTANCE_DEFAULT))}
 internal fun clearSchooldayPush(c:Context){prefs(c).edit().remove("session").remove("disabled").apply();c.getSystemService(NotificationManager::class.java).cancel(141);if(configured(c))FirebaseMessaging.getInstance().isAutoInitEnabled=false}
 private suspend fun fcmToken():String=suspendCancellableCoroutine{continuation->FirebaseMessaging.getInstance().token.addOnSuccessListener{if(continuation.isActive)continuation.resume(it)}.addOnFailureListener{if(continuation.isActive)continuation.resumeWithException(it)}}
@@ -97,6 +112,15 @@ class SchooldayMessagingService:FirebaseMessagingService(){
  var data by remember(token){mutableStateOf<JSONObject?>(null)}
  var busy by remember{mutableStateOf(false)}
  var notice by remember{mutableStateOf("")}
+ var deviceAllows by remember(c){mutableStateOf(notificationsAllowed(c))}
+ val lifecycle=(c.activity() as? LifecycleOwner)?.lifecycle
+ DisposableEffect(c,lifecycle){
+  val observer=LifecycleEventObserver{_,event->
+   if(event==Lifecycle.Event.ON_RESUME)deviceAllows=notificationsAllowed(c)
+  }
+  lifecycle?.addObserver(observer)
+  onDispose{lifecycle?.removeObserver(observer)}
+ }
  suspend fun load(){data=LiveTransport.request(root,token=token)}
  fun run(action:suspend ()->Unit){if(busy)return;busy=true;notice="";scope.launch{try{action();load()}catch(e:CancellationException){throw e}catch(e:Exception){notice=e.message?:"Notification request failed"}finally{busy=false}}}
  fun enable(){run{
@@ -109,7 +133,8 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   notice="Registered. Send a test notification to verify delivery."
  }}
  val permission=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-  notice=if(granted)"Device permission allowed. Register push when the service is ready." else "Notification permission not granted. You can change it in Android settings."
+  deviceAllows=notificationsAllowed(c)
+  notice=if(granted && deviceAllows)"Device permission allowed. Register push when the service is ready." else "Notification permission not granted. You can change it in Android settings."
  }
  LaunchedEffect(token){while(true){try{load()}catch(e:CancellationException){throw e}catch(e:Exception){notice=e.message?:"Notifications unavailable"};kotlinx.coroutines.delay(20000)}}
  Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -118,10 +143,16 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   Text("Group alerts show institution names by default on new registrations. Alerts never include message text or sender names.")
   if(notice.isNotEmpty())Text(notice,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
   Text("Device permissions",modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
-  Text("Notifications: "+if(notificationsAllowed(c))"Allowed" else "Not allowed")
+  Text("Notifications: "+if(deviceAllows)"Allowed" else "Not allowed")
   Button(enabled=!busy,onClick={
-   if(Build.VERSION.SDK_INT>=33&&!permitted(c))permission.launch(Manifest.permission.POST_NOTIFICATIONS)
-   else c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,c.packageName))
+   when(notificationManagement(c)){
+    NotificationPermissionPolicy.Management.RequestOnce->{
+     prefs(c).edit().putBoolean("permissionAsked",true).apply()
+     permission.launch(Manifest.permission.POST_NOTIFICATIONS)
+    }
+    NotificationPermissionPolicy.Management.OpenSettings->
+     c.startActivity(Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).putExtra(Settings.EXTRA_APP_PACKAGE,c.packageName))
+   }
   }){Text("Allow / manage notifications")}
   TextButton(onClick={c.startActivity(Intent(Settings.ACTION_APPLICATION_DETAILS_SETTINGS,Uri.parse("package:"+c.packageName)))}){Text("Open Android app settings")}
   Text("Nearby Wi-Fi: enable it in an accepted private chat with both devices on the same network. QR scanning uses the system camera or photo picker; no broad storage access is needed.")
@@ -129,7 +160,7 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   data?.let{d->
    Text(d.getInt("unread").toString()+" unread")
    Text(if(!configured(c))"Firebase build configuration missing" else if(!d.getJSONObject("providers").getBoolean("android"))"FCM server not configured" else if(d.getInt("devices")>0)"Push registered for this session" else "Push not registered")
-   Button(enabled=!busy&&configured(c)&&d.getJSONObject("providers").getBoolean("android"),onClick={if(Build.VERSION.SDK_INT>=33&&!permitted(c))permission.launch(Manifest.permission.POST_NOTIFICATIONS)else enable()}){Text("Register / refresh push")}
+   Button(enabled=!busy&&NotificationPermissionPolicy.canRegister(deviceAllows,configured(c),d.getJSONObject("providers").getBoolean("android")),onClick={enable()}){Text("Register / refresh push")}
    if(d.optBoolean("institutionBranding")&&d.getInt("devices")>0){
     var privacyExpanded by remember(token){mutableStateOf(!d.optBoolean("showInstitution"))}
     TextButton(onClick={privacyExpanded=!privacyExpanded}){Text("Notification privacy")}
@@ -172,7 +203,7 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   if(granted)scope.launch{try{refreshSchooldayPush(c,token)}catch(e:CancellationException){throw e}catch(_:Exception){}}
  }
  LaunchedEffect(token){
-  if(configured(c)&&Build.VERSION.SDK_INT>=33&&!permitted(c)&&!prefs(c).getBoolean("permissionAsked",false)&&prefs(c).getString("disabled",null)!=sessionKey(token)){
+  if(configured(c)&&notificationManagement(c)==NotificationPermissionPolicy.Management.RequestOnce&&prefs(c).getString("disabled",null)!=sessionKey(token)){
    prefs(c).edit().putBoolean("permissionAsked",true).apply()
    launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
   }

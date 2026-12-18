@@ -52,6 +52,15 @@ jobs:
           name: schoolday-android-debug
           path: apps/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Check Android release lint without signing
+        id: android_release_lint
+        run: gradle -p apps/android :app:lintRelease
+      - name: Report Android release lint errors
+        if: failure() && steps.android_release_lint.outcome == 'failure'
+        shell: bash
+        run: |
+          find apps/android/app/build -type f -name lint-results-release.txt -exec \
+            awk '/:[0-9]+: Error: .+ \[[[:alnum:]_]+\]$/ { gsub(/[[:cntrl:]]/, "", $0); print "Android lint: " $0 }' {} +
   ios:
     if: github.ref == 'refs/heads/main'
     timeout-minutes: 40

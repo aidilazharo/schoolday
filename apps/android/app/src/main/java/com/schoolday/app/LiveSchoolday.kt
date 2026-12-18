@@ -237,20 +237,26 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         val token=LiveSessionStore.load(context)
         if(token==null)restoring=false
         else while(restoring){
-            try{val restored=parseLiveSession(LiveTransport.request("/v1/auth/session",token=token));if(restoring){session=restored;restoring=false}}
-            catch(e:CancellationException){throw e}
-            catch(e:LiveHttpError){if(e.status==401){if(restoring){reset();restoring=false}}else delay(5000)}
-            catch(_:Exception){delay(5000)}
+            val result=validateLiveSession(
+                isCurrent={restoring},
+                request={parseLiveSession(LiveTransport.request("/v1/auth/session",token=token))},
+                onAuthorized={session=it;restoring=false},
+                onRetired={reset();restoring=false},
+            )
+            if(result!=LiveSessionCheck.Retry)break
+            delay(5000)
         }
     }
     LaunchedEffect(session?.token){
         val s=session ?: return@LaunchedEffect
         while(true){
             delay(60000)
-            try{LiveTransport.request("/v1/auth/session",token=s.token)}
-            catch(e:CancellationException){throw e}
-            catch(e:LiveHttpError){if(e.status==401&&session===s){reset();break}}
-            catch(_:Exception){}
+            val result=validateLiveSession(
+                isCurrent={session===s},
+                request={LiveTransport.request("/v1/auth/session",token=s.token)},
+                onRetired={reset()},
+            )
+            if(result==LiveSessionCheck.Retired || result==LiveSessionCheck.Obsolete)break
         }
     }
     suspend fun refresh(c:LiveChat,s:LiveSession){
