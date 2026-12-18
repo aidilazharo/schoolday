@@ -769,7 +769,8 @@
         "Central runner 848a148a100c6d0064c01e59095c582d83c1e9da: Server status checks 49012353009 and daily reporting 49012353003 passed; live automation verification pending.",
         "scripts/backlog.mjs",
         "scripts/test-backlog.mjs",
-        "docs/partial-backlog-completion.md"
+        "docs/partial-backlog-completion.md",
+        "6d9b225a48131c31b4381fe73b84aeba9afa95a9: CLI rejects misspelled options, incompatible modes, empty or duplicate platform choices, and exclusions outside the parallel planner. Reproduced old typo leaving SD-080 in the plan; local regressions and exact Release scheduler backlog job 50358371393 passed. No execution or release policy changed."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
