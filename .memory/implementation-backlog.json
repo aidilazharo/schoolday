@@ -105,16 +105,20 @@
       "area": "Safety",
       "title": "Report, block and institutional moderation",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-003",
         "SD-004"
       ],
       "platform": "all",
       "acceptance": "Private report queue, block enforcement, audited moderator actions and appeals.",
-      "evidence": [],
+      "evidence": [
+        "7509394 (PR #274) merged approved moderation and appeal migrations 031/032; room moderation and appeals routes are present on main. This does not establish full report, block, and appeals acceptance across clients."
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "remaining": "Verify full private reporting, block enforcement and audited appeals across web, Android and iOS; keep authorization and safeguarding prerequisites SD-003/004."
     },
     {
       "id": "SD-006",
@@ -163,7 +167,7 @@
       "area": "Web",
       "title": "Database worker and async repository interface",
       "priority": "P0",
-      "status": "partial",
+      "status": "verified",
       "dependsOn": [],
       "platform": "web",
       "acceptance": "UI no longer executes SQL on main thread; worker lifecycle and error tests.",
@@ -171,27 +175,32 @@
         "8cb8c7e2c0f38c44827ecd3471cda008ea614476 Live IndexedDB storage worker, fixed asynchronous operations for catalogue and ciphertext outbox; lifecycle/error tests added, browser and SQLite demo migration pending.",
         "e149ed41644034f3335130d2231a4e976d2c06e7 Correct Node strip-only TypeScript syntax; add real bundled worker browser smoke test for ciphertext queue, account isolation, invalid ciphertext and removal. CI pending.",
         "3752e6a1d0f5a152fc3bd78431a63fc55b6a2cbb: web development checks 49011295212 passed (unit tests, build and responsive browser storage-worker smoke test). Legacy demo SQL conversion and multi-tab verification remain pending.",
-        "fff58f3e2d3e6eed07574cf8e82909ad793cb5e1: Separate production web entry point from fictional SQLite demo without deleting demo data or source. Code committed; dedicated acceptance deferred and automated CI not yet observed."
+        "fff58f3e2d3e6eed07574cf8e82909ad793cb5e1: Separate production web entry point from fictional SQLite demo without deleting demo data or source. Code committed; dedicated acceptance deferred and automated CI not yet observed.",
+        "80d6994ce07cae0762318cdc2821f6a7e1d57083: Web development run 50277249555 passed unit/build and browser checks, including the actual demo worker startup, failure recovery, persistence and no UI-thread SQL execution. The live entry uses the separate async repository worker; docs/web-live-repository-worker.md records scope."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "remaining": "Live production entry and live repository isolated from legacy SQLite demo. Complete any required asynchronous conversion of the retained demo, then integration and acceptance."
+      "implementationStatus": "completed",
+      "remaining": "None for SD-008. OPFS migration and its storage acceptance remain separate under SD-009."
     },
     {
       "id": "SD-009",
       "area": "Web",
       "title": "SQLite WASM OPFS persistence and IndexedDB migration",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-008"
       ],
       "platform": "web",
       "acceptance": "Atomic verified import, rollback, migration from existing sql.js snapshots; fallback.",
-      "evidence": [],
+      "evidence": [
+        "80d6994ce07cae0762318cdc2821f6a7e1d57083: Web development run 50277249555 passed the Chromium snapshot migration and actual demo UI checks: atomic commit, rollback, stale-write refusal and IndexedDB fallback. See docs/sd-009-demo-migration-checks.md."
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "acceptance_pending",
+      "remaining": "Independent browser/storage acceptance remains open; the synthetic Chromium check does not establish production or real-device storage behavior."
     },
     {
       "id": "SD-010",
@@ -539,7 +548,7 @@
       "area": "Web",
       "title": "Storage management and cache controls",
       "priority": "P1",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-009",
         "SD-010",
@@ -547,9 +556,13 @@
       ],
       "platform": "web",
       "acceptance": "Quota estimate, persist request, safe purge, keep pending records.",
-      "evidence": [],
+      "evidence": [
+        "e7955b6 added browser-origin quota estimates and an explicit persistence request. Web development run 50277249555 passed the Profile storage coordination fixture. See docs/sd-026-browser-storage.md."
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": true
+      "autoEligible": true,
+      "implementationStatus": "code_pending",
+      "remaining": "Safe app-level cache purge that preserves unsent work and account isolation remains unimplemented; retain SD-009, SD-010 and SD-011 prerequisites."
     },
     {
       "id": "SD-027",
@@ -617,7 +630,7 @@
       "area": "Infrastructure",
       "title": "Deploy DigitalOcean production web application",
       "priority": "P0",
-      "status": "partial",
+      "status": "verified",
       "dependsOn": [],
       "platform": "web",
       "acceptance": "Verified HTTPS deployment, health check, offline shell and version.",
@@ -625,12 +638,13 @@
         "apps/api/src/service-config.mjs",
         "apps/api/tests/service-config.test.mjs",
         "apps/api/tests/server.test.mjs",
-        "apps/app/src/LiveApp.tsx"
+        "apps/app/src/LiveApp.tsx",
+        "80d6994ce07cae0762318cdc2821f6a7e1d57083: on 2026-12-18 the DigitalOcean app at https://app.schoolday.my/ returned HTTPS 200 and served web v0.0.740 with this exact embedded source SHA; the service worker was served, production /v1/health returned ok, and Web development run 50277249555 passed automated offline launch for root and Pages scopes."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationStatus": "completed",
+      "remaining": "None for SD-030. Cross-browser/device accessibility and wider offline acceptance remain separate under SD-029."
     },
     {
       "id": "SD-031",
