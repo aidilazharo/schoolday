@@ -6,6 +6,7 @@ import {storageRoute,disabledStorage} from './storage.mjs';
 import {subgroupRoute} from './subgroups.mjs';
 import {roomCallRoute} from './room-calls.mjs';
 import {messageActionRoute,messageActionsReady,visibleToMember,reactionSelect} from './room-message-actions.mjs';
+import {roomModerationRoute} from './room-moderation.mjs';
 import {roomPollRoute} from './room-polls.mjs';
 import {groupPhotoRoute} from './group-photos.mjs';
 import {communityRoute} from './community-groups.mjs';
@@ -126,6 +127,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(await messageActionRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body}))return;
         if(await roomCallRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,currentDigest:digest('session',match[1])}))return;
         if(await subgroupRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock}))return;
+        if(await roomModerationRoute({path,req,res,user:u,pool,one,body,rate,send,fail,clock}))return;
         if(await roomPollRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await groupPhotoRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory,stage}))return;
