@@ -6,7 +6,14 @@ import {authenticatedPrivacyKind} from '../src/privacy-requests.mjs';
 
 const referencePattern=/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/;
 const inventory=Object.freeze([
+ ['profile','users','id'],
  ['auth','sessions','user_id'],
+ ['deviceSubscriptions','notification_devices','user_id'],
+ ['notificationInbox','notifications','user_id'],
+ ['familyLinks','family_links','requester_id','recipient_id'],
+ ['friendLinks','connect_contacts','requester_id','recipient_id'],
+ ['linkedConversations','conversations','creator','recipient'],
+ ['profileAvatar','account_avatars','user_id'],
  ['memberships','institution_room_members','user_id'],
  ['learning','learning_records','user_id'],
  ['awards','award_records','user_id'],
@@ -29,8 +36,11 @@ export async function previewPrivacyRequest(db,reference) {
   const kind=authenticatedPrivacyKind(row);
   if(!kind||!['submitted','in_review'].includes(row.status))throw Error('Open authenticated privacy request unavailable');
   const counts={};
-  for(const [label,table,column] of inventory){
-   const {rows}=await db.query(`SELECT COUNT(*) AS n FROM public.${table} WHERE ${column}=$1`,[row.user_id]);
+  for(const [label,table,...columns] of inventory){
+   // Use only hard-coded schema columns. OR counts one relationship once
+   // even if the account occupies more than one role on that row.
+   const condition=columns.map(column=>column+'=$1').join(' OR ');
+   const {rows}=await db.query(`SELECT COUNT(*) AS n FROM public.${table} WHERE ${condition}`,[row.user_id]);
    counts[label]=Number(rows[0].n);
   }
   await db.query('COMMIT');

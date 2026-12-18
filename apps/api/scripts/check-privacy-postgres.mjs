@@ -23,7 +23,8 @@ try{
  assert.equal(Number((await db.query("SELECT count(*) AS n FROM users WHERE id IN ('privacy-fixture-owner','privacy-fixture-other')")).rows[0].n),0);
  await db.query(`INSERT INTO users(id,name,email,nric_digest,created) VALUES
   ('privacy-fixture-owner','Synthetic Owner','privacy-owner@example.invalid','test-privacy-digest-a',1),
-  ('privacy-fixture-other','Synthetic Other','privacy-other@example.invalid','test-privacy-digest-b',1);
+  ('privacy-fixture-other','Synthetic Other','privacy-other@example.invalid','test-privacy-digest-b',1),
+  ('privacy-third','Synthetic Third','privacy-third@example.invalid','test-privacy-digest-c',1);
  INSERT INTO sessions(digest,user_id,expires) VALUES
   ('${sessionDigest(owner)}','privacy-fixture-owner',${clock()+1}),
   ('${sessionDigest(other)}','privacy-fixture-other',${clock()+100000}),
@@ -34,7 +35,24 @@ try{
   ('privacy-live','privacy-other@example.invalid','register','test-live-otp',${clock()+1});
  INSERT INTO limits(bucket,count,expires) VALUES ('privacy-expired-limit',1,${clock()-1}),('privacy-live-limit',1,${clock()+1});
  INSERT INTO notification_devices(id,user_id,session_digest,platform,subscription,updated)
- VALUES('privacy-expired-device','privacy-fixture-owner','${sessionDigest(expired)}','web','test-only',1);`);
+ VALUES('privacy-expired-device','privacy-fixture-owner','${sessionDigest(expired)}','web','test-only',1),
+ ('privacy-other-device','privacy-fixture-other','${sessionDigest(other)}','ios','sensitive-subscription',1);
+ INSERT INTO notifications(id,user_id,kind,source_id,created) VALUES
+ ('privacy-owner-notification','privacy-fixture-owner','test','sensitive-notice-owner',1),
+ ('privacy-other-notification','privacy-fixture-other','test','sensitive-notice-other',1);
+ INSERT INTO family_links(id,requester_id,target_email,recipient_id,status,expires,created,updated) VALUES
+ ('privacy-family-in','privacy-fixture-other','privacy-owner@example.invalid','privacy-fixture-owner','accepted',2,1,1),
+ ('privacy-family-out','privacy-fixture-owner','privacy-third@example.invalid','privacy-third','accepted',2,1,1),
+ ('privacy-family-unrelated','privacy-third','privacy-other@example.invalid','privacy-fixture-other','accepted',2,1,1);
+ INSERT INTO connect_contacts(id,requester_id,recipient_id,status,created) VALUES
+ ('privacy-friend-in','privacy-fixture-other','privacy-fixture-owner','accepted',1),
+ ('privacy-friend-out','privacy-fixture-owner','privacy-third','accepted',1),
+ ('privacy-friend-unrelated','privacy-third','privacy-fixture-other','accepted',1);
+ INSERT INTO conversations(id,creator,target_email,recipient,created) VALUES
+ ('privacy-shared-in','privacy-fixture-other','privacy-owner@example.invalid','privacy-fixture-owner',1),
+ ('privacy-shared-out','privacy-fixture-owner','privacy-third@example.invalid','privacy-third',1),
+ ('privacy-shared-self','privacy-fixture-owner','privacy-owner@example.invalid','privacy-fixture-owner',1),
+ ('privacy-shared-unrelated','privacy-third','privacy-other@example.invalid','privacy-fixture-other',1);`);
  await db.query(`CREATE ROLE sd_privacy_fixture_runtime;
  GRANT USAGE ON SCHEMA public TO sd_privacy_fixture_runtime;
  GRANT SELECT ON users,sessions TO sd_privacy_fixture_runtime;
@@ -44,6 +62,10 @@ try{
  GRANT USAGE ON SCHEMA public TO sd_privacy_fixture_operator;
  GRANT SELECT (id,user_id,category,subject,details,status) ON support_requests TO sd_privacy_fixture_operator;
  GRANT SELECT (user_id) ON sessions,institution_room_members,learning_records,award_records,production_payment_orders TO sd_privacy_fixture_operator;
+ GRANT SELECT (id) ON users TO sd_privacy_fixture_operator;
+ GRANT SELECT (user_id) ON notification_devices,notifications,account_avatars TO sd_privacy_fixture_operator;
+ GRANT SELECT (requester_id,recipient_id) ON family_links,connect_contacts TO sd_privacy_fixture_operator;
+ GRANT SELECT (creator,recipient) ON conversations TO sd_privacy_fixture_operator;
  GRANT SELECT (sender) ON messages TO sd_privacy_fixture_operator;
  GRANT SELECT (sender_id) ON institution_room_messages TO sd_privacy_fixture_operator;
  GRANT SELECT (owner_id) ON storage_files TO sd_privacy_fixture_operator;
@@ -94,7 +116,12 @@ try{
  assert.deepEqual({reference:operator.reference,kind:operator.kind,status:operator.status,complete:operator.complete},{reference:initial.request.reference,kind:'delete',status:'in_review',complete:false});
  assert.equal(operator.inventory.support,2);
  assert.equal(operator.inventory.auth,2);
- assert.equal(JSON.stringify(operator).includes('privacy-fixture-owner'),false);
+ assert.deepEqual(Object.fromEntries(['profile','deviceSubscriptions','notificationInbox','familyLinks','friendLinks','linkedConversations','profileAvatar'].map(key=>[key,operator.inventory[key]])),{
+  profile:1,deviceSubscriptions:1,notificationInbox:1,familyLinks:2,friendLinks:2,linkedConversations:3,profileAvatar:0
+ });
+ assert.doesNotMatch(JSON.stringify(operator),/privacy-fixture-|example\.invalid|sensitive-|privacy-shared-/);
+ await assert.rejects(db.query('SELECT subscription FROM notification_devices'),{code:'42501'});
+ await assert.rejects(db.query('SELECT target_email FROM family_links'),{code:'42501'});
  await assert.rejects(previewPrivacyRequest(db,'658fb0df-7100-419e-bdcb-a172a15be3b7'));
  await assert.rejects(db.query("UPDATE support_requests SET status='closed' WHERE id=$1",[initial.request.reference]),{code:'42501'});
  await db.query('RESET ROLE');
