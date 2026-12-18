@@ -2,9 +2,13 @@ package com.schoolday.app
 
 import android.os.SystemClock
 import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.semantics.*
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.delay
 
@@ -48,25 +52,42 @@ internal class StudyRound(private val questions:List<StudyQuestion>,val required
                 }else if(active!=null){
                     key(revision){
                         Text("Correct answers: "+active.correct+"/"+active.required)
-                        LinearProgressIndicator(progress={active.correct.toFloat()/active.required},modifier=Modifier.fillMaxWidth())
-                        Text(active.current?.prompt.orEmpty(),style=MaterialTheme.typography.titleLarge)
+                        LinearProgressIndicator(progress={active.correct.toFloat()/active.required},modifier=Modifier.fillMaxWidth().semantics { contentDescription="Correct answers" })
+                        Text(active.current?.prompt.orEmpty(),modifier=Modifier.semantics { heading() },style=MaterialTheme.typography.titleLarge)
                         options.forEach{value->OutlinedButton(onClick={
                             if(active.submit(value)){feedback="";revision++;if(active.complete){remaining=minutes*60L;deadline=SystemClock.elapsedRealtime()+minutes*60000L}else choices()}else feedback="Try again. Take your time."
                         },modifier=Modifier.fillMaxWidth()){Text(value.toString())}}
                     }
-                    if(feedback.isNotEmpty())Text(feedback)
+                    if(feedback.isNotEmpty())Text(feedback,Modifier.semantics { liveRegion=LiveRegionMode.Polite })
                     TextButton(onClick={reset()}){Text("Exit practice")}
                 }else{
-                    Text("Age band")
-                    StudyBank.bands.forEachIndexed{i,b->Row{RadioButton(selected=band==i,onClick={band=i});Text(b.label,Modifier.padding(top=12.dp))}}
-                    Text("Correct answers")
-                    StudyBank.required.forEach{n->Row{RadioButton(selected=required==n,onClick={required=n});Text(n.toString(),Modifier.padding(top=12.dp))}}
-                    Text("Access duration")
-                    StudyBank.minutes.forEach{n->Row{RadioButton(selected=minutes==n,onClick={minutes=n});Text(n.toString()+" minutes",Modifier.padding(top=12.dp))}}
+                    Text("Age band",Modifier.semantics { heading() })
+                    Column(Modifier.selectableGroup()) {
+                        StudyBank.bands.forEachIndexed { i,b -> StudyOption(b.label,band==i) { band=i } }
+                    }
+                    Text("Correct answers",Modifier.semantics { heading() })
+                    Column(Modifier.selectableGroup()) {
+                        StudyBank.required.forEach { n -> StudyOption(n.toString(),required==n) { required=n } }
+                    }
+                    Text("Access duration",Modifier.semantics { heading() })
+                    Column(Modifier.selectableGroup()) {
+                        StudyBank.minutes.forEach { n -> StudyOption("$n minutes",minutes==n) { minutes=n } }
+                    }
                     Button(onClick={round=StudyRound(StudyBank.bands[band].questions.shuffled().take(required),required);choices();revision++}){Text("Start offline quiz")}
                 }
                 Text("Emergency calls, messaging and essential functions stay accessible. No points charged.",style=MaterialTheme.typography.bodySmall)
             }
         }
+    }
+}
+
+@Composable private fun StudyOption(label:String,selected:Boolean,onClick:()->Unit){
+    Row(
+        modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)
+            .selectable(selected=selected,onClick=onClick,role=Role.RadioButton),
+        verticalAlignment=Alignment.CenterVertically,
+    ){
+        RadioButton(selected=selected,onClick=null,modifier=Modifier.padding(end=12.dp))
+        Text(label)
     }
 }

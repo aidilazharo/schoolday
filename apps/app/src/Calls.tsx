@@ -1,5 +1,6 @@
 import {useEffect,useRef,useState} from 'react';
 import {gatherIce,newRoom,parseSignal,relayAddress,type Signal} from './callProtocol';
+import {browserCalling,captureFailure,relayUnavailable} from './browserCalling';
 import './calls.css';
 
 type Role='caller'|'callee';
@@ -29,6 +30,7 @@ export function Calls({adult}:{adult:boolean}) {
   const remoteVideo=useRef<HTMLVideoElement>(null);
   const generation=useRef(0);
   const pending=useRef(false);
+  const support=browserCalling();
   function release(){
     generation.current++;pending.current=false;
     const ws=socket.current;socket.current=null;if(ws){ws.onmessage=null;ws.onclose=null;ws.onerror=null;ws.close()}
@@ -44,6 +46,8 @@ export function Calls({adult}:{adult:boolean}) {
     if(socket.current||!adult)return;
     setError('');
     try{
+      const current=browserCalling();
+      if(current.unavailable||!current.webSocket)throw Error(current.unavailable??relayUnavailable);
       if(!/^[a-f0-9]{64}$/.test(room))throw new Error('Enter the 64-character private room code.');
       const ws=new WebSocket(relayAddress(endpoint));socket.current=ws;setStatus('Connecting to relay');setConnectedRelay(true);
       ws.onopen=()=>ws.send(JSON.stringify({type:'join',room,role}));
@@ -65,7 +69,8 @@ export function Calls({adult}:{adult:boolean}) {
   }
   async function ensurePeer(callVideo:boolean,epoch:number){
     if(pc.current)return pc.current;
-    if(!window.isSecureContext||!navigator.mediaDevices?.getUserMedia||!window.RTCPeerConnection)throw new Error('WebRTC requires a supported browser and HTTPS or localhost.');
+    const unavailable=browserCalling().unavailable;
+    if(unavailable)throw Error(unavailable);
     const stun=import.meta.env.VITE_CALL_STUN_URL;
     const peer=new RTCPeerConnection({iceServers:mode==='relay'&&stun?[{urls:stun}]:[]});
     pc.current=peer;
@@ -73,7 +78,8 @@ export function Calls({adult}:{adult:boolean}) {
     remote.current=new MediaStream();
     if(remoteVideo.current)remoteVideo.current.srcObject=remote.current;
     peer.ontrack=e=>{if(pc.current===peer&&remote.current&&!remote.current.getTracks().some(t=>t.id===e.track.id))remote.current.addTrack(e.track)};
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true,video:callVideo});
+    let stream:MediaStream;
+    try{stream=await navigator.mediaDevices.getUserMedia({audio:true,video:callVideo})}catch(e){throw captureFailure(e,callVideo)}
     if(generation.current!==epoch||pc.current!==peer){stream.getTracks().forEach(t=>t.stop());throw new Error('Call cancelled.')}
     local.current=stream;
     if(localVideo.current)localVideo.current.srcObject=stream;
@@ -114,19 +120,21 @@ export function Calls({adult}:{adult:boolean}) {
   return <section className="feature-card call-lab">
     <h2>Voice & video calls — development lab</h2>
     <p>Two consenting adult testers only. No verified Schoolday identity, ringing in background, or group calls. Share codes and descriptions privately with a known tester; never use real student data.</p>
-    <label>Signalling<select value={mode} disabled={locked} onChange={e=>{end('Idle');setMode(e.target.value as Mode)}}><option value="manual">Offline / LAN — manual exchange</option><option value="relay">WebSocket relay</option></select></label>
+    <label>Signalling<select value={mode} disabled={locked} onChange={e=>{end('Idle');setMode(e.target.value as Mode)}}><option value="manual">Offline / LAN — manual exchange</option><option value="relay" disabled={!support.webSocket}>WebSocket relay</option></select></label>
     <label>Device role<select value={role} disabled={locked} onChange={e=>{end('Idle');setRole(e.target.value as Role)}}><option value="caller">Caller</option><option value="callee">Receiver</option></select></label>
     <label>Media<select value={video?'video':'audio'} disabled={locked} onChange={e=>setVideo(e.target.value==='video')}><option value="audio">Audio only</option><option value="video">Audio and video</option></select></label>
+    {support.unavailable&&<p>{support.unavailable}</p>}
+    {!support.webSocket&&<p>{relayUnavailable}</p>}
     {mode==='relay'?<>
       <label>WSS signalling endpoint<input value={endpoint} disabled={locked} onChange={e=>setEndpoint(e.target.value)} placeholder="wss://your-signalling-host/calls"/></label>
       <label>Private room code<input value={room} disabled={locked} autoComplete="off" spellCheck={false} onChange={e=>setRoom(e.target.value.trim())}/></label>
-      <div className="call-actions">{role==='caller'&&<button disabled={locked} onClick={()=>{try{setRoom(newRoom())}catch(e){fail(e)}}}>Generate code</button>}<button disabled={locked||!room||!endpoint} onClick={connect}>Join relay</button></div>
+      <div className="call-actions">{role==='caller'&&<button disabled={locked} onClick={()=>{try{setRoom(newRoom())}catch(e){fail(e)}}}>Generate code</button>}<button disabled={locked||!room||!endpoint||!!support.unavailable||!support.webSocket} onClick={connect}>Join relay</button></div>
     </>:<p>Connect both devices to the same reachable Wi-Fi. Caller creates an offer, receiver pastes it and creates an answer, caller pastes the answer. Exchange these descriptions out of band. No automatic discovery or internet service is required once the app is loaded.</p>}
     {mode==='manual'&&<label>Received description<textarea rows={4} value={incoming} disabled={busy} onChange={e=>setIncoming(e.target.value)} maxLength={65536}/></label>}
     {mode==='manual'&&outgoing&&<label>Share this description privately<textarea rows={4} value={outgoing} readOnly onFocus={e=>e.target.select()}/></label>}
     <div className="call-actions">
-      {role==='caller'&&<button disabled={busy||active||(mode==='relay'&&!ready)} onClick={()=>void run('offer')}>Create offer / call</button>}
-      {role==='callee'&&<button disabled={busy||active||!incoming||(mode==='relay'&&!ready)} onClick={()=>void run('answer')}>Accept / create answer</button>}
+      {role==='caller'&&<button disabled={!!support.unavailable||busy||active||(mode==='relay'&&!ready)} onClick={()=>void run('offer')}>Create offer / call</button>}
+      {role==='callee'&&<button disabled={!!support.unavailable||busy||active||!incoming||(mode==='relay'&&!ready)} onClick={()=>void run('answer')}>Accept / create answer</button>}
       {role==='caller'&&<button disabled={busy||!active||!incoming||(mode==='relay'&&!ready)} onClick={()=>void run('apply')}>Apply answer</button>}
       <button disabled={!active&&!connectedRelay&&!busy} onClick={()=>end()}>End / decline</button>
       {active&&<button onClick={()=>toggle('audio')}>{muted?'Unmute':'Mute'}</button>}
