@@ -51,7 +51,9 @@ jobs:
           npx playwright install --with-deps chromium
           node scripts/responsive-check.mjs
           node scripts/check-live-storage-coordination.mjs
+          node scripts/check-browser-calling.mjs
           node scripts/check-demo-snapshot-migration.mjs
+          node scripts/check-study-to-play-preview.mjs
       - name: Offline shell and chat checks
         working-directory: apps/app
         if: github.event_name == 'pull_request'

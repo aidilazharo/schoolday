@@ -121,7 +121,7 @@
       "area": "Security",
       "title": "Production privacy, retention, deletion and export",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-001",
         "SD-002",
@@ -129,9 +129,13 @@
       ],
       "platform": "all",
       "acceptance": "Account deletion/export, retention policy, no real child data in diagnostics.",
-      "evidence": [],
+      "evidence": [
+        "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 (PR #280); authenticated request intake and status, operator preview, and dry-run-first expired-auth cleanup. Disposable PostgreSQL and API CI passed."
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "remaining": "Secure export fulfillment, protected account erasure and retention sign-off. The merged code does not perform erasure or enable production cleanup."
     },
     {
       "id": "SD-007",
@@ -193,16 +197,20 @@
       "area": "Web",
       "title": "Multi-tab coordination and persistent storage",
       "priority": "P0",
-      "status": "not_started",
+      "status": "verified",
       "dependsOn": [
         "SD-008",
         "SD-009"
       ],
       "platform": "web",
       "acceptance": "Web Locks or safe single-writer fallback, BroadcastChannel, no lost concurrent updates.",
-      "evidence": [],
+      "evidence": [
+        "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 (PR #280); exact candidate CI 50227714368 passed Web/Android/iOS. Browser checks cover IndexedDB transaction coordination, two tabs, restart, account isolation, legacy API gating and Web Locks fallback."
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": true
+      "autoEligible": true,
+      "implementationStatus": "completed",
+      "remaining": "None for SD-010; cross-browser/accessibility scope remains tracked under SD-029."
     },
     {
       "id": "SD-011",
@@ -839,12 +847,14 @@
         "shared/study-to-play/quiz.json",
         "apps/ios/Schoolday/StudyToPlayView.swift",
         "apps/android/app/src/main/java/com/schoolday/app/StudyToPlay.kt",
-        "apps/app/src/StudyToPlay.tsx"
+        "apps/app/src/StudyToPlay.tsx",
+        "Study-to-Play source preview: automated browser fixture covers accessible progress, quiz retry, elapsed time on resume, expiry and reset. Preview remains unpublished and does not enforce device restrictions."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "remaining": "Guardian authorization, platform-supported enforcement and essential-access safeguards, plus device acceptance; no enforcement enabled."
     },
     {
       "id": "SD-042",
@@ -870,7 +880,7 @@
       "area": "Web",
       "title": "WebRTC, WebTransport, WebCodecs and hardware feature detection",
       "priority": "P3",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-036",
         "SD-038",
@@ -878,9 +888,13 @@
       ],
       "platform": "web",
       "acceptance": "Feature-specific benchmarking, compatibility fallback, no mandatory experimental APIs.",
-      "evidence": [],
+      "evidence": [
+        "Browser calling fixtures cover missing capture/transport APIs, permission denial before incoming acceptance, manual lab signalling, and optional capability probes without experimental transport dependencies."
+      ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "remaining": "Browser and hardware compatibility matrix, representative WebRTC performance, and independent validation of experimental APIs if used. SD-036, SD-038 and SD-039 remain prerequisites for full acceptance."
     },
     {
       "id": "SD-044",
@@ -1019,7 +1033,7 @@
       "area": "Messaging",
       "title": "Encrypted local-first inbox and community history",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-011",
         "SD-016",
@@ -1028,9 +1042,13 @@
       ],
       "platform": "Android + iOS + web + API",
       "acceptance": "Persist authorized sent and received direct/group messages, edits, reactions and tombstones locally by account and conversation; paginate incremental sync, deduplicate IDs and resume after interruption; offline history opens after restart; access revocation, logout, account switch and deletion purge tests; no unauthorized community/global data or plaintext private records. Persist group and direct chat on Android/iOS SQLite and web IndexedDB or approved OPFS storage, with account isolation and offline read/send; preserve pending items; 90-day local text/voice/photo default and explicit safe settings.",
-      "evidence": [],
+      "evidence": [
+        "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 (PR #280); account- and membership-scoped API for reconciling known room history IDs. Disposable PostgreSQL and API CI passed."
+      ],
       "source": "Local-first communication storage requirement",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "remaining": "Encrypted cross-platform offline persistence and synchronization, reviewed group encryption and key lifecycle, and cache revocation and purge acceptance."
     },
     {
       "id": "SD-051",
