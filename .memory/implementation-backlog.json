@@ -419,11 +419,17 @@
       ],
       "platform": "all",
       "acceptance": "Authorized posting, pinned notices, comments and sync across devices.",
-      "evidence": [],
+      "evidence": [
+        "apps/api/src/class-notice.mjs",
+        "apps/api/experimental/sd020-pinned-class-notice.sql",
+        "apps/api/scripts/check-class-notice-postgres.mjs",
+        "docs/class-notice-candidate.md"
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Default-off private pin API candidate uses current verified class activity access and visible messages; only disposable test schema, not production.",
+      "remaining": "Reviewed migration and runtime grants, production gate approval, school-wide announcements, native and web client controls, comments and cross-device/offline synchronization remain open."
     },
     {
       "id": "SD-021",

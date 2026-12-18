@@ -7,6 +7,7 @@ import {subgroupRoute} from './subgroups.mjs';
 import {roomCallRoute} from './room-calls.mjs';
 import {messageActionRoute,messageActionsReady,visibleToMember,reactionSelect} from './room-message-actions.mjs';
 import {roomModerationRoute} from './room-moderation.mjs';
+import {classNoticeRoute} from './class-notice.mjs';
 import {roomPollRoute} from './room-polls.mjs';
 import {groupPhotoRoute} from './group-photos.mjs';
 import {communityRoute} from './community-groups.mjs';
@@ -46,7 +47,7 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,profileCopyEnabled=false,supportDiagnosticsEnabled=false}){
+export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,profileCopyEnabled=false,supportDiagnosticsEnabled=false,classNoticeEnabled=false}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
@@ -129,6 +130,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(await roomCallRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,currentDigest:digest('session',match[1])}))return;
         if(await subgroupRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock}))return;
         if(await roomModerationRoute({path,req,res,user:u,pool,one,body,rate,send,fail,clock}))return;
+        if(await classNoticeRoute({path,req,res,user:u,pool,one,body,rate,send,fail,clock,currentDigest:digest('session',match[1]),classNoticeEnabled}))return;
         if(await roomPollRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await groupPhotoRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory,stage}))return;

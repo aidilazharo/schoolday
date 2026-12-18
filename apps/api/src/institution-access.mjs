@@ -23,6 +23,17 @@ const latestDecision=`LEFT JOIN LATERAL (
   ORDER BY d.seq DESC LIMIT 1
 ) consent ON true`;
 
+// Shared class-activities eligibility across authorized class surfaces. The caller supplies
+// an enrollment alias e, $3 = now, $4 = policy version and $5 = earliest consent time.
+export const currentClassActivityEnrollment=`e.revoked_at IS NULL AND e.verified_at<=$3 AND (
+  (e.role IN ('student','teacher') AND e.age_band='adult') OR
+  (e.role='student' AND e.age_band='minor' AND EXISTS (
+    SELECT 1 ${guardianRows} ${latestDecision}
+    WHERE g.student_enrollment_id=e.id AND ${activeGuardianship} AND consent.decision='grant'
+      AND consent.recorded_at BETWEEN GREATEST(g.verified_at,$5) AND $3
+  ))
+)`;
+
 export async function institutionAccessRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,lockAccount,currentDigest}) {
   const suffix=path.slice(base.length);
   const roomAccess=/^\/class-activities\/([^/]+)\/rooms$/.exec(suffix);
@@ -73,15 +84,7 @@ export async function institutionAccessRoute({path,req,res,user,pool,one,body,tr
 
   const {rows}=await pool.query(`WITH eligible AS MATERIALIZED (
     SELECT e.user_id,e.role FROM institution_enrollments e JOIN institutions i ON i.id=e.institution_id
-    WHERE e.user_id=$1 AND e.institution_id=$2 AND i.active AND e.revoked_at IS NULL AND e.verified_at<=$3
-      AND (
-        (e.role IN ('student','teacher') AND e.age_band='adult') OR
-        (e.role='student' AND e.age_band='minor' AND EXISTS (
-          SELECT 1 ${guardianRows} ${latestDecision}
-          WHERE g.student_enrollment_id=e.id AND ${activeGuardianship} AND consent.decision='grant'
-            AND consent.recorded_at BETWEEN GREATEST(g.verified_at,$5) AND $3
-        ))
-      )
+    WHERE e.user_id=$1 AND e.institution_id=$2 AND i.active AND ${currentClassActivityEnrollment}
   )
   SELECT r.id,r.name,r.kind
   FROM eligible e

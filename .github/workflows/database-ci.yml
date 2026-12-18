@@ -87,6 +87,7 @@ jobs:
           node scripts/check-privacy-postgres.mjs
           node scripts/check-profile-copy-postgres.mjs
           node scripts/check-support-diagnostic-postgres.mjs
+          node scripts/check-class-notice-postgres.mjs
       - name: Restore a disposable PostgreSQL backup and verify constraints
         working-directory: apps/api
         env:
