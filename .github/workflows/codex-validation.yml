@@ -53,6 +53,7 @@ jobs:
           node scripts/check-profile-copy-ui.mjs
           node scripts/check-live-storage-coordination.mjs
           node scripts/check-browser-calling.mjs
+          node scripts/check-notification-permission.mjs
           node scripts/check-demo-snapshot-migration.mjs
           node scripts/check-study-to-play-preview.mjs
           node scripts/check-demo-worker-ui.mjs
