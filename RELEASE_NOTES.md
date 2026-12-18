@@ -5,11 +5,55 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **800**. Release groups: **96**.
+Tracked source commits: **811**. Release groups: **99**.
 
 ## Unreleased
 
 No additional source commits.
+
+## schoolday-published/web/v0.0.446/ee0516a80e3d097910e827e69256ad9a7aa57933
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/ee0516a80e3d097910e827e69256ad9a7aa57933)
+
+Platform publishing markers: web
+
+### Updates
+
+- Wait for exact offline shell cache visibility after navigation
+
+## schoolday-published/web/v0.0.445/7af9788249e00d9f5d45be2b2e0c740c7ab6601e
+
+Status: **tagged** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/7af9788249e00d9f5d45be2b2e0c740c7ab6601e)
+
+Platform publishing markers: web
+
+### Updates
+
+- Verify Schoolday schema and chat acceptance and harden regression coverage
+- Extend offline game and signed quiz checks with iOS revocation coverage
+- Normalize institution registration names across Schoolday clients
+
+## schoolday-published/web/v0.0.444/c1f9c1ffd6ccae26ea9a0817c442495a8597dd52
+
+Status: **tagged** · 7 commits · [Source](https://github.com/aidilazharo/schoolday/commit/c1f9c1ffd6ccae26ea9a0817c442495a8597dd52)
+
+Platform publishing markers: web
+
+### Updates
+
+- Expand read-only privacy impact inventory for SD-006
+- Bind room cache reconciliation to the expected account
+- Advance eight Schoolday backlog tasks with focused regression coverage
+- Advance five more Schoolday tasks and update the implementation tracker
+
+### Documentation
+
+- docs(backlog): reconcile Schoolday task statuses with verified evidence [skip ci]
+- docs(backlog): close SD-009 on automated acceptance [skip ci]
+
+### Features
+
+- Add opt-in native biometric app lock for SD-057
 
 ## schoolday-published/web/v0.0.443/6e992eac29cdaf33d6657e04ba749068471c7997 / v0.0.443
 

@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 800,
+  "total_commit_count": 811,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -7912,6 +7912,147 @@
           "Schoolday: verify signed offline quiz integrity and rollback",
           "Schoolday: stage default-off private class notice pin API",
           "Show read-only notices only in eligible official class rooms"
+        ]
+      }
+    },
+    {
+      "source_sha": "c1f9c1ffd6ccae26ea9a0817c442495a8597dd52",
+      "tags": [
+        "schoolday-published/web/v0.0.444/c1f9c1ffd6ccae26ea9a0817c442495a8597dd52"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 7,
+      "commits": [
+        {
+          "sha": "8273e961b90cffad9c11dd7ec0264417b0acfb7b",
+          "date": "2026-12-18T18:13:25+08:00",
+          "subject": "Expand read-only privacy impact inventory for SD-006"
+        },
+        {
+          "sha": "80d6994ce07cae0762318cdc2821f6a7e1d57083",
+          "date": "2026-12-18T18:31:42+08:00",
+          "subject": "Bind room cache reconciliation to the expected account"
+        },
+        {
+          "sha": "a442c392534273bf2dcadace23092269477388c6",
+          "date": "2026-12-18T21:38:13+08:00",
+          "subject": "docs(backlog): reconcile Schoolday task statuses with verified evidence [skip ci]"
+        },
+        {
+          "sha": "9c19221e4355f72a6245dc7b762bb48fd0c5ddda",
+          "date": "2026-12-18T21:38:45+08:00",
+          "subject": "docs(backlog): close SD-009 on automated acceptance [skip ci]"
+        },
+        {
+          "sha": "b2d7a7f6c5c9e1655e3632b175e2e17e26b561e1",
+          "date": "2026-12-18T21:44:11+08:00",
+          "subject": "Add opt-in native biometric app lock for SD-057"
+        },
+        {
+          "sha": "0e98dd74b82d80687075df0c2370d9568713801f",
+          "date": "2026-12-18T21:49:18+08:00",
+          "subject": "Advance eight Schoolday backlog tasks with focused regression coverage"
+        },
+        {
+          "sha": "c1f9c1ffd6ccae26ea9a0817c442495a8597dd52",
+          "date": "2026-12-18T21:51:26+08:00",
+          "subject": "Advance five more Schoolday tasks and update the implementation tracker"
+        }
+      ],
+      "changes": [
+        "Expand read-only privacy impact inventory for SD-006",
+        "Bind room cache reconciliation to the expected account",
+        "docs(backlog): reconcile Schoolday task statuses with verified evidence [skip ci]",
+        "docs(backlog): close SD-009 on automated acceptance [skip ci]",
+        "Add opt-in native biometric app lock for SD-057",
+        "Advance eight Schoolday backlog tasks with focused regression coverage",
+        "Advance five more Schoolday tasks and update the implementation tracker"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Expand read-only privacy impact inventory for SD-006",
+          "Bind room cache reconciliation to the expected account",
+          "Advance eight Schoolday backlog tasks with focused regression coverage",
+          "Advance five more Schoolday tasks and update the implementation tracker"
+        ],
+        "Documentation": [
+          "docs(backlog): reconcile Schoolday task statuses with verified evidence [skip ci]",
+          "docs(backlog): close SD-009 on automated acceptance [skip ci]"
+        ],
+        "Features": [
+          "Add opt-in native biometric app lock for SD-057"
+        ]
+      }
+    },
+    {
+      "source_sha": "7af9788249e00d9f5d45be2b2e0c740c7ab6601e",
+      "tags": [
+        "schoolday-published/web/v0.0.445/7af9788249e00d9f5d45be2b2e0c740c7ab6601e"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "770bda6f98d155b0d132953b17bd51e59a1b6919",
+          "date": "2026-12-18T21:52:34+08:00",
+          "subject": "Verify Schoolday schema and chat acceptance and harden regression coverage"
+        },
+        {
+          "sha": "5b8e259fec7c9dfcbe03865afd1c0d6cdfae3bc9",
+          "date": "2026-12-18T21:54:21+08:00",
+          "subject": "Extend offline game and signed quiz checks with iOS revocation coverage"
+        },
+        {
+          "sha": "7af9788249e00d9f5d45be2b2e0c740c7ab6601e",
+          "date": "2026-12-18T21:55:58+08:00",
+          "subject": "Normalize institution registration names across Schoolday clients"
+        }
+      ],
+      "changes": [
+        "Verify Schoolday schema and chat acceptance and harden regression coverage",
+        "Extend offline game and signed quiz checks with iOS revocation coverage",
+        "Normalize institution registration names across Schoolday clients"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Verify Schoolday schema and chat acceptance and harden regression coverage",
+          "Extend offline game and signed quiz checks with iOS revocation coverage",
+          "Normalize institution registration names across Schoolday clients"
+        ]
+      }
+    },
+    {
+      "source_sha": "ee0516a80e3d097910e827e69256ad9a7aa57933",
+      "tags": [
+        "schoolday-published/web/v0.0.446/ee0516a80e3d097910e827e69256ad9a7aa57933"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "ee0516a80e3d097910e827e69256ad9a7aa57933",
+          "date": "2026-12-18T21:57:34+08:00",
+          "subject": "Wait for exact offline shell cache visibility after navigation"
+        }
+      ],
+      "changes": [
+        "Wait for exact offline shell cache visibility after navigation"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Wait for exact offline shell cache visibility after navigation"
         ]
       }
     }
