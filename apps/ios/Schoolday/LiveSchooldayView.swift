@@ -1,5 +1,6 @@
 import SwiftUI
 import AVKit
+import AVFoundation
 import StoreKit
 import CryptoKit
 import UIKit
@@ -1081,7 +1082,10 @@ private struct LiveInstitutionThread:View {
     @State private var showMembers=false
     @State private var unavailable=""
     @State private var showUnavailable=false
+    @Environment(\.openURL) private var openCameraSettings
     @State private var showCamera=false
+    @State private var cameraSettingsSuggested=false
+    @State private var cameraRequest:Task<Void,Never>?
     @State private var showPhotos=false
     @State private var photoItem:PhotosPickerItem?
     @State private var showDocuments=false
@@ -1107,10 +1111,10 @@ private struct LiveInstitutionThread:View {
     private func chooseAttachment(_ feature:String){
         guard !busy else{return}
         attachmentError=""
+        cameraSettingsSuggested=false
         switch feature {
         case "Camera":
-            if UIImagePickerController.isSourceTypeAvailable(.camera){showCamera=true}
-            else{attachmentError="Camera is unavailable on this device."}
+            openChatCamera()
         case "Photos","Videos":showPhotos=true
         case "Documents":showDocuments=true
         case "Poll":if pollsReady{activityCreator = .poll}else{attachmentError="Live polls require the updated service. Refresh this chat to retry."}
@@ -1121,6 +1125,40 @@ private struct LiveInstitutionThread:View {
         default:placeholder(feature)
         }
     }
+    @MainActor private func openChatCamera() {
+        guard cameraRequest == nil, !showCamera, !busy, !accessDenied, room.canPost else { return }
+        let state = ChatCameraAccess(available: UIImagePickerController.isSourceTypeAvailable(.camera),
+                                     authorization: AVCaptureDevice.authorizationStatus(for: .video))
+        switch state {
+        case .present:
+            showCamera = true
+        case .ask:
+            cameraRequest = Task { @MainActor in
+                _ = await AVCaptureDevice.requestAccess(for: .video)
+                guard !Task.isCancelled else { return }
+                cameraRequest = nil
+                guard !busy, !accessDenied, room.canPost else { return }
+                let resolved = ChatCameraAccess(available: UIImagePickerController.isSourceTypeAvailable(.camera),
+                                                authorization: AVCaptureDevice.authorizationStatus(for: .video))
+                if resolved == .present { showCamera = true }
+                else { showCameraNotice(resolved) }
+            }
+        default:
+            showCameraNotice(state)
+        }
+    }
+
+    private func showCameraNotice(_ access: ChatCameraAccess) {
+        cameraSettingsSuggested = access == .settings
+        switch access {
+        case .settings: attachmentError = "Camera access is off. Open Settings or choose Photos instead."
+        case .restricted: attachmentError = "Camera access is restricted on this device. You can choose Photos instead."
+        case .unavailable: attachmentError = "Camera is unavailable on this device."
+        case .ask: attachmentError = "Camera access wasn’t granted. You can choose Photos instead."
+        case .present: break
+        }
+    }
+
     private func placeholder(_ feature:String){unavailable=feature;showUnavailable=true}
     private var hasMedia:Bool{previewImage != nil || previewVideo != nil}
     private var hasText:Bool{!draft.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty}
@@ -1240,13 +1278,18 @@ private struct LiveInstitutionThread:View {
                     }.padding(6).frame(maxWidth:.infinity).background(Color(red:0.94,green:0.92,blue:0.88))
                 }
                 if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
+                if cameraSettingsSuggested {
+                    Button("Open Camera Settings") {
+                        if let url = URL(string: UIApplication.openSettingsURLString) { openCameraSettings(url) }
+                    }.frame(minHeight:44)
+                }
                 HStack(alignment:.center,spacing:4){
                     Button{attachmentMenu.toggle()}label:{Image(systemName:attachmentMenu ? "keyboard":"plus").font(.title2).frame(width:44,height:44)}.accessibilityLabel("Add attachment").disabled(busy)
                     HStack(spacing:0){
                         TextField("Write a message…",text:$draft,axis:.vertical).accessibilityLabel("Room message").lineLimit(1...4).padding(.leading,12).padding(.vertical,10).disabled(accessDenied || busy)
                         Button{placeholder("Stickers")}label:{Image(systemName:"face.smiling").frame(width:44,height:44)}.accessibilityLabel("Stickers")
                     }.background(Color(uiColor:.systemBackground),in:Capsule())
-                    Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:44,height:44)}.accessibilityLabel("Camera").disabled(busy)
+                    Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:44,height:44)}.accessibilityLabel("Camera").disabled(busy || accessDenied || cameraRequest != nil)
                     if hasText || hasMedia{
                         Button{if hasMedia{enqueueMedia()}else{Task{await send()}}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
                             .buttonStyle(.plain).accessibilityLabel("Send").disabled(accessDenied || busy || (!hasMedia && (!online || !attachmentLabel.isEmpty))).opacity(accessDenied || busy || (!hasMedia && (!online || !attachmentLabel.isEmpty)) ? 0.45 : 1)
@@ -1274,9 +1317,13 @@ private struct LiveInstitutionThread:View {
         }
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
+        .onDisappear { cameraRequest?.cancel(); cameraRequest=nil }
+        .onChange(of: accessDenied) { _, denied in
+            if denied { cameraRequest?.cancel(); cameraRequest=nil; showCamera=false; cameraSettingsSuggested=false }
+        }
         .sheet(isPresented:$showCamera){SchooldayChatCamera{image in
             showCamera=false
-            if let image {
+            if let image, !accessDenied, room.canPost {
                 let ratio=min(1,1024/max(image.size.width,image.size.height,1))
                 let size=CGSize(width:image.size.width*ratio,height:image.size.height*ratio)
                 let format=UIGraphicsImageRendererFormat();format.scale=1
