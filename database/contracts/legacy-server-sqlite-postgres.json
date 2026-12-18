@@ -1,0 +1,74 @@
+{
+  "version": 1,
+  "source": "apps/messaging/migrations",
+  "target": "apps/api/migrations",
+  "purpose": "Schema review only; no importer or production cutover authorization.",
+  "tables": {
+    "users": {
+      "policy": "review_candidate",
+      "columns": ["id", "name", "email", "nric_digest", "created"],
+      "targetOnly": ["welcome_points", "nric_adult_confirmed", "primary_institution_id"],
+      "notes": "Resolve identity collisions and keyed digest compatibility without weakening recovery or collecting raw identifiers. Do not infer eligibility, membership, starting balance, or institution from a default."
+    },
+    "challenges": {
+      "policy": "exclude_transient",
+      "columns": ["id", "email", "kind", "name", "nric_digest", "code_digest", "expires", "attempts"],
+      "targetOnly": ["nric_adult_confirmed", "primary_institution_id"],
+      "notes": "Do not carry challenge state or reusable verification material; plan fresh verification."
+    },
+    "sessions": {
+      "policy": "exclude_transient",
+      "columns": ["digest", "user_id", "expires"],
+      "targetOnly": [],
+      "notes": "Do not carry live session digests; plan verified sign-in."
+    },
+    "limits": {
+      "policy": "exclude_transient",
+      "columns": ["bucket", "count", "expires"],
+      "targetOnly": [],
+      "notes": "Do not transfer ephemeral counters; independently verify destination abuse controls."
+    },
+    "conversations": {
+      "policy": "review_candidate",
+      "columns": ["id", "creator", "target_email", "recipient", "created"],
+      "targetOnly": [],
+      "notes": "Review participant identity, invitation state, and retention. Preserve authorized links only; never reinterpret an invitation as membership."
+    },
+    "messages": {
+      "policy": "review_candidate",
+      "columns": ["seq", "id", "conversation", "sender", "ciphertext", "created"],
+      "targetOnly": [],
+      "notes": "Preserve ciphertext and 64-bit cursor identity if independently approved; verify references and target sequence behavior with no plaintext inspection."
+    },
+    "point_orders": {
+      "policy": "ledger_review_hold",
+      "columns": ["id", "user_id", "package_id", "points", "amount_sen", "provider", "session_id", "payment_id", "status", "created"],
+      "targetOnly": [],
+      "notes": "Do not credit balances or reuse provider references; payment classification and external reconciliation need separate approval."
+    },
+    "point_ledger": {
+      "policy": "ledger_review_hold",
+      "columns": ["id", "user_id", "order_id", "kind", "delta", "created"],
+      "targetOnly": [],
+      "notes": "Verify per-order ownership and signed deltas, not just totals; never mix legacy, earned, sandbox or production points."
+    },
+    "point_reversals": {
+      "policy": "ledger_review_hold",
+      "columns": ["payment_id", "created"],
+      "targetOnly": [],
+      "notes": "Review historical refund references and no-double-settlement handling before any transfer."
+    },
+    "schema_migrations": {
+      "policy": "do_not_copy_engine_metadata",
+      "columns": ["id", "checksum", "applied_at"],
+      "targetOnly": [],
+      "notes": "Each engine keeps its own checksum and timestamp ledger."
+    },
+    "sqlite_sequence": {
+      "policy": "do_not_copy_engine_metadata",
+      "columns": ["name", "seq"],
+      "targetOnly": null,
+      "notes": "SQLite bookkeeping has no PostgreSQL table counterpart; assess target identity sequences separately."
+    }
+  }
+}

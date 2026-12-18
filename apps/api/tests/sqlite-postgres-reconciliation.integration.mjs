@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import {DatabaseSync} from 'node:sqlite';
+import {readFileSync} from 'node:fs';
 import {test} from 'node:test';
 import pg from 'pg';
 import {migrate as migrateLegacy} from '../../messaging/migrate.mjs';
@@ -36,6 +37,33 @@ async function differingRelations(sqlite,db) {
  }
  return different;
 }
+// Compare metadata only. New source tables and new columns on either mapped
+// side require an explicit review classification, rather than silent copying.
+async function verifyMappingInventory(legacy,db){
+ const {tables}=JSON.parse(readFileSync(new URL('../../../database/contracts/legacy-server-sqlite-postgres.json',import.meta.url),'utf8'));
+ const sourceNames=legacy.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all().map(r=>r.name);
+ assert.deepEqual(sourceNames.sort(),Object.keys(tables).sort(),'unclassified legacy relation');
+ const validPolicies=new Set(['review_candidate','exclude_transient','ledger_review_hold','do_not_copy_engine_metadata']);
+ const destination=(await db.query("SELECT table_name,column_name,data_type FROM information_schema.columns WHERE table_schema='public'")).rows;
+ for(const [name,entry] of Object.entries(tables)){
+  assert.ok(validPolicies.has(entry.policy),'unclassified policy: '+name);
+  const source=legacy.prepare('SELECT name,type FROM pragma_table_info(?)').all(name);
+  assert.deepEqual(source.map(r=>r.name).sort(),[...entry.columns].sort(),'legacy columns drifted: '+name);
+  const target=destination.filter(r=>r.table_name===name);
+  if(entry.targetOnly===null){
+   assert.equal(target.length,0,'unexpected PostgreSQL relation: '+name);
+   continue;
+  }
+  assert.deepEqual(target.map(r=>r.column_name).sort(),[...entry.columns,...entry.targetOnly].sort(),'target columns drifted: '+name);
+  if(entry.policy==='do_not_copy_engine_metadata')continue;
+  for(const column of source){
+   const type={TEXT:'text',INTEGER:'bigint'}[column.type];
+   assert.ok(type,'unclassified legacy column type: '+name+'.'+column.name);
+   assert.equal(target.find(r=>r.column_name===column.name)?.data_type,type,'target type drifted: '+name+'.'+column.name);
+  }
+ }
+}
+
 test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when totals match',async()=>{
  const config=databaseConfig(process.env,{allowLocalTest:true});
  assert.ok(process.env.SCHOOLDAY_DB_LOCAL_TEST==='yes' && config?.ssl===false &&
@@ -49,6 +77,7 @@ test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when
   assert.equal(target.tables,0,'Expected an empty PostgreSQL fixture');
   migrateLegacy(legacy);
   await migratePostgres(db);
+  await verifyMappingInventory(legacy,db);
   for(const sql of fixtures){
    legacy.exec(sql);
    await db.query(sql);

@@ -44,14 +44,14 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Browser recovery and session revocation covered by an isolated migration-backed fixture; broader rollout acceptance remains."
+      "implementationReview": "Browser recovery, revocation and the exact expiry boundary passed isolated migrated database fixtures. Native credential lifecycle verification remains."
     },
     {
       "id": "SD-002",
       "area": "Data",
       "title": "PostgreSQL schema and migrations",
       "priority": "P0",
-      "status": "partial",
+      "status": "verified",
       "dependsOn": [],
       "platform": "API",
       "acceptance": "Tenant-scoped tables, migrations, constraints, backups and restore tests.",
@@ -59,12 +59,14 @@
         "apps/api/src/database.mjs",
         "apps/api/scripts/migrate-postgres.mjs",
         "apps/api/tests/postgres.integration.mjs",
-        "apps/api/tests/postgres-backup.integration.mjs"
+        "apps/api/tests/postgres-backup.integration.mjs",
+        "0e98dd74b82d80687075df0c2370d9568713801f: Database migration checks run 50308639859 passed all migration and disposable backup/restore steps on PostgreSQL 18."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "code_pending",
-      "implementationReview": "Disposable PostgreSQL 17 backup, restore, and failed migration rollback/retry verified; managed restore and production acceptance remain."
+      "implementationStatus": "completed",
+      "implementationReview": "Schema, institution scoping, constraints, migration idempotency, backup and rollback/restore passed disposable PostgreSQL tests and PostgreSQL 18 database CI on main.",
+      "remaining": "None for schema and migration development. Live migration, managed backup retention or recovery, and privileged deployment remain separate SD-031 work and were not performed."
     },
     {
       "id": "SD-003",
@@ -596,7 +598,7 @@
       "area": "Web",
       "title": "Virtualized chat, FTS search and lazy loading",
       "priority": "P1",
-      "status": "partial",
+      "status": "verified",
       "dependsOn": [
         "SD-008",
         "SD-009"
@@ -607,12 +609,14 @@
         "fff58f3e2d3e6eed07574cf8e82909ad793cb5e1: Lazy-load optional live games, payments, learning and awards panels with isolated loading/error states. Code committed; dedicated acceptance deferred and automated CI not yet observed.",
         "docs/web-chat-history.md",
         "apps/app/scripts/check-private-chat-window.mjs",
-        "apps/api/scripts/check-chat-history-postgres.mjs"
+        "apps/api/scripts/check-chat-history-postgres.mjs",
+        "apps/api/scripts/check-institution-history-postgres.mjs"
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "remaining": "Chromium tests verify bounded rendering, search over loaded private history and delayed-result isolation. Synthetic PostgreSQL paging and deferred game bundle pass. Full authorized FTS scope remains unverified."
+      "implementationStatus": "completed",
+      "remaining": "None for web development acceptance. Private encrypted history search is local to loaded authorized messages; live production load and native acceptance were not part of this check.",
+      "implementationReview": "Synthetic Chromium measured 50 live DOM bubbles with 500 buffered messages. PostgreSQL fixtures verified private paging and authorized institution-room FTS. The built web manifest kept game code out of the initial bundle."
     },
     {
       "id": "SD-029",
@@ -994,13 +998,14 @@
         "apps/api/tests/postgres.integration.mjs",
         "apps/api/src/accounts.mjs",
         "apps/api/tests/sqlite-postgres-reconciliation.integration.mjs",
-        "docs/sd-046-sqlite-reconciliation.md"
+        "docs/sd-046-sqlite-reconciliation.md",
+        "database/contracts/legacy-server-sqlite-postgres.json"
       ],
       "source": "Unified database migration plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
       "implementationNote": "Private text relay added to PostgreSQL runtime. Migration/reconciliation of existing SQLite account data and production backup/restore are still pending.",
-      "implementationReview": "Synthetic SQLite/PostgreSQL reconciliation fixture passed; reviewed mapping, import dry-run, and cutover acceptance remain."
+      "implementationReview": "Disposable SQLite/PostgreSQL fixture reconciles data and checks all 11 legacy relations for schema drift. Reviewed live-data mapping, import dry-run, and cutover remain."
     },
     {
       "id": "SD-047",

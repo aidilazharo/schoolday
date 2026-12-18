@@ -552,6 +552,19 @@ test('email recovery consumes its code and atomically revokes only the recovered
   assert.match(logout.cookie,/^__Host-schoolday_session=; Max-Age=0; Path=\/; Secure; HttpOnly; SameSite=Strict$/);
   assert.equal((await browserSession(newCookie)).status,401);
   assert.equal((await call('session',undefined,unaffected.token)).status,200);
+
+  // A read must not silently extend another account's legitimate session.
+  now=unaffected.expiresAt-1;
+  const beforeExpiry=await call('session',undefined,unaffected.token);
+  assert.equal(beforeExpiry.status,200);
+  assert.equal(beforeExpiry.data.expiresAt,unaffected.expiresAt);
+  assert.equal(beforeExpiry.data.user.id,unaffected.user.id);
+  now=unaffected.expiresAt;
+  const expired=await call('session',undefined,unaffected.token);
+  assert.equal(expired.status,401);
+  assert.equal(expired.cookie,null);
+  assert.equal('user' in expired.data,false);
+  assert.equal('token' in expired.data,false);
 });
 
 

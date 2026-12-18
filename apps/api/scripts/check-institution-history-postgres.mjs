@@ -112,6 +112,29 @@ try{
    });
    return {status:result.status,body:await result.json(),cache:result.headers.get('cache-control')};
   };
+  const searchRoom=async(query,{tok=token,room='room',before}={})=>{
+   const result=await fetch('http://127.0.0.1:'+server.address().port+'/v1/rooms/'+room+'/history-search',{
+    method:'POST',headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},
+    body:JSON.stringify({query,...(before===undefined?{}:{before})})
+   });
+   return {status:result.status,body:await result.json(),cache:result.headers.get('cache-control')};
+  };
+  const found=await searchRoom('  fixture  ');
+  assert.equal(found.status,200);
+  assert.equal(found.cache,'no-store');
+  assert.equal(found.body.messages.length,50);
+  const older=await searchRoom('fixture',{before:found.body.nextBefore});
+  assert.equal(older.status,200);
+  assert.equal(older.body.messages.length,50);
+  assert.equal(new Set([...found.body.messages,...older.body.messages].map(m=>m.id)).size,100);
+  assert.deepEqual((await searchRoom('fixture 52')).body.messages,[]);
+  assert.deepEqual((await searchRoom('fixture 52',{tok:teacherToken})).body.messages.map(m=>m.id),[idFor(52)]);
+  assert.deepEqual((await searchRoom('fixture 53',{tok:teacherToken})).body.messages,[]);
+  assert.deepEqual((await searchRoom('other room')).body.messages,[]);
+  assert.deepEqual((await searchRoom('other room',{room:'other-room'})).body.messages.map(m=>m.id),[unrelated]);
+  assert.equal((await searchRoom('fixture',{tok:null})).status,401);
+  assert.equal((await searchRoom('fixture',{tok:expired})).status,401);
+  assert.equal((await searchRoom('fixture',{tok:outside})).status,404);
   assert.deepEqual(await send({ids:known}),{status:200,body:{removeIds:known.slice(1)},cache:'no-store'});
   assert.equal((await send({ids:known,tok:null})).status,401);
   assert.equal((await send({ids:known,tok:expired})).status,401);
@@ -130,9 +153,11 @@ try{
   assert.equal((await send({ids:[idFor(51),idFor(51)]})).status,400);
   await db.exec("UPDATE institution_room_members SET active=false WHERE user_id='member' AND room_id='room'");
   assert.equal((await send({ids:known})).status,404);
+  assert.equal((await searchRoom('fixture',{before:found.body.nextBefore})).status,404);
   await db.exec("UPDATE institution_room_members SET active=true WHERE user_id='member' AND room_id='room'");
   await db.exec("ALTER TABLE room_message_hides RENAME TO fixture_room_hides");
   assert.equal((await send({ids:known})).status,503);
+  assert.equal((await searchRoom('fixture')).status,503);
   await db.exec("ALTER TABLE fixture_room_hides RENAME TO room_message_hides");
  }finally{
   server.closeAllConnections();

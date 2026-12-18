@@ -13,3 +13,20 @@ rows, opens a production connection, or reports private field values.
 A future transfer still needs a separately reviewed mapping and dry-run,
 reference and content verification, verified cleanup/rollback, and an explicit
 policy for secrets, sessions, other transient rows, and PostgreSQL sequences.
+
+
+## Mapping review boundary
+
+The [schema inventory](../database/contracts/legacy-server-sqlite-postgres.json)
+classifies every legacy server relation, including authentication transients,
+held payment records, and engine metadata. CI checks migrated catalog metadata
+for unclassified legacy relations and changed columns or mapped types. Tables
+created only by the PostgreSQL application are outside the legacy transfer
+scope; existing target records are never overwritten by this checklist.
+
+Review candidates are not approved imports. SQLite may permit a null value in
+some text primary-key declarations where PostgreSQL rejects it. Future
+preflight must check real-world integrity under separate authorization, reject
+ambiguous identifiers and mismatched ownership, preserve or explicitly retire
+64-bit message cursors, and evaluate destination defaults independently. The
+fixture reads only catalogs and independently seeded synthetic rows.
