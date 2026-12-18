@@ -13,3 +13,10 @@ The API abbreviates the six requested school prefixes and removes UIA/UIAM from 
 ## Institution-specific logos
 
 The existing three bundled logos remain. All three clients now resolve additional artwork by exact institution ID, not by a name or school-type guess. Missing logos use the original initials avatar. The reviewed official source registry is `shared/branding/institution-logo-sources.json` (IIUM and UPM); UniKL is pending approval per its official branding page. On an internet-enabled maintenance machine with Pillow installed, run `python3 scripts/import-institution-logo.py --fetch-known` to import the reviewed assets; check and commit both updated source JSON files after inspecting the artwork. For any other school or MRSM with verified and authorized local artwork, use `python3 scripts/import-institution-logo.py --id my-mrsm-dungun --file /path/to/logo.png` (replace the example with the actual matched ID and file). Standard build generators then bundle the logos offline for web, iOS and Android. No client makes requests to third-party logo hosts. Logos identify community groups and do not imply affiliation or endorsement.
+
+Registration uses the same display prefixes on all three clients for bundled,
+cached, and online records. Search accepts the original catalogue name, the
+display abbreviation (including SJKC/SJKT), and the UIA/UIAM/IIUM aliases for
+the unchanged `my-uia` record. Search still submits the selected stable
+institution ID. This does not change group/notification logo selection,
+introduce any image download, or certify additional official crests.

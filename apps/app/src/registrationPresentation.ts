@@ -1,3 +1,4 @@
+import {registrationInstitutionName} from './registrationInstitutionNames';
 import type {PublicInstitution} from './institutionCacheTypes';
 import directoryRaw from './data/malaysia-institutions.json?raw';
 import mrsmRaw from './data/malaysia-mrsm.json?raw';
@@ -12,11 +13,10 @@ const featured:PublicInstitution[]=[{"id":"my-smk-cyberjaya","name":"SMK Cyberja
 function bundledInstitutions():PublicInstitution[]{
  const merged=new Map(featured.map(r=>[r.id,r]));
  const source=JSON.parse(directoryRaw) as {schools:[string,string,string,string,string][];universities:[string,string,string,string][]};
- const normalize=(n:string)=>n.replace(/^SEKOLAH JENIS KEBANGSAAN\s*\(\s*(?:TAMIL|T)\s*\)/i,'SJK(T)').replace(/^SEKOLAH JENIS KEBANGSAAN\s*\(\s*(?:CINA|C)\s*\)/i,'SJK(C)').replace(/^SEKOLAH MENENGAH KEBANGSAAN\b/i,'SMK').replace(/^SEKOLAH KEBANGSAAN\b/i,'SK');
- for(const [id,name,code,level,state] of source.schools)merged.set(id,{id,name:normalize(name),code,level,state,kind:'school',featured:merged.has(id)});
- for(const [id,name,kind] of source.universities)merged.set(id,{id,name,kind,level:'higher',featured:merged.has(id)});
+ for(const [id,name,code,level,state] of source.schools)merged.set(id,{id,name:registrationInstitutionName(name),canonicalName:name,code,level,state,kind:'school',featured:merged.has(id)});
+ for(const [id,name,kind] of source.universities)merged.set(id,{id,name:registrationInstitutionName(name),canonicalName:name,kind,level:'higher',featured:merged.has(id)});
  const existing=new Set([...merged.values()].map(r=>r.name.trim().toUpperCase()));
- for(const [id,name,state] of (JSON.parse(mrsmRaw) as {schools:[string,string,string][]}).schools)if(!merged.has(id)&&!existing.has(name.toUpperCase()))merged.set(id,{id,name,state,kind:'school',level:'secondary',featured:false});
+ for(const [id,name,state] of (JSON.parse(mrsmRaw) as {schools:[string,string,string][]}).schools)if(!merged.has(id)&&!existing.has(name.toUpperCase()))merged.set(id,{id,name,state,canonicalName:name.startsWith('MRSM ')?'MAKTAB RENDAH SAINS MARA '+name.slice(5):name,kind:'school',level:'secondary',featured:false});
  return [...merged.values()].sort((a,b)=>Number(b.featured)-Number(a.featured)||a.name.localeCompare(b.name,'en-MY'));
 }
 export const offlineInstitutions=bundledInstitutions();

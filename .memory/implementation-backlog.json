@@ -1555,12 +1555,15 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Normalize requested abbreviations and UIAM name in directory, joined chats, rankings where authorized and all native views; migration 013 production verification; confirm MRSM catalogue and official logos, import permitted exact-ID assets, initials fallback, no third-party client image calls. Local public catalogue search on all platforms, version checks and offline restart tests.",
       "evidence": [
-        "Migration 013 and logo importer committed previously; live migration and expanded logo assets remain pending."
+        "Migration 013 and logo importer committed previously; live migration and expanded logo assets remain pending.",
+        "apps/app/tests/registration-institution-names.test.mts",
+        "apps/ios/SchooldayTests/RegistrationInstitutionNamesTests.swift",
+        "docs/malaysia-institution-groups.md"
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Registration names and aliases normalized for web, Android and iOS without changing institution IDs or crest fallbacks. Node and Kotlin tests passed; Swift source parsed. All-view logo consistency, native XCTest and live migration verification are separate pending checks."
     },
     {
       "id": "SD-075",
