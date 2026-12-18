@@ -78,3 +78,14 @@ jobs:
       - name: Test PostgreSQL account pilot with mock email delivery
         working-directory: apps/api
         run: node --test tests/postgres.integration.mjs
+      - name: Restore a disposable PostgreSQL backup and verify constraints
+        working-directory: apps/api
+        env:
+          DATABASE_URL: postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday_fixture_backup_admin?sslmode=disable
+          SCHOOLDAY_POSTGRES_FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          # Use the same PostgreSQL major version for all fixture tools.
+          docker exec --env PGUSER --env PGPASSWORD --env PGCONNECT_TIMEOUT=5 \
+            "$SCHOOLDAY_POSTGRES_FIXTURE_CONTAINER" \
+            createdb --host=127.0.0.1 --no-password schoolday_fixture_backup_admin
+          node --test tests/postgres-backup.integration.mjs

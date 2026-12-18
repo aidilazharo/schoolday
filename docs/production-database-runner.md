@@ -27,6 +27,13 @@ Run `bash scripts/server-runner.sh db-migrate`. The manager applies the reviewed
 
 Then run `bash scripts/server-runner.sh db-verify` and `bash scripts/server-runner.sh db-permissions`. A pre-existing unsafe runtime grant (schema CREATE, ledger writes, scan approval) requires separate administrator review; the manager will not silently revoke unrelated access. It resolves actual identity sequence names.
 
+## Verify a managed backup before approving a migration
+
+1. Record the source cluster, database, backup identifier, and recovery timestamp in the restricted operations record. Use a backup within the approved recovery point window. Do not put credentials, dumps, or row contents into Git, CI artifacts, or chat.
+2. Restore into a separate, access-restricted recovery target, never over the source. Keep the target disconnected from production applications, queues, payment providers, and notifications. For a logical archive, record a SHA-256 checksum when it is created and verify it before restoring. A provider-managed snapshot does not require exporting its contents.
+3. On the recovery target, compare the schema migration manifest and aggregate account, institution-room, and ledger reconciliation results against the agreed reference at the recovery timestamp. Verify expected ownership and runtime grants separately; the synthetic CI test deliberately omits ownership and grants. Record restore elapsed time against the approved recovery time objective.
+4. If the restore or reconciliation fails, leave migration backup approval unset and investigate. After a successful rehearsal, remove the recovery target according to the approved retention policy; changing the production target or promoting the restore is a separate decision.
+
 ## Automation and deployment
 
 - The existing cloud-check invokes read-only schema and grant checks if the migration configuration exists. Set SCHOOLDAY_DB_AUTO_MIGRATE=yes only after approving the exact plan and confirming a backup. A different plan is never automatically approved. Automatic migration uses the same atomic path; a healthy approved database does not need further GRANT statements.

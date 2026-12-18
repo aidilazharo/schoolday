@@ -1,0 +1,117 @@
+import assert from 'node:assert/strict';
+import {spawnSync} from 'node:child_process';
+import {randomBytes} from 'node:crypto';
+import {test} from 'node:test';
+import pg from 'pg';
+import {databaseConfig} from '../src/database.mjs';
+import {migrate} from '../scripts/migrate-postgres.mjs';
+
+const container=process.env.SCHOOLDAY_POSTGRES_FIXTURE_CONTAINER;
+const fromCI=process.env.GITHUB_ACTIONS==='true';
+function fixtureConnection() {
+ const value=databaseConfig(process.env,{allowLocalTest:true});
+ assert.ok(process.env.SCHOOLDAY_DB_LOCAL_TEST==='yes'&&value?.ssl===false&&
+  ['localhost','127.0.0.1'].includes(value.host)&&value.database==='schoolday_fixture_backup_admin',
+  'An explicit loopback schoolday_fixture_backup_admin database is required');
+ if(fromCI||container)assert.ok(fromCI&&/^[a-f0-9]{64}$/.test(container??''),'Expected the isolated CI service container ID');
+ return value;
+}
+function runTool(program,args,config,input){
+ // Never inherit credentials/settings that could reroute the operation.
+ const env={
+   PATH:process.env.PATH||'/usr/bin:/bin',LC_ALL:'C', PGPASSFILE:'/dev/null',
+   PGCONNECT_TIMEOUT:'5',PGHOST:container?'127.0.0.1':config.host,PGPORT:container?'5432':String(config.port),
+   PGUSER:config.user,PGPASSWORD:config.password,PGDATABASE:config.database,PGSSLMODE:'disable',
+ };
+ const command=container?'docker':program;
+ const flags=container?['exec','-i',...Object.keys(env).filter(k=>k.startsWith('PG')).flatMap(k=>['--env',k]),container,program,...args]:args;
+ const result=spawnSync(command,flags,{env,input,timeout:30000,maxBuffer:16*1024*1024});
+ if(result.error||result.signal)throw Error(program+' could not start or complete');
+ return result;
+}
+async function snapshot(db){
+ const statements=[
+  'SELECT id,checksum,applied_at::text FROM schema_migrations ORDER BY id',
+  "SELECT m.room_id,m.user_id,m.role,r.institution_id,m.can_post FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id WHERE m.room_id LIKE 'fixture-room-%' ORDER BY m.room_id,m.user_id",
+  "SELECT seq,id,room_id,sender_id,body FROM institution_room_messages WHERE room_id LIKE 'fixture-room-%' ORDER BY seq",
+  "SELECT id,user_id,order_id,kind,delta FROM point_ledger WHERE user_id LIKE 'fixture-user-%' ORDER BY id",
+  "SELECT id,email,welcome_points FROM users WHERE id LIKE 'fixture-user-%' ORDER BY id",
+ ];
+ return Promise.all(statements.map(sql=>db.query(sql).then(result=>result.rows)));
+}
+
+test('PostgreSQL restores a synthetic backup independently and rejects a truncated archive',async()=>{
+ const cfg=fixtureConnection();
+ const admin=new pg.Client(cfg);
+ const suffix=randomBytes(6).toString('hex');
+ const created=[];
+ const open=[];
+ try {
+  await admin.connect();
+  const {rows:[id]}=await admin.query("SELECT current_database() AS name, to_regclass('public.users') IS NULL AS empty");
+  assert.equal(id.name,'schoolday_fixture_backup_admin');
+  assert.equal(id.empty,true,'The fixture admin database must not hold Schoolday accounts');
+  for(const label of ['source','restore','corrupt']){
+   const database='schoolday_fixture_'+label+'_'+suffix;
+   await admin.query('CREATE DATABASE '+database+' TEMPLATE template0');
+   created.push(database);
+   open.push(new pg.Pool({...cfg,database,query_timeout:5000}));
+  }
+  const [source,restored,corrupt]=open;
+  await migrate(source);
+  await source.query(`
+   INSERT INTO institutions(id,name,kind) VALUES ('fixture-campus-a','Campus A','school'),('fixture-campus-b','Campus B','school');
+   INSERT INTO institution_rooms(id,institution_id,name,kind) VALUES
+    ('fixture-room-a','fixture-campus-a','Class A','class'),('fixture-room-b','fixture-campus-b','Class B','class');
+   INSERT INTO users(id,name,email,nric_digest,created,welcome_points) VALUES
+    ('fixture-user-a','Fixture A','alpha@example.invalid','fixture-digest-a',1,0),
+    ('fixture-user-b','Fixture B','beta@example.invalid','fixture-digest-b',1,0);
+   INSERT INTO institution_room_members(room_id,user_id,role,can_post) VALUES
+    ('fixture-room-a','fixture-user-a','student',true),('fixture-room-b','fixture-user-b','teacher',true);
+   INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) VALUES
+    ('fixture-message-a','fixture-room-a','fixture-user-a','Message A',1),
+    ('fixture-message-b','fixture-room-b','fixture-user-b','Message B',2);
+   INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,status,created)
+     VALUES('fixture-order-a','fixture-user-a','points_100',100,1000,'stripe','paid',1);
+   INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created)
+     VALUES('fixture-ledger-a','fixture-user-a','fixture-order-a','credit',100,1);
+  `);
+  const expected=await snapshot(source);
+  assert.deepEqual(expected[1].map(row=>[row.institution_id,row.user_id]),[
+   ['fixture-campus-a','fixture-user-a'],['fixture-campus-b','fixture-user-b'],
+  ]);
+  assert.deepEqual(expected[3].map(row=>row.delta),['100']);
+  const destination=database=>({...cfg,database});
+  const dump=runTool('pg_dump',['--format=custom','--no-password'],destination(created[0]));
+  assert.equal(dump.status,0,'pg_dump must finish successfully');
+  assert.equal(dump.stdout.subarray(0,5).toString(),'PGDMP');
+  const restoreArgs=['--exit-on-error','--single-transaction','--no-owner','--no-privileges','--no-password'];
+  // An explicit database name is required by pg_restore to perform a real restore.
+  const good=runTool('pg_restore',[...restoreArgs,'--dbname='+created[1]],destination(created[1]),dump.stdout);
+  assert.equal(good.status,0,'pg_restore must finish successfully');
+  assert.deepEqual(await snapshot(restored),expected);
+  await migrate(restored);
+  assert.deepEqual(await snapshot(restored),expected,'migrations remain idempotent after restoring');
+  await assert.rejects(restored.query("INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES('duplicate','fixture-user-a','fixture-order-a','credit',100,1)"),{code:'23505'});
+  await assert.rejects(restored.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES('fixture-room-missing','fixture-user-a','student')"),{code:'23503'});
+  await assert.rejects(restored.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES('fixture-room-b','fixture-user-a','invalid')"),{code:'23514'});
+  const next=await restored.query("INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) VALUES('next','fixture-room-a','fixture-user-a','After restore',3) RETURNING seq");
+  assert.ok(BigInt(next.rows[0].seq)>BigInt(expected[2].at(-1).seq),'restored identity sequence must continue');
+  const bad=runTool('pg_restore',[...restoreArgs,'--dbname='+created[2]],destination(created[2]),dump.stdout.subarray(0,Math.floor(dump.stdout.length/2)));
+  assert.ok(bad.status!==null&&bad.status!==0,'A corrupted archive must fail');
+  const {rows:[empty]}=await corrupt.query("SELECT count(*)::int AS remaining FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'");
+  assert.equal(empty.remaining,0,'failed restore must not leave schema objects behind');
+  assert.deepEqual(await snapshot(source),expected,'backup leaves its source unchanged');
+ }finally{
+  await Promise.allSettled(open.map(pool=>pool.end()));
+  try {
+   const errors=[];
+   for(const name of created.reverse()){
+    try { await admin.query('DROP DATABASE '+name); }
+    catch(error){errors.push(error);}
+   }
+   if(errors.length)throw new AggregateError(errors,'Failed to clean up one or more disposable fixture databases');
+  }
+  finally { await admin.end(); }
+ }
+});

@@ -23,3 +23,11 @@ The runner uses an advisory lock, checksums and transaction per migration. It do
 
 ## Publishing and outstanding work
 Hourly source-change gates include the shared local schema contract. Local migration startup runs after app installation. Existing API Docker deployment remains manual; the SQLite schema upgrades on its next start. The managed PostgreSQL data migration, native instrumentation/browser upgrade tests, full offline synchronization and staged API cutover remain pending. Never authorize monetary actions using cached data.
+
+## Disposable PostgreSQL backup and restore verification
+
+Database CI uses synthetic records to make a custom-format backup and restore it into a separate disposable database. It checks account rows, institution memberships, message sequence IDs, and ledger entries; verifies that foreign-key, membership-role, and uniqueness constraints still reject invalid data; and reruns migrations without changing the migration ledger. It also attempts to restore a truncated copy in one transaction and checks that no partial schema remains. CI uses the PostgreSQL service container's own backup clients. The synthetic archive stays in memory and is not uploaded or kept.
+
+To run locally, provide matching `pg_dump` and `pg_restore` clients on PATH and an isolated PostgreSQL instance with an empty database named `schoolday_fixture_backup_admin`. Configure the loopback `DATABASE_URL` for that instance with `sslmode=disable`, set `SCHOOLDAY_DB_LOCAL_TEST=yes`, and run `node --test tests/postgres-backup.integration.mjs` from `apps/api`. Use only test credentials with permission to create databases on that local instance. The test creates and cleans up only its own uniquely named fixtures.
+
+The synthetic rehearsal does not verify managed backup retention, point-in-time recovery, or production roles and grants. Follow the [production recovery procedure](production-database-runner.md#verify-a-managed-backup-before-approving-a-migration) for those checks.
