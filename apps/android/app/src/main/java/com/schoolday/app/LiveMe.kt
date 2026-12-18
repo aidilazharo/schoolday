@@ -18,6 +18,10 @@ import java.util.UUID
 
 internal val liveMeModules=setOf("FamilyControls","Security","Support")
 private const val root="/v1/auth/me"
+private const val privacyPath=root+"/privacy/requests"
+private fun privacyLabel(kind:String)=if(kind=="delete")"Request account deletion" else "Request data export"
+private fun privacyExplanation(kind:String)=if(kind=="delete")"Schoolday will review the request. This does not immediately delete your account." else "Schoolday will review the request and contact you to arrange secure delivery."
+private fun privacyStatus(status:String)=when(status){"submitted"->"Submitted";"in_review"->"In review";"closed"->"Closed";else->"Unknown status"}
 private val categories=listOf("technical","safety","account","privacy","feedback")
 @Composable internal fun LiveMe(module:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit){
  val scope=rememberCoroutineScope()
@@ -33,12 +37,18 @@ private val categories=listOf("technical","safety","account","privacy","feedback
  var error by remember{mutableStateOf("")}
  var notice by remember{mutableStateOf("")}
  var revision by remember{mutableIntStateOf(0)}
- var revoke by remember{mutableStateOf(false)}
+ var revoke by remember(token,module){mutableStateOf(false)}
+ var privacy by remember(token,module){mutableStateOf<JSONObject?>(null)}
+ var privacyConfirmation by remember(token,module){mutableStateOf<String?>(null)}
  fun date(n:Long)=DateFormat.getDateTimeInstance().format(Date(n))
  fun open(uri:String){try{context.startActivity(Intent(Intent.ACTION_VIEW,Uri.parse(uri)))}catch(_:Exception){error="Unable to open link"}}
  LaunchedEffect(module,token,revision){
-  loading=true;error=""
-  try{data=LiveTransport.request(root+when(module){"FamilyControls"->"/family";"Security"->"/settings";else->"/support"},token=token)}
+  loading=true;error="";data=null;privacy=null
+  try{
+   data=LiveTransport.request(root+when(module){"FamilyControls"->"/family";"Security"->"/settings";else->"/support"},token=token)
+   if(module=="Security")try{privacy=LiveTransport.request(privacyPath,token=token)}
+   catch(e:CancellationException){throw e}catch(_:Exception){/* Keep policy and contact fallback for older servers. */}
+  }
   catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to load account settings"}finally{loading=false}
  }
  fun run(action:suspend ()->Unit){if(busy)return;busy=true;error="";notice="";scope.launch{try{action();revision++}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Request failed"}finally{busy=false}}}
@@ -75,7 +85,19 @@ private val categories=listOf("technical","safety","account","privacy","feedback
     for(i in 0 until sessions.length()){val r=sessions.getJSONObject(i);val current=r.getBoolean("current");if(!current)other=true;Text((if(current)"This session" else "Other session")+" · Expires "+date(r.getLong("expiresAt")))}
     Button(onClick={revoke=true},enabled=!busy&&other){Text("Sign out other sessions")}
    }
-   TextButton(onClick={open("https://schoolday.my/privacy/")}){Text("Privacy policy and account deletion")}
+   Text("Privacy and account data",style=MaterialTheme.typography.titleMedium)
+   Text("Schoolday reviews these requests. Submitting a request does not immediately delete your account or download your data.")
+   val privacyRequests=privacy?.optJSONArray("requests")
+   if(privacyRequests!=null){
+    OutlinedButton(onClick={privacyConfirmation="export"},enabled=!busy){Text(privacyLabel("export"))}
+    OutlinedButton(onClick={privacyConfirmation="delete"},enabled=!busy){Text(privacyLabel("delete"))}
+    for(i in 0 until privacyRequests.length()){
+     val r=privacyRequests.getJSONObject(i)
+     Text(privacyLabel(r.getString("kind"))+" · "+privacyStatus(r.getString("status"))+" · "+date(r.getLong("created")))
+     Text("Reference: "+r.getString("reference"),style=MaterialTheme.typography.bodySmall)
+    }
+   }else if(!loading)TextButton(onClick={open("mailto:cs@schoolday.my")}){Text("In-app requests unavailable. Contact support.")}
+   TextButton(onClick={open("https://schoolday.my/privacy/")}){Text("Privacy policy")}
   }else{
    Text("For immediate danger, contact local emergency services. Do not include passwords, login codes, NRIC or private messages.")
    TextButton(onClick={open("mailto:cs@schoolday.my")}){Text("Contact cs@schoolday.my")}
@@ -92,6 +114,15 @@ private val categories=listOf("technical","safety","account","privacy","feedback
    }
   }
   OutlinedButton(onClick={revision++},enabled=!busy&&!loading){Text("Refresh")}
+ }
+ privacyConfirmation?.let{kind->
+  AlertDialog(onDismissRequest={privacyConfirmation=null},title={Text(privacyLabel(kind)+"?")},
+   text={Text(privacyExplanation(kind))},
+   confirmButton={TextButton(onClick={privacyConfirmation=null;run{
+    val r=LiveTransport.request(privacyPath,JSONObject().put("kind",kind).put("confirmed",true),token)
+    notice=(if(r.getBoolean("alreadyOpen"))"A request is already open." else "Request submitted for review.")+" Reference: "+r.getJSONObject("request").getString("reference")
+   }}){Text("Submit request")}},
+   dismissButton={TextButton(onClick={privacyConfirmation=null}){Text("Cancel")}})
  }
  if(revoke)AlertDialog(onDismissRequest={revoke=false},title={Text("Sign out every other session?")},confirmButton={TextButton(onClick={revoke=false;run{val r=LiveTransport.request(root+"/sessions/revoke-others",JSONObject(),token);notice="Revoked "+r.getInt("revoked")+" other sessions."}}){Text("Sign out others")}},dismissButton={TextButton(onClick={revoke=false}){Text("Cancel")}})
 }

@@ -39,7 +39,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
   const schemaHealth=createSchemaHealth(pool,{timeoutMs:schemaHealthTimeoutMs});
   const paymentHealth=createPaymentHealth({pool,accountRoutes,env:paymentEnv,preflight:paymentPreflight});
   const registrationOpen = Boolean(accountRoutes && registrationEnabled);
-  const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateStorage:Boolean(accountRoutes&&storage.available),storageUploads:Boolean(accountRoutes&&storage.available&&storage.uploadsEnabled),institutionRooms:Boolean(accountRoutes && institutionRoomsEnabled),privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
+  const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateStorage:Boolean(accountRoutes&&storage.available),storageUploads:Boolean(accountRoutes&&storage.available&&storage.uploadsEnabled),institutionRooms:Boolean(accountRoutes && institutionRoomsEnabled),accountBoundGroupJoin:Boolean(accountRoutes && institutionRoomsEnabled),privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
   // Keep public diagnostics coarse; never expose credentials, errors or account records.
   let cachedHealth=null, healthAt=0, healthPending=null;
   async function serviceHealth(){

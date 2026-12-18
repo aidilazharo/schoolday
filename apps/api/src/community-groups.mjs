@@ -4,6 +4,10 @@ export async function communityRoute({req,res,path,u,pool,transaction,rate,one,s
  const joining=path==='/v1/rooms/community/join';
  const match=/^\/v1\/rooms\/(community-[a-f0-9]{64})\/community$/.exec(path);
  if(!joining&&!match)return false;
+ // A queued browser request can outlive a cookie change in another tab.
+ // Keep older/natively authenticated clients compatible when no guard is sent.
+ const expectedAccount=req.headers?.['x-schoolday-expected-account'];
+ if(joining&&expectedAccount!==undefined&&expectedAccount!==u.id)fail(409,'Account changed; reopen Schoolday and try again.');
  stage('migration-check');
  const installed=await one(pool,'SELECT id FROM schema_migrations WHERE id=$1',['005-community-groups.sql']);
  if(!installed)fail(503,'Group joining unavailable: database migration 005 has not been applied.');

@@ -5,20 +5,34 @@ export type {MeModule} from './liveModuleIds';
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 type Link={id:string;outgoing:boolean;contact:string;name:string;status:string;expiresAt:number;institutions:string[]};
 type Sessions={sessions:{expiresAt:number;current:boolean}[];sessionDays:number};
+type PrivacyKind='export'|'delete';
+type PrivacyRequest={reference:string;kind:PrivacyKind;status:'submitted'|'in_review'|'closed';created:number};
 type Ticket={id:string;category:string;subject:string;details:string;status:string;created:number};
 const root='/v1/auth/me';
+const privacyPath=root+'/privacy/requests';
+const privacyLabels={export:'Request data export',delete:'Request account deletion'} as const;
+const privacyStatus={submitted:'Submitted',in_review:'In review',closed:'Closed'} as const;
 const categories=['technical','safety','account','privacy','feedback'];
 const labels={FamilyControls:'Family',Security:'Settings',Support:'Help & safety'};
 export function LiveMe({module,token,request,onBack}:{module:MeModule;token:string;request:Request;onBack:()=>void}){
  const [links,setLinks]=useState<Link[]>([]),[sessions,setSessions]=useState<Sessions|null>(null),[tickets,setTickets]=useState<Ticket[]>([]);
+ const [privacy,setPrivacy]=useState<PrivacyRequest[]>([]),[privacyAvailable,setPrivacyAvailable]=useState(false);
  const [email,setEmail]=useState(''),[category,setCategory]=useState('technical'),[subject,setSubject]=useState(''),[details,setDetails]=useState(''),[ticketId,setTicketId]=useState('');
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[revision,setRevision]=useState(0);
- useEffect(()=>{let active=true;setLoading(true);setError('');(async()=>{try{
+ useEffect(()=>{let active=true;setLoading(true);setError('');setSessions(null);setPrivacy([]);setPrivacyAvailable(false);(async()=>{try{
   if(module==='FamilyControls'){const r=await request<{links:Link[]}>(root+'/family',undefined,token);if(active)setLinks(r.links)}
-  else if(module==='Security'){const r=await request<Sessions>(root+'/settings',undefined,token);if(active)setSessions(r)}
+  else if(module==='Security'){
+   const r=await request<Sessions>(root+'/settings',undefined,token);if(active)setSessions(r);
+   try{const next=await request<{requests:PrivacyRequest[]}>(privacyPath,undefined,token);if(active){setPrivacy(next.requests);setPrivacyAvailable(true)}}catch{/* Older servers retain the policy/contact fallback. */}
+  }
   else{const r=await request<{requests:Ticket[]}>(root+'/support',undefined,token);if(active)setTickets(r.requests)}
  }catch(e){if(active)setError(e instanceof Error?e.message:'Unable to load account settings')}finally{if(active)setLoading(false)}})();return()=>{active=false}},[module,token,revision]);
  async function action(fn:()=>Promise<void>){if(busy)return;setBusy(true);setNotice('');setError('');try{await fn();setRevision(n=>n+1)}catch(e){setError(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}}
+ function submitPrivacy(kind:PrivacyKind){
+  const confirm=kind==='delete'?'Submit an account deletion request? Schoolday will review it. This does not immediately delete your account.':'Request a copy of your account data? Schoolday will review it and contact you to arrange secure delivery.';
+  if(!window.confirm(confirm))return;
+  void action(async()=>{const r=await request<{request:PrivacyRequest;alreadyOpen:boolean}>(privacyPath,{kind,confirmed:true},token);setNotice((r.alreadyOpen?'A request is already open.':'Request submitted for review.')+' Reference: '+r.request.reference)});
+ }
  const date=(n:number)=>new Date(n).toLocaleString();
  return <section className="live-card"><button type="button" disabled={busy} onClick={onBack}>‹ Me</button><h2>{labels[module]}</h2>{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {module==='FamilyControls'?<><p>Invite another adult to share the names of institutions they have joined for 30 days. They must accept in their own Schoolday account. No messages, points, grades or device control are shared. No email is sent.</p><form onSubmit={e=>{e.preventDefault();void action(async()=>{await request(root+'/family/invite',{email},token);setEmail('');setNotice('Request saved. Ask your family member to open Family in Schoolday.')})}}><label>Family member email<input type="email" required maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label><button disabled={busy||!email.trim()}>Send request</button></form>
@@ -26,7 +40,9 @@ export function LiveMe({module,token,request,onBack}:{module:MeModule;token:stri
  {!r.outgoing&&r.status==='pending'&&<><p>Accepting shares your joined institution names with {r.contact} for 30 days.</p><button disabled={busy} onClick={()=>void action(async()=>{await request(root+'/family/respond',{id:r.id,action:'accept'},token);setNotice('Sharing enabled for 30 days.')})}>Accept sharing</button><button disabled={busy} onClick={()=>void action(async()=>{await request(root+'/family/respond',{id:r.id,action:'decline'},token)})}>Decline</button></>}
  {r.outgoing&&r.status==='accepted'&&<><h4>Shared institutions</h4>{r.institutions.length?r.institutions.map(x=><p key={x}>{x}</p>):<p>No active memberships shared.</p>}</>}
  {['pending','accepted'].includes(r.status)&&<button disabled={busy} onClick={()=>void action(async()=>{await request(root+'/family/respond',{id:r.id,action:'revoke'},token)})}>{r.status==='accepted'?'Stop sharing':'Cancel request'}</button>}</article>):<p>No family requests yet.</p>}</>:
- module==='Security'?<><p>Login sessions last 30 days after verification. Never share your login code.</p><h3>Active sessions</h3>{loading?<p>Loading…</p>:sessions?<><p>{sessions.sessions.length} active sessions</p>{sessions.sessions.map((s,i)=><p key={i}>{s.current?'This session':'Other session'} · Expires {date(s.expiresAt)}</p>)}<button disabled={busy||!sessions.sessions.some(s=>!s.current)} onClick={()=>{if(window.confirm('Sign out every other session?'))void action(async()=>{const r=await request<{revoked:number}>(root+'/sessions/revoke-others',{},token);setNotice('Revoked '+r.revoked+' other sessions.')})}}>Sign out other sessions</button></>:null}<p><a href="https://schoolday.my/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy and account deletion</a></p></>:
+ module==='Security'?<><p>Login sessions last 30 days after verification. Never share your login code.</p><h3>Active sessions</h3>{loading?<p>Loading…</p>:sessions?<><p>{sessions.sessions.length} active sessions</p>{sessions.sessions.map((s,i)=><p key={i}>{s.current?'This session':'Other session'} · Expires {date(s.expiresAt)}</p>)}<button disabled={busy||!sessions.sessions.some(s=>!s.current)} onClick={()=>{if(window.confirm('Sign out every other session?'))void action(async()=>{const r=await request<{revoked:number}>(root+'/sessions/revoke-others',{},token);setNotice('Revoked '+r.revoked+' other sessions.')})}}>Sign out other sessions</button></>:null}<h3>Privacy and account data</h3><p>Schoolday reviews these requests. Submitting a request does not immediately delete your account or download your data.</p>
+ {privacyAvailable?<><div><button type="button" disabled={busy} onClick={()=>submitPrivacy('export')}>{privacyLabels.export}</button> <button type="button" disabled={busy} onClick={()=>submitPrivacy('delete')}>{privacyLabels.delete}</button></div>{privacy.map(r=><p key={r.reference}>{privacyLabels[r.kind]} · {privacyStatus[r.status]} · {date(r.created)}<br/><small>Reference: {r.reference}</small></p>)}</>:!loading&&<p>In-app requests are unavailable. Contact <a href="mailto:cs@schoolday.my">cs@schoolday.my</a> from your registered email.</p>}
+ <p><a href="https://schoolday.my/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a></p></>:
  <><p>Contact <a href="mailto:cs@schoolday.my">cs@schoolday.my</a> for direct assistance. For immediate danger, contact local emergency services. Do not include passwords, login codes, NRIC or private messages in a request.</p><p>Requests are stored privately for support review; this is not a live emergency or moderation service.</p>
  <form onSubmit={e=>{e.preventDefault();const id=ticketId||crypto.randomUUID();setTicketId(id);void action(async()=>{const r=await request<{reference:string}>(root+'/support/create',{id,category,subject,details},token);setNotice('Request recorded. Reference: '+r.reference);setSubject('');setDetails('');setTicketId('')})}}><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Subject<input required maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>Description<textarea required maxLength={2000} value={details} onChange={e=>setDetails(e.target.value)}/></label><button disabled={busy||!subject.trim()||!details.trim()}>Submit request</button></form><h3>My requests</h3>{loading?<p>Loading…</p>:tickets.length?tickets.map(t=><article key={t.id} className="live-card"><strong>{t.subject}</strong><p>{t.category} · {t.status} · {date(t.created)}</p><p style={{whiteSpace:'pre-wrap'}}>{t.details}</p><small>Reference: {t.id}</small></article>):<p>No support requests yet.</p>}</>}
  <button type="button" disabled={busy||loading} onClick={()=>setRevision(n=>n+1)}>Refresh</button></section>

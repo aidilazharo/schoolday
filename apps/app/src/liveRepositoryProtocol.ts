@@ -1,9 +1,9 @@
-import type {Cached} from './institutionCacheTypes';
+import type {Cached,CatalogueCommit,CatalogueRevision} from './institutionCacheTypes';
 import type {PendingEnvelope} from './encryptedOutboxDirect';
 export type Operations={
  prepare:{args:[];value:void};
  readCatalogue:{args:[string];value:Cached|null};
- writeCatalogue:{args:[string,Cached];value:void};
+ writeCatalogue:{args:[string,Cached,CatalogueRevision|null];value:CatalogueCommit};
  queueMessage:{args:[PendingEnvelope];value:void};
  pendingMessages:{args:[string,string];value:PendingEnvelope[]};
  removeMessage:{args:[PendingEnvelope];value:void};

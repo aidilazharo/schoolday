@@ -182,3 +182,15 @@ test('payment health reports independent provider readiness without claiming tra
  await fetch(url+'/health/payments');assert.equal(probes,1);
  assert.equal(JSON.stringify(h).includes('fixture'),false);
 });
+
+test('account-bound browser group joins are advertised only for active institution rooms', async t=>{
+ const accountRoutes=async()=>{};
+ for(const [routes,rooms,expected] of [[null,false,false],[null,true,false],[accountRoutes,false,false],[accountRoutes,true,true]]){
+  const url=await serve(t,{mode:'production',accountRoutes:routes,institutionRoomsEnabled:rooms});
+  const status=await fetch(url+'/v1/auth/status');
+  assert.equal(status.status,200);
+  const {capabilities}=await status.json();
+  assert.equal(capabilities.institutionRooms,expected);
+  assert.equal(capabilities.accountBoundGroupJoin,expected);
+ }
+});

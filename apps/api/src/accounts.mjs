@@ -1,4 +1,4 @@
-import {parseRoomHistoryCursor,readInstitutionHistoryPage} from './institution-history.mjs';
+import {parseRoomHistoryCacheIds,parseRoomHistoryCursor,readInstitutionHistoryPage,reconcileRoomHistoryCache} from './institution-history.mjs';
 import {parseChatDeltaCursor,parseChatHistoryCursor,readChatDelta,readChatHistoryPage} from './chat-history.mjs';
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
@@ -73,7 +73,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
     const stage=name=>{if(!joinTrace)return;if(joinTrace.expired)fail(503,'Group joining timed out. Retry safely.');joinTrace.stage=name;};
     try{
       const origin=req.headers.origin;
-      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client, X-Schoolday-Filename');res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS')}
+      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client, X-Schoolday-Filename, X-Schoolday-Expected-Account');res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS')}
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
       if(path==='/v1/payments/stripe/webhook')return await paymentWebhook({req,res,pool,one,transaction,send,fail,clock});
       if(path.startsWith('/v1/storage/')){
@@ -131,6 +131,17 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(await roomPollRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await groupPhotoRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory,stage}))return;
+        const roomCache=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/history-cache-reconcile$/.exec(path);
+        if(roomCache){
+          if(req.method!=='POST')fail(405,'Method not allowed');
+          const ids=parseRoomHistoryCacheIds(await body(req));
+          if(!ids)fail(400,'Invalid room cache reconciliation request');
+          await rate('rooms:history-cache-reconcile:'+u.id,120);
+          if(!await messageActionsReady(pool))fail(503,'Room history reconciliation is unavailable');
+          const result=await reconcileRoomHistoryCache(pool.query.bind(pool),{room:roomCache[1],userId:u.id,sessionDigest:digest('session',match[1]),now:clock(),ids});
+          if(!result)fail(404,'Room unavailable');
+          return send(res,200,result);
+        }
         const roomSearch=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/history-search$/.exec(path);
         if(roomSearch){
           if(req.method!=='POST')fail(405,'Method not allowed');
