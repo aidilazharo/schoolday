@@ -1581,12 +1581,13 @@
         "apps/app/tests/registration-institution-names.test.mts",
         "apps/ios/SchooldayTests/RegistrationInstitutionNamesTests.swift",
         "docs/malaysia-institution-groups.md",
-        "apps/app/scripts/check-private-chat-window.mjs"
+        "apps/app/scripts/check-private-chat-window.mjs",
+        "211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19: Web CI 50343579741 passed Chromium joined-chat crest mismatch and initials fixtures; native CI 50343579670 passed Android debug build and unit suite and the iOS simulator build and named exact-ID crest test."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Canonical aliases and labels are reused in registration, discovery, and joined institution rooms. Rankings keep existing authorization and crest keys. Known crest and initials fallbacks preserved. Broader authorised artwork coverage and production migration verification remain open."
+      "implementationReview": "Joined chats choose bundled crests by institution ID only. Aliases remain searchable, and missing artwork shows initials. Expanded authorised artwork and production migration verification remain open."
     },
     {
       "id": "SD-075",
