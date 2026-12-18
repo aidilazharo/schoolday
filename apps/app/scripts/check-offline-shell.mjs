@@ -22,18 +22,15 @@ const workerPath=backend.pathname+'sw.js';
 // The WebKit window has omitted the shell entry after a successful offline
 // navigation. Audit the active worker's cache as well as the window view.
 function installWorkerCacheProbe() {
- const endpoint=new URL('__schoolday_fixture_worker_cache_audit',self.registration.scope);
- self.addEventListener('fetch',event=>{
-  const url=new URL(event.request.url);
-  const nonce=url.searchParams.get('nonce');
-  if(event.request.method!=='GET'||url.origin!==endpoint.origin||url.pathname!==endpoint.pathname||!nonce)return;
-  event.respondWith((async()=>{
+ self.addEventListener('message',event=>{
+  const {type,nonce}=event.data??{};
+  const client=event.source;
+  if(type!=='schoolday-fixture-cache-audit'||typeof nonce!=='string'||!client)return;
+  event.waitUntil((async()=>{
    const snapshot=await Promise.all((await caches.keys()).map(async key=>({
     key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
    })));
-   return new Response(JSON.stringify({nonce,snapshot}),{
-    headers:{'content-type':'application/json','cache-control':'no-store'},
-   });
+   client.postMessage({type,nonce,snapshot});
   })());
  });
 }
@@ -43,10 +40,6 @@ let online=true;
 // emulation can itself bypass navigation/service-worker handling in WebKit.
 const proxy=createServer((req,res)=>{
  if(!online){res.destroy();return}
- // A response from the loopback origin must never count as worker evidence.
- if(req.url?.split('?')[0]===backend.pathname+'__schoolday_fixture_worker_cache_audit'){
-  res.writeHead(404,{'cache-control':'no-store'});res.end();return;
- }
  if(req.url===privatePath&&req.method==='GET'){
   res.writeHead(200,{'content-type':'text/plain','cache-control':'no-store'});
   res.end('Synthetic private response');
@@ -159,7 +152,7 @@ async function checkOfflineKeyboard(page,name){
  await focus(email,'Sign-in email');
 }
 
-async function checkPublicCache(page,restoreNetwork){
+async function checkPublicCache(page){
  const expected=new URL(origin);
  function audit(snapshot){
   let foundShell=false;
@@ -176,31 +169,52 @@ async function checkPublicCache(page,restoreNetwork){
  }))));
  const pageHasShell=audit(pageSnapshot);
  // Offline navigation and private-fetch rejection have already been proved.
- // Audit the window while offline, but query the worker after restoring the
- // transport: WebKit can reject the probe fetch on the disconnected proxy
- // even though the same page loaded offline through its active controller.
+ // Read the same active worker directly. A fetch-based probe could fall
+ // through to the origin in WebKit, even after transport was restored.
  const worker=await page.evaluateHandle(()=>navigator.serviceWorker.controller);
  try{
   assert.equal(await worker.evaluate(controller=>controller?.state),'activated',
    'No active shell worker for cache audit');
-  await restoreNetwork();
   const workerSnapshot=await page.evaluate(async controller=>{
    if(navigator.serviceWorker.controller!==controller||controller.state!=='activated'){
     throw Error('Shell worker changed before the cache audit');
    }
-   const endpoint=new URL('__schoolday_fixture_worker_cache_audit',window.location.href);
+   const serviceWorker=navigator.serviceWorker;
+   const type='schoolday-fixture-cache-audit';
    const nonce=crypto.randomUUID();
-   endpoint.searchParams.set('nonce',nonce);
-   const abort=new AbortController();
-   const timeout=setTimeout(()=>abort.abort(),5000);
-   try{
-    const response=await fetch(endpoint,{cache:'no-store',signal:abort.signal});
-    if(!response.ok)throw Error('The active worker did not answer the cache audit');
-    const result=await response.json();
-    if(result.nonce!==nonce||!Array.isArray(result.snapshot))throw Error('Invalid worker cache audit');
-    if(navigator.serviceWorker.controller!==controller)throw Error('Shell worker changed during the cache audit');
-    return result.snapshot;
-   }finally{clearTimeout(timeout)}
+   return new Promise((resolve,reject)=>{
+    function cleanup(){
+     clearTimeout(timeout);
+     clearInterval(retry);
+     serviceWorker.removeEventListener('message',report);
+     serviceWorker.removeEventListener('controllerchange',changed);
+    }
+    function changed(){
+     cleanup();
+     reject(Error('Shell worker changed during the cache audit'));
+    }
+    function report(event){
+     if(event.source!==controller||event.data?.type!==type||event.data?.nonce!==nonce)return;
+     if(serviceWorker.controller!==controller)return changed();
+     cleanup();
+     if(!Array.isArray(event.data.snapshot))reject(Error('Invalid worker cache audit'));
+     else resolve(event.data.snapshot);
+    }
+    const timeout=setTimeout(()=>{
+     cleanup();
+     reject(Error('The active worker did not answer the cache audit'));
+    },5000);
+    const send=()=>{
+     if(serviceWorker.controller!==controller)return changed();
+     try{controller.postMessage({type,nonce})}
+     catch(error){cleanup();reject(error)}
+    };
+    const retry=setInterval(send,500);
+    serviceWorker.addEventListener('message',report);
+    serviceWorker.addEventListener('controllerchange',changed);
+    serviceWorker.startMessages();
+    send();
+   });
   },worker);
   assert.ok(audit(workerSnapshot),'The exact public shell URL was not enumerated by the active worker');
   if(!pageHasShell)console.log('Window enumeration omitted the shell; verified exact entry in the active worker cache');
@@ -236,7 +250,8 @@ try {
    await checkOfflineKeyboard(page,name);
    assert.equal(await page.evaluate(async url=>fetch(url).then(()=>true,()=>false),privatePath),false,
     'The private response must not be served while offline');
-   await checkPublicCache(page,()=>setOffline(false));
+   await checkPublicCache(page);
+   await setOffline(false);
    // Simulate a browser clearing the full site storage while online. This
    // tests fresh installation, not restoring chat history or credentials.
    await page.evaluate(async()=>{
@@ -255,7 +270,8 @@ try {
    await waitForInstalledShell(page);
    await openOfflineShell(page,setOffline,name,'Offline reload after storage loss');
    await checkOfflineKeyboard(page,name);
-   await checkPublicCache(page,()=>setOffline(false));
+   await checkPublicCache(page);
+   await setOffline(false);
    console.log(name+' '+path+': installed shell reopened offline; keyboard continued to sign-in; cache stayed public; shell reinstalled after site data loss.');
   }catch(error){
    failures.push(new Error(name+' '+path+': '+error.message,{cause:error}));
