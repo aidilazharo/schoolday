@@ -55,6 +55,11 @@ jobs:
       - name: Install API dependencies
         working-directory: apps/api
         run: npm install --no-audit --no-fund
+      - name: Verify room history cache reconciliation
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE schoolday_fixture_room_history'
+          DATABASE_URL=postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday_fixture_room_history?sslmode=disable \
+            node apps/api/scripts/check-institution-history-postgres.mjs --postgres
       - name: Verify production migration policy
         run: node --test apps/api/tests/production-db.test.mjs
       - name: Verify PostgreSQL migrations and idempotency
@@ -77,7 +82,9 @@ jobs:
           SQL
       - name: Test PostgreSQL account pilot with mock email delivery
         working-directory: apps/api
-        run: node --test tests/postgres.integration.mjs
+        run: |
+          node --test tests/postgres.integration.mjs
+          node scripts/check-privacy-postgres.mjs
       - name: Restore a disposable PostgreSQL backup and verify constraints
         working-directory: apps/api
         env:

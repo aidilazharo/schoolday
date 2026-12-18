@@ -7,18 +7,20 @@ const url='http://127.0.0.1:4173'+(process.env.SCHOOLDAY_WEB_PATH||'/schoolday/'
 let browser;
 try{
  let ready=false;for(let n=0;n<60;n++){try{if((await fetch(url)).ok){ready=true;break}}catch{}await new Promise(r=>setTimeout(r,500))}assert.ok(ready);
- browser=await chromium.launch({headless:true});await mkdir('responsive-screenshots',{recursive:true});
+ browser=await chromium.launch({headless:true,executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE||undefined});await mkdir('responsive-screenshots',{recursive:true});
  const sizes=[[320,568],[390,844],[430,932],[844,390],[768,1024],[1024,768],[1440,900],[1920,1080],[600,750]];
  const base=(process.env.VITE_SCHOOLDAY_API_URL||'').replace(/\/+$/,'');
  for(const [width,height] of sizes){
   const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
+  let accountBoundGroupJoin=false;
+  const fixtureUser='fictional-test-user';
   if(base){
    let signedIn=false;
-   const fixtureSession={token:'fictional-test-session',expiresAt:Date.now()+86400000,user:{id:'fictional-test-user',fullName:'Fixture Tester',email:'fixture@example.invalid'}};
+   const fixtureSession={token:'fictional-test-session',expiresAt:Date.now()+86400000,user:{id:fixtureUser,fullName:'Fixture Tester',email:'fixture@example.invalid'}};
    await page.route(base+'/v1/auth/**',async route=>{
     const p=route.request().url();
     if(p.endsWith('/verify')&&route.request().method()==='POST')signedIn=true;
-    const data=p.endsWith('/session')?(signedIn?fixtureSession:{error:'Please sign in again'}):p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:true,institutionRooms:true,walletSettlement:false},registrationMode:'public'}:p.endsWith('/startup-quiz/v2')?{id:'fixture-quiz',subject:'Mathematics',bankVersion:2,slot:1,prompt:'2 + 2 = ?',options:[{id:'a',text:'3'},{id:'b',text:'4'},{id:'c',text:'5'},{id:'d',text:'6'}],settled:false,balance:0}:p.endsWith('/verify')?fixtureSession:{requestId:'fixture-challenge'};
+    const data=p.endsWith('/session')?(signedIn?fixtureSession:{error:'Please sign in again'}):p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:true,institutionRooms:true,walletSettlement:false,...(accountBoundGroupJoin?{accountBoundGroupJoin:true}:{})},registrationMode:'public'}:p.endsWith('/startup-quiz/v2')?{id:'fixture-quiz',subject:'Mathematics',bankVersion:2,slot:1,prompt:'2 + 2 = ?',options:[{id:'a',text:'3'},{id:'b',text:'4'},{id:'c',text:'5'},{id:'d',text:'6'}],settled:false,balance:0}:p.endsWith('/verify')?fixtureSession:{requestId:'fixture-challenge'};
     const method=route.request().method();
     await route.fulfill({status:method==='OPTIONS'?204:p.endsWith('/session')&&!signedIn?401:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
@@ -78,18 +80,22 @@ try{
     await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
    let joined=false,allowJoin=false;
+   const joinRequests=[];
    const communityId='community-'+'a'.repeat(64);
    await page.route(base+'/v1/institutions/MY*',route=>route.fulfill({status:route.request().method()==='OPTIONS'?204:200,...(route.request().method()==='OPTIONS'?{}:{json:{schemaVersion:1,country:'MY',version:'0123456789abcdef',coverage:'featured-only',institutions:[{id:'fixture-community',name:'Fixture Community (FC)',kind:'school',level:'primary',featured:true}]}}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}}));
    await page.route(base+'/v1/rooms/**',async route=>{
     const p=route.request().url(),method=route.request().method();
     const rooms=[{id:'school-fixture-class',name:'Class 5 Ruby',kind:'class',institutionId:'school-fixture',institutionName:'Fixture School',institutionKind:'school',logoKey:null,role:'teacher',canPost:true,lastMessage:{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}},{id:'uni-fixture-course',name:'Research Methods',kind:'course',institutionId:'uni-fixture',institutionName:'Fixture University',institutionKind:'university',logoKey:null,role:'student',canPost:false}];
     if(p.endsWith('/community/join')&&method==='POST'){
+     const expectedAccount=route.request().headers()['x-schoolday-expected-account'];
+     joinRequests.push(expectedAccount);
+     if(expectedAccount!==fixtureUser){await route.fulfill({status:409,json:{error:'Account changed'},headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true'}});return}
      if(!allowJoin){await route.fulfill({status:503,json:{error:'Fixture temporarily unavailable'},headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true'}});return}
      joined=true;
     }
     if(joined)rooms.push({id:communityId,name:'Fixture Community (FC)',kind:'wall',institutionId:'fixture-community',institutionName:'Fixture Community (FC)',institutionKind:'school',logoKey:null,role:'administrator',canPost:true});
     const data=p.endsWith('/community/join')?{roomId:communityId,role:'administrator'}:p.endsWith('/list')?{rooms}:p.endsWith('/photos')?{photos:[],testSendEnabled:false,videoSendEnabled:false}:p.endsWith('/polls')?{polls:[]}:method==='GET'?{messages:[{id:'fixture-room-message',senderName:'Fixture teacher',own:false,text:'Welcome to the class',created:Date.now()}],messageActions:true}:{ok:true};
-    await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
+    await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client,x-schoolday-expected-account','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
    await page.getByRole('button',{name:'Login',exact:true}).click();
    await page.getByLabel('Email',{exact:true}).fill('fixture@example.invalid');
@@ -130,11 +136,39 @@ try{
    await groupResult.click();
    // Joining is offline-first on web, Android and iOS: persist locally, then sync.
    await groupResult.getByText('school · Requested',{exact:true}).waitFor();
-   assert.ok(await page.evaluate(()=>Object.keys(localStorage).some(k=>k.startsWith('schoolday.group-joins.')&&JSON.parse(localStorage.getItem(k)||'[]').includes('fixture-community'))));
+   const storedJoinQueue=()=>page.evaluate(async ({base,fixtureUser})=>await new Promise((resolve,reject)=>{
+    const request=indexedDB.open('schoolday-live');
+    request.onerror=()=>reject(request.error);
+    request.onsuccess=()=>{
+     const db=request.result;
+     const tx=db.transaction('local_metadata');
+     const store=tx.objectStore('local_metadata');
+     const own=store.get('group-joins-v2:'+JSON.stringify([base,fixtureUser]));
+     const other=store.get('group-joins-v2:'+JSON.stringify([base,'different-account']));
+     tx.oncomplete=()=>{db.close();resolve({own:own.result?.ids??[],other:other.result?.ids??[]})};
+     tx.onabort=tx.onerror=()=>{db.close();reject(tx.error)};
+    };
+   }),{base,fixtureUser});
+   assert.deepEqual(await storedJoinQueue(),{own:['fixture-community'],other:[]});
+   if(width===320){
+    await page.reload();
+    await startup.waitFor();
+    await startup.getByRole('button',{name:'Skip',exact:true}).click();
+    await sidebar.getByText('Fixture School · Fixture teacher: Welcome to the class',{exact:true}).waitFor();
+    await search.fill('Fixture Community');
+    await groupResult.getByText('school · Requested',{exact:true}).waitFor();
+    assert.deepEqual(await storedJoinQueue(),{own:['fixture-community'],other:[]});
+   }
+   assert.deepEqual(joinRequests,[],'An older API must not receive queued join requests');
    allowJoin=true;
+   accountBoundGroupJoin=true;
+   await page.bringToFront();
+   await page.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
    // The membership button is itself the .live-chat-row element.
    const member=sidebar.locator('button.live-chat-row').filter({hasText:'FIXTURE COMMUNITY'});
    await member.waitFor({timeout:45000});
+   assert.deepEqual(joinRequests,[fixtureUser]);
+   assert.deepEqual(await storedJoinQueue(),{own:[],other:[]});
    await search.fill('');
    await member.click();
    await detail.getByRole('heading',{name:'FIXTURE COMMUNITY',exact:true}).waitFor();

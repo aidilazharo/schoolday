@@ -1781,6 +1781,22 @@ private struct LiveSecurityState:Decodable {
 private struct LiveSupportTicket:Decodable,Identifiable {let id:String;let category:String;let subject:String;let details:String;let status:String;let created:Int64}
 private struct LiveSupportList:Decodable {let requests:[LiveSupportTicket]}
 private struct LiveSupportCreated:Decodable {let reference:String}
+private enum LivePrivacyKind:String, Decodable {
+    case export, delete
+    var label:String {self == .delete ? "Request account deletion" : "Request data export"}
+    var explanation:String {
+        self == .delete ? "Schoolday will review the request. This does not immediately delete your account." : "Schoolday will review the request and contact you to arrange secure delivery."
+    }
+}
+private struct LivePrivacyRequest:Decodable,Identifiable {
+    let reference:String;let kind:LivePrivacyKind;let status:String;let created:Int64
+    var id:String {reference}
+    var statusLabel:String {
+        switch status {case "submitted":return "Submitted";case "in_review":return "In review";case "closed":return "Closed";default:return "Unknown status"}
+    }
+}
+private struct LivePrivacyRequests:Decodable {let requests:[LivePrivacyRequest]}
+private struct LivePrivacySubmitted:Decodable {let request:LivePrivacyRequest;let alreadyOpen:Bool}
 private struct LiveRevoked:Decodable {let revoked:Int}
 private struct LiveMeView:View {
     let module:String
@@ -1799,6 +1815,9 @@ private struct LiveMeView:View {
     @State private var error=""
     @State private var notice=""
     @State private var confirmRevoke=false
+    @State private var privacy:LivePrivacyRequests?
+    @State private var privacyKind:LivePrivacyKind = .export
+    @State private var confirmPrivacy=false
     private let root="/v1/auth/me"
     private let categories=["technical","safety","account","privacy","feedback"]
     private var title:String {module=="FamilyControls" ? "Family":module=="Security" ? "Settings":"Help & safety"}
@@ -1843,7 +1862,26 @@ private struct LiveMeView:View {
                         Button("Sign out other sessions",role:.destructive){confirmRevoke=true}.disabled(busy || !security.sessions.contains(where:{!$0.current}))
                     }
                 }
-                Section{Link("Privacy policy and account deletion",destination:URL(string:"https://schoolday.my/privacy/")!)}
+                Section("Privacy and account data") {
+                    Text("Schoolday reviews these requests. Submitting a request does not immediately delete your account or download your data.").font(.caption)
+                    if let privacy {
+                        Button(LivePrivacyKind.export.label){privacyKind = .export;confirmPrivacy=true}.disabled(busy)
+                        Button(LivePrivacyKind.delete.label,role:.destructive){privacyKind = .delete;confirmPrivacy=true}.disabled(busy)
+                        ForEach(privacy.requests){r in
+                            VStack(alignment:.leading,spacing:6){
+                                Text(r.kind.label+" · "+r.statusLabel+" · "+date(r.created))
+                                Text("Reference: "+r.reference).font(.caption)
+                            }
+                        }
+                    } else if !loading {
+                        Link("In-app requests unavailable. Contact support.",destination:URL(string:"mailto:cs@schoolday.my")!)
+                    }
+                    Link("Privacy policy",destination:URL(string:"https://schoolday.my/privacy/")!)
+                }
+                .alert(privacyKind.label+"?",isPresented:$confirmPrivacy) {
+                    Button("Submit request",role:privacyKind == .delete ? .destructive : nil){submitPrivacy(privacyKind)}
+                    Button("Cancel",role:.cancel){}
+                } message: {Text(privacyKind.explanation)}
             } else {
                 Section("Support"){
                     Link("Contact cs@schoolday.my",destination:URL(string:"mailto:cs@schoolday.my")!)
@@ -1872,13 +1910,23 @@ private struct LiveMeView:View {
         loading=true;error="";defer{loading=false}
         do{
             if module=="FamilyControls"{let r:LiveFamilyList=try await liveRequest(root+"/family",token:token);family=r.links}
-            else if module=="Security"{security=try await liveRequest(root+"/settings",token:token)}
+            else if module=="Security"{
+                security=nil;privacy=nil
+                security=try await liveRequest(root+"/settings",token:token)
+                privacy=try? await liveRequest(root+"/privacy/requests",token:token)
+            }
             else{let r:LiveSupportList=try await liveRequest(root+"/support",token:token);tickets=r.requests}
         }catch{if !Task.isCancelled{self.error=error.localizedDescription}}
     }
     @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){
         guard !busy else{return};busy=true;error="";notice=""
         Task{defer{busy=false};do{try await action();await load()}catch{self.error=error.localizedDescription}}
+    }
+    @MainActor private func submitPrivacy(_ kind:LivePrivacyKind){
+        perform{
+            let r:LivePrivacySubmitted=try await liveRequest(root+"/privacy/requests",["kind":kind.rawValue,"confirmed":true],token:token)
+            notice=(r.alreadyOpen ? "A request is already open." : "Request submitted for review.")+" Reference: "+r.request.reference
+        }
     }
     @MainActor private func respond(_ r:LiveFamilyLink,_ action:String){
         perform{let _:LiveOK=try await liveRequest(root+"/family/respond",["id":r.id,"action":action],token:token);if action=="accept"{notice="Sharing enabled for 30 days."}}

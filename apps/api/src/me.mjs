@@ -1,6 +1,7 @@
 import {connectRoute} from './connect.mjs';
 import {avatarRoute} from './avatars.mjs';
 import {randomUUID} from 'node:crypto';
+import {privacyRequestRoute,isReservedPrivacySubject} from './privacy-requests.mjs';
 const root='/v1/auth/me',DAY=86400000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const clean=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)?v.trim():null;
@@ -8,6 +9,7 @@ const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[
 const categories=new Set(['technical','safety','account','privacy','feedback']);
 export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest,storage,lockAccount}){
  const id=user.id,now=clock();
+ if(path===root+'/privacy/requests')return privacyRequestRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,lockAccount,currentDigest});
  if(path.startsWith(root+'/connect/'))return connectRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock});
  if(path===root+'/avatar')return avatarRoute({req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage});
  if(path===root+'/settings'&&req.method==='GET'){
@@ -87,6 +89,7 @@ export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,
   await rate('me:support-create:'+id,5,DAY);
   const b=await body(req),subject=clean(b.subject,160),details=clean(b.details,2000);
   if(typeof b.id!=='string'||!uuid.test(b.id)||!categories.has(b.category)||!subject||!details)fail(400,'Enter a category, subject and description');
+  if(b.category==='privacy'&&isReservedPrivacySubject(subject))fail(400,'Use the privacy controls in Settings for account deletion or data export.');
   await transaction(async db=>{
    await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[id]);
    const previous=await one(db,'SELECT id FROM support_requests WHERE id=$1 AND user_id=$2',[b.id,id]);
