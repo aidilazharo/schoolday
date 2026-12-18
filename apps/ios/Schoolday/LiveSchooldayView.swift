@@ -8,6 +8,7 @@ import UniformTypeIdentifiers
 import ImageIO
 import UserNotifications
 import Security
+import LocalAuthentication
 
 private struct LiveUser: Codable { let id: String; let fullName: String; let email: String }
 private struct LiveSession: Decodable { let token: String; let user: LiveUser; let welcomePointsGranted: Int?; let expiresAt:Int64?; var recovered:Bool? = nil }
@@ -44,7 +45,11 @@ private enum LiveSessionStore {
         guard status==errSecSuccess,let data=item as? Data else{return nil}
         return String(data:data,encoding:.utf8)
     }
-    static func clear(){if let token=load(){LiveRoomCache.clear(token:token,revoke:true)};SecItemDelete(query as CFDictionary)}
+    static func clear(){
+        if let token=load(){LiveRoomCache.clear(token:token,revoke:true)}
+        let result=SecItemDelete(query as CFDictionary)
+        if result==errSecSuccess || result==errSecItemNotFound { LiveBiometricLock.clear() }
+    }
 }
 private let liveNavigationHorizontalInset: CGFloat = 16
 private let liveBase = Bundle.main.object(forInfoDictionaryKey: "SchooldayAPIBaseURL") as? String ?? ""
@@ -140,6 +145,10 @@ struct LiveSchooldayView: View {
     @State private var resendSeconds = 0
     @State private var code = ""
     @State private var session: LiveSession?
+    @State private var biometricAccess = BiometricAccessState()
+    @State private var biometricContext: LAContext?
+    @State private var biometricMessage: String?
+    @State private var biometricPreferenceRevision = 0
     @State private var restoring = true
     @State private var page = "Chats"
     @State private var joinedRoomID:String?
@@ -185,7 +194,79 @@ struct LiveSchooldayView: View {
         if service?.serviceHealth?.email != "configured" { return "Email configuration unverified" }
         return "API, database and authentication ready; email configured"
     }
+    private var biometricScope: String? { session.map { LiveBiometricLock.scope($0.token) } }
+    private var biometricEnabled: Bool {
+        _ = biometricPreferenceRevision
+        return biometricScope.map(LiveBiometricLock.enabled) ?? false
+    }
+
     var body: some View {
+        Group {
+            if biometricEnabled && scenePhase != .active {
+                Color(uiColor: .systemBackground).ignoresSafeArea().accessibilityHidden(true)
+            } else if let scope = biometricScope, biometricAccess.locked(scope, enabled: biometricEnabled) {
+                VStack(spacing: 16) {
+                    Text("Schoolday is locked").font(.title2.bold()).accessibilityAddTraits(.isHeader)
+                    Button("Unlock with biometrics") { verifyAppBiometrics() }.buttonStyle(.borderedProminent)
+                        .disabled(biometricContext != nil)
+                    if let biometricMessage { Text(biometricMessage).font(.footnote).multilineTextAlignment(.center) }
+                    Button("Sign out on this device", role: .destructive) { reset() }
+                }.padding(24).frame(maxWidth:.infinity,maxHeight:.infinity)
+                    .background(Color(uiColor:.systemBackground))
+            } else {
+                workspace
+            }
+        }
+        .onChange(of: biometricScope) { old, new in
+            if old != nil && old != new { biometricAccess.invalidate();cancelBiometricPrompt() }
+        }
+        .onChange(of: scenePhase) { _, phase in
+            if phase == .background {
+                biometricAccess.enterBackground()
+                cancelBiometricPrompt()
+            } else if phase == .active { biometricAccess.enterForeground() }
+        }
+        .task {
+            SchooldayLiveActivities.shared.prepare()
+            do { try LiveLocalStore.prepare() } catch { localStoreWarning = true }
+            while !Task.isCancelled {
+                await restoreOrValidateSession()
+                await refreshService()
+                do { try await Task.sleep(nanoseconds: (restoring || serviceError) ? 5_000_000_000 : 60_000_000_000) } catch { break }
+            }
+        }
+    }
+
+    @MainActor private func verifyAppBiometrics(activate: Bool = false, deactivate: Bool = false) {
+        guard let scope = biometricScope, let attempt = biometricAccess.begin(scope) else { return }
+        let context = LAContext()
+        context.localizedFallbackTitle = ""
+        biometricContext = context
+        biometricMessage = nil
+        Task { @MainActor in
+            let reason = activate ? "Enable Schoolday app lock." : "Verify your identity for Schoolday."
+            let accepted = (try? await context.evaluatePolicy(.deviceOwnerAuthenticationWithBiometrics, localizedReason: reason)) == true
+            guard biometricContext === context else { return }
+            biometricContext = nil
+            let proof = accepted ? LiveBiometricLock.enrollmentProof(context) : nil
+            let verified = proof.map { activate || LiveBiometricLock.matchesEnrollment($0, scope: scope) } ?? false
+            guard biometricAccess.finish(attempt, current: biometricScope, verified: verified) else {
+                biometricMessage = "Biometric verification did not complete or enrollment changed. Use your verified Schoolday sign-in if needed."
+                return
+            }
+            if activate, let proof { LiveBiometricLock.enable(scope, proof: proof) }
+            if deactivate { LiveBiometricLock.clear() }
+            biometricPreferenceRevision += 1
+        }
+    }
+
+    private func cancelBiometricPrompt() {
+        let context = biometricContext
+        biometricContext = nil
+        context?.invalidate()
+    }
+
+    private var workspace: some View {
         NavigationStack {
             Group {
             if let session, page == "Chats" {
@@ -247,7 +328,16 @@ struct LiveSchooldayView: View {
                         Button{menuCategory="Connect";joinedRoomID=nil;page="Chats"}label:{HStack{Label("Chats",systemImage:"bubble.left.and.bubble.right");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
                         Button{menuCategory="Achievements";page="Rankings"}label:{HStack{Label("Rankings",systemImage:"trophy");Spacer();Image(systemName:"chevron.right").font(.caption.weight(.semibold)).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
                     }
-                    Section("Privacy & account"){PrivateProfileControls(token:session.token)}
+                    Section("Privacy & account"){
+                        PrivateProfileControls(token:session.token)
+                        Button(biometricEnabled ? "Turn off biometric app lock" : "Enable biometric app lock") {
+                            verifyAppBiometrics(activate: !biometricEnabled, deactivate: biometricEnabled)
+                        }.disabled(biometricContext != nil || (!biometricEnabled && !LiveBiometricLock.available()))
+                        if !biometricEnabled && !LiveBiometricLock.available() {
+                            Text("Set up Face ID or Touch ID in device settings first.").font(.footnote)
+                        }
+                        if let biometricMessage { Text(biometricMessage).font(.footnote) }
+                    }
                     Section("Primary institution"){PrimaryInstitutionSettingView(token:session.token)}
                     Section{Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)}
                     LivePaymentSections(token: session.token).id(session.user.id)
@@ -508,15 +598,6 @@ struct LiveSchooldayView: View {
         .onChange(of: nearbyEnabled) { _, _ in updateNearby() }
         .onChange(of: peerId) { _, _ in updateNearby() }
         .onDisappear { nearby?.stop();nearby=nil }
-        .task {
-            SchooldayLiveActivities.shared.prepare()
-            do { try LiveLocalStore.prepare() } catch { localStoreWarning = true }
-            while !Task.isCancelled {
-                await restoreOrValidateSession()
-                await refreshService()
-                do { try await Task.sleep(nanoseconds: (restoring || serviceError) ? 5_000_000_000 : 60_000_000_000) } catch { break }
-            }
-        }
         .task(id: conversationID) {
             guard !conversationID.isEmpty, let session else { return }
             let current=conversationID
@@ -600,7 +681,7 @@ struct LiveSchooldayView: View {
             }
         }
     }
-    private func reset() { SchooldayLiveActivities.shared.endAll();if let token=session?.token{LiveRoomCache.clear(token:token,revoke:true)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
+    private func reset() { biometricAccess.invalidate();cancelBiometricPrompt();biometricMessage=nil;biometricPreferenceRevision += 1;SchooldayLiveActivities.shared.endAll();if let token=session?.token{LiveRoomCache.clear(token:token,revoke:true)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID

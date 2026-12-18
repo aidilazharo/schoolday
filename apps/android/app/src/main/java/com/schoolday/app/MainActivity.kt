@@ -75,6 +75,7 @@ class MainActivity:ComponentActivity(){
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        if(LiveBiometricLock.hasLock(this)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         // Resolve phone/tablet orientation at runtime: Android manifest resources
         // cannot vary by screen-size qualifiers.
         val orientation=resources.getInteger(R.integer.schoolday_screen_orientation)

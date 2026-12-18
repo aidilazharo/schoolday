@@ -111,6 +111,61 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     var code by remember{mutableStateOf("")}
     var session by remember{mutableStateOf<LiveSession?>(null)}
     var restoring by remember{mutableStateOf(true)}
+    val lockActivity = generateSequence(context) { current ->
+        (current as? android.content.ContextWrapper)?.baseContext?.takeIf { it !== current }
+    }.filterIsInstance<MainActivity>().firstOrNull()
+    val lockState = remember { BiometricAccessState() }
+    var lockRevision by remember { mutableIntStateOf(0) }
+    var lockMessage by remember { mutableStateOf<String?>(null) }
+    var lockPrompt by remember { mutableStateOf<android.os.CancellationSignal?>(null) }
+    val lockScope = session?.token?.let(LiveBiometricLock::scope)
+    val lockEnabled = lockRevision.let { lockScope?.let { LiveBiometricLock.enabled(context, it) } == true }
+    val isAppLocked = lockRevision.let { lockScope?.let { lockState.locked(it, lockEnabled) } == true }
+    SideEffect {
+        val window = lockActivity?.window
+        if (LiveBiometricLock.hasLock(context)) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+    DisposableEffect(lockActivity) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when(event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> { lockState.enterForeground(); lockRevision++ }
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    lockState.enterBackground()
+                    val prompt = lockPrompt
+                    lockPrompt = null
+                    prompt?.cancel()
+                    lockRevision++
+                }
+                else -> Unit
+            }
+        }
+        lockActivity?.lifecycle?.addObserver(observer)
+        onDispose {
+            lockActivity?.lifecycle?.removeObserver(observer)
+            lockState.invalidate()
+            lockPrompt?.cancel()
+        }
+    }
+    fun verifyBiometrics(activate: Boolean = false, deactivate: Boolean = false) {
+        val activity = lockActivity ?: return
+        val expected = lockScope ?: return
+        val attempt = lockState.begin(expected) ?: return
+        val signal = android.os.CancellationSignal()
+        lockMessage = null
+        lockPrompt = signal
+        LiveBiometricLock.authenticate(activity, expected, activate, signal) { ok, reason ->
+            if (lockPrompt === signal) {
+                lockPrompt = null
+                val current = session?.token?.let(LiveBiometricLock::scope)
+                val accepted = lockState.finish(attempt, current, ok)
+                if (accepted && activate && !LiveBiometricLock.enable(context, expected)) lockMessage = "Could not save app lock."
+                else if (accepted && deactivate && !LiveBiometricLock.disable(context, expected)) lockMessage = "Could not turn off app lock."
+                else if (!accepted && current == expected) lockMessage = reason
+                lockRevision++
+            }
+        }
+    }
     var page by remember(session?.id){mutableStateOf("Chats")}
     var joinedRoomId by remember(session?.id){mutableStateOf("")}
     var groupThreadOpen by remember(session?.id){mutableStateOf(false)}
@@ -177,7 +232,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         recoveryChallenge=recovery;challenge=v.getString("requestId");code="";nric="";resendSeconds=60;status=if(recovery)"If eligible, a recovery code has been sent. Check your email." else "If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
-    fun reset(){session?.token?.let{LiveJoinQueue.clear(context,it)};clearSchooldayPush(context);if(!LiveSessionStore.clear(context))localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
+    fun reset(){lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;session?.token?.let{LiveJoinQueue.clear(context,it)};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
     LaunchedEffect(Unit){
         val token=LiveSessionStore.load(context)
         if(token==null)restoring=false
@@ -223,6 +278,18 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     }
     LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&accepted)))while(true){refresh(c,s);delay(3000)}}
     Surface(Modifier.fillMaxSize()){
+      if (isAppLocked) {
+          androidx.activity.compose.BackHandler { /* Do not reveal the signed-in workspace. */ }
+          Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
+              Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                  Text("Schoolday is locked", style=MaterialTheme.typography.headlineSmall)
+                  Button(onClick={verifyBiometrics()},enabled=lockPrompt==null){Text("Unlock with biometrics")}
+                  lockMessage?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+                  OutlinedButton(onClick={reset()}){Text("Sign out on this device")}
+              }
+          }
+          return@Surface
+      }
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
         LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){try{refreshSchooldayPush(context,token)}catch(e:CancellationException){throw e}catch(_:Exception){};delay(300000)}}
         LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){
@@ -340,7 +407,14 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             if(page=="Profile"){
             Column(Modifier.fillMaxWidth().padding(vertical=16.dp),horizontalAlignment=Alignment.CenterHorizontally){ProfileAvatar(s.token,s.name.take(1).uppercase());Text(s.name.uppercase(java.util.Locale.ROOT),style=MaterialTheme.typography.headlineSmall,textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.Bold);Text(s.email,style=MaterialTheme.typography.bodyMedium)}
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Preferences",style=MaterialTheme.typography.titleMedium);NotificationEntry(s.token){page="Notifications"};HorizontalDivider();TextButton(onClick={menuCategory="Connect";joinedRoomId="";page="Chats"},modifier=Modifier.fillMaxWidth()){Text("Chats",Modifier.weight(1f));Text("›")};HorizontalDivider();TextButton(onClick={menuCategory="Achievements";page="Rankings"},modifier=Modifier.fillMaxWidth()){Text("Rankings",Modifier.weight(1f));Text("›")}}}
-            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Privacy & account",style=MaterialTheme.typography.titleMedium);PrivateProfileControls(s.token)}}
+            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){
+                Text("Privacy & account",style=MaterialTheme.typography.titleMedium);PrivateProfileControls(s.token)
+                OutlinedButton(onClick={verifyBiometrics(activate=!lockEnabled,deactivate=lockEnabled)},enabled=lockPrompt==null && (lockEnabled || LiveBiometricLock.available(context))){
+                    Text(if(lockEnabled) "Turn off biometric app lock" else "Enable biometric app lock")
+                }
+                if(!LiveBiometricLock.available(context)&&!lockEnabled) Text("Requires enrolled strong biometrics on Android 11 or later.",style=MaterialTheme.typography.bodySmall)
+                lockMessage?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+            }}
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){PrimaryInstitutionSetting(s.token)}}
             var activityPoints by remember(s.token){mutableStateOf<Int?>(null)}
             LaunchedEffect(s.token){try{activityPoints=LiveTransport.request("/v1/auth/activity-points",token=s.token).getInt("balance")}catch(e:CancellationException){throw e}catch(_:Exception){activityPoints=null}}

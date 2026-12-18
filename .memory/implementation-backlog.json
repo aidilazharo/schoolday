@@ -1199,7 +1199,7 @@
       "area": "Security",
       "title": "Face ID, fingerprint and biometric app lock",
       "priority": "P1",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-001",
         "SD-011",
@@ -1207,9 +1207,13 @@
       ],
       "platform": "Android + iOS + web + API",
       "acceptance": "Opt-in native biometric app unlock and supported web WebAuthn integration (SD-012); secure fallback/recovery, no biometric template storage, account switch/logout and invalidation tests.",
-      "evidence": [],
+      "evidence": [
+        "Android and iOS implement opt-in OS biometric app lock, session-scoped preferences, background relock, enrollment-change handling, local sign-out fallback, and automated stale-prompt state tests. See docs/sd-057-biometric-app-lock.md."
+      ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false
+      "autoEligible": false,
+      "implementationStatus": "code_pending",
+      "remaining": "Complete web WebAuthn after SD-012; confirm exact-source native build and automated tests. Native app lock is not server sign-in or biometric encryption of the local database."
     },
     {
       "id": "SD-058",
