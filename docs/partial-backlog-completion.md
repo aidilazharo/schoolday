@@ -24,3 +24,7 @@ not start tasks, update status, or change the automatic runner queue.
 `unlocksIfVerified` lists direct successors whose other prerequisites are
 already complete, excluding out-of-scope tasks. Re-read the tracker before
 starting a successor; the forecast does not mark its prerequisite verified.
+
+The planner rejects misspelled, conflicting or unsupported options rather
+than returning an unfiltered plan. Use `--exclude` with `--parallel-plan` and
+omit `--platform` from parallel and completion plans, which span platforms.

@@ -75,3 +75,18 @@ if(!['verified','released'].includes(byId.get('SD-001').status)){
  }
 }
 console.log('Parallel dependency waves and exclusions validated');
+
+// Refuse an ambiguous or mistyped plan rather than silently returning work
+// that the caller intended to exclude.
+for(const [args,message] of [
+ [['--parallel-plan','--exlude=SD-080'],/Unknown backlog option/],
+ [['--next','--exclude=SD-080'],/requires --parallel-plan/],
+ [['--parallel-plan','--next'],/single backlog plan mode/],
+ [['--parallel-plan','--platform=web'],/not supported/],
+ [['--next','--platform='],/Invalid platform/],
+ [['--next','--platform=web','--platform=ios'],/single platform/],
+]){
+ const result=()=>execFileSync(process.execPath,[planArgs[0],...args],{encoding:'utf8',stdio:'pipe'});
+ assert.throws(result,error=>error.status!==0&&error.stdout===''&&message.test(error.stderr));
+}
+console.log('Backlog planner rejects ignored and ambiguous filters');

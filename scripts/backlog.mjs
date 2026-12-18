@@ -8,14 +8,24 @@ const done=t=>['verified','released'].includes(t.status);
 const ready=b.tasks.filter(t=>t.autoEligible===true&&t.implementationStatus!=='acceptance_pending'&&t.implementationStatus!=='completed'&&['not_started','partial'].includes(t.status)&&['P0','P1'].includes(t.priority)&&t.dependsOn.every(d=>done(byId.get(d)))).sort((a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id));
 const queueFor=t=>t.platform==='android'?'android':t.platform==='ios'?'ios':t.platform==='web'?'web':null;
 const queues=Object.fromEntries(['web','android','ios'].map(p=>[p,ready.filter(t=>queueFor(t)===p).map(t=>t.id)]));
-const arg=process.argv.find(a=>a.startsWith('--platform='));
-const platform=arg?.slice('--platform='.length);
-if(platform&&!Object.hasOwn(queues,platform))throw Error('Invalid platform');
+const args=process.argv.slice(2);
+const modes=['--next','--implementation-plan','--completion-plan','--parallel-plan'];
+const requestedModes=args.filter(a=>modes.includes(a));
+const platforms=args.filter(a=>a.startsWith('--platform='));
+const exclusions=args.filter(a=>a.startsWith('--exclude='));
+if(args.length!==requestedModes.length+platforms.length+exclusions.length)throw Error('Unknown backlog option');
+if(requestedModes.length>1)throw Error('Choose a single backlog plan mode');
+const mode=requestedModes[0];
+if(platforms.length>1)throw Error('Choose a single platform');
+const platform=platforms[0]?.slice('--platform='.length);
+if(platform!==undefined&&!Object.hasOwn(queues,platform))throw Error('Invalid platform');
+if(platform!==undefined&&['--completion-plan','--parallel-plan'].includes(mode))throw Error('--platform is not supported for this plan');
+if(exclusions.length&&mode!=='--parallel-plan')throw Error('--exclude requires --parallel-plan');
 const selected=platform?ready.filter(t=>queueFor(t)===platform):ready;
-if(process.argv.includes('--parallel-plan')){
+if(mode==='--parallel-plan'){
  // Reports dependencies, not permission to run a task or publish. Existing
  // runner eligibility and authorization are deliberately not changed.
- const exclude=new Set(process.argv.filter(a=>a.startsWith('--exclude=')).flatMap(a=>a.slice('--exclude='.length).split(',')));
+ const exclude=new Set(exclusions.flatMap(a=>a.slice('--exclude='.length).split(',')));
  for(const id of exclude)if(!ids.has(id))throw Error('Invalid excluded task '+id);
  const order=(a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
  const open=b.tasks.filter(t=>!done(t)).sort(order);
@@ -42,14 +52,14 @@ if(process.argv.includes('--parallel-plan')){
  console.log(JSON.stringify({open:open.length,excluded:open.filter(t=>exclude.has(t.id)).map(t=>t.id),
   readyNow,unlocksIfVerified,afterDependencies:waves,blockedByExcluded:[...waiting.values()].map(summarize)},null,2));
 }
-else if(process.argv.includes('--implementation-plan')){
+else if(mode==='--implementation-plan'){
  const tasks=b.tasks.filter(t=>t.status==='partial'||t.status==='in_progress'||t.status==='not_started');
  const code=tasks.filter(t=>t.implementationStatus!=='acceptance_pending'&&t.implementationStatus!=='completed');
  const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,platform:t.platform,unmetDependencies:t.dependsOn.filter(d=>!done(byId.get(d))),autoEligible:t.autoEligible===true,remaining:t.remaining??t.acceptance});
  const sort=(a,b)=>Number(b.status==='partial')-Number(a.status==='partial')||a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
  console.log(JSON.stringify({implementation:code.sort(sort).map(summarize),acceptanceLater:tasks.filter(t=>t.implementationStatus==='acceptance_pending'||t.implementationStatus==='completed').sort(sort).map(summarize),authorizedNow:selected.map(summarize)},null,2));
 }
-else if(process.argv.includes('--completion-plan')){
+else if(mode==='--completion-plan'){
  // A read-only acceptance queue, not an authority to change safety gates.
  const partial=b.tasks.filter(t=>t.status==='partial');
  const required=new Set();
@@ -69,5 +79,5 @@ else if(process.argv.includes('--completion-plan')){
  });
  console.log(JSON.stringify({partialTargets:partial.length,dependencyReady:items.filter(t=>t.partialTarget&&!t.unmetDependencies.length).length,additionalPrerequisites:items.filter(t=>!t.partialTarget).length,items},null,2));
 }
-else if(process.argv.includes('--next'))console.log(JSON.stringify(selected[0]??null));
+else if(mode==='--next')console.log(JSON.stringify(selected[0]??null));
 else console.log(JSON.stringify({total:b.tasks.length,byStatus:Object.fromEntries(b.statuses.map(s=>[s,b.tasks.filter(t=>t.status===s).length])),ready:selected.map(t=>t.id),queues,acceptancePending:b.tasks.filter(t=>t.implementationStatus==='acceptance_pending').map(t=>t.id)},null,2));
