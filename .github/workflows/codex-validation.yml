@@ -59,6 +59,14 @@ jobs:
           node scripts/check-study-to-play-preview.mjs
           node scripts/check-demo-worker-ui.mjs
           node scripts/check-demo-migration-ui.mjs
+      - name: Verify chat history windows and deferred game bundle
+        working-directory: apps/app
+        run: |
+          node scripts/check-private-chat-window.mjs
+          bundle="$(mktemp -d)"
+          trap 'rm -rf "$bundle"' EXIT
+          npx --no-install vite build --mode production-site --manifest --outDir "$bundle"
+          node scripts/check-chat-entry-bundle.mjs "$bundle/.vite/manifest.json"
       - name: Offline shell and chat checks
         working-directory: apps/app
         if: github.event_name == 'pull_request'

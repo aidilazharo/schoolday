@@ -3,11 +3,14 @@ import {GroupAvatar} from './GroupAvatar';
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 type Inbox={items:{id:string;kind:string;created:number;read:boolean;title?:string;logoKey?:string}[];unread:number;devices:number;institutionBranding?:boolean;showInstitution?:boolean;providers:{web:boolean;android:boolean;ios:boolean;vapidPublicKey:string}};
 const root='/v1/auth/notifications';
-const available=()=>typeof Notification!=='undefined'&&'serviceWorker' in navigator&&'PushManager' in window;
+const available=()=>typeof window!=='undefined'&&typeof navigator!=='undefined'&&window.isSecureContext&&typeof Notification!=='undefined'&&'serviceWorker' in navigator&&'PushManager' in window;
 type BrowserPermission=NotificationPermission|'unsupported';
 const browserPermission=():BrowserPermission=>
- typeof Notification!=='undefined'&&window.isSecureContext&&typeof Notification.requestPermission==='function'
+ typeof window!=='undefined'&&window.isSecureContext&&typeof Notification!=='undefined'&&typeof Notification.requestPermission==='function'
   ?Notification.permission:'unsupported';
+const permissionLabel:Record<BrowserPermission,string>={
+ default:'Not decided',denied:'Blocked in browser settings',granted:'Allowed',unsupported:'Unavailable in this browser or context',
+};
 
 function keyBytes(value:string){const s=atob(value.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(value.length/4)*4,'='));return Uint8Array.from(s,c=>c.charCodeAt(0))}
 export function LiveNotifications({token,account,request}:{token:string;account:string;request:Request}){
@@ -31,7 +34,7 @@ export function LiveNotifications({token,account,request}:{token:string;account:
   try{
    const value=await Notification.requestPermission();
    setPermission(value);
-   setNotice(value==='granted'?'Browser permission allowed. Register push when the service is ready.':'Manage notification access in browser site settings.');
+   if(value==='granted')setNotice('Browser permission allowed. Register push when the service is ready.');
   }catch{setPermission(browserPermission());setError('Browser notification permission unavailable.')}
   finally{permissionInFlight.current=false;setRequestingPermission(false)}
  }
@@ -44,7 +47,7 @@ export function LiveNotifications({token,account,request}:{token:string;account:
  async function refresh(){setData(await request<Inbox>(root,undefined,token))}
  useEffect(()=>{let active=true;const run=()=>{if(document.visibilityState==='visible')request<Inbox>(root,undefined,token).then(v=>{if(active){setData(v);setError('')}}).catch(()=>{if(active)setError('Notifications unavailable. Check service readiness.')})};run();const timer=window.setInterval(run,20000);document.addEventListener('visibilitychange',run);return()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',run)}},[token]);
  async function action(fn:()=>Promise<void>){if(busy)return;setBusy(true);setError('');setNotice('');try{await fn();await refresh()}catch(e){setError(e instanceof Error?e.message:'Notification action failed')}finally{setBusy(false)}}
- return <section className="live-card" aria-label="Notifications"><h3>Notifications {data?.unread? '('+data.unread+' unread)':''}</h3><p>Group alerts show the institution name by default on new registrations. Message text and sender names stay private.</p><h4>Device permissions</h4><p role="status">Notifications: {permission}.</p><p>Camera access is requested only when scanning a private pairing QR on supported browsers. Bluetooth, media messaging and calls are not available yet.</p>
+ return <section className="live-card" aria-label="Notifications"><h3>Notifications {data?.unread? '('+data.unread+' unread)':''}</h3><p>Group alerts show the institution name by default on new registrations. Message text and sender names stay private.</p><h4>Device permissions</h4><p role="status">Notifications: {permissionLabel[permission]}.</p><p>Camera access is requested only when scanning a private pairing QR on supported browsers. Bluetooth, media messaging and calls are not available yet.</p>
  <button type="button" aria-describedby={permissionHelp} disabled={busy||requestingPermission||permission!=='default'} onClick={()=>void allowBrowserNotifications()}>Allow notifications</button>
  <p id={permissionHelp}><small>Manage blocked permissions in the browser site settings. On iPhone, install the web app to the Home Screen for supported push notifications.</small></p>{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {data&&<><p>Browser push: {!available()?'Not supported on this browser':!data.providers.web?'Server not configured':data.devices?'Registered for this session':'Not registered'}</p><button aria-describedby={permissionHelp} disabled={busy||requestingPermission||permission!=='granted'||!available()||!data.providers.web} onClick={()=>void action(async()=>{
@@ -66,31 +69,44 @@ export function LiveNotifications({token,account,request}:{token:string;account:
 export function PushPermissionOnboarding({token,account,request}:{token:string;account:string;request:Request}){
  const key='schoolday-push-disabled:'+account;
  const [dismissed,setDismissed]=useState(()=>{try{return localStorage.getItem(key)==='yes'}catch{return false}});
- const [permission,setPermission]=useState(()=>typeof Notification==='undefined'?'unsupported':Notification.permission);
+ const [permission,setPermission]=useState(browserPermission);
  const [busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+ const promptInFlight=useRef(false);
  async function register(){
   const disabled=()=>{try{return localStorage.getItem(key)==='yes'}catch{return dismissed}};
-  if(disabled())return;
+  const canRegister=()=>available()&&!disabled()&&browserPermission()==='granted';
+  if(!canRegister())return;
   const inbox=await request<Inbox>(root,undefined,token);
-  if(disabled())return;
+  if(!canRegister())return;
   if(!inbox.providers.web)throw Error('Web push is not configured.');
   const reg=await navigator.serviceWorker.getRegistration();
   if(!reg?.active)throw Error('Notification service is still loading.');
-  const sub=await reg.pushManager.getSubscription()||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(inbox.providers.vapidPublicKey)});
-  if(disabled())return;
+  if(!canRegister())return;
+  const existing=await reg.pushManager.getSubscription();
+  if(!canRegister())return;
+  const sub=existing||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:keyBytes(inbox.providers.vapidPublicKey)});
+  if(!canRegister())return;
   await request(root+'/register',{platform:'web',subscription:sub.toJSON(),institutionNamesDefault:true},token);
   if(disabled())await request(root+'/disable',{},token);
  }
  useEffect(()=>{
   let active=true;
-  const refresh=()=>{if(!active||!available()||dismissed)return;setPermission(Notification.permission);if(Notification.permission==='granted'&&document.visibilityState==='visible')void register().catch(()=>{})};
+  const refresh=()=>{if(!active||dismissed)return;const current=browserPermission();setPermission(current);if(current==='granted'&&document.visibilityState==='visible')void register().catch(()=>{})};
   const preference=()=>{try{setDismissed(localStorage.getItem(key)==='yes')}catch{}};window.addEventListener('schoolday-push-preference',preference);
   refresh();window.addEventListener('online',refresh);document.addEventListener('visibilitychange',refresh);
   const timer=window.setInterval(refresh,60000);
   return()=>{active=false;window.removeEventListener('schoolday-push-preference',preference);window.removeEventListener('online',refresh);document.removeEventListener('visibilitychange',refresh);clearInterval(timer)};
  },[token,dismissed]);
- if(!available()||dismissed||permission==='granted')return null;
- return <section className="live-card" aria-label="Notification setup"><strong>Enable notifications</strong><p>Get new group and private chat alerts. Group titles may include institution names. You can hide them in Notification privacy or continue without notifications.</p>{notice&&<p role="status">{notice}</p>}{permission==='denied'?<p>Allow notifications in browser site settings.</p>:<button disabled={busy} onClick={()=>{setBusy(true);void Notification.requestPermission().then(async p=>{setPermission(p);if(p==='granted')await register()}).catch(()=>setNotice('Registration unavailable. It will retry when connected.')).finally(()=>setBusy(false))}}>Enable notifications</button>}<button onClick={()=>{setDismissed(true);try{localStorage.setItem(key,'yes')}catch{}}}>Not now</button></section>
+ async function requestPermission(){
+  const current=browserPermission();setPermission(current);
+  if(!available()||current!=='default'||promptInFlight.current)return;
+  promptInFlight.current=true;setBusy(true);
+  try{const p=await Notification.requestPermission();setPermission(p);if(p==='granted')await register()}
+  catch{setPermission(browserPermission());setNotice('Notifications unavailable. Check browser site settings and try again.')}
+  finally{promptInFlight.current=false;setBusy(false)}
+ }
+ if(!available()||dismissed||permission==='granted'||permission==='unsupported')return null;
+ return <section className="live-card" aria-label="Notification setup"><strong>Enable notifications</strong><p>Get new group and private chat alerts. Group titles may include institution names. You can hide them in Notification privacy or continue without notifications.</p>{notice&&<p role="status">{notice}</p>}{permission==='denied'?<p>Allow notifications in browser site settings.</p>:<button disabled={busy} onClick={()=>void requestPermission()}>Enable notifications</button>}<button onClick={()=>{setDismissed(true);try{localStorage.setItem(key,'yes')}catch{}}}>Not now</button></section>
 }
 export function NotificationBell({token,request,onClick}:{token:string;request:Request;onClick:()=>void}){
  const [count,setCount]=useState(0);

@@ -34,7 +34,10 @@ Offline checks:
 - Web unit suite, production-mode build, and manifest game-chunk check.
 - `node scripts/check-private-chat-window.mjs` from the web package with
   Playwright Chromium installed, covering the actual chat controls, older
-  page loading, local search, account/conversation switch and revoke.
+  page loading, local search, in-flight results after an account/conversation
+  switch, and room revocation. Web development and non-publishing candidate
+  CI run the same fixture and a separate build-manifest assertion that the
+  game module and engine are absent from the initial chat graph.
 - API history fixtures and `apps/api/scripts/check-chat-history-postgres.mjs`
   with PGlite installed, using the project baseline schema to exercise the
   real PostgreSQL query shape, paging, cross-room cursor and membership checks.

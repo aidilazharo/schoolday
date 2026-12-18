@@ -11,3 +11,12 @@ Native Swift/Kotlin entries are previews, not WebView integrations. Production r
 
 ## Benchmark
 Schoolday World now includes a local six-marker collection quest, WebGL default / experimental WebGPU, 20/30/60 FPS caps, foreground-only rendering and a repeatable 60-second orbit benchmark with JSON results. No server required for the quest or benchmark. WebGPU is not the verified offline path. See docs/game-engine-audit.md.
+
+In the local World lab, choose Schoolday World and tab to the named movement controls. Arrow keys or WASD move the avatar while those controls have focus; touch buttons and drag-to-orbit still work. Shortcuts, typing outside the controls, and multiplayer are unaffected. This is a scoped lab improvement, not the production Tic-Tac-Toe replacement or a native release.
+
+Automated local World checks: from `apps/app`, run
+`node --test tests/world-keyboard.test.mts tests/world-bench.test.mts`.
+With Playwright Chromium installed, run `node scripts/check-world-keyboard.mjs`
+(or use `SCHOOLDAY_TEST_CHROMIUM` to select a local Chromium binary). The
+browser fixture blocks external requests and verifies the same local marker is
+reachable through both on-screen buttons and keyboard controls.

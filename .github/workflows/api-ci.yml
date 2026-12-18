@@ -1,9 +1,9 @@
 name: API CI
 on:
   push:
-    paths: ['apps/api/**', '.github/workflows/api-ci.yml']
+    paths: ['apps/api/**', 'apps/app/src/signedQuizVerification.ts', '.github/workflows/api-ci.yml']
   pull_request:
-    paths: ['apps/api/**', '.github/workflows/api-ci.yml']
+    paths: ['apps/api/**', 'apps/app/src/signedQuizVerification.ts', '.github/workflows/api-ci.yml']
 permissions:
   contents: read
 jobs:

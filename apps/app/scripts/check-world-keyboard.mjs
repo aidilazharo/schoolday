@@ -1,0 +1,75 @@
+// Synthetic local World fixture. No deployment, relay or user account required.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from 'vite';
+
+const pagePath='/__schoolday-world-fixture.html';
+const entry='/__schoolday-world-fixture.js';
+const id='\0schoolday-world-fixture';
+const server=await createServer({
+ mode:'pilot', server:{host:'127.0.0.1',port:0},
+ optimizeDeps:{include:['react','react-dom/client','react/jsx-dev-runtime','chess.js','@babylonjs/core']},
+ plugins:[{
+  name:'world-keyboard-fixture',
+  configureServer(vite){
+   vite.middlewares.use(pagePath,(_request,response)=>{
+    response.setHeader('Content-Type','text/html; charset=utf-8');
+    response.end('<!doctype html><title>Fictional World lab</title><input aria-label="Outside World"><div id="root"></div><script type="module" src="'+entry+'"></script>');
+   });
+  },
+  resolveId(url){if(url===entry)return id},
+  load(url){
+   if(url===id)return `
+    import {createElement} from 'react';
+    import {createRoot} from 'react-dom/client';
+    import {Games} from '/src/Games.tsx';
+    createRoot(document.getElementById('root')).render(createElement(Games,{adult:true}));
+   `;
+  },
+ }],
+});
+
+let browser;
+try{
+ await server.listen();
+ const origin=server.resolvedUrls.local[0];
+ browser=await chromium.launch({
+  executablePath:process.env.SCHOOLDAY_TEST_CHROMIUM,
+  args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
+ });
+ const context=await browser.newContext({serviceWorkers:'block'});
+ const requests=[];
+ await context.route('**/*',route=>{
+  if(route.request().url().startsWith(origin))return route.continue();
+  requests.push(route.request().url());
+  return route.abort();
+ });
+ const page=await context.newPage();
+ await page.goto(new URL(pagePath,origin).href);
+ const world=page.getByRole('button',{name:'Schoolday World'});
+ assert.equal(await page.getByRole('button',{name:'Tic-Tac-Toe'}).getAttribute('aria-pressed'),'true');
+ await world.click();
+ const movement=page.getByRole('group',{name:'World movement controls'});
+ await page.getByText(/^WebGL [12]$/).waitFor();
+ const outside=page.getByRole('textbox',{name:'Outside World'});
+ await outside.press('a');
+ assert.equal(await outside.inputValue(),'a');
+ assert.ok(await page.getByText('0 / 6',{exact:true}).isVisible());
+
+ // The blue avatar starts at (-2,0); these actions reach the marker by (-3,2).
+ await movement.getByRole('button',{name:'left'}).click();
+ await movement.focus();
+ await page.keyboard.press('a');
+ for(let n=0;n<4;n++)await page.keyboard.press('ArrowUp');
+ await page.getByText('1 / 6',{exact:true}).waitFor();
+
+ await page.getByLabel('Mode').selectOption('online');
+ await page.getByText('Off',{exact:true}).waitFor();
+ assert.equal(await movement.getAttribute('tabindex'),null);
+ assert.ok(await movement.getByRole('button',{name:'up'}).isDisabled());
+ assert.deepEqual(requests,[]);
+ console.log('Local World keyboard/touch, default game, and multiplayer gate checks passed');
+}finally{
+ await browser?.close();
+ await server.close();
+}

@@ -2,6 +2,7 @@ import {useEffect,useRef,useState} from 'react';
 import {Engine,WebGPUEngine,Scene,ArcRotateCamera,Vector3,HemisphericLight,MeshBuilder,StandardMaterial,Color3,Mesh,type AbstractEngine} from '@babylonjs/core';
 import type {State,Direction} from './gameModel';
 import {BENCH_SECONDS,CAPS,coins,frameStats,benchmarkPosition,type Cap} from './worldBench';
+import {localWorldDirection} from './worldKeyboard';
 type Report={backend:string;cap:number;seconds:number;averageFps:number;p95Ms:number;frames:number;width:number;height:number;startBattery:number|null;endBattery:number|null};
 type Battery={level:number;charging:boolean};
 const battery=async():Promise<Battery|null>=>{try{const n=navigator as Navigator&{getBattery?:()=>Promise<Battery>};return await n.getBattery?.()??null}catch{return null}};
@@ -67,12 +68,18 @@ export default function World({positions,online,onStep,enabled,seat}:{positions:
   void init();
   return()=>{disposed=true;live.current=false;epoch.current++;run.current=null;document.removeEventListener('visibilitychange',suspend);observer?.disconnect();intersection?.disconnect();engine?.stopRenderLoop();engine?.dispose();if(engineRef.current===engine)engineRef.current=null;avatars.current=[];coinMeshes.current=[]};
  },[backend]);
+ const canMove=enabled&&!running&&actual!=='Unavailable';
+ const localKeyboard=!online&&canMove&&actual!=='Starting';
  return <>
   <div className="world-settings"><label>Renderer<select value={backend} disabled={running} onChange={e=>{setReport(null);setBackend(e.target.value as 'webgl'|'webgpu')}}><option value="webgl">WebGL (offline baseline)</option><option value="webgpu">WebGPU (experimental)</option></select></label><label>FPS cap<select value={cap} disabled={running} onChange={e=>{setReport(null);setCap(Number(e.target.value) as Cap)}}>{CAPS.map(c=><option key={c} value={c}>{c} FPS</option>)}</select></label></div>
   <canvas key={backend} ref={canvas} className="world-canvas" aria-label="3D campus world"/>{error&&<p role="alert">{error}</p>}
   <div className="world-metrics"><div><small>Renderer</small><strong>{actual}</strong></div><div><small>FPS</small><strong>{metrics.averageFps}</strong></div><div><small>P95 frame</small><strong>{metrics.p95Ms} ms</strong></div><div><small>Local quest</small><strong>{online?'Off':score+' / '+coins.length}</strong></div></div>
   <p>{online?'Your avatar: '+(seat===0?'blue':'orange'):'Collect six gold markers by moving the blue avatar. Drag to orbit.'}</p>
-  <div className="game-actions">{(['up','left','down','right'] as Direction[]).map(d=><button key={d} disabled={!enabled||running||actual==='Unavailable'} onClick={()=>onStep(d)}>{d}</button>)}</div>
+  {!online&&<p>Use the movement buttons, or focus the movement controls and use the arrow or WASD keys.</p>}
+  <div className="game-actions world-movement" role="group" aria-label="World movement controls" tabIndex={localKeyboard?0:undefined}
+    onKeyDown={e=>{const direction=localWorldDirection(e.nativeEvent,localKeyboard);if(direction){e.preventDefault();onStep(direction)}}}>
+   {(['up','left','down','right'] as Direction[]).map(d=><button key={d} disabled={!canMove} onClick={()=>onStep(d)}>{d}</button>)}
+  </div>
   {!online&&<div className="game-actions"><button disabled={running} onClick={resetQuest}>Reset quest</button><button disabled={running||actual==='Starting'||actual==='Unavailable'} onClick={()=>void startBench()}>Run 60-second benchmark</button><button disabled={!running} onClick={stopBench}>Stop benchmark</button></div>}
   {running&&<p role="status">Benchmark running: {elapsed} / {BENCH_SECONDS} s</p>}
   {report&&<><h4>Measured benchmark result</h4><pre className="world-report">{JSON.stringify(report,null,2)}</pre><button onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='schoolday-world-benchmark.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Export JSON report</button></>}

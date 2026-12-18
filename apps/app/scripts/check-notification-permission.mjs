@@ -23,7 +23,7 @@ const server=await createServer({
    if(id===fixtureModule)return `
     import {createElement} from 'react';
     import {createRoot} from 'react-dom/client';
-    import {LiveNotifications} from '/src/LiveNotifications.tsx';
+    import {LiveNotifications,PushPermissionOnboarding} from '/src/LiveNotifications.tsx';
     let permission='default',ready=false,devices=0,prompts=0,lookups=0,registrations=0,late=null;
     window.fixture=()=>({prompts,lookups,registrations,waiting:late!==null});
     window.fixtureReady=()=>{ready=true};
@@ -38,7 +38,11 @@ const server=await createServer({
      static get permission(){return permission;}
      static async requestPermission(){prompts++;permission='denied';return permission;}
     }
-    Object.defineProperty(window,'Notification',{configurable:true,value:SyntheticNotification});
+    window.fixtureNotificationSupport=supported=>{
+     Object.defineProperty(window,'Notification',{configurable:true,value:supported?SyntheticNotification:undefined});
+     window.dispatchEvent(new Event('focus'));
+    };
+    window.fixtureNotificationSupport(true);
     Object.defineProperty(window,'PushManager',{configurable:true,value:class{}});
     Object.defineProperty(navigator,'serviceWorker',{configurable:true,value:{
      async getRegistration(){lookups++;return {active:true,pushManager:{
@@ -56,7 +60,8 @@ const server=await createServer({
      }
      throw Error('Unexpected fixture route');
     };
-    createRoot(document.getElementById('root')).render(createElement(LiveNotifications,{token:'fixture',account:'fixture-account',request}));
+    const Component=new URL(location.href).searchParams.has('onboarding')?PushPermissionOnboarding:LiveNotifications;
+    createRoot(document.getElementById('root')).render(createElement(Component,{token:'fixture',account:'fixture-account',request}));
    `;
   },
  }],
@@ -77,7 +82,9 @@ try{
  const errors=[];
  page.on('pageerror',error=>errors.push(error.message));
  await page.goto(new URL(html,origin).href);
- const permission=state=>page.getByRole('status').filter({hasText:'Notifications: '+state+'.'});
+ const permission=state=>page.getByRole('status').filter({hasText:'Notifications: '+({
+  default:'Not decided',denied:'Blocked in browser settings',granted:'Allowed',unsupported:'Unavailable in this browser or context',
+ })[state]+'.'});
  const allow=page.getByRole('button',{name:'Allow notifications',exact:true});
  const register=page.getByRole('button',{name:'Register / refresh push',exact:true});
  const evidence=()=>page.evaluate(()=>window.fixture());
@@ -85,6 +92,17 @@ try{
  await page.getByText('Browser push: Server not configured').waitFor();
  assert.equal(await allow.isEnabled(),true);
  assert.equal(await register.isDisabled(),true);
+
+ // Missing browser support is independent of provider readiness or consent;
+ // refreshing the status must not request a permission or register a device.
+ await page.evaluate(()=>window.fixtureNotificationSupport(false));
+ await permission('unsupported').waitFor();
+ await page.getByText('Browser push: Not supported on this browser').waitFor();
+ assert.equal(await allow.isDisabled(),true);
+ assert.equal(await register.isDisabled(),true);
+ assert.deepEqual(await evidence(),{prompts:0,lookups:0,registrations:0,waiting:false});
+ await page.evaluate(()=>window.fixtureNotificationSupport(true));
+ await permission('default').waitFor();
  await allow.click();
  await permission('denied').waitFor();
  assert.equal(await allow.isDisabled(),true);
@@ -121,9 +139,26 @@ try{
  await register.click();
  await page.getByText('Browser push: Registered for this session').waitFor();
  assert.deepEqual(await evidence(),{prompts:1,lookups:2,registrations:1,waiting:false});
+ // The separate onboarding path must also respect a revocation that
+ // arrives while the browser is supplying a previously granted subscription.
+ const onboarding=await context.newPage();
+ onboarding.on('pageerror',error=>errors.push(error.message));
+ await onboarding.goto(new URL(html+'?onboarding=1',origin).href);
+ await onboarding.getByRole('region',{name:'Notification setup'}).waitFor();
+ await onboarding.evaluate(()=>{
+  window.fixtureReady();window.holdFixtureSubscription=true;
+  window.fixturePermission('granted','visibilitychange');
+ });
+ await onboarding.waitForFunction(()=>window.fixture().waiting===true);
+ await onboarding.evaluate(()=>{
+  window.fixturePermission('denied','visibilitychange');window.fixtureRelease();
+ });
+ await onboarding.getByText('Allow notifications in browser site settings.').waitFor();
+ assert.deepEqual(await onboarding.evaluate(()=>window.fixture()),{prompts:0,lookups:1,registrations:0,waiting:false});
+ await onboarding.close();
  assert.deepEqual(errors,[]);
  assert.deepEqual(external,[]);
- console.log('Web notification permission: sole explicit prompt, provider-independent consent, site-settings refresh and revoked registration barrier passed.');
+ console.log('Web notification permission: explicit prompt, unsupported/blocked states, settings refresh and revocation in Settings and onboarding passed.');
 }finally{
  await browser?.close();
  await server.close();

@@ -23,15 +23,31 @@ struct SchooldayActivityAttributes: ActivityAttributes {
         }
     }
     struct ContentState: Codable, Hashable {
-        var completed: Int
-        var total: Int
-        var deadline: Date?
-        var status: String
+        let completed: Int
+        let total: Int
+        let deadline: Date?
+        let status: String
+
+        // Activity state can be rendered while the app is locked. Only known
+        // generic copy is allowed even when restoring previously decoded state.
+        private static let publicStatuses: Set<String> = [
+            "", "Studying", "Practising", "Question ready", "Uploading", "Validating", "Sending"
+        ]
+        private enum CodingKeys: String, CodingKey { case completed, total, deadline, status }
         init(completed: Int = 0, total: Int = 0, deadline: Date? = nil, status: String = "") {
             self.total = max(0, total)
             self.completed = min(max(0, completed), self.total)
             self.deadline = deadline
-            self.status = status
+            self.status = Self.publicStatuses.contains(status) ? status : ""
+        }
+        init(from decoder: Decoder) throws {
+            let fields = try decoder.container(keyedBy: CodingKeys.self)
+            self.init(
+                completed: try fields.decode(Int.self, forKey: .completed),
+                total: try fields.decode(Int.self, forKey: .total),
+                deadline: try fields.decodeIfPresent(Date.self, forKey: .deadline),
+                status: try fields.decode(String.self, forKey: .status)
+            )
         }
         var progressText: String { total > 0 ? "\(completed)/\(total)" : status }
     }
