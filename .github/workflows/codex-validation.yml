@@ -52,6 +52,7 @@ jobs:
           node scripts/responsive-check.mjs
           node scripts/check-live-storage-coordination.mjs
           node scripts/check-demo-snapshot-migration.mjs
+          node scripts/check-demo-worker-ui.mjs
       - name: Offline shell and chat checks
         working-directory: apps/app
         if: github.event_name == 'pull_request'

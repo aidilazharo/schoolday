@@ -55,6 +55,7 @@ jobs:
           node scripts/responsive-check.mjs
           node scripts/check-live-storage-coordination.mjs
           node scripts/check-demo-snapshot-migration.mjs
+          node scripts/check-demo-worker-ui.mjs
       - name: Verify offline PWA launch in both hosting scopes
         working-directory: apps/app
         shell: bash
