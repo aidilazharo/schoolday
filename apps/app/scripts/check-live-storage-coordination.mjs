@@ -77,7 +77,8 @@ try{
   Object.defineProperty(navigator.storage,'persisted',{value:async()=>false});
   Object.defineProperty(navigator.storage,'persist',{value:async()=>{window.persistenceRequested=true;return true}});
  });
- let online=false;
+ let online=false,accountBoundGroupJoin=false;
+ const attempts=[];
  const submitted=[];
  await ui.route('**/*',async route=>{
   const request=route.request(),url=new URL(request.url());
@@ -85,12 +86,13 @@ try{
   if(url.origin!==fixtureOrigin)return route.abort();
   const headers={'access-control-allow-origin':new URL(origin).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,x-schoolday-client,x-schoolday-expected-account','access-control-allow-methods':'GET,POST,OPTIONS'};
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
-  const capabilities={accountAuthentication:true,accountRegistration:true,privateSync:false,institutionRooms:true,walletSettlement:false};
+  const capabilities={accountAuthentication:true,accountRegistration:true,privateSync:false,institutionRooms:true,walletSettlement:false,...(accountBoundGroupJoin?{accountBoundGroupJoin:true}:{})};
   if(url.pathname==='/v1/auth/status')return route.fulfill({json:{capabilities,registrationMode:'public'},headers});
   if(url.pathname==='/v1/auth/session')return route.fulfill({json:currentSession,headers});
   if(url.pathname==='/v1/institutions/MY')return route.fulfill({json:mostRecent,headers});
   if(url.pathname==='/v1/rooms/list')return route.fulfill({json:{rooms:[]},headers});
   if(url.pathname==='/v1/rooms/community/join'){
+   attempts.push(request.headers()['x-schoolday-expected-account']);
    if(!online)return route.abort();
    submitted.push([request.headers()['x-schoolday-expected-account'],request.postDataJSON().institutionId]);
    return route.fulfill({json:{roomId:'synthetic-room'},headers});
@@ -113,23 +115,32 @@ try{
  catch(error){console.error('Synthetic workspace:',await one.locator('main').innerText());throw error}
  await two.getByRole('button',{name:/Fixture School.*Requested/i}).waitFor();
  assert.ok(await two.getByRole('button',{name:/Fixture School.*Requested/i}).isDisabled());
+ const reloadedRooms=two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/list'&&r.status()===200);
+ await two.reload();
+ await reloadedRooms;
+ const readQueue=()=>two.evaluate(async scope=>(await import('/src/groupJoinQueue.ts')).readGroupJoinQueue(scope),scope);
+ assert.deepEqual(await readQueue(),['fixture-school'],'An older API must not cause queued requests to be sent or discarded');
+ assert.deepEqual(attempts,[],'Never fall back to an unguarded request');
  const delivered=two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/community/join'&&r.request().method()==='POST'&&r.status()===200,{timeout:10000});
  online=true;
- await two.reload();
+ accountBoundGroupJoin=true;
+ await two.bringToFront();
+ await two.evaluate(()=>document.dispatchEvent(new Event('visibilitychange')));
  await delivered;
  let pending=[];
  for(let i=0;i<25;i++){
-  pending=await two.evaluate(async scope=>(await import('/src/groupJoinQueue.ts')).readGroupJoinQueue(scope),scope);
+  pending=await readQueue();
   if(pending.length===0)break;
   await new Promise(resolve=>setTimeout(resolve,40));
  }
  assert.deepEqual(pending,[]);
  assert.deepEqual(submitted,[[account,'fixture-school']]);
+ assert.deepEqual(attempts,[account]);
  await one.getByRole('button',{name:'Profile',exact:true}).click();
  await one.getByRole('button',{name:'Keep offline data on this browser'}).click();
  await one.getByText('Persistent storage is enabled.',{exact:false}).waitFor();
  assert.equal(await one.evaluate(()=>window.persistenceRequested),true);
- console.log('Live workspace UI: second tab sees offline join; reconnect submits with expected account; storage opt-in passed.');
+ console.log('Live workspace UI: second tab sees offline join; older API preserves the queue; capability refresh sends the bound request; storage opt-in passed.');
 }finally{
  await browser?.close();
  await server.close();

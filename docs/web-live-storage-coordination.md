@@ -8,7 +8,10 @@ duplicate delivery attempts when available; without them the same atomic writes
 and idempotent server joins remain safe. The browser includes the account that
 queued the join; the server compares it to the authenticated account before
 database membership changes. Older/native clients do not need the optional
-header. The new web request requires the API release that allows the header.
+header. Web queues durably even on older API releases, but sends only when
+service status explicitly advertises `accountBoundGroupJoin: true`. Without
+that capability, queued work is retained. Normal service refresh resumes
+delivery after the API upgrade; no unguarded retry is attempted.
 A bearer-token-scoped legacy queue can be imported after successful commit.
 Legacy requests stored under the same cookie-marker key for every account have
 no verifiable owner and are **never replayed**. Users can select the group again.
