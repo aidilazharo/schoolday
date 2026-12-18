@@ -1919,7 +1919,8 @@
         "apps/app/scripts/check-world-keyboard.mjs",
         "apps/app/src/worldCourseStorage.ts",
         "apps/app/tests/world-course-storage.test.mts",
-        "12157db6017c28bedb65cd65c70dac676a97ce5c: WebGL Chromium fixture verifies a delayed battery read cannot start the benchmark across a hidden interval and does not reset progress; a visible run starts and stops normally. Web suite 82/82 and TypeScript passed locally. Native launchers are unchanged."
+        "12157db6017c28bedb65cd65c70dac676a97ce5c: WebGL Chromium fixture verifies a delayed battery read cannot start the benchmark across a hidden interval and does not reset progress; a visible run starts and stops normally. Web suite 82/82 and TypeScript passed locally. Native launchers are unchanged.",
+        "12157db6017c28bedb65cd65c70dac676a97ce5c: exact Web development CI 50352446856 passed build, unit tests, responsive, chat, synthetic account and offline smoke checks. The World WebGL benchmark regression was verified locally, not by that hosted workflow."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": false,
