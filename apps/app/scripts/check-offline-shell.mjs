@@ -78,14 +78,25 @@ async function checkOfflineKeyboard(page,name){
 }
 
 async function checkPublicCache(page){
- const cached=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async key=>({
-  key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
- }))));
- assert.ok(cached.some(cache=>cache.key.startsWith('schoolday-shell-')&&cache.urls.includes(origin)));
- for(const {urls} of cached)for(const url of urls){
-  assert.equal(new URL(url).origin,new URL(origin).origin);
-  assert.doesNotMatch(new URL(url).pathname,/\/(?:api|v1|private|messages)\//);
+ const expected=new URL(origin);
+ // Navigation can finish before a new WebKit document's CacheStorage
+ // enumeration settles. Check the exact shell URL, not just the cache name.
+ // Every snapshot is inspected for private entries, including during polling.
+ for(let until=Date.now()+10_000;Date.now()<until;){
+  const cached=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async key=>({
+   key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
+  }))));
+  let foundShell=false;
+  for(const {key,urls} of cached)for(const entry of urls){
+   const url=new URL(entry);
+   assert.equal(url.origin,expected.origin);
+   assert.doesNotMatch(url.pathname,/\/(?:api|v1|private|messages)\//);
+   if(key.startsWith('schoolday-shell-')&&url.href===expected.href)foundShell=true;
+  }
+  if(foundShell)return;
+  await delay(100);
  }
+ assert.fail('The exact public shell URL was not enumerated after the offline navigation');
 }
 try {
  assert.equal(new URL(origin).pathname,path);
