@@ -11,7 +11,12 @@ database membership changes. Older/native clients do not need the optional
 header. Web queues durably even on older API releases, but sends only when
 service status explicitly advertises `accountBoundGroupJoin: true`. Without
 that capability, queued work is retained. Normal service refresh resumes
-delivery after the API upgrade; no unguarded retry is attempted.
+delivery after the API upgrade; no unguarded retry is attempted. The signed-in
+web page wakes an existing join retry when the browser reconnects or becomes
+visible. Repeated wake events are coalesced while a poll runs. Only an online,
+visible document can start a queued join; an in-flight acknowledgement may
+still clear its pending item. There is no service-worker Background Sync,
+new credential storage, or background dispatch.
 A bearer-token-scoped legacy queue can be imported after successful commit.
 Legacy requests stored under the same cookie-marker key for every account have
 no verifiable owner and are **never replayed**. Users can select the group again.

@@ -129,9 +129,44 @@ export function LiveApp(){
  const pullStart=useRef<{x:number;y:number;id:number}|null>(null);
  useEffect(()=>{
   if(!session||!roomCapability){setRooms([]);setRoomId('');return}
-  let active=true,timer:number|undefined;setRoomsLoading(true);
-  const poll=async()=>{try{if(accountBoundGroupJoin)await syncJoinQueue(session,()=>active);if(!active)return;const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);if(active){setRooms(v.rooms);setRoomError('')}}catch(e){if(active){if(e instanceof ApiError&&(e.status===401||e.status===403)){setRooms([]);setRoomId('')}setRoomError('')}}finally{if(active){setRoomsLoading(false);timer=window.setTimeout(poll,20000)}}};
-  void poll();return()=>{active=false;window.clearTimeout(timer)};
+  let active=true,running=false,wakeAgain=false,timer:number|undefined;
+  const foreground=()=>document.visibilityState==='visible'&&navigator.onLine!==false;
+  setRoomsLoading(true);
+  const poll=async()=>{
+   if(!active||running)return;
+   window.clearTimeout(timer);
+   running=true;
+   try{
+    if(accountBoundGroupJoin&&foreground())await syncJoinQueue(session,()=>active,foreground);
+    if(!active)return;
+    const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);
+    if(active){setRooms(v.rooms);setRoomError('')}
+   }catch(e){
+    if(active){if(e instanceof ApiError&&(e.status===401||e.status===403)){setRooms([]);setRoomId('')}setRoomError('')}
+   }finally{
+    running=false;
+    if(active){
+     setRoomsLoading(false);
+     const resumeNow=wakeAgain&&foreground();
+     wakeAgain=false;
+     timer=window.setTimeout(poll,resumeNow?0:20000);
+    }
+   }
+  };
+  const wake=()=>{
+   if(!active||!foreground())return;
+   if(running){wakeAgain=true;return}
+   void poll();
+  };
+  window.addEventListener('online',wake);
+  document.addEventListener('visibilitychange',wake);
+  void poll();
+  return()=>{
+   active=false;
+   window.clearTimeout(timer);
+   window.removeEventListener('online',wake);
+   document.removeEventListener('visibilitychange',wake);
+  };
  },[session,roomCapability,accountBoundGroupJoin,roomRevision]);
  const activeRoom=rooms.find(r=>r.id===roomId);
 
@@ -287,13 +322,13 @@ export function LiveApp(){
 
 // Store only institution IDs in a session-scoped local outbox. Never store the bearer token.
 function groupJoinScope(session:Session):JoinQueueScope{return {base,account:session.user.id,token:session.token}}
-async function syncJoinQueue(session:Session,active:()=>boolean){
+async function syncJoinQueue(session:Session,active:()=>boolean,foreground:()=>boolean){
  const scope=groupJoinScope(session);
  await withGroupJoinDelivery(scope,async()=>{
   let ids:string[];
   try{ids=await readGroupJoinQueue(scope)}catch{return}
   for(const id of ids){
-   if(!active())return;
+   if(!active()||!foreground())return;
    try{
     await api<{roomId:string}>('/v1/rooms/community/join',{institutionId:id},scope.token,scope.account);
     if(!active())return;

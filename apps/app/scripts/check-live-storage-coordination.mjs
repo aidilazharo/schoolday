@@ -7,6 +7,8 @@ const account='synthetic-account';
 const scope={base:fixtureOrigin,account,token:'cookie'};
 const pack=(version,coverage='imported-snapshot')=>({schemaVersion:1,country:'MY',version,coverage,institutions:[
  {id:'fixture-school',name:'Fixture School',kind:'school',level:'primary',featured:true},
+ {id:'fixture-reconnect',name:'Recovery School',kind:'school',level:'primary',featured:true},
+ {id:'fixture-foreground',name:'Return School',kind:'school',level:'primary',featured:true},
 ]});
 const mostRecent=pack('3333333333333333');
 const fetchPack=pack('2222222222222222');
@@ -182,6 +184,63 @@ try{
  assert.equal(await keep.isDisabled(),true);
  assert.equal(await requests(),3);
  console.log('Live workspace UI: account-bound offline joins, read-only quota, and denied, failed, unavailable and granted storage outcomes passed.');
+
+ // Reset the existing polling timer so this proof can't pass by waiting for
+ // the periodic 20-second refresh. Only one foreground page can deliver.
+ await one.close();
+ await two.clock.install();
+ const loaded=two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/list'&&r.status()===200);
+ await two.reload();
+ await loaded;
+ await two.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
+ const dismiss=two.getByRole('button',{name:'Not now',exact:true});
+ if(await dismiss.isVisible())await dismiss.click();
+ const queueThroughUI=async name=>{
+  const input=two.getByRole('searchbox',{name:'Search groups or institutions'});
+  await input.fill(name);
+  await two.getByRole('button',{name:new RegExp(name,'i')}).click();
+  await two.getByRole('button',{name:new RegExp(name+'.*Requested','i')}).waitFor();
+ };
+ const joinResponse=id=>two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/community/join'&&r.request().method()==='POST'&&r.request().postDataJSON().institutionId===id&&r.status()===200,{timeout:6000});
+ async function expectEmptyQueue(){
+  for(let i=0;i<25;i++){
+   if((await readQueue()).length===0)return;
+   await new Promise(resolve=>setTimeout(resolve,40));
+  }
+  assert.deepEqual(await readQueue(),[]);
+ }
+ online=false;
+ await queueThroughUI('Recovery School');
+ assert.deepEqual(await readQueue(),['fixture-reconnect']);
+ online=true;
+ const reconnected=joinResponse('fixture-reconnect');
+ await two.evaluate(()=>{for(let i=0;i<6;i++)window.dispatchEvent(new Event('online'))});
+ await reconnected;
+ await expectEmptyQueue();
+ assert.deepEqual(submitted.filter(([,id])=>id==='fixture-reconnect'),[[account,'fixture-reconnect']]);
+
+ online=false;
+ await queueThroughUI('Return School');
+ await two.evaluate(()=>{
+  window.fixtureForeground=false;
+  Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>window.fixtureForeground?'visible':'hidden'});
+ });
+ online=true;
+ await two.evaluate(()=>{window.dispatchEvent(new Event('online'));document.dispatchEvent(new Event('visibilitychange'))});
+ const hiddenPoll=two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/list'&&r.status()===200);
+ await two.clock.fastForward(21_000);
+ await hiddenPoll;
+ assert.deepEqual(await readQueue(),['fixture-foreground']);
+ assert.deepEqual(submitted.filter(([,id])=>id==='fixture-foreground'),[],'Hidden document must not drain on browser events');
+ const foregrounded=joinResponse('fixture-foreground');
+ await two.evaluate(()=>{
+  window.fixtureForeground=true;
+  document.dispatchEvent(new Event('visibilitychange'));
+ });
+ await foregrounded;
+ await expectEmptyQueue();
+ assert.deepEqual(submitted,[[account,'fixture-school'],[account,'fixture-reconnect'],[account,'fixture-foreground']]);
+ console.log('Live workspace UI: reconnect, retained hidden queue, and foreground retry passed.');
 
 }finally{
  await browser?.close();
