@@ -22,8 +22,10 @@ and Chromium installed) exercises a separate, disposable IndexedDB origin
 fixture. It compares the expected catalog checkpoint inside the write
 transaction, atomically stores that checkpoint with the exact signed bytes,
 and surfaces a conflict rather than retrying a stale candidate. It races
-two tabs, reopens and verifies the winning record, and aborts a later write
+two tabs, restarts Chromium on the same disposable profile and origin to
+verify the winning record, and aborts a later write
 after the put succeeds to confirm that no partial state survives. This does
 not migrate or modify either Schoolday browser database. It also does not
 establish rollback resistance after browser storage deletion or binding to
-a provisioned key policy.
+a provisioned key policy. The Chromium leg of Offline browser verification runs
+this fixture in CI; the fixture does not run in the Android or iOS apps.

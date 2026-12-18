@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import {createHash, generateKeyPairSync, sign} from 'node:crypto';
-import {readFile} from 'node:fs/promises';
+import {mkdtemp,readFile,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
 import {createServer} from 'node:http';
 import {chromium} from 'playwright';
 import ts from 'typescript';
@@ -26,10 +28,13 @@ const fixture=(version,quizId='fixture')=>{
  const signature=Buffer.from(JSON.stringify({algorithm:'Ed25519',keyId:hash(pin),signature:sign(null,manifest,keys.privateKey).toString('base64')}));
  return {identity,artifact:[...artifact],manifest:[...manifest],signature:[...signature],pin:[...pin]};
 };
-let browser;
+let profile,context;
+const launch=()=>chromium.launchPersistentContext(profile,{
+ headless:true,executablePath:process.env.SCHOOLDAY_CHECKPOINT_CHROMIUM_BINARY||undefined,
+});
 try{
- browser=await chromium.launch({headless:true,executablePath:process.env.SCHOOLDAY_CHECKPOINT_CHROMIUM_BINARY||undefined});
- const context=await browser.newContext();
+ profile=await mkdtemp(join(tmpdir(),'schoolday-quiz-checkpoint-'));
+ context=await launch();
  const pages=await Promise.all([context.newPage(),context.newPage()]);
  const install=page=>page.evaluate(async()=>{
   const {verifySignedQuiz}=await import('/quiz-verifier.js');
@@ -94,9 +99,10 @@ try{
  const results=await Promise.all([attempt(first,2),attempt(second,3)]);
  assert.deepEqual([...results].sort(),['committed','stale']);
  const winning=results[0]==='committed'?2:3;
- // Idempotent reads are fresh connections, and a brand-new tab can verify
- // the saved exact bytes using the same synthetic pin.
- await first.close();
+ // Restart Chromium using the same disposable profile and origin. A new
+ // browser process must verify the winning bytes, not an in-memory copy.
+ await context.close();
+ context=await launch();
  const reopened=await context.newPage();
  await reopened.goto(address);await install(reopened);
  const recheck=()=>reopened.evaluate(async ({catalog,input})=>{
@@ -116,7 +122,9 @@ try{
  assert.equal(await reopened.evaluate(key=>window.fixture.read(key),catalog+'/other'),null);
  console.log('Signed quiz IndexedDB fixture: one concurrent winner, restart verification, transaction abort, and rollback rejection passed.');
 }finally{
- await browser?.close();
- server.closeAllConnections();
- await new Promise(resolve=>server.close(resolve));
+ try{await context?.close()}finally{
+  server.closeAllConnections();
+  await new Promise(resolve=>server.close(resolve));
+  if(profile)await rm(profile,{recursive:true,force:true});
+ }
 }
