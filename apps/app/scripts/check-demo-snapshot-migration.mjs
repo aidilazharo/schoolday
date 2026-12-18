@@ -15,7 +15,7 @@ let browser;
 try {
  await server.listen();
  const origin = server.resolvedUrls.local[0];
- browser = await chromium.launch();
+ browser = await chromium.launch({executablePath: process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE || undefined});
  const context = await browser.newContext({serviceWorkers: 'block'});
  await context.route('**/*', route => route.request().url().startsWith(origin) ? route.continue() : route.abort());
  const page = await context.newPage();

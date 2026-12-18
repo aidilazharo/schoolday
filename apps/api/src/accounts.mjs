@@ -73,7 +73,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
     const stage=name=>{if(!joinTrace)return;if(joinTrace.expired)fail(503,'Group joining timed out. Retry safely.');joinTrace.stage=name;};
     try{
       const origin=req.headers.origin;
-      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client, X-Schoolday-Filename');res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS')}
+      if(origin){if(!allowedOrigins.has(origin))fail(403,'Origin not allowed');res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');res.setHeader('Vary','Origin');res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client, X-Schoolday-Filename, X-Schoolday-Expected-Account');res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS')}
       if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}
       if(path==='/v1/payments/stripe/webhook')return await paymentWebhook({req,res,pool,one,transaction,send,fail,clock});
       if(path.startsWith('/v1/storage/')){
