@@ -1877,6 +1877,7 @@ private struct LiveMeView:View {
                         Link("In-app requests unavailable. Contact support.",destination:URL(string:"mailto:cs@schoolday.my")!)
                     }
                     Link("Privacy policy",destination:URL(string:"https://schoolday.my/privacy/")!)
+                    LiveBasicProfileCopy(token:token).id(token)
                 }
                 .alert(privacyKind.label+"?",isPresented:$confirmPrivacy) {
                     Button("Submit request",role:privacyKind == .delete ? .destructive : nil){submitPrivacy(privacyKind)}
@@ -1930,6 +1931,85 @@ private struct LiveMeView:View {
     }
     @MainActor private func respond(_ r:LiveFamilyLink,_ action:String){
         perform{let _:LiveOK=try await liveRequest(root+"/family/respond",["id":r.id,"action":action],token:token);if action=="accept"{notice="Sharing enabled for 30 days."}}
+    }
+}
+
+private struct LiveBasicProfileCopy:View {
+    struct Capability:Decodable {let available:Bool}
+    struct Challenge:Decodable {let requestId:String;let expiresAt:Int64}
+    struct Profile:Decodable {let accountId:String;let fullName:String;let email:String;let created:Int64}
+    struct CopyResult:Decodable {let profile:Profile}
+    let token:String
+    @Environment(\.scenePhase) private var phase
+    @State private var available=false
+    @State private var confirm=false
+    @State private var challenge:Challenge?
+    @State private var profile:Profile?
+    @State private var code=""
+    @State private var error=""
+    @State private var busy=false
+    @State private var epoch=0
+    private let path="/v1/auth/me/privacy/profile-copy"
+    private func date(_ value:Int64)->String {Date(timeIntervalSince1970:Double(value)/1000).formatted()}
+    var body:some View {
+        Group {
+            if available {
+                Text("Basic profile copy").font(.headline)
+                Text("View your account ID, name, registered email and creation date. For a broader export, submit a request for review.").font(.caption)
+                if !error.isEmpty{Text(error).foregroundStyle(.red)}
+                if let challenge {
+                    Text("Use the code sent to your registered email before "+date(challenge.expiresAt)+".").font(.caption)
+                    TextField("Profile copy code",text:$code).keyboardType(.numberPad)
+                        .onChange(of:code){_,value in
+                            let clean=String(value.filter{"0123456789".contains($0)}.prefix(6))
+                            if code != clean{code=clean}
+                        }
+                    Button("View basic profile"){verify(challenge)}.disabled(busy || code.count != 6)
+                    Button("Cancel",role:.cancel){clear()}.disabled(busy)
+                } else if let profile {
+                    LabeledContent("Account ID",value:profile.accountId)
+                    LabeledContent("Full name",value:profile.fullName)
+                    LabeledContent("Registered email",value:profile.email)
+                    LabeledContent("Created",value:date(profile.created))
+                    Button("Hide profile copy"){clear()}
+                } else {
+                    Button("Send verification code"){confirm=true}.disabled(busy)
+                }
+            }
+        }
+        .task(id:token){
+            let result:Capability?=try? await liveRequest(path,token:token)
+            if !Task.isCancelled{available=result?.available ?? false}
+        }
+        .onChange(of:phase){_,value in if value != .active{clear()}}
+        .onDisappear{clear()}
+        .confirmationDialog("Send verification code?",isPresented:$confirm,titleVisibility:.visible) {
+            Button("Send code"){start()}
+            Button("Cancel",role:.cancel){}
+        } message: {Text("A one-time code will be sent to the email registered to this account.")}
+    }
+    @MainActor private func clear(){epoch+=1;challenge=nil;profile=nil;code="";error="";confirm=false}
+    @MainActor private func start(){
+        guard !busy else{return};busy=true;error=""
+        let requestEpoch=epoch
+        Task {
+            defer{busy=false}
+            do{
+                let result:Challenge=try await liveRequest(path+"/start",["confirmed":true],token:token)
+                if requestEpoch==epoch{challenge=result}
+            }catch{if requestEpoch==epoch{self.error=error.localizedDescription}}
+        }
+    }
+    @MainActor private func verify(_ request:Challenge){
+        guard !busy,code.count==6 else{return}
+        busy=true;error="";let requestEpoch=epoch, entered=code
+        Task {
+            defer{busy=false}
+            do{
+                let result:CopyResult=try await liveRequest(path+"/verify",["requestId":request.requestId,"code":entered],token:token)
+                if requestEpoch==epoch{clear();profile=result.profile}
+            }catch{if requestEpoch==epoch{code="";self.error=error.localizedDescription}}
+        }
     }
 }
 

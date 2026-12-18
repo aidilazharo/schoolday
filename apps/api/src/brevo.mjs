@@ -6,12 +6,14 @@ export function createBrevoSender(env, fetcher=fetch, warn=console.warn) {
   return async (recipient,code,options={}) => {
     if(!email(recipient)||!/^\d{6}$/.test(code)) throw Error('Invalid email request');
     const recovery=options.kind==='recover';
-    const {text,html}=loginEmail(code,options.expiresAt,recovery);
+    const copy=options.kind==='profile-copy';
+    const message=copy?'Schoolday: your basic profile verification code is '+code+'. It works once, in the Schoolday session that requested it, for up to 10 minutes. It cannot sign you in. If you did not request this code, ignore this message.':null;
+    const {text,html}=copy?{text:message,html:'<p>'+message+'</p>'}:loginEmail(code,options.expiresAt,recovery);
     let stage='transport';
     try {
       const response=await fetcher('https://api.brevo.com/v3/smtp/email',{
         method:'POST',headers:{'api-key':key,'Content-Type':'application/json','Accept':'application/json'},
-        body:JSON.stringify({sender:{email:sender,name},to:[{email:recipient}],subject:recovery?'Schoolday – Your Account Recovery Code':'Schoolday – Your Login Code',textContent:text,htmlContent:html,...(reply?{replyTo:{email:reply}}:{}),tags:[recovery?'schoolday-recovery-code':'schoolday-login-code']}),
+        body:JSON.stringify({sender:{email:sender,name},to:[{email:recipient}],subject:copy?'Schoolday – Your Profile Copy Code':recovery?'Schoolday – Your Account Recovery Code':'Schoolday – Your Login Code',textContent:text,htmlContent:html,...(reply?{replyTo:{email:reply}}:{}),tags:[copy?'schoolday-profile-copy-code':recovery?'schoolday-recovery-code':'schoolday-login-code']}),
         signal:AbortSignal.timeout(10000),redirect:'error'
       });
       if(response.status!==201) {

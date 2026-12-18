@@ -1,4 +1,4 @@
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import type {MeModule} from './liveModuleIds';
 export {meModules} from './liveModuleIds';
 export type {MeModule} from './liveModuleIds';
@@ -42,8 +42,42 @@ export function LiveMe({module,token,request,onBack}:{module:MeModule;token:stri
  {['pending','accepted'].includes(r.status)&&<button disabled={busy} onClick={()=>void action(async()=>{await request(root+'/family/respond',{id:r.id,action:'revoke'},token)})}>{r.status==='accepted'?'Stop sharing':'Cancel request'}</button>}</article>):<p>No family requests yet.</p>}</>:
  module==='Security'?<><p>Login sessions last 30 days after verification. Never share your login code.</p><h3>Active sessions</h3>{loading?<p>Loading…</p>:sessions?<><p>{sessions.sessions.length} active sessions</p>{sessions.sessions.map((s,i)=><p key={i}>{s.current?'This session':'Other session'} · Expires {date(s.expiresAt)}</p>)}<button disabled={busy||!sessions.sessions.some(s=>!s.current)} onClick={()=>{if(window.confirm('Sign out every other session?'))void action(async()=>{const r=await request<{revoked:number}>(root+'/sessions/revoke-others',{},token);setNotice('Revoked '+r.revoked+' other sessions.')})}}>Sign out other sessions</button></>:null}<h3>Privacy and account data</h3><p>Schoolday reviews these requests. Submitting a request does not immediately delete your account or download your data.</p>
  {privacyAvailable?<><div><button type="button" disabled={busy} onClick={()=>submitPrivacy('export')}>{privacyLabels.export}</button> <button type="button" disabled={busy} onClick={()=>submitPrivacy('delete')}>{privacyLabels.delete}</button></div>{privacy.map(r=><p key={r.reference}>{privacyLabels[r.kind]} · {privacyStatus[r.status]} · {date(r.created)}<br/><small>Reference: {r.reference}</small></p>)}</>:!loading&&<p>In-app requests are unavailable. Contact <a href="mailto:cs@schoolday.my">cs@schoolday.my</a> from your registered email.</p>}
- <p><a href="https://schoolday.my/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a></p></>:
+ <BasicProfileCopy key={token} request={request} token={token}/> <p><a href="https://schoolday.my/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a></p></>:
  <><p>Contact <a href="mailto:cs@schoolday.my">cs@schoolday.my</a> for direct assistance. For immediate danger, contact local emergency services. Do not include passwords, login codes, NRIC or private messages in a request.</p><p>Requests are stored privately for support review; this is not a live emergency or moderation service.</p>
  <form onSubmit={e=>{e.preventDefault();const id=ticketId||crypto.randomUUID();setTicketId(id);void action(async()=>{const r=await request<{reference:string}>(root+'/support/create',{id,category,subject,details},token);setNotice('Request recorded. Reference: '+r.reference);setSubject('');setDetails('');setTicketId('')})}}><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Subject<input required maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>Description<textarea required maxLength={2000} value={details} onChange={e=>setDetails(e.target.value)}/></label><button disabled={busy||!subject.trim()||!details.trim()}>Submit request</button></form><h3>My requests</h3>{loading?<p>Loading…</p>:tickets.length?tickets.map(t=><article key={t.id} className="live-card"><strong>{t.subject}</strong><p>{t.category} · {t.status} · {date(t.created)}</p><p style={{whiteSpace:'pre-wrap'}}>{t.details}</p><small>Reference: {t.id}</small></article>):<p>No support requests yet.</p>}</>}
  <button type="button" disabled={busy||loading} onClick={()=>setRevision(n=>n+1)}>Refresh</button></section>
+}
+
+type CopyChallenge={requestId:string;expiresAt:number};
+type ProfileCopy={accountId:string;fullName:string;email:string;created:number};
+function BasicProfileCopy({token,request}:{token:string;request:Request}){
+ const path=root+'/privacy/profile-copy';
+ const [available,setAvailable]=useState(false),[challenge,setChallenge]=useState<CopyChallenge|null>(null),[profile,setProfile]=useState<ProfileCopy|null>(null);
+ const [code,setCode]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
+ const generation=useRef(0);
+ const clear=()=>{generation.current++;setChallenge(null);setProfile(null);setCode('');setNotice('')};
+ useEffect(()=>{
+  let active=true;
+  void request<{available:boolean}>(path,undefined,token).then(r=>{if(active)setAvailable(r.available)}).catch(()=>{});
+  const hide=()=>{if(document.hidden)clear()};
+  document.addEventListener('visibilitychange',hide);
+  return()=>{active=false;generation.current++;document.removeEventListener('visibilitychange',hide)};
+ },[token]);
+ const run=async(action:(epoch:number)=>Promise<void>)=>{
+  if(busy)return;setBusy(true);setNotice('');const epoch=generation.current;
+  try{await action(epoch)}catch(e){if(epoch===generation.current){setNotice(e instanceof Error?e.message:'Unable to show profile copy.');setCode('')}}finally{setBusy(false)}
+ };
+ const start=()=>{if(window.confirm('Send a one-time code to the email registered to this account?'))void run(async epoch=>{
+  const r=await request<CopyChallenge>(path+'/start',{confirmed:true},token);if(epoch===generation.current&&!document.hidden)setChallenge(r)
+ })};
+ if(!available)return null;
+ return <div><h4>Basic profile copy</h4><p>View your account ID, name, registered email and creation date. For a broader export, submit a request for review.</p>
+ {notice&&<p role="alert">{notice}</p>}
+ {!challenge&&!profile&&<button type="button" disabled={busy} onClick={start}>Send verification code</button>}
+ {challenge&&<form onSubmit={e=>{e.preventDefault();if(code.length===6)void run(async epoch=>{
+  const r=await request<{profile:ProfileCopy}>(path+'/verify',{requestId:challenge.requestId,code},token);
+  if(epoch===generation.current&&!document.hidden){clear();setProfile(r.profile)}
+ })}}><p>Use the code sent to your registered email before {new Date(challenge.expiresAt).toLocaleTimeString()}.</p><label>Profile copy code<input value={code} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,'').slice(0,6))} maxLength={6} autoComplete="off" inputMode="numeric"/></label><button disabled={busy||code.length!==6}>View basic profile</button><button type="button" disabled={busy} onClick={clear}>Cancel</button></form>}
+ {profile&&<><dl><dt>Account ID</dt><dd>{profile.accountId}</dd><dt>Full name</dt><dd>{profile.fullName}</dd><dt>Registered email</dt><dd>{profile.email}</dd><dt>Created</dt><dd>{new Date(profile.created).toLocaleString()}</dd></dl><button type="button" onClick={clear}>Hide profile copy</button></>}
+ </div>;
 }
