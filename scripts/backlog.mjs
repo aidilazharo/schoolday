@@ -12,7 +12,31 @@ const arg=process.argv.find(a=>a.startsWith('--platform='));
 const platform=arg?.slice('--platform='.length);
 if(platform&&!Object.hasOwn(queues,platform))throw Error('Invalid platform');
 const selected=platform?ready.filter(t=>queueFor(t)===platform):ready;
-if(process.argv.includes('--implementation-plan')){
+if(process.argv.includes('--parallel-plan')){
+ // Reports dependencies, not permission to run a task or publish. Existing
+ // runner eligibility and authorization are deliberately not changed.
+ const exclude=new Set(process.argv.filter(a=>a.startsWith('--exclude=')).flatMap(a=>a.slice('--exclude='.length).split(',')));
+ for(const id of exclude)if(!ids.has(id))throw Error('Invalid excluded task '+id);
+ const order=(a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
+ const open=b.tasks.filter(t=>!done(t)).sort(order);
+ const finished=new Set(b.tasks.filter(done).map(t=>t.id));
+ const waiting=new Map(open.filter(t=>!exclude.has(t.id)).map(t=>[t.id,t]));
+ const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,
+  unmetDependencies:t.dependsOn.filter(id=>!done(byId.get(id))),
+  action:t.status==='in_progress'?'already_in_progress':t.implementationStatus==='acceptance_pending'?'acceptance_review':ready.includes(t)?'runner_eligible':'operator_review'});
+ const waves=[];
+ while(waiting.size){
+  const wave=[...waiting.values()].filter(t=>t.dependsOn.every(d=>finished.has(d)));
+  if(!wave.length)break;
+  // Mark the whole current wave only after selection, so dependants land
+  // strictly in a later wave. Future waves are projections, not active work.
+  waves.push(wave.map(summarize));
+  for(const t of wave){waiting.delete(t.id);finished.add(t.id)}
+ }
+ console.log(JSON.stringify({open:open.length,excluded:open.filter(t=>exclude.has(t.id)).map(t=>t.id),
+  readyNow:waves.shift()??[],afterDependencies:waves,blockedByExcluded:[...waiting.values()].map(summarize)},null,2));
+}
+else if(process.argv.includes('--implementation-plan')){
  const tasks=b.tasks.filter(t=>t.status==='partial'||t.status==='in_progress'||t.status==='not_started');
  const code=tasks.filter(t=>t.implementationStatus!=='acceptance_pending'&&t.implementationStatus!=='completed');
  const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,platform:t.platform,unmetDependencies:t.dependsOn.filter(d=>!done(byId.get(d))),autoEligible:t.autoEligible===true,remaining:t.remaining??t.acceptance});

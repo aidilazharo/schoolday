@@ -1,0 +1,69 @@
+import assert from 'node:assert/strict';
+import {DatabaseSync} from 'node:sqlite';
+import {test} from 'node:test';
+import pg from 'pg';
+import {migrate as migrateLegacy} from '../../messaging/migrate.mjs';
+import {migrate as migratePostgres} from '../scripts/migrate-postgres.mjs';
+import {databaseConfig} from '../src/database.mjs';
+
+// Test data only: each engine is independently seeded. This is intentionally
+// not an importer and has no file input, production mode or reusable DSN.
+const comparisons = {
+ messages: 'SELECT seq,id,conversation,sender,created FROM messages ORDER BY seq',
+ orders: 'SELECT id,user_id,points,amount_sen,status,created FROM point_orders ORDER BY id',
+ ledger: 'SELECT id,user_id,order_id,kind,delta,created FROM point_ledger ORDER BY id',
+ balances: 'SELECT user_id,SUM(delta) AS balance FROM point_ledger GROUP BY user_id ORDER BY user_id',
+};
+const fixtures = [
+ "INSERT INTO users(id,name,email,nric_digest,created) VALUES ('fixture-a','Test A','a@example.invalid','fixture-digest-a',1),('fixture-b','Test B','b@example.invalid','fixture-digest-b',2)",
+ "INSERT INTO conversations(id,creator,target_email,recipient,created) VALUES ('fixture-thread','fixture-a','b@example.invalid','fixture-b',3)",
+ "INSERT INTO messages(seq,id,conversation,sender,ciphertext,created) VALUES (9007199254740992,'fixture-msg-a','fixture-thread','fixture-a','fixture-cipher-a',9007199254740992),(9007199254740993,'fixture-msg-b','fixture-thread','fixture-b','fixture-cipher-b',9007199254740993)",
+ "INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,status,created) VALUES ('fixture-order-a','fixture-a','fixture-test',100,500,'fixture','paid',1),('fixture-order-b','fixture-b','fixture-test',100,500,'fixture','paid',2)",
+ "INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES ('fixture-credit-a','fixture-a','fixture-order-a','credit',100,1),('fixture-credit-b','fixture-b','fixture-order-b','credit',100,2)",
+];
+function sqliteRows(db,sql) {
+ const statement=db.prepare(sql);
+ statement.setReadBigInts(true);
+ return statement.all();
+}
+const normal = rows => rows.map(row=>Object.fromEntries(Object.entries(row).map(([field,value])=>[field,typeof value==='bigint'?value.toString():value])));
+async function differingRelations(sqlite,db) {
+ const different=[];
+ for(const [label,sql] of Object.entries(comparisons)){
+  const legacy=normal(sqliteRows(sqlite,sql));
+  const target=normal((await db.query(sql)).rows);
+  if(JSON.stringify(legacy)!==JSON.stringify(target))different.push(label);
+ }
+ return different;
+}
+test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when totals match',async()=>{
+ const config=databaseConfig(process.env,{allowLocalTest:true});
+ assert.ok(process.env.SCHOOLDAY_DB_LOCAL_TEST==='yes' && config?.ssl===false &&
+   ['127.0.0.1','localhost'].includes(config.host) && config.database==='schoolday_fixture_sqlite_parity',
+   'An explicit empty loopback schoolday_fixture_sqlite_parity database is required');
+ const db=new pg.Pool({...config,max:1,query_timeout:5000});
+ const legacy=new DatabaseSync(':memory:');
+ try{
+  const {rows:[target]}=await db.query("SELECT current_database() AS name, count(*)::int AS tables FROM pg_tables WHERE schemaname='public'");
+  assert.equal(target.name,'schoolday_fixture_sqlite_parity');
+  assert.equal(target.tables,0,'Expected an empty PostgreSQL fixture');
+  migrateLegacy(legacy);
+  await migratePostgres(db);
+  for(const sql of fixtures){
+   legacy.exec(sql);
+   await db.query(sql);
+  }
+
+  assert.deepEqual(await differingRelations(legacy,db),[]);
+  const messageOrder=normal(sqliteRows(legacy,comparisons.messages)).map(row=>row.seq);
+  assert.deepEqual(messageOrder,['9007199254740992','9007199254740993'],'adjacent 64-bit IDs must stay distinct');
+  await db.query("DELETE FROM point_ledger");
+  await db.query("INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES ('fixture-credit-a','fixture-a','fixture-order-b','credit',100,1),('fixture-credit-b','fixture-b','fixture-order-a','credit',100,2)");
+  assert.deepEqual(await differingRelations(legacy,db),['ledger'],'equal balances and row counts cannot make swapped order links reconcile');
+  await db.query("DELETE FROM messages WHERE id='fixture-msg-b'");
+  assert.deepEqual(await differingRelations(legacy,db),['messages','ledger']);
+ }finally{
+  legacy.close();
+  await db.end();
+ }
+});

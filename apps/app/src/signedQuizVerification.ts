@@ -1,0 +1,58 @@
+// Verification building block only. No live consumer, trust pin, or storage policy.
+export type QuizIdentity = {
+  country:string; educationLevel:string; grade:string; subject:string; language:string;
+  quizId:string; version:number;
+};
+export type QuizCheckpoint = { catalog:string; policyVersion:number; version:number; digest:string };
+export type SignedQuizBytes = {manifest:ArrayBuffer; signature:ArrayBuffer; artifact:ArrayBuffer};
+const positive=(value:unknown):value is number=>typeof value==='number'&&Number.isSafeInteger(value)&&value>0;
+const digestValue=(value:unknown):value is string=>typeof value==='string'&&/^[a-f0-9]{64}$/.test(value);
+const record=(value:unknown):value is Record<string,unknown>=>value!==null&&typeof value==='object'&&!Array.isArray(value);
+const hex=(data:ArrayBuffer)=>Array.from(new Uint8Array(data), byte=>byte.toString(16).padStart(2,'0')).join('');
+const parse=(bytes:ArrayBuffer):unknown=>JSON.parse(new TextDecoder('utf-8',{fatal:true}).decode(bytes));
+const segment=(value:unknown)=>typeof value==='string'&&/^[a-zA-Z0-9][a-zA-Z0-9_-]{0,127}$/.test(value);
+
+function signatureBytes(value:unknown):ArrayBuffer {
+  if(typeof value!=='string'||!/^[A-Za-z0-9+/]{86}==$/.test(value)) throw Error('Invalid signature encoding');
+  const decoded=atob(value);
+  if(decoded.length!==64||btoa(decoded)!==value)throw Error('Invalid signature encoding');
+  return Uint8Array.from(decoded,char=>char.charCodeAt(0)).buffer;
+}
+
+export async function verifySignedQuiz<T extends QuizIdentity>(
+  input:SignedQuizBytes,
+  trustedPublicKeySpki:ArrayBuffer,
+  expected:QuizIdentity,
+  validateQuiz:(json:unknown)=>T,
+  previous?:QuizCheckpoint,
+  cryptoApi:Crypto=globalThis.crypto,
+):Promise<{quiz:T;checkpoint:QuizCheckpoint}> {
+  const fields=['country','educationLevel','grade','subject','language','quizId'] as const;
+  if(!fields.every(k=>segment(expected[k]))||!positive(expected.version))throw Error('Invalid requested quiz identity');
+  const catalog=fields.map(k=>expected[k]).join('/');
+  const path='/v1/quizzes/'+fields.slice(0,5).map(k=>expected[k]).join('/')+'/v'+expected.version+'.json';
+  if(previous&&(previous.catalog!==catalog||!positive(previous.version)||!positive(previous.policyVersion)||!digestValue(previous.digest)))throw Error('Invalid quiz checkpoint');
+  if(!trustedPublicKeySpki.byteLength||trustedPublicKeySpki.byteLength>1024||!input.manifest.byteLength||input.manifest.byteLength>2*1024*1024||
+     !input.signature.byteLength||input.signature.byteLength>1024||!input.artifact.byteLength||input.artifact.byteLength>2*1024*1024)throw Error('Invalid signed quiz input size');
+  // Inputs and expected values are snapshotted before any asynchronous verification.
+  const spki=trustedPublicKeySpki.slice(0),manifestBytes=input.manifest.slice(0),sigBytes=input.signature.slice(0),body=input.artifact.slice(0);
+  const identity={...expected};
+  const checkpoint=previous&&{...previous};
+  const envelope=parse(sigBytes);
+  const keyId=hex(await cryptoApi.subtle.digest('SHA-256',spki));
+  if(!record(envelope)||envelope.algorithm!=='Ed25519'||envelope.keyId!==keyId)throw Error('Untrusted quiz signature');
+  const key=await cryptoApi.subtle.importKey('spki',spki,'Ed25519',false,['verify']);
+  if(!await cryptoApi.subtle.verify('Ed25519',key,signatureBytes(envelope.signature),manifestBytes))throw Error('Untrusted quiz signature');
+  const manifest=parse(manifestBytes);
+  if(!record(manifest)||manifest.schemaVersion!==1||manifest.signing!=='Ed25519'||!positive(manifest.policyVersion)||!Array.isArray(manifest.entries))throw Error('Invalid signed quiz index');
+  const entries=manifest.entries.filter(entry=>record(entry)&&entry.path===path);
+  const entry:unknown=entries[0];
+  if(entries.length!==1||!record(entry)||entry.kind!=='quiz'||entry.version!==identity.version||
+     !fields.every(k=>entry[k]===identity[k])||entry.bytes!==body.byteLength||!digestValue(entry.sha256))throw Error('Invalid signed quiz entry');
+  if(checkpoint&&(manifest.policyVersion<checkpoint.policyVersion||identity.version<checkpoint.version))throw Error('Signed quiz rollback rejected');
+  if(checkpoint&&identity.version===checkpoint.version&&entry.sha256!==checkpoint.digest)throw Error('Signed quiz immutable version changed');
+  if(hex(await cryptoApi.subtle.digest('SHA-256',body))!==entry.sha256)throw Error('Signed quiz integrity check failed');
+  const quiz=validateQuiz(parse(body));
+  if(!record(quiz)||!fields.every(k=>quiz[k]===identity[k])||quiz.version!==identity.version)throw Error('Signed quiz payload identity mismatch');
+  return {quiz,checkpoint:{catalog,policyVersion:manifest.policyVersion,version:identity.version,digest:entry.sha256}};
+}

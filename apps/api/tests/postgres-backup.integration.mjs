@@ -1,6 +1,10 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,sep} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {test} from 'node:test';
 import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
@@ -38,6 +42,41 @@ async function snapshot(db){
   "SELECT id,email,welcome_points FROM users WHERE id LIKE 'fixture-user-%' ORDER BY id",
  ];
  return Promise.all(statements.map(sql=>db.query(sql).then(result=>result.rows)));
+}
+
+async function verifyRestoredMigrationIntegrity(restored,expected){
+ const scratch=await mkdtemp(join(tmpdir(),'schoolday-fixture-restore-migrations-'));
+ const directory=pathToFileURL(scratch+sep);
+ const migrationDir=new URL('../migrations/',import.meta.url);
+ const next='999-fixture-post-restore.sql';
+ const statements='CREATE TABLE fixture_post_restore (id integer PRIMARY KEY); INSERT INTO fixture_post_restore VALUES (1);';
+ try{
+  // Deliberately change an applied file in the scratch copy, never in the source tree.
+  const id=expected[0][0].id;
+  const original=await readFile(new URL(id,migrationDir),'utf8');
+  await writeFile(new URL(id,directory),original+'\n-- synthetic checksum mismatch\n');
+  await assert.rejects(migrate(restored,{directory}),new RegExp('Migration checksum mismatch: '+id));
+  assert.deepEqual(await snapshot(restored),expected,'checksum mismatch leaves restored data and ledger unchanged');
+  await rm(new URL(id,directory));
+
+  // A failed statement must roll back previous statements in this migration.
+  const candidate=new URL(next,directory);
+  await writeFile(candidate,statements+' INSERT INTO fixture_post_restore VALUES (1);');
+  await assert.rejects(migrate(restored,{directory}),{code:'23505'});
+  const {rows:[rolledBack]}=await restored.query("SELECT to_regclass('public.fixture_post_restore') AS relation");
+  assert.equal(rolledBack.relation,null,'failed forward migration cannot leave a partial table');
+  assert.deepEqual(await snapshot(restored),expected,'failed forward migration must not record an applied checksum');
+
+  await writeFile(candidate,statements);
+  await migrate(restored,{directory});
+  await migrate(restored,{directory});
+  const {rows:rowsAfter}=await restored.query('SELECT id FROM fixture_post_restore');
+  assert.deepEqual(rowsAfter,[{id:1}],'corrected migration applies once');
+  const after=await snapshot(restored);
+  assert.equal(after[0].at(-1).id,next);
+  assert.deepEqual(after[0].slice(0,-1),expected[0],'prior ledger entries are unchanged');
+  assert.deepEqual(after.slice(1),expected.slice(1),'prior data survives the forward migration');
+ }finally{await rm(scratch,{recursive:true,force:true});}
 }
 
 test('PostgreSQL restores a synthetic backup independently and rejects a truncated archive',async()=>{
@@ -92,6 +131,7 @@ test('PostgreSQL restores a synthetic backup independently and rejects a truncat
   assert.deepEqual(await snapshot(restored),expected);
   await migrate(restored);
   assert.deepEqual(await snapshot(restored),expected,'migrations remain idempotent after restoring');
+  await verifyRestoredMigrationIntegrity(restored,expected);
   await assert.rejects(restored.query("INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES('duplicate','fixture-user-a','fixture-order-a','credit',100,1)"),{code:'23505'});
   await assert.rejects(restored.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES('fixture-room-missing','fixture-user-a','student')"),{code:'23503'});
   await assert.rejects(restored.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES('fixture-room-b','fixture-user-a','invalid')"),{code:'23514'});

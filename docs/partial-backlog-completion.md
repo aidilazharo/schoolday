@@ -11,3 +11,12 @@ Actions:
 - `operator_review`: obtain the approvals and evidence required by the existing task scope, such as production database/restore checks, identity and safeguarding, payment provider tests, physical devices or store review.
 
 No task is complete solely because a patch was merged, a test was added, or a publishing workflow was skipped. Never enable deferred payment, private media, child safety, peer replication or OS enforcement features to clear the queue. Keep source and publication evidence separate.
+
+For an operator-requested parallel batch, run
+`node scripts/backlog.mjs --parallel-plan --exclude=SD-080` to omit the
+Android store-listing task. `readyNow` means the listed dependencies are
+verified, not that all work is authorized or safe to automate. Work already
+tracked as active, acceptance review, and operator review are separated from
+runner eligibility. Later waves show what could start as prerequisites are
+verified, and separately list work blocked by exclusions. The planner does
+not start tasks, update status, or change the automatic runner queue.

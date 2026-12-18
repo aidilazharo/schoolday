@@ -7,6 +7,7 @@ import {join} from 'node:path';
 import {build,sha256} from '../scripts/build-content.mjs';
 import {quizPath,quizSchema} from '../src/schemas.mjs';
 import {createApi} from '../src/server.mjs';
+import {verifySignedQuiz} from '../../app/src/signedQuizVerification.ts';
 
 const json=value=>Buffer.from(JSON.stringify(value));
 const parse=bytes=>JSON.parse(bytes.toString('utf8'));
@@ -97,6 +98,24 @@ test('synthetic signed quiz delivery verifies with a pinned key, rejects mutatio
  const current=await fetchFixture(base,2);
  const cached=acceptFixture(current,trusted.publicKey,initial);
  assert.deepEqual([cached.pack.version,cached.policyVersion],[2,2]);
+
+ // The isolated Web Crypto module interoperates with the actual builder and
+ // delivery route, and independently rejects a replay of those valid bytes.
+ const transfer=fixture=>({
+  manifest:Uint8Array.from(fixture.manifestBytes).buffer,
+  signature:Uint8Array.from(fixture.signatureBytes).buffer,
+  artifact:Uint8Array.from(fixture.body).buffer,
+ });
+ const pin=Uint8Array.from(trusted.publicKey.export({type:'spki',format:'der'})).buffer;
+ const expected=version=>({
+  country:fixtureQuiz.country,educationLevel:fixtureQuiz.educationLevel,grade:fixtureQuiz.grade,
+  subject:fixtureQuiz.subject,language:fixtureQuiz.language,quizId:fixtureQuiz.quizId,version,
+ });
+ const oldWeb=await verifySignedQuiz(transfer(old),pin,expected(1),quizSchema.parse);
+ const newWeb=await verifySignedQuiz(transfer(current),pin,expected(2),quizSchema.parse,oldWeb.checkpoint);
+ assert.deepEqual(newWeb.quiz,cached.pack);
+ await assert.rejects(verifySignedQuiz(transfer(old),pin,expected(1),quizSchema.parse,newWeb.checkpoint),/rollback/);
+
 
  assert.throws(()=>acceptFixture({...current,signatureBytes:signFixture(current.manifestBytes,foreign)},trusted.publicKey),/Untrusted fixture manifest/);
  const changedIndex=Buffer.from(current.manifestBytes);changedIndex[changedIndex.length-1]^=1;

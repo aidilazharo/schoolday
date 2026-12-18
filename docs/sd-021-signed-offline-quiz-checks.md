@@ -5,3 +5,14 @@ The production-style Node build signs the exact manifest bytes with the existing
 `apps/api/tests/signed-offline-quiz.test.mjs` runs the actual content builder and Node HTTP service on localhost with disposable fictional JSON and ephemeral test keys. It checks the signed-content gate, cache headers, known-pin success, unknown key rejection, changed manifest, changed or truncated bytes, a signed payload with invalid schema or identity, valid-but-older replay, same-version substitution and retention of the previous complete build after a validation failure. The test-only reference reader is not used by any app or production route. Run `npm test` from `apps/api` or `node --test tests/signed-offline-quiz.test.mjs` there.
 
 **Still open:** authoritative client pins and rotation on web/Android/iOS, explicit authenticated expiry/clock policy (manifest v1 has no expiry), durable per-catalog high-water marks, offline transactional migration under SD-009, and cross-platform acceptance. HTTP TTL is not signed expiry. The separate non-rewarded quick/subject practice endpoints are not inputs to this signed-content contract. The legacy Cloudflare development/static Worker is a different deployment path and is not validated by the localhost Node fixture; its signed capability/asset behavior should be reviewed separately before production trust. This test does not change any signer, deployment, key, runtime capability, client cache, or points policy.
+
+An isolated web candidate, `apps/app/src/signedQuizVerification.ts`, verifies
+exact downloaded bytes with Web Crypto and an explicit independently supplied
+SPKI pin. It binds the manifest entry and validated payload to the requested
+quiz, and returns (rather than persists) the monotonic catalog checkpoint.
+The caller must provide full payload-schema validation and atomically commit
+both content and checkpoint while rejecting conflicting writes. Do not wire
+the module to live downloads until pin provisioning, expiry and rotation,
+durable checkpoint persistence, and browser support are independently verified.
+The web unit test uses ephemeral keys; the existing API integration fixture
+also checks interoperability against the actual signer and download route.

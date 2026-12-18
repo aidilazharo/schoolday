@@ -15,3 +15,17 @@ Status: fictional-data-only web pilot, not a production release or a change to n
 Pilot mode preserves the existing five-category shell and age/role filters, hides games, calls, mesh, kiosk, support escrow and community ban voting, and defers advanced education/admin screens. Other previews remain explicitly labeled. Development builds retain experiments. UI hiding is not authorization; local records and demo credentials remain. Do not enter real data. Native clients still use the existing development feature catalog.
 
 Deferred: group governance elections, FFMSP, real offline point transfers, LoRa hardware, multiplayer games, audio/video calls, full LMS and device lockdown.
+
+## Native production scope regression (SD-024)
+
+`python3 scripts/test-native-pilot-scope.py` runs in Release scheduler CI. It
+checks that Android's only exported launcher and iOS's main window enter the
+live workspace, not the retained local demo. It scans native sources outside the
+explicit demo carriers for demo route references, peer-penalty controls, support
+escrow and device enforcement calls. It intentionally permits authorized room
+polls and administrator governance. Android's older demo functions below the
+private demo entry remain intentionally outside that Activity check.
+
+This is a source regression guard, not a full parity audit or automated
+navigation through the native builds. No release behavior, authorization
+policy, or running deployment is changed by this check.

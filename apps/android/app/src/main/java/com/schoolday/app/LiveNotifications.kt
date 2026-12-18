@@ -22,6 +22,11 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.semantics.LiveRegionMode
+import androidx.compose.ui.semantics.clearAndSetSemantics
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.liveRegion
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import com.google.firebase.FirebaseApp
 import com.google.firebase.messaging.FirebaseMessaging
@@ -108,11 +113,11 @@ class SchooldayMessagingService:FirebaseMessagingService(){
  }
  LaunchedEffect(token){while(true){try{load()}catch(e:CancellationException){throw e}catch(e:Exception){notice=e.message?:"Notifications unavailable"};kotlinx.coroutines.delay(20000)}}
  Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
-  TextButton(onClick=onBack){Text("‹ Back")}
-  Text("Notifications",style=MaterialTheme.typography.headlineSmall)
+  TextButton(onClick=onBack){Text("Back to Profile")}
+  Text("Notifications",modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.headlineSmall)
   Text("Group alerts show institution names by default on new registrations. Alerts never include message text or sender names.")
-  if(notice.isNotEmpty())Text(notice)
-  Text("Device permissions",style=MaterialTheme.typography.titleMedium)
+  if(notice.isNotEmpty())Text(notice,modifier=Modifier.semantics{liveRegion=LiveRegionMode.Polite})
+  Text("Device permissions",modifier=Modifier.semantics{heading()},style=MaterialTheme.typography.titleMedium)
   Text("Notifications: "+if(notificationsAllowed(c))"Allowed" else "Not allowed")
   Button(enabled=!busy,onClick={
    if(Build.VERSION.SDK_INT>=33&&!permitted(c))permission.launch(Manifest.permission.POST_NOTIFICATIONS)
@@ -143,8 +148,14 @@ class SchooldayMessagingService:FirebaseMessagingService(){
     val title=n.optString("title","Schoolday")
     val label=when(n.getString("kind")){"group"->title.takeIf{it.isNotBlank()&&it!="Schoolday"}?:"New group message";"private"->"New private message";else->"Test notification"}
     Row(horizontalArrangement=Arrangement.spacedBy(12.dp),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){
-     GroupAvatar(channel=n.optString("logoKey","schoolday"),title=title,size=40.dp)
-     Column{Text(label,style=MaterialTheme.typography.titleSmall);Text((if(n.getBoolean("read"))"Read" else "Unread")+" · "+DateFormat.getDateTimeInstance().format(Date(n.getLong("created"))),style=MaterialTheme.typography.bodySmall)}
+     // The visible label carries the meaning; the logo or fallback initial is decorative.
+     Box(Modifier.clearAndSetSemantics{}){
+      GroupAvatar(channel=n.optString("logoKey","schoolday"),title=title,size=40.dp)
+     }
+     Column(Modifier.weight(1f)){
+      Text(label,style=MaterialTheme.typography.titleSmall)
+      Text((if(n.getBoolean("read"))"Read" else "Unread")+" · "+DateFormat.getDateTimeInstance().format(Date(n.getLong("created"))),style=MaterialTheme.typography.bodySmall)
+     }
     }
     HorizontalDivider()
    }

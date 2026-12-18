@@ -39,3 +39,33 @@ for(const item of completion.items){
 }
 assert.equal(completion.dependencyReady,completion.items.filter(t=>t.partialTarget&&!t.unmetDependencies.length).length);
 console.log('Partial completion dependency plan validated');
+
+const planArgs=[new URL('./backlog.mjs',import.meta.url).pathname,'--parallel-plan'];
+const allParallel=JSON.parse(execFileSync(process.execPath,planArgs,{encoding:'utf8'}));
+const storeExcluded=JSON.parse(execFileSync(process.execPath,[...planArgs,'--exclude=SD-080'],{encoding:'utf8'}));
+for(const plan of [allParallel,storeExcluded]){
+ const verified=new Set(b.tasks.filter(t=>['verified','released'].includes(t.status)).map(t=>t.id));
+ const tracked=b.tasks.filter(t=>!verified.has(t.id));
+ assert.equal(plan.open,tracked.length);
+ const ids=[];
+ for(const [index,wave] of [plan.readyNow,...plan.afterDependencies].entries()){
+  for(const item of wave){
+   assert.ok(byId.get(item.id).dependsOn.every(d=>verified.has(d)));
+   if(index===0)assert.deepEqual(item.unmetDependencies,[]);
+   if(item.action==='runner_eligible')assert.ok(output.ready.includes(item.id));
+   ids.push(item.id);
+  }
+  for(const t of wave)verified.add(t.id);
+ }
+ assert.deepEqual([...ids,...plan.excluded,...plan.blockedByExcluded.map(t=>t.id)].sort(),tracked.map(t=>t.id).sort());
+}
+assert.deepEqual(storeExcluded.excluded,byId.get('SD-080').status==='verified'||byId.get('SD-080').status==='released'?[]:['SD-080']);
+assert.throws(()=>execFileSync(process.execPath,[...planArgs,'--exclude=SD-999'],{encoding:'utf8',stdio:'pipe'}),/Invalid excluded task/);
+// Excluding an unfinished direct prerequisite leaves its dependants waiting.
+const withoutIdentity=JSON.parse(execFileSync(process.execPath,[...planArgs,'--exclude=SD-001'],{encoding:'utf8'}));
+if(!['verified','released'].includes(byId.get('SD-001').status)){
+ for(const t of b.tasks.filter(t=>t.dependsOn.includes('SD-001')&&!['verified','released'].includes(t.status))){
+  assert.ok(withoutIdentity.blockedByExcluded.some(item=>item.id===t.id));
+ }
+}
+console.log('Parallel dependency waves and exclusions validated');

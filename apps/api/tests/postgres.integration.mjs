@@ -477,23 +477,34 @@ test('one-time primary institution backfill preserves existing selections',async
 
 test('email recovery consumes its code and atomically revokes only the recovered account’s previous sessions',async t=>{
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
-  const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+  const config=databaseConfig(process.env,{allowLocalTest:true});
+  assert.ok(config&&config.ssl===false&&['127.0.0.1','localhost'].includes(config.host));
+  const pool=new pg.Pool(config);
   const email='recovery-owner@example.invalid',other='recovery-other@example.invalid';
-  const sent=new Map();
+  const sent=new Map(),webOrigin='https://schoolday-recovery.example.invalid';
   let now=Date.now();
-  const routes=createAccountRoutes({pool,clock:()=>now,secret:'f'.repeat(64),allowedEmails:[email,other],
+  const routes=createAccountRoutes({pool,clock:()=>now,secret:'f'.repeat(64),allowedEmails:[email,other],origins:[webOrigin],
     sendCode:async(to,code,metadata)=>sent.set(to,{code,...metadata})});
-  const server=createApi({pool,accountRoutes:routes,mode:'production'});
+  const server=createApi({pool,accountRoutes:routes,origins:[webOrigin],mode:'production'});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
   const origin='http://127.0.0.1:'+server.address().port;
-  const call=async(path,data,token)=>{
+  const call=async(path,data,token,{web=false,cookie}={})=>{
     const response=await fetch(origin+'/v1/auth/'+path,{method:data?'POST':'GET',
-      headers:{...(data?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},
+      headers:{...(data?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{}),
+        ...(web?{Origin:webOrigin,'X-Schoolday-Client':'web'}:{}),...(cookie?{Cookie:cookie}:{})},
       ...(data?{body:JSON.stringify(data)}:{})});
-    return {status:response.status,data:await response.json()};
+    return {status:response.status,data:await response.json(),cookie:response.headers.get('Set-Cookie')};
   };
-  const verify=(issued,code)=>call('verify',{requestId:issued.data.requestId,code});
+  const verify=(issued,code,options)=>call('verify',{requestId:issued.data.requestId,code},undefined,options);
+  const web={web:true};
+  function browserCookie(response){
+    assert.equal(response.status,200);
+    assert.equal(response.data.token,'cookie');
+    assert.match(response.cookie,/^__Host-schoolday_session=[a-f0-9]{64}; Max-Age=2592000; Path=\/; Secure; HttpOnly; SameSite=Strict$/);
+    return response.cookie.split(';')[0];
+  }
+  const browserSession=cookie=>call('session',undefined,undefined,{...web,cookie});
   const register=async (email,nric)=>{
     const issued=await call('register',{email,nric,fullName:'Synthetic account',consent:true});
     assert.equal(issued.status,200);
@@ -506,6 +517,8 @@ test('email recovery consumes its code and atomically revokes only the recovered
   const login=await call('login',{email}),loginCode=sent.get(email).code;
   const second=await verify(login,loginCode);
   assert.equal(second.status,200);
+  const oldCookie=browserCookie(await verify(login,loginCode,web));
+  assert.equal((await browserSession(oldCookie)).data.user.id,first.user.id);
   const unknown=await call('recover',{email:'not-registered-recovery@example.invalid'});
   assert.equal(unknown.status,200);
   assert.equal(sent.has('not-registered-recovery@example.invalid'),false);
@@ -519,9 +532,12 @@ test('email recovery consumes its code and atomically revokes only the recovered
   assert.equal((await verify(original,code)).status,400);
   assert.equal((await call('session',undefined,first.token)).status,200);
   const requested=await call('recover',{email}), recoveryCode=sent.get(email).code;
-  const results=await Promise.all([verify(requested,recoveryCode),verify(requested,recoveryCode)]);
+  const results=await Promise.all([verify(requested,recoveryCode,web),verify(requested,recoveryCode,web)]);
   assert.deepEqual(results.map(r=>r.status).sort(),[200,400]);
-  const replacement=results.find(r=>r.status===200).data;
+  assert.equal(results.find(r=>r.status===400).cookie,null);
+  const success=results.find(r=>r.status===200),replacement=success.data;
+  const newCookie=browserCookie(success);
+  assert.notEqual(newCookie,oldCookie);
   assert.equal(replacement.recovered,true);
   assert.equal(replacement.welcomePointsGranted,0);
   assert.equal(replacement.user.id,first.user.id);
@@ -529,7 +545,13 @@ test('email recovery consumes its code and atomically revokes only the recovered
   assert.equal((await call('session',undefined,second.data.token)).status,401);
   assert.equal((await verify(login,loginCode)).status,400);
   assert.equal((await call('session',undefined,unaffected.token)).status,200);
-  assert.equal((await call('session',undefined,replacement.token)).status,200);
+  assert.equal((await browserSession(oldCookie)).status,401);
+  assert.equal((await browserSession(newCookie)).data.user.id,first.user.id);
+  const logout=await call('logout',{},undefined,{...web,cookie:newCookie});
+  assert.equal(logout.status,200);
+  assert.match(logout.cookie,/^__Host-schoolday_session=; Max-Age=0; Path=\/; Secure; HttpOnly; SameSite=Strict$/);
+  assert.equal((await browserSession(newCookie)).status,401);
+  assert.equal((await call('session',undefined,unaffected.token)).status,200);
 });
 
 
