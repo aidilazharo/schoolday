@@ -2195,6 +2195,7 @@ private struct RoomSenderProfileView:View {
 private struct LiveLeaderboardSection:View {
     let token:String
     let onBack:()->Void
+    @Environment(\.dynamicTypeSize) private var rankingTextSize
     @State private var data:LiveRankings?
     @State private var profile:LiveRankMember?
     @State private var error=""
@@ -2202,7 +2203,7 @@ private struct LiveLeaderboardSection:View {
     private let root="/v1/auth/awards/leaderboard"
     var body:some View{
         VStack(spacing:0){
-            HStack{Button{if profile != nil{profile=nil}else{onBack()}}label:{Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel(profile == nil ? "Back to Awards":"Back to rankings");Text(profile.map{$0.publicProfile == true ? "Public profile":"Ranking details"} ?? "Top 10 rankings").font(.headline);Spacer()}.padding(.horizontal,8).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
+            HStack{Button{if profile != nil{profile=nil}else{onBack()}}label:{Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel(profile == nil ? "Back to Awards":"Back to rankings");Text(profile.map{$0.publicProfile == true ? "Public profile":"Ranking details"} ?? "Top 10 rankings").font(.headline).accessibilityAddTraits(.isHeader);Spacer()}.padding(.horizontal,8).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
             Divider()
             if let r=profile{
                 if r.publicProfile == true{SchooldayPublicProfileContent(name:r.fullName,rank:r.rank,points:r.points,visible:true)}
@@ -2216,8 +2217,8 @@ private struct LiveLeaderboardSection:View {
                 else {
                     ForEach(data.leaders){r in
                         Button{profile=r;perform{let response:LiveRankProfile=try await liveRequest(root+"/profile/"+r.id,token:token);if profile?.id==r.id{profile=response.profile}}}label:{
-                            HStack(spacing:10){Text(String(r.rank)).font(.headline.monospacedDigit()).frame(width:24,alignment:.leading);Text(r.fullName).font(.subheadline.weight(.semibold)).frame(maxWidth:.infinity,alignment:.leading);Group{if let school=r.primaryInstitution{GroupAvatar(channel:liveInstitutionLogoChannel(school.id),title:liveInstitutionDisplayName(school.name),size:36).accessibilityLabel(liveInstitutionDisplayName(school.name))}else{Color.clear.frame(width:36,height:36).accessibilityHidden(true)}}.frame(width:42);Text(String(r.points)+" pts").font(.subheadline.bold().monospacedDigit()).frame(width:72,alignment:.trailing)}.foregroundStyle(Color.primary).padding(.vertical,4)
-                        }
+                            rankingRow(r)
+                        }.accessibilityLabel(rankingLabel(r))
                     }
                 }
             }else{Text("Rankings will appear after the first sync.").foregroundStyle(.secondary)}
@@ -2226,6 +2227,46 @@ private struct LiveLeaderboardSection:View {
         }
          .task(id:token){data=LiveRoomCache.load(LiveRankings.self,token:token,key:"rankings");while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
     }
+    @ViewBuilder private func rankingRow(_ member: LiveRankMember) -> some View {
+        let rank = "Rank \(member.rank)"
+        let points = "\(member.points.formatted()) points"
+        Group {
+            if rankingTextSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(member.fullName).font(.headline)
+                    Text(rank).font(.subheadline)
+                    rankingLogo(member)
+                    Text(points).font(.subheadline.monospacedDigit())
+                }.frame(maxWidth: .infinity, alignment: .leading)
+            } else {
+                HStack(spacing: 10) {
+                    Text(String(member.rank)).font(.headline.monospacedDigit()).frame(minWidth: 24, alignment: .leading)
+                    Text(member.fullName).font(.subheadline.weight(.semibold)).frame(maxWidth: .infinity, alignment: .leading)
+                    rankingLogo(member).frame(width: 42)
+                    Text("\(member.points.formatted()) pts").font(.subheadline.bold().monospacedDigit())
+                        .multilineTextAlignment(.trailing)
+                }
+            }
+        }
+        .foregroundStyle(Color.primary)
+        .padding(.vertical, 4)
+    }
+
+    private func rankingLabel(_ member: LiveRankMember) -> String {
+        var parts = ["Rank \(member.rank)", member.fullName]
+        if let school = member.primaryInstitution { parts.append(liveInstitutionDisplayName(school.name)) }
+        parts.append("\(member.points.formatted()) points")
+        return parts.joined(separator: ", ")
+    }
+
+    @ViewBuilder private func rankingLogo(_ member: LiveRankMember) -> some View {
+        if let institution = member.primaryInstitution {
+            GroupAvatar(channel: liveInstitutionLogoChannel(institution.id),
+                        title: liveInstitutionDisplayName(institution.name), size: 36)
+                .accessibilityHidden(true)
+        }
+    }
+
     @MainActor private func load() async {error="";do{let next:LiveRankings=try await liveRequest(root,token:token);guard !Task.isCancelled else{return};data=next;try? LiveRoomCache.save(next,token:token,key:"rankings");if let current=profile{profile=next.leaders.first{$0.id==current.id}}}catch{if !Task.isCancelled,let e=error as? LiveError,[401,403].contains(e.status ?? 0){data=nil;profile=nil;LiveRoomCache.remove(token:token,key:"rankings")}}}
     @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;error="";Task{defer{busy=false};do{try await action()}catch{if let e=error as? LiveError,[401,403].contains(e.status ?? 0){data=nil;profile=nil;LiveRoomCache.remove(token:token,key:"rankings")}}}}
 }
