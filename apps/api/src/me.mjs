@@ -1,13 +1,14 @@
 import {connectRoute} from './connect.mjs';
 import {avatarRoute} from './avatars.mjs';
 import {randomUUID} from 'node:crypto';
+import {diagnosticSubject,supportDiagnostic} from './support-diagnostic.mjs';
 import {privacyRequestRoute,isReservedPrivacySubject} from './privacy-requests.mjs';
 const root='/v1/auth/me',DAY=86400000;
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const clean=(v,max)=>typeof v==='string'&&v.trim().length>0&&v.trim().length<=max&&!/[\u0000-\u0008\u000b\u000c\u000e-\u001f\u007f]/.test(v)?v.trim():null;
 const emailOf=v=>typeof v==='string'&&v.trim().length<=254&&/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(v.trim())?v.trim().toLowerCase():null;
 const categories=new Set(['technical','safety','account','privacy','feedback']);
-export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest,storage,lockAccount}){
+export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest,storage,lockAccount,supportDiagnosticsEnabled=false}){
  const id=user.id,now=clock();
  if(path===root+'/privacy/requests')return privacyRequestRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,lockAccount,currentDigest});
  if(path.startsWith(root+'/connect/'))return connectRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock});
@@ -83,20 +84,35 @@ export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,
  if(path===root+'/support'&&req.method==='GET'){
   await rate('me:support:'+id,120);
   const {rows}=await pool.query('SELECT id,category,subject,details,status,created FROM support_requests WHERE user_id=$1 ORDER BY created DESC,id LIMIT 100',[id]);
-  return send(res,200,{requests:rows.map(r=>({...r,created:Number(r.created)}))});
+  return send(res,200,{requests:rows.map(r=>({...r,created:Number(r.created)})),...(supportDiagnosticsEnabled===true?{diagnosticsAvailable:true}:{})});
  }
  if(path===root+'/support/create'&&req.method==='POST'){
   await rate('me:support-create:'+id,5,DAY);
-  const b=await body(req),subject=clean(b.subject,160),details=clean(b.details,2000);
-  if(typeof b.id!=='string'||!uuid.test(b.id)||!categories.has(b.category)||!subject||!details)fail(400,'Enter a category, subject and description');
-  if(b.category==='privacy'&&isReservedPrivacySubject(subject))fail(400,'Use the privacy controls in Settings for account deletion or data export.');
+  const b=await body(req),hasDiagnostic=Object.hasOwn(b,'diagnostic');
+  if(hasDiagnostic&&supportDiagnosticsEnabled!==true)fail(404,'Structured diagnostics are unavailable.');
+  if(typeof b.id!=='string'||!uuid.test(b.id))fail(400,'Invalid support request reference.');
+  const structured=hasDiagnostic&&Object.keys(b).length===2?supportDiagnostic(b.diagnostic):null;
+  if(hasDiagnostic&&!structured)fail(400,'Review the selected diagnostic details and confirm consent.');
+  const {category,subject,details}=structured??{category:b.category,subject:clean(b.subject,160),details:clean(b.details,2000)};
+  if(!categories.has(category)||!subject||!details)fail(400,'Enter a category, subject and description');
+  if(!structured&&subject.toLowerCase()===diagnosticSubject.toLowerCase())fail(400,'Use the structured diagnostic form for this type of request.');
+  if(category==='privacy'&&isReservedPrivacySubject(subject))fail(400,'Use the privacy controls in Settings for account deletion or data export.');
   await transaction(async db=>{
+   if(structured){
+    await lockAccount(db,user.email);
+    if(!await one(db,'SELECT 1 FROM sessions WHERE user_id=$1 AND digest=$2 AND expires>$3',[id,currentDigest,clock()]))fail(401,'Please sign in again');
+   }
    await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[id]);
-   const previous=await one(db,'SELECT id FROM support_requests WHERE id=$1 AND user_id=$2',[b.id,id]);
-   if(previous)return;
+   const previous=await one(db,'SELECT id,category,subject,details FROM support_requests WHERE id=$1 AND user_id=$2',[b.id,id]);
+   if(previous){
+    if(previous.subject===diagnosticSubject||structured){
+     if(!structured||previous.category!==category||previous.subject!==subject||previous.details!==details)fail(409,'Request unavailable');
+    }
+    return;
+   }
    const count=await one(db,'SELECT count(*) AS n FROM support_requests WHERE user_id=$1',[id]);
    if(Number(count.n)>=100)fail(409,'Support history limit reached; contact cs@schoolday.my');
-   const result=await db.query('INSERT INTO support_requests(id,user_id,category,subject,details,created) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING',[b.id,id,b.category,subject,details,now]);
+   const result=await db.query('INSERT INTO support_requests(id,user_id,category,subject,details,created) VALUES($1,$2,$3,$4,$5,$6) ON CONFLICT(id) DO NOTHING',[b.id,id,category,subject,details,now]);
    if(!result.rowCount)fail(409,'Request unavailable');
   });
   return send(res,200,{ok:true,reference:b.id});

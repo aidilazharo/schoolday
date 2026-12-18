@@ -696,11 +696,18 @@
       ],
       "platform": "all",
       "acceptance": "Authenticated private intake, consent, no chat/child/token data, report ID and status.",
-      "evidence": [],
+      "evidence": [
+        "apps/api/src/support-diagnostic.mjs",
+        "apps/api/scripts/check-support-diagnostic-postgres.mjs",
+        "apps/app/src/LiveMe.tsx",
+        "apps/app/scripts/check-support-diagnostic-ui.mjs",
+        "docs/production-me.md"
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Existing private support queue plus a default-off, consented enum-only web diagnostic, privately referenceable and status-tracked; synthetic PostgreSQL and Chromium verification.",
+      "remaining": "Android/iOS structured diagnostic UI and platform acceptance, approved support retention and review policy, and release validation remain open. No diagnostic logs, attachments or automatic personal data collection."
     },
     {
       "id": "SD-034",

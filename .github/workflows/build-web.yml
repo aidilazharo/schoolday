@@ -60,7 +60,7 @@ jobs:
           node scripts/check-study-to-play-preview.mjs
           node scripts/check-demo-worker-ui.mjs
           node scripts/check-demo-migration-ui.mjs
-      - name: Verify profile copy with a synthetic browser API
+      - name: Verify private account features with a synthetic browser API
         working-directory: apps/app
         shell: bash
         env:
@@ -72,6 +72,7 @@ jobs:
           trap 'rm -rf dist; mv "$saved/dist" dist; rmdir "$saved"' EXIT
           npm run build:pilot
           node scripts/check-profile-copy-ui.mjs
+          node scripts/check-support-diagnostic-ui.mjs
       - name: Verify offline PWA launch in both hosting scopes
         working-directory: apps/app
         shell: bash

@@ -16,6 +16,7 @@ const categories=['technical','safety','account','privacy','feedback'];
 const labels={FamilyControls:'Family',Security:'Settings',Support:'Help & safety'};
 export function LiveMe({module,token,request,onBack}:{module:MeModule;token:string;request:Request;onBack:()=>void}){
  const [links,setLinks]=useState<Link[]>([]),[sessions,setSessions]=useState<Sessions|null>(null),[tickets,setTickets]=useState<Ticket[]>([]);
+ const [diagnosticsAvailable,setDiagnosticsAvailable]=useState(false);
  const [privacy,setPrivacy]=useState<PrivacyRequest[]>([]),[privacyAvailable,setPrivacyAvailable]=useState(false);
  const [email,setEmail]=useState(''),[category,setCategory]=useState('technical'),[subject,setSubject]=useState(''),[details,setDetails]=useState(''),[ticketId,setTicketId]=useState('');
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[revision,setRevision]=useState(0);
@@ -25,7 +26,7 @@ export function LiveMe({module,token,request,onBack}:{module:MeModule;token:stri
    const r=await request<Sessions>(root+'/settings',undefined,token);if(active)setSessions(r);
    try{const next=await request<{requests:PrivacyRequest[]}>(privacyPath,undefined,token);if(active){setPrivacy(next.requests);setPrivacyAvailable(true)}}catch{/* Older servers retain the policy/contact fallback. */}
   }
-  else{const r=await request<{requests:Ticket[]}>(root+'/support',undefined,token);if(active)setTickets(r.requests)}
+  else{const r=await request<{requests:Ticket[];diagnosticsAvailable?:boolean}>(root+'/support',undefined,token);if(active){setTickets(r.requests);setDiagnosticsAvailable(r.diagnosticsAvailable===true)}}
  }catch(e){if(active)setError(e instanceof Error?e.message:'Unable to load account settings')}finally{if(active)setLoading(false)}})();return()=>{active=false}},[module,token,revision]);
  async function action(fn:()=>Promise<void>){if(busy)return;setBusy(true);setNotice('');setError('');try{await fn();setRevision(n=>n+1)}catch(e){setError(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}}
  function submitPrivacy(kind:PrivacyKind){
@@ -44,6 +45,10 @@ export function LiveMe({module,token,request,onBack}:{module:MeModule;token:stri
  {privacyAvailable?<><div><button type="button" disabled={busy} onClick={()=>submitPrivacy('export')}>{privacyLabels.export}</button> <button type="button" disabled={busy} onClick={()=>submitPrivacy('delete')}>{privacyLabels.delete}</button></div>{privacy.map(r=><p key={r.reference}>{privacyLabels[r.kind]} · {privacyStatus[r.status]} · {date(r.created)}<br/><small>Reference: {r.reference}</small></p>)}</>:!loading&&<p>In-app requests are unavailable. Contact <a href="mailto:cs@schoolday.my">cs@schoolday.my</a> from your registered email.</p>}
  <BasicProfileCopy key={token} request={request} token={token}/> <p><a href="https://schoolday.my/privacy/" target="_blank" rel="noopener noreferrer">Privacy policy</a></p></>:
  <><p>Contact <a href="mailto:cs@schoolday.my">cs@schoolday.my</a> for direct assistance. For immediate danger, contact local emergency services. Do not include passwords, login codes, NRIC or private messages in a request.</p><p>Requests are stored privately for support review; this is not a live emergency or moderation service.</p>
+ {diagnosticsAvailable&&<SupportDiagnosticForm busy={busy} onSend={(payload,clear)=>void action(async()=>{
+  const r=await request<{reference:string}>(root+'/support/create',payload,token);
+  clear();setNotice('Private diagnostic submitted. Reference: '+r.reference);
+ })}/>}
  <form onSubmit={e=>{e.preventDefault();const id=ticketId||crypto.randomUUID();setTicketId(id);void action(async()=>{const r=await request<{reference:string}>(root+'/support/create',{id,category,subject,details},token);setNotice('Request recorded. Reference: '+r.reference);setSubject('');setDetails('');setTicketId('')})}}><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Subject<input required maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>Description<textarea required maxLength={2000} value={details} onChange={e=>setDetails(e.target.value)}/></label><button disabled={busy||!subject.trim()||!details.trim()}>Submit request</button></form><h3>My requests</h3>{loading?<p>Loading…</p>:tickets.length?tickets.map(t=><article key={t.id} className="live-card"><strong>{t.subject}</strong><p>{t.category} · {t.status} · {date(t.created)}</p><p style={{whiteSpace:'pre-wrap'}}>{t.details}</p><small>Reference: {t.id}</small></article>):<p>No support requests yet.</p>}</>}
  <button type="button" disabled={busy||loading} onClick={()=>setRevision(n=>n+1)}>Refresh</button></section>
 }
@@ -80,4 +85,27 @@ function BasicProfileCopy({token,request}:{token:string;request:Request}){
  })}}><p>Use the code sent to your registered email before {new Date(challenge.expiresAt).toLocaleTimeString()}.</p><label>Profile copy code<input value={code} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,'').slice(0,6))} maxLength={6} autoComplete="off" inputMode="numeric"/></label><button disabled={busy||code.length!==6}>View basic profile</button><button type="button" disabled={busy} onClick={clear}>Cancel</button></form>}
  {profile&&<><dl><dt>Account ID</dt><dd>{profile.accountId}</dd><dt>Full name</dt><dd>{profile.fullName}</dd><dt>Registered email</dt><dd>{profile.email}</dd><dt>Created</dt><dd>{new Date(profile.created).toLocaleString()}</dd></dl><button type="button" onClick={clear}>Hide profile copy</button></>}
  </div>;
+}
+
+const diagnosticAreas={startup:'Startup',sign_in:'Sign-in',navigation:'Navigation',notifications:'Notifications',other:'Other'} as const;
+const diagnosticSymptoms={not_loading:'Does not load',slow:'Slow or unresponsive',unexpected:'Unexpected behaviour',unavailable:'Unavailable'} as const;
+type SupportDiagnostic={id:string;diagnostic:{platform:'web';area:keyof typeof diagnosticAreas;symptom:keyof typeof diagnosticSymptoms;consent:true}};
+function SupportDiagnosticForm({busy,onSend}:{busy:boolean;onSend:(payload:SupportDiagnostic,clear:()=>void)=>void}){
+ const [area,setArea]=useState<keyof typeof diagnosticAreas|''>(''),[symptom,setSymptom]=useState<keyof typeof diagnosticSymptoms|''>('');
+ const [consent,setConsent]=useState(false),[id,setId]=useState('');
+ const reselect=()=>{setConsent(false);setId('')};
+ return <form aria-label="Private technical diagnostic" onSubmit={event=>{
+  event.preventDefault();
+  if(busy||!area||!symptom||!consent)return;
+  const reference=id||crypto.randomUUID();setId(reference);
+  onSend({id:reference,diagnostic:{platform:'web',area,symptom,consent:true}},()=>{setArea('');setSymptom('');reselect()})
+ }}>
+  <h3>Private technical diagnostic</h3>
+  <p>Choose a technical issue and review the three labels that will be sent to the private support queue. No messages, student data, screenshots, logs, or device details are collected.</p>
+  <label>Area<select aria-label="Area" required disabled={busy} value={area} onChange={e=>{setArea(e.target.value as typeof area);reselect()}}><option value="">Choose an area</option>{Object.entries(diagnosticAreas).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+  <label>Symptom<select aria-label="Symptom" required disabled={busy} value={symptom} onChange={e=>{setSymptom(e.target.value as typeof symptom);reselect()}}><option value="">Choose a symptom</option>{Object.entries(diagnosticSymptoms).map(([value,label])=><option key={value} value={value}>{label}</option>)}</select></label>
+  <p>Preview: Platform: Web; Area: {area?diagnosticAreas[area]:'Not selected'}; Symptom: {symptom?diagnosticSymptoms[symptom]:'Not selected'}.</p>
+  <label><input type="checkbox" checked={consent} disabled={busy||!area||!symptom} onChange={e=>setConsent(e.target.checked)}/> Send these diagnostic labels to Schoolday support</label>
+  <button type="submit" disabled={busy||!area||!symptom||!consent}>Submit private diagnostic</button>
+ </form>;
 }
