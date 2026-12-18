@@ -642,7 +642,8 @@
       "evidence": [
         "ee0516a80e3d097910e827e69256ad9a7aa57933: Offline browser CI run 50310039791 passed offline reload, cache privacy and reinstall checks in Chromium, Firefox and WebKit under both root and Pages scopes.",
         "7c80d7b6b9e6168a605a71adf45b52c429d3f4c1: Offline browser CI 50316562672 passed all six Chromium, Firefox and WebKit hosting-scope checks after the fixture verified the active worker cache directly.",
-        "Exact main CI 50328848639 passed Chromium and Firefox; WebKit root reached offline reload and private-fetch denial but timed out waiting for the active worker cache audit reply. The run did not establish a cache defect."
+        "Exact main CI 50328848639 passed Chromium and Firefox; WebKit root reached offline reload and private-fetch denial but timed out waiting for the active worker cache audit reply. The run did not establish a cache defect.",
+        "Local fixture-only cache audit now uses a nonce-bound request answered solely by the active worker; loopback-origin fallback is refused. Exact route, cache response and no-store contract exercised for both hosting paths in a Node synthetic test. Offline browser matrix pending."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,

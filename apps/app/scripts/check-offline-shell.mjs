@@ -22,16 +22,18 @@ const workerPath=backend.pathname+'sw.js';
 // The WebKit window has omitted the shell entry after a successful offline
 // navigation. Audit the active worker's cache as well as the window view.
 function installWorkerCacheProbe() {
- self.addEventListener('message',event=>{
-  const port=event.ports[0];
-  if(event.data!=='schoolday-fixture-cache-snapshot'||!port)return;
-  event.waitUntil((async()=>{
-   try {
-    const snapshot=await Promise.all((await caches.keys()).map(async key=>({
-     key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
-    })));
-    port.postMessage({snapshot});
-   }catch{port.postMessage({error:'Worker CacheStorage enumeration failed'})}
+ const endpoint=new URL('__schoolday_fixture_worker_cache_audit',self.registration.scope);
+ self.addEventListener('fetch',event=>{
+  const url=new URL(event.request.url);
+  const nonce=url.searchParams.get('nonce');
+  if(event.request.method!=='GET'||url.origin!==endpoint.origin||url.pathname!==endpoint.pathname||!nonce)return;
+  event.respondWith((async()=>{
+   const snapshot=await Promise.all((await caches.keys()).map(async key=>({
+    key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
+   })));
+   return new Response(JSON.stringify({nonce,snapshot}),{
+    headers:{'content-type':'application/json','cache-control':'no-store'},
+   });
   })());
  });
 }
@@ -41,6 +43,10 @@ let online=true;
 // emulation can itself bypass navigation/service-worker handling in WebKit.
 const proxy=createServer((req,res)=>{
  if(!online){res.destroy();return}
+ // A response from the loopback origin must never count as worker evidence.
+ if(req.url?.split('?')[0]===backend.pathname+'__schoolday_fixture_worker_cache_audit'){
+  res.writeHead(404,{'cache-control':'no-store'});res.end();return;
+ }
  if(req.url===privatePath&&req.method==='GET'){
   res.writeHead(200,{'content-type':'text/plain','cache-control':'no-store'});
   res.end('Synthetic private response');
@@ -112,20 +118,22 @@ async function checkPublicCache(page){
  const {pageSnapshot,workerSnapshot}=await page.evaluate(async()=>{
   const controller=navigator.serviceWorker.controller;
   if(!controller||controller.state!=='activated')throw Error('No active shell worker for cache audit');
-  const fromWorker=new Promise((resolve,reject)=>{
-   const channel=new MessageChannel();
-   const timeout=setTimeout(()=>{
-    channel.port1.close();
-    reject(Error('The active worker did not complete the cache audit'));
-   },5000);
-   channel.port1.onmessage=event=>{
-    clearTimeout(timeout);
-    channel.port1.close();
-    if(event.data?.error||!Array.isArray(event.data?.snapshot))reject(Error('Invalid worker cache audit'));
-    else resolve(event.data.snapshot);
-   };
-   controller.postMessage('schoolday-fixture-cache-snapshot',[channel.port2]);
-  });
+  // Use the worker's fetch path rather than a transferred MessagePort. The
+  // loopback origin cannot answer this probe, even before going offline.
+  const fromWorker=(async()=>{
+   const endpoint=new URL('__schoolday_fixture_worker_cache_audit',window.location.href);
+   const nonce=crypto.randomUUID();
+   endpoint.searchParams.set('nonce',nonce);
+   const abort=new AbortController();
+   const timeout=setTimeout(()=>abort.abort(),5000);
+   try{
+    const response=await fetch(endpoint,{cache:'no-store',signal:abort.signal});
+    if(!response.ok)throw Error('The active worker did not answer the cache audit');
+    const result=await response.json();
+    if(result.nonce!==nonce||!Array.isArray(result.snapshot))throw Error('Invalid worker cache audit');
+    return result.snapshot;
+   }finally{clearTimeout(timeout)}
+  })();
   const fromPage=(async()=>Promise.all((await caches.keys()).map(async key=>({
    key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
   }))))();
