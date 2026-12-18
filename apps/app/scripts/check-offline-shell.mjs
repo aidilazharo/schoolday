@@ -3,6 +3,7 @@
 import assert from 'node:assert/strict';
 import {createServer,request} from 'node:http';
 import {once} from 'node:events';
+import {setTimeout as delay} from 'node:timers/promises';
 import {chromium,firefox,webkit} from 'playwright';
 import {preview} from 'vite';
 
@@ -14,11 +15,17 @@ assert.ok(selected.length&&selected.every(name=>Object.hasOwn(engines,name)),'Ch
 const mode=path==='/'?'production-site':'production';
 const server=await preview({mode,preview:{host:'127.0.0.1',port:0}});
 const backend=new URL(server.resolvedUrls.local[0]);
+const privatePath=backend.pathname+'v1/synthetic-private-cache-proof';
 let online=true;
 // Drop every connection to the origin when offline. Browser-wide offline
 // emulation can itself bypass navigation/service-worker handling in WebKit.
 const proxy=createServer((req,res)=>{
  if(!online){res.destroy();return}
+ if(req.url===privatePath&&req.method==='GET'){
+  res.writeHead(200,{'content-type':'text/plain','cache-control':'no-store'});
+  res.end('Synthetic private response');
+  return;
+ }
  const upstream=request({hostname:backend.hostname,port:backend.port,path:req.url,method:req.method},response=>{
   res.writeHead(response.statusCode,{...response.headers,'cache-control':'no-store'});
   response.pipe(res);
@@ -30,6 +37,56 @@ proxy.listen(0,'127.0.0.1');
 await once(proxy,'listening');
 const origin='http://127.0.0.1:'+proxy.address().port+backend.pathname;
 const failures=[];
+
+async function waitForInstalledShell(page){
+ // Playwright 1.56 evaluates waitForFunction predicates without awaiting
+ // them for truthiness. A Promise resolving to false can pass immediately.
+ // Await the actual CacheStorage result on each bounded polling attempt.
+ for(let until=Date.now()+10_000;Date.now()<until;){
+  const ready=await page.evaluate(async url=>{
+   if(navigator.serviceWorker.controller?.state!=='activated')return false;
+   for(const key of await caches.keys()){
+    if(key.startsWith('schoolday-shell-')&&await (await caches.open(key)).match(url))return true;
+   }
+   return false;
+  },origin);
+  if(ready===true)return;
+  await delay(100);
+ }
+ assert.fail('The active service worker did not populate its public shell cache');
+}
+
+async function checkOfflineKeyboard(page,name){
+ const quiz=page.getByRole('dialog',{name:'Quick quiz'});
+ await quiz.waitFor();
+ const skip=quiz.getByRole('button',{name:'Skip',exact:true});
+ const email=page.getByLabel('Email',{exact:true});
+ const focus=async(locator,label)=>{
+  for(let step=0;step<16;step++){
+   if(await locator.evaluate(element=>document.activeElement===element))return;
+   await page.keyboard.press('Tab');
+  }
+  assert.fail(name+': '+label+' was not reachable by keyboard');
+ };
+ await focus(skip,'Skip');
+ await page.keyboard.press('Enter');
+ const signIn=page.getByRole('heading',{name:'Sign in'});
+ await signIn.waitFor();
+ assert.match(await signIn.ariaSnapshot(),/heading .*Sign in/);
+ assert.equal(await email.count(),1,'Sign-in email must have one accessible label');
+ await focus(email,'Sign-in email');
+}
+
+async function checkPublicCache(page){
+ const cached=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async key=>({
+  key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
+ }))));
+ assert.ok(cached.some(cache=>cache.key.startsWith('schoolday-shell-')&&cache.urls.includes(origin)));
+ for(const {urls} of cached)for(const url of urls){
+  assert.equal(new URL(url).origin,new URL(origin).origin);
+  assert.doesNotMatch(new URL(url).pathname,/\/(?:api|v1|private|messages)\//);
+ }
+}
 try {
  assert.equal(new URL(origin).pathname,path);
  for(const name of selected){
@@ -37,9 +94,11 @@ try {
   try{
    online=true;
    const edge=process.env.SCHOOLDAY_EDGE_BINARY;
+   const chromiumExecutable=process.env.SCHOOLDAY_OFFLINE_CHROMIUM_BINARY;
    browser=await engines[name].launch({
     timeout:15000,
     ...(name==='edge'?(edge?{executablePath:edge}:{channel:'msedge'}):{}),
+    ...(name==='chromium'&&chromiumExecutable?{executablePath:chromiumExecutable}:{}),
    });
    const context=await browser.newContext({serviceWorkers:'allow'});
    const setOffline=async offline=>{
@@ -50,36 +109,16 @@ try {
    context.setDefaultTimeout(10000);
    let page=await context.newPage();
    await page.goto(origin);
-   await page.waitForFunction(()=>Boolean(navigator.serviceWorker.controller));
+   await waitForInstalledShell(page);
+   assert.equal(await page.evaluate(async url=>(await fetch(url)).text(),privatePath),'Synthetic private response');
    await setOffline(true);
    const offline=await page.reload({waitUntil:'domcontentloaded'});
    assert.ok(offline?.ok(),'Offline shell must load while the origin is unavailable');
    if(engines[name]===chromium)assert.ok(offline.fromServiceWorker());
-   const quiz=page.getByRole('dialog',{name:'Quick quiz'});
-   await quiz.waitFor();
-   const skip=quiz.getByRole('button',{name:'Skip',exact:true});
-   let reached=false;
-   for(let step=0;step<16;step++){
-    if(await skip.evaluate(el=>document.activeElement===el)){reached=true;break}
-    await page.keyboard.press('Tab');
-   }
-   assert.ok(reached,name+': Skip was not reachable by keyboard');
-   await page.keyboard.press('Enter');
-   const signIn=page.getByRole('heading',{name:'Sign in'});
-   await signIn.waitFor();
-   assert.match(await signIn.ariaSnapshot(),/heading .*Sign in/);
-   const emailLabel=page.getByLabel('Email',{exact:true});
-   assert.equal(await emailLabel.count(),1,'Sign-in email must have one accessible label');
-   const cached=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async key=>({
-    key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
-   }))));
-   assert.ok(cached.some(cache=>cache.key.startsWith('schoolday-shell-')&&cache.urls.includes(origin)));
-   for(const cache of cached){
-    for(const url of cache.urls){
-     assert.equal(new URL(url).origin,new URL(origin).origin);
-     assert.doesNotMatch(new URL(url).pathname,/\/(?:api|v1|private|messages)\//);
-    }
-   }
+   await checkOfflineKeyboard(page,name);
+   assert.equal(await page.evaluate(async url=>fetch(url).then(()=>true,()=>false),privatePath),false,
+    'The private response must not be served while offline');
+   await checkPublicCache(page);
    // Simulate a browser clearing the full site storage while online. This
    // tests fresh installation, not restoring chat history or credentials.
    await setOffline(false);
@@ -96,24 +135,13 @@ try {
    await page.close(); // Release the document's old, unregistered controller.
    page=await context.newPage();
    await page.goto(origin);
-   await page.waitForFunction(async url=>{
-    if(!navigator.serviceWorker.controller)return false;
-    for(const key of await caches.keys()){
-     if(key.startsWith('schoolday-shell-')&&await (await caches.open(key)).match(url))return true;
-    }
-    return false;
-   },origin);
-   await page.evaluate(async()=>{
-    const ready=await navigator.serviceWorker.ready;
-    if(ready.active?.state!=='activated')await new Promise(resolve=>{
-     const worker=ready.active;
-     if(!worker||worker.state==='activated')return resolve();
-     worker.addEventListener('statechange',()=>{if(worker.state==='activated')resolve()});
-    });
-   });
+   await waitForInstalledShell(page);
    await setOffline(true);
-   await page.goto(origin);
-   await page.getByRole('dialog',{name:'Quick quiz'}).waitFor();
+   const reinstalled=await page.goto(origin,{waitUntil:'domcontentloaded'});
+   assert.ok(reinstalled?.ok(),'Reinstalled shell must reopen while the origin is unavailable');
+   if(engines[name]===chromium)assert.ok(reinstalled.fromServiceWorker());
+   await checkOfflineKeyboard(page,name);
+   await checkPublicCache(page);
    console.log(name+' '+path+': installed shell reopened offline; keyboard continued to sign-in; cache stayed public; shell reinstalled after site data loss.');
   }catch(error){
    failures.push(new Error(name+' '+path+': '+error.message,{cause:error}));
