@@ -39,3 +39,30 @@ export async function readInstitutionHistoryPage(query,{digest,room,userId,befor
   nextBefore,
  };
 }
+
+const messageId=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
+const maxCacheIds=100;
+export function parseRoomHistoryCacheIds(input){
+ if(!input||Object.keys(input).length!==1||!Array.isArray(input.ids)||input.ids.length<1||input.ids.length>maxCacheIds)return null;
+ if(input.ids.some(id=>typeof id!=='string'||!messageId.test(id))||new Set(input.ids).size!==input.ids.length)return null;
+ return input.ids;
+}
+
+// SD-050: confirm which locally known entries are no longer visible; this
+// neither returns message content nor grants an offline access lease.
+export async function reconcileRoomHistoryCache(query,{room,userId,sessionDigest,now,ids}){
+ const {rows}=await query(
+  `SELECT x.id FROM institution_room_members m
+   JOIN institution_rooms r ON r.id=m.room_id
+   JOIN institutions i ON i.id=r.institution_id
+   LEFT JOIN institution_room_messages x
+     ON x.room_id=r.id AND x.id=ANY($3::text[]) AND NOT x.hidden${visibleToMember}
+   WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active
+     AND EXISTS(SELECT 1 FROM sessions s WHERE s.user_id=m.user_id AND s.digest=$4 AND s.expires>$5)`,
+  [userId,room,ids,sessionDigest,now]);
+ // No active access, not an empty authorized result. Never distinguish hidden,
+ // deleted, unrelated, or unknown IDs; all must be removed from this cache.
+ if(!rows.length)return null;
+ const visible=new Set(rows.map(row=>row.id));
+ return {removeIds:ids.filter(id=>!visible.has(id))};
+}
