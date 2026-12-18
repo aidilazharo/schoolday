@@ -5,13 +5,84 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **836**. Release groups: **107**.
+Tracked source commits: **853**. Release groups: **111**.
 
 ## Unreleased
 
 ### Documentation
 
+- docs(backlog): record signed quiz restart verification [skip ci]
+- docs(backlog): record hosted signed quiz checkpoint pass [skip ci]
+- docs(backlog): record Live Activity simulator checks [skip ci]
+- docs(backlog): record disposable database cleanup checks [skip ci]
+
+### Fixes
+
+- fix(ios): hide outdated Live Activity progress
+- docs(backlog): record iOS stale activity display fix [skip ci]
+
+### Build, testing and maintenance
+
+- test(db): reliably remove disposable backup fixtures with lingering clients
+
+## schoolday-published/web/v0.0.457/9059a528d5e4ed51e527f9d5d829df52c6afb10c
+
+Status: **tagged** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/9059a528d5e4ed51e527f9d5d829df52c6afb10c)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record World package and hosted offline results [skip ci]
+- docs(backlog): record full hosted offline browser pass [skip ci]
+
+### Build, testing and maintenance
+
+- test(quiz): verify signed offline checkpoint across Chromium restart
+
+## schoolday-published/web/v0.0.456/cf24d6151712d1e43ec95d5c7d36505b87dc8bda
+
+Status: **tagged** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/cf24d6151712d1e43ec95d5c7d36505b87dc8bda)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record worker message verification [skip ci]
+
+### Build, testing and maintenance
+
+- test(world): verify a standalone local asset package
+
+## schoolday-published/web/v0.0.455/19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7
+
+Status: **tagged** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record offline startup and World checkpoint checks [skip ci]
+- docs(backlog): record hosted offline audit results [skip ci]
+
+### Build, testing and maintenance
+
+- test(web): audit offline cache via verified service-worker messages
+
+## schoolday-published/web/v0.0.454/30169f38325a2a4aeddef9006cd03dfd5c075508
+
+Status: **tagged** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/30169f38325a2a4aeddef9006cd03dfd5c075508)
+
+Platform publishing markers: web
+
+### Documentation
+
 - docs(backlog): record offline worker audit verification [skip ci]
+- docs(backlog): record SD-029 hosted WebKit startup failure [skip ci]
+
+### Build, testing and maintenance
+
+- test(web): isolate offline app startup from shell navigation
 
 ## schoolday-published/web/v0.0.453/c02c94e6259045b520f87fee19b4cdd1022a1764
 

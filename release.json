@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 836,
+  "total_commit_count": 853,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -8437,23 +8437,234 @@
           "test(web): separate offline navigation from worker cache auditing"
         ]
       }
+    },
+    {
+      "source_sha": "30169f38325a2a4aeddef9006cd03dfd5c075508",
+      "tags": [
+        "schoolday-published/web/v0.0.454/30169f38325a2a4aeddef9006cd03dfd5c075508"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "74aec8c54f2529121f32ef0da00b2cd5d0301c64",
+          "date": "2026-12-19T02:16:35+08:00",
+          "subject": "docs(backlog): record offline worker audit verification [skip ci]"
+        },
+        {
+          "sha": "e1f94ff02d4f39be285391759187608c961d049b",
+          "date": "2026-12-19T03:22:08+08:00",
+          "subject": "docs(backlog): record SD-029 hosted WebKit startup failure [skip ci]"
+        },
+        {
+          "sha": "30169f38325a2a4aeddef9006cd03dfd5c075508",
+          "date": "2026-12-19T03:23:35+08:00",
+          "subject": "test(web): isolate offline app startup from shell navigation"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record offline worker audit verification [skip ci]",
+        "docs(backlog): record SD-029 hosted WebKit startup failure [skip ci]",
+        "test(web): isolate offline app startup from shell navigation"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record offline worker audit verification [skip ci]",
+          "docs(backlog): record SD-029 hosted WebKit startup failure [skip ci]"
+        ],
+        "Build, testing and maintenance": [
+          "test(web): isolate offline app startup from shell navigation"
+        ]
+      }
+    },
+    {
+      "source_sha": "19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7",
+      "tags": [
+        "schoolday-published/web/v0.0.455/19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "300bf8ee0a542b0f106faca84e76ae60fa804750",
+          "date": "2026-12-19T03:23:55+08:00",
+          "subject": "docs(backlog): record offline startup and World checkpoint checks [skip ci]"
+        },
+        {
+          "sha": "c27e65eb83ea3e905d7a1d9cdd4304db51541be1",
+          "date": "2026-12-19T03:49:42+08:00",
+          "subject": "docs(backlog): record hosted offline audit results [skip ci]"
+        },
+        {
+          "sha": "19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7",
+          "date": "2026-12-19T03:50:50+08:00",
+          "subject": "test(web): audit offline cache via verified service-worker messages"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record offline startup and World checkpoint checks [skip ci]",
+        "docs(backlog): record hosted offline audit results [skip ci]",
+        "test(web): audit offline cache via verified service-worker messages"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record offline startup and World checkpoint checks [skip ci]",
+          "docs(backlog): record hosted offline audit results [skip ci]"
+        ],
+        "Build, testing and maintenance": [
+          "test(web): audit offline cache via verified service-worker messages"
+        ]
+      }
+    },
+    {
+      "source_sha": "cf24d6151712d1e43ec95d5c7d36505b87dc8bda",
+      "tags": [
+        "schoolday-published/web/v0.0.456/cf24d6151712d1e43ec95d5c7d36505b87dc8bda"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "dfe19cc88ba6d40c84a2bec644b1442a5ab4f33a",
+          "date": "2026-12-19T03:51:39+08:00",
+          "subject": "docs(backlog): record worker message verification [skip ci]"
+        },
+        {
+          "sha": "cf24d6151712d1e43ec95d5c7d36505b87dc8bda",
+          "date": "2026-12-19T03:52:34+08:00",
+          "subject": "test(world): verify a standalone local asset package"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record worker message verification [skip ci]",
+        "test(world): verify a standalone local asset package"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record worker message verification [skip ci]"
+        ],
+        "Build, testing and maintenance": [
+          "test(world): verify a standalone local asset package"
+        ]
+      }
+    },
+    {
+      "source_sha": "9059a528d5e4ed51e527f9d5d829df52c6afb10c",
+      "tags": [
+        "schoolday-published/web/v0.0.457/9059a528d5e4ed51e527f9d5d829df52c6afb10c"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "98028252fb20409ce5400a779d9e076f59119390",
+          "date": "2026-12-19T03:53:01+08:00",
+          "subject": "docs(backlog): record World package and hosted offline results [skip ci]"
+        },
+        {
+          "sha": "c9db1226e3572e05b843cf9faf2dd13da4f87228",
+          "date": "2026-12-19T04:49:22+08:00",
+          "subject": "docs(backlog): record full hosted offline browser pass [skip ci]"
+        },
+        {
+          "sha": "9059a528d5e4ed51e527f9d5d829df52c6afb10c",
+          "date": "2026-12-19T04:50:39+08:00",
+          "subject": "test(quiz): verify signed offline checkpoint across Chromium restart"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record World package and hosted offline results [skip ci]",
+        "docs(backlog): record full hosted offline browser pass [skip ci]",
+        "test(quiz): verify signed offline checkpoint across Chromium restart"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record World package and hosted offline results [skip ci]",
+          "docs(backlog): record full hosted offline browser pass [skip ci]"
+        ],
+        "Build, testing and maintenance": [
+          "test(quiz): verify signed offline checkpoint across Chromium restart"
+        ]
+      }
     }
   ],
   "unreleased": {
-    "commit_count": 1,
+    "commit_count": 7,
     "commits": [
       {
-        "sha": "74aec8c54f2529121f32ef0da00b2cd5d0301c64",
-        "date": "2026-12-19T02:16:35+08:00",
-        "subject": "docs(backlog): record offline worker audit verification [skip ci]"
+        "sha": "3d5203e6a96805f953cb9fe8a8da9833e1b6c2aa",
+        "date": "2026-12-19T04:50:45+08:00",
+        "subject": "docs(backlog): record signed quiz restart verification [skip ci]"
+      },
+      {
+        "sha": "15abff8f69a2588c17352599d4a4ca0ac9266e3e",
+        "date": "2026-12-19T05:07:04+08:00",
+        "subject": "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]"
+      },
+      {
+        "sha": "2c3bc68f22c01108457957522ffe26909fcaa1c2",
+        "date": "2026-12-19T05:08:10+08:00",
+        "subject": "fix(ios): hide outdated Live Activity progress"
+      },
+      {
+        "sha": "7be04c8ff925905a8a9869949781d9a0c6d9a83a",
+        "date": "2026-12-19T05:08:16+08:00",
+        "subject": "docs(backlog): record iOS stale activity display fix [skip ci]"
+      },
+      {
+        "sha": "1bb5cf4fb93e969e1612cf95fa276102e8f5bd6d",
+        "date": "2026-12-19T05:45:11+08:00",
+        "subject": "docs(backlog): record Live Activity simulator checks [skip ci]"
+      },
+      {
+        "sha": "9d2fe513e1baa0f6fed028c25fa8a185f2ad14be",
+        "date": "2026-12-19T05:47:08+08:00",
+        "subject": "test(db): reliably remove disposable backup fixtures with lingering clients"
+      },
+      {
+        "sha": "01092811343d6d976aba413ae389ef62e545911b",
+        "date": "2026-12-19T05:47:15+08:00",
+        "subject": "docs(backlog): record disposable database cleanup checks [skip ci]"
       }
     ],
     "changes": [
-      "docs(backlog): record offline worker audit verification [skip ci]"
+      "docs(backlog): record signed quiz restart verification [skip ci]",
+      "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]",
+      "fix(ios): hide outdated Live Activity progress",
+      "docs(backlog): record iOS stale activity display fix [skip ci]",
+      "docs(backlog): record Live Activity simulator checks [skip ci]",
+      "test(db): reliably remove disposable backup fixtures with lingering clients",
+      "docs(backlog): record disposable database cleanup checks [skip ci]"
     ],
     "changes_by_category": {
       "Documentation": [
-        "docs(backlog): record offline worker audit verification [skip ci]"
+        "docs(backlog): record signed quiz restart verification [skip ci]",
+        "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]",
+        "docs(backlog): record Live Activity simulator checks [skip ci]",
+        "docs(backlog): record disposable database cleanup checks [skip ci]"
+      ],
+      "Fixes": [
+        "fix(ios): hide outdated Live Activity progress",
+        "docs(backlog): record iOS stale activity display fix [skip ci]"
+      ],
+      "Build, testing and maintenance": [
+        "test(db): reliably remove disposable backup fixtures with lingering clients"
       ]
     }
   },
