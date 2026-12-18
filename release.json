@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 811,
+  "total_commit_count": 836,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -8055,13 +8055,407 @@
           "Wait for exact offline shell cache visibility after navigation"
         ]
       }
+    },
+    {
+      "source_sha": "1bc23c6c50dee297f41e9d11b2cafb0c687c7772",
+      "tags": [
+        "schoolday-published/web/v0.0.447/1bc23c6c50dee297f41e9d11b2cafb0c687c7772",
+        "v0.0.447"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.447",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T14:18:36Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.447"
+        }
+      ],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "a6b84f7e2ffd2b1cbc96fc393569a655a244a20e",
+          "date": "2026-12-18T22:08:54+08:00",
+          "subject": "Record verified offline-browser and biometric build checks [skip ci]"
+        },
+        {
+          "sha": "f9cae4693a2abdf50cb3e83cf3e2c670f1b4d4c5",
+          "date": "2026-12-18T22:10:13+08:00",
+          "subject": "Report which related Schoolday tasks each prerequisite unlocks"
+        },
+        {
+          "sha": "1bc23c6c50dee297f41e9d11b2cafb0c687c7772",
+          "date": "2026-12-18T22:12:31+08:00",
+          "subject": "Improve Schoolday institution displays and offline World checkpoint persistence"
+        }
+      ],
+      "changes": [
+        "Record verified offline-browser and biometric build checks [skip ci]",
+        "Report which related Schoolday tasks each prerequisite unlocks",
+        "Improve Schoolday institution displays and offline World checkpoint persistence"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Record verified offline-browser and biometric build checks [skip ci]",
+          "Report which related Schoolday tasks each prerequisite unlocks",
+          "Improve Schoolday institution displays and offline World checkpoint persistence"
+        ]
+      }
+    },
+    {
+      "source_sha": "5dd5ad8012581e3107c868ec6d33551e47b5d38b",
+      "tags": [
+        "schoolday-published/android/v0.0.444/5dd5ad8012581e3107c868ec6d33551e47b5d38b"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "5dd5ad8012581e3107c868ec6d33551e47b5d38b",
+          "date": "2026-12-18T22:30:56+08:00",
+          "subject": "Harden Schoolday Android session and permission handling and check release lint"
+        }
+      ],
+      "changes": [
+        "Harden Schoolday Android session and permission handling and check release lint"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Harden Schoolday Android session and permission handling and check release lint"
+        ]
+      }
+    },
+    {
+      "source_sha": "7c80d7b6b9e6168a605a71adf45b52c429d3f4c1",
+      "tags": [
+        "schoolday-published/web/v0.0.448/7c80d7b6b9e6168a605a71adf45b52c429d3f4c1"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "7c80d7b6b9e6168a605a71adf45b52c429d3f4c1",
+          "date": "2026-12-18T22:33:32+08:00",
+          "subject": "Verify offline shell cache in the active test worker"
+        }
+      ],
+      "changes": [
+        "Verify offline shell cache in the active test worker"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Verify offline shell cache in the active test worker"
+        ]
+      }
+    },
+    {
+      "source_sha": "0e26dbd7dd6ac6202d9f2037e307b988a43425f1",
+      "tags": [
+        "schoolday-published/android/v0.0.445/0e26dbd7dd6ac6202d9f2037e307b988a43425f1",
+        "schoolday-published/web/v0.0.449/0e26dbd7dd6ac6202d9f2037e307b988a43425f1",
+        "v0.0.449"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.449",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T15:48:55Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.449"
+        }
+      ],
+      "commit_count": 8,
+      "commits": [
+        {
+          "sha": "36f03c7ab171a61bb148abb563748238260baacf",
+          "date": "2026-12-18T22:44:21+08:00",
+          "subject": "docs(backlog): record passing native lint and browser checks [skip ci]"
+        },
+        {
+          "sha": "7ea5f6d45e604c863cb6dfcb663a75736980d477",
+          "date": "2026-12-18T22:45:58+08:00",
+          "subject": "fix(ios): request notification permission only from Settings"
+        },
+        {
+          "sha": "a26994897fed9cd2a3190a8656b3b0aadca5c058",
+          "date": "2026-12-18T23:01:53+08:00",
+          "subject": "docs(backlog): record passing iOS notification permission CI [skip ci]"
+        },
+        {
+          "sha": "9ffef89f472bd6b3356676fa84f6d1a93918cf1a",
+          "date": "2026-12-18T23:03:21+08:00",
+          "subject": "test(android): audit packaged pilot launch and device-control scope"
+        },
+        {
+          "sha": "de952c0706caa5f2c5a853491a3cd9c69db79b3f",
+          "date": "2026-12-18T23:18:50+08:00",
+          "subject": "test(android): verify unsigned release APK pilot scope"
+        },
+        {
+          "sha": "b1038a944d84b5edc493dd54b8b5a72eaf2dffcf",
+          "date": "2026-12-18T23:32:52+08:00",
+          "subject": "docs(backlog): record verified Android pilot APKs [skip ci]"
+        },
+        {
+          "sha": "79d0978cf9f93325346c895a679f96cb753abb1a",
+          "date": "2026-12-18T23:34:46+08:00",
+          "subject": "fix(ios): ignore stale Schoolday session validation replies"
+        },
+        {
+          "sha": "0e26dbd7dd6ac6202d9f2037e307b988a43425f1",
+          "date": "2026-12-18T23:38:56+08:00",
+          "subject": "fix: adapt Schoolday rankings to larger text"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record passing native lint and browser checks [skip ci]",
+        "fix(ios): request notification permission only from Settings",
+        "docs(backlog): record passing iOS notification permission CI [skip ci]",
+        "test(android): audit packaged pilot launch and device-control scope",
+        "test(android): verify unsigned release APK pilot scope",
+        "docs(backlog): record verified Android pilot APKs [skip ci]",
+        "fix(ios): ignore stale Schoolday session validation replies",
+        "fix: adapt Schoolday rankings to larger text"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record passing native lint and browser checks [skip ci]",
+          "docs(backlog): record passing iOS notification permission CI [skip ci]",
+          "docs(backlog): record verified Android pilot APKs [skip ci]"
+        ],
+        "Fixes": [
+          "fix(ios): request notification permission only from Settings",
+          "fix(ios): ignore stale Schoolday session validation replies",
+          "fix: adapt Schoolday rankings to larger text"
+        ],
+        "Build, testing and maintenance": [
+          "test(android): audit packaged pilot launch and device-control scope",
+          "test(android): verify unsigned release APK pilot scope"
+        ]
+      }
+    },
+    {
+      "source_sha": "53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8",
+      "tags": [
+        "schoolday-published/web/v0.0.450/53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8",
+        "v0.0.450"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.450",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T16:31:16Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.450"
+        }
+      ],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "17fadfc8cc349a503a01342f3962dff8d551ac51",
+          "date": "2026-12-19T00:12:13+08:00",
+          "subject": "fix(ios): handle camera permission in Schoolday chat"
+        },
+        {
+          "sha": "53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8",
+          "date": "2026-12-19T00:12:51+08:00",
+          "subject": "test(web): audit the offline cache through the active worker"
+        }
+      ],
+      "changes": [
+        "fix(ios): handle camera permission in Schoolday chat",
+        "test(web): audit the offline cache through the active worker"
+      ],
+      "changes_by_category": {
+        "Fixes": [
+          "fix(ios): handle camera permission in Schoolday chat"
+        ],
+        "Build, testing and maintenance": [
+          "test(web): audit the offline cache through the active worker"
+        ]
+      }
+    },
+    {
+      "source_sha": "211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19",
+      "tags": [
+        "schoolday-published/android/v0.0.446/211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19",
+        "schoolday-published/web/v0.0.451/211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19",
+        "v0.0.451"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.451",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T17:06:52Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.451"
+        }
+      ],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "53e4f2c4122feddd34c4b189f5d72ba14fe1cfad",
+          "date": "2026-12-19T00:53:40+08:00",
+          "subject": "docs(backlog): record camera and offline CI verification [skip ci]"
+        },
+        {
+          "sha": "211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19",
+          "date": "2026-12-19T00:56:03+08:00",
+          "subject": "fix(institutions): bind joined-chat crests to exact institution IDs"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record camera and offline CI verification [skip ci]",
+        "fix(institutions): bind joined-chat crests to exact institution IDs"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record camera and offline CI verification [skip ci]"
+        ],
+        "Fixes": [
+          "fix(institutions): bind joined-chat crests to exact institution IDs"
+        ]
+      }
+    },
+    {
+      "source_sha": "12157db6017c28bedb65cd65c70dac676a97ce5c",
+      "tags": [
+        "schoolday-published/web/v0.0.452/12157db6017c28bedb65cd65c70dac676a97ce5c"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "2313b04194771adb244e86d60950b271db3581e3",
+          "date": "2026-12-19T01:41:04+08:00",
+          "subject": "docs(backlog): record exact-ID crest CI results [skip ci]"
+        },
+        {
+          "sha": "12157db6017c28bedb65cd65c70dac676a97ce5c",
+          "date": "2026-12-19T01:43:04+08:00",
+          "subject": "fix(world): prevent starting a benchmark across hidden rendering"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record exact-ID crest CI results [skip ci]",
+        "fix(world): prevent starting a benchmark across hidden rendering"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record exact-ID crest CI results [skip ci]"
+        ],
+        "Fixes": [
+          "fix(world): prevent starting a benchmark across hidden rendering"
+        ]
+      }
+    },
+    {
+      "source_sha": "c02c94e6259045b520f87fee19b4cdd1022a1764",
+      "tags": [
+        "schoolday-published/web/v0.0.453/c02c94e6259045b520f87fee19b4cdd1022a1764"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 5,
+      "commits": [
+        {
+          "sha": "4850e60dce675e17dc60f4223a2990c296d2c523",
+          "date": "2026-12-19T01:43:10+08:00",
+          "subject": "docs(backlog): record World benchmark regression coverage [skip ci]"
+        },
+        {
+          "sha": "414922a5f43d97b8d9e40551d768ceefb5b7a43a",
+          "date": "2026-12-19T02:13:58+08:00",
+          "subject": "docs(backlog): record exact World web development CI [skip ci]"
+        },
+        {
+          "sha": "6d9b225a48131c31b4381fe73b84aeba9afa95a9",
+          "date": "2026-12-19T02:15:15+08:00",
+          "subject": "fix(backlog): reject ambiguous and ignored planner filters"
+        },
+        {
+          "sha": "a1e24cae17228cf192d74c5bc414e1ee6f832c94",
+          "date": "2026-12-19T02:15:59+08:00",
+          "subject": "docs(backlog): record planner filter and scheduler verification [skip ci]"
+        },
+        {
+          "sha": "c02c94e6259045b520f87fee19b4cdd1022a1764",
+          "date": "2026-12-19T02:16:28+08:00",
+          "subject": "test(web): separate offline navigation from worker cache auditing"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record World benchmark regression coverage [skip ci]",
+        "docs(backlog): record exact World web development CI [skip ci]",
+        "fix(backlog): reject ambiguous and ignored planner filters",
+        "docs(backlog): record planner filter and scheduler verification [skip ci]",
+        "test(web): separate offline navigation from worker cache auditing"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record World benchmark regression coverage [skip ci]",
+          "docs(backlog): record exact World web development CI [skip ci]",
+          "docs(backlog): record planner filter and scheduler verification [skip ci]"
+        ],
+        "Fixes": [
+          "fix(backlog): reject ambiguous and ignored planner filters"
+        ],
+        "Build, testing and maintenance": [
+          "test(web): separate offline navigation from worker cache auditing"
+        ]
+      }
     }
   ],
   "unreleased": {
-    "commit_count": 0,
-    "commits": [],
-    "changes": [],
-    "changes_by_category": {}
+    "commit_count": 1,
+    "commits": [
+      {
+        "sha": "74aec8c54f2529121f32ef0da00b2cd5d0301c64",
+        "date": "2026-12-19T02:16:35+08:00",
+        "subject": "docs(backlog): record offline worker audit verification [skip ci]"
+      }
+    ],
+    "changes": [
+      "docs(backlog): record offline worker audit verification [skip ci]"
+    ],
+    "changes_by_category": {
+      "Documentation": [
+        "docs(backlog): record offline worker audit verification [skip ci]"
+      ]
+    }
   },
   "draft_releases": [],
   "unresolved_releases": [],

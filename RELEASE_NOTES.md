@@ -5,11 +5,130 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **811**. Release groups: **99**.
+Tracked source commits: **836**. Release groups: **107**.
 
 ## Unreleased
 
-No additional source commits.
+### Documentation
+
+- docs(backlog): record offline worker audit verification [skip ci]
+
+## schoolday-published/web/v0.0.453/c02c94e6259045b520f87fee19b4cdd1022a1764
+
+Status: **tagged** · 5 commits · [Source](https://github.com/aidilazharo/schoolday/commit/c02c94e6259045b520f87fee19b4cdd1022a1764)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record World benchmark regression coverage [skip ci]
+- docs(backlog): record exact World web development CI [skip ci]
+- docs(backlog): record planner filter and scheduler verification [skip ci]
+
+### Fixes
+
+- fix(backlog): reject ambiguous and ignored planner filters
+
+### Build, testing and maintenance
+
+- test(web): separate offline navigation from worker cache auditing
+
+## schoolday-published/web/v0.0.452/12157db6017c28bedb65cd65c70dac676a97ce5c
+
+Status: **tagged** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/12157db6017c28bedb65cd65c70dac676a97ce5c)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record exact-ID crest CI results [skip ci]
+
+### Fixes
+
+- fix(world): prevent starting a benchmark across hidden rendering
+
+## schoolday-published/android/v0.0.446/211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19 / schoolday-published/web/v0.0.451/211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19 / v0.0.451
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19)
+
+Platform publishing markers: android, web
+
+### Documentation
+
+- docs(backlog): record camera and offline CI verification [skip ci]
+
+### Fixes
+
+- fix(institutions): bind joined-chat crests to exact institution IDs
+
+## schoolday-published/web/v0.0.450/53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8 / v0.0.450
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8)
+
+Platform publishing markers: web
+
+### Fixes
+
+- fix(ios): handle camera permission in Schoolday chat
+
+### Build, testing and maintenance
+
+- test(web): audit the offline cache through the active worker
+
+## schoolday-published/android/v0.0.445/0e26dbd7dd6ac6202d9f2037e307b988a43425f1 / schoolday-published/web/v0.0.449/0e26dbd7dd6ac6202d9f2037e307b988a43425f1 / v0.0.449
+
+Status: **published** · 8 commits · [Source](https://github.com/aidilazharo/schoolday/commit/0e26dbd7dd6ac6202d9f2037e307b988a43425f1)
+
+Platform publishing markers: android, web
+
+### Documentation
+
+- docs(backlog): record passing native lint and browser checks [skip ci]
+- docs(backlog): record passing iOS notification permission CI [skip ci]
+- docs(backlog): record verified Android pilot APKs [skip ci]
+
+### Fixes
+
+- fix(ios): request notification permission only from Settings
+- fix(ios): ignore stale Schoolday session validation replies
+- fix: adapt Schoolday rankings to larger text
+
+### Build, testing and maintenance
+
+- test(android): audit packaged pilot launch and device-control scope
+- test(android): verify unsigned release APK pilot scope
+
+## schoolday-published/web/v0.0.448/7c80d7b6b9e6168a605a71adf45b52c429d3f4c1
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/7c80d7b6b9e6168a605a71adf45b52c429d3f4c1)
+
+Platform publishing markers: web
+
+### Updates
+
+- Verify offline shell cache in the active test worker
+
+## schoolday-published/android/v0.0.444/5dd5ad8012581e3107c868ec6d33551e47b5d38b
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/5dd5ad8012581e3107c868ec6d33551e47b5d38b)
+
+Platform publishing markers: android
+
+### Updates
+
+- Harden Schoolday Android session and permission handling and check release lint
+
+## schoolday-published/web/v0.0.447/1bc23c6c50dee297f41e9d11b2cafb0c687c7772 / v0.0.447
+
+Status: **published** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/1bc23c6c50dee297f41e9d11b2cafb0c687c7772)
+
+Platform publishing markers: web
+
+### Updates
+
+- Record verified offline-browser and biometric build checks [skip ci]
+- Report which related Schoolday tasks each prerequisite unlocks
+- Improve Schoolday institution displays and offline World checkpoint persistence
 
 ## schoolday-published/web/v0.0.446/ee0516a80e3d097910e827e69256ad9a7aa57933
 
