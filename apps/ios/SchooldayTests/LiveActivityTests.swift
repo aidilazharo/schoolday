@@ -47,4 +47,27 @@ final class LiveActivityTests: XCTestCase {
         XCTAssertEqual(decoded.progressText,"2/2")
         XCTAssertNil(decoded.deadline)
     }
+
+    func testExpiredTimerShowsEndedEvenBeforeSystemMarksItStale() {
+        let deadline = Date(timeIntervalSince1970: 1_000)
+        let state = SchooldayActivityAttributes.ContentState(deadline: deadline, status: "Studying")
+        typealias Display = SchooldayActivityAttributes.PublicPresentation
+        XCTAssertEqual(Display(state: state, isStale: false, now: deadline.addingTimeInterval(-1)), .countdown(deadline))
+        XCTAssertEqual(Display(state: state, isStale: true, now: deadline.addingTimeInterval(-1)), .openApp)
+        XCTAssertEqual(Display(state: state, isStale: false, now: deadline), .ended)
+        XCTAssertEqual(Display(state: state, isStale: true, now: deadline.addingTimeInterval(1)), .ended)
+    }
+
+    func testStaleNonTimerNeverPresentsOldProgressOrPhase() {
+        let now = Date(timeIntervalSince1970: 1_000)
+        typealias Display = SchooldayActivityAttributes.PublicPresentation
+        let progress = SchooldayActivityAttributes.ContentState(completed: 8, total: 3, status: "Uploading")
+        XCTAssertEqual(Display(state: progress, isStale: false, now: now), .progress(completed: 3, total: 3))
+        XCTAssertEqual(Display(state: progress, isStale: true, now: now), .openApp)
+        let phase = SchooldayActivityAttributes.ContentState(status: "Question ready")
+        XCTAssertEqual(Display(state: phase, isStale: false, now: now), .status("Question ready"))
+        XCTAssertEqual(Display(state: phase, isStale: true, now: now), .openApp)
+        let privatePhase = SchooldayActivityAttributes.ContentState(status: "Private fixture")
+        XCTAssertEqual(Display(state: privatePhase, isStale: false, now: now), .status("Active"))
+    }
 }

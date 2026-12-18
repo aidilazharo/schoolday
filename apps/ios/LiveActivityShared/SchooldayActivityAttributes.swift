@@ -51,6 +51,28 @@ struct SchooldayActivityAttributes: ActivityAttributes {
         }
         var progressText: String { total > 0 ? "\(completed)/\(total)" : status }
     }
+    enum PublicPresentation: Equatable {
+        case ended
+        case openApp
+        case countdown(Date)
+        case progress(completed: Int, total: Int)
+        case status(String)
+
+        init(state: ContentState, isStale: Bool, now: Date) {
+            if let deadline = state.deadline, deadline <= now {
+                self = .ended
+            } else if isStale {
+                self = .openApp
+            } else if let deadline = state.deadline {
+                self = .countdown(deadline)
+            } else if state.total > 0 {
+                self = .progress(completed: state.completed, total: state.total)
+            } else {
+                self = .status(state.status.isEmpty ? "Active" : state.status)
+            }
+        }
+    }
+
     let kind: Kind
     let owner: UUID
     let started: Date
