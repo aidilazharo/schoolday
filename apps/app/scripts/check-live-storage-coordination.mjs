@@ -14,7 +14,7 @@ const first=pack('1111111111111111','featured-only');
 const currentSession={token:'cookie',expiresAt:Date.now()+600000,user:{id:account,fullName:'Synthetic User',email:'student@example.invalid'}};
 
 process.env.VITE_SCHOOLDAY_API_URL=fixtureOrigin;
-const server=await createServer({mode:'production-site',optimizeDeps:{include:['react','react-dom/client','react/jsx-dev-runtime']},server:{host:'127.0.0.1',port:0}});
+const server=await createServer({mode:'production-site',optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime']},server:{host:'127.0.0.1',port:0,hmr:false}});
 let browser;
 try{
  await server.listen();
@@ -74,8 +74,23 @@ try{
  // Exercise the actual live UI with a synthetic HTTPS API, never production.
  const ui=await browser.newContext({serviceWorkers:'block'});
  await ui.addInitScript(()=>{
-  Object.defineProperty(navigator.storage,'persisted',{value:async()=>false});
-  Object.defineProperty(navigator.storage,'persist',{value:async()=>{window.persistenceRequested=true;return true}});
+  const trial={requests:0,outcome:'denied',granted:false,estimateFailure:false};
+  window.storageTrial=trial;
+  const fakeRequest=async()=>{
+   trial.requests++;
+   if(trial.outcome==='failed')throw Error('Synthetic browser failure');
+   trial.granted=trial.outcome==='granted';
+   return trial.granted;
+  };
+  window.setStorageTrialAvailable=value=>{
+   Object.defineProperty(navigator.storage,'persist',{configurable:true,value:value?fakeRequest:undefined});
+  };
+  Object.defineProperty(navigator.storage,'estimate',{value:async()=>{
+   if(trial.estimateFailure)throw Error('Synthetic estimate failure');
+   return {usage:262144,quota:4194304};
+  }});
+  Object.defineProperty(navigator.storage,'persisted',{value:async()=>trial.granted});
+  window.setStorageTrialAvailable(true);
  });
  let online=false,accountBoundGroupJoin=false;
  const attempts=[];
@@ -137,10 +152,37 @@ try{
  assert.deepEqual(submitted,[[account,'fixture-school']]);
  assert.deepEqual(attempts,[account]);
  await one.getByRole('button',{name:'Profile',exact:true}).click();
- await one.getByRole('button',{name:'Keep offline data on this browser'}).click();
- await one.getByText('Persistent storage is enabled.',{exact:false}).waitFor();
- assert.equal(await one.evaluate(()=>window.persistenceRequested),true);
- console.log('Live workspace UI: second tab sees offline join; older API preserves the queue; capability refresh sends the bound request; storage opt-in passed.');
+ const storage=one.getByRole('region',{name:'Browser storage'});
+ const keep=storage.getByRole('button',{name:'Keep offline data on this browser'});
+ const refreshStorage=storage.getByRole('button',{name:'Refresh browser storage'});
+ const requests=()=>one.evaluate(()=>window.storageTrial.requests);
+ await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
+ assert.equal(await requests(),0,'Viewing a quota estimate must not ask for persistence');
+ await keep.click();
+ await storage.getByRole('status').filter({hasText:'Persistent storage wasn’t granted.'}).waitFor();
+ assert.equal(await requests(),1);
+
+ await one.evaluate(()=>{window.storageTrial.outcome='failed';});
+ await keep.click();
+ await storage.getByRole('status').filter({hasText:'Could not request persistent storage.'}).waitFor();
+ assert.equal(await requests(),2);
+
+ await one.evaluate(()=>{window.storageTrial.estimateFailure=true;window.setStorageTrialAvailable(false);});
+ await refreshStorage.click();
+ await storage.getByText('Estimated usage: unavailable. Estimated quota: unavailable.',{exact:true}).waitFor();
+ await storage.getByText('This browser does not offer a persistent storage request here.',{exact:true}).waitFor();
+ assert.equal(await keep.isDisabled(),true);
+ assert.equal(await requests(),2,'Refreshing or an unavailable API must not ask for persistence');
+
+ await one.evaluate(()=>{window.storageTrial.estimateFailure=false;window.storageTrial.outcome='granted';window.setStorageTrialAvailable(true);});
+ await refreshStorage.click();
+ await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
+ await keep.click();
+ await storage.getByRole('status').filter({hasText:'Persistent storage is enabled.'}).waitFor();
+ assert.equal(await keep.isDisabled(),true);
+ assert.equal(await requests(),3);
+ console.log('Live workspace UI: account-bound offline joins, read-only quota, and denied, failed, unavailable and granted storage outcomes passed.');
+
 }finally{
  await browser?.close();
  await server.close();
