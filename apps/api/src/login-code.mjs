@@ -38,10 +38,10 @@ export function promoteRegistrationCode({digest,previous,id,code}){
  return 'v3:register:'+old[1]+':'+digest('otp',id+':'+code);
 }
 
-// Only the seeded account can use the configured review credential.
+// Fixed review credentials require an explicitly enabled, isolated staging service.
 export function configuredDemoCode({email,kind,userId,env=process.env}){
  const code=env.SCHOOLDAY_DEMO_LOGIN_CODE;
- return env.SCHOOLDAY_DEMO_LOGIN_ENABLED!=='false'&&
+ return env.SCHOOLDAY_ENV==='staging'&&env.SCHOOLDAY_DEMO_LOGIN_ENABLED==='true'&&
    email===DEMO_EMAIL&&kind==='login'&&userId===DEMO_USER_ID&&typeof code==='string'&&/^\d{6}$/.test(code)?code:null;
 }
 export function isDemoChallenge(value){return typeof value==='string'&&demo.test(value)}

@@ -473,3 +473,60 @@ test('one-time primary institution backfill preserves existing selections',async
   assert.deepEqual(Object.fromEntries(rows.map(r=>[r.id,r.primary_institution_id])),{blank:'my-um',existing:'my-upm',null:'my-um',space:'my-um',um:'my-um'});
  }finally{try{await db.query('ROLLBACK')}finally{db.release();await pool.end()}}
 });
+
+test('email recovery consumes its code and atomically revokes only the recovered account’s previous sessions',async t=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+  const email='recovery-owner@example.invalid',other='recovery-other@example.invalid';
+  const sent=new Map();
+  let now=Date.now();
+  const routes=createAccountRoutes({pool,clock:()=>now,secret:'f'.repeat(64),allowedEmails:[email,other],
+    sendCode:async(to,code,metadata)=>sent.set(to,{code,...metadata})});
+  const server=createApi({pool,accountRoutes:routes,mode:'production'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
+  const origin='http://127.0.0.1:'+server.address().port;
+  const call=async(path,data,token)=>{
+    const response=await fetch(origin+'/v1/auth/'+path,{method:data?'POST':'GET',
+      headers:{...(data?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},
+      ...(data?{body:JSON.stringify(data)}:{})});
+    return {status:response.status,data:await response.json()};
+  };
+  const verify=(issued,code)=>call('verify',{requestId:issued.data.requestId,code});
+  const register=async (email,nric)=>{
+    const issued=await call('register',{email,nric,fullName:'Synthetic account',consent:true});
+    assert.equal(issued.status,200);
+    const verified=await verify(issued,sent.get(email).code);
+    assert.equal(verified.status,200);
+    return verified.data;
+  };
+  const first=await register(email,'900101010791');
+  const unaffected=await register(other,'900101010792');
+  const login=await call('login',{email}),loginCode=sent.get(email).code;
+  const second=await verify(login,loginCode);
+  assert.equal(second.status,200);
+  const unknown=await call('recover',{email:'not-registered-recovery@example.invalid'});
+  assert.equal(unknown.status,200);
+  assert.equal(sent.has('not-registered-recovery@example.invalid'),false);
+  const original=await call('recover',{email});
+  const {code,kind,expiresAt}=sent.get(email);
+  assert.equal(original.data.message,unknown.data.message);
+  assert.equal(kind,'recover');
+  assert.equal(expiresAt,now+10*60*1000);
+  assert.equal((await call('session',undefined,first.token)).status,200);
+  now=expiresAt;
+  assert.equal((await verify(original,code)).status,400);
+  assert.equal((await call('session',undefined,first.token)).status,200);
+  const requested=await call('recover',{email}), recoveryCode=sent.get(email).code;
+  const results=await Promise.all([verify(requested,recoveryCode),verify(requested,recoveryCode)]);
+  assert.deepEqual(results.map(r=>r.status).sort(),[200,400]);
+  const replacement=results.find(r=>r.status===200).data;
+  assert.equal(replacement.recovered,true);
+  assert.equal(replacement.welcomePointsGranted,0);
+  assert.equal(replacement.user.id,first.user.id);
+  assert.equal((await call('session',undefined,first.token)).status,401);
+  assert.equal((await call('session',undefined,second.data.token)).status,401);
+  assert.equal((await verify(login,loginCode)).status,400);
+  assert.equal((await call('session',undefined,unaffected.token)).status,200);
+  assert.equal((await call('session',undefined,replacement.token)).status,200);
+});

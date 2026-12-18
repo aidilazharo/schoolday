@@ -32,7 +32,7 @@ test('registration promotion retains code, expiry and attempts with new login re
  assert.equal(promoteRegistrationCode({digest,previous:{...previous,code_digest:'a'.repeat(64)},id:'legacy',code:first.code}),null);
 });
 
-const demoEnv={SCHOOLDAY_DEMO_LOGIN_CODE:'123456'};
+const demoEnv={SCHOOLDAY_ENV:'staging',SCHOOLDAY_DEMO_LOGIN_ENABLED:'true',SCHOOLDAY_DEMO_LOGIN_CODE:'123456'};
 const demoBase={...base,email:DEMO_EMAIL,userId:DEMO_USER_ID,env:demoEnv};
 test('review code is bound to the seeded login account',()=>{
  const first=issueDemoLoginCode(demoBase);
@@ -46,6 +46,13 @@ test('review code is bound to the seeded login account',()=>{
    assert.equal(issueDemoLoginCode({...demoBase,...change}),null);
  }
  assert.equal(configuredDemoCode({...demoBase,env:{...demoEnv,SCHOOLDAY_DEMO_LOGIN_CODE:'123000'}}),'123000');
+});
+test('fixed review credential stays disabled in production and needs an explicit staging opt-in',()=>{
+ for(const env of [{...demoEnv,SCHOOLDAY_ENV:'production'},{...demoEnv,SCHOOLDAY_ENV:'infrastructure'},
+                   {...demoEnv,SCHOOLDAY_ENV:undefined},{...demoEnv,SCHOOLDAY_DEMO_LOGIN_ENABLED:undefined}]){
+  assert.equal(configuredDemoCode({...demoBase,env}),null);
+  assert.equal(issueDemoLoginCode({...demoBase,env}),null);
+ }
 });
 test('review resend preserves expiry and failed attempts; renewal keeps configured code',()=>{
  const first=issueDemoLoginCode(demoBase);

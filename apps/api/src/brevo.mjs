@@ -5,12 +5,13 @@ export function createBrevoSender(env, fetcher=fetch, warn=console.warn) {
   if (!key || !email(sender) || (reply && !email(reply)) || name.length>100 || /[\r\n]/.test(name)) throw Error('Brevo configuration invalid');
   return async (recipient,code,options={}) => {
     if(!email(recipient)||!/^\d{6}$/.test(code)) throw Error('Invalid email request');
-    const {text,html}=loginEmail(code,options.expiresAt);
+    const recovery=options.kind==='recover';
+    const {text,html}=loginEmail(code,options.expiresAt,recovery);
     let stage='transport';
     try {
       const response=await fetcher('https://api.brevo.com/v3/smtp/email',{
         method:'POST',headers:{'api-key':key,'Content-Type':'application/json','Accept':'application/json'},
-        body:JSON.stringify({sender:{email:sender,name},to:[{email:recipient}],subject:'Schoolday – Your Login Code',textContent:text,htmlContent:html,...(reply?{replyTo:{email:reply}}:{}),tags:['schoolday-login-code']}),
+        body:JSON.stringify({sender:{email:sender,name},to:[{email:recipient}],subject:recovery?'Schoolday – Your Account Recovery Code':'Schoolday – Your Login Code',textContent:text,htmlContent:html,...(reply?{replyTo:{email:reply}}:{}),tags:[recovery?'schoolday-recovery-code':'schoolday-login-code']}),
         signal:AbortSignal.timeout(10000),redirect:'error'
       });
       if(response.status!==201) {
