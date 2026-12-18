@@ -463,12 +463,13 @@
       "evidence": [
         "apps/app/src/signedQuizVerification.ts",
         "docs/sd-021-signed-offline-quiz-checks.md",
-        "apps/app/scripts/check-signed-quiz-checkpoint.mjs"
+        "apps/app/scripts/check-signed-quiz-checkpoint.mjs",
+        "9059a528d5e4ed51e527f9d5d829df52c6afb10c: Disposable Chromium profile survives an actual browser process restart: exact signed bytes/checkpoint reverified, one winner across two tabs, abort retains previous data and rollback rejected. 82/82 web tests passed. Chromium GitHub regression added; exact hosted result pending."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Chromium verified an isolated signed-byte checkpoint race, rollback and cancellation. Production trust pins, expiry, durable app wiring and native integration remain."
+      "implementationReview": "Local Chromium verified signed-byte persistence across process restart, stale transaction rejection, and rollback. Production trust pins, signed expiry, durable app wiring and native consumption remain."
     },
     {
       "id": "SD-022",
