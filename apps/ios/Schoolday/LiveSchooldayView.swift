@@ -44,7 +44,7 @@ private enum LiveSessionStore {
         guard status==errSecSuccess,let data=item as? Data else{return nil}
         return String(data:data,encoding:.utf8)
     }
-    static func clear(){if let token=load(){LiveRoomCache.clear(token:token)};SecItemDelete(query as CFDictionary)}
+    static func clear(){if let token=load(){LiveRoomCache.clear(token:token,revoke:true)};SecItemDelete(query as CFDictionary)}
 }
 private let liveNavigationHorizontalInset: CGFloat = 16
 private let liveBase = Bundle.main.object(forInfoDictionaryKey: "SchooldayAPIBaseURL") as? String ?? ""
@@ -600,7 +600,7 @@ struct LiveSchooldayView: View {
             }
         }
     }
-    private func reset() { SchooldayLiveActivities.shared.endAll();if let token=session?.token{LiveRoomCache.clear(token:token)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
+    private func reset() { SchooldayLiveActivities.shared.endAll();if let token=session?.token{LiveRoomCache.clear(token:token,revoke:true)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID
@@ -847,7 +847,7 @@ private struct LiveInstitutionRooms:View {
             HStack(spacing:0){
                 if wide || current==nil { sidebar.frame(width:wide ? min(max(geo.size.width*0.30,250),390):geo.size.width) }
                 if wide { Divider() }
-                if let current { LiveInstitutionThread(room:current,token:token,back:{selected=nil},onChat:onChat).id(current.id) }
+                if let current { LiveInstitutionThread(room:current,token:token,back:{selected=nil},onChat:onChat).id([current.id,token]) }
                 else if wide { Text("Select a school or university room").foregroundStyle(.secondary).frame(maxWidth:.infinity,maxHeight:.infinity) }
             }
         }.onChange(of:current?.id,initial:true){_,value in onThreadChanged(value != nil)}
@@ -1253,6 +1253,8 @@ private struct LiveInstitutionThread:View {
         let result:InstitutionRoomHistory=try await liveRequest(path,token:token)
         guard !Task.isCancelled else{return}
         messages=result.messages;actionsReady=result.messageActions==true;loaded=true;online=true;accessDenied=false;status=""
+        // Cached rows and other senders cannot acknowledge an uncertain POST.
+        if !retryID.isEmpty,messages.contains(where:{$0.own && $0.id==retryID && $0.text==retryText}){acknowledgeText(retryID)}
         try? LiveRoomCache.save(messages,token:token,key:"messages/"+room.id)
         if let response:LiveRoomPollList=try? await liveRequest(pollsPath,token:token),!Task.isCancelled{polls=Dictionary(uniqueKeysWithValues:response.polls.map{($0.id,$0)});pollsReady=true}else{polls=[:];pollsReady=false}
         await refreshPhotoAvailability()
@@ -1337,17 +1339,25 @@ private struct LiveInstitutionThread:View {
             try? LiveMediaOutbox.save(entry,token,room.id)
         }
     }
+    @MainActor private func acknowledgeText(_ id:String) {
+        guard !id.isEmpty,id==retryID else{return}
+        if draft.trimmingCharacters(in:.whitespacesAndNewlines)==retryText{draft=""}
+        retryID="";retryText=""
+    }
     @MainActor private func send() async {
         guard !busy,online,room.canPost else{return}
         let text=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard !text.isEmpty,text.utf8.count<=4096 else{status="Enter up to 4096 UTF-8 bytes.";return}
         if retryText != text || retryID.isEmpty {retryID=UUID().uuidString.lowercased();retryText=text}
+        let id=retryID
         busy=true;defer{busy=false}
         do {
-            let _:LiveOK=try await liveRequest(path,["id":retryID,"text":text],token:token)
-            draft="";retryID="";retryText=""
+            let result:LiveOK=try await liveRequest(path,["id":id,"text":text],token:token)
+            guard !Task.isCancelled else{return}
+            guard result.ok else{throw LiveError(text:"Delivery not confirmed.")}
+            acknowledgeText(id)
             do {try await refresh()} catch {status="Message accepted by server. Refreshing conversation…"}
-        } catch {status="Delivery not confirmed. Retry the same message."}
+        } catch {if !Task.isCancelled,retryID==id{status="Delivery not confirmed. Retry the same message."}}
     }
 }
 
