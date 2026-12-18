@@ -5,11 +5,65 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **754**. Release groups: **83**.
+Tracked source commits: **775**. Release groups: **86**.
 
 ## Unreleased
 
 No additional source commits.
+
+## schoolday-published/android/v0.0.439/c986cfa9fd8c1ad2c6ab732694102596e1e75e9c
+
+Status: **tagged** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/c986cfa9fd8c1ad2c6ab732694102596e1e75e9c)
+
+Platform publishing markers: android
+
+### Updates
+
+- SD-002: Rehearse PostgreSQL backup and restore in isolation
+- Merge pull request #269: SD-002 PostgreSQL backup and restore rehearsal
+
+## schoolday-published/ios/v0.0.441/0a07bff2e6e6e33165350f1e10d474509d911fa4 / schoolday-published/web/v0.0.434/0a07bff2e6e6e33165350f1e10d474509d911fa4 / v0.0.434
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/0a07bff2e6e6e33165350f1e10d474509d911fa4)
+
+Platform publishing markers: ios, web
+
+### Features
+
+- feat(auth): add one-time Schoolday account recovery (SD-001)
+
+### Updates
+
+- Merge pull request #268: SD-001 account recovery
+
+## schoolday-published/web/v0.0.433/11fc13e171f492e65a79c91b2247a76a79dfb081 / v0.0.433
+
+Status: **published** · 17 commits · [Source](https://github.com/aidilazharo/schoolday/commit/11fc13e171f492e65a79c91b2247a76a79dfb081)
+
+Platform publishing markers: web
+
+### Updates
+
+- SD-008: keep the web storage worker queue alive after a reply failure
+- SD-009: stage verified legacy SQLite snapshots in OPFS
+- SD-009: persist verified OPFS mirror with durable demo fallback
+- SD-010: coordinate demo storage updates across tabs
+- SD-028: verify the chat entry defers the web game chunk
+- SD-028: bound private chat rendering and add opt-in encrypted history pages
+- SD-028: wire older encrypted pages into the web chat window
+- SD-028: search loaded private chat locally and verify real history fixtures
+- SD-028: bound institutional room rendering and search recent messages
+- SD-028: page and search authorized room history
+- SD-029: verify the installed web shell reopens offline
+- SD-029: verify keyboard accessibility and shell reinstall after site data loss
+- Merge pull request #264 from aidilazharo/codex-validation/sd-029-offline
+
+### Build, testing and maintenance
+
+- test(web): verify offline shell across build paths (SD-029)
+- test(api): make top-ten privacy fixture deterministic
+- ci: run non-publishing web and native checks on validation PRs
+- test(api): use a scored quiz for the ranking fixture
 
 ## schoolday-published/android/v0.0.438/f0e7394cd7cb7598a7609389a9494c3dd99d2bcd / schoolday-published/web/v0.0.432/f0e7394cd7cb7598a7609389a9494c3dd99d2bcd / v0.0.432
 

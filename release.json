@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 754,
+  "total_commit_count": 775,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -7250,6 +7250,237 @@
         ],
         "Fixes": [
           "Repair Schoolday deployment checks and store publishing diagnostics"
+        ]
+      }
+    },
+    {
+      "source_sha": "11fc13e171f492e65a79c91b2247a76a79dfb081",
+      "tags": [
+        "schoolday-published/web/v0.0.433/11fc13e171f492e65a79c91b2247a76a79dfb081",
+        "v0.0.433"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.433",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-17T21:49:00Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.433"
+        }
+      ],
+      "commit_count": 17,
+      "commits": [
+        {
+          "sha": "2c396f169de283f5a15145942d366b3c472e182b",
+          "date": "2026-12-17T18:50:00+08:00",
+          "subject": "SD-008: keep the web storage worker queue alive after a reply failure"
+        },
+        {
+          "sha": "5bc334b5408e323fd6dc82bc3b593c2d08d3c222",
+          "date": "2026-12-17T18:55:20+08:00",
+          "subject": "SD-009: stage verified legacy SQLite snapshots in OPFS"
+        },
+        {
+          "sha": "3ef3bacbeda5810e8b7052a778bda35b3121bc0f",
+          "date": "2026-12-17T19:05:39+08:00",
+          "subject": "SD-009: persist verified OPFS mirror with durable demo fallback"
+        },
+        {
+          "sha": "830fe50f0eadecc57176fd20830436ac1daab838",
+          "date": "2026-12-17T19:06:48+08:00",
+          "subject": "SD-010: coordinate demo storage updates across tabs"
+        },
+        {
+          "sha": "0b79a1ed1ff60975391ef6f44f6f40c10d2601da",
+          "date": "2026-12-17T19:07:22+08:00",
+          "subject": "SD-028: verify the chat entry defers the web game chunk"
+        },
+        {
+          "sha": "350cc60862d7e212381a890e4b9bbe9e712c7468",
+          "date": "2026-12-17T19:18:30+08:00",
+          "subject": "SD-028: bound private chat rendering and add opt-in encrypted history pages"
+        },
+        {
+          "sha": "ce02e73662a3d9147f9e6fe6f04133eae83c34b8",
+          "date": "2026-12-17T19:19:23+08:00",
+          "subject": "SD-028: wire older encrypted pages into the web chat window"
+        },
+        {
+          "sha": "a9afa589a2bd2b788b0d81ffb51bf472415ddf91",
+          "date": "2026-12-17T19:31:32+08:00",
+          "subject": "SD-028: search loaded private chat locally and verify real history fixtures"
+        },
+        {
+          "sha": "4c072dd9237b5a5687576f52d66d37db1bfdfaaf",
+          "date": "2026-12-17T19:32:27+08:00",
+          "subject": "SD-028: bound institutional room rendering and search recent messages"
+        },
+        {
+          "sha": "48aae2528317125b6571e12540498331c700d99b",
+          "date": "2026-12-17T19:45:48+08:00",
+          "subject": "SD-028: page and search authorized room history"
+        },
+        {
+          "sha": "e8fb7fdfc3af3298cc1038f9a1e12bfe13d07b27",
+          "date": "2026-12-17T19:46:55+08:00",
+          "subject": "SD-029: verify the installed web shell reopens offline"
+        },
+        {
+          "sha": "9e22b1bb6c2826fd6bb396cff264948d7099c9f1",
+          "date": "2026-12-17T19:47:48+08:00",
+          "subject": "SD-029: verify keyboard accessibility and shell reinstall after site data loss"
+        },
+        {
+          "sha": "9c0db247af24e090f18d398042d4676fdda4ae8a",
+          "date": "2026-12-17T20:02:36+08:00",
+          "subject": "test(web): verify offline shell across build paths (SD-029)"
+        },
+        {
+          "sha": "365eabb3afb6b78ec10eb93ce121c7d5ecd1e64b",
+          "date": "2026-12-18T05:23:03+08:00",
+          "subject": "test(api): make top-ten privacy fixture deterministic"
+        },
+        {
+          "sha": "3e888b3b16b8b9810c131379a3a7b59e1bf4209f",
+          "date": "2026-12-18T05:23:16+08:00",
+          "subject": "ci: run non-publishing web and native checks on validation PRs"
+        },
+        {
+          "sha": "b36cb070b1e8004a8644d59cc66f21b5b2a127d8",
+          "date": "2026-12-18T05:25:20+08:00",
+          "subject": "test(api): use a scored quiz for the ranking fixture"
+        },
+        {
+          "sha": "11fc13e171f492e65a79c91b2247a76a79dfb081",
+          "date": "2026-12-18T05:38:19+08:00",
+          "subject": "Merge pull request #264 from aidilazharo/codex-validation/sd-029-offline"
+        }
+      ],
+      "changes": [
+        "SD-008: keep the web storage worker queue alive after a reply failure",
+        "SD-009: stage verified legacy SQLite snapshots in OPFS",
+        "SD-009: persist verified OPFS mirror with durable demo fallback",
+        "SD-010: coordinate demo storage updates across tabs",
+        "SD-028: verify the chat entry defers the web game chunk",
+        "SD-028: bound private chat rendering and add opt-in encrypted history pages",
+        "SD-028: wire older encrypted pages into the web chat window",
+        "SD-028: search loaded private chat locally and verify real history fixtures",
+        "SD-028: bound institutional room rendering and search recent messages",
+        "SD-028: page and search authorized room history",
+        "SD-029: verify the installed web shell reopens offline",
+        "SD-029: verify keyboard accessibility and shell reinstall after site data loss",
+        "test(web): verify offline shell across build paths (SD-029)",
+        "test(api): make top-ten privacy fixture deterministic",
+        "ci: run non-publishing web and native checks on validation PRs",
+        "test(api): use a scored quiz for the ranking fixture",
+        "Merge pull request #264 from aidilazharo/codex-validation/sd-029-offline"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "SD-008: keep the web storage worker queue alive after a reply failure",
+          "SD-009: stage verified legacy SQLite snapshots in OPFS",
+          "SD-009: persist verified OPFS mirror with durable demo fallback",
+          "SD-010: coordinate demo storage updates across tabs",
+          "SD-028: verify the chat entry defers the web game chunk",
+          "SD-028: bound private chat rendering and add opt-in encrypted history pages",
+          "SD-028: wire older encrypted pages into the web chat window",
+          "SD-028: search loaded private chat locally and verify real history fixtures",
+          "SD-028: bound institutional room rendering and search recent messages",
+          "SD-028: page and search authorized room history",
+          "SD-029: verify the installed web shell reopens offline",
+          "SD-029: verify keyboard accessibility and shell reinstall after site data loss",
+          "Merge pull request #264 from aidilazharo/codex-validation/sd-029-offline"
+        ],
+        "Build, testing and maintenance": [
+          "test(web): verify offline shell across build paths (SD-029)",
+          "test(api): make top-ten privacy fixture deterministic",
+          "ci: run non-publishing web and native checks on validation PRs",
+          "test(api): use a scored quiz for the ranking fixture"
+        ]
+      }
+    },
+    {
+      "source_sha": "0a07bff2e6e6e33165350f1e10d474509d911fa4",
+      "tags": [
+        "schoolday-published/ios/v0.0.441/0a07bff2e6e6e33165350f1e10d474509d911fa4",
+        "schoolday-published/web/v0.0.434/0a07bff2e6e6e33165350f1e10d474509d911fa4",
+        "v0.0.434"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "ios",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.434",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T00:25:00Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.434"
+        }
+      ],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "15e0448f7ea2acdd7dbe47f3bb847868e379c844",
+          "date": "2026-12-18T07:56:56+08:00",
+          "subject": "feat(auth): add one-time Schoolday account recovery (SD-001)"
+        },
+        {
+          "sha": "0a07bff2e6e6e33165350f1e10d474509d911fa4",
+          "date": "2026-12-18T08:13:00+08:00",
+          "subject": "Merge pull request #268: SD-001 account recovery"
+        }
+      ],
+      "changes": [
+        "feat(auth): add one-time Schoolday account recovery (SD-001)",
+        "Merge pull request #268: SD-001 account recovery"
+      ],
+      "changes_by_category": {
+        "Features": [
+          "feat(auth): add one-time Schoolday account recovery (SD-001)"
+        ],
+        "Updates": [
+          "Merge pull request #268: SD-001 account recovery"
+        ]
+      }
+    },
+    {
+      "source_sha": "c986cfa9fd8c1ad2c6ab732694102596e1e75e9c",
+      "tags": [
+        "schoolday-published/android/v0.0.439/c986cfa9fd8c1ad2c6ab732694102596e1e75e9c"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android"
+      ],
+      "github_releases": [],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "31aef28dc84d4d33e26ee431c331996dad7cc472",
+          "date": "2026-12-18T08:01:42+08:00",
+          "subject": "SD-002: Rehearse PostgreSQL backup and restore in isolation"
+        },
+        {
+          "sha": "c986cfa9fd8c1ad2c6ab732694102596e1e75e9c",
+          "date": "2026-12-18T08:27:37+08:00",
+          "subject": "Merge pull request #269: SD-002 PostgreSQL backup and restore rehearsal"
+        }
+      ],
+      "changes": [
+        "SD-002: Rehearse PostgreSQL backup and restore in isolation",
+        "Merge pull request #269: SD-002 PostgreSQL backup and restore rehearsal"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "SD-002: Rehearse PostgreSQL backup and restore in isolation",
+          "Merge pull request #269: SD-002 PostgreSQL backup and restore rehearsal"
         ]
       }
     }
