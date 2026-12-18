@@ -85,6 +85,12 @@ test('PostgreSQL restores a synthetic backup independently and rejects a truncat
  const suffix=randomBytes(6).toString('hex');
  const created=[];
  const open=[];
+ let lingering, testError;
+ const cleanupErrors=[];
+ const noteCleanup=(step,error)=>{
+  const code=/^[0-9A-Z]{5}$/.test(error?.code??'')?error.code:'unknown';
+  cleanupErrors.push(`${step} (SQLSTATE ${code})`);
+ };
  try {
   await admin.connect();
   const {rows:[id]}=await admin.query("SELECT current_database() AS name, to_regclass('public.users') IS NULL AS empty");
@@ -142,16 +148,38 @@ test('PostgreSQL restores a synthetic backup independently and rejects a truncat
   const {rows:[empty]}=await corrupt.query("SELECT count(*)::int AS remaining FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'");
   assert.equal(empty.remaining,0,'failed restore must not leave schema objects behind');
   assert.deepEqual(await snapshot(source),expected,'backup leaves its source unchanged');
+  // Regression: a client can still be connected when fixture teardown starts.
+  lingering=new pg.Client(destination(created[2]));
+  lingering.on('error',()=>{}); // Server terminates this synthetic session during cleanup.
+  await lingering.connect();
+  assert.equal((await lingering.query('SELECT current_database() AS name')).rows[0].name,created[2]);
+ }catch(error){
+  testError=error;
  }finally{
-  await Promise.allSettled(open.map(pool=>pool.end()));
-  try {
-   const errors=[];
-   for(const name of created.reverse()){
-    try { await admin.query('DROP DATABASE '+name); }
-    catch(error){errors.push(error);}
-   }
-   if(errors.length)throw new AggregateError(errors,'Failed to clean up one or more disposable fixture databases');
+  const pools=await Promise.allSettled(open.map(pool=>pool.end()));
+  pools.forEach((result,index)=>{
+   if(result.status==='rejected')noteCleanup(`pool ${index+1} close`,result.reason);
+  });
+  for(const name of [...created].reverse()){
+   try {
+    // Only drop exact names successfully created above, in the checked loopback fixture.
+    assert.ok(/^schoolday_fixture_(source|restore|corrupt)_[a-f0-9]{12}$/.test(name));
+    await admin.query('DROP DATABASE '+name+' WITH (FORCE)');
+   }catch(error){noteCleanup('fixture database drop',error);}
   }
-  finally { await admin.end(); }
+  try {
+   if(created.length){
+    const {rows:[remaining]}=await admin.query(
+     'SELECT count(*)::int AS count FROM pg_database WHERE datname=ANY($1::text[])',[created]);
+    assert.equal(remaining.count,0,'fixture databases must be removed');
+   }
+  }catch(error){noteCleanup('fixture database absence check',error);}
+  try {await lingering?.end();}catch(error){noteCleanup('fixture client close',error);}
+  try {await admin.end();}catch(error){noteCleanup('fixture admin close',error);}
  }
+ if(testError&&cleanupErrors.length){
+  console.error('Independent fixture cleanup failure: '+cleanupErrors.join('; '));
+ }
+ if(testError)throw testError;
+ assert.equal(cleanupErrors.length,0,'Fixture cleanup failure: '+cleanupErrors.join('; '));
 });
