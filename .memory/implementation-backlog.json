@@ -1165,12 +1165,13 @@
         "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending.",
         "apps/app/scripts/check-notification-permission.mjs",
         "apps/android/app/src/test/java/com/schoolday/app/NotificationPermissionPolicyTest.kt",
-        "5dd5ad8012581e3107c868ec6d33551e47b5d38b: Native CI 50316082658 passed Android debug build and unit tests, unsigned Android release lint, and iOS simulator build and unit tests."
+        "5dd5ad8012581e3107c868ec6d33551e47b5d38b: Native CI 50316082658 passed Android debug build and unit tests, unsigned Android release lint, and iOS simulator build and unit tests.",
+        "apps/ios/SchooldayTests/NotificationPermissionAccessTests.swift"
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Browser consent changes passed synthetic Chromium; Android manages prior denials through Settings and respects OS permission before push registration. Android policy tests passed. Full native permission coverage and broader lifecycle checks remain."
+      "implementationReview": "Browser consent changes passed synthetic Chromium; Android and iOS expose device permission separately from provider status. iOS prompts only from Notifications settings and rechecks permission before registration. Exact iOS build/tests and broader permission lifecycle checks remain."
     },
     {
       "id": "SD-054",

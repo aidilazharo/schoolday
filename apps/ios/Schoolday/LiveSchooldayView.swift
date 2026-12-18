@@ -278,7 +278,7 @@ struct LiveSchooldayView: View {
             } else if let session, page == "Games" {
                 LiveTicTacToeView(token:session.token,balance:$learningBalance)
             } else if let session, page=="Notifications" {
-                LiveNotificationsView(token:session.token,onBack:{page="Profile"}).id(session.user.id)
+                LiveNotificationsView(token:session.token,onBack:{page="Profile"},isCurrentSession:{self.session?.token==session.token}).id(session.user.id)
             } else if let session, liveLearnModules.contains(page) {
                 LiveLearningView(module:page,token:session.token,onBack:{returnToSubmenu()},onQuiz:{showStartupQuiz=true}).id(session.user.id+page)
             } else if let session, liveMeModules.contains(page) {
@@ -573,15 +573,14 @@ struct LiveSchooldayView: View {
         .onChange(of: scenePhase) { _, phase in updateNearby(); if phase == .active { SchooldayLiveActivities.shared.reconcile() } }
         .task(id: (session?.token ?? "")+String(describing:scenePhase)) {
             guard scenePhase == .active,let session,UserDefaults.standard.string(forKey:"schoolday.push.disabled") != notificationSessionKey(session.token) else{return}
-            var settings=await UNUserNotificationCenter.current().notificationSettings()
-            if settings.authorizationStatus == .notDetermined {
-                _ = try? await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge])
-                settings=await UNUserNotificationCenter.current().notificationSettings()
-            }
+            let settings=await UNUserNotificationCenter.current().notificationSettings()
             guard !Task.isCancelled,self.session?.token==session.token else{return}
-            guard settings.authorizationStatus == .authorized || settings.authorizationStatus == .provisional else{
+            let access=NotificationPermissionAccess(settings.authorizationStatus)
+            guard access.canRegister else{
+                guard access == .settingsRequired else{return}
+                SchooldayPushState.shared.reset()
                 let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/disable",[:],token:session.token)
-                SchooldayPushState.shared.reset();return
+                return
             }
             UserDefaults.standard.set(notificationSessionKey(session.token),forKey:"schoolday.push.session")
             UIApplication.shared.registerForRemoteNotifications()
@@ -2299,8 +2298,10 @@ private struct NotificationEntryView:View {
     }
 }
 private struct LiveNotificationsView:View {
-    let token:String;let onBack:()->Void
+    let token:String;let onBack:()->Void;let isCurrentSession:()->Bool
+    @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var push=SchooldayPushState.shared
+    @State private var permission:NotificationPermissionAccess = .checking
     @State private var data:NotificationInbox?
     @State private var notice=""
     @State private var busy=false
@@ -2311,11 +2312,14 @@ private struct LiveNotificationsView:View {
             if !notice.isEmpty{Section{Text(notice)}}
             if !push.failure.isEmpty{Section{Text(push.failure).foregroundStyle(.red)}}
             Section("Device permissions"){
-                Button("Allow notifications"){perform{
-                    let granted=try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge])
-                    notice=granted ? "Device permission allowed. Register push when the service is ready." : "Allow notifications in iOS Settings."
-                }}
-                .disabled(busy)
+                Text(permission.label)
+                if permission == .canAsk {
+                    Button("Allow notifications"){perform{
+                        guard await refreshPermission() == .canAsk else{return}
+                        _ = try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge])
+                        _ = await refreshPermission()
+                    }}.disabled(busy)
+                }
                 Button("Open iOS app settings"){
                     if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}
                 }
@@ -2326,13 +2330,14 @@ private struct LiveNotificationsView:View {
                 Section("Push notifications"){
                     Text(data.providers.ios ? (data.devices>0 ? "Registered for this session":"Not registered"):"APNs server not configured")
                     Button("Register / refresh push"){perform{
-                        guard try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge]) else{notice="Allow notifications in iOS Settings.";return}
+                        let access=await refreshPermission()
+                        guard access.canRegister, isCurrentSession() else{return}
                         UserDefaults.standard.removeObject(forKey:"schoolday.push.disabled")
                         UserDefaults.standard.set(notificationSessionKey(token),forKey:"schoolday.push.session")
                         UIApplication.shared.registerForRemoteNotifications()
                         if !push.token.isEmpty {let _:LiveOK=try await liveRequest(root+"/register",["platform":"ios","token":push.token,"institutionNamesDefault":true],token:token)}
                         notice="Registration requested. Refresh and send a test after registration."
-                    }}.disabled(busy || !data.providers.ios)
+                    }}.disabled(busy || !data.providers.ios || !permission.canRegister)
                     if data.institutionBranding == true && data.devices>0 {
                         DisclosureGroup("Notification privacy"){
                             Text("Institution names may reveal membership on your lock screen. Existing privacy choices are retained. iOS retains the Schoolday app icon.").font(.caption)
@@ -2357,7 +2362,18 @@ private struct LiveNotificationsView:View {
                 }
             }
             Section{Button("Refresh"){Task{await load()}}.disabled(busy)}
-        }.task(id:token){while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
+        }
+        .task(id:scenePhase){
+            if scenePhase == .active { _ = await refreshPermission() }
+        }
+        .task(id:token){while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
+    }
+    @MainActor private func refreshPermission() async -> NotificationPermissionAccess {
+        let settings=await UNUserNotificationCenter.current().notificationSettings()
+        guard !Task.isCancelled, isCurrentSession() else{return .checking}
+        let access=NotificationPermissionAccess(settings.authorizationStatus)
+        permission=access
+        return access
     }
     @MainActor private func load() async{do{data=try await liveRequest(root,token:token)}catch{if !Task.isCancelled{notice=error.localizedDescription}}}
     @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;notice="";Task{defer{busy=false};do{try await action();await load()}catch{notice=error.localizedDescription}}}
