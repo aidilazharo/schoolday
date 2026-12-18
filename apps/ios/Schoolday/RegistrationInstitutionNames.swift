@@ -34,3 +34,13 @@ enum RegistrationInstitutionNames {
         }
     }
 }
+
+// Keep live IDs out of the demo channel/legacy asset-key namespace.
+func liveInstitutionLogoChannel(_ id: String) -> String {
+    switch id {
+    case "my-sk-cyberjaya": return "school"
+    case "my-smk-cyberjaya": return "secondary"
+    case "my-um": return "university"
+    default: return id.hasPrefix("my-") ? id : ""
+    }
+}

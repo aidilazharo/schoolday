@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {matchesRegistrationInstitution,registrationInstitutionName} from '../src/registrationInstitutionNames.ts';
+import {institutionLogoChannel,matchesRegistrationInstitution,registrationInstitutionName} from '../src/registrationInstitutionNames.ts';
 
 test('registration uses the same school abbreviations online and offline',()=>{
  for(const [raw,expected] of [
@@ -27,4 +27,13 @@ test('canonical aliases and legacy names remain searchable without changing IDs'
  for(const query of ['uia','uiam','iium'])assert.ok(matchesRegistrationInstitution(uia,query));
  assert.equal(matchesRegistrationInstitution(school,'unrelated'),false);
  assert.equal(school.id,'test-school');
+});
+
+test('live crests use exact institution IDs and never demo channel aliases',()=>{
+ for(const [id,key] of [['my-sk-cyberjaya','school'],['my-smk-cyberjaya','secondary'],['my-um','university'],['my-uia','my-uia'],['my-other','my-other']]){
+  assert.equal(institutionLogoChannel(id),key);
+ }
+ for(const alias of ['sk','smk','um','school','secondary','university','class','staff','uni-course','support-um','constructor','']){
+  assert.equal(institutionLogoChannel(alias),'');
+ }
 });

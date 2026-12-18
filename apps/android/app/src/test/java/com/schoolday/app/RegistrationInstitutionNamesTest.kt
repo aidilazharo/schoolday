@@ -15,4 +15,14 @@ class RegistrationInstitutionNamesTest {
         assertTrue(names.matches("my-uia","UNIVERSITI ISLAM ANTARABANGSA MALAYSIA","","UIAM"))
         assertFalse(names.matches("other-university","Universiti Contoh","","UIAM"))
     }
+    @Test fun liveCrestsUseExactIdsWithoutDemoAliases() {
+        assertEquals("school", liveInstitutionLogoChannel("my-sk-cyberjaya"))
+        assertEquals("secondary", liveInstitutionLogoChannel("my-smk-cyberjaya"))
+        assertEquals("university", liveInstitutionLogoChannel("my-um"))
+        assertEquals("my-uia", liveInstitutionLogoChannel("my-uia"))
+        for(alias in listOf("sk", "smk", "um", "school", "university", "class", "support-um", "")) {
+            assertEquals("", liveInstitutionLogoChannel(alias))
+        }
+    }
+
 }

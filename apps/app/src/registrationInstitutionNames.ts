@@ -21,3 +21,14 @@ export function matchesRegistrationInstitution(item:Pick<PublicInstitution,'id'|
  const display=registrationInstitutionName(item.name);
  return [item.name,item.canonicalName??'',display,display.replace(/\(([ct])\)/gi,'$1'),item.id==='my-uia'?'UIA UIAM IIUM':''].some(text=>text.replace(/\s+/g,' ').toLowerCase().includes(query));
 }
+
+
+// Keep live IDs out of the demo channel/legacy asset-key namespace.
+export function institutionLogoChannel(id:string):string {
+ switch(id){
+  case 'my-sk-cyberjaya': return 'school';
+  case 'my-smk-cyberjaya': return 'secondary';
+  case 'my-um': return 'university';
+  default: return id.startsWith('my-')?id:'';
+ }
+}

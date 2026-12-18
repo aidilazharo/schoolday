@@ -13,6 +13,8 @@ try{
  import {createRoot} from 'react-dom/client';
  import {PrivateChatWindow} from '../src/PrivateChatWindow.tsx';
  import {InstitutionRoomList,InstitutionRoomThread} from '../src/InstitutionRooms.tsx';
+ import {institutionLogos} from '../src/logoData.ts';
+ window.expectedCyberjayaCrest=institutionLogos.sk;
  const mount=createRoot(document.getElementById('root'));
  const current=Array.from({length:50},(_,i)=>({id:'message-'+i,own:false,text:'Current fixture '+i}));
  const buffered=Array.from({length:500},(_,i)=>({id:'buffered-'+i,own:false,text:'Buffered fixture '+i}));
@@ -36,9 +38,9 @@ try{
  window.showNamedRooms=query=>mount.render(createElement(InstitutionRoomList,{
   search:query,selected:'',onSelect:()=>{},
   rooms:[
-   {id:'community-uia',name:'Universiti Islam Antarabangsa Malaysia (UIA / UIAM)',institutionId:'my-uia',institutionName:'Universiti Islam Antarabangsa Malaysia',institutionKind:'university',role:'member',canPost:true,logoKey:null},
-   {id:'community-sma',name:'SEKOLAH MENENGAH AGAMA MAJU',institutionId:'fixture-sma',institutionName:'SEKOLAH MENENGAH AGAMA MAJU',institutionKind:'school',role:'member',canPost:true,logoKey:null},
-   {id:'class-1',name:'Year 1 Science',institutionId:'my-sk-cyberjaya',institutionName:'SEKOLAH KEBANGSAAN Cyberjaya',institutionKind:'school',role:'member',canPost:true,logoKey:null},
+   {id:'community-uia',name:'Universiti Islam Antarabangsa Malaysia (UIA / UIAM)',institutionId:'my-uia',institutionName:'Universiti Islam Antarabangsa Malaysia',institutionKind:'university',role:'member',canPost:true,logoKey:'um'},
+   {id:'community-sma',name:'SEKOLAH MENENGAH AGAMA MAJU',institutionId:'school',institutionName:'SEKOLAH MENENGAH AGAMA MAJU',institutionKind:'school',role:'member',canPost:true,logoKey:null},
+   {id:'class-1',name:'Year 1 Science',institutionId:'my-sk-cyberjaya',institutionName:'SEKOLAH KEBANGSAAN Cyberjaya',institutionKind:'school',role:'member',canPost:true,logoKey:'smk'},
   ],
  }));
  const roomRows=Array.from({length:100},(_,i)=>({id:'room-'+i,own:true,text:'Institution fixture '+i,senderName:'Fixture sender',created:1700000000000+i}));
@@ -88,9 +90,11 @@ try{
  await page.evaluate(()=>window.showNamedRooms('SMA MAJU'));
  await page.getByText('SMA MAJU',{exact:true}).waitFor();
  assert.equal(await page.locator('.live-chat-row').count(),1);
+ assert.equal(await page.locator('.group-avatar img').count(),0);
+ assert.equal(await page.locator('.group-avatar').textContent(),'S');
  await page.evaluate(()=>window.showNamedRooms('SK Cyberjaya'));
  await page.getByText('Year 1 Science',{exact:true}).waitFor();
- assert.equal(await page.locator('.group-avatar img').count(),1);
+ assert.equal(await page.locator('.group-avatar img').getAttribute('src'),await page.evaluate(()=>window.expectedCyberjayaCrest));
  assert.equal(await page.locator('.live-chat-row').count(),1);
  await page.evaluate(()=>window.showScope('old-account:chat1'));
  await page.getByText('Current fixture 49',{exact:true}).waitFor();

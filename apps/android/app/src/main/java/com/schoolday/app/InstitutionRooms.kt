@@ -62,8 +62,8 @@ internal fun institutionDisplayName(rawName:String):String {
     val known=setOf("UITM","UTEM","UNIMAP","UNISZA","UNIMAS","UMK","UPNM","UPSI","USIM","UUM","UMS","UTHM","UMT","UTAR","IIUM","UIAM","MMU")
     return if(short==initials||short in known)base else name
 }
-private data class InstitutionRoom(val id:String,val name:String,val institutionId:String,val institutionName:String,val role:String,val canPost:Boolean,val logoKey:String,val lastMessage:RoomLine?=null){
-    val logoChannel:String get()=when(logoKey){"sk"->"school";"smk"->"secondary";"um"->"university";else->liveInstitutionLogoChannel(institutionId)}
+private data class InstitutionRoom(val id:String,val name:String,val institutionId:String,val institutionName:String,val role:String,val canPost:Boolean,val lastMessage:RoomLine?=null){
+    val logoChannel:String get()=liveInstitutionLogoChannel(institutionId)
 }
 private data class RoomReaction(val emoji:String,val count:Int,val mine:Boolean)
 private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String,val created:Long,val reactions:List<RoomReaction> = emptyList())
@@ -121,7 +121,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             pendingJoins=LiveJoinQueue.pending(context,token)
             try{
                 val a=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms")
-                rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optString("logoKey",""),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
+                rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
                 if(rooms.none{it.id==selected})selected=""
                 error=""
             }catch(e:CancellationException){throw e}catch(e:Exception){if(e is LiveHttpError&&(e.status==401||e.status==403)){rooms=emptyList();selected=""};error=""}

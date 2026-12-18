@@ -884,7 +884,7 @@ private struct InstitutionRoomRecord: Codable, Identifiable {
     let id:String; let name:String; let kind:String; let institutionId:String; let institutionName:String
     let institutionKind:String; let logoKey:String?; let role:String; let canPost:Bool
     let lastMessage:InstitutionRoomMessage?
-    var logoChannel:String { switch logoKey {case "sk":return "school";case "smk":return "secondary";case "um":return "university";default:return liveInstitutionLogoChannel(institutionId)} }
+    var logoChannel:String { liveInstitutionLogoChannel(institutionId) }
 }
 private struct InstitutionRoomListResponse:Decodable {let rooms:[InstitutionRoomRecord]}
 private struct InstitutionRoomMessage:Codable,Identifiable {
@@ -1661,9 +1661,6 @@ private struct LiveInstitutionDirectory: View {
     }
 }
 
-private func liveInstitutionLogoChannel(_ id:String)->String {
-    switch id {case "my-sk-cyberjaya":return "school";case "my-smk-cyberjaya":return "secondary";case "my-um":return "university";default:return id}
-}
 private struct LiveInstitutionDirectoryRow: View {
     let item: PublicInstitution
 

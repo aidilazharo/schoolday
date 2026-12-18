@@ -29,3 +29,11 @@ internal object RegistrationInstitutionNames {
             .any { it.replace(spaces," ").lowercase(Locale.ROOT).contains(query) }
     }
 }
+
+// Keep live IDs out of the demo channel/legacy asset-key namespace.
+internal fun liveInstitutionLogoChannel(id: String): String = when (id) {
+    "my-sk-cyberjaya" -> "school"
+    "my-smk-cyberjaya" -> "secondary"
+    "my-um" -> "university"
+    else -> if (id.startsWith("my-")) id else ""
+}
