@@ -50,10 +50,13 @@ jobs:
           npm install --no-save --package-lock=false playwright@1.56.1
           npx playwright install --with-deps chromium
           node scripts/responsive-check.mjs
+          node scripts/check-profile-copy-ui.mjs
           node scripts/check-live-storage-coordination.mjs
           node scripts/check-browser-calling.mjs
           node scripts/check-demo-snapshot-migration.mjs
           node scripts/check-study-to-play-preview.mjs
+          node scripts/check-demo-worker-ui.mjs
+          node scripts/check-demo-migration-ui.mjs
       - name: Offline shell and chat checks
         working-directory: apps/app
         if: github.event_name == 'pull_request'

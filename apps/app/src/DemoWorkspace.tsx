@@ -39,6 +39,7 @@ export function DemoWorkspace(){
   useEffect(()=>watchDemoSnapshotCommit(()=>setStorageChanged(true)),[]);
   useEffect(()=>{if(!user)document.documentElement.lang='ms'},[user]);
   const [error,setError]=useState('');
+  const [startupAttempt,setStartupAttempt]=useState(0);
   const [normal,setNormal]=useState(false);
   const [email,setEmail]=useState('');
   const [password,setPassword]=useState('');
@@ -59,7 +60,7 @@ export function DemoWorkspace(){
       else if(saved)try{localStorage.removeItem('schoolday.session.account')}catch{/* Local storage unavailable. */}
     }).catch(()=>{if(active)setError('Unable to open the local database.')});
     return ()=>{active=false;database.dispose()};
-  },[]);
+  },[startupAttempt]);
   function remember(account:User){try{localStorage.setItem('schoolday.session.account',account.id)}catch{/* Session still works in memory. */}setUser(account)}
   function logout(){try{localStorage.removeItem('schoolday.session.account')}catch{/* Storage unavailable. */}setUser(null);setNormal(false);setEmail('');setPassword('');setError('')}
   async function signIn(e:FormEvent){
@@ -83,6 +84,7 @@ export function DemoWorkspace(){
     <button className="primary" disabled={!sampleUsers||busy} onClick={()=>{setNormal(!normal);setError('')}}>{t(normal?'Hide login form':'Normal user login')}</button>
     {normal&&<form className="login-form" onSubmit={signIn}><label htmlFor="email">{t("Email")}</label><input id="email" type="email" autoComplete="username" value={email} onChange={e=>setEmail(e.target.value)} required/><label htmlFor="password">{t("Password")}</label><input id="password" type="password" autoComplete="current-password" value={password} onChange={e=>setPassword(e.target.value)} required/><button type="submit" disabled={busy}>{t("Login")}</button></form>}
     <small>{t("Local test accounts only. Do not enter real credentials.")}</small><small data-app-version>{appVersion}</small>{pilotMode&&<small role="status">First-release pilot · Fictional data only · No live message delivery or real points.</small>}{error&&<p role="alert">{t(error)}</p>}
+    {!sampleUsers&&error&&<button type="button" onClick={()=>{setError('');setStartupAttempt(attempt=>attempt+1)}}>{t('Retry')}</button>}
   </section></main>;
 }
 const appVersion=(()=>{const declared=import.meta.env.VITE_SCHOOLDAY_VERSION;const source=import.meta.env.VITE_SCHOOLDAY_SOURCE_COMMIT;const expected=import.meta.env.VITE_SCHOOLDAY_VERSION_COMMIT;if(source&&(!/^[a-f0-9]{40}$/.test(source)||source!==expected||!/^0\.0\.[1-9]\d*$/.test(declared||'')))return /^[a-f0-9]{40}$/.test(source)?'Build '+source.slice(0,8):'Version unavailable';return 'v'+(declared||'0.0.1')})();

@@ -57,6 +57,20 @@ jobs:
           node scripts/check-browser-calling.mjs
           node scripts/check-demo-snapshot-migration.mjs
           node scripts/check-study-to-play-preview.mjs
+          node scripts/check-demo-worker-ui.mjs
+          node scripts/check-demo-migration-ui.mjs
+      - name: Verify profile copy with a synthetic browser API
+        working-directory: apps/app
+        shell: bash
+        env:
+          VITE_SCHOOLDAY_API_URL: https://schoolday-ci.example.invalid
+        run: |
+          set -euo pipefail
+          saved="$(mktemp -d)"
+          mv dist "$saved/dist"
+          trap 'rm -rf dist; mv "$saved/dist" dist; rmdir "$saved"' EXIT
+          npm run build:pilot
+          node scripts/check-profile-copy-ui.mjs
       - name: Verify offline PWA launch in both hosting scopes
         working-directory: apps/app
         shell: bash

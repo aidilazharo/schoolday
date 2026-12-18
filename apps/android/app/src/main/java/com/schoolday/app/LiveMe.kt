@@ -97,6 +97,7 @@ private val categories=listOf("technical","safety","account","privacy","feedback
      Text("Reference: "+r.getString("reference"),style=MaterialTheme.typography.bodySmall)
     }
    }else if(!loading)TextButton(onClick={open("mailto:cs@schoolday.my")}){Text("In-app requests unavailable. Contact support.")}
+   BasicProfileCopy(token)
    TextButton(onClick={open("https://schoolday.my/privacy/")}){Text("Privacy policy")}
   }else{
    Text("For immediate danger, contact local emergency services. Do not include passwords, login codes, NRIC or private messages.")
@@ -125,4 +126,60 @@ private val categories=listOf("technical","safety","account","privacy","feedback
    dismissButton={TextButton(onClick={privacyConfirmation=null}){Text("Cancel")}})
  }
  if(revoke)AlertDialog(onDismissRequest={revoke=false},title={Text("Sign out every other session?")},confirmButton={TextButton(onClick={revoke=false;run{val r=LiveTransport.request(root+"/sessions/revoke-others",JSONObject(),token);notice="Revoked "+r.getInt("revoked")+" other sessions."}}){Text("Sign out others")}},dismissButton={TextButton(onClick={revoke=false}){Text("Cancel")}})
+}
+
+@Composable private fun BasicProfileCopy(token:String){
+ val path=root+"/privacy/profile-copy"
+ val scope=rememberCoroutineScope()
+ val context=LocalContext.current
+ val lifecycle=generateSequence(context){(it as? android.content.ContextWrapper)?.baseContext}
+  .filterIsInstance<androidx.lifecycle.LifecycleOwner>().firstOrNull()?.lifecycle
+ var available by remember(token){mutableStateOf(false)}
+ var challenge by remember(token){mutableStateOf<JSONObject?>(null)}
+ var profile by remember(token){mutableStateOf<JSONObject?>(null)}
+ var code by remember(token){mutableStateOf("")}
+ var error by remember(token){mutableStateOf("")}
+ var busy by remember(token){mutableStateOf(false)}
+ var confirm by remember(token){mutableStateOf(false)}
+ var epoch by remember(token){mutableIntStateOf(0)}
+ fun clear(){epoch++;challenge=null;profile=null;code="";error="";confirm=false}
+ LaunchedEffect(token){
+  try{available=LiveTransport.request(path,token=token).optBoolean("available")}
+  catch(e:CancellationException){throw e}catch(_:Exception){available=false}
+ }
+ DisposableEffect(lifecycle,token){
+  val observer=androidx.lifecycle.LifecycleEventObserver{_,event->if(event==androidx.lifecycle.Lifecycle.Event.ON_STOP)clear()}
+  lifecycle?.addObserver(observer);onDispose{lifecycle?.removeObserver(observer)}
+ }
+ fun run(action:suspend (Int)->Unit){
+  if(busy)return
+  val captured=epoch;busy=true;error=""
+  scope.launch{try{action(captured)}catch(e:CancellationException){throw e}catch(e:Exception){
+   if(captured==epoch){error=e.message?:"Unable to show profile copy.";code=""}
+  }finally{busy=false}}
+ }
+ if(!available)return
+ Text("Basic profile copy",style=MaterialTheme.typography.titleMedium)
+ Text("View your account ID, name, registered email and creation date. For a broader export, submit a request for review.")
+ if(error.isNotBlank())Text(error,color=MaterialTheme.colorScheme.error)
+ if(challenge==null&&profile==null)OutlinedButton(onClick={confirm=true},enabled=!busy){Text("Send verification code")}
+ challenge?.let{r->
+  Text("Use the code sent to your registered email before "+DateFormat.getTimeInstance().format(Date(r.getLong("expiresAt")))+".")
+  OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text("Profile copy code")},singleLine=true,enabled=!busy)
+  Button(onClick={run{captured->
+   val result=LiveTransport.request(path+"/verify",JSONObject().put("requestId",r.getString("requestId")).put("code",code),token)
+   if(captured==epoch){clear();profile=result.getJSONObject("profile")}
+  }},enabled=!busy&&code.length==6){Text("View basic profile")}
+  TextButton(onClick={clear()},enabled=!busy){Text("Cancel")}
+ }
+ profile?.let{p->
+  Text("Account ID: "+p.getString("accountId"));Text("Full name: "+p.getString("fullName"))
+  Text("Registered email: "+p.getString("email"));Text("Created: "+DateFormat.getDateTimeInstance().format(Date(p.getLong("created"))))
+  TextButton(onClick={clear()}){Text("Hide profile copy")}
+ }
+ if(confirm)AlertDialog(onDismissRequest={confirm=false},title={Text("Send verification code?")},text={Text("A one-time code will be sent to the email registered to this account.")},
+  confirmButton={TextButton(onClick={confirm=false;run{captured->
+   val result=LiveTransport.request(path+"/start",JSONObject().put("confirmed",true),token)
+   if(captured==epoch)challenge=result
+  }}){Text("Send code")}},dismissButton={TextButton(onClick={confirm=false}){Text("Cancel")}})
 }

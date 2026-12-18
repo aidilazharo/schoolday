@@ -269,7 +269,7 @@ async function main({checkOnly=false}={}) {
       stage='account-routes';
       accountRoutes=createAccountRoutes({pool,secret:process.env.SCHOOLDAY_AUTH_SECRET,
         allowedEmails:service.registrationEmails,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,restrictLogin:service.restrictLogin,
-        messagingEnabled:service.messagingEnabled,institutionRoomsEnabled:service.institutionRoomsEnabled,directory:institutionDirectory,origins:service.origins,sendCode,storage});
+        messagingEnabled:service.messagingEnabled,institutionRoomsEnabled:service.institutionRoomsEnabled,directory:institutionDirectory,origins:service.origins,sendCode,storage,profileCopyEnabled:process.env.SCHOOLDAY_PRIVACY_PROFILE_COPY_ENABLED==='true'});
     }else if(checkOnly&&pool){
       stage='database-connectivity';await pool.query('SELECT 1');
     }

@@ -51,3 +51,17 @@ test('recovery messages distinguish one-time recovery from reusable login',async
   });
   await send('test@example.invalid','012345',{kind:'recover',expiresAt:1800000000000});
 });
+
+test('profile copy OTP uses a dedicated template with no sign-in or data delivery claim',async()=>{
+ const send=createBrevoSender(env,async(_url,options)=>{
+  const body=JSON.parse(options.body);
+  assert.deepEqual(body.tags,['schoolday-profile-copy-code']);
+  assert.match(body.subject,/profile copy/i);
+  assert.match(body.textContent,/works once.+session that requested it/);
+  assert.match(body.textContent,/cannot sign you in/);
+  assert.doesNotMatch(body.textContent,/30 days|sign-in is valid/);
+  assert.match(body.htmlContent,/10 minutes/);
+  return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
+ });
+ await send('test@example.invalid','654321',{kind:'profile-copy'});
+});
