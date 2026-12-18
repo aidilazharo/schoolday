@@ -37,7 +37,7 @@ try{
   executablePath:process.env.SCHOOLDAY_TEST_CHROMIUM,
   args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
  });
- const context=await browser.newContext({serviceWorkers:'block'});
+ const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1100,height:1000}});
  const requests=[];
  await context.route('**/*',route=>{
   if(route.request().url().startsWith(origin))return route.continue();
@@ -61,6 +61,38 @@ try{
  await movement.focus();
  await page.keyboard.press('a');
  for(let n=0;n<4;n++)await page.keyboard.press('ArrowUp');
+ await page.getByText('1 / 6',{exact:true}).waitFor();
+
+ // A delayed battery reading must not start a run across a hidden interval.
+ await page.evaluate(()=>{
+  let hidden=false;
+  window.setBenchmarkFixtureHidden=value=>{hidden=value;document.dispatchEvent(new Event('visibilitychange'))};
+  Object.defineProperty(document,'hidden',{configurable:true,get:()=>hidden});
+  Object.defineProperty(navigator,'getBattery',{configurable:true,value:()=>new Promise(resolve=>{window.resolveBenchmarkBattery=()=>resolve({level:.5,charging:false})})});
+ });
+ const benchmark=page.getByRole('button',{name:'Run 60-second benchmark'});
+ await benchmark.click();
+ await page.waitForFunction(()=>typeof window.resolveBenchmarkBattery==='function');
+ await page.evaluate(()=>{
+  window.setBenchmarkFixtureHidden(true);
+  window.setBenchmarkFixtureHidden(false);
+  window.resolveBenchmarkBattery();
+ });
+ await page.getByRole('alert').filter({hasText:'The game left view before the benchmark started. Try again with the game visible.'}).waitFor({timeout:4000});
+ assert.equal(await page.getByText(/^Benchmark running:/).count(),0);
+ assert.ok(await page.getByText('1 / 6',{exact:true}).isVisible());
+ await page.evaluate(()=>{
+  delete document.hidden;
+  Object.defineProperty(navigator,'getBattery',{configurable:true,value:async()=>null});
+ });
+ // An uninterrupted visible start still works, then stops without exporting.
+ await benchmark.click();
+ await page.getByText(/^Benchmark running:/).waitFor();
+ await page.getByRole('button',{name:'Stop benchmark'}).click();
+ await page.getByText(/^Benchmark running:/).waitFor({state:'hidden'});
+ // The benchmark start resets the quest; collect the same marker on re-entry.
+ await movement.getByRole('button',{name:'right'}).click();
+ await movement.getByRole('button',{name:'left'}).click();
  await page.getByText('1 / 6',{exact:true}).waitFor();
 
  // The obstacle route is optional and has its own in-memory position and progress.

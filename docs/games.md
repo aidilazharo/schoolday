@@ -37,3 +37,5 @@ after reopening; no account, position, history, or timestamp is stored.
 previous explicit save. **Forget saved checkpoint** removes that save without
 changing current play. An invalid or unavailable save never changes current
 practice and does not fall back to any network service.
+
+The private web lab starts a renderer benchmark only while the canvas is visible. If the page or canvas leaves view while an initial battery sample is pending, the run is rejected without resetting the quest. Android and iOS do not bundle the World renderer or its benchmark yet; their existing game launchers are unchanged.
