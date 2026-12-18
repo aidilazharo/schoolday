@@ -47,6 +47,19 @@ jobs:
         run: python3 scripts/test-android-notification-accessibility.py
       - name: Android debug build and unit tests
         run: gradle -p apps/android :app:assembleDebug :app:testDebugUnitTest
+      - name: Check packaged Android pilot scope
+        shell: bash
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(apps/android/app/build/outputs/apk/debug/*.apk)
+          test "${#apks[@]}" -gt 0
+          manifest="$(mktemp)"
+          trap 'rm -f "$manifest"' EXIT
+          for apk in "${apks[@]}"; do
+            "${ANDROID_HOME}/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" > "$manifest"
+            python3 scripts/test-native-pilot-scope.py --android-manifest "$manifest"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: schoolday-android-debug

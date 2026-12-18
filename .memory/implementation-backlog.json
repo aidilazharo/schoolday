@@ -519,12 +519,13 @@
       "evidence": [
         "59ac95c1848dc461ace2dfc69d3b9f8f9265c275: source regression guards for native release live entrypoints, disabled OS enforcement and legacy peer punishment/escrow controls not wired directly into live UI. Existing group administrator removal workflow retained.",
         "a33766b3a9cab87b40438d8ed021f42943144b0e: Release scheduler run 49012918674, job 150756235169, native pilot source-scope checks passed; full native UI acceptance remains pending.",
-        "scripts/test-native-pilot-scope.py"
+        "scripts/test-native-pilot-scope.py",
+        "Unsigned Android CI checks the actual debug APK manifest for alternate launchers and deferred device-control declarations. Seven local tests and positive/negative CI shell fixtures passed; built APK check pending CI."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "remaining": "Verify regression CI, full native pilot scope against current approved live modules and UI acceptance. Source-level checks alone are insufficient.",
+      "remaining": "Verify packaged Android manifest in CI, release-flavor and iOS scope, and native UI parity with approved live modules.",
       "implementationReview": "Native source/manifest release scope guards pass; full native runtime parity remains."
     },
     {

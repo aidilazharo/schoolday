@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Source-level release scope guard; supplements, not replaces, native UI tests."""
 from pathlib import Path
+import argparse
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -40,6 +41,59 @@ def native_sources():
         if path.name not in IOS_DEMO:
             yield path,path.read_text()
 
+def android_manifest_violations(manifest):
+    problems=[]
+    package=manifest.get('package') or 'com.schoolday.app'
+    # The source namespace differs from the packaged application ID.
+    expected='com.schoolday.app.MainActivity'
+    applications=manifest.findall('./application')
+    if len(applications)!=1:
+        return ['Expected exactly one Android application']
+    app=applications[0]
+    exposed=[]
+    launches=[]
+    for kind in ('activity','activity-alias'):
+        for activity in app.findall(kind):
+            name=activity.get(ANDROID_ATTRIBUTE+'name','')
+            if name.startswith('.'):
+                name=package+name
+            elif name and '.' not in name:
+                name=package+'.'+name
+            filters=activity.findall('intent-filter')
+            exported=activity.get(ANDROID_ATTRIBUTE+'exported')
+            if exported=='true' or (exported is None and filters):
+                exposed.append((kind,name))
+            for intent in filters:
+                actions={item.get(ANDROID_ATTRIBUTE+'name') for item in intent.findall('action')}
+                categories={item.get(ANDROID_ATTRIBUTE+'name') for item in intent.findall('category')}
+                if 'android.intent.action.MAIN' in actions and categories.intersection({
+                    'android.intent.category.LAUNCHER','android.intent.category.LEANBACK_LAUNCHER'
+                }):
+                    launches.append((kind,name))
+    if exposed!=[('activity',expected)]:
+        problems.append('Only MainActivity may be exported: '+repr(exposed))
+    if launches!=[('activity',expected)]:
+        problems.append('Only MainActivity may be a launcher: '+repr(launches))
+
+    permissions={'android.permission.BIND_DEVICE_ADMIN','android.permission.BIND_ACCESSIBILITY_SERVICE',
+                 'android.permission.MANAGE_PROFILE_AND_DEVICE_OWNERS','android.permission.SUSPEND_APPS',
+                 'android.permission.PACKAGE_USAGE_STATS'}
+    for item in manifest.iter():
+        name=item.get(ANDROID_ATTRIBUTE+'name','')
+        permission=item.get(ANDROID_ATTRIBUTE+'permission','')
+        if item.tag.startswith('uses-permission') and (
+            name in permissions or name.startswith('android.permission.MANAGE_DEVICE_POLICY_')
+        ):
+            problems.append('Deferred device-control permission: '+name)
+        if permission in permissions:
+            problems.append('Deferred device-control component permission: '+permission)
+        if ((item.tag=='meta-data' and name in {'android.app.device_admin','android.accessibilityservice'})
+            or (item.tag=='action' and name in {'android.app.action.DEVICE_ADMIN_ENABLED',
+                                                 'android.accessibilityservice.AccessibilityService'})
+            or (item.tag=='uses-feature' and name=='android.software.device_admin')):
+            problems.append('Deferred device-control declaration: '+name)
+    return problems
+
 class NativePilotScope(unittest.TestCase):
     def test_release_entrypoints_use_authenticated_live_workspace(self):
         android=(ANDROID/'MainActivity.kt').read_text()
@@ -50,20 +104,35 @@ class NativePilotScope(unittest.TestCase):
 
     def test_android_exposes_only_live_activity_to_launch(self):
         manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml').getroot()
-        activities=manifest.findall('./application/activity')+manifest.findall('./application/activity-alias')
-        exported=[]
-        launchers=[]
-        for activity in activities:
-            name=activity.get(ANDROID_ATTRIBUTE+'name','')
-            if activity.get(ANDROID_ATTRIBUTE+'exported')=='true':
-                exported.append(name)
-            for intent in activity.findall('./intent-filter'):
-                actions={item.get(ANDROID_ATTRIBUTE+'name') for item in intent.findall('action')}
-                categories={item.get(ANDROID_ATTRIBUTE+'name') for item in intent.findall('category')}
-                if 'android.intent.action.MAIN' in actions and 'android.intent.category.LAUNCHER' in categories:
-                    launchers.append(name)
-        self.assertEqual(exported,['.MainActivity'])
-        self.assertEqual(launchers,['.MainActivity'])
+        self.assertEqual(android_manifest_violations(manifest),[])
+
+    def test_packaged_manifest_accepts_qualified_live_launcher_only(self):
+        manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml').getroot()
+        manifest.set('package','com.schoolday.aidilazhar')
+        app=manifest.find('application')
+        activity=app.find('activity')
+        activity.set(ANDROID_ATTRIBUTE+'name','com.schoolday.app.MainActivity')
+        self.assertEqual(android_manifest_violations(manifest),[])
+        alias=ET.fromstring(
+            '<activity-alias xmlns:android="http://schemas.android.com/apk/res/android" '
+            'android:name=".Experimental" android:targetActivity=".MainActivity">'
+            '<intent-filter><action android:name="android.intent.action.MAIN"/>'
+            '<category android:name="android.intent.category.LEANBACK_LAUNCHER"/></intent-filter>'
+            '</activity-alias>'
+        )
+        app.append(alias)
+        self.assertEqual(len(android_manifest_violations(manifest)),2)
+
+    def test_rejects_merged_device_admin_and_accessibility_declarations(self):
+        manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml').getroot()
+        permission=ET.SubElement(manifest,'uses-permission-sdk-23')
+        permission.set(ANDROID_ATTRIBUTE+'name','android.permission.PACKAGE_USAGE_STATS')
+        receiver=ET.SubElement(manifest.find('application'),'receiver')
+        receiver.set(ANDROID_ATTRIBUTE+'permission','android.permission.BIND_DEVICE_ADMIN')
+        service=ET.SubElement(manifest.find('application'),'service')
+        meta=ET.SubElement(service,'meta-data')
+        meta.set(ANDROID_ATTRIBUTE+'name','android.accessibilityservice')
+        self.assertEqual(len(android_manifest_violations(manifest)),3)
 
     def test_device_enforcement_remains_disabled(self):
         self.assertRegex((ANDROID/'StudyDeviceControlReadiness.kt').read_text(),r'const val enforcementEnabled\s*=\s*false\b')
@@ -83,4 +152,13 @@ class NativePilotScope(unittest.TestCase):
         self.assertEqual(deferred_controls('Button("Vote in poll") {}; removeAdministratorVote()'),[])
 
 if __name__=='__main__':
-    unittest.main()
+    parser=argparse.ArgumentParser()
+    parser.add_argument('--android-manifest',type=Path,help='Merged manifest XML extracted from an APK')
+    args,rest=parser.parse_known_args()
+    if args.android_manifest:
+        problems=android_manifest_violations(ET.parse(args.android_manifest).getroot())
+        if problems:
+            parser.exit(1,'\n'.join(problems)+'\n')
+        print('Packaged Android launcher and deferred device controls validated.')
+    else:
+        unittest.main(argv=[__file__,*rest])
