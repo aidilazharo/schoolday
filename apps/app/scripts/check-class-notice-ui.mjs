@@ -1,0 +1,129 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from 'vite';
+
+const fixtureOrigin='https://schoolday-notice-fixture.invalid';
+const firstNotice='Fixture only: <strong>not HTML</strong>\nBring a notebook.';
+const switchedNotice='The second synthetic account’s authorized notice.';
+const noteId='a25ddd5e-d9ba-41de-80ed-666f337ec140';
+const syntheticRoom=(id,name,kind='class',classNoticeCandidate=false)=>({
+ id,name,kind,institutionId:'test-class-institution',institutionName:'Synthetic Institution',
+ institutionKind:'school',logoKey:null,role:'student',canPost:true,
+ ...(classNoticeCandidate?{classNoticeCandidate:true}:{}),
+});
+const rooms=[
+ syntheticRoom('legacy-class','Legacy Class'),syntheticRoom('ordinary-group','User-created Class Group'),
+ syntheticRoom('community-fixture','Community Fixture','wall'),
+ syntheticRoom('notice-class','Notice Class','class',true),
+ syntheticRoom('denied-class','Denied Class','class',true),
+ syntheticRoom('not-ready-course','Unavailable Course','course',true),
+ syntheticRoom('empty-class','Empty Notice Class','class',true),
+ syntheticRoom('oversized-class','Oversized Notice Class','class',true),
+ syntheticRoom('slow-class','Slow Reply Class','class',true),
+];
+let account='original-synthetic';
+const expiresAt=Date.now()+600000;
+let finishSlow;
+const holdSlow=new Promise(resolve=>{finishSlow=resolve});
+const attempts=[];
+process.env.VITE_SCHOOLDAY_API_URL=fixtureOrigin;
+const server=await createServer({mode:'production-site',optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime']},server:{host:'127.0.0.1',port:0,hmr:false}});
+let browser;
+try{
+ await server.listen();
+ const origin=server.resolvedUrls.local[0];
+ browser=await chromium.launch({executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE||undefined});
+ const context=await browser.newContext({viewport:{width:1440,height:960},serviceWorkers:'block'});
+ await context.route('**/*',async route=>{
+  const request=route.request(),url=new URL(request.url());
+  if(url.href.startsWith(origin))return route.continue();
+  if(url.origin!==fixtureOrigin)return route.abort();
+  const headers={'access-control-allow-origin':new URL(origin).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'};
+  if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
+  const send=(json,status=200)=>route.fulfill({status,json,headers});
+  if(url.pathname==='/v1/auth/status')return send({mode:'production',registrationMode:'public',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:false,institutionRooms:true,walletSettlement:false}});
+  if(url.pathname==='/v1/auth/session')return send({token:'cookie',expiresAt,user:{id:account,fullName:'Synthetic Member',email:'member@example.invalid'}});
+  if(url.pathname==='/v1/rooms/list')return send({rooms});
+  const notice=/^\/v1\/rooms\/([^/]+)\/pinned-notice$/.exec(url.pathname);
+  if(notice){
+   attempts.push({room:notice[1],method:request.method()});
+   if(notice[1]==='notice-class')return send({canManage:true,notice:{id:noteId,text:account==='original-synthetic'?firstNotice:switchedNotice,created:Date.now()}});
+   if(notice[1]==='denied-class')return send({error:'fixture says denied'},404);
+   if(notice[1]==='not-ready-course')return send({error:'fixture is unconfigured'},503);
+   if(notice[1]==='empty-class')return send({canManage:false,notice:null});
+   if(notice[1]==='oversized-class')return send({canManage:false,notice:{id:noteId,text:'Long fixture '.repeat(400),created:Date.now()}});
+   if(notice[1]==='slow-class'){await holdSlow;return send({canManage:false,notice:{id:noteId,text:'Stale delayed test notice',created:Date.now()}})}
+   return send({error:'Unadvertised notice request'},500);
+  }
+  if(url.pathname.endsWith('/messages'))return send({messages:[{id:'source-message-fixture',senderName:'Synthetic Teacher',own:false,text:'Synthetic class conversation',created:Date.now()}],messageActions:false,nextBefore:null});
+  if(url.pathname.endsWith('/polls'))return send({polls:[]});
+  if(url.pathname.endsWith('/photos'))return send({photos:[]});
+  return send({error:'Fixture route not configured'},404);
+ });
+ const page=await context.newPage();
+ await page.clock.install();
+ await page.goto(origin);
+ const sidebar=page.getByRole('complementary',{name:'Chats',exact:true});
+ await sidebar.waitFor();
+ await page.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
+ const dismiss=page.getByRole('button',{name:'Not now',exact:true});
+ if(await dismiss.isVisible())await dismiss.click();
+ const detail=page.getByRole('region',{name:'Chat workspace'});
+ const panel=detail.getByRole('region',{name:'Pinned class notice'});
+ const select=async name=>{
+  await sidebar.getByRole('button',{name:new RegExp('^'+name)}).click();
+  await detail.getByRole('heading',{name,exact:true}).waitFor();
+  await detail.getByText('Synthetic class conversation',{exact:true}).waitFor();
+ };
+ const waitFor=(path,status)=>page.waitForResponse(r=>new URL(r.url()).pathname===path&&r.status()===status);
+ const noticeResponse=(id,status)=>waitFor('/v1/rooms/'+id+'/pinned-notice',status);
+ for(const name of ['Legacy Class','User-created Class Group','COMMUNITY FIXTURE']){
+  await select(name);
+  assert.equal(await panel.count(),0);
+ }
+ assert.deepEqual(attempts,[],'No notice requests without an explicit hint');
+ for(const [name,id,status] of [['Denied Class','denied-class',404],['Unavailable Course','not-ready-course',503],['Empty Notice Class','empty-class',200],['Oversized Notice Class','oversized-class',200]]){
+  const expected=noticeResponse(id,status);
+  await select(name);
+  await expected;
+  assert.equal(await panel.count(),0);
+  assert.equal(await detail.getByText(/fixture says denied|fixture is unconfigured/).count(),0);
+  if(status>=400){
+   const threadPoll=waitFor('/v1/rooms/'+id+'/messages',200);
+   await page.clock.fastForward(61000);
+   await threadPoll;
+   assert.equal(attempts.filter(x=>x.room===id).length,1,'Unavailable notice must not auto-retry');
+  }
+ }
+ await select('Notice Class');
+ await panel.waitFor();
+ assert.equal(await panel.locator('p').textContent(),firstNotice);
+ assert.equal(await panel.locator('p strong').count(),0);
+ assert.equal(await panel.getByRole('button').count(),0,'Server canManage does not create editing UI');
+ const slowRequest=page.waitForRequest(r=>new URL(r.url()).pathname==='/v1/rooms/slow-class/pinned-notice');
+ await select('Slow Reply Class');
+ await slowRequest;
+ assert.equal(await panel.count(),0,'Previous room content must clear immediately');
+ const slowResponse=noticeResponse('slow-class',200);
+ await select('Legacy Class');
+ finishSlow();
+ await slowResponse;
+ assert.equal(await panel.count(),0,'Delayed response must not reappear after a room switch');
+ await select('Notice Class');
+ await panel.waitFor();
+ account='second-synthetic';
+ const changedAccount=waitFor('/v1/auth/session',200);
+ await page.clock.fastForward(61000);
+ await changedAccount;
+ await detail.getByText('Choose a group or search for an institution to join.',{exact:true}).waitFor();
+ assert.equal(await panel.count(),0,'Previous account notice must clear after account switch');
+ await select('Notice Class');
+ await panel.waitFor();
+ assert.equal(await panel.locator('p').textContent(),switchedNotice);
+ assert.ok(attempts.every(x=>x.method==='GET'&&['notice-class','denied-class','not-ready-course','empty-class','oversized-class','slow-class'].includes(x.room)));
+ console.log('Synthetic class notice UI: no probe without hint, bounded text, unavailable no-op, room/account isolation, and GET only passed.');
+}finally{
+ finishSlow();
+ await browser?.close();
+ await server.close();
+}

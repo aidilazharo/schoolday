@@ -2,13 +2,16 @@ import {currentClassActivityEnrollment,institutionConsentPolicy} from './institu
 
 const pathFor=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/pinned-notice$/;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
+// A user-created class/course writes subgroup_details in the same transaction.
+export const classNoticeOfficialRoom=`NOT r.community_group AND r.kind IN ('class','course')
+ AND NOT EXISTS(SELECT 1 FROM subgroup_details sd WHERE sd.room_id=r.id)`;
 const eligibleRoom=`WITH eligible_room AS (
  SELECT r.id,r.institution_id,(m.role='teacher' AND m.can_post AND e.age_band='adult') AS can_manage
  FROM institution_rooms r
  JOIN institutions i ON i.id=r.institution_id AND i.active
  JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$1 AND m.active
  JOIN institution_enrollments e ON e.user_id=m.user_id AND e.role=m.role AND e.institution_id=r.institution_id
- WHERE r.id=$2 AND r.active AND NOT r.community_group AND r.kind IN ('class','course')
+ WHERE r.id=$2 AND r.active AND ${classNoticeOfficialRoom}
    AND ${currentClassActivityEnrollment}
    AND EXISTS (SELECT 1 FROM sessions s WHERE s.user_id=m.user_id AND s.digest=$6 AND s.expires>$3)
 )`;
@@ -22,6 +25,7 @@ async function ready(db,one,write){
  const row=await one(db,`SELECT
   COALESCE(has_table_privilege(current_user,to_regclass('public.institution_class_notice_pins'),'SELECT'),false)
   AND COALESCE(has_table_privilege(current_user,to_regclass('public.room_message_hides'),'SELECT'),false)
+  AND COALESCE(has_table_privilege(current_user,to_regclass('public.subgroup_details'),'SELECT'),false)
   AND COALESCE(has_table_privilege(current_user,to_regclass('public.institution_enrollments'),'SELECT'),false)
   AND COALESCE(has_table_privilege(current_user,to_regclass('public.institution_guardianships'),'SELECT'),false)
   AND COALESCE(has_table_privilege(current_user,to_regclass('public.institution_guardian_decisions'),'SELECT'),false)
@@ -31,6 +35,8 @@ async function ready(db,one,write){
   )) AS ready`,[write]);
  return row?.ready===true;
 }
+
+export const classNoticeReadiness=(db,one)=>ready(db,one,false);
 
 export async function classNoticeRoute({path,req,res,user,pool,one,body,rate,send,fail,clock,currentDigest,classNoticeEnabled}){
  const match=pathFor.exec(path);

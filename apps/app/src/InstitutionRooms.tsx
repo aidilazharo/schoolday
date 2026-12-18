@@ -2,8 +2,9 @@ import {chatRenderWindow} from './chatRenderWindow';
 import {createChatTextSearch} from './chatTextSearch';
 import {useEffect,useState,useRef,useMemo,type ReactNode} from 'react';
 import {ChatComposerControls} from './ChatChrome';
+import {PinnedClassNotice} from './PinnedClassNotice';
 import {GroupAvatar,institutionLogoChannel} from './GroupAvatar';
-export type Room={id:string;name:string;kind:string;institutionId:string;institutionName:string;institutionKind:string;logoKey:string|null;role:string;canPost:boolean;lastMessage?:RoomMessage|null};
+export type Room={id:string;name:string;kind:string;institutionId:string;institutionName:string;institutionKind:string;logoKey:string|null;role:string;canPost:boolean;classNoticeCandidate?:true;lastMessage?:RoomMessage|null};
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 type SenderProfile={fullName:string;points?:number;rank?:number;publicProfile:boolean};
 type Voter={id:string;name:string};
@@ -49,6 +50,7 @@ export function InstitutionRoomList({rooms,selected,search,onSelect}:{rooms:Room
 }
 export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;token:string;request:Request;onChat:(id:string)=>Promise<void>}){
  const [messageSearch,setMessageSearch]=useState(''),[hidden,setHidden]=useState<string[]>([]),[actionMessage,setActionMessage]=useState<RoomMessage|null>(null);
+ const [removedNoticeIds,setRemovedNoticeIds]=useState<string[]>([]);
  const [roomBefore,setRoomBefore]=useState<string|null>(null);
  const [roomQuery,setRoomQuery]=useState<string|null>(null);
  const [roomHistory,setRoomHistory]=useState<string[]>([]);
@@ -139,7 +141,10 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
   if(action==='deleteForEveryone'&&!window.confirm('Delete this message for everyone?'))return;
   lock.current=true;setBusy(true);setActionMessage(null);setMoreReactions(false);
   try{await request(path+'/'+encodeURIComponent(m.id)+'/actions',{action,...(action==='react'?{emoji}: {})},token);
-   if(action.startsWith('delete'))setMessages(old=>old.filter(x=>x.id!==m.id));
+   if(action.startsWith('delete')){
+    setMessages(old=>old.filter(x=>x.id!==m.id));
+    if(room.classNoticeCandidate===true)setRemovedNoticeIds(old=>old.includes(m.id)?old:[...old,m.id].slice(-500));
+   }
    const v=await fetchRoomPage();applyRoomPage(v);
   }catch(e){setError(e instanceof Error?e.message:'Message action not confirmed. Retry.')}finally{lock.current=false;setBusy(false)}
  }
@@ -158,7 +163,7 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
  }
  function reply(m:RoomMessage){setDraft(v=>'> '+m.senderName.slice(0,100)+': '+m.text.slice(0,350).replace(/\n/g,' ')+'\n\n'+v);setActionMessage(null)}
  if(profileMessage)return <section className="schoolday-public-profile-page"><button type="button" className="schoolday-profile-back" onClick={()=>{setProfileMessage(null);setProfile(null)}}>‹ Back to chat</button><h2>Public profile</h2>{profile?<PublicProfileContent name={profile.fullName} rank={profile.rank} points={profile.points} visible={profile.publicProfile} friendActions={friendControls}/>:<p role="status">{profileStatus}</p>}</section>;
- return <><div className="schoolday-thread-tools"><input type="search" aria-label="Search recent messages" placeholder="Search recent messages" value={messageSearch} maxLength={160} onChange={e=>changeRoomSearch(e.target.value)} aria-describedby="room-search-scope"/><button type="button" disabled={busy||!messageSearch.trim()||roomQuery===messageSearch.trim()} onClick={searchWholeRoom}>Search entire room</button><small id="room-search-scope">{roomQuery===null?'Matching loaded messages':'Searching room history'}</small>{hidden.length>0&&<button type="button" onClick={()=>setHidden([])}>Restore hidden</button>}</div><div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div><div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
+ return <><div className="schoolday-thread-tools"><input type="search" aria-label="Search recent messages" placeholder="Search recent messages" value={messageSearch} maxLength={160} onChange={e=>changeRoomSearch(e.target.value)} aria-describedby="room-search-scope"/><button type="button" disabled={busy||!messageSearch.trim()||roomQuery===messageSearch.trim()} onClick={searchWholeRoom}>Search entire room</button><small id="room-search-scope">{roomQuery===null?'Matching loaded messages':'Searching room history'}</small>{hidden.length>0&&<button type="button" onClick={()=>setHidden([])}>Restore hidden</button>}</div><div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div>{room.classNoticeCandidate===true&&<PinnedClassNotice roomId={room.id} token={token} request={request} visible={loaded} suppressedIds={[...hidden,...removedNoticeIds]}/>}<div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
  {error&&<p role="status">{error}</p>}
  {loaded&&!messages.length&&<p className="live-thread-empty">No messages yet.</p>}
  {messageSearch&&loaded&&!visibleMessages.length&&<p className="live-thread-empty">{roomQuery===null?'No matching recent messages.':'No matching room messages.'}</p>}
