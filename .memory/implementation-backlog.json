@@ -646,12 +646,13 @@
         "53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8: Offline browser CI 50335295867 passed all six scope checks (Chromium, Firefox and WebKit at root and Pages) with the nonce-bound active-worker audit and refused network fallback.",
         "c02c94e6259045b520f87fee19b4cdd1022a1764: After WebKit root failed in the offline probe fetch on CI 50352446718, the fixture now checks the same active worker after transport restoration while still requiring offline navigation, private-fetch refusal and offline window enumeration. Chromium and WebKit passed root and Pages locally; a disabled worker probe failed as expected. 82 web tests and both builds passed; exact hosted matrix pending. Production worker and native apps unchanged.",
         "Exact c02c94e offline CI 50358600721: Chromium and Firefox passed both scopes. WebKit root returned successful offline HTML but timed out waiting for the Quick quiz dialog; Pages was skipped. The result does not distinguish an app startup failure from a dialog failure.",
-        "30169f38325a2a4aeddef9006cd03dfd5c075508: Fixture requires Quick quiz to mount before cutting transport, then distinguishes failed script loads, browser script errors, and missing app mount on offline reload. Chromium and WebKit passed both hosting scopes locally, with all 82 web unit tests and both builds. Exact hosted CI pending; no production or native code changed."
+        "30169f38325a2a4aeddef9006cd03dfd5c075508: Fixture requires Quick quiz to mount before cutting transport, then distinguishes failed script loads, browser script errors, and missing app mount on offline reload. Chromium and WebKit passed both hosting scopes locally, with all 82 web unit tests and both builds. Exact hosted CI pending; no production or native code changed.",
+        "Exact 30169f3 offline CI 50370830617: Chromium and Firefox passed both scopes, WebKit passed root. WebKit Pages reached the cache audit after offline startup, keyboard and private fetch checks, but the active-worker probe fell through to the loopback origin. No new app startup failure was observed in this run."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Hosted Chromium and Firefox passed both scopes; investigate intermittent WebKit offline startup. Edge, iOS PWA, full screen-reader coverage and SD-016 remain open."
+      "implementationReview": "Five of six browser/scope checks passed; WebKit Pages failed in the cache probe. Full SD-029 acceptance remains open."
     },
     {
       "id": "SD-030",
