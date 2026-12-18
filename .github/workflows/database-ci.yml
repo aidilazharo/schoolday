@@ -77,7 +77,9 @@ jobs:
           SQL
       - name: Test PostgreSQL account pilot with mock email delivery
         working-directory: apps/api
-        run: node --test tests/postgres.integration.mjs
+        run: |
+          node --test tests/postgres.integration.mjs
+          node scripts/check-privacy-postgres.mjs
       - name: Restore a disposable PostgreSQL backup and verify constraints
         working-directory: apps/api
         env:
