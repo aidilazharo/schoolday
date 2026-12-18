@@ -2114,12 +2114,13 @@
         "apps/ios/SchooldayLiveActivityWidget/SchooldayLiveActivityWidget.swift",
         "apps/ios/SchooldayTests/LiveActivityTests.swift",
         "apps/ios/LiveActivityShared/SchooldayActivityAttributes.swift",
-        "2c3bc68f22c01108457957522ffe26909fcaa1c2: Shared iOS Live Activity presentation prevents stale progress bars and expiry countdowns on the Lock Screen and Dynamic Island; generic copy and deep links preserved, screen reader gets a single readable progress value. Swift syntax and source wiring verified locally. Two regression XCTest methods added; exact Xcode CI pending. No equivalent WidgetKit surface on Android or web; no client changes there."
+        "2c3bc68f22c01108457957522ffe26909fcaa1c2: Shared iOS Live Activity presentation prevents stale progress bars and expiry countdowns on the Lock Screen and Dynamic Island; generic copy and deep links preserved, screen reader gets a single readable progress value. Swift syntax and source wiring verified locally. Two regression XCTest methods added; exact Xcode CI pending. No equivalent WidgetKit surface on Android or web; no client changes there.",
+        "Exact 2c3bc68 Native build checks 50388713114 passed Android and the iOS simulator suite, including both expired-timer and stale-progress regressions."
       ],
       "source": "User requested Dynamic Island support",
       "autoEligible": false,
       "implementationStatus": "acceptance_pending",
-      "implementationReview": "iOS stale/expired presentation corrected and regression tests added. Native simulator CI, widget rendering and lifecycle acceptance remain open."
+      "implementationReview": "Native CI passed stale and expired presentation tests. Signed widget rendering, background lifecycle, and physical-device behavior were not verified."
     },
     {
       "id": "SD-101",
