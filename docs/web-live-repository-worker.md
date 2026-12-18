@@ -1,6 +1,23 @@
-# SD-008: live web storage worker (partial)
-The production LiveApp now uses a dedicated module worker for schema preparation, public catalogue IndexedDB reads/writes and encrypted outbox operations. Existing DB name, version, object stores, validation and transaction semantics remain unchanged. The worker exposes only fixed typed operations; requests are correlated and rejected on timeout/crash; an uncertain write is never automatically replayed. Browsers without Worker support use the existing direct implementation. Online API behavior is unchanged.
+# SD-008: asynchronous web data repositories
 
-The legacy fictional demo SQLite/sql.js workspace still has synchronous calls. This is not a SQLite OPFS migration, encrypted history implementation or cross-tab SQLite writer solution. SD-008 remains partial pending a complete async SQLite design, integration and acceptance testing. SD-009, SD-010 and dependent tasks remain gated.
+The production LiveApp uses a dedicated module worker for schema preparation,
+public catalogue IndexedDB reads and writes, and encrypted outbox operations.
+DB names, stores, validation, and transaction semantics are unchanged. Browsers
+without Worker support still use the existing production IndexedDB adapter.
+The production entry does not import the fictional SQLite demo.
 
-Tests: fake worker request correlation, errors, crash and timeout; run npm test and production/root and Pages builds. Verify actual browser worker execution, offline reload, upgrade of an existing DB, pending ciphertext recovery, and concurrent tabs before acceptance.
+The retained fictional demo uses a separate dedicated worker. Its React screens
+request fixed view models and named mutations without receiving a SQLite
+connection or submitting raw SQL. The worker serializes operations and owns
+SQLite opening, snapshot persistence, and closing. A timeout or crash invalidates
+that connection and rejects pending calls; the client never automatically
+replays an uncertain write. Commit notices are separate from replies and only
+invalidate other documents. The demo requires Worker support.
+
+Automated checks from `apps/app`: `npm test`, `npm run build:production`, and
+`node scripts/check-demo-worker-ui.mjs` with Playwright Chromium installed.
+The browser fixture mounts the isolated demo, verifies sign-in, chat persistence,
+roster, nickname and calendar operations, and rejects SQL module execution on
+the UI thread. The production output must not include the demo worker or SQLite
+WASM. The existing snapshot migration diagnostic checks cross-document write
+conflicts, storage notification fallback, and on-disk snapshot recovery.

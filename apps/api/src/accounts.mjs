@@ -1,5 +1,5 @@
 import {parseRoomHistoryCursor,readInstitutionHistoryPage} from './institution-history.mjs';
-import {parseChatHistoryCursor,readChatHistoryPage} from './chat-history.mjs';
+import {parseChatDeltaCursor,parseChatHistoryCursor,readChatDelta,readChatHistoryPage} from './chat-history.mjs';
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
 import {storageRoute,disabledStorage} from './storage.mjs';
@@ -15,6 +15,7 @@ import {meRoute} from './me.mjs';
 import {notificationRoute,enqueueMessage} from './notifications.mjs';
 import {paymentRoute,paymentWebhook} from './payments.mjs';
 import {learnRoute} from './learn.mjs';
+import {institutionAccessRoute} from './institution-access.mjs';
 import {roomSenderPublicProfile} from './leaderboard.mjs';
 import {roomSenderAvatar} from './avatars.mjs';
 import {roomFriendRoute,acceptedFriend} from './room-friends.mjs';
@@ -239,20 +240,36 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(!m||!uuid.test(m[1]))fail(404,'Conversation unavailable');
         const c=await one(pool,'SELECT id,creator,recipient FROM conversations WHERE id=$1 AND (creator=$2 OR recipient=$2)',[m[1],u.id]);
         if(!c)fail(404,'Conversation unavailable');
-        if(c.recipient&&!await acceptedFriend(pool,one,c.creator,c.recipient))fail(403,'An accepted friend is required');
         if(req.method==='GET'){
           await rate('chat:read:'+u.id,1800);
           if(!c.recipient)return send(res,200,{accepted:false,messages:[]});
           const search=new URL(req.url||'/', 'http://localhost').searchParams;
-          if(search.has('page')||search.has('before')){
-            if(search.getAll('page').length!==1||search.get('page')!=='1'||search.getAll('before').length>1)fail(400,'Invalid chat history page');
-            const before=search.has('before')?parseChatHistoryCursor(digest,c.id,search.get('before')):null;
-            if(search.has('before')&&before===null)fail(400,'Invalid chat history cursor');
-            const page=await readChatHistoryPage(pool.query.bind(pool),{digest,conversation:c.id,userId:u.id,before});
-            return send(res,200,{accepted:true,peerId:c.creator===u.id?c.recipient:c.creator,...page});
-          }
-          const rows=(await pool.query('SELECT id,sender,ciphertext,created FROM messages WHERE conversation=$1 ORDER BY seq DESC LIMIT 200',[c.id])).rows.reverse();
-          return send(res,200,{accepted:true,peerId:c.creator===u.id?c.recipient:c.creator,messages:rows.map(r=>({...r,created:Number(r.created)}))});
+          const after=search.has('after')?parseChatDeltaCursor(digest,c.id,u.id,search.get('after')):null;
+          const before=search.has('before')?parseChatHistoryCursor(digest,c.id,search.get('before')):null;
+          if(search.has('after')&&(search.getAll('after').length!==1||after===null||search.has('before')||search.has('page')))
+            fail(400,'Invalid chat sync cursor');
+          if((search.has('page')||search.has('before'))&&(search.getAll('page').length!==1||search.get('page')!=='1'||search.getAll('before').length>1))
+            fail(400,'Invalid chat history page');
+          if(search.has('before')&&before===null)fail(400,'Invalid chat history cursor');
+          const inbox=await transaction(async db=>{
+            // Use the same lock as message sends and contact transitions. A
+            // later sequence cannot become visible before a lower sequence
+            // in this conversation, and blocks are checked before every poll.
+            await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [c.creator,c.recipient].sort().join(':')]);
+            if(!await one(db,'SELECT 1 FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3',[digest('session',match[1]),u.id,clock()]))
+              fail(401,'Please sign in again');
+            if(!await acceptedFriend(db,one,c.creator,c.recipient))fail(403,'An accepted friend is required');
+            const query=db.query.bind(db);
+            if(after!==null){
+              const delta=await readChatDelta(query,{digest,conversation:c.id,userId:u.id,after});
+              if(delta===null)fail(400,'Chat sync cursor expired; reload the latest page');
+              return delta;
+            }
+            if(search.has('page'))return readChatHistoryPage(query,{digest,conversation:c.id,userId:u.id,before});
+            const rows=(await query('SELECT id,sender,ciphertext,created FROM messages WHERE conversation=$1 ORDER BY seq DESC LIMIT 200',[c.id])).rows.reverse();
+            return {messages:rows.map(r=>({...r,created:Number(r.created)}))};
+          });
+          return send(res,200,{accepted:true,peerId:c.creator===u.id?c.recipient:c.creator,...inbox});
         }
         if(req.method==='POST'){
           if(!c.recipient)fail(409,'Recipient has not joined');
@@ -292,6 +309,14 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         await pool.query('UPDATE users SET nric_adult_confirmed=$2 WHERE id=$1',[u.id,adultConfirmed]);
         const birthDate=`${nric.slice(4,6)}/${nric.slice(2,4)}/${b.birthYear}`;
         return send(res,200,{profile:{...profile,birthDate},adult:profile.age>=18,registrationMatched:true,adultAgeConfirmed:adultConfirmed});
+      }
+      if(path.startsWith('/v1/auth/institution-access/')){
+        const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');
+        const currentDigest=digest('session',match[1]);
+        const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[currentDigest,clock()]);
+        if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
+        if(!institutionRoomsEnabled)fail(503,'Institution access is not enabled');
+        return await institutionAccessRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,lockAccount,currentDigest});
       }
       if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')||path.startsWith('/v1/auth/awards/')||path.startsWith('/v1/auth/me/')||path.startsWith('/v1/auth/learn/')||path.startsWith('/v1/auth/notifications')||path.startsWith('/v1/auth/payments')){
         const match=sessionMatch(req);if(!match)fail(401,'Please sign in again');

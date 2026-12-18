@@ -7,6 +7,12 @@ Web, Android and iOS retain encrypted pending messages in the account/conversati
 
 Android NSD and iOS Bonjour advertise and discover an opaque HMAC-derived service name for a previously accepted private conversation. With both chats open, Nearby Wi-Fi enabled and local-network permission granted, native clients attempt encrypted TCP delivery before cloud fallback. A LAN acknowledgment confirms receipt by the peer process, not durable read receipt. The sender retains the envelope for cloud reconciliation. Browser LAN delivery, Bluetooth, LoRa, automatic secure key exchange, background delivery and durable recipient-side history are not part of this increment.
 
+## Private web message synchronization candidate
+
+The existing private chat gate also controls incremental sync. A web client fetches its authenticated newest page with `GET /v1/chat/:id/messages?page=1`, then polls with the returned account- and conversation-scoped `after` cursor. An incremental response has at most 50 ciphertext envelopes in order and a separate `hasMore` flag for catch-up. Empty pages retain the cursor. A rejected cursor causes a fresh authenticated snapshot; it is not a session credential. Older clients may keep using the existing snapshot and history pagination endpoints. The contact lock used by message writes also orders new cursor reads and contact-state changes; an accepted friend and a current session are required on every read.
+
+This is a private web text increment, not a push transport or a group visibility feed. Native feed consumers, explicit conflict handling for every outgoing operation, delete/reaction/block events for groups, and device acceptance are still separate work. Do not enable messaging by changing capability flags or bypassing release gates.
+
 ## Deployment gates
 1. Back up PostgreSQL. Verify existing migrations and least-privilege grants. Apply pending approved database migrations using the existing migration workflow.
 2. Configure the API in production with working PostgreSQL, Brevo, the existing auth secret and approved web origins. Confirm real sign-in and OTP delivery.

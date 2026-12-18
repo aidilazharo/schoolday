@@ -1,4 +1,4 @@
-import {pgTable,text,bigint,bigserial,integer,index,unique,check,boolean,primaryKey} from 'drizzle-orm/pg-core';
+import {pgTable,text,bigint,bigserial,integer,index,unique,check,boolean,primaryKey,uuid,foreignKey,uniqueIndex} from 'drizzle-orm/pg-core';
 import {sql} from 'drizzle-orm';
 const ms=(name:string)=>bigint(name,{mode:'number'});
 export const users=pgTable('users',{id:text('id').primaryKey(),name:text('name').notNull(),email:text('email').notNull().unique(),nricDigest:text('nric_digest').notNull().unique(),created:ms('created').notNull()});
@@ -36,3 +36,54 @@ export const notificationDeliveries=pgTable('notification_deliveries',{id:text('
 export const sandboxPaymentOrders=pgTable('sandbox_payment_orders',{id:text('id').primaryKey(),userId:text('user_id').notNull().references(()=>users.id),productId:text('product_id').notNull(),credits:integer('credits').notNull(),amountSen:integer('amount_sen').notNull(),provider:text('provider').notNull(),checkoutId:text('checkout_id').unique(),receiptId:text('receipt_id').unique(),status:text('status').notNull(),created:ms('created').notNull()},t=>[index('sandbox_payment_orders_owner').on(t.userId,t.created.desc()),check('sandbox_payment_orders_product_id_check',sql`${t.productId} ~ '^points_([1-9]00|1000)$'`),check('sandbox_payment_orders_credits_check',sql`${t.credits} BETWEEN 100 AND 1000 AND ${t.credits}%100=0`),check('sandbox_payment_orders_amount_sen_check',sql`${t.amountSen}=${t.credits}*10`),check('sandbox_payment_orders_provider_check',sql`${t.provider} IN ('stripe','google','apple')`),check('sandbox_payment_orders_status_check',sql`${t.status} IN ('pending','paid','reversed')`),check('sandbox_payment_orders_check',sql`${t.productId}='points_'||${t.credits}::text`)]);
 export const sandboxPaymentLedger=pgTable('sandbox_payment_ledger',{orderId:text('order_id').notNull().references(()=>sandboxPaymentOrders.id),kind:text('kind').notNull(),delta:integer('delta').notNull(),created:ms('created').notNull()},t=>[primaryKey({columns:[t.orderId,t.kind]}),check('sandbox_payment_ledger_kind_check',sql`${t.kind} IN ('credit','reversal')`),check('sandbox_payment_ledger_delta_check',sql`${t.delta} BETWEEN -1000 AND 1000 AND ${t.delta}<>0`)]);
 export const sandboxPaymentReversals=pgTable('sandbox_payment_reversals',{receiptId:text('receipt_id').primaryKey(),created:ms('created').notNull()});
+
+export const institutionEnrollments=pgTable('institution_enrollments',{
+  id:uuid('id').primaryKey(),
+  institutionId:text('institution_id').notNull().references(()=>institutions.id),
+  userId:text('user_id').notNull().references(()=>users.id,{onDelete:'cascade'}),
+  role:text('role').notNull(),ageBand:text('age_band').notNull(),
+  verifiedAt:ms('verified_at').notNull(),revokedAt:ms('revoked_at'),
+},t=>[
+  check('institution_enrollments_role_check',sql`${t.role} IN ('student','parent','teacher')`),
+  check('institution_enrollments_age_band_check',sql`${t.ageBand} IN ('minor','adult','unknown')`),
+  check('institution_enrollments_verified_at_check',sql`${t.verifiedAt}>0`),
+  check('institution_enrollments_revoked_at_check',sql`${t.revokedAt}>=${t.verifiedAt}`),
+  unique('institution_enrollments_institution_id_id_role_key').on(t.institutionId,t.id,t.role),
+  uniqueIndex('institution_enrollments_active_role').on(t.institutionId,t.userId,t.role).where(sql`${t.revokedAt} IS NULL`),
+  index('institution_enrollments_active_actor').on(t.userId,t.institutionId).where(sql`${t.revokedAt} IS NULL`),
+]);
+
+export const institutionGuardianships=pgTable('institution_guardianships',{
+  id:uuid('id').primaryKey(),
+  institutionId:text('institution_id').notNull().references(()=>institutions.id),
+  guardianEnrollmentId:uuid('guardian_enrollment_id').notNull(),studentEnrollmentId:uuid('student_enrollment_id').notNull(),
+  guardianRole:text('guardian_role').notNull().default('parent'),studentRole:text('student_role').notNull().default('student'),
+  verifiedAt:ms('verified_at').notNull(),expiresAt:ms('expires_at').notNull(),revokedAt:ms('revoked_at'),
+},t=>[
+  check('institution_guardianships_guardian_role_check',sql`${t.guardianRole}='parent'`),
+  check('institution_guardianships_student_role_check',sql`${t.studentRole}='student'`),
+  check('institution_guardianships_verified_at_check',sql`${t.verifiedAt}>0`),
+  check('institution_guardianships_expires_at_check',sql`${t.expiresAt}>${t.verifiedAt}`),
+  check('institution_guardianships_revoked_at_check',sql`${t.revokedAt}>=${t.verifiedAt}`),
+  check('institution_guardianships_check',sql`${t.guardianEnrollmentId}<>${t.studentEnrollmentId}`),
+  foreignKey({name:'institution_guardianships_guardian_enrollment_fk',
+    columns:[t.institutionId,t.guardianEnrollmentId,t.guardianRole],
+    foreignColumns:[institutionEnrollments.institutionId,institutionEnrollments.id,institutionEnrollments.role]}).onDelete('cascade'),
+  foreignKey({name:'institution_guardianships_student_enrollment_fk',
+    columns:[t.institutionId,t.studentEnrollmentId,t.studentRole],
+    foreignColumns:[institutionEnrollments.institutionId,institutionEnrollments.id,institutionEnrollments.role]}).onDelete('cascade'),
+  index('institution_guardianships_guardian').on(t.guardianEnrollmentId),
+  index('institution_guardianships_student').on(t.studentEnrollmentId),
+]);
+
+export const institutionGuardianDecisions=pgTable('institution_guardian_decisions',{
+  seq:bigint('seq',{mode:'number'}).primaryKey().generatedAlwaysAsIdentity(),
+  guardianshipId:uuid('guardianship_id').notNull().references(()=>institutionGuardianships.id,{onDelete:'cascade'}),
+  policyVersion:integer('policy_version').notNull(),decision:text('decision').notNull(),
+  recordedAt:ms('recorded_at').notNull(),
+},t=>[
+  check('institution_guardian_decisions_policy_version_check',sql`${t.policyVersion}>0`),
+  check('institution_guardian_decisions_decision_check',sql`${t.decision} IN ('grant','revoke')`),
+  check('institution_guardian_decisions_recorded_at_check',sql`${t.recordedAt}>0`),
+  index('institution_guardian_decisions_latest').on(t.guardianshipId,t.policyVersion,t.seq.desc()),
+]);

@@ -19,6 +19,11 @@ Automated checks:
   exercises the real browser's IndexedDB, OPFS and concurrent tabs without a live API.
 
 The demo database checks an existing SQLite snapshot before applying the schema.
+It also confirms the legacy users, channels, and memberships tables are present,
+so a valid but unrelated SQLite file is not seeded as demo data. The worker can
+open the OPFS bytes only when they match the exact IndexedDB revision it just
+validated. Missing, newer, stale, or corrupt OPFS bytes cannot supersede that
+revision. An unchanged open does not rewrite the IndexedDB snapshot.
 Each write compares the previously opened snapshot in the same IndexedDB
 transaction that stores the replacement. If another tab committed first, the
 write is rejected rather than overwriting the newer data. Once committed, the

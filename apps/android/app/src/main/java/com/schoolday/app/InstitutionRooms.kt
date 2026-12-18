@@ -181,7 +181,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 }
             }
             if(wide)VerticalDivider()
-            if(current!=null)key(current.id){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),{selected=""},onChat)}
+            if(current!=null)key(current.id,token){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),{selected=""},onChat)}
             else if(wide)Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center){Text("Select a school or university room")}
         }
     }
@@ -300,11 +300,19 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var profileMessage by remember(room.id,token){mutableStateOf<String?>(null)}
     var actionsReady by remember(room.id,token){mutableStateOf(false)}
     var confirmDelete by remember(room.id,token){mutableStateOf<RoomLine?>(null)}
+    fun acknowledgeText(id:String){
+        if(id.isEmpty()||id!=retryId)return
+        if(draft.trim()==retryText)draft=""
+        retryId="";retryText=""
+    }
     suspend fun refresh(){
         val result=LiveTransport.request(path,token=token)
         actionsReady=result.optBoolean("messageActions")
         val a=result.getJSONArray("messages")
         messages=(0 until a.length()).map{n->val m=a.getJSONObject(n);val rs=m.optJSONArray("reactions");RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.optLong("created",0L),(0 until (rs?.length()?:0)).mapNotNull{rs?.optJSONObject(it)?.let{r->RoomReaction(r.getString("emoji"),r.getInt("count"),r.optBoolean("mine"))}})}
+        // A POST response can be lost after the server commits it. Only the
+        // authenticated room history may confirm the same own client ID.
+        if(retryId.isNotEmpty()&&messages.any{it.own&&it.id==retryId&&it.text==retryText})acknowledgeText(retryId)
         loaded=true;status="";loadPolls();loadMedia()
     }
     fun action(m:RoomLine,kind:String,emoji:String?=null){
@@ -425,12 +433,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 val text=draft.trim()
                 if(text.toByteArray(Charsets.UTF_8).size>4096){status="Enter up to 4096 UTF-8 bytes.";return@Button}
                 if(retryText!=text||retryId.isEmpty()){retryId=UUID.randomUUID().toString();retryText=text}
+                val id=retryId
                 busy=true
                 scope.launch{try{
-                    LiveTransport.request(path,JSONObject().put("id",retryId).put("text",text),token)
-                    draft="";retryId="";retryText=""
+                    val response=LiveTransport.request(path,JSONObject().put("id",id).put("text",text),token)
+                    check(response.optBoolean("ok"))
+                    acknowledgeText(id)
                     try{refresh()}catch(e:CancellationException){throw e}catch(_:Exception){status="Message accepted by server. Refreshing conversation…"}
-                }catch(e:CancellationException){throw e}catch(_:Exception){status="Delivery not confirmed. Retry the same message."}finally{busy=false}}
+                }catch(e:CancellationException){throw e}catch(_:Exception){if(retryId==id)status="Delivery not confirmed. Retry the same message."}finally{busy=false}}
             }){ChatToolGlyph("send",Color.White)}
         }else Text("Read-only room",modifier=Modifier.padding(12.dp))
     }

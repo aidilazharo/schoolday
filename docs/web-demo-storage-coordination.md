@@ -4,8 +4,10 @@ A demo mutation records its previous IndexedDB snapshot and asserts that
 snapshot inside the serialized write transaction before replacing it. A stale
 write fails with a reopen message; it is not replayed. The successful commit
 sends an invalidation without account IDs, SQLite bytes or message contents.
-BroadcastChannel is preferred; a random localStorage revision triggers the
-fallback. A notification offers an explicit reload instead of replacing the
+When SQLite lives in the demo worker, successful commits are relayed to the
+main document to signal other documents. BroadcastChannel is preferred; a
+random localStorage revision triggers the fallback. The sender shares its
+channel with its own watcher so it does not invalidate itself. A notification offers an explicit reload instead of replacing the
 current workspace while a person may be editing. On devices that grant
 persistent storage, the demo can request it through a button; when unavailable,
 normal storage continues without implying a backup guarantee.

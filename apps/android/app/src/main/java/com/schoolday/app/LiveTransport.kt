@@ -19,31 +19,43 @@ internal fun parseLiveSession(v:JSONObject):LiveSession {
 internal object LiveSessionStore {
     private const val alias="schoolday-login-session-v1"
     private fun file(context:android.content.Context)=android.util.AtomicFile(java.io.File(context.noBackupFilesDir,"login-session-v1"))
-    private fun key():javax.crypto.SecretKey {
-        val store=java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
+    private fun keyStore()=java.security.KeyStore.getInstance("AndroidKeyStore").apply{load(null)}
+    private fun key(create:Boolean):javax.crypto.SecretKey? {
+        val store=keyStore()
         (store.getKey(alias,null) as? javax.crypto.SecretKey)?.let{return it}
+        if(!create)return null
         val gen=javax.crypto.KeyGenerator.getInstance("AES","AndroidKeyStore")
-        gen.init(android.security.keystore.KeyGenParameterSpec.Builder(alias,android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT).setBlockModes("GCM").setEncryptionPaddings("NoPadding").build())
+        gen.init(android.security.keystore.KeyGenParameterSpec.Builder(alias,android.security.keystore.KeyProperties.PURPOSE_ENCRYPT or android.security.keystore.KeyProperties.PURPOSE_DECRYPT).setKeySize(256).setBlockModes("GCM").setEncryptionPaddings("NoPadding").build())
         return gen.generateKey()
     }
+    @Synchronized
     fun save(context:android.content.Context,token:String){
+        require(token.matches(Regex("[0-9a-f]{64}")))
         val cipher=Cipher.getInstance("AES/GCM/NoPadding")
-        cipher.init(Cipher.ENCRYPT_MODE,key())
+        cipher.init(Cipher.ENCRYPT_MODE,checkNotNull(key(create=true)))
         val value=cipher.iv+cipher.doFinal(token.toByteArray(Charsets.UTF_8))
         val target=file(context);val out=target.startWrite()
         try{out.write(value);target.finishWrite(out)}catch(e:Exception){target.failWrite(out);throw e}
     }
+    @Synchronized
     fun load(context:android.content.Context):String? {
         val target=file(context)
         if(!target.baseFile.exists())return null
         return try{
             val b=target.readFully();require(b.size==92)
             val cipher=Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE,key(),GCMParameterSpec(128,b.copyOfRange(0,12)))
-            String(cipher.doFinal(b.copyOfRange(12,b.size)),Charsets.UTF_8).takeIf{it.matches(Regex("[0-9a-f]{64}"))}
-        }catch(_:Exception){target.delete();null}
+            cipher.init(Cipher.DECRYPT_MODE,checkNotNull(key(create=false)),GCMParameterSpec(128,b.copyOfRange(0,12)))
+            String(cipher.doFinal(b.copyOfRange(12,b.size)),Charsets.UTF_8).also{require(it.matches(Regex("[0-9a-f]{64}")))}
+        }catch(_:Exception){clear(context);null}
     }
-    fun clear(context:android.content.Context){file(context).delete()}
+    @Synchronized
+    fun clear(context:android.content.Context):Boolean {
+        // Retire the key as well as the envelope. A later sign-in uses a new key.
+        val keyRetired=runCatching{keyStore().deleteEntry(alias)}.isSuccess
+        val target=file(context)
+        target.delete()
+        return keyRetired && !target.baseFile.exists()
+    }
 }
 internal data class LiveChat(val id:String,val key:ByteArray)
 internal data class LiveLine(val id:String,val own:Boolean,val text:String)
