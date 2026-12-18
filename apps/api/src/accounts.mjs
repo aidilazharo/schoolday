@@ -141,6 +141,11 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const roomCache=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/history-cache-reconcile$/.exec(path);
         if(roomCache){
           if(req.method!=='POST')fail(405,'Method not allowed');
+          // A cookie may now authenticate another member of this same room.
+          // Bind decisions to the owner of the candidate cache before reading IDs.
+          const expectedAccount=req.headers['x-schoolday-expected-account'];
+          if(typeof expectedAccount!=='string'||!expectedAccount)fail(400,'Expected account is required for room cache reconciliation');
+          if(expectedAccount!==u.id)fail(409,'Account changed; reopen Schoolday before reconciling room history.');
           const ids=parseRoomHistoryCacheIds(await body(req));
           if(!ids)fail(400,'Invalid room cache reconciliation request');
           await rate('rooms:history-cache-reconcile:'+u.id,120);

@@ -94,19 +94,20 @@ try{
  assert.equal(await reconcile('outsider','fixture-outsider',known),null);
  assert.equal(await reconcile('member','fixture-teacher',known),null);
  assert.equal(await reconcile('member','fixture-member',known,10),null);
- const routeSecret='e'.repeat(64),token='a'.repeat(64),expired='b'.repeat(64),outside='c'.repeat(64);
+ const routeSecret='e'.repeat(64),token='a'.repeat(64),expired='b'.repeat(64),outside='c'.repeat(64),teacherToken='d'.repeat(64);
  const sessionHash=value=>createHmac('sha256',Buffer.from(routeSecret,'hex')).update('session\0'+value).digest('hex');
- for(const [t,u,expires] of [[token,'member',10],[expired,'member',5],[outside,'outsider',10]]){
+ for(const [t,u,expires] of [[token,'member',10],[expired,'member',5],[outside,'outsider',10],[teacherToken,'teacher',10]]){
   await db.query('INSERT INTO sessions(digest,user_id,expires) VALUES ($1,$2,$3)',[sessionHash(t),u,expires]);
  }
  const pool={query:async(...args)=>{const result=await db.query(...args);return {...result,rowCount:result.rows.length};}};
- const route=createAccountRoutes({pool,clock:()=>5,secret:routeSecret,sendCode:async()=>{},restrictLogin:false,registrationEnabled:false,institutionRoomsEnabled:true});
+ const route=createAccountRoutes({pool,clock:()=>5,secret:routeSecret,sendCode:async()=>{},restrictLogin:false,registrationEnabled:false,institutionRoomsEnabled:true,origins:['https://fixture.invalid']});
  const server=createServer((req,res)=>void route(req,res,new URL(req.url,'http://127.0.0.1').pathname));
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
  try{
-  const send=async({ids,tok=token,method='POST'}={})=>{
+  const send=async({ids,tok=token,method='POST',account='member',browser=false}={})=>{
    const result=await fetch('http://127.0.0.1:'+server.address().port+'/v1/rooms/room/history-cache-reconcile',{
-    method,headers:{'Content-Type':'application/json',...(tok?{Authorization:'Bearer '+tok}:{})},
+    method,headers:{'Content-Type':'application/json',...(account===null?{}:{'X-Schoolday-Expected-Account':account}),
+     ...(tok?(browser?{Origin:'https://fixture.invalid','X-Schoolday-Client':'web',Cookie:'__Host-schoolday_session='+tok}:{Authorization:'Bearer '+tok}):{})},
     ...(method==='POST'?{body:JSON.stringify({ids})}:{})
    });
    return {status:result.status,body:await result.json(),cache:result.headers.get('cache-control')};
@@ -114,7 +115,17 @@ try{
   assert.deepEqual(await send({ids:known}),{status:200,body:{removeIds:known.slice(1)},cache:'no-store'});
   assert.equal((await send({ids:known,tok:null})).status,401);
   assert.equal((await send({ids:known,tok:expired})).status,401);
-  assert.equal((await send({ids:known,tok:outside})).status,404);
+  assert.equal((await send({ids:known,tok:outside,account:'outsider'})).status,404);
+  assert.equal((await send({ids:known,account:null})).status,400);
+  assert.equal((await send({ids:known,browser:true})).status,200);
+  // Both accounts belong to the room, so membership alone cannot detect
+  // a different account's browser cookie or protect its per-user hide decisions.
+  const swapped=await send({ids:known,tok:teacherToken,browser:true});
+  assert.equal(swapped.status,409);
+  assert.equal(swapped.cache,'no-store');
+  assert.deepEqual(Object.keys(swapped.body),['error']);
+  assert.deepEqual(await send({ids:known,tok:teacherToken,account:'teacher',browser:true}),{status:200,body:{removeIds:known.slice(2)},cache:'no-store'});
+  assert.equal((await send({ids:known,tok:teacherToken})).status,409);
   assert.equal((await send({ids:known,method:'GET'})).status,405);
   assert.equal((await send({ids:[idFor(51),idFor(51)]})).status,400);
   await db.exec("UPDATE institution_room_members SET active=false WHERE user_id='member' AND room_id='room'");

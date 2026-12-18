@@ -1057,7 +1057,8 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Persist authorized sent and received direct/group messages, edits, reactions and tombstones locally by account and conversation; paginate incremental sync, deduplicate IDs and resume after interruption; offline history opens after restart; access revocation, logout, account switch and deletion purge tests; no unauthorized community/global data or plaintext private records. Persist group and direct chat on Android/iOS SQLite and web IndexedDB or approved OPFS storage, with account isolation and offline read/send; preserve pending items; 90-day local text/voice/photo default and explicit safe settings.",
       "evidence": [
-        "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 (PR #280); account- and membership-scoped API for reconciling known room history IDs. Disposable PostgreSQL and API CI passed."
+        "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 (PR #280); account- and membership-scoped API for reconciling known room history IDs. Disposable PostgreSQL and API CI passed.",
+        "Room-cache reconciliation also binds the expected account before reading cached IDs; browser account-switch and native bearer isolation have database regression coverage."
       ],
       "source": "Local-first communication storage requirement",
       "autoEligible": false,
