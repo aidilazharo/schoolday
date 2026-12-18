@@ -648,12 +648,13 @@
         "Exact c02c94e offline CI 50358600721: Chromium and Firefox passed both scopes. WebKit root returned successful offline HTML but timed out waiting for the Quick quiz dialog; Pages was skipped. The result does not distinguish an app startup failure from a dialog failure.",
         "30169f38325a2a4aeddef9006cd03dfd5c075508: Fixture requires Quick quiz to mount before cutting transport, then distinguishes failed script loads, browser script errors, and missing app mount on offline reload. Chromium and WebKit passed both hosting scopes locally, with all 82 web unit tests and both builds. Exact hosted CI pending; no production or native code changed.",
         "Exact 30169f3 offline CI 50370830617: Chromium and Firefox passed both scopes, WebKit passed root. WebKit Pages reached the cache audit after offline startup, keyboard and private fetch checks, but the active-worker probe fell through to the loopback origin. No new app startup failure was observed in this run.",
-        "19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7: Replaced transport-dependent audit fetch with nonce-bound message from the same active worker. Chromium and WebKit passed offline reload, keyboard, private-cache refusal and reinstall under both scopes. A muted worker failed the audit as expected; all 82 web units and both builds passed. Production service worker unchanged; hosted follow-up pending."
+        "19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7: Replaced transport-dependent audit fetch with nonce-bound message from the same active worker. Chromium and WebKit passed offline reload, keyboard, private-cache refusal and reinstall under both scopes. A muted worker failed the audit as expected; all 82 web units and both builds passed. Production service worker unchanged; hosted follow-up pending.",
+        "Exact 19bc9a9 CI 50375654345: Chromium and Firefox passed both scopes. Hosted WebKit root completed offline startup and reached the cache audit, but no nonce-bound reply was observed; Pages skipped. Local WPE WebKit passed both. The result does not establish a production cache issue."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Local two-engine verification passed after replacing the flaky cache probe; exact hosted matrix pending. Broader acceptance remains open."
+      "implementationReview": "Hosted WebKit cache-audit transport remains unreliable; do not treat full matrix as passing."
     },
     {
       "id": "SD-030",
@@ -1927,12 +1928,13 @@
         "apps/app/tests/world-course-storage.test.mts",
         "12157db6017c28bedb65cd65c70dac676a97ce5c: WebGL Chromium fixture verifies a delayed battery read cannot start the benchmark across a hidden interval and does not reset progress; a visible run starts and stops normally. Web suite 82/82 and TypeScript passed locally. Native launchers are unchanged.",
         "12157db6017c28bedb65cd65c70dac676a97ce5c: exact Web development CI 50352446856 passed build, unit tests, responsive, chat, synthetic account and offline smoke checks. The World WebGL benchmark regression was verified locally, not by that hosted workflow.",
-        "Main 8231957: 12/12 World unit tests passed, including scoped/versioned checkpoint storage and invalid/denied handling. Existing browser fixture covers explicit save, reload, resume and forget. Native asset bundle, platform packaging and cutover remain open."
+        "Main 8231957: 12/12 World unit tests passed, including scoped/versioned checkpoint storage and invalid/denied handling. Existing browser fixture covers explicit save, reload, resume and forget. Native asset bundle, platform packaging and cutover remain open.",
+        "cf24d6151712d1e43ec95d5c7d36505b87dc8bda: Standalone test-only World bundle passed Chromium WebGL and obstacle practice under both simulated Android/iOS asset path prefixes with zero external or missing requests; 12 World units passed. Production entry, native apps, release settings and Tic-Tac-Toe unchanged."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": false,
       "implementationStatus": "code_pending",
-      "implementationReview": "Offline-only practice supports optional browser-local save and resume at canonical checkpoints. No account identifiers or coordinates are stored. Tests cover invalid data, unavailable storage and session reload. Native bundling and approved cutover remain."
+      "implementationReview": "Local World bundle proven in two synthetic native paths; actual APK/.app assets, embedded origin, runtime integration and cutover remain open."
     },
     {
       "id": "SD-091",
