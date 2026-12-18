@@ -16,6 +16,26 @@ const mode=path==='/'?'production-site':'production';
 const server=await preview({mode,preview:{host:'127.0.0.1',port:0}});
 const backend=new URL(server.resolvedUrls.local[0]);
 const privatePath=backend.pathname+'v1/synthetic-private-cache-proof';
+const workerPath=backend.pathname+'sw.js';
+
+// Install a read-only probe only in the local fixture's worker response.
+// The WebKit window has omitted the shell entry after a successful offline
+// navigation. Audit the active worker's cache as well as the window view.
+function installWorkerCacheProbe() {
+ self.addEventListener('message',event=>{
+  const port=event.ports[0];
+  if(event.data!=='schoolday-fixture-cache-snapshot'||!port)return;
+  event.waitUntil((async()=>{
+   try {
+    const snapshot=await Promise.all((await caches.keys()).map(async key=>({
+     key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
+    })));
+    port.postMessage({snapshot});
+   }catch{port.postMessage({error:'Worker CacheStorage enumeration failed'})}
+  })());
+ });
+}
+const workerProbe='\n;('+installWorkerCacheProbe.toString()+')();\n';
 let online=true;
 // Drop every connection to the origin when offline. Browser-wide offline
 // emulation can itself bypass navigation/service-worker handling in WebKit.
@@ -27,8 +47,18 @@ const proxy=createServer((req,res)=>{
   return;
  }
  const upstream=request({hostname:backend.hostname,port:backend.port,path:req.url,method:req.method},response=>{
-  res.writeHead(response.statusCode,{...response.headers,'cache-control':'no-store'});
-  response.pipe(res);
+  const headers={...response.headers,'cache-control':'no-store'};
+  if(req.method==='GET'&&req.url===workerPath&&response.statusCode===200){
+   // The added bytes are local test-only; do not forward the origin length.
+   delete headers['content-length'];
+   res.writeHead(response.statusCode,headers);
+   response.pipe(res,{end:false});
+   response.once('end',()=>res.end(workerProbe));
+   response.once('error',()=>res.destroy());
+  }else{
+   res.writeHead(response.statusCode,headers);
+   response.pipe(res);
+  }
  });
  upstream.on('error',()=>res.destroy());
  req.pipe(upstream);
@@ -79,25 +109,44 @@ async function checkOfflineKeyboard(page,name){
 
 async function checkPublicCache(page){
  const expected=new URL(origin);
- // Navigation can finish before a new WebKit document's CacheStorage
- // enumeration settles. Check the exact shell URL, not just the cache name.
- // Every snapshot is inspected for private entries, including during polling.
- for(let until=Date.now()+10_000;Date.now()<until;){
-  const cached=await page.evaluate(async()=>Promise.all((await caches.keys()).map(async key=>({
+ const {pageSnapshot,workerSnapshot}=await page.evaluate(async()=>{
+  const controller=navigator.serviceWorker.controller;
+  if(!controller||controller.state!=='activated')throw Error('No active shell worker for cache audit');
+  const fromWorker=new Promise((resolve,reject)=>{
+   const channel=new MessageChannel();
+   const timeout=setTimeout(()=>{
+    channel.port1.close();
+    reject(Error('The active worker did not complete the cache audit'));
+   },5000);
+   channel.port1.onmessage=event=>{
+    clearTimeout(timeout);
+    channel.port1.close();
+    if(event.data?.error||!Array.isArray(event.data?.snapshot))reject(Error('Invalid worker cache audit'));
+    else resolve(event.data.snapshot);
+   };
+   controller.postMessage('schoolday-fixture-cache-snapshot',[channel.port2]);
+  });
+  const fromPage=(async()=>Promise.all((await caches.keys()).map(async key=>({
    key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
-  }))));
+  }))))();
+  const [pageSnapshot,workerSnapshot]=await Promise.all([fromPage,fromWorker]);
+  return {pageSnapshot,workerSnapshot};
+ });
+ function audit(snapshot){
   let foundShell=false;
-  for(const {key,urls} of cached)for(const entry of urls){
+  for(const {key,urls} of snapshot)for(const entry of urls){
    const url=new URL(entry);
    assert.equal(url.origin,expected.origin);
    assert.doesNotMatch(url.pathname,/\/(?:api|v1|private|messages)\//);
    if(key.startsWith('schoolday-shell-')&&url.href===expected.href)foundShell=true;
   }
-  if(foundShell)return;
-  await delay(100);
+  return foundShell;
  }
- assert.fail('The exact public shell URL was not enumerated after the offline navigation');
+ const pageHasShell=audit(pageSnapshot);
+ assert.ok(audit(workerSnapshot),'The exact public shell URL was not enumerated by the active worker');
+ if(!pageHasShell)console.log('Window enumeration omitted the shell; verified exact entry in the active worker cache');
 }
+
 try {
  assert.equal(new URL(origin).pathname,path);
  for(const name of selected){
@@ -116,7 +165,8 @@ try {
     if(engines[name]===chromium)await context.setOffline(offline);
     else online=!offline;
    };
-   await context.route('**/*',route=>new URL(route.request().url()).origin===new URL(origin).origin?route.continue():route.abort());
+   // Let the loopback proxy and real worker handle first-party traffic.
+   await context.route(url=>url.origin!==new URL(origin).origin,route=>route.abort());
    context.setDefaultTimeout(10000);
    let page=await context.newPage();
    await page.goto(origin);
@@ -148,7 +198,7 @@ try {
    await page.goto(origin);
    await waitForInstalledShell(page);
    await setOffline(true);
-   const reinstalled=await page.goto(origin,{waitUntil:'domcontentloaded'});
+   const reinstalled=await page.reload({waitUntil:'domcontentloaded'});
    assert.ok(reinstalled?.ok(),'Reinstalled shell must reopen while the origin is unavailable');
    if(engines[name]===chromium)assert.ok(reinstalled.fromServiceWorker());
    await checkOfflineKeyboard(page,name);
