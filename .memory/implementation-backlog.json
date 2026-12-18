@@ -643,12 +643,13 @@
         "ee0516a80e3d097910e827e69256ad9a7aa57933: Offline browser CI run 50310039791 passed offline reload, cache privacy and reinstall checks in Chromium, Firefox and WebKit under both root and Pages scopes.",
         "7c80d7b6b9e6168a605a71adf45b52c429d3f4c1: Offline browser CI 50316562672 passed all six Chromium, Firefox and WebKit hosting-scope checks after the fixture verified the active worker cache directly.",
         "Exact main CI 50328848639 passed Chromium and Firefox; WebKit root reached offline reload and private-fetch denial but timed out waiting for the active worker cache audit reply. The run did not establish a cache defect.",
-        "53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8: Offline browser CI 50335295867 passed all six scope checks (Chromium, Firefox and WebKit at root and Pages) with the nonce-bound active-worker audit and refused network fallback."
+        "53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8: Offline browser CI 50335295867 passed all six scope checks (Chromium, Firefox and WebKit at root and Pages) with the nonce-bound active-worker audit and refused network fallback.",
+        "c02c94e6259045b520f87fee19b4cdd1022a1764: After WebKit root failed in the offline probe fetch on CI 50352446718, the fixture now checks the same active worker after transport restoration while still requiring offline navigation, private-fetch refusal and offline window enumeration. Chromium and WebKit passed root and Pages locally; a disabled worker probe failed as expected. 82 web tests and both builds passed; exact hosted matrix pending. Production worker and native apps unchanged."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "CI passed both hosting scopes in Chromium, Firefox and WebKit. Edge, iOS PWA, complete screen reader coverage and unmet dependencies remain open."
+      "implementationReview": "Offline fixture works in local Chromium and WebKit across both scopes; exact hosted matrix pending. Edge, iOS PWA, complete screen-reader coverage and unmet dependencies remain open."
     },
     {
       "id": "SD-030",
