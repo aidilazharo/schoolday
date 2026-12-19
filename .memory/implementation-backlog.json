@@ -1873,7 +1873,7 @@
       "area": "Awards",
       "title": "Institution-filtered rankings and consented profile cards",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-003",
         "SD-004",
@@ -1882,7 +1882,9 @@
       ],
       "platform": "Android + iOS + web + API",
       "acceptance": "Overall and institution filter using authorized membership; safe display aliases, age/guardian controls and verified consent for any identifiable profile, revocation and no NRIC/email leakage.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-20: isolated projection of fictional cohort rows returned only aliases, ranks and activity points. Unit tests verified deterministic ties, denied preflight, mismatched rows, no fallback, and a membership change or revocation during loading. No identifiable profile, verified real membership, API wiring, native client or live service."
+      ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": false,
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
