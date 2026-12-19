@@ -1,17 +1,32 @@
-import {useEffect,useState,useRef} from 'react';
+import {useEffect,useLayoutEffect,useState,useRef} from 'react';
 type View={mode:string;balance:number;themeUnlocked?:boolean;themePurchased?:boolean;providers:{stripe:boolean;google:boolean;apple:boolean};packages:{id:string;points:number;amountSen:number}[];orders:{id:string;productId:string;credits:number;amountSen:number;provider:string;status:string;created:number}[]};
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 const root='/v1/auth/payments';
-export function LivePayments({token,request,onTheme}:{token:string;request:Request;onTheme?:(enabled:boolean)=>void}){
+type WalletProps={token:string;request:Request;onTheme?:(enabled:boolean)=>void};
+export function LivePayments(props:WalletProps){
+ // A changed session starts a new wallet, without the previous checkout or balance.
+ return <PurchaseWallet key={props.token} {...props}/>;
+}
+function PurchaseWallet({token,request,onTheme}:WalletProps){
  const [data,setData]=useState<View|null>(null),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false),[revision,setRevision]=useState(0);
  const pending=useRef<{id:string;product:string}|null>(null);
+ const mounted=useRef(false);
+ useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
  useEffect(()=>{let active=true;request<View>(root,undefined,token).then(v=>{if(active){setData(v);onTheme?.(v.themeUnlocked===true)}}).catch(()=>{if(active){setData(null);onTheme?.(false);setNotice('Purchase wallet unavailable. Activity points are unaffected.')}});return()=>{active=false}},[token,revision]);
  const live=data?.mode==='production';
  async function buy(p:View['packages'][number]){
   if(busy||!data?.providers.stripe||!window.confirm(live?'Pay RM '+(p.amountSen/100).toFixed(2)+' for '+p.points+' purchased points? This is a real payment. Points cannot be withdrawn or transferred.':'Open Stripe TEST checkout for '+p.points+' sandbox credits? No real money.'))return;
   setBusy(true);setNotice('');
-  try{if(pending.current?.product!==p.id)pending.current={id:crypto.randomUUID(),product:p.id};const r=await request<{url:string}>(root+'/stripe/checkout',{productId:p.id,orderId:pending.current.id,confirmRealPayment:live},token);const u=new URL(r.url);if(u.protocol!=='https:'||u.hostname!=='checkout.stripe.com'||u.username||u.password||u.port)throw Error('Invalid checkout URL');location.assign(u.href)}
-  catch(e){setNotice(e instanceof Error?e.message:'Checkout unavailable');setBusy(false)}
+  try{
+   if(pending.current?.product!==p.id)pending.current={id:crypto.randomUUID(),product:p.id};
+   const r=await request<{url:string}>(root+'/stripe/checkout',{productId:p.id,orderId:pending.current.id,confirmRealPayment:live},token);
+   if(!mounted.current)return;
+   const u=new URL(r.url);
+   if(u.protocol!=='https:'||u.hostname!=='checkout.stripe.com'||u.username||u.password||u.port)throw Error('Invalid checkout URL');
+   location.assign(u.href);
+  }catch(e){
+   if(mounted.current){setNotice(e instanceof Error?e.message:'Checkout unavailable');setBusy(false)}
+  }
  }
  async function unlock(){
   if(busy||!live||!window.confirm('Spend 10 purchased points to unlock the decorative profile theme?'))return;
