@@ -7,6 +7,11 @@ import {databaseConfig} from '../src/database.mjs';
 import {createAccountRoutes} from '../src/accounts.mjs';
 import {createApi} from '../src/server.mjs';
 import {recordVerifiedAdjustment,recordVerifiedPurchase} from '../src/production-settlement.mjs';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,sep} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {migrate} from '../scripts/migrate-postgres.mjs';
 test('PostgreSQL registration, reusable login codes, duplicate identity, atomic registration and logout',async t=>{
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
   const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
@@ -857,4 +862,50 @@ test('PostgreSQL receipt and refund writes serialize behind an uncommitted synth
   (SELECT count(*)::int FROM point_ledger WHERE user_id=$3) AS legacy,
   (SELECT count(*)::int FROM sandbox_payment_orders WHERE user_id=$3) AS sandbox`,[purchase.provider,purchase.receiptId,userId]);
  assert.deepEqual(counts,{orders:1,adjustments:1,legacy:0,sandbox:0});
+});
+
+test('failed PostgreSQL migration rolls back data and schema, then retries without reapplying earlier steps',async t=>{
+ const config=databaseConfig(process.env,{allowLocalTest:true});
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ assert.ok(['127.0.0.1','localhost'].includes(config?.host)&&config.ssl===false,'disposable loopback database required');
+ const schema='sd_migration_fixture_'+randomUUID().replaceAll('-','');
+ const folder=await mkdtemp(join(tmpdir(),'schoolday-transaction-fixture-'));
+ const directory=pathToFileURL(folder+sep);
+ t.after(()=>rm(folder,{recursive:true,force:true}));
+ const admin=new pg.Pool(config);
+ const pool=new pg.Pool({...config,options:'-c search_path='+schema});
+ let schemaCreated=false;
+ t.after(async()=>{
+  try{
+   await pool.end();
+   if(schemaCreated)await admin.query('DROP SCHEMA '+schema+' CASCADE');
+  }finally{await admin.end()}
+ });
+ await admin.query('CREATE SCHEMA '+schema);
+ schemaCreated=true;
+ assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name,schema);
+
+ const first='001-fixture.sql',second='002-follow-up.sql';
+ const initial='CREATE TABLE migration_probe(value integer NOT NULL); INSERT INTO migration_probe VALUES (10);';
+ const update='UPDATE migration_probe SET value=value+5; CREATE TABLE migration_probe_follow_up(id integer);';
+ await writeFile(new URL(first,directory),initial);
+ await writeFile(new URL(second,directory),update+" SELECT 'synthetic migration error'::integer;");
+ const probe=async()=>({
+  value:(await pool.query('SELECT value FROM migration_probe')).rows[0].value,
+  followUp:(await pool.query("SELECT to_regclass('migration_probe_follow_up') IS NOT NULL AS exists")).rows[0].exists,
+  recorded:(await pool.query('SELECT id FROM schema_migrations ORDER BY id')).rows.map(row=>row.id),
+ });
+ await assert.rejects(migrate(pool,{directory}),{code:'22P02'});
+ assert.deepEqual(await probe(),{value:10,followUp:false,recorded:[first]});
+
+ await writeFile(new URL(second,directory),update);
+ await migrate(pool,{directory});
+ const finished={value:15,followUp:true,recorded:[first,second]};
+ assert.deepEqual(await probe(),finished);
+ await migrate(pool,{directory});
+ assert.deepEqual(await probe(),finished);
+
+ await writeFile(new URL(first,directory),initial+' UPDATE migration_probe SET value=999;');
+ await assert.rejects(migrate(pool,{directory}),/Migration checksum mismatch: 001-fixture\.sql/);
+ assert.deepEqual(await probe(),finished);
 });
