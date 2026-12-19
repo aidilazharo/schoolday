@@ -18,3 +18,19 @@ The experiment uses connection-local temporary tables, not migrations or the
 app's wallet. It adds no route, payment provider, real balance, entitlement
 or production behavior. A production fulfillment model, guardian
 requirements, and live acceptance are separate work.
+
+## Separate guardian decision fixture
+
+Run `node --test apps/api/tests/optional-guardian-decision.integration.mjs`
+with the same dedicated disposable database. The fixture uses connection-local
+temporary tables and fictional identifiers. A child can request a fixed
+avatar preset and withdraw a pending request. A guardian can approve or decline
+only while the synthetic relationship remains active. Decisions are final;
+identical retries do not add an audit event. Revocation blocks new decisions
+and retries, but does not erase historical statuses.
+
+A decision is not fulfillment. The test snapshots the separate redemption
+fixture before and after approval and verifies that the avatar, balance,
+fulfillments, and ledger have not changed. Its existing direct-spend rule for
+children remains unchanged. There is no purchase, authorization integration,
+settlement, identity verification, or live account in this fixture.

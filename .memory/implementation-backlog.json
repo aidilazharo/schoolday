@@ -1250,7 +1250,8 @@
       "platform": "all",
       "acceptance": "Server authorizes feature fulfillment and deduction together; verified guardian relationship; optional only, free core functions, no wagering or transfers.",
       "evidence": [
-        "2026-12-19: standalone disposable PostgreSQL prototype proved synthetic optional avatar fulfillment and points debit commit together, exact retries do not duplicate writes, and an injected failure rolls both back. The zero-balance starter stayed free and synthetic minors could not spend on an optional change. No production ledger, real charges, provider, guardian request flow, routes or settlement changed."
+        "2026-12-19: standalone disposable PostgreSQL prototype proved synthetic optional avatar fulfillment and points debit commit together, exact retries do not duplicate writes, and an injected failure rolls both back. The zero-balance starter stayed free and synthetic minors could not spend on an optional change. No production ledger, real charges, provider, guardian request flow, routes or settlement changed.",
+        "2026-12-19: companion disposable PostgreSQL fixture verified fictional request, approval, decline, withdrawal, and current-relationship revocation. Exact retries left the audit count unchanged; conflicts and disallowed actors could not change state. Approval left the separate fixture avatar, balance, fulfillment and ledger unchanged; no verified real guardian, wallet, payments, settlement or app wiring."
       ],
       "source": "User points pricing requirements",
       "autoEligible": false
