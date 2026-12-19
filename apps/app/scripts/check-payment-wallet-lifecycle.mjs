@@ -22,9 +22,10 @@ const server=await createServer({
    import {LivePayments} from '/src/LivePayments.tsx';
    const root='/v1/auth/payments';
    const fixtureMode=new URL(location.href).searchParams.get('status');
-   let resolveCheckout,requested=[];
-   window.fixture={requests:()=>requested.slice(),finish(url){resolveCheckout({url})}};
+   let resolveCheckout,requested=[],walletReads=0;
+   window.fixture={requests:()=>requested.slice(),walletReads:()=>walletReads,finish(url){resolveCheckout({url})}};
    async function request(path,body,token){
+    if(path===root&&!body&&fixtureMode==='recover'&&++walletReads<3)throw Error('Synthetic temporary outage');
     if(path===root&&!body)return {
      mode:fixtureMode&&fixtureMode!=='sandbox-disabled'?'production':'sandbox',
      balance:token==='new-wallet'?99:0,
@@ -108,8 +109,27 @@ try{
   assert.deepEqual(await page.evaluate(()=>window.fixture.requests()),[]);
   await page.close();
  }
+ // The same wallet can return after a temporary outage. All requests are synthetic.
+ const recovery=await context.newPage();
+ recovery.on('pageerror',error=>errors.push(error.message));
+ const recoveryUrl=new URL(url);
+ recoveryUrl.searchParams.set('status','recover');
+ await recovery.goto(recoveryUrl.href);
+ const refresh=recovery.getByRole('button',{name:'Refresh purchases'});
+ const unavailable=recovery.getByRole('status').filter({hasText:'Purchase wallet unavailable'});
+ await unavailable.waitFor();
+ await refresh.click();
+ await recovery.waitForFunction(()=>window.fixture.walletReads()===2);
+ await unavailable.waitFor();
+ await refresh.click();
+ await recovery.getByRole('heading',{name:'0 purchased points'}).waitFor();
+ await recovery.getByRole('heading',{name:'Purchase history'}).waitFor();
+ assert.ok(await recovery.getByRole('button',{name:'100 points · RM 10.00',exact:true}).isDisabled());
+ await unavailable.waitFor({state:'hidden',timeout:1500});
+ assert.deepEqual(await recovery.evaluate(()=>window.fixture.requests()),[]);
+ await recovery.close();
  assert.deepEqual(errors,[]);
- console.log('Local wallet: retry keeps order ID; closing or replacing the wallet discards delayed checkout; disabled wallets display the correct reason.');
+ console.log('Local wallet: retry keeps order ID; closing or replacing the wallet discards delayed checkout; disabled wallets display the correct reason; a successful refresh clears a temporary outage.');
 }finally{
  await browser?.close();
  await server.close();
