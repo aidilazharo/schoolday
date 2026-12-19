@@ -2,8 +2,23 @@ import {readFileSync} from 'node:fs';
 const b=JSON.parse(readFileSync(new URL('../.memory/implementation-backlog.json',import.meta.url)));
 const ids=new Set(b.tasks.map(t=>t.id)), byId=new Map(b.tasks.map(t=>[t.id,t]));
 if(ids.size!==b.tasks.length)throw Error('Duplicate task ID');
-const visit=(id,seen=new Set())=>{if(seen.has(id))throw Error('Dependency cycle '+id);for(const d of byId.get(id).dependsOn)visit(d,new Set([...seen,id]))};
-for(const t of b.tasks){if(!/^SD-\d{3}$/.test(t.id)||!b.statuses.includes(t.status)||!/^P[0-3]$/.test(t.priority)||!t.acceptance||!Array.isArray(t.evidence)||t.dependsOn.some(d=>!ids.has(d)))throw Error('Invalid task '+t.id);if(['verified','released'].includes(t.status)&&!t.evidence.length)throw Error('Missing evidence '+t.id);visit(t.id)}
+for(const t of b.tasks){
+ if(!/^SD-\d{3}$/.test(t.id)||!b.statuses.includes(t.status)||!/^P[0-3]$/.test(t.priority)||!t.acceptance||
+    !Array.isArray(t.evidence)||!Array.isArray(t.dependsOn)||t.dependsOn.some(d=>!ids.has(d)))throw Error('Invalid task '+t.id);
+ if(['verified','released'].includes(t.status)&&!t.evidence.length)throw Error('Missing evidence '+t.id);
+}
+// A completed visit can be reused across every dependent. An edge to an
+// active visit is still a cycle, including in a disconnected component.
+const checkingDependencies=new Set(),checkedDependencies=new Set();
+function visit(id){
+ if(checkedDependencies.has(id))return;
+ if(checkingDependencies.has(id))throw Error('Dependency cycle '+id);
+ checkingDependencies.add(id);
+ for(const dependency of byId.get(id).dependsOn)visit(dependency);
+ checkingDependencies.delete(id);
+ checkedDependencies.add(id);
+}
+for(const id of ids)visit(id);
 const done=t=>['verified','released'].includes(t.status);
 // Report the very same conditions used to build the runner queue, so the
 // explanation cannot accidentally imply permission the queue does not have.

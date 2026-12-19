@@ -792,6 +792,7 @@
       "platform": "CI",
       "acceptance": "Approved reports and ready tasks selected; patch/test/PR; status tracks merge and release.",
       "evidence": [
+        "2026-12-19: a local 52-task shared-prerequisite fixture that timed out on the prior validator now completes, and cycles, missing IDs and malformed dependency lists still fail explicitly. Existing planner output, authorization and publication settings are unchanged.",
         "2026-12-19: a read-only task explanation lists all automatic runner eligibility blockers, including those on unfinished prerequisites. Synthetic fixtures cover all reasons and eligible selection; existing planning and queue outputs were verified unchanged outside the added explanation fields.",
         "2026-12-19: local planner regressions confirmed direct and transitive excluded prerequisites are listed once per blocked task, verified prerequisites do not block a plan, and runner selection is unchanged.",
         "2026-12-19: the read-only per-task planner explains prerequisite order, blockers and immediately unlocked tasks; local tooling tests passed, with no changes to runner selection, authorizations, release or publishing.",

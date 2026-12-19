@@ -202,3 +202,34 @@ try{
  }
 }finally{rmSync(fixtureDir,{recursive:true,force:true})}
 console.log('Automatic runner eligibility reasons match the read-only planner');
+
+// A repeated diamond has many paths but only a small number of tasks.
+// Keep the fixture separate from the repository tracker.
+const dependencyDir=mkdtempSync(join(tmpdir(),'schoolday-backlog-dependencies-'));
+try{
+ mkdirSync(join(dependencyDir,'scripts'));mkdirSync(join(dependencyDir,'.memory'));
+ const script=join(dependencyDir,'scripts','backlog.mjs');
+ copyFileSync(planArgs[0],script);
+ const file=join(dependencyDir,'.memory','implementation-backlog.json');
+ const taskId=n=>'SD-'+String(n).padStart(3,'0');
+ const tasks=Array.from({length:52},(_,i)=>({
+  id:taskId(i+1),title:'Synthetic task '+(i+1),priority:'P1',status:'partial',platform:'web',
+  acceptance:'Synthetic fixture only',evidence:[],
+  dependsOn:i===0?[]:i===1?[taskId(i)]:[taskId(i),taskId(i-1)],
+ }));
+ const save=()=>writeFileSync(file,JSON.stringify({...b,tasks:tasks.toReversed()}));
+ const run=(...args)=>JSON.parse(execFileSync(process.execPath,[script,...args],{encoding:'utf8',timeout:8000,stdio:'pipe'}));
+ save();
+ const view=run('--explain=SD-052');
+ assert.deepEqual(view.unfinishedPrerequisites.map(task=>task.id),tasks.slice(0,-1).map(task=>task.id));
+ tasks[0].dependsOn=['SD-052'];
+ save();
+ assert.throws(()=>run('--next'),error=>error.status!==0&&/Dependency cycle SD-\d{3}/.test(error.stderr));
+ tasks[0].dependsOn=['SD-999'];
+ save();
+ assert.throws(()=>run('--next'),error=>error.status!==0&&/Invalid task SD-001/.test(error.stderr));
+ tasks[0].dependsOn='SD-052';
+ save();
+ assert.throws(()=>run('--next'),error=>error.status!==0&&/Invalid task SD-001/.test(error.stderr)&&!error.stderr.includes('TypeError'));
+}finally{rmSync(dependencyDir,{recursive:true,force:true})}
+console.log('Shared dependency paths, cycles and missing prerequisites validated');
