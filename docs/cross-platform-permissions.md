@@ -17,6 +17,11 @@ perform a join.
 
 Nearby Wi-Fi still requires accepted private conversations with both devices active. Bluetooth, audio/video calling, media transfer, location/contact sharing and biometric app lock are not completed by this change. Do not declare unused sensitive permissions.
 
+For an internal source or extracted APK manifest review, run
+`python3 scripts/test-native-pilot-scope.py --android-manifest /path/to/manifest.xml --android-scoped-media`.
+The optional check flags broad gallery/storage declarations and legacy storage mode.
+It does not request permissions, run a device, or change publishing rules.
+
 ## Acceptance checklist (not yet executed)
 - iOS: clean install; allow/deny camera and notifications, verify Settings entries, scan valid/invalid QR, cancel and reopen, verify no camera remains active.
 - Android: Android 13+ allow/deny notification; provider unavailable still permits OS authorization; camera/image picker scan and cancellation; older Android notification settings; no broad photo/storage permission.

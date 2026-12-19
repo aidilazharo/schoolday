@@ -98,6 +98,22 @@ def android_manifest_violations(manifest):
             problems.append('Deferred device-control declaration: '+name)
     return problems
 
+def android_scoped_media_violations(manifest):
+    # System photo/file pickers grant access to selected items, not a gallery
+    # or filesystem. Check both old and granular Android declarations.
+    broad={'READ_EXTERNAL_STORAGE','WRITE_EXTERNAL_STORAGE','MANAGE_EXTERNAL_STORAGE',
+           'READ_MEDIA_IMAGES','READ_MEDIA_VIDEO','READ_MEDIA_AUDIO'}
+    permissions={'android.permission.'+name for name in broad}
+    problems=[]
+    for item in manifest:
+        if item.tag in {'uses-permission','uses-permission-sdk-23','uses-permission-sdk-m'}:
+            name=item.get(ANDROID_ATTRIBUTE+'name','')
+            if name in permissions:
+                problems.append('Broad Android media or storage permission: '+name)
+        if item.tag=='application' and item.get(ANDROID_ATTRIBUTE+'requestLegacyExternalStorage')=='true':
+            problems.append('Broad Android storage mode: requestLegacyExternalStorage')
+    return problems
+
 def android_world_preview_violations(manifest, variant):
     # Match fully qualified and manifest-relative component names. An
     # alias may expose the preview even if the activity itself is private.
@@ -217,6 +233,41 @@ class NativePilotScope(unittest.TestCase):
         meta.set(ANDROID_ATTRIBUTE+'name','android.accessibilityservice')
         self.assertEqual(len(android_manifest_violations(manifest)),3)
 
+    def test_android_scoped_media_cli_rejects_broad_permissions_and_legacy_storage(self):
+        source=ANDROID_ROOT/'AndroidManifest.xml'
+        manifest=ET.parse(source)
+        app=manifest.getroot().find('application')
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'merged.xml'
+            def run():
+                manifest.write(path,encoding='utf-8')
+                return subprocess.run(
+                    [sys.executable,__file__,'--android-manifest',str(path),'--android-scoped-media'],
+                    capture_output=True,text=True,check=False,
+                )
+            self.assertEqual(run().returncode,0)
+            for tag,permission in [
+                ('uses-permission','READ_MEDIA_IMAGES'),
+                ('uses-permission','READ_MEDIA_VIDEO'),
+                ('uses-permission','READ_MEDIA_AUDIO'),
+                ('uses-permission-sdk-23','READ_EXTERNAL_STORAGE'),
+                ('uses-permission-sdk-m','WRITE_EXTERNAL_STORAGE'),
+                ('uses-permission','MANAGE_EXTERNAL_STORAGE'),
+            ]:
+                name='android.permission.'+permission
+                requested=ET.SubElement(manifest.getroot(),tag,{ANDROID_ATTRIBUTE+'name':name})
+                with self.subTest(permission=name):
+                    result=run()
+                    self.assertEqual(result.returncode,1)
+                    self.assertIn(name,result.stderr)
+                manifest.getroot().remove(requested)
+            ET.SubElement(manifest.getroot(),'uses-permission',{
+                ANDROID_ATTRIBUTE+'name':'android.permission.READ_MEDIA_VISUAL_USER_SELECTED',
+            })
+            self.assertEqual(run().returncode,0)
+            app.set(ANDROID_ATTRIBUTE+'requestLegacyExternalStorage','true')
+            self.assertIn('requestLegacyExternalStorage',run().stderr)
+
     def test_ios_release_entitlements_exclude_deferred_device_controls(self):
         directory=IOS.parent
         entitlements=sorted(directory.rglob('*.entitlements'))
@@ -284,9 +335,13 @@ if __name__=='__main__':
     artifact.add_argument('--ios-entitlements',type=Path,help='Extracted iOS entitlement plist (XML or binary)')
     parser.add_argument('--android-variant',choices=['debug','release'],
                         help='Also validate the debug-only World preview boundary in this extracted manifest')
+    parser.add_argument('--android-scoped-media',action='store_true',
+                        help='Check an extracted manifest for broad gallery or storage permissions')
     args,rest=parser.parse_known_args()
     if args.android_variant and not args.android_manifest:
         parser.error('--android-variant requires --android-manifest')
+    if args.android_scoped_media and not args.android_manifest:
+        parser.error('--android-scoped-media requires --android-manifest')
     if args.android_manifest:
         try:
             manifest=ET.parse(args.android_manifest).getroot()
@@ -295,6 +350,8 @@ if __name__=='__main__':
         problems=android_manifest_violations(manifest)
         if args.android_variant:
             problems+=android_world_preview_violations(manifest,args.android_variant)
+        if args.android_scoped_media:
+            problems+=android_scoped_media_violations(manifest)
         if problems:
             parser.exit(1,'\n'.join(problems)+'\n')
         print('Packaged Android launcher and deferred device controls validated.')
