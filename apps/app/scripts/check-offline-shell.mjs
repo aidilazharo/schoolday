@@ -6,6 +6,7 @@ import {once} from 'node:events';
 import {setTimeout as delay} from 'node:timers/promises';
 import {chromium,firefox,webkit} from 'playwright';
 import {preview} from 'vite';
+import {installWorkerCacheProbe,readActiveWorkerCache} from './fixtures/worker-cache-probe.mjs';
 
 const engines={chromium,firefox,webkit,edge:chromium};
 const path=process.env.SCHOOLDAY_WEB_PATH||'/';
@@ -21,19 +22,6 @@ const workerPath=backend.pathname+'sw.js';
 // Install a read-only probe only in the local fixture's worker response.
 // The WebKit window has omitted the shell entry after a successful offline
 // navigation. Audit the active worker's cache as well as the window view.
-function installWorkerCacheProbe() {
- self.addEventListener('message',event=>{
-  const {type,nonce}=event.data??{};
-  const client=event.source;
-  if(type!=='schoolday-fixture-cache-audit'||typeof nonce!=='string'||!client)return;
-  event.waitUntil((async()=>{
-   const snapshot=await Promise.all((await caches.keys()).map(async key=>({
-    key,urls:(await (await caches.open(key)).keys()).map(request=>request.url),
-   })));
-   client.postMessage({type,nonce,snapshot});
-  })());
- });
-}
 const workerProbe='\n;('+installWorkerCacheProbe.toString()+')();\n';
 let online=true;
 // Drop every connection to the origin when offline. Browser-wide offline
@@ -175,47 +163,7 @@ async function checkPublicCache(page){
  try{
   assert.equal(await worker.evaluate(controller=>controller?.state),'activated',
    'No active shell worker for cache audit');
-  const workerSnapshot=await page.evaluate(async controller=>{
-   if(navigator.serviceWorker.controller!==controller||controller.state!=='activated'){
-    throw Error('Shell worker changed before the cache audit');
-   }
-   const serviceWorker=navigator.serviceWorker;
-   const type='schoolday-fixture-cache-audit';
-   const nonce=crypto.randomUUID();
-   return new Promise((resolve,reject)=>{
-    function cleanup(){
-     clearTimeout(timeout);
-     clearInterval(retry);
-     serviceWorker.removeEventListener('message',report);
-     serviceWorker.removeEventListener('controllerchange',changed);
-    }
-    function changed(){
-     cleanup();
-     reject(Error('Shell worker changed during the cache audit'));
-    }
-    function report(event){
-     if(event.source!==controller||event.data?.type!==type||event.data?.nonce!==nonce)return;
-     if(serviceWorker.controller!==controller)return changed();
-     cleanup();
-     if(!Array.isArray(event.data.snapshot))reject(Error('Invalid worker cache audit'));
-     else resolve(event.data.snapshot);
-    }
-    const timeout=setTimeout(()=>{
-     cleanup();
-     reject(Error('The active worker did not answer the cache audit'));
-    },5000);
-    const send=()=>{
-     if(serviceWorker.controller!==controller)return changed();
-     try{controller.postMessage({type,nonce})}
-     catch(error){cleanup();reject(error)}
-    };
-    const retry=setInterval(send,500);
-    serviceWorker.addEventListener('message',report);
-    serviceWorker.addEventListener('controllerchange',changed);
-    serviceWorker.startMessages();
-    send();
-   });
-  },worker);
+  const workerSnapshot=await page.evaluate(readActiveWorkerCache,worker);
   assert.ok(audit(workerSnapshot),'The exact public shell URL was not enumerated by the active worker');
   if(!pageHasShell)console.log('Window enumeration omitted the shell; verified exact entry in the active worker cache');
  }finally{await worker.dispose()}
