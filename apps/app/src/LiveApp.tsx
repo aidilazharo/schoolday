@@ -275,11 +275,16 @@ export function LiveApp(){
     cancel:id=>window.clearTimeout(id),
   });
   const wake=()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)poll.wake()};
+  // A history-cache restore can revive this mounted tree without a new
+  // initial check. Ordinary page loads already validate on mount.
+  const restoreFromHistory=(event:PageTransitionEvent)=>{if(event.persisted)wake()};
   window.addEventListener('focus',wake);window.addEventListener('online',wake);
+  window.addEventListener('pageshow',restoreFromHistory);
   document.addEventListener('visibilitychange',wake);
   return()=>{
     active=false;poll.stop();
     window.removeEventListener('focus',wake);window.removeEventListener('online',wake);
+    window.removeEventListener('pageshow',restoreFromHistory);
     document.removeEventListener('visibilitychange',wake);
   };
  },[restoring,session?.user.id,session?.expiresAt,sessionResults]);

@@ -20,7 +20,7 @@ const startup={id:'fixture-quiz',subject:'Mathematics',bankVersion:2,slot:1,prom
 let browser;
 try{
  browser=await chromium.launch({executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE||undefined});
- for(const delayedStatus of [200,401]){
+ for(const [delayedStatus,wakeEvent] of [[200,'focus'],[401,'online'],[200,'pageshow']]){
   const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1320,height:900}});
   let releaseOld;
   let resolveRestore;
@@ -82,10 +82,19 @@ try{
     {path:'/v1/auth/recover',body:{email:replacement.user.email}},
     {path:'/v1/auth/verify',body:{requestId,code:'111111'}},
    ]);
+   if(wakeEvent==='pageshow'){
+    // An ordinary initial page-show must not trigger a second startup check.
+    const before=restoreHits;
+    await page.evaluate(async()=>{
+     window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:false}));
+     await new Promise(resolve=>setTimeout(resolve,150));
+    });
+    assert.equal(restoreHits,before);
+   }
    revoked=true;
-   const rechecked=page.waitForResponse(r=>r.headers()['x-fixture-restore']==='revoked');
-   // Focus and network reconnect exercise separate foreground wake paths.
-   await page.evaluate(event=>window.dispatchEvent(new Event(event)),delayedStatus===200?'focus':'online');
+   const rechecked=page.waitForResponse(r=>r.headers()['x-fixture-restore']==='revoked',{timeout:3500});
+   await page.evaluate(event=>window.dispatchEvent(event==='pageshow'
+    ?new PageTransitionEvent('pageshow',{persisted:true}):new Event(event)),wakeEvent);
    assert.equal((await rechecked).status(),401);
    await profile.waitFor({state:'detached'});
    await page.getByRole('heading',{name:'Sign in',exact:true}).waitFor();
@@ -94,7 +103,7 @@ try{
    await context.close();
   }
  }
- console.log('Recovery browser fixture passed: stale results preserve the replacement account; current revocation clears the session on focus or reconnect.');
+ console.log('Recovery browser fixture passed: stale results preserve the replacement account; current revocation clears the session on focus, reconnect, or cached page restoration.');
 }finally{
  await browser?.close();
  await new Promise(resolve=>server.httpServer.close(resolve));
