@@ -1579,7 +1579,7 @@
       "area": "Messaging",
       "title": "Photo, video and document picker integration",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-019",
         "SD-053"
@@ -1587,11 +1587,12 @@
       "platform": "Android + iOS + web",
       "acceptance": "Scoped system pickers/browser file selection, no broad library access; validate content and size, preview and confirm, authorized attachment flow, cancellation and unsupported-type tests.",
       "evidence": [
-        "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending."
+        "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending.",
+        "2026-12-19: real web composer controls exercised locally with generated PNG/PDF and a mock delivery callback. Tested size/type checks, no-file and invalid replacement, preview URL cleanup, no send control without a callback, and explicit retry after rejection before a confirmed success. No live attachments, OS picker, camera, backend, or service was tested."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete. Source review identified that the iOS room document importer clears its current preview before replacement validation and read finish; fix and exercise on an appropriate iOS test environment."
     },
     {
       "id": "SD-057",
