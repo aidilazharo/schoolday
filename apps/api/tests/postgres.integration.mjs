@@ -6,7 +6,7 @@ import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 import {createAccountRoutes} from '../src/accounts.mjs';
 import {createApi} from '../src/server.mjs';
-import {recordVerifiedAdjustment,recordVerifiedPurchase} from '../src/production-settlement.mjs';
+import {hasVerifiedPurchaseAuthorization,recordVerifiedAdjustment,recordVerifiedPurchase} from '../src/production-settlement.mjs';
 import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join,sep} from 'node:path';
@@ -908,4 +908,43 @@ test('failed PostgreSQL migration rolls back data and schema, then retries witho
  await writeFile(new URL(first,directory),initial+' UPDATE migration_probe SET value=999;');
  await assert.rejects(migrate(pool,{directory}),/Migration checksum mismatch: 001-fixture\.sql/);
  assert.deepEqual(await probe(),finished);
+});
+
+test('local PostgreSQL enforces starting time, expiry, account scope and revocation for web checkout authorization',async t=>{
+ const config=databaseConfig(process.env,{allowLocalTest:true});
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ assert.ok(['127.0.0.1','localhost'].includes(config?.host)&&config.ssl===false,'disposable loopback database required');
+ const pool=new pg.Pool(config);
+ t.after(()=>pool.end());
+ const adult=randomUUID(),pending=randomUUID(),other=randomUUID(),missing=randomUUID(),now=Date.now();
+ for(const [id,adultConfirmed] of [[adult,true],[pending,false],[other,false]]){
+  await pool.query(
+   'INSERT INTO users(id,name,email,nric_digest,created,nric_adult_confirmed) VALUES($1,$2,$3,$1,$4,$5)',
+   [id,'Synthetic authorization fixture',id+'@example.invalid',now,adultConfirmed]);
+ }
+ const web=(id,time=now)=>hasVerifiedPurchaseAuthorization(pool,id,time,'stripe');
+ assert.equal(await web(missing),false);
+ assert.equal(await web(adult),true);
+ assert.equal(await web(pending),false);
+ const authorize=(id,start,expiry)=>pool.query(
+  'INSERT INTO production_payment_authorizations(user_id,verified_at,expires_at) VALUES($1,$2,$3)',[id,start,expiry]);
+
+ await authorize(pending,now+10,now+20);
+ assert.equal(await web(pending,now+9),false);
+ assert.equal(await web(pending,now+10),true);
+ assert.equal(await web(other,now+10),false,'one account must not inherit another grant');
+ assert.equal(await web(pending,now+19),true);
+ assert.equal(await web(pending,now+20),false);
+
+ await authorize(adult,now,now+100);
+ assert.equal(await web(adult,now+99),true);
+ assert.equal(await web(adult,now+100),false,'an expired restriction must not fall back to the adult grant');
+ await authorize(other,now,now+100);
+ await pool.query('UPDATE production_payment_authorizations SET revoked_at=$2 WHERE user_id=$1',[adult,now+30]);
+ assert.equal(await web(adult,now+30),false);
+ assert.equal(await web(other,now+30),true,'revoking one account must not revoke another');
+
+ // The helper must not write orders or start checkout.
+ const {rows:[{count}]}=await pool.query('SELECT count(*)::int AS count FROM production_payment_orders WHERE user_id=ANY($1)',[[adult,pending,other]]);
+ assert.equal(count,0);
 });
