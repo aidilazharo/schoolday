@@ -991,7 +991,17 @@ private struct LiveInstitutionRooms:View {
     }
     private var sidebar:some View {
         VStack(alignment:.leading,spacing:10){
-            HStack{Image(systemName:"magnifyingglass").foregroundStyle(.secondary);TextField("Search groups or institutions",text:$search).focused($searchFocused).accessibilityLabel("Search groups or institutions");if !search.isEmpty{Button{search=""}label:{Image(systemName:"xmark.circle.fill").frame(minWidth:44,minHeight:44)}.accessibilityLabel("Clear search")}}.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
+            HStack{
+                Image(systemName:"magnifyingglass").foregroundStyle(.secondary).accessibilityHidden(true)
+                TextField("Search groups or institutions",text:$search).focused($searchFocused).accessibilityLabel("Search groups or institutions")
+                if !search.isEmpty{
+                    Button{search=""}label:{
+                        Image(systemName:"xmark.circle.fill")
+                            .frame(minWidth:44,minHeight:44)
+                            .contentShape(Rectangle())
+                    }.accessibilityLabel("Clear search")
+                }
+            }.padding(10).background(.quaternary,in:RoundedRectangle(cornerRadius:12)).padding(.horizontal,12)
             if !enabled { Text("Institution rooms are not currently enabled.").foregroundStyle(.secondary).padding(16) }
             else if loading { ProgressView().padding(16) }
             else if !error.isEmpty { Text(error).padding(16) }
@@ -1193,7 +1203,17 @@ private struct LiveInstitutionThread:View {
                 }label:{Image(systemName:"ellipsis").rotationEffect(.degrees(90)).frame(width:44,height:44)}.accessibilityLabel("Chat menu")
             }.padding(.horizontal,5).padding(.vertical,4).foregroundStyle(Color.primary).tint(Color.primary).background(Color(uiColor:.systemBackground))
             Divider()
-            if showMessageSearch{HStack{Image(systemName:"magnifyingglass");TextField("Search recent messages",text:$messageSearch);Button{showMessageSearch=false;messageSearch=""}label:{Image(systemName:"xmark.circle.fill")}.accessibilityLabel("Close search")}.padding(12).background(Color(uiColor:.systemBackground))}
+            if showMessageSearch{
+                HStack{
+                    Image(systemName:"magnifyingglass").accessibilityHidden(true)
+                    TextField("Search recent messages",text:$messageSearch).accessibilityLabel("Search recent messages")
+                    Button{showMessageSearch=false;messageSearch=""}label:{
+                        Image(systemName:"xmark.circle.fill")
+                            .frame(minWidth:44,minHeight:44)
+                            .contentShape(Rectangle())
+                    }.accessibilityLabel("Close search")
+                }.padding(.horizontal,12).padding(.vertical,4).background(Color(uiColor:.systemBackground))
+            }
             if !hiddenMessageIDs.isEmpty{Button("Restore hidden messages"){hiddenMessageIDs.removeAll()}.font(.caption).padding(6)}
             ScrollViewReader{proxy in
                 ScrollView{
