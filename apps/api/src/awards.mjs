@@ -1,5 +1,6 @@
 import {leaderboardRoute} from './leaderboard.mjs';
 import {activityBalance} from './activity-games.mjs';
+import {activityPointEvents} from './activity-point-events.mjs';
 const kinds=new Set(['credentials','portfolio','career']);
 const statuses={credentials:new Set(['recorded']),portfolio:new Set(['planned','in_progress','completed']),career:new Set(['planned','applied','interview','offer','closed'])};
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
@@ -21,11 +22,9 @@ export async function awardsRoute({path,req,res,user,pool,one,body,transaction,r
   const wallet=await transaction(async db=>{
    await db.query('SET TRANSACTION ISOLATION LEVEL REPEATABLE READ READ ONLY');
    const balance=await activityBalance(db,id);
-   const {rows}=await db.query(`SELECT * FROM (
-    SELECT 'welcome' AS kind,'welcome' AS id,welcome_points AS delta,created FROM users WHERE id=$1 AND welcome_points>0
-    UNION ALL SELECT 'quiz',slot::text,delta,created FROM startup_quiz_attempts WHERE user_id=$1
-    UNION ALL SELECT 'game',id,CASE WHEN result='draw' THEN 0 WHEN (result='X' AND player_x=$1) OR (result='O' AND player_o=$1) THEN 1 ELSE -1 END,updated FROM tic_tac_toe_games WHERE result IS NOT NULL AND (player_x=$1 OR player_o=$1)
-   ) history ORDER BY created DESC,kind,id LIMIT 100`,[id]);
+   const {rows}=await db.query(`SELECT kind,id,delta,created
+    FROM (${activityPointEvents({forUser:true})}) AS history(user_id,kind,id,delta,created)
+    ORDER BY created DESC,kind,id LIMIT 100`,[id]);
    return {balance,history:rows.map(r=>({kind:r.kind,id:r.id,delta:Number(r.delta),created:Number(r.created)})),purchasedCreditsEnabled:false};
   });
   return send(res,200,wallet);

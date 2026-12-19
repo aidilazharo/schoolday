@@ -519,7 +519,9 @@
       ],
       "platform": "all",
       "acceptance": "Atomic idempotent transfers, limits, balance validation, no unverified offline settlement. Reconcile automatic rankings and wallet against one authoritative activity points calculation; exclude purchased sandbox credits, test welcome points and scoring.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: wallet balance, ranking and activity API now use the same non-cash event sources. A disposable PostgreSQL fixture checked X and O outcomes, wrong answers, ties, truncated recent history, and exclusion of synthetic sandbox credits. No production data, provider, transfer or deployment was used."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",

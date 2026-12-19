@@ -6,6 +6,7 @@ import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 import {createAccountRoutes} from '../src/accounts.mjs';
 import {createApi} from '../src/server.mjs';
+import {activityBalance} from '../src/activity-games.mjs';
 import {hasVerifiedPurchaseAuthorization,recordVerifiedAdjustment,recordVerifiedPurchase} from '../src/production-settlement.mjs';
 import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -314,6 +315,21 @@ test('self-join community groups serialize first five admins and require four un
   assert.equal((await call(join,{institutionId:'synthetic-community'},member.token)).data.role,'member');
 });
 
+test('activity balance supports databases before quiz and games are installed',async()=>{
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ const db=new pg.Client(databaseConfig(process.env,{allowLocalTest:true}));
+ await db.connect();
+ try{
+  await db.query('BEGIN');
+  await db.query('SET LOCAL search_path=pg_temp');
+  await db.query('CREATE TEMP TABLE users(id text PRIMARY KEY)');
+  assert.equal(await activityBalance(db,'earlier-fixture'),0);
+  await db.query(`CREATE TEMP TABLE startup_quiz_attempts(user_id text,slot bigint,delta bigint,created bigint);
+   INSERT INTO startup_quiz_attempts VALUES('earlier-fixture',1,-1,1),('other-fixture',1,1,1)`);
+  assert.equal(await activityBalance(db,'earlier-fixture'),-1);
+  assert.equal(await activityBalance(db,'other-fixture'),1);
+ }finally{try{await db.query('ROLLBACK')}finally{await db.end()}}
+});
 test('welcome points granted once and concurrent tic-tac-toe winning moves settle exactly once',async t=>{
  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
  const pool=new pg.Pool({...databaseConfig(process.env,{allowLocalTest:true}),query_timeout:10000});
@@ -442,6 +458,31 @@ test('welcome points granted once and concurrent tic-tac-toe winning moves settl
  assert.equal((await call(rank+'/profile/'+leaders[0].id,undefined,a)).status,404);
  assert.equal((await call(rank+'/visibility',{enabled:false},a)).data.automatic,true);
  assert.deepEqual((await call(rank,undefined,c)).data.leaders,leaders);
+ // 104 synthetic quiz results make recent history a strict subset of the
+ // ledger. The same viewer also has an O win and unrelated sandbox credits.
+ const {rows:pointsAccounts}=await pool.query("SELECT id,email FROM users WHERE email IN ('tic-1@example.invalid','tic-2@example.invalid') ORDER BY email");
+ const [first,second]=pointsAccounts.map(r=>r.id);
+ const pointsAt=Date.now()+1000;
+ await pool.query(`INSERT INTO startup_quiz_attempts(user_id,slot,correct,delta,created)
+  SELECT $1,-n,n<=76,CASE WHEN n<=76 THEN 1 ELSE -1 END,$2::bigint+n FROM generate_series(1,104) n`,[first,pointsAt]);
+ await pool.query(`INSERT INTO tic_tac_toe_games(id,player_x,player_o,result,created,updated)
+  VALUES('activity-parity-o-win',$1,$2,'O',$3,$3)`,[second,first,pointsAt]);
+ await pool.query(`INSERT INTO sandbox_payment_orders(id,user_id,product_id,credits,amount_sen,provider,status,created)
+  VALUES('activity-parity-paid',$1,'points_100',100,1000,'stripe','paid',$2)`,[first,pointsAt]);
+ await pool.query(`INSERT INTO sandbox_payment_ledger(order_id,kind,delta,created)
+  VALUES('activity-parity-paid','credit',100,$1)`,[pointsAt]);
+ const bounded=await call(awards+'/wallet',undefined,a);
+ assert.equal(bounded.status,200);
+ assert.equal(bounded.data.history.length,100);
+ assert.ok(bounded.data.history.every(r=>r.kind==='quiz'));
+ assert.equal(bounded.data.history.reduce((subtotal,r)=>subtotal+r.delta,0),44);
+ assert.equal(bounded.data.balance,150);
+ assert.equal(await bal(a),150);
+ assert.equal((await call(rank,undefined,a)).data.leaders.find(r=>r.fullName==='GAME TESTER 1').points,150);
+ assert.equal(await bal(b),98);
+ const otherWallet=(await call(awards+'/wallet',undefined,b)).data;
+ assert.equal(otherWallet.balance,98);
+ assert.equal(otherWallet.history.find(r=>r.id==='activity-parity-o-win').delta,-1);
  const learn='/v1/auth/learn';
  const study={id:'ac1d0000-0000-4000-8000-000000000077',kind:'tasks',title:'Synthetic task',subject:'Science',notes:'Private note',link:'https://example.invalid/resource',dueDate:'2027-01-01',status:'pending'};
  assert.equal((await call(learn+'/records',undefined)).status,401);
