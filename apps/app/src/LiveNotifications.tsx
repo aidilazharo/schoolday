@@ -34,9 +34,11 @@ export function LiveNotifications({token,account,request}:{token:string;account:
   if(current!=='default')return;
   permissionInFlight.current=true;setRequestingPermission(true);setError('');setNotice('');
   try{
-   const value=await Notification.requestPermission();
-   setPermission(value);
-   if(value==='granted')setNotice('Browser permission allowed. Register push when the service is ready.');
+   const result=await Notification.requestPermission();
+   // The user can change site settings while the prompt result is pending.
+   const latest=browserPermission();
+   setPermission(latest);
+   if(result==='granted'&&latest==='granted')setNotice('Browser permission allowed. Register push when the service is ready.');
   }catch{setPermission(browserPermission());setError('Browser notification permission unavailable.')}
   finally{permissionInFlight.current=false;setRequestingPermission(false)}
  }
@@ -115,7 +117,12 @@ export function PushPermissionOnboarding({token,account,request}:{token:string;a
   const current=browserPermission();setPermission(current);
   if(!available()||current!=='default'||promptInFlight.current)return;
   promptInFlight.current=true;setBusy(true);
-  try{const p=await Notification.requestPermission();setPermission(p);if(p==='granted')await register()}
+  try{
+   const result=await Notification.requestPermission();
+   const latest=browserPermission();
+   setPermission(latest);
+   if(result==='granted'&&latest==='granted')await register();
+  }
   catch{setPermission(browserPermission());setNotice('Notifications unavailable. Check browser site settings and try again.')}
   finally{promptInFlight.current=false;setBusy(false)}
  }

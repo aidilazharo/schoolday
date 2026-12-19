@@ -43,9 +43,15 @@ const server=await createServer({
     };
     window.holdFixtureSubscription=false;
     window.fixtureRelease=()=>{const resolve=late;late=null;resolve()};
+    let finishPrompt;
+    window.finishFixturePrompt=value=>{const resolve=finishPrompt;finishPrompt=null;resolve(value)};
     class SyntheticNotification{
      static get permission(){return permission;}
-     static async requestPermission(){prompts++;permission='denied';return permission;}
+     static async requestPermission(){
+      prompts++;
+      if(window.holdFixturePrompt)return new Promise(resolve=>{finishPrompt=resolve});
+      permission='denied';return permission;
+     }
     }
     window.fixtureNotificationSupport=supported=>{
      Object.defineProperty(window,'Notification',{configurable:true,value:supported?SyntheticNotification:undefined});
@@ -187,9 +193,34 @@ try{
  await onboarding.getByText('Allow notifications in browser site settings.').waitFor();
  assert.deepEqual(await onboarding.evaluate(()=>window.fixture()),{prompts:0,lookups:1,registrations:0,waiting:false});
  await onboarding.close();
+
+ // The OS setting can change after the result of a prompt was captured
+ // but before the pending promise settles. Do not restore an old grant.
+ for(const surface of ['settings','onboarding']){
+  const delayed=await context.newPage();
+  delayed.on('pageerror',error=>errors.push(error.message));
+  await delayed.goto(new URL(html+(surface==='onboarding'?'?onboarding=1':''),origin).href);
+  await delayed.evaluate(()=>{window.holdFixturePrompt=true;window.fixtureReady()});
+  const settings=delayed.getByRole('region',{name:'Notifications',exact:true});
+  const setup=delayed.getByRole('region',{name:'Notification setup'});
+  const consent=surface==='settings'?settings.getByRole('button',{name:'Allow notifications',exact:true}):setup.getByRole('button',{name:'Enable notifications',exact:true});
+  const denied=surface==='settings'?settings.getByRole('status').filter({hasText:'Blocked in browser settings'}):setup.getByText('Allow notifications in browser site settings.');
+  await consent.click();
+  await delayed.waitForFunction(()=>window.fixture().prompts===1);
+  await delayed.evaluate(()=>window.fixturePermission('denied','permissionchange'));
+  await denied.waitFor();
+  await delayed.evaluate(async()=>{
+   window.finishFixturePrompt('granted');
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  });
+  assert.ok(await denied.isVisible(),surface+' must keep displaying the current blocked browser permission');
+  assert.equal(await delayed.getByText('Browser permission allowed.',{exact:false}).count(),0);
+  assert.deepEqual(await delayed.evaluate(()=>window.fixture()),{prompts:1,lookups:0,registrations:0,waiting:false});
+  await delayed.close();
+ }
  assert.deepEqual(errors,[]);
  assert.deepEqual(external,[]);
- console.log('Web notification permission: explicit prompt, unsupported/blocked states, settings refresh and revocation in Settings and onboarding passed.');
+ console.log('Web notification permission: explicit prompt, unsupported/blocked states, settings refresh, revocation, and stale prompt handling in Settings and onboarding passed.');
 }finally{
  await browser?.close();
  await server.close();
