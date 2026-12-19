@@ -11,7 +11,9 @@ Private conversation pairing QR input is opt-in. iOS uses VisionKit's live QR sc
 On web, switching away from a visible scan, leaving the page, or disabling the
 scanner now stops every acquired camera track and ignores late scans or camera
 requests. Returning does not restart the camera. Users can explicitly retry
-or paste a code. Run `node scripts/check-pairing-camera-lifecycle.mjs` from
+or paste a code. If the browser has not completed a camera request after
+30 seconds, the scanner stops waiting and discards any late camera stream.
+The browser controls whether its permission prompt stays open. Run `node scripts/check-pairing-camera-lifecycle.mjs` from
 `apps/app` for a synthetic browser test; it does not access a real camera or
 perform a join.
 

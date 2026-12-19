@@ -207,9 +207,29 @@ try{
  await page.getByRole('status').filter({hasText:'Code scanned. Review it before joining.'}).waitFor();
  assert.deepEqual(await stats(),{requests:13,stops:12,decoded:9,delivered:4,audioRequested:false});
 
+ // A browser permission request can stay unresolved indefinitely. End
+ // our wait, allow an explicit retry and release the late stream unused.
+ await page.evaluate(()=>window.fixture.mode('pending'));
+ await scan.click();
+ await page.waitForFunction(()=>window.fixture.stats().requests===14);
+ await page.clock.fastForward(30001);
+ await page.getByRole('status').filter({hasText:'Camera request timed out.'}).waitFor({timeout:3000});
+ await stop.waitFor({state:'detached'});
+ assert.equal(await page.locator('video').evaluate(video=>video.srcObject),null);
+ assert.deepEqual(await stats(),{requests:14,stops:12,decoded:9,delivered:4,audioRequested:false});
+ await page.evaluate(()=>window.fixture.mode('stream'));
+ await scan.click();
+ await page.waitForFunction(()=>window.fixture.stats().decoded===10);
+ await page.evaluate(()=>window.fixture.releaseMedia());
+ await page.waitForFunction(()=>window.fixture.stats().stops===13);
+ assert.equal(await page.locator('video').evaluate(video=>video.srcObject!==null),true);
+ await page.evaluate(()=>window.fixture.finishScan());
+ await page.getByRole('status').filter({hasText:'Code scanned. Review it before joining.'}).waitFor();
+ assert.deepEqual(await stats(),{requests:15,stops:14,decoded:10,delivered:5,audioRequested:false});
+
  assert.deepEqual(outbound,[]);
  assert.deepEqual(errors,[]);
- console.log('Synthetic QR camera passed: explicit request, denial, hidden tab, disabled pending stream, pagehide, unmount, camera interruption, preview and decode deadlines, and explicit recovery.');
+ console.log('Synthetic QR camera passed: explicit request, denial, hidden tab, disabled pending stream, pagehide, unmount, camera interruption, request, preview and decode deadlines, and explicit recovery.');
 }finally{
  await browser?.close();
  await server.close();

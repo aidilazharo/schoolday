@@ -1,7 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 type Detector={detect(source:HTMLVideoElement|ImageBitmap):Promise<{rawValue:string}[]>};
 type DetectorConstructor=new(options:{formats:string[]})=>Detector;
-const PREVIEW_START_TIMEOUT_MS=10_000,SCAN_TIMEOUT_MS=60_000;
+const CAMERA_REQUEST_TIMEOUT_MS=30_000,PREVIEW_START_TIMEOUT_MS=10_000,SCAN_TIMEOUT_MS=60_000;
 const detectorClass=()=> (globalThis as typeof globalThis & {BarcodeDetector?:DetectorConstructor}).BarcodeDetector;
 const valid=(value:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$/i.test(value.trim());
 export function PairingQrScanner({disabled,onCode}:{disabled:boolean;onCode:(code:string)=>void}){
@@ -33,8 +33,14 @@ export function PairingQrScanner({disabled,onCode}:{disabled:boolean;onCode:(cod
   release();const run=generation.current;running.current=true;setNotice('');setActive(true);
   try{
    const detector=new C({formats:['qr_code']});
+   // The browser owns its permission dialog; ending our wait does not dismiss it.
+   timer.current=window.setTimeout(()=>{
+    if(!alive.current||run!==generation.current)return;
+    stop();setNotice('Camera request timed out. Close any browser camera prompt, then retry or paste the code.');
+   },CAMERA_REQUEST_TIMEOUT_MS);
    const media=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:'environment'}},audio:false});
    if(!alive.current||run!==generation.current){media.getTracks().forEach(t=>t.stop());return}
+   if(timer.current!==null){clearTimeout(timer.current);timer.current=null}
    if(document.visibilityState!=='visible'){media.getTracks().forEach(t=>t.stop());stopForContext();return}
    stream.current=media;const element=video.current;if(!element)throw Error('Camera unavailable');
    const tracks=media.getTracks();
