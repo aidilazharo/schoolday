@@ -2177,6 +2177,7 @@
       "platform": "iOS",
       "acceptance": "Widget and local study, assessment, quiz and media phases; verify real device lifecycle, expiry, background, Lock Screen privacy, signed widget and accessibility.",
       "evidence": [
+        "2026-12-19: local iOS packaging checks exercised all 16 combinations of push, notification service and Live Activity flags using fake archive arguments. Fictional plist profiles verified widget-only mapping, rejection of mismatched team/bundle, expired and non-distribution profiles, and unchanged other profile mappings. Host and WidgetKit version metadata matched. No signing, certificates, Xcode, physical device or publishing was used.",
         "apps/ios/Schoolday/SchooldayLiveActivities.swift",
         "apps/ios/SchooldayLiveActivityWidget/SchooldayLiveActivityWidget.swift",
         "apps/ios/SchooldayTests/LiveActivityTests.swift",
