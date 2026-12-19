@@ -5,9 +5,40 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **853**. Release groups: **111**.
+Tracked source commits: **864**. Release groups: **113**.
 
 ## Unreleased
+
+### Documentation
+
+- docs(backlog): record pending offline join preservation test [skip ci]
+
+## schoolday-published/web/v0.0.459/74498a5645196306030b4b7487fb3cf52fc36bbc
+
+Status: **tagged** · 6 commits · [Source](https://github.com/aidilazharo/schoolday/commit/74498a5645196306030b4b7487fb3cf52fc36bbc)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): track group chat heading accessibility [skip ci]
+- docs(backlog): record exact chat accessibility CI results [skip ci]
+- docs(backlog): record notification lifecycle coverage for SD-025 [skip ci]
+
+### Build, testing and maintenance
+
+- test(notifications): cover opt-out, device handoff and logout in PostgreSQL
+- test(web): guard queued joins through browser storage settings
+
+### Fixes
+
+- fix(notifications): stop retrying malformed saved Web Push subscriptions
+
+## schoolday-published/android/v0.0.447/2118d272e31b0348cb68c85d4cccdf1a059ab8aa / schoolday-published/web/v0.0.458/2118d272e31b0348cb68c85d4cccdf1a059ab8aa
+
+Status: **tagged** · 11 commits · [Source](https://github.com/aidilazharo/schoolday/commit/2118d272e31b0348cb68c85d4cccdf1a059ab8aa)
+
+Platform publishing markers: android, web
 
 ### Documentation
 
@@ -15,15 +46,19 @@ Tracked source commits: **853**. Release groups: **111**.
 - docs(backlog): record hosted signed quiz checkpoint pass [skip ci]
 - docs(backlog): record Live Activity simulator checks [skip ci]
 - docs(backlog): record disposable database cleanup checks [skip ci]
+- docs(backlog): record PostgreSQL shutdown race regression [skip ci]
+- docs(backlog): record passing SD-002 backup restore CI [skip ci]
 
 ### Fixes
 
 - fix(ios): hide outdated Live Activity progress
 - docs(backlog): record iOS stale activity display fix [skip ci]
+- fix(accessibility): wrap long institution chat titles across platforms
 
 ### Build, testing and maintenance
 
 - test(db): reliably remove disposable backup fixtures with lingering clients
+- test(db): wait for fixture pools to disconnect before forced cleanup
 
 ## schoolday-published/web/v0.0.457/9059a528d5e4ed51e527f9d5d829df52c6afb10c
 

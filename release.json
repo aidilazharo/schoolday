@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 853,
+  "total_commit_count": 864,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -8602,69 +8602,192 @@
           "test(quiz): verify signed offline checkpoint across Chromium restart"
         ]
       }
+    },
+    {
+      "source_sha": "2118d272e31b0348cb68c85d4cccdf1a059ab8aa",
+      "tags": [
+        "schoolday-published/android/v0.0.447/2118d272e31b0348cb68c85d4cccdf1a059ab8aa",
+        "schoolday-published/web/v0.0.458/2118d272e31b0348cb68c85d4cccdf1a059ab8aa"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 11,
+      "commits": [
+        {
+          "sha": "3d5203e6a96805f953cb9fe8a8da9833e1b6c2aa",
+          "date": "2026-12-19T04:50:45+08:00",
+          "subject": "docs(backlog): record signed quiz restart verification [skip ci]"
+        },
+        {
+          "sha": "15abff8f69a2588c17352599d4a4ca0ac9266e3e",
+          "date": "2026-12-19T05:07:04+08:00",
+          "subject": "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]"
+        },
+        {
+          "sha": "2c3bc68f22c01108457957522ffe26909fcaa1c2",
+          "date": "2026-12-19T05:08:10+08:00",
+          "subject": "fix(ios): hide outdated Live Activity progress"
+        },
+        {
+          "sha": "7be04c8ff925905a8a9869949781d9a0c6d9a83a",
+          "date": "2026-12-19T05:08:16+08:00",
+          "subject": "docs(backlog): record iOS stale activity display fix [skip ci]"
+        },
+        {
+          "sha": "1bb5cf4fb93e969e1612cf95fa276102e8f5bd6d",
+          "date": "2026-12-19T05:45:11+08:00",
+          "subject": "docs(backlog): record Live Activity simulator checks [skip ci]"
+        },
+        {
+          "sha": "9d2fe513e1baa0f6fed028c25fa8a185f2ad14be",
+          "date": "2026-12-19T05:47:08+08:00",
+          "subject": "test(db): reliably remove disposable backup fixtures with lingering clients"
+        },
+        {
+          "sha": "01092811343d6d976aba413ae389ef62e545911b",
+          "date": "2026-12-19T05:47:15+08:00",
+          "subject": "docs(backlog): record disposable database cleanup checks [skip ci]"
+        },
+        {
+          "sha": "9f5365428897f5190a2e9bff8407ccfb734f48f2",
+          "date": "2026-12-19T08:05:23+08:00",
+          "subject": "test(db): wait for fixture pools to disconnect before forced cleanup"
+        },
+        {
+          "sha": "89a89cbe4f314653e6c8eb5005ca1243e25848f1",
+          "date": "2026-12-19T08:05:30+08:00",
+          "subject": "docs(backlog): record PostgreSQL shutdown race regression [skip ci]"
+        },
+        {
+          "sha": "5fe8874b9325f6703d401a34efe06c29113676c4",
+          "date": "2026-12-19T09:17:49+08:00",
+          "subject": "docs(backlog): record passing SD-002 backup restore CI [skip ci]"
+        },
+        {
+          "sha": "2118d272e31b0348cb68c85d4cccdf1a059ab8aa",
+          "date": "2026-12-19T09:19:48+08:00",
+          "subject": "fix(accessibility): wrap long institution chat titles across platforms"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record signed quiz restart verification [skip ci]",
+        "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]",
+        "fix(ios): hide outdated Live Activity progress",
+        "docs(backlog): record iOS stale activity display fix [skip ci]",
+        "docs(backlog): record Live Activity simulator checks [skip ci]",
+        "test(db): reliably remove disposable backup fixtures with lingering clients",
+        "docs(backlog): record disposable database cleanup checks [skip ci]",
+        "test(db): wait for fixture pools to disconnect before forced cleanup",
+        "docs(backlog): record PostgreSQL shutdown race regression [skip ci]",
+        "docs(backlog): record passing SD-002 backup restore CI [skip ci]",
+        "fix(accessibility): wrap long institution chat titles across platforms"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record signed quiz restart verification [skip ci]",
+          "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]",
+          "docs(backlog): record Live Activity simulator checks [skip ci]",
+          "docs(backlog): record disposable database cleanup checks [skip ci]",
+          "docs(backlog): record PostgreSQL shutdown race regression [skip ci]",
+          "docs(backlog): record passing SD-002 backup restore CI [skip ci]"
+        ],
+        "Fixes": [
+          "fix(ios): hide outdated Live Activity progress",
+          "docs(backlog): record iOS stale activity display fix [skip ci]",
+          "fix(accessibility): wrap long institution chat titles across platforms"
+        ],
+        "Build, testing and maintenance": [
+          "test(db): reliably remove disposable backup fixtures with lingering clients",
+          "test(db): wait for fixture pools to disconnect before forced cleanup"
+        ]
+      }
+    },
+    {
+      "source_sha": "74498a5645196306030b4b7487fb3cf52fc36bbc",
+      "tags": [
+        "schoolday-published/web/v0.0.459/74498a5645196306030b4b7487fb3cf52fc36bbc"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 6,
+      "commits": [
+        {
+          "sha": "7776217a234c33446ec9d647ce4c0957762316bc",
+          "date": "2026-12-19T09:19:54+08:00",
+          "subject": "docs(backlog): track group chat heading accessibility [skip ci]"
+        },
+        {
+          "sha": "1a1ef41371e4f778e10ba8c74624417542bc45e0",
+          "date": "2026-12-19T09:44:31+08:00",
+          "subject": "docs(backlog): record exact chat accessibility CI results [skip ci]"
+        },
+        {
+          "sha": "cfcf813bde1ff194beec17b33255e32755bfec8d",
+          "date": "2026-12-19T09:46:58+08:00",
+          "subject": "test(notifications): cover opt-out, device handoff and logout in PostgreSQL"
+        },
+        {
+          "sha": "2a4136aed571b251b93b06b08154cc18901f637d",
+          "date": "2026-12-19T09:47:04+08:00",
+          "subject": "docs(backlog): record notification lifecycle coverage for SD-025 [skip ci]"
+        },
+        {
+          "sha": "75cb64e7074c321d3ac9f76fcd5f70ef9dc447a2",
+          "date": "2026-12-19T09:52:35+08:00",
+          "subject": "fix(notifications): stop retrying malformed saved Web Push subscriptions"
+        },
+        {
+          "sha": "74498a5645196306030b4b7487fb3cf52fc36bbc",
+          "date": "2026-12-19T09:53:45+08:00",
+          "subject": "test(web): guard queued joins through browser storage settings"
+        }
+      ],
+      "changes": [
+        "docs(backlog): track group chat heading accessibility [skip ci]",
+        "docs(backlog): record exact chat accessibility CI results [skip ci]",
+        "test(notifications): cover opt-out, device handoff and logout in PostgreSQL",
+        "docs(backlog): record notification lifecycle coverage for SD-025 [skip ci]",
+        "fix(notifications): stop retrying malformed saved Web Push subscriptions",
+        "test(web): guard queued joins through browser storage settings"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): track group chat heading accessibility [skip ci]",
+          "docs(backlog): record exact chat accessibility CI results [skip ci]",
+          "docs(backlog): record notification lifecycle coverage for SD-025 [skip ci]"
+        ],
+        "Build, testing and maintenance": [
+          "test(notifications): cover opt-out, device handoff and logout in PostgreSQL",
+          "test(web): guard queued joins through browser storage settings"
+        ],
+        "Fixes": [
+          "fix(notifications): stop retrying malformed saved Web Push subscriptions"
+        ]
+      }
     }
   ],
   "unreleased": {
-    "commit_count": 7,
+    "commit_count": 1,
     "commits": [
       {
-        "sha": "3d5203e6a96805f953cb9fe8a8da9833e1b6c2aa",
-        "date": "2026-12-19T04:50:45+08:00",
-        "subject": "docs(backlog): record signed quiz restart verification [skip ci]"
-      },
-      {
-        "sha": "15abff8f69a2588c17352599d4a4ca0ac9266e3e",
-        "date": "2026-12-19T05:07:04+08:00",
-        "subject": "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]"
-      },
-      {
-        "sha": "2c3bc68f22c01108457957522ffe26909fcaa1c2",
-        "date": "2026-12-19T05:08:10+08:00",
-        "subject": "fix(ios): hide outdated Live Activity progress"
-      },
-      {
-        "sha": "7be04c8ff925905a8a9869949781d9a0c6d9a83a",
-        "date": "2026-12-19T05:08:16+08:00",
-        "subject": "docs(backlog): record iOS stale activity display fix [skip ci]"
-      },
-      {
-        "sha": "1bb5cf4fb93e969e1612cf95fa276102e8f5bd6d",
-        "date": "2026-12-19T05:45:11+08:00",
-        "subject": "docs(backlog): record Live Activity simulator checks [skip ci]"
-      },
-      {
-        "sha": "9d2fe513e1baa0f6fed028c25fa8a185f2ad14be",
-        "date": "2026-12-19T05:47:08+08:00",
-        "subject": "test(db): reliably remove disposable backup fixtures with lingering clients"
-      },
-      {
-        "sha": "01092811343d6d976aba413ae389ef62e545911b",
-        "date": "2026-12-19T05:47:15+08:00",
-        "subject": "docs(backlog): record disposable database cleanup checks [skip ci]"
+        "sha": "b1d58bd7094436da69775a6230b81d933599aeb5",
+        "date": "2026-12-19T09:53:50+08:00",
+        "subject": "docs(backlog): record pending offline join preservation test [skip ci]"
       }
     ],
     "changes": [
-      "docs(backlog): record signed quiz restart verification [skip ci]",
-      "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]",
-      "fix(ios): hide outdated Live Activity progress",
-      "docs(backlog): record iOS stale activity display fix [skip ci]",
-      "docs(backlog): record Live Activity simulator checks [skip ci]",
-      "test(db): reliably remove disposable backup fixtures with lingering clients",
-      "docs(backlog): record disposable database cleanup checks [skip ci]"
+      "docs(backlog): record pending offline join preservation test [skip ci]"
     ],
     "changes_by_category": {
       "Documentation": [
-        "docs(backlog): record signed quiz restart verification [skip ci]",
-        "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]",
-        "docs(backlog): record Live Activity simulator checks [skip ci]",
-        "docs(backlog): record disposable database cleanup checks [skip ci]"
-      ],
-      "Fixes": [
-        "fix(ios): hide outdated Live Activity progress",
-        "docs(backlog): record iOS stale activity display fix [skip ci]"
-      ],
-      "Build, testing and maintenance": [
-        "test(db): reliably remove disposable backup fixtures with lingering clients"
+        "docs(backlog): record pending offline join preservation test [skip ci]"
       ]
     }
   },
