@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {createServer} from 'vite';
+import {text} from 'node:stream/consumers';
 
 const html='/__sd-event.html',entry='/__sd-event.mjs',id='\0sd-event';
 const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hmr:false},
@@ -29,17 +30,40 @@ try{
  const url=new URL(html,server.resolvedUrls.local[0]);
  browser=await chromium.launch(process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE?{executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE}:{});
  for(const timezoneId of ['America/New_York','Asia/Kuala_Lumpur']){
-  const page=await browser.newPage({timezoneId,locale:'en-US',serviceWorkers:'block'});
-  await page.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());
+  const page=await browser.newPage({timezoneId,locale:'en-US',serviceWorkers:'block',acceptDownloads:true});
+  const downloads=[],egress=[],requests=[];
+  page.on('download',download=>downloads.push(download));
+  await page.route('**/*',route=>{
+   const request=route.request(),target=new URL(request.url());
+   if(target.protocol==='blob:'&&target.origin===url.origin)return route.continue();
+   requests.push(request.url());
+   if(target.origin===url.origin)return route.continue();
+   egress.push(request.url());
+   return route.abort();
+  });
   await page.clock.install({time:new Date('2026-02-01T00:00:00Z')});
   await page.goto(url.href);
   const dialog=page.getByRole('dialog',{name:'Create event'});
   const add=dialog.getByRole('button',{name:'Add draft',exact:true});
+  const calendar=dialog.getByRole('button',{name:'Download calendar file',exact:true});
+  const downloadCalendar=async()=>{
+   const requestCount=requests.length;
+   const before=await page.evaluate(()=>window.fixtureDrafts.length);
+   const [download]=await Promise.all([page.waitForEvent('download'),calendar.click()]);
+   assert.equal(download.suggestedFilename(),'schoolday-event.ics');
+   const stream=await download.createReadStream();
+   assert.ok(stream,'Calendar file is readable');
+   const contents=await text(stream);
+   assert.equal(requests.length,requestCount,'Calendar export must not make network requests');
+   assert.equal(await page.evaluate(()=>window.fixtureDrafts.length),before,'Calendar export must not submit a draft');
+   return contents;
+  };
   const starts=dialog.getByLabel('Starts',{exact:true});
   await dialog.getByLabel('Event name').fill('Synthetic event');
   await starts.fill('2026-03-08T02:30');
   if(timezoneId==='America/New_York'){
    assert.equal(await add.isDisabled(),true,'A nonexistent spring-forward time cannot be added');
+   assert.equal(await calendar.isDisabled(),true,'A nonexistent spring-forward time cannot be exported');
    await dialog.getByText('That start time does not exist in your time zone. Choose another time.',{exact:true}).waitFor();
    await starts.fill('2026-11-01T01:30');
    await dialog.getByText('Time zone: America/New_York (UTC-04:00)',{exact:true}).waitFor();
@@ -53,7 +77,18 @@ try{
   }else{
    assert.equal(await add.isEnabled(),true,'The same wall time exists in Malaysia');
   }
+  const calendarFile=await downloadCalendar();
+  assert.match(calendarFile,/^BEGIN:VCALENDAR\r?$/m);
+  assert.match(calendarFile,/^SUMMARY:Synthetic event\r?$/m);
+  if(timezoneId==='America/New_York'){
+   assert.match(calendarFile,/^DTSTART:20261101T053000Z\r?$/m);
+   assert.match(calendarFile,/^DTEND:20261101T073000Z\r?$/m);
+  }else{
+   assert.match(calendarFile,/^DTSTART:20260307T183000Z\r?$/m);
+   assert.doesNotMatch(calendarFile,/^DTEND(?:[:;])/m);
+  }
   await add.click();
+  assert.equal(downloads.length,1,'Adding a text draft must not download a calendar file');
   const drafts=await page.evaluate(()=>window.fixtureDrafts);
   assert.equal(drafts.length,1);
   const draft=drafts[0];
@@ -91,11 +126,20 @@ try{
   await add.click();
   await dialog.getByRole('alert').filter({hasText:'Choose an event start time in the future.'}).waitFor();
   assert.equal(await page.evaluate(()=>window.fixtureDrafts.length),1,'An expired start cannot add a second draft');
+  await starts.fill('2026-12-24T10:00');
+  assert.equal(await calendar.isEnabled(),true);
+  await page.clock.setSystemTime(new Date('2026-12-25T00:00:00Z'));
+  assert.equal(await calendar.isEnabled(),true,'A stale enabled download button is still rendered');
+  await calendar.click();
+  await dialog.getByRole('alert').filter({hasText:'Choose an event start time in the future.'}).waitFor();
+  assert.equal(downloads.length,1,'An expired start cannot download a calendar file');
+  assert.equal(await page.evaluate(()=>window.fixtureDrafts.length),1,'Rejected calendar export cannot add a draft');
+  assert.deepEqual(egress,[],'Synthetic fixture attempted no external network traffic');
   await starts.fill('2026-12-28T10:00');
   assert.equal(await dialog.getByRole('alert').count(),0);
   await page.close();
  }
- console.log('Event drafts: nonexistent local times are rejected, actual offsets are visible, end defaults are safe, stale starts are rejected, and no event was published.');
+ console.log('Event drafts: nonexistent local times are rejected, actual offsets are visible, end defaults are safe, stale starts are rejected, calendar export stays local, and no event was published.');
 }finally{
  await browser?.close();
  await server.close();
