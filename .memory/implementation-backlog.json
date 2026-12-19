@@ -1037,6 +1037,7 @@
       "platform": "API",
       "acceptance": "Async PostgreSQL queries, isolated transactions, receipt and ledger concurrency tests, verified data reconciliation, backup and rollback before cutover.",
       "evidence": [
+        "2026-12-19: disposable SQLite/PostgreSQL fixtures independently checked wallet order ownership. Identical incorrect rows failed in both stores, single-sided defects identified the correct store, and restoring the links returned parity. No real ledger, provider, balance adjustment or cutover was used.",
         "2026-12-19: independently seeded SQLite and disposable PostgreSQL account comparisons now catch changed synthetic names, emails and opaque fixture values with equal row counts. Restoring each field reconciles again. No real account, identity operation, import or cutover occurred.",
         "2026-12-19: disposable PostgreSQL exercised the real migration runner with synthetic SQL: a failed step rolled back both data and schema changes, earlier applied work stayed intact, corrected retry applied once, and edited applied files were rejected. No live database, backup restore or cutover was rehearsed.",
         "2026-12-19: disposable PostgreSQL showed a synthetic duplicate receipt and refund waited behind an uncommitted order, persisted exactly one order and one refund, and replayed the same remaining credit without touching legacy or sandbox balances. No provider, checkout, real receipt or live database was used.",

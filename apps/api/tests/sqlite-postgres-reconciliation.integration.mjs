@@ -33,6 +33,10 @@ function sqliteRows(db,sql) {
  return statement.all();
 }
 const normal = rows => rows.map(row=>Object.fromEntries(Object.entries(row).map(([field,value])=>[field,typeof value==='bigint'?value.toString():value])));
+// Compare referential ownership independently of row equality. The same
+// bad reference in both fixture stores is not a successful reconciliation.
+const invalidLedgerOwnership=`SELECT 1 FROM point_ledger l LEFT JOIN point_orders o ON o.id=l.order_id
+ WHERE o.id IS NULL OR o.user_id IS NULL OR l.user_id IS NULL OR o.user_id<>l.user_id LIMIT 1`;
 async function differingRelations(sqlite,db) {
  const different=[];
  for(const [label,sql] of Object.entries(comparisons)){
@@ -40,6 +44,8 @@ async function differingRelations(sqlite,db) {
   const target=normal((await db.query(sql)).rows);
   if(JSON.stringify(legacy)!==JSON.stringify(target))different.push(label);
  }
+ if(sqlite.prepare(invalidLedgerOwnership).get())different.push('sqliteLedgerOwnership');
+ if((await db.query(invalidLedgerOwnership)).rowCount)different.push('postgresLedgerOwnership');
  return different;
 }
 // Compare metadata only. New source tables and new columns on either mapped
@@ -128,11 +134,20 @@ test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when
    assert.equal((await db.query(restore)).rowCount,1);
    assert.deepEqual(await differingRelations(legacy,db),[]);
   }
-  await db.query("DELETE FROM point_ledger");
-  await db.query("INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES ('fixture-credit-a','fixture-a','fixture-order-b','credit',100,1),('fixture-credit-b','fixture-b','fixture-order-a','credit',100,2)");
-  assert.deepEqual(await differingRelations(legacy,db),['ledger'],'equal balances and row counts cannot make swapped order links reconcile');
+  const swap="UPDATE point_ledger SET user_id=CASE id WHEN 'fixture-credit-a' THEN 'fixture-b' ELSE 'fixture-a' END WHERE id IN ('fixture-credit-a','fixture-credit-b')";
+  const restore="UPDATE point_ledger SET user_id=CASE id WHEN 'fixture-credit-a' THEN 'fixture-a' ELSE 'fixture-b' END WHERE id IN ('fixture-credit-a','fixture-credit-b')";
+  assert.equal((await db.query(swap)).rowCount,2);
+  assert.deepEqual(await differingRelations(legacy,db),['ledger','postgresLedgerOwnership'],'equal balances and row counts cannot make swapped order links reconcile');
+  legacy.exec(swap);
+  assert.deepEqual(await differingRelations(legacy,db),['sqliteLedgerOwnership','postgresLedgerOwnership'],
+   'identical incorrect ledger rows must not reconcile');
+  assert.equal((await db.query(restore)).rowCount,2);
+  assert.deepEqual(await differingRelations(legacy,db),['ledger','sqliteLedgerOwnership']);
+  legacy.exec(restore);
+  assert.deepEqual(await differingRelations(legacy,db),[]);
+  assert.equal((await db.query(swap)).rowCount,2);
   await db.query("DELETE FROM messages WHERE id='fixture-msg-b'");
-  assert.deepEqual(await differingRelations(legacy,db),['messages','ledger']);
+  assert.deepEqual(await differingRelations(legacy,db),['messages','ledger','postgresLedgerOwnership']);
  }finally{
   legacy.close();
   await db.end();

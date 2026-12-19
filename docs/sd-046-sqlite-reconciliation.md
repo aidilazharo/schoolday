@@ -7,7 +7,9 @@ Database CI compares independently seeded fictional records using the actual
 SQLite and PostgreSQL migration sets. It verifies message sequence and
 64-bit integer precision, wallet order and ledger associations, and per-user
 balances. Swapped order references are detected even when every row count and
-balance still matches. The fixture never reads a SQLite file, transfers source
+balance still matches. It checks order ownership independently on each side,
+so equal rows still fail if wallet entries refer to another account’s order.
+The fixture never reads a SQLite file, transfers source
 rows, opens a production connection, or reports private field values.
 
 The local fixture also changes one synthetic field at a time without changing
