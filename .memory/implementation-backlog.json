@@ -739,6 +739,7 @@
       "platform": "web",
       "acceptance": "Sync on launch/foreground/reconnect, feature-detected Background Sync.",
       "evidence": [
+        "2026-12-19: disposable loopback Chromium exercised the actual LiveApp institution join queue with synthetic API replies. Offline work remained pending; reconnect sent one account-bound request even with repeated wake events; acknowledgement removed the queue item and the joined room appeared. No Background Sync, real account or live service was exercised.",
         "2026-12-19: four synthetic-clock web unit tests verified that a foreground wake replaces the idle poll, overlapping wakes coalesce, stale completions do not reschedule after cleanup, and retry timing is preserved. Browser event handlers are wired to the active private-chat scope; no Background Sync, live relay, or native acceptance was exercised.",
         "apps/app/src/LiveApp.tsx",
         "apps/app/src/encryptedOutbox.ts"
