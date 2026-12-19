@@ -6,6 +6,7 @@ import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 import {createAccountRoutes} from '../src/accounts.mjs';
 import {createApi} from '../src/server.mjs';
+import {recordVerifiedAdjustment,recordVerifiedPurchase} from '../src/production-settlement.mjs';
 test('PostgreSQL registration, reusable login codes, duplicate identity, atomic registration and logout',async t=>{
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
   const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
@@ -786,4 +787,74 @@ test('push opt-out, logout and device reassignment clear only the affected deliv
     assert.deepEqual(await count(replacement),[0,0]);assert.deepEqual(await count(untouched),[1,1]);
     await notify(replacement,'register',device,401);
   });
+});
+
+test('PostgreSQL receipt and refund writes serialize behind an uncommitted synthetic order',async t=>{
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ const pool=new pg.Pool({...databaseConfig(process.env,{allowLocalTest:true}),query_timeout:10000});
+ t.after(()=>pool.end());
+ const userId=randomUUID(),now=Date.now();
+ await pool.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$1,$4)',
+  [userId,'Synthetic receipt fixture',userId+'@example.invalid',now]);
+ // Direct database fixtures only: no checkout, providers or live receipts.
+ const purchase={provider:'stripe',receiptId:'synthetic-'+userId,userId,productId:'points_100',credits:100,currency:'MYR',amountMinor:1000};
+ const refund={provider:purchase.provider,receiptId:purchase.receiptId,eventId:'refund-'+userId,kind:'refund',cumulativeRefundMinor:250};
+ const original=await pool.connect(),retry=await pool.connect(),adjust=await pool.connect();
+ const inTransaction=async(db,work)=>{
+  await db.query('BEGIN');
+  try{const result=await work(db);await db.query('COMMIT');return result}
+  catch(error){await db.query('ROLLBACK');throw error}
+ };
+ let order,contenders,committed=false;
+ try{
+  await original.query('BEGIN');
+  order=await recordVerifiedPurchase(original,purchase,now);
+  assert.equal(order.duplicate,false);
+  assert.equal(order.retainedCredits,100);
+  const backend=async db=>(await db.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  const [retryPid,adjustPid]=await Promise.all([backend(retry),backend(adjust)]);
+  contenders=Promise.allSettled([
+   inTransaction(retry,db=>recordVerifiedPurchase(db,purchase,now+1)),
+   inTransaction(adjust,db=>recordVerifiedAdjustment(db,refund,now+2)),
+  ]);
+  const deadline=Date.now()+5000;
+  let blocked=false;
+  do{
+   const {rows:[state]}=await original.query(
+    'SELECT cardinality(pg_blocking_pids($1))>0 AND cardinality(pg_blocking_pids($2))>0 AS blocked',[retryPid,adjustPid]);
+   blocked=state.blocked;
+   if(blocked)break;
+   await delay(20);
+  }while(Date.now()<deadline);
+  assert.equal(blocked,true,'both transactions must be blocked before the original commits');
+  await original.query('COMMIT');
+  committed=true;
+ }finally{
+  try{
+   if(!committed)await original.query('ROLLBACK');
+  }finally{
+   await contenders;
+   original.release();retry.release();adjust.release();
+  }
+ }
+ const [duplicate,adjustment]=(await contenders).map(result=>{
+  if(result.status==='rejected')throw result.reason;
+  return result.value;
+ });
+ assert.equal(duplicate.orderId,order.orderId);
+ assert.equal(duplicate.duplicate,true);
+ assert.deepEqual(adjustment,{duplicate:false,retainedCredits:75});
+ const client=await pool.connect();
+ try{
+  assert.deepEqual(await inTransaction(client,db=>recordVerifiedPurchase(db,purchase,now+3)),
+   {orderId:order.orderId,duplicate:true,retainedCredits:75});
+  assert.deepEqual(await inTransaction(client,db=>recordVerifiedAdjustment(db,refund,now+4)),
+   {duplicate:true,retainedCredits:75});
+ }finally{client.release()}
+ const {rows:[counts]}=await pool.query(`SELECT
+  (SELECT count(*)::int FROM production_payment_orders WHERE provider=$1 AND receipt_id=$2) AS orders,
+  (SELECT count(*)::int FROM production_payment_adjustments WHERE provider=$1 AND receipt_id=$2) AS adjustments,
+  (SELECT count(*)::int FROM point_ledger WHERE user_id=$3) AS legacy,
+  (SELECT count(*)::int FROM sandbox_payment_orders WHERE user_id=$3) AS sandbox`,[purchase.provider,purchase.receiptId,userId]);
+ assert.deepEqual(counts,{orders:1,adjustments:1,legacy:0,sandbox:0});
 });
