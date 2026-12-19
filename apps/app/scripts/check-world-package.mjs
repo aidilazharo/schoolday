@@ -2,24 +2,34 @@
 // synthetic native asset prefixes. Requires Playwright and Chromium.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
+import {mkdtemp,rm} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join} from 'node:path';
+import {readStagedWorldPackage,stageWorldLabPackages} from './stage-world-lab.mjs';
 import {createServer} from 'node:http';
 import {chromium} from 'playwright';
 import {buildStandaloneWorldPackage} from './build-world-package.mjs';
 
-const prefixes=['/android-assets/world/','/ios-resources/test/world/'];
+const targets=new Map([['/android-assets/world/','android'],['/ios-resources/test/world/','ios']]);
 const viewports=[
  {name:'phone portrait',width:390,height:844},
  {name:'tablet landscape',width:1180,height:820},
 ];
 const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8'};
+const temp=await mkdtemp(join(tmpdir(),'schoolday-world-browser-'));
 let server,browser;
 try{
- const files=await buildStandaloneWorldPackage();
+ const stage=join(temp,'staged');
+ await stageWorldLabPackages(stage,await buildStandaloneWorldPackage());
+ const targetsWithFiles=new Map(await Promise.all([...targets].map(async ([prefix,platform])=>[
+  prefix,await readStagedWorldPackage(stage,platform),
+ ])));
  server=createServer((req,res)=>{
   const url=req.url??'';
-  const prefix=prefixes.find(value=>url.startsWith(value));
+  const prefix=[...targets.keys()].find(value=>url.startsWith(value));
+  const files=targetsWithFiles.get(prefix);
   const path=prefix?url.slice(prefix.length)||'index.html':'';
-  if(req.method!=='GET'||!files.has(path)){res.writeHead(404).end();return}
+  if(req.method!=='GET'||!files?.has(path)){res.writeHead(404).end();return}
   res.writeHead(200,{'content-type':mime[path.split('.').at(-1)]}).end(files.get(path));
  });
  server.listen(0,'127.0.0.1');
@@ -29,7 +39,7 @@ try{
   executablePath:process.env.SCHOOLDAY_TEST_CHROMIUM,
   args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
  });
- for(const prefix of prefixes)for(const {name,width,height} of viewports){
+ for(const prefix of targets.keys())for(const {name,width,height} of viewports){
   const scope=prefix+' ('+name+')';
   const context=await browser.newContext({
    serviceWorkers:'block',isMobile:true,hasTouch:true,viewport:{width,height},
@@ -76,4 +86,5 @@ try{
 }finally{
  await browser?.close();
  if(server?.listening)await new Promise(resolve=>server.close(resolve));
+ await rm(temp,{recursive:true,force:true});
 }
