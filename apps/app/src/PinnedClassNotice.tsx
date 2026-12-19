@@ -19,26 +19,45 @@ function parseNotice(value:unknown):Notice|null{
 export function PinnedClassNotice({roomId,token,request,visible,suppressedIds}:{roomId:string;token:string;request:Request;visible:boolean;suppressedIds:string[]}){
  const [notice,setNotice]=useState<Notice|null>(null);
  useEffect(()=>{
-  let active=true,timer:number|undefined;
+  let active=true,unavailable=false,inFlight=false,visibilityEpoch=0,timer:number|undefined;
   setNotice(null);
   if(!token||!roomIdPattern.test(roomId))return;
   const path='/v1/rooms/'+encodeURIComponent(roomId)+'/pinned-notice';
+  function clearTimer(){
+   window.clearTimeout(timer);
+   timer=undefined;
+  }
   async function refresh(){
-   if(!active)return;
-   if(document.visibilityState==='visible'){
-    try{
-     const next=parseNotice(await request<unknown>(path,undefined,token));
-     if(active)setNotice(next);
-    }catch{
-     // Unconfigured, denied or unavailable requires no error or re-probe.
-     if(active)setNotice(null);
-     return;
+   if(!active||unavailable||inFlight||document.visibilityState!=='visible')return;
+   clearTimer();
+   inFlight=true;
+   const epoch=visibilityEpoch;
+   try{
+    const next=parseNotice(await request<unknown>(path,undefined,token));
+    if(active&&epoch===visibilityEpoch&&document.visibilityState==='visible')setNotice(next);
+   }catch{
+    // Unconfigured, denied or unavailable requires no error or re-probe.
+    unavailable=true;
+    if(active)setNotice(null);
+   }finally{
+    inFlight=false;
+    if(active&&!unavailable&&document.visibilityState==='visible'){
+     if(epoch!==visibilityEpoch)void refresh();
+     else timer=window.setTimeout(refresh,60000);
     }
    }
-   if(active)timer=window.setTimeout(refresh,60000);
   }
+  function visibilityChanged(){
+   if(document.visibilityState==='visible')void refresh();
+   else{
+    visibilityEpoch++;
+    clearTimer();
+    setNotice(null);
+   }
+  }
+  document.addEventListener('visibilitychange',visibilityChanged);
   void refresh();
-  return()=>{active=false;window.clearTimeout(timer)};
+  return()=>{active=false;clearTimer();document.removeEventListener('visibilitychange',visibilityChanged)};
  },[roomId,token,request]);
  if(!visible||!notice||suppressedIds.includes(notice.id))return null;
  return <section className="live-room-notice" aria-label="Pinned class notice">

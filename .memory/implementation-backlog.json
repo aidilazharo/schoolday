@@ -448,6 +448,7 @@
       "platform": "all",
       "acceptance": "Authorized posting, pinned notices, comments and sync across devices.",
       "evidence": [
+        "2026-12-19: local Chromium verified that a hidden tab does not load pinned notices, returning immediately checks the current notice, a removed notice stays hidden, and denied/unavailable responses are not retried on return. No posting, production gate, or native runtime was involved.",
         "apps/api/src/class-notice.mjs",
         "apps/api/experimental/sd020-pinned-class-notice.sql",
         "apps/api/scripts/check-class-notice-postgres.mjs",
