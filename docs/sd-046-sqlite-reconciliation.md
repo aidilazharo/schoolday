@@ -10,6 +10,12 @@ balances. Swapped order references are detected even when every row count and
 balance still matches. The fixture never reads a SQLite file, transfers source
 rows, opens a production connection, or reports private field values.
 
+The local fixture also changes one synthetic field at a time without changing
+row counts: an invitation recipient, opaque message bytes, an order payment
+reference, and a reversal timestamp. Each mutation must report just its
+affected relation, and restoring the value must restore parity. No field
+values are emitted in mismatch diagnostics.
+
 A future transfer still needs a separately reviewed mapping and dry-run,
 reference and content verification, verified cleanup/rollback, and an explicit
 policy for secrets, sessions, other transient rows, and PostgreSQL sequences.

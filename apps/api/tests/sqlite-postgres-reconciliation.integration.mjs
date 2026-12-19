@@ -10,8 +10,10 @@ import {databaseConfig} from '../src/database.mjs';
 // Test data only: each engine is independently seeded. This is intentionally
 // not an importer and has no file input, production mode or reusable DSN.
 const comparisons = {
- messages: 'SELECT seq,id,conversation,sender,created FROM messages ORDER BY seq',
- orders: 'SELECT id,user_id,points,amount_sen,status,created FROM point_orders ORDER BY id',
+ conversations: 'SELECT id,creator,target_email,recipient,created FROM conversations ORDER BY id',
+ messages: 'SELECT seq,id,conversation,sender,ciphertext,created FROM messages ORDER BY seq',
+ orders: 'SELECT id,user_id,package_id,points,amount_sen,provider,session_id,payment_id,status,created FROM point_orders ORDER BY id',
+ reversals: 'SELECT payment_id,created FROM point_reversals ORDER BY payment_id',
  ledger: 'SELECT id,user_id,order_id,kind,delta,created FROM point_ledger ORDER BY id',
  balances: 'SELECT user_id,SUM(delta) AS balance FROM point_ledger GROUP BY user_id ORDER BY user_id',
 };
@@ -19,7 +21,8 @@ const fixtures = [
  "INSERT INTO users(id,name,email,nric_digest,created) VALUES ('fixture-a','Test A','a@example.invalid','fixture-digest-a',1),('fixture-b','Test B','b@example.invalid','fixture-digest-b',2)",
  "INSERT INTO conversations(id,creator,target_email,recipient,created) VALUES ('fixture-thread','fixture-a','b@example.invalid','fixture-b',3)",
  "INSERT INTO messages(seq,id,conversation,sender,ciphertext,created) VALUES (9007199254740992,'fixture-msg-a','fixture-thread','fixture-a','fixture-cipher-a',9007199254740992),(9007199254740993,'fixture-msg-b','fixture-thread','fixture-b','fixture-cipher-b',9007199254740993)",
- "INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,status,created) VALUES ('fixture-order-a','fixture-a','fixture-test',100,500,'fixture','paid',1),('fixture-order-b','fixture-b','fixture-test',100,500,'fixture','paid',2)",
+ "INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,session_id,payment_id,status,created) VALUES ('fixture-order-a','fixture-a','fixture-test',100,500,'fixture','fixture-session-a','fixture-payment-a','paid',1),('fixture-order-b','fixture-b','fixture-test',100,500,'fixture','fixture-session-b','fixture-payment-b','paid',2)",
+ "INSERT INTO point_reversals(payment_id,created) VALUES ('fixture-payment-a',4)",
  "INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES ('fixture-credit-a','fixture-a','fixture-order-a','credit',100,1),('fixture-credit-b','fixture-b','fixture-order-b','credit',100,2)",
 ];
 function sqliteRows(db,sql) {
@@ -86,6 +89,22 @@ test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when
   assert.deepEqual(await differingRelations(legacy,db),[]);
   const messageOrder=normal(sqliteRows(legacy,comparisons.messages)).map(row=>row.seq);
   assert.deepEqual(messageOrder,['9007199254740992','9007199254740993'],'adjacent 64-bit IDs must stay distinct');
+  // Make one synthetic field inconsistent while preserving every row count.
+  for(const [label,alter,restore] of [
+   ['conversations',"UPDATE conversations SET recipient=NULL WHERE id='fixture-thread'",
+     "UPDATE conversations SET recipient='fixture-b' WHERE id='fixture-thread'"],
+   ['messages',"UPDATE messages SET ciphertext='fixture-cipher-drift' WHERE id='fixture-msg-b'",
+     "UPDATE messages SET ciphertext='fixture-cipher-b' WHERE id='fixture-msg-b'"],
+   ['orders',"UPDATE point_orders SET payment_id='fixture-payment-drift' WHERE id='fixture-order-b'",
+     "UPDATE point_orders SET payment_id='fixture-payment-b' WHERE id='fixture-order-b'"],
+   ['reversals',"UPDATE point_reversals SET created=5 WHERE payment_id='fixture-payment-a'",
+     "UPDATE point_reversals SET created=4 WHERE payment_id='fixture-payment-a'"],
+  ]){
+   assert.equal((await db.query(alter)).rowCount,1);
+   assert.deepEqual(await differingRelations(legacy,db),[label]);
+   assert.equal((await db.query(restore)).rowCount,1);
+   assert.deepEqual(await differingRelations(legacy,db),[]);
+  }
   await db.query("DELETE FROM point_ledger");
   await db.query("INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES ('fixture-credit-a','fixture-a','fixture-order-b','credit',100,1),('fixture-credit-b','fixture-b','fixture-order-a','credit',100,2)");
   assert.deepEqual(await differingRelations(legacy,db),['ledger'],'equal balances and row counts cannot make swapped order links reconcile');
