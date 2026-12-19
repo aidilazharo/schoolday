@@ -976,7 +976,9 @@
       ],
       "platform": "all",
       "acceptance": "Scope by education level; real data and role enforcement, not previews.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: internal Chromium verified local web practice scores are scoped to the signed-in account rather than the shared cookie sentinel. Separate synthetic learners retain their own results across switching and reload, and older unscoped scores are not assigned to anyone. No official grades, live student data, or server writes were used."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
