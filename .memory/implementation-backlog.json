@@ -370,6 +370,7 @@
       "platform": "all",
       "acceptance": "Two real devices exchange messages; acknowledgements, membership checks, reconnect.",
       "evidence": [
+        "2026-12-19: synthetic Chromium verified that a group-chat message stays visible after the server acknowledges it, even if an earlier background read responds later with old data or an error. No live messages, real students, or native devices were involved.",
         "apps/api/src/accounts.mjs",
         "apps/api/src/server.mjs",
         "apps/api/tests/postgres.integration.mjs",

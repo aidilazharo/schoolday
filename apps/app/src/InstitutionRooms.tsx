@@ -77,7 +77,7 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
   if(lock.current||!loaded||!room.canPost)throw Error('Chat is not ready. Retry.');
   const caption=draft.trim();if(new TextEncoder().encode(caption).length>4000)throw Error('Caption exceeds 4000 UTF-8 bytes.');
   const old=mediaRetry.current;const row:{file:File;id:string;fileId?:string;caption:string}=old?.file===file?old:{file,id:crypto.randomUUID(),caption};mediaRetry.current=row;
-  lock.current=true;setBusy(true);
+  lock.current=true;roomReadVersion.current++;setBusy(true);
   try{const ready=await request<RoomMediaList>(mediaPath,undefined,token);if(!ready.testSendEnabled||file.type.startsWith('video/')&&!ready.videoSendEnabled)throw Error('Attachment delivery is not enabled for this group.');
    if(!row.fileId){const uploaded=await request<{id:string}>('/v1/storage/upload',file,token);row.fileId=uploaded.id}
    const scan=await request<{state:string;scanStatus:string}>('/v1/storage/files/'+row.fileId,undefined,token);
@@ -154,7 +154,7 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
  useEffect(()=>{let active=true;setFriend(null);setFriendError('');if(friendPath)request<{state:string;chatEnabled:boolean}>(friendPath,undefined,token).then(v=>{if(active)setFriend(v)}).catch(()=>{if(active)setFriendError('Friend status unavailable.')});return()=>{active=false}},[friendPath,token,request]);
  async function friendAction(action?:string){if(!friendPath||friendBusy)return;setFriendBusy(true);setFriendError('');try{const v=await request<{state:string;chatEnabled:boolean;conversationId?:string;reported?:boolean}>(friendPath,action?{action}:undefined,token);setFriend(v);if(v.reported)setFriendError('Safety report submitted.');if(v.conversationId)await onChat(v.conversationId)}catch(e){setFriendError(e instanceof Error?e.message:'Friend action unavailable.')}finally{setFriendBusy(false)}}
  const friendControls=<div style={{padding:'0 16px 12px',display:'flex',flexWrap:'wrap',gap:8,alignItems:'center'}}>{friend?.state==='none'&&<button disabled={friendBusy} onClick={()=>void friendAction('add')}>Add friend</button>}{friend?.state==='incoming'&&<><button disabled={friendBusy} onClick={()=>void friendAction('accept')}>Accept friend</button><button disabled={friendBusy} onClick={()=>void friendAction('decline')}>Decline</button></>}{friend?.state==='outgoing'&&<><span>Friend request sent</span><button disabled={friendBusy} onClick={()=>void friendAction('remove')}>Cancel</button></>}{friend?.state==='accepted'&&<><span>Friends</span><button disabled={friendBusy||!friend.chatEnabled} onClick={()=>void friendAction('chat')}>Message</button><button disabled={friendBusy} onClick={()=>void friendAction('remove')}>Remove friend</button><button disabled={friendBusy} onClick={()=>void friendAction('block')}>Block</button></>}{friend?.state==='unavailable'&&<span>Friend requests unavailable for this account.</span>}{friend&&<><button disabled={friendBusy} onClick={()=>void friendAction('report')}>Report</button>{friend.state!=='accepted'&&<button disabled={friendBusy} onClick={()=>void friendAction('block')}>Block</button>}</>}<button disabled={friendBusy} onClick={()=>void friendAction()}>Refresh friend status</button>{friendError&&<p role="status">{friendError}</p>}</div>;
- const generation=useRef(0),lock=useRef(false),retry=useRef<{id:string;text:string}|null>(null);
+ const generation=useRef(0),lock=useRef(false),roomReadVersion=useRef(0),retry=useRef<{id:string;text:string}|null>(null);
  function navigateRoomHistory(next:string[]){
   if(lock.current)return;
   generation.current++;
@@ -171,12 +171,17 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
  const thread=useRef<HTMLDivElement>(null),last=useRef<string|undefined>(undefined);
  useEffect(()=>{const el=thread.current,m=messages[messages.length-1];if(el&&m&&m.id!==last.current&&(!last.current||m.own||el.scrollHeight-el.scrollTop-el.clientHeight<160))el.scrollTop=el.scrollHeight;last.current=m?.id},[messages]);
  useEffect(()=>{let active=true,timer:number|undefined;const revision=generation.current;
-  const poll=async()=>{try{
+  const poll=async()=>{
+   // A write performs its own follow-up read. Do not apply an older
+   // background snapshot (including an error) after that write finishes.
+   const readVersion=roomReadVersion.current;
+   const current=()=>active&&revision===generation.current&&readVersion===roomReadVersion.current&&!lock.current;
+   try{
    if(lock.current)return;
    const v=await fetchRoomPage();
-   if(active&&revision===generation.current&&!lock.current)applyRoomPage(v);
+   if(current())applyRoomPage(v);
   }catch{
-   if(active&&revision===generation.current&&!lock.current){
+   if(current()){
     setMessages([]);setNextRoomBefore(null);if(roomQuery===null)setMessageSearch('');setRoomBefore(null);setActionMessage(null);setLoaded(false);setError('Room unavailable. Check access or connection.');
    }
   }finally{if(active)timer=window.setTimeout(poll,8000)}};
@@ -186,13 +191,13 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
   if(lock.current||!loaded||!room.canPost)return;
   const text=draft.trim();if(!text||new TextEncoder().encode(text).length>4096){setError('Enter up to 4096 UTF-8 bytes.');return}
   const row=retry.current?.text===text?retry.current:{id:crypto.randomUUID(),text};retry.current=row;
-  const revision=generation.current;lock.current=true;setBusy(true);
+  const revision=generation.current;lock.current=true;roomReadVersion.current++;setBusy(true);
   try{await request(path,row,token);if(generation.current!==revision)return;retry.current=null;setDraft('');try{const v=await fetchRoomPage();if(generation.current===revision)applyRoomPage(v)}catch{if(generation.current===revision)setError('Message accepted by server. Refreshing conversation…')}}catch{if(generation.current===revision)setError('Send not confirmed. Retry the same message.')}finally{lock.current=false;if(generation.current===revision)setBusy(false)}
  }
  async function messageAction(m:RoomMessage,action:string,emoji?:string|null){
   if(lock.current||!actionsReady)return;
   if(action==='deleteForEveryone'&&!window.confirm('Delete this message for everyone?'))return;
-  lock.current=true;setBusy(true);setActionMessage(null);setMoreReactions(false);
+  lock.current=true;roomReadVersion.current++;setBusy(true);setActionMessage(null);setMoreReactions(false);
   try{await request(path+'/'+encodeURIComponent(m.id)+'/actions',{action,...(action==='react'?{emoji}: {})},token);
    if(action.startsWith('delete')){
     setMessages(old=>old.filter(x=>x.id!==m.id));
