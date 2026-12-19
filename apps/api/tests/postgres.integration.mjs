@@ -480,10 +480,10 @@ test('email recovery consumes its code and atomically revokes only the recovered
   const config=databaseConfig(process.env,{allowLocalTest:true});
   assert.ok(config&&config.ssl===false&&['127.0.0.1','localhost'].includes(config.host));
   const pool=new pg.Pool(config);
-  const email='recovery-owner@example.invalid',other='recovery-other@example.invalid';
+  const email='recovery-owner@example.invalid',other='recovery-other@example.invalid',nativeEmail='recovery-native@example.invalid';
   const sent=new Map(),webOrigin='https://schoolday-recovery.example.invalid';
   let now=Date.now();
-  const routes=createAccountRoutes({pool,clock:()=>now,secret:'f'.repeat(64),allowedEmails:[email,other],origins:[webOrigin],
+  const routes=createAccountRoutes({pool,clock:()=>now,secret:'f'.repeat(64),allowedEmails:[email,other,nativeEmail],origins:[webOrigin],
     sendCode:async(to,code,metadata)=>sent.set(to,{code,...metadata})});
   const server=createApi({pool,accountRoutes:routes,origins:[webOrigin],mode:'production'});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -552,6 +552,33 @@ test('email recovery consumes its code and atomically revokes only the recovered
   assert.match(logout.cookie,/^__Host-schoolday_session=; Max-Age=0; Path=\/; Secure; HttpOnly; SameSite=Strict$/);
   assert.equal((await browserSession(newCookie)).status,401);
   assert.equal((await call('session',undefined,unaffected.token)).status,200);
+
+  await t.test('native recovery issues a bearer session without a web cookie',async()=>{
+    const oldNative=await register(nativeEmail,'900101010793');
+    const login=await call('login',{email:nativeEmail});
+    assert.equal(login.status,200);
+    const oldWebCookie=browserCookie(await verify(login,sent.get(nativeEmail).code,web));
+    assert.equal((await call('session',undefined,oldNative.token)).status,200);
+    assert.equal((await browserSession(oldWebCookie)).status,200);
+    const requested=await call('recover',{email:nativeEmail});
+    assert.equal(requested.status,200);
+    const code=sent.get(nativeEmail).code;
+    const response=await verify(requested,code);
+    assert.equal(response.status,200);
+    assert.equal(response.cookie,null);
+    assert.equal(response.data.recovered,true);
+    assert.equal(response.data.welcomePointsGranted,0);
+    assert.match(response.data.token,/^[a-f0-9]{64}$/);
+    assert.equal(response.data.user.id,oldNative.user.id);
+    const restored=await call('session',undefined,response.data.token);
+    assert.equal(restored.status,200);
+    assert.equal(restored.cookie,null);
+    assert.equal(restored.data.user.id,oldNative.user.id);
+    assert.equal((await call('session',undefined,oldNative.token)).status,401);
+    assert.equal((await browserSession(oldWebCookie)).status,401);
+    assert.equal((await verify(requested,code)).status,400);
+    assert.equal((await call('session',undefined,unaffected.token)).status,200);
+  });
 
   // A read must not silently extend another account's legitimate session.
   now=unaffected.expiresAt-1;

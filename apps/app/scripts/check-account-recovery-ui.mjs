@@ -1,0 +1,93 @@
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {preview} from 'vite';
+
+// Build with VITE_SCHOOLDAY_API_URL=https://schoolday-ci.example.invalid npm run build:pilot.
+// Every API response is synthetic; this fixture must never contact a live service.
+const mockOrigin='https://schoolday-ci.example.invalid';
+const server=await preview({mode:'pilot',preview:{host:'127.0.0.1',port:0}});
+const url=server.resolvedUrls.local[0];
+const origin=new URL(url).origin;
+const cors={'access-control-allow-origin':origin,'access-control-allow-credentials':'true',
+ 'access-control-allow-headers':'content-type,authorization,x-schoolday-client',
+ 'access-control-allow-methods':'GET,POST,OPTIONS','cache-control':'no-store'};
+const session=(id,fullName,email)=>({token:'cookie',expiresAt:Date.now()+86400000,user:{id,fullName,email}});
+const old=session('old-fixture','Alice Previous','previous@example.invalid');
+const replacement={...session('recovered-fixture','Robin Recovered','recovered@example.invalid'),recovered:true};
+const requestId='8c1ea6a4-6d10-404b-bf3e-0d0a551955a8';
+const startup={id:'fixture-quiz',subject:'Mathematics',bankVersion:2,slot:1,prompt:'2 + 2 = ?',
+ options:[{id:'a',text:'3'},{id:'b',text:'4'},{id:'c',text:'5'}],settled:false,balance:0};
+let browser;
+try{
+ browser=await chromium.launch({executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE||undefined});
+ for(const delayedStatus of [200,401]){
+  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1320,height:900}});
+  let releaseOld;
+  let resolveRestore;
+  const firstRestore=new Promise(resolve=>{resolveRestore=resolve});
+  const holdOld=new Promise(resolve=>{releaseOld=resolve});
+  let restoreHits=0;
+  const recoveryRequests=[];
+  const page=await context.newPage();
+  page.setDefaultTimeout(9000);
+  try{
+   await page.route('**/*',async route=>{
+    const req=route.request(),target=new URL(req.url()),method=req.method();
+    if(target.origin===origin)return route.continue();
+    if(target.origin!==mockOrigin)return route.abort();
+    if(method==='OPTIONS')return route.fulfill({status:204,headers:cors});
+    const send=(json,status=200,headers={})=>route.fulfill({status,json,headers:{...cors,...headers}});
+    switch(target.pathname){
+     case '/v1/auth/status': return send({mode:'production',capabilities:{accountAuthentication:true,accountRegistration:false,privateSync:false,institutionRooms:false},serviceHealth:{database:'ready',authentication:'ready',email:'configured'},registrationMode:'closed'});
+     case '/v1/auth/session':
+      if(++restoreHits===1){
+       resolveRestore();
+       await holdOld;
+       return send(delayedStatus===200?old:{error:'Please sign in again'},delayedStatus,{'x-fixture-restore':'stale'});
+      }
+      return send(replacement,200,{'x-fixture-restore':'current'});
+     case '/v1/auth/startup-quiz/v2': return send(startup);
+     case '/v1/auth/recover':
+      recoveryRequests.push({path:target.pathname,body:req.postDataJSON()});
+      return send({requestId});
+     case '/v1/auth/verify':
+      recoveryRequests.push({path:target.pathname,body:req.postDataJSON()});
+      return send(replacement);
+     default: return send({});
+    }
+   });
+   await page.goto(url,{waitUntil:'domcontentloaded'});
+   await page.getByRole('button',{name:'Use another account',exact:true}).waitFor();
+   await firstRestore;
+   const skip=page.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true});
+   await skip.click();
+   await page.getByRole('button',{name:'Use another account',exact:true}).click();
+   await page.getByLabel('Email',{exact:true}).fill(replacement.user.email);
+   await page.getByRole('button',{name:'Recover account',exact:true}).click();
+   await page.getByLabel('Recovery code',{exact:true}).fill('111111');
+   const current=page.waitForResponse(r=>r.headers()['x-fixture-restore']==='current');
+   await page.getByRole('button',{name:'Verify code',exact:true}).click();
+   await (await current).finished();
+   const profile=page.getByRole('button',{name:'Profile',exact:true});
+   await profile.waitFor();
+   assert.equal(await profile.textContent(),'R');
+   const delayed=page.waitForResponse(r=>r.headers()['x-fixture-restore']==='stale');
+   releaseOld();
+   await (await delayed).finished();
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.equal(await profile.textContent(),'R');
+   assert.equal(await page.getByRole('button',{name:'Use another account',exact:true}).count(),0);
+   assert.deepEqual(recoveryRequests,[
+    {path:'/v1/auth/recover',body:{email:replacement.user.email}},
+    {path:'/v1/auth/verify',body:{requestId,code:'111111'}},
+   ]);
+  }finally{
+   releaseOld();
+   await context.close();
+  }
+ }
+ console.log('Recovery browser fixture passed: late old-session success and revocation both preserve the replacement account.');
+}finally{
+ await browser?.close();
+ await new Promise(resolve=>server.httpServer.close(resolve));
+}
