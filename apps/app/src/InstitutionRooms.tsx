@@ -24,11 +24,46 @@ type RoomMessage={id:string;senderName:string;own:boolean;text:string;created:nu
 const reactionEmojis=["👍","❤️","😂","😮","😢","🙏","🔥","🎉","😍","👏","😡","💯"];
 type RoomMediaItem={id:string;contentType:string};
 type RoomMediaList={testSendEnabled:boolean;videoSendEnabled:boolean;photos:RoomMediaItem[]};
+type DocumentLinkExpiry={monotonic:number;wall:number};
+const documentLinkTimeLeft=(expiry:DocumentLinkExpiry)=>Math.min(expiry.monotonic-performance.now(),expiry.wall-Date.now());
 function RoomMedia({path,token,request,type}:{path:string;token:string;request:Request;type:string}){
  const [url,setUrl]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
- async function load(){setBusy(true);setNotice('');try{const r=await request<{url:string}>(path,undefined,token);const u=new URL(r.url);if(u.protocol!=='https:'||!u.hostname.endsWith('.digitaloceanspaces.com')||u.username||u.password)throw Error();setUrl(u.href)}catch{setNotice('Attachment unavailable. Retry.')}finally{setBusy(false)}}
- useEffect(()=>{setUrl('');setNotice('');if(type.startsWith('image/'))void load()},[path,token,type,request]);
- return <div>{url&&type.startsWith('image/')?<img src={url} alt="Shared photo" referrerPolicy="no-referrer" style={{display:'block',maxWidth:'100%',maxHeight:340,borderRadius:12,objectFit:'contain'}} onError={()=>{setUrl('');setNotice('Photo unavailable. Retry.')}}/>:url&&type==='video/mp4'?<video src={url} controls preload="metadata" style={{maxWidth:'100%',maxHeight:340}} onError={()=>{setUrl('');setNotice('Video unavailable. Retry.')}}/>:url&&type==='application/pdf'?<a href={url} target="_blank" rel="noreferrer noopener" onClick={()=>setTimeout(()=>setUrl(''),0)}>Download document</a>:<button type="button" disabled={busy} onClick={()=>void load()}>{busy?'Loading…':type==='application/pdf'?'Open document':type==='video/mp4'?'Play video':'Load photo'}</button>}{notice&&<small role="status">{notice}</small>}</div>
+ const [expiry,setExpiry]=useState<DocumentLinkExpiry|null>(null);
+ const generation=useRef(0);
+ function expireDocument(){setUrl('');setExpiry(null);setNotice('Document link expired. Open it again for a new link.')}
+ async function load(){
+  const version=++generation.current,started=performance.now(),wallStarted=Date.now();
+  setBusy(true);setNotice('');setExpiry(null);
+  try{
+   const r=await request<{url:string;expiresIn?:number}>(path,undefined,token);
+   if(generation.current!==version)return;
+   const u=new URL(r.url);
+   if(u.protocol!=='https:'||!u.hostname.endsWith('.digitaloceanspaces.com')||u.username||u.password)throw Error();
+   if(type==='application/pdf'){
+    if(typeof r.expiresIn!=='number'||!Number.isInteger(r.expiresIn)||r.expiresIn<=0||r.expiresIn>60)throw Error();
+    const lifetime=r.expiresIn*1000,next={monotonic:started+lifetime,wall:wallStarted+lifetime};
+    if(documentLinkTimeLeft(next)<=0){expireDocument();return}
+    setExpiry(next);
+   }
+   setUrl(u.href);
+  }catch{if(generation.current===version)setNotice('Attachment unavailable. Retry.')}
+  finally{if(generation.current===version)setBusy(false)}
+ }
+ useEffect(()=>{
+  setUrl('');setNotice('');setBusy(false);setExpiry(null);
+  if(type.startsWith('image/'))void load();
+  return()=>{generation.current++};
+ },[path,token,type,request]);
+ useEffect(()=>{
+  if(!url||!expiry)return;
+  const timer=window.setTimeout(expireDocument,Math.max(0,documentLinkTimeLeft(expiry)));
+  return()=>window.clearTimeout(timer);
+ },[url,expiry]);
+ return <div>{url&&type.startsWith('image/')?<img src={url} alt="Shared photo" referrerPolicy="no-referrer" style={{display:'block',maxWidth:'100%',maxHeight:340,borderRadius:12,objectFit:'contain'}} onError={()=>{setUrl('');setNotice('Photo unavailable. Retry.')}}/>:url&&type==='video/mp4'?<video src={url} controls preload="metadata" style={{maxWidth:'100%',maxHeight:340}} onError={()=>{setUrl('');setNotice('Video unavailable. Retry.')}}/>:url&&type==='application/pdf'?<a href={url} target="_blank" rel="noreferrer noopener" onClick={event=>{
+  // A suspended tab may resume before its expiry timer can run.
+  if(!expiry||documentLinkTimeLeft(expiry)<=0){event.preventDefault();expireDocument();return}
+  window.setTimeout(()=>setUrl(''),0);
+ }}>Download document</a>:<button type="button" disabled={busy} onClick={()=>void load()}>{busy?'Loading…':type==='application/pdf'?'Open document':type==='video/mp4'?'Play video':'Load photo'}</button>}{notice&&<small role="status">{notice}</small>}</div>
 }
 async function fetchRoomPolls(request:Request,path:string,token:string):Promise<Poll[]>{
  const response=await request<{polls?:Poll[]}>(path,undefined,token);

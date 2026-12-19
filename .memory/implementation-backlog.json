@@ -424,6 +424,7 @@
       "platform": "all",
       "acceptance": "Private object storage, signed access, limits, scanning and safe preview. Local attachment selection and preview is available in source; secure group attachment references, scoped downloads, trusted scanning, authorization, explicit send, metadata stripping, upload progress and retries remain pending. No owner-only quarantine object may be made public or presented as delivered. Controlled group photo reference API and iOS upload/publish/view integration added, disabled by default; scanner service, actual end-to-end tests, web/Android send UI, approved points debit and production readiness remain pending.",
       "evidence": [
+        "2026-12-19: synthetic Chromium verified web private document links disappear at their advertised expiry, a stale click cannot open one before the timer runs, and an explicit retry fetches a new link. No real attachment, storage provider, or release gate was accessed.",
         "apps/api/src/spaces.mjs",
         "apps/api/src/storage.mjs",
         "apps/api/migrations/004-file-storage.sql",
