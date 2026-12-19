@@ -77,8 +77,15 @@ try{
    const skip=page.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true});
    await skip.click();
    await page.getByRole('button',{name:'Use another account',exact:true}).click();
-   await page.getByLabel('Email',{exact:true}).fill(replacement.user.email);
-   await page.getByRole('button',{name:'Recover account',exact:true}).click();
+   const address=page.getByLabel('Email',{exact:true});
+   const recover=page.getByRole('button',{name:'Recover account',exact:true});
+   await address.fill('mistyped-address');
+   await recover.click();
+   await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+   assert.deepEqual(recoveryRequests,[],'the browser must not send a recovery request for an invalid address');
+   assert.ok(await address.evaluate(input=>input.validity.typeMismatch&&input===document.activeElement));
+   await address.fill(replacement.user.email);
+   await recover.click();
    await page.getByLabel('Recovery code',{exact:true}).fill('111111');
    const current=page.waitForResponse(r=>r.headers()['x-fixture-restore']==='current');
    await page.getByRole('button',{name:'Verify code',exact:true}).click();
