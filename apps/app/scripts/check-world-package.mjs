@@ -63,10 +63,40 @@ try{
    await practice.tap();
    await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
    assert.ok(await movement.isVisible(),scope+' must present movement controls');
-   // Reach the first checkpoint using touch controls only.
-   for(const [direction,repeats] of [['right',7],['left',2],['up',6]]){
-    const button=movement.getByRole('button',{name:direction,exact:true});
-    for(let i=0;i<repeats;i++)await button.tap();
+   // Use genuine Chromium touch input in the phone fixture; the other
+   // layouts still cover one-step taps against the exact same package.
+   if(prefix==='/android-assets/world/'&&name==='phone portrait'){
+    const cdp=await context.newCDPSession(page);
+    const control=direction=>movement.getByRole('button',{name:direction,exact:true});
+    async function touchStart(direction){
+     const button=control(direction);
+     await button.scrollIntoViewIfNeeded();
+     const box=await button.boundingBox();
+     assert.ok(box);
+     await cdp.send('Input.dispatchTouchEvent',{type:'touchStart',
+      touchPoints:[{x:box.x+box.width/2,y:box.y+box.height/2,id:1}]});
+    }
+    const touchStop=type=>cdp.send('Input.dispatchTouchEvent',{type,touchPoints:[]});
+    await touchStart('up');
+    await touchStop('touchCancel');
+    await touchStart('right');
+    await page.getByText('Checkpoints: 0 / 3. Way blocked.',{exact:true}).waitFor({timeout:5000});
+    await touchStop('touchEnd');
+    await control('left').tap();
+    await control('left').tap();
+    for(let i=0;i<5;i++)await control('up').tap();
+    assert.equal(await checkpoint.count(),0,'a cancelled touch must not add movement');
+    await touchStart('up');
+    await checkpoint.waitFor({timeout:5000});
+    // At a checkpoint, movement stops even if the finger stays down.
+    await page.waitForTimeout(350);
+    await touchStop('touchEnd');
+    await cdp.detach();
+   }else{
+    for(const [direction,repeats] of [['right',7],['left',2],['up',6]]){
+     const button=movement.getByRole('button',{name:direction,exact:true});
+     for(let i=0;i<repeats;i++)await button.tap();
+    }
    }
    await checkpoint.waitFor();
    await page.getByRole('button',{name:'Save checkpoint'}).tap();

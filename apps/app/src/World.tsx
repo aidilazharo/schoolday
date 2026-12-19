@@ -1,4 +1,4 @@
-import {useEffect,useLayoutEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {Engine,WebGPUEngine,Scene,ArcRotateCamera,Vector3,HemisphericLight,MeshBuilder,StandardMaterial,Color3,Mesh,type AbstractEngine} from '@babylonjs/core';
 import type {State,Direction} from './gameModel';
 import {BENCH_SECONDS,CAPS,coins,frameStats,benchmarkPosition,type Cap} from './worldBench';
@@ -18,6 +18,13 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  const [checkpointNotice,setCheckpointNotice]=useState('');
  const movement=useRef<HTMLDivElement>(null),practiceButton=useRef<HTMLButtonElement>(null),restartButton=useRef<HTMLButtonElement>(null);
  const focusAfterCourse=useRef<'course'|'quest'|null>(null);
+ const touchHold=useRef<{pointer:number;timer:number}|null>(null),repeatedTouch=useRef<Direction|null>(null);
+ function stopTouchHold(pointer?:number){
+  const hold=touchHold.current;
+  if(hold&&(pointer===undefined||hold.pointer===pointer)){
+   window.clearTimeout(hold.timer);touchHold.current=null;
+  }
+ }
  const questMeshes=useRef<Mesh[]>([]),courseMeshes=useRef<Mesh[]>([]),checkpoints=useRef<Mesh[]>([]);
  const courseActive=!online&&course!==null;
  function switchCourse(next:CourseState|null){courseRef.current=next;setCourse(next)}
@@ -105,6 +112,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   return()=>{disposed=true;live.current=false;rendering.current=false;epoch.current++;run.current=null;el.removeEventListener('webglcontextlost',loseGraphics);document.removeEventListener('visibilitychange',suspend);observer?.disconnect();intersection?.disconnect();engine?.stopRenderLoop();engine?.dispose();if(engineRef.current===engine)engineRef.current=null;avatars.current=[];coinMeshes.current=[];questMeshes.current=[];courseMeshes.current=[];checkpoints.current=[]};
  },[backend,retry]);
  function resumeCourse(){
+  stopTouchHold();
   const saved=loadPractice(()=>window.localStorage);
   if(saved.kind==='found'){
    focusAfterCourse.current='course';
@@ -135,6 +143,40 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
    switchCourse(next);
   }else onStep(direction);
  }
+ const touchPractice=courseActive&&canMove;
+ function startTouchHold(e:PointerEvent<HTMLButtonElement>,direction:Direction){
+  if(!e.isPrimary)return;
+  repeatedTouch.current=null;
+  if(e.pointerType!=='touch'||!touchPractice||document.hidden)return;
+  stopTouchHold();
+  e.currentTarget.setPointerCapture?.(e.pointerId);
+  const hold={pointer:e.pointerId,timer:0};
+  const repeat=()=>{
+   const before=courseRef.current;
+   if(touchHold.current!==hold)return;
+   if(document.hidden||!before){stopTouchHold();return}
+   repeatedTouch.current=direction;
+   step(direction);
+   const next=courseRef.current;
+   // Pause at a barrier or checkpoint; a deliberate new press continues.
+   if(!next||next.blocked||next.reached!==before.reached){stopTouchHold();return}
+   hold.timer=window.setTimeout(repeat,95);
+  };
+  touchHold.current=hold;
+  hold.timer=window.setTimeout(repeat,300);
+ }
+ useLayoutEffect(()=>{
+  if(!touchPractice)return;
+  const cancel=()=>stopTouchHold();
+  const visibility=()=>{if(document.hidden)cancel()};
+  document.addEventListener('visibilitychange',visibility);
+  window.addEventListener('blur',cancel);window.addEventListener('pagehide',cancel);
+  return()=>{
+   document.removeEventListener('visibilitychange',visibility);
+   window.removeEventListener('blur',cancel);window.removeEventListener('pagehide',cancel);
+   cancel();
+  };
+ },[touchPractice,backend,retry]);
  const localKeyboard=!online&&canMove&&actual!=='Starting';
  const canResume=!online&&!running&&actual!=='Starting'&&actual!=='Unavailable';
  useLayoutEffect(()=>{
@@ -146,6 +188,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   else restartButton.current?.focus();
  },[course,localKeyboard]);
  function changePractice(next:CourseState|null){
+  stopTouchHold();
   focusAfterCourse.current=next?'course':'quest';
   setCheckpointNotice('');
   switchCourse(next);
@@ -161,15 +204,23 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
 
   <div className="world-metrics"><div><small>Renderer</small><strong>{actual}</strong></div><div><small>FPS</small><strong>{metrics.averageFps}</strong></div><div><small>P95 frame</small><strong>{metrics.p95Ms} ms</strong></div><div><small>Local quest</small><strong>{online||courseActive?'Off':score+' / '+coins.length}</strong></div></div>
   <p>{online?'Your avatar: '+(seat===0?'blue':'orange'):courseActive?'Move the blue avatar around the barriers to the checkpoints in order. Drag to orbit.':'Collect six gold markers by moving the blue avatar. Drag to orbit.'}</p>
-  {!online&&<p>Use the movement buttons, or focus the movement controls and use the arrow or WASD keys.</p>}
-  <div ref={movement} className="game-actions world-movement" role="group" aria-label="World movement controls" tabIndex={localKeyboard?0:undefined}
+  {!online&&<p>Use the movement buttons, or focus the movement controls and use the arrow or WASD keys.{courseActive?' On touchscreens, hold a direction to move until the next checkpoint or barrier.':''}</p>}
+  <div ref={movement} className={'game-actions world-movement'+(courseActive?' world-touch-practice':'')} role="group" aria-label="World movement controls" tabIndex={localKeyboard?0:undefined}
     onKeyDown={e=>{const direction=localWorldDirection(e.nativeEvent,localKeyboard);if(direction){e.preventDefault();step(direction)}}}>
-   {(['up','left','down','right'] as Direction[]).map(d=><button key={d} disabled={!canMove} onClick={()=>step(d)}>{d}</button>)}
+   {(['up','left','down','right'] as Direction[]).map(d=><button key={d} disabled={!canMove}
+    onPointerDown={e=>startTouchHold(e,d)} onPointerUp={e=>stopTouchHold(e.pointerId)}
+    onPointerCancel={e=>stopTouchHold(e.pointerId)} onLostPointerCapture={e=>stopTouchHold(e.pointerId)}
+    onContextMenu={e=>{if(touchHold.current||repeatedTouch.current)e.preventDefault()}}
+    onClick={e=>{
+     const alreadyMoved=e.detail>0&&repeatedTouch.current===d;
+     repeatedTouch.current=null;
+     if(!alreadyMoved)step(d);
+    }}>{d}</button>)}
   </div>
   {!online&&(courseActive?<>
    <p role="status">{courseFinished?'Course complete.':`Checkpoints: ${course.reached} / ${courseCheckpoints.length}.${course.blocked?' Way blocked.':''}`}</p>
    <div className="game-actions">
-    <button disabled={courseFinished||!course.reached} onClick={()=>switchCourse(returnToCheckpoint(course))}>Return to checkpoint</button>
+    <button disabled={courseFinished||!course.reached} onClick={()=>{stopTouchHold();switchCourse(returnToCheckpoint(course))}}>Return to checkpoint</button>
     <button disabled={!course.reached} onClick={storeCheckpoint}>Save checkpoint</button>
     <button ref={restartButton} onClick={()=>changePractice(startCourse())}>Restart obstacle course</button>
     <button onClick={()=>changePractice(null)}>Back to collection quest</button>

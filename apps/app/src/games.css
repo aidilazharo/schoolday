@@ -3,3 +3,5 @@
 .world-settings{display:flex;flex-wrap:wrap;gap:8px}.world-settings label{flex:1 1 120px}.world-metrics{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:8px}.world-metrics div{border:1px solid #8885;padding:8px;border-radius:6px}.world-metrics strong,.world-metrics small{display:block}.world-report{max-width:100%;overflow-wrap:anywhere;white-space:pre-wrap}
 
 .world-movement:focus-visible{outline:2px solid currentColor;outline-offset:4px;border-radius:.25rem}
+
+.world-touch-practice button{touch-action:none;user-select:none;-webkit-user-select:none}
