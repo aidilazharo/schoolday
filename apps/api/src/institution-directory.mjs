@@ -93,6 +93,11 @@ export const sources=[
  {name:'MRSM Dungun opening (58th MRSM)',url:'https://www.mara.gov.my/%F0%9D%97%A0%F0%9D%97%A5%F0%9D%97%A6%F0%9D%97%A0-%F0%9D%97%97%F0%9D%97%A8%F0%9D%97%A1%F0%9D%97%9A%F0%9D%97%A8%F0%9D%97%A1-%F0%9D%97%A0%F0%9D%97%98%F0%9D%97%A0%F0%9D%97%94%F0%9D%97%A1%F0%9D%97%A7%F0%9D%97%94%F0%9D%97%A3%F0%9D%97%9E%F0%9D%97%94%F0%9D%97%A1-%F0%9D%97%94%F0%9D%97%9A%F0%9D%97%98%F0%9D%97%A1%F0%9D%97%97%F0%9D%97%94-%F0%9D%97%9E%F0%9D%97%98%F0%9D%97%96%F0%9D%97%98%F0%9D%97%A0%F0%9D%97%98%F0%9D%97%A5%F0%9D%97%9F%F0%9D%97%94%F0%9D%97%A1%F0%9D%97%9A%F0%9D%97%94%F0%9D%97%A1-%F0%9D%97%A3%F0%9D%97%98%F0%9D%97%A1%F0%9D%97%97%F0%9D%97%9C%F0%9D%97%97%F0%9D%97%9C%F0%9D%97%9E%F0%9D%97%94%F0%9D%97%A1-%F0%9D%97%A0%F0%9D%97%94%F0%9D%97%A5%F0%9D%97%94-2-1-4/'}
 ];
 const validId=/^[a-zA-Z0-9_-]{1,100}$/;
+function validSnapshotDate(value){
+ if(typeof value!=='string'||value.length!==10||!/^\d{4}-\d{2}-\d{2}$/.test(value))return false;
+ const date=new Date(value+'T00:00:00Z');
+ return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===value;
+}
 const uiamDisplayName='UNIVERSITI ISLAM ANTARABANGSA MALAYSIA';
 const importedUiamName=/^universiti\s+islam\s+antarabangsa\s+malaysia(?:\s*\(\s*(?:uia\s*\/\s*uiam|uia|uiam|iium)\s*\))?$/i;
 export function loadDirectory(path=process.env.SCHOOLDAY_INSTITUTION_DIRECTORY_PATH){
@@ -107,10 +112,10 @@ export function loadDirectory(path=process.env.SCHOOLDAY_INSTITUTION_DIRECTORY_P
  if(path){
    const raw=readFileSync(path);if(raw.length>20_000_000)throw Error('Institution directory exceeds size limit');
    const data=JSON.parse(raw);
-   if(data.schemaVersion!==1||!Array.isArray(data.institutions)||!data.institutions.length||data.institutions.length>30000||typeof data.asOf!=='string'||!/^\d{4}-\d{2}-\d{2}$/.test(data.asOf))throw Error('Invalid directory snapshot');
+   if(data?.schemaVersion!==1||!Array.isArray(data.institutions)||!data.institutions.length||data.institutions.length>30000||!validSnapshotDate(data.asOf))throw Error('Invalid directory snapshot');
    const seen=new Set();
    for(const row of data.institutions){
-     if(!row||!validId.test(row.id)||seen.has(row.id)||typeof row.name!=='string'||!row.name.trim()||row.name.length>160||!['school','university','college','kindergarten'].includes(row.kind)||!['primary','secondary','higher','preschool','other'].includes(row.level)||row.country!=='MY'||!['KPM','JPT','MQA'].includes(row.source))throw Error('Invalid institution record');
+     if(!row||typeof row.id!=='string'||!validId.test(row.id)||seen.has(row.id)||typeof row.name!=='string'||!row.name.trim()||row.name.length>160||!['school','university','college','kindergarten'].includes(row.kind)||!['primary','secondary','higher','preschool','other'].includes(row.level)||row.country!=='MY'||!['KPM','JPT','MQA'].includes(row.source))throw Error('Invalid institution record');
      seen.add(row.id);
      const key=row.name.trim().toLowerCase().replace(/\s+/g,' ');
      // Match only the exact parent university, not a campus or a school

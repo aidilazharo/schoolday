@@ -6,11 +6,11 @@ import {join} from 'node:path';
 import {loadDirectory} from '../src/institution-directory.mjs';
 
 const row=(id,name,state)=>({id,name,state,level:'secondary',kind:'school',country:'MY',source:'KPM'});
-async function imported(t,institutions){
+async function imported(t,institutions,asOf='2026-01-01'){
  const dir=await mkdtemp(join(tmpdir(),'schoolday-institution-fixture-'));
  t.after(()=>rm(dir,{recursive:true,force:true}));
  const path=join(dir,'catalogue.json');
- await writeFile(path,JSON.stringify({schemaVersion:1,asOf:'2026-01-01',institutions}));
+ await writeFile(path,JSON.stringify({schemaVersion:1,asOf,institutions}));
  return {pack:loadDirectory(path),path};
 }
 test('an imported full MRSM name takes precedence without changing the importer ID',async t=>{
@@ -58,4 +58,24 @@ test('a separately imported UIAM ID is never dropped when replacing a featured f
  const {pack}=await imported(t,[uiam,other]);
  assert.deepEqual(pack.institutions.filter(item=>item.name==='UNIVERSITI ISLAM ANTARABANGSA MALAYSIA').map(item=>item.id).sort(),
   [other.id,uiam.id].sort());
+});
+
+test('imported IDs must be strings, without implicit conversion or trimming',async t=>{
+ for(const id of [123,['my-fixture'],null,' my-fixture ','']){
+  await assert.rejects(imported(t,[row(id,'Fixture School','Selangor')]),/Invalid institution record/);
+ }
+ const {pack}=await imported(t,[row('00123','Fixture School','Selangor')]);
+ assert.ok(pack.institutions.some(item=>item.id==='00123'));
+});
+
+test('imported snapshots require a real ISO calendar date and preserve valid leap-day versions',async t=>{
+ const institutions=[row('my-fixture-date','Fixture School','Selangor')];
+ for(const date of ['2026-02-29','2024-02-30','2024-13-01','2024-04-31','2024-01-01T00:00:00Z','2024-01-01\n',null]){
+  await assert.rejects(imported(t,institutions,date),/Invalid directory snapshot/);
+ }
+ const {pack,path}=await imported(t,institutions,'2024-02-29');
+ assert.equal(pack.asOf,'2024-02-29');
+ assert.equal(loadDirectory(path).version,pack.version);
+ const next=await imported(t,institutions,'2024-03-01');
+ assert.notEqual(next.pack.version,pack.version);
 });
