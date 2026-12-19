@@ -1379,6 +1379,7 @@
       "platform": "Android + iOS + web where supported + API",
       "acceptance": "Optional selected contacts only, no bulk address-book upload by default, consent and discoverability controls, age-appropriate restrictions and block enforcement, authorized matching, explicit sharing; manual email fallback.",
       "evidence": [
+        "2026-12-19: local Chromium confirmed an older contact list cannot revert a saved invitation preference; a failed post-save refresh is retryable without resending the preference or clearing unsent email and search. No real contacts, address-book access, meeting invitations or native devices were used.",
         "Manual consent-based adult contacts, opt-in email matching, request/accept/decline/remove/block and search implemented across platforms. Migration 021, end-to-end checks and broader contact sharing remain pending."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
