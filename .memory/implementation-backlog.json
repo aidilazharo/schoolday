@@ -31,6 +31,7 @@
       "platform": "API + native + web",
       "acceptance": "Verified identities and recovery; no sample credentials in production.",
       "evidence": [
+        "2026-12-19: browser session-generation guard and four mocked regression tests passed; live email and native end-to-end acceptance remain outside this internal run.",
         "apps/api/src/database.mjs",
         "apps/api/scripts/migrate-postgres.mjs",
         "apps/api/src/accounts.mjs",
@@ -522,6 +523,7 @@
       "platform": "native",
       "acceptance": "Match web pilot scope; prevent voting, escrow and experimental controls in release UI.",
       "evidence": [
+        "2026-12-19: nine source-level native pilot scope tests passed, including iOS entitlement policy fixtures; device and packaged release navigation checks remain outstanding.",
         "59ac95c1848dc461ace2dfc69d3b9f8f9265c275: source regression guards for native release live entrypoints, disabled OS enforcement and legacy peer punishment/escrow controls not wired directly into live UI. Existing group administrator removal workflow retained.",
         "a33766b3a9cab87b40438d8ed021f42943144b0e: Release scheduler run 49012918674, job 150756235169, native pilot source-scope checks passed; full native UI acceptance remains pending.",
         "scripts/test-native-pilot-scope.py",
@@ -647,6 +649,7 @@
       "platform": "web",
       "acceptance": "Chrome Edge Firefox Safari and iOS PWA; offline reload, storage loss, keyboard and screen reader.",
       "evidence": [
+        "2026-12-19: four isolated worker cache-audit fixture tests passed; this changes test instrumentation only, not service worker release code or cross-browser/device acceptance.",
         "ee0516a80e3d097910e827e69256ad9a7aa57933: Offline browser CI run 50310039791 passed offline reload, cache privacy and reinstall checks in Chromium, Firefox and WebKit under both root and Pages scopes.",
         "7c80d7b6b9e6168a605a71adf45b52c429d3f4c1: Offline browser CI 50316562672 passed all six Chromium, Firefox and WebKit hosting-scope checks after the fixture verified the active worker cache directly.",
         "Exact main CI 50328848639 passed Chromium and Firefox; WebKit root reached offline reload and private-fetch denial but timed out waiting for the active worker cache audit reply. The run did not establish a cache defect.",
@@ -1931,6 +1934,7 @@
       "platform": "Web + Android + iOS + API as applicable",
       "acceptance": "Implement shared Babylon.js TypeScript offline playable original 3D obstacle course MVP, avatar movement/camera/touch/keyboard, local assets and save/checkpoint; integrate in web, Android and iOS via bundled local content, respect phone portrait and tablet landscape. Replace Tic-Tac-Toe launchers only after playable fallback tested; preserve historical results and points, retain Chess; no new legacy matches after cutover. Feature flag and rollback; automated tests and device acceptance.",
       "evidence": [
+        "2026-12-19: standalone internal World export produced the three allowed assets; three unit tests passed, including refusal to overwrite; it is not wired into native app releases.",
         "apps/app/src/worldKeyboard.ts",
         "apps/app/tests/world-keyboard.test.mts",
         "docs/games.md",
