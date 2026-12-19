@@ -401,13 +401,17 @@ function LiveInstitutionDirectory({session,enabled,onJoined,queryOverride,joined
   try{setPendingJoins(await enqueueGroupJoin(scope,id));setJoinError('')}catch{setJoinError('Unable to save group request on this device.')}
  }
  const [pack,setPack]=useState<InstitutionPack|null>(null),[search,setSearch]=useState(''),[error,setError]=useState(''),[retry,setRetry]=useState(0);
+ const checkedRevision=useRef({retry:0,refresh:0});
  useEffect(()=>{let active=true;let timer:number;setError('');
+  let forceCheck=checkedRevision.current.retry!==retry||checkedRevision.current.refresh!==refreshRevision;
+  checkedRevision.current={retry,refresh:refreshRevision};
   const reload=()=>readInstitutionCache(base).catch(()=>null);
   const unwatch=watchLiveStorage(kind=>{if(kind==='catalogue')void reload().then(cached=>{if(active&&cached)setPack(cached.pack)})});
   async function load(){
    const cached=await reload();
    if(!active)return;if(cached)setPack(cached.pack);
-   if(cached&&retry===0&&refreshRevision===0&&Date.now()-cached.checkedAt>=0&&Date.now()-cached.checkedAt<INSTITUTION_REFRESH_MS)return;
+   const bypassCache=forceCheck;forceCheck=false;
+   if(cached&&!bypassCache&&Date.now()-cached.checkedAt>=0&&Date.now()-cached.checkedAt<INSTITUTION_REFRESH_MS)return;
    try{
     const path='/v1/institutions/MY'+(cached?'?version='+encodeURIComponent(cached.pack.version):'');
     const v=await api<unknown>(path);
@@ -428,7 +432,7 @@ function LiveInstitutionDirectory({session,enabled,onJoined,queryOverride,joined
   const poll=async()=>{await load();if(active)timer=window.setTimeout(poll,30000)};void poll();return()=>{active=false;unwatch();window.clearTimeout(timer)}
  },[retry,refreshRevision]);
  const query=(queryOverride??search).trim().toLowerCase();const matching=query.length<2?[]:pack?.institutions.filter(x=>!joinedIds.includes(x.id)&&(matchesRegistrationInstitution(x,query)||[x.name,x.canonicalName??'',x.state??'',x.code??''].join(' ').toLowerCase().includes(query)))??[];
- return <div className={queryOverride===undefined?"live-detail-scroll":"live-inline-directory"}><section className="live-card live-module-menu"><h2>Find a group</h2><p>Join a school or university community chat. Membership does not verify affiliation.</p>{!enabled&&<p role="status">Group joining is unavailable. The API must enable institution rooms.</p>}{joinError&&<p role="alert">{joinError}</p>}{queryOverride===undefined&&<label>Search schools and universities<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>}{!pack&&!error&&<p>Downloading directory…</p>}{error&&<p>{error}</p>}{pack&&<><p>{pack.coverage==='featured-only'?'Featured institutions only · Nationwide data pending':pack.institutions.length+' searchable groups · Local search'}</p>{matching.slice(0,250).map(i=><button type="button" className="live-directory-row" key={i.id} disabled={!enabled||pendingJoins.includes(i.id)} onClick={()=>void join(i.id)}><GroupAvatar channel={institutionLogoChannel(i.id)} title={institutionDisplayName(i.name)} size={40}/><strong>{institutionDisplayName(i.name).toUpperCase()}</strong><small>{i.kind} · {pendingJoins.includes(i.id)?'Requested':'Join'}</small></button>)}{matching.length>250&&<p>Refine your search to see more results.</p>}{query.length<2?<p>Enter at least 2 characters to find a group.</p>:!matching.length&&<p>No matching institutions.</p>}</>}</section></div>
+ return <div className={queryOverride===undefined?"live-detail-scroll":"live-inline-directory"}><section className="live-card live-module-menu"><h2>Find a group</h2><p>Join a school or university community chat. Membership does not verify affiliation.</p>{!enabled&&<p role="status">Group joining is unavailable. The API must enable institution rooms.</p>}{joinError&&<p role="alert">{joinError}</p>}{queryOverride===undefined&&<label>Search schools and universities<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>}{!pack&&!error&&<p role="status">Downloading directory…</p>}{error&&<><p role="status">{error}</p>{!pack&&<button type="button" onClick={()=>setRetry(n=>n+1)}>Retry directory download</button>}</>}{pack&&<><p>{pack.coverage==='featured-only'?'Featured institutions only · Nationwide data pending':pack.institutions.length+' searchable groups · Local search'}</p>{matching.slice(0,250).map(i=><button type="button" className="live-directory-row" key={i.id} disabled={!enabled||pendingJoins.includes(i.id)} onClick={()=>void join(i.id)}><GroupAvatar channel={institutionLogoChannel(i.id)} title={institutionDisplayName(i.name)} size={40}/><strong>{institutionDisplayName(i.name).toUpperCase()}</strong><small>{i.kind} · {pendingJoins.includes(i.id)?'Requested':'Join'}</small></button>)}{matching.length>250&&<p>Refine your search to see more results.</p>}{query.length<2?<p>Enter at least 2 characters to find a group.</p>:!matching.length&&<p>No matching institutions.</p>}</>}</section></div>
 }
 
 function LiveActivityBalance({token}:{token:string}){const [balance,setBalance]=useState<number|null>(null);useEffect(()=>{let active=true;api<{balance:number}>('/v1/auth/activity-points',undefined,token).then(v=>{if(active)setBalance(v.balance)}).catch(()=>{if(active)setBalance(null)});return()=>{active=false}},[token]);return <p>Activity points: {balance??'—'}</p>}

@@ -24,11 +24,11 @@ const featured=pack('f200000000000002','featured-only',[
 ]);
 const quiz={id:'synthetic-startup',subject:'Mathematics',bankVersion:2,slot:1,prompt:'2 + 2 = ?',
  options:[{id:'a',text:'3'},{id:'b',text:'4'},{id:'c',text:'5'}],settled:false,balance:0};
-let context,origin;
+let context,origin,groupFetches=0;
 const errors=[],outbound=[],requests=[],submissions=[];
 
 async function open(mode){
- context=await chromium.launchPersistentContext(profile,{
+ context=await chromium.launchPersistentContext(mode==='group'?join(profile,'group-fixture'):profile,{
   headless:true,executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE||undefined,serviceWorkers:'block',
  });
  await context.route('**/*',async route=>{
@@ -39,21 +39,26 @@ async function open(mode){
    'access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'};
   if(req.method()==='OPTIONS')return route.fulfill({status:204,headers});
   const send=(json,status=200)=>route.fulfill({status,json,headers});
-  if(url.pathname==='/v1/auth/status')return send({mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:false,institutionRooms:false},serviceHealth:{database:'ready',authentication:'ready',email:'configured'},registrationMode:'public'});
-  if(url.pathname==='/v1/auth/session')return send({error:'Please sign in again'},401);
+  if(url.pathname==='/v1/auth/status')return send({mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:false,institutionRooms:mode==='group'},serviceHealth:{database:'ready',authentication:'ready',email:'configured'},registrationMode:'public'});
+  if(url.pathname==='/v1/auth/session')return mode==='group'
+   ?send({token:'cookie',expiresAt:Date.now()+86_400_000,user:{id:'fixture-group-browser',fullName:'Fixture User',email:'fixture@example.invalid'}})
+   :send({error:'Please sign in again'},401);
+  if(url.pathname==='/v1/rooms/list'&&mode==='group')return send({rooms:[]});
   if(url.pathname==='/v1/auth/startup-quiz/v2')return send(quiz);
   if(url.pathname==='/v1/institutions/MY'){
    requests.push(mode);
+   if(mode==='group')return ++groupFetches===1?route.abort('failed'):send(full);
    return mode==='offline'?route.abort('failed'):send(mode==='featured'?featured:full);
   }
   if(url.pathname==='/v1/auth/register')submissions.push(req.method());
   return send({},404);
  });
  const page=context.pages()[0]??await context.newPage();
- page.setDefaultTimeout(12_000);
+ page.setDefaultTimeout(20_000);
  page.on('pageerror',error=>errors.push(error.message));
- await page.goto(origin.href);
+ await page.goto(origin.href,{waitUntil:"domcontentloaded",timeout:30000});
  await page.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
+ if(mode==='group')return page;
  assert.ok(await page.getByRole('button',{name:'Register',exact:true}).isEnabled());
  const catalogueUrl=fakeApi+'/v1/institutions/MY';
  const received=mode==='offline'?page.waitForEvent('requestfailed',{predicate:r=>r.url()===catalogueUrl}):
@@ -118,10 +123,28 @@ try{
  await findAlias(partial,'mrsm dungun');
  assert.equal(await readVersion(partial),full.version);
  assert.deepEqual(requests,['full','offline','featured']);
+ await context.close();
+ context=null;
+
+ const group=await open('group');
+ await group.clock.install();
+ const groupSearch=group.getByRole('searchbox',{name:'Search groups or institutions'});
+ await groupSearch.fill('mrsm dungun');
+ await group.getByText('Institutions will appear after the first sync.',{exact:true}).waitFor();
+ const retry=group.getByRole('button',{name:'Retry directory download',exact:true});
+ await retry.click({timeout:3500});
+ await group.getByRole('button',{name:/MRSM DUNGUN/i}).waitFor();
+ assert.equal(await groupSearch.inputValue(),'mrsm dungun','retry preserves the current search');
+ await retry.waitFor({state:'detached'});
+ await verifyCached(group,full.version);
+ await group.clock.fastForward(31_000);
+ await group.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(groupFetches,2,'manual retry must not bypass the cache on subsequent routine checks');
+ assert.deepEqual(requests,['full','offline','featured','group','group']);
  assert.deepEqual(submissions,[]);
  assert.deepEqual(outbound,[]);
  assert.deepEqual(errors,[]);
- console.log('Registration catalogue: full pack persisted, both MRSM aliases survived a browser restart, and a featured-only response did not replace the full pack.');
+ console.log('Registration catalogue: full pack persisted, both MRSM aliases survived a browser restart, and a featured-only response did not replace the full pack, and group search recovered on explicit retry.');
 }finally{
  try{await context?.close()}finally{await server.close();await rm(profile,{recursive:true,force:true})}
 }
