@@ -76,7 +76,9 @@ try{
  // Exercise the actual live UI with a synthetic HTTPS API, never production.
  const ui=await browser.newContext({serviceWorkers:'block'});
  await ui.addInitScript(()=>{
-  const trial={requests:0,outcome:'denied',granted:false,estimateFailure:false};
+  const trial={requests:0,outcome:'denied',granted:false,estimateFailure:false,holdEstimate:false};
+  let releaseEstimate;
+  window.releaseStorageEstimate=()=>{const release=releaseEstimate;releaseEstimate=null;release({usage:999,quota:1000})};
   window.storageTrial=trial;
   const fakeRequest=async()=>{
    trial.requests++;
@@ -89,6 +91,7 @@ try{
   };
   Object.defineProperty(navigator.storage,'estimate',{value:async()=>{
    if(trial.estimateFailure)throw Error('Synthetic estimate failure');
+   if(trial.holdEstimate)return new Promise(resolve=>{releaseEstimate=resolve;trial.estimateWaiting=true});
    return {usage:262144,quota:4194304};
   }});
   Object.defineProperty(navigator.storage,'persisted',{value:async()=>trial.granted});
@@ -179,6 +182,25 @@ try{
  assert.equal(await keep.isDisabled(),true);
  assert.equal(await requests(),3);
  await expectPending('Granted persistence');
+ await one.clock.install();
+ await one.evaluate(()=>{window.storageTrial.holdEstimate=true;});
+ await refreshStorage.click();
+ await one.waitForFunction(()=>window.storageTrial.estimateWaiting);
+ await one.clock.fastForward(2500);
+ const noEstimate=storage.getByText('Estimated usage: unavailable. Estimated quota: unavailable.',{exact:true});
+ await noEstimate.waitFor({timeout:4000});
+ assert.equal(await refreshStorage.isEnabled(),true);
+ assert.equal(await storage.getByRole('status').filter({hasText:'Persistent storage is enabled.'}).isVisible(),true);
+ await one.evaluate(async()=>{
+  window.releaseStorageEstimate();
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ });
+ assert.equal(await noEstimate.isVisible(),true,'An estimate returned after the deadline must not replace the UI');
+ await expectPending('A stalled estimate');
+ assert.equal(await requests(),3,'A stalled read must not ask for storage permission');
+ await one.evaluate(()=>{window.storageTrial.holdEstimate=false});
+ await refreshStorage.click();
+ await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
  const delivered=two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/community/join'&&r.request().method()==='POST'&&r.status()===200,{timeout:10000});
  online=true;
  accountBoundGroupJoin=true;
@@ -194,7 +216,7 @@ try{
  assert.deepEqual(pending,[]);
  assert.deepEqual(submitted,[[account,'fixture-school']]);
  assert.deepEqual(attempts,[account]);
- console.log('Live workspace UI: account-bound offline joins, read-only quota, and denied, failed, unavailable and granted storage outcomes passed.');
+ console.log('Live workspace UI: account-bound offline joins, bounded read-only quota, and denied, failed, unavailable and granted storage outcomes passed.');
 
  // Reset the existing polling timer so this proof can't pass by waiting for
  // the periodic 20-second refresh. Only one foreground page can deliver.

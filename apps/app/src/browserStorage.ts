@@ -23,15 +23,28 @@ async function persistence(storage?:BrowserStorage):Promise<StorageOverview['per
   return value===true?'enabled':value===false?'best-effort':'unknown';
  }catch{return 'unknown'}
 }
-export async function readBrowserStorage(storage:BrowserStorage|undefined=browserStorage()):Promise<StorageOverview>{
- const [usage,mode]=await Promise.all([estimate(storage),persistence(storage)]);
- return {estimate:usage,persistence:mode,canRequest:typeof storage?.persist==='function'};
+async function readWithin<T>(value:Promise<T>,fallback:T,deadlineMs:number):Promise<T>{
+ let timer:ReturnType<typeof setTimeout>|undefined;
+ try{
+  return await Promise.race([value,new Promise<T>(resolve=>{timer=setTimeout(()=>resolve(fallback),deadlineMs)})]);
+ }finally{if(timer!==undefined)clearTimeout(timer)}
+}
+export async function readBrowserStorage(storage:BrowserStorage|undefined=browserStorage(),deadlineMs=2000):Promise<StorageOverview>{
+ // These are independent, advisory reads. A stalled quota estimate must
+ // not hide a known permission, or leave the refresh control busy forever.
+ const [usage,mode]=await Promise.all([
+  readWithin(estimate(storage),{usage:null,quota:null},deadlineMs),
+  readWithin(persistence(storage),'unknown',deadlineMs),
+ ]);
+ let canRequest=false;
+ try{canRequest=typeof storage?.persist==='function'}catch{/* Storage API unavailable */}
+ return {estimate:usage,persistence:mode,canRequest};
 }
 export async function requestBrowserPersistence(storage:BrowserStorage|undefined=browserStorage()):Promise<PersistenceRequest>{
  // Call this only from the explicit UI gesture. Do not await a capability
  // probe first, since some browsers tie the request to transient activation.
- if(typeof storage?.persist!=='function')return 'unavailable';
  try{
+  if(typeof storage?.persist!=='function')return 'unavailable';
   const result=await storage.persist();
   return result===true?'enabled':result===false?'denied':'failed';
  }catch{return 'failed'}

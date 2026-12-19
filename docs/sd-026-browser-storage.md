@@ -1,6 +1,6 @@
 # SD-026: browser storage estimate and persistence control
 
-Profile → Privacy & account uses the browser’s [Storage Standard](https://storage.spec.whatwg.org/) to report approximate site-origin usage and quota. The values are not measurement of the viewer’s account data, total device storage, or removable bytes. Usage and quota are independent estimates and can be unavailable. The profile never sends these measurements to the API.
+Profile → Privacy & account uses the browser’s [Storage Standard](https://storage.spec.whatwg.org/) to report approximate site-origin usage and quota. The values are not measurement of the viewer’s account data, total device storage, or removable bytes. Usage and quota are independent estimates and can be unavailable. The estimate and the persistence read have separate two-second deadlines; a stalled read does not hide a result already reported by the other browser API. The profile never sends these measurements to the API.
 
 Opening Profile and **Refresh browser storage** only inspect browser status. **Keep offline data on this browser** explicitly requests persistence, without changing account data. Granted, denied, failed and unavailable requests are distinct. A grant does not prevent manual clearing in browser settings. This web-only control uses browser APIs that do not apply to the native Settings screens.
 

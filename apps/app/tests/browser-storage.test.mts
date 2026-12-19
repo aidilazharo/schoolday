@@ -25,3 +25,23 @@ test('permission results distinguish granted, denied, unavailable and unexpected
  assert.equal(await requestBrowserPersistence({persist:async()=>false}), 'denied');
  assert.equal(await requestBrowserPersistence({persist:async()=>{throw Error('Storage API failed')}}), 'failed');
 });
+
+
+test('stalled quota or persistence reads do not erase the other result',async()=>{
+ let finishEstimate!:(estimate:StorageEstimate)=>void;
+ const badEstimate=new Promise<StorageEstimate>(resolve=>{finishEstimate=resolve});
+ const unknownQuota=await readBrowserStorage({estimate:()=>badEstimate,persisted:async()=>true},1);
+ assert.deepEqual(unknownQuota,{estimate:{usage:null,quota:null},persistence:'enabled',canRequest:false});
+ finishEstimate({usage:1024,quota:2048});
+ assert.deepEqual(unknownQuota.estimate,{usage:null,quota:null});
+ const unknownPersistence=await readBrowserStorage({
+  estimate:async()=>({usage:0,quota:2048}),persisted:()=>new Promise(()=>{}),
+ },1);
+ assert.deepEqual(unknownPersistence,{estimate:{usage:0,quota:2048},persistence:'unknown',canRequest:false});
+});
+
+test('an inaccessible persist property does not break storage readings',async()=>{
+ const storage={estimate:async()=>({usage:0}),get persist():StorageManager['persist']{throw Error('Unavailable')}};
+ assert.deepEqual(await readBrowserStorage(storage),{estimate:{usage:0,quota:null},persistence:'unknown',canRequest:false});
+ assert.equal(await requestBrowserPersistence(storage),'failed');
+});
