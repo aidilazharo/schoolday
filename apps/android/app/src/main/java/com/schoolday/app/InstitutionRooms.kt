@@ -139,7 +139,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         Row(Modifier.fillMaxSize()){
             if(wide||current==null){
                 Column(if(wide)Modifier.width(sidebarWidth).fillMaxHeight() else Modifier.fillMaxSize()){
-                    OutlinedTextField(search,{search=it},label={Text("Search groups or institutions")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),shape=RoundedCornerShape(12.dp),trailingIcon={if(search.isNotEmpty())TextButton(onClick={search=""},modifier=Modifier.semantics{contentDescription="Clear search"}){Text("×")}})
+                    OutlinedTextField(search,{search=it},label={Text("Search groups or institutions")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),shape=RoundedCornerShape(12.dp),trailingIcon={if(search.isNotEmpty())ChatTool("close","Clear search",onClick={search=""})})
                     if(!enabled)Text("Institution rooms are not currently enabled.",modifier=Modifier.padding(16.dp))
                     else if(loading)Text("Loading rooms…",modifier=Modifier.padding(16.dp))
                     else if(error.isNotEmpty())Text(error,modifier=Modifier.padding(16.dp))
@@ -368,7 +368,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             }
         }
         HorizontalDivider()
-        if(showMessageSearch)OutlinedTextField(messageSearch,{messageSearch=it},placeholder={Text("Search recent messages")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(8.dp),trailingIcon={TextButton(onClick={showMessageSearch=false;messageSearch=""}){Text("×")}})
+        if(showMessageSearch)OutlinedTextField(messageSearch,{messageSearch=it},label={Text("Search recent messages")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(8.dp),trailingIcon={ChatTool("close","Close search",onClick={showMessageSearch=false;messageSearch=""})})
         if(hidden.isNotEmpty())TextButton(onClick={hidden=emptySet()}){Text("Restore hidden messages")}
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             item{Surface(color=Color(0xFFFFF4D4),shape=RoundedCornerShape(10.dp),modifier=Modifier.fillMaxWidth()){Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.",modifier=Modifier.padding(10.dp),style=MaterialTheme.typography.labelSmall,color=Color(0xFF333333))}}
@@ -488,6 +488,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         "phone"->"M5 3H9L11 8L8 10Q10 14 14 16L16 13L21 15V19Q21 22 17 21Q6 18 3 7Q2 3 5 3Z"
         "video"->"M3 5H15Q17 5 17 7V17Q17 19 15 19H3Q1 19 1 17V7Q1 5 3 5ZM17 9L23 5V19L17 15"
         "plus"->"M12 4V20M4 12H20"
+        "close"->"M6 6L18 18M18 6L6 18"
         "camera"->"M3 6H7L9 3H15L17 6H21V21H3ZM16 13A4 4 0 1 1 8 13A4 4 0 0 1 16 13"
         "sticker"->"M6 3H18Q21 3 21 6V14L14 21H6Q3 21 3 18V6Q3 3 6 3ZM14 21V16Q14 14 16 14H21"
         "mic"->"M9 5A3 3 0 0 1 15 5V12A3 3 0 0 1 9 12ZM5 11V12A7 7 0 0 0 19 12V11M12 19V22M8 22H16"

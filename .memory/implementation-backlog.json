@@ -1112,6 +1112,7 @@
       "platform": "android",
       "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately.",
       "evidence": [
+        "2026-12-19: Android group and recent-message search now use a shared labeled 48 dp control with a decorative close glyph. The message search label remains visible after typing. Internal source and parity checks verified named controls and unchanged reset actions; no Android build, TalkBack, device or publishing run.",
         "2026-12-19: local source tests confirmed all module IDs, English/Malay/Chinese/Tamil labels and workspace grouping match web, Android and iOS; deliberate fixture label drift was rejected. Native build, screen reader and device acceptance were not verified.",
         "7f5311bf9f35c64e8196afb2604aebc911e5fe9b System back navigation, selected group semantics, persistent search label and clear action, larger chat targets and module headings. Build and device acceptance pending.",
         "GitHub verified android publication marker v0.0.414 for native accessibility source 7f5311bf9f35c64e8196afb2604aebc911e5fe9b. Store review and physical-device accessibility acceptance not established.",
