@@ -2507,14 +2507,16 @@
       "area": "Schoolday World",
       "title": "Offline game catalogue and sandbox",
       "priority": "P1",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-090",
         "SD-091"
       ],
       "platform": "Web + Android + iOS + API as applicable",
       "acceptance": "Add obstacle courses, block-building, racing, school sports and learning adventures incrementally; deterministic local progress; downloadable validated GLB/JSON content with quotas.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: standalone Block Bridge fixture added a fixed 4x4 local challenge with quota, exact-pattern completion and memory-only checkpoints. Unit tests and local Chromium verified keyboard moves, out-of-bounds and quota rejection, canonical saved cells, explicit restore and reload reset. No rewards, external assets, app routing, native, multiplayer, or real service."
+      ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": false,
       "implementationStatus": "code_pending",
