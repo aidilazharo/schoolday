@@ -28,13 +28,20 @@ const server = await createServer({
         const leader={id:'local',fullName:'Fictional Student With a Very Long Name',rank:10,points:123456789,
           publicProfile:false,primaryInstitution:{id:'local-school',name:'Sample Institution'}};
         const root='/v1/auth/awards/leaderboard';
+        const other={id:'local-other',fullName:'Another Fictional Student',rank:11,points:100,publicProfile:false};
+        const pending=[];
+        window.fixtureRankings={pending:()=>pending.filter(Boolean).length,resolve(i,name){
+          const finish=pending[i];pending[i]=null;
+          finish({profile:{...leader,fullName:name}});
+        }};
         const replacement={id:'fake-mrsm',name:'Maktab Rendah Sains MARA Bukit Contoh'};
         const names=Array.from({length:120},(_,i)=>({id:'fake-'+i,name:'Example School '+i}));
         let saved={id:'fake-uia',name:'Universiti Islam Antarabangsa Malaysia (UIA / UIAM)'};
         window.savedInstitutionWrites=[];
         async function request(path,body,token){
-          if(path===root)return {automatic:true,leaders:[leader],publicProfileEligible:true,publicProfileEnabled:false};
-          if(path===root+'/profile/local')return {profile:leader};
+          if(path===root)return {automatic:true,leaders:[leader,other],publicProfileEligible:true,publicProfileEnabled:false};
+          if(path===root+'/profile/local')return new Promise(resolve=>pending.push(resolve));
+          if(path===root+'/profile/local-other')return {profile:other};
           if(path==='/v1/institutions/MY')return {institutions:[...names,replacement]};
           if(path===root+'/primary-institution'&&token==='fictional'){
             if(body){
@@ -77,6 +84,35 @@ try {
   await button.click();
   await page.getByRole('heading',{name:'Ranking details'}).waitFor();
   assert.equal(await page.getByRole('region',{name:'Top ten rankings'}).getByRole('heading',{name:'Public profile'}).count(),0);
+  const ranking=page.getByRole('region',{name:'Top ten rankings'});
+  const back=ranking.getByRole('button',{name:'‹ Rankings'});
+  async function releaseProfile(i,name){
+    await page.evaluate(async({i,name})=>{
+      window.fixtureRankings.resolve(i,name);
+      await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+    },{i,name});
+  }
+  await back.click();
+  await releaseProfile(0,'Stale profile after returning');
+  assert.ok(await ranking.getByRole('heading',{name:'Top 10 rankings'}).isVisible(),'late details must leave the rankings list open');
+
+  await button.click();
+  await back.click();
+  await ranking.getByRole('button',{name:/Another Fictional Student/}).click();
+  await ranking.getByRole('heading',{name:'Another Fictional Student'}).waitFor();
+  await releaseProfile(1,'Stale profile from the previous selection');
+  assert.ok(await ranking.getByRole('heading',{name:'Another Fictional Student'}).isVisible());
+
+  await back.click();
+  await button.click();
+  await back.click();
+  await button.click();
+  await releaseProfile(3,'Fresh details from the reopened profile');
+  const freshDetails=ranking.getByRole('heading',{name:'Fresh details from the reopened profile'});
+  await freshDetails.waitFor();
+  await releaseProfile(2,'Old details for the same profile');
+  assert.ok(await freshDetails.isVisible(),'reopening the same row must not reuse its older response');
+  assert.equal(await page.evaluate(()=>window.fixtureRankings.pending()),0);
   const select=page.getByRole('combobox',{name:'Primary institution'});
   const search=page.getByRole('searchbox',{name:'Search institutions'});
   const save=page.getByRole('button',{name:'Save institution'});
@@ -103,7 +139,7 @@ try {
   assert.equal(await select.inputValue(),'');
   assert.ok(await save.isDisabled());
   assert.equal(await select.getByRole('option',{name:'MRSM Bukit Contoh'}).count(),0);
-  console.log('Ranking layout, accessible row label, and primary-institution selection passed.');
+  console.log('Ranking layout, accessible rows, delayed profile details, and primary-institution selection passed.');
 } finally {
   await browser?.close();
   await server.close();
