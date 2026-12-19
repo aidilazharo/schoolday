@@ -196,6 +196,22 @@ try{
  await page.getByText('No saved checkpoint on this browser.',{exact:true}).waitFor();
  assert.ok(await page.getByText('Checkpoints: 1 / 3.',{exact:true}).isVisible());
 
+ // Finish the last segment through actual movement, not by loading a completed save.
+ await page.evaluate(()=>localStorage.setItem('schoolday.world.lab.practice.v1',JSON.stringify({version:1,reached:2})));
+ await resume.press('Enter');
+ await page.getByText('Checkpoints: 2 / 3.',{exact:true}).waitFor();
+ assert.ok(await movement.evaluate(element=>element===document.activeElement));
+ for(const [key,count] of [['ArrowRight',10],['ArrowUp',6]]){
+  for(let i=0;i<count;i++)await page.keyboard.press(key);
+ }
+ await page.getByText('Course complete.',{exact:true}).waitFor();
+ const restartAfterFinish=page.getByRole('button',{name:'Restart obstacle course'});
+ assert.ok(await restartAfterFinish.evaluate(element=>element===document.activeElement),'finishing with the keyboard must move focus to restart');
+ await page.keyboard.press('Enter');
+ await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
+ assert.ok(await movement.evaluate(element=>element===document.activeElement),'restart returns focus to playable movement');
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('schoolday.world.lab.practice.v1'))),{version:1,reached:2});
+
  await page.evaluate(()=>localStorage.setItem('schoolday.world.lab.practice.v1',JSON.stringify({version:1,reached:3})));
  await resume.press('Enter');
  await page.getByText('Course complete.',{exact:true}).waitFor();

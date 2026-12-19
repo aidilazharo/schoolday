@@ -128,7 +128,12 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  function step(direction:Direction){
   if(!canMove)return;
   const current=courseRef.current;
-  if(!online&&current)switchCourse(stepCourse(current,direction));else onStep(direction);
+  if(!online&&current){
+   const next=stepCourse(current,direction);
+   // Completing the course disables movement. Move focus to the usable restart control.
+   if(next!==current&&next.reached===courseCheckpoints.length)focusAfterCourse.current='course';
+   switchCourse(next);
+  }else onStep(direction);
  }
  const localKeyboard=!online&&canMove&&actual!=='Starting';
  const canResume=!online&&!running&&actual!=='Starting'&&actual!=='Unavailable';
