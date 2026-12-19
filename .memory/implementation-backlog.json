@@ -1194,12 +1194,13 @@
       "platform": "web",
       "acceptance": "Feature-specific benchmarking, compatibility fallback, no mandatory experimental APIs.",
       "evidence": [
+        "2026-12-20: completed web diagnostic implementation in the existing adult calling lab. Explicit local WebRTC offer preparation, one generated VP8 encode/decode, and fixed Media Capabilities hints were internally tested in Chromium; WebTransport remains a passive presence check. Missing features, cancellation, timeout, and unchanged call fallbacks passed. No capture, ICE or relay connection, external requests, saved report, browser hardware claim or real service. 154 web unit tests passed.",
         "Browser calling fixtures cover missing capture/transport APIs, permission denial before incoming acceptance, manual lab signalling, and optional capability probes without experimental transport dependencies."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "code_pending",
-      "remaining": "Browser and hardware compatibility matrix, representative WebRTC performance, and independent validation of experimental APIs if used. SD-036, SD-038 and SD-039 remain prerequisites for full acceptance."
+      "implementationStatus": "acceptance_pending",
+      "remaining": "Web diagnostic implementation and internal coverage complete. Wider browser/device compatibility and representative real-call performance are acceptance work; SD-036, SD-038 and SD-039 remain prerequisites. No experimental transport is enabled."
     },
     {
       "id": "SD-044",

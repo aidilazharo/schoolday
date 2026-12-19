@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from 'react';
 import {gatherIce,newRoom,parseSignal,relayAddress,type Signal} from './callProtocol';
 import {browserCalling,captureFailure,relayUnavailable} from './browserCalling';
+import {LocalCallingDiagnostics} from './LocalCallingDiagnostics';
 import './calls.css';
 
 type Role='caller'|'callee';
@@ -30,6 +31,7 @@ export function Calls({adult}:{adult:boolean}) {
   const remoteVideo=useRef<HTMLVideoElement>(null);
   const generation=useRef(0);
   const pending=useRef(false);
+  const diagnosticRun=useRef<AbortController|null>(null);
   const support=browserCalling();
   function release(){
     generation.current++;pending.current=false;
@@ -44,6 +46,7 @@ export function Calls({adult}:{adult:boolean}) {
   function fail(e:unknown){end('Call unavailable');setError(e instanceof Error?e.message:'Unable to establish call.')}
   function connect(){
     if(socket.current||!adult)return;
+    diagnosticRun.current?.abort();
     setError('');
     try{
       const current=browserCalling();
@@ -89,6 +92,7 @@ export function Calls({adult}:{adult:boolean}) {
   }
   async function run(action:'offer'|'answer'|'apply'){
     if(!adult||pending.current||(mode==='relay'&&!ready))return;
+    diagnosticRun.current?.abort();
     pending.current=true;setBusy(true);setError('');
     const epoch=generation.current;
     try{
@@ -125,6 +129,7 @@ export function Calls({adult}:{adult:boolean}) {
     <label>Media<select value={video?'video':'audio'} disabled={locked} onChange={e=>setVideo(e.target.value==='video')}><option value="audio">Audio only</option><option value="video">Audio and video</option></select></label>
     {support.unavailable&&<p>{support.unavailable}</p>}
     {!support.webSocket&&<p>{relayUnavailable}</p>}
+    <LocalCallingDiagnostics blocked={locked} activeRun={diagnosticRun}/>
     {mode==='relay'?<>
       <label>WSS signalling endpoint<input value={endpoint} disabled={locked} onChange={e=>setEndpoint(e.target.value)} placeholder="wss://your-signalling-host/calls"/></label>
       <label>Private room code<input value={room} disabled={locked} autoComplete="off" spellCheck={false} onChange={e=>setRoom(e.target.value.trim())}/></label>
