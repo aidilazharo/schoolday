@@ -1,22 +1,28 @@
-// Watch browser settings without requesting a permission. Focus/visibility
-// fallbacks remain active where this permission descriptor is unsupported.
-export function observeBrowserNotificationPermission(
+// Observe browser settings without asking the browser for access.
+export function observeBrowserPermission(
  permissions:Pick<Permissions,'query'>|undefined,
- update:()=>void,
+ name:PermissionName,
+ update:(state:PermissionState)=>void,
+ unavailable?:()=>void,
 ):()=>void {
  let active=true;
  let status:PermissionStatus|undefined;
- const changed=()=>{if(active)update()};
+ const changed=()=>{if(active&&status)update(status.state)};
  if(permissions){
-  void Promise.resolve().then(()=>permissions.query({name:'notifications'})).then(current=>{
+  void Promise.resolve().then(()=>permissions.query({name})).then(current=>{
    if(!active)return;
-   current.addEventListener('change',changed);
    status=current;
+   current.addEventListener('change',changed);
    changed();
-  }).catch(()=>{/* Focus/visibility provide the fallback. */});
- }
+  }).catch(()=>{if(active)unavailable?.()});
+ }else unavailable?.();
  return ()=>{
   active=false;
   status?.removeEventListener('change',changed);
  };
+}
+
+export function observeBrowserNotificationPermission(permissions:Pick<Permissions,'query'>|undefined,update:()=>void):()=>void{
+ // Focus/visibility fallbacks remain active on browsers without this descriptor.
+ return observeBrowserPermission(permissions,'notifications',update);
 }

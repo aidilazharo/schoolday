@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {setImmediate} from 'node:timers/promises';
 import {test} from 'node:test';
-import {observeBrowserNotificationPermission} from '../src/browser-notification-permission.ts';
+import {observeBrowserNotificationPermission,observeBrowserPermission} from '../src/browser-notification-permission.ts';
 
 test('reads notification settings and listens only until cleanup',async()=>{
  const source=new EventTarget();
@@ -44,4 +44,23 @@ test('unavailable or unsupported permission descriptor leaves fallback alone',as
  await setImmediate();
  stops.forEach(stop=>stop());
  assert.equal(updates,0);
+});
+
+
+test('camera observer updates only the camera state and reports an unsupported descriptor',async()=>{
+ const status=Object.assign(new EventTarget(),{state:'prompt'});
+ const states:string[]=[];
+ const stop=observeBrowserPermission({query:async descriptor=>{
+  assert.deepEqual(descriptor,{name:'camera'});
+  return status as unknown as PermissionStatus;
+ }},'camera',state=>states.push(state));
+ await setImmediate();
+ status.state='denied';status.dispatchEvent(new Event('change'));
+ stop();
+ status.state='granted';status.dispatchEvent(new Event('change'));
+ const fail=observeBrowserPermission({query:async()=>{throw Error('Unsupported')}},'camera',
+  ()=>assert.fail('unreported state must not be asserted'),()=>states.push('unreported'));
+ await setImmediate();
+ fail();
+ assert.deepEqual(states,['prompt','denied','unreported']);
 });

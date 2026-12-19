@@ -1,6 +1,6 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {GroupAvatar} from './GroupAvatar';
-import {observeBrowserNotificationPermission} from './browser-notification-permission';
+import {observeBrowserNotificationPermission,observeBrowserPermission} from './browser-notification-permission';
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 type Inbox={items:{id:string;kind:string;created:number;read:boolean;title?:string;logoKey?:string}[];unread:number;devices:number;institutionBranding?:boolean;showInstitution?:boolean;providers:{web:boolean;android:boolean;ios:boolean;vapidPublicKey:string}};
 const root='/v1/auth/notifications';
@@ -12,6 +12,36 @@ const browserPermission=():BrowserPermission=>
 const permissionLabel:Record<BrowserPermission,string>={
  default:'Not decided',denied:'Blocked in browser settings',granted:'Allowed',unsupported:'Unavailable in this browser or context',
 };
+
+type CameraStatus=PermissionState|'unreported'|'unsupported';
+const cameraPermissionLabel:Record<CameraStatus,string>={
+ prompt:'Not decided',denied:'Blocked in browser settings',granted:'Allowed',
+ unreported:'Status not reported by this browser',unsupported:'Unavailable in this browser or context',
+};
+
+function CameraPermissionStatus(){
+ const [status,setStatus]=useState<CameraStatus>('unreported');
+ useEffect(()=>{
+  let stop:(()=>void)|undefined;
+  const refresh=()=>{
+   stop?.();
+   if(!window.isSecureContext||typeof navigator.mediaDevices?.getUserMedia!=='function'){
+    setStatus('unsupported');return;
+   }
+   stop=observeBrowserPermission(navigator.permissions,'camera',setStatus,()=>setStatus('unreported'));
+  };
+  const visible=()=>{if(document.visibilityState==='visible')refresh()};
+  refresh();
+  window.addEventListener('focus',refresh);
+  document.addEventListener('visibilitychange',visible);
+  return()=>{
+   stop?.();
+   window.removeEventListener('focus',refresh);
+   document.removeEventListener('visibilitychange',visible);
+  };
+ },[]);
+ return <p role="status">Camera: {cameraPermissionLabel[status]}.</p>;
+}
 
 function keyBytes(value:string){const s=atob(value.replace(/-/g,'+').replace(/_/g,'/').padEnd(Math.ceil(value.length/4)*4,'='));return Uint8Array.from(s,c=>c.charCodeAt(0))}
 export function LiveNotifications({token,account,request}:{token:string;account:string;request:Request}){
@@ -51,7 +81,7 @@ export function LiveNotifications({token,account,request}:{token:string;account:
  async function refresh(){setData(await request<Inbox>(root,undefined,token))}
  useEffect(()=>{let active=true;const run=()=>{if(document.visibilityState==='visible')request<Inbox>(root,undefined,token).then(v=>{if(active){setData(v);setError('')}}).catch(()=>{if(active)setError('Notifications unavailable. Check service readiness.')})};run();const timer=window.setInterval(run,20000);document.addEventListener('visibilitychange',run);return()=>{active=false;clearInterval(timer);document.removeEventListener('visibilitychange',run)}},[token]);
  async function action(fn:()=>Promise<void>){if(busy)return;setBusy(true);setError('');setNotice('');try{await fn();await refresh()}catch(e){setError(e instanceof Error?e.message:'Notification action failed')}finally{setBusy(false)}}
- return <section className="live-card" aria-label="Notifications"><h3>Notifications {data?.unread? '('+data.unread+' unread)':''}</h3><p>Group alerts show the institution name by default on new registrations. Message text and sender names stay private.</p><h4>Device permissions</h4><p role="status">Notifications: {permissionLabel[permission]}.</p><p>Camera access is requested only when scanning a private pairing QR on supported browsers. Bluetooth, media messaging and calls are not available yet.</p>
+ return <section className="live-card" aria-label="Notifications"><h3>Notifications {data?.unread? '('+data.unread+' unread)':''}</h3><p>Group alerts show the institution name by default on new registrations. Message text and sender names stay private.</p><h4>Device permissions</h4><p role="status">Notifications: {permissionLabel[permission]}.</p><CameraPermissionStatus/><p>Camera access is requested only when scanning a private pairing QR on supported browsers. Bluetooth, media messaging and calls are not available yet.</p>
  <button type="button" aria-describedby={permissionHelp} disabled={busy||requestingPermission||permission!=='default'} onClick={()=>void allowBrowserNotifications()}>Allow notifications</button>
  <p id={permissionHelp}><small>Manage blocked permissions in the browser site settings. On iPhone, install the web app to the Home Screen for supported push notifications.</small></p>{error&&<p role="alert">{error}</p>}{notice&&<p role="status">{notice}</p>}
  {data&&<><p>Browser push: {!available()?'Not supported on this browser':!data.providers.web?'Server not configured':data.devices?'Registered for this session':'Not registered'}</p><button aria-describedby={permissionHelp} disabled={busy||requestingPermission||permission!=='granted'||!available()||!data.providers.web} onClick={()=>void action(async()=>{

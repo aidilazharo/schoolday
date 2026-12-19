@@ -28,10 +28,28 @@ const server=await createServer({
     window.fixture=()=>({prompts,lookups,registrations,waiting:late!==null});
     window.fixtureReady=()=>{ready=true};
     const notificationPermissionStatus=new EventTarget();
+    let camera='prompt',cameraQueries=0,cameraRequests=0,reportsCamera=true;
+    const cameraPermissionStatus=new EventTarget();
+    Object.defineProperty(cameraPermissionStatus,'state',{get:()=>camera});
+    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
+     async getUserMedia(){cameraRequests++;throw Error('Settings must not request camera access')}
+    }});
+    window.cameraEvidence=()=>({cameraQueries,cameraRequests});
+    window.cameraFixture=(value,event)=>{
+     camera=value;
+     if(event==='change')cameraPermissionStatus.dispatchEvent(new Event('change'));
+     if(event==='focus')window.dispatchEvent(new Event('focus'));
+    };
+    window.cameraReports=value=>{reportsCamera=value;window.dispatchEvent(new Event('focus'))};
     Object.defineProperty(navigator,'permissions',{configurable:true,value:{
      async query({name}){
-      if(name!=='notifications')throw Error('Unexpected permission query');
-      return notificationPermissionStatus;
+      if(name==='notifications')return notificationPermissionStatus;
+      if(name==='camera'){
+       cameraQueries++;
+       if(reportsCamera)return cameraPermissionStatus;
+       throw new TypeError('Camera status is not reported');
+      }
+      throw Error('Unexpected permission query');
      }
     }});
 
@@ -104,6 +122,19 @@ try{
  const register=page.getByRole('button',{name:'Register / refresh push',exact:true});
  const evidence=()=>page.evaluate(()=>window.fixture());
  await permission('default').waitFor();
+ const cameraStatus=(text)=>page.getByRole('status').filter({hasText:'Camera: '+text+'.'});
+ await cameraStatus('Not decided').waitFor({timeout:3000});
+ await page.evaluate(()=>window.cameraFixture('denied','change'));
+ await cameraStatus('Blocked in browser settings').waitFor();
+ await page.evaluate(()=>window.cameraFixture('granted','focus'));
+ await cameraStatus('Allowed').waitFor();
+ await page.evaluate(()=>window.cameraReports(false));
+ await cameraStatus('Status not reported by this browser').waitFor();
+ await page.evaluate(()=>window.cameraReports(true));
+ await cameraStatus('Allowed').waitFor();
+ const camera=await page.evaluate(()=>window.cameraEvidence());
+ assert.ok(camera.cameraQueries>=4);
+ assert.equal(camera.cameraRequests,0);
  await page.getByText('Browser push: Server not configured').waitFor();
  assert.equal(await allow.isEnabled(),true);
  assert.equal(await register.isDisabled(),true);
@@ -218,9 +249,10 @@ try{
   assert.deepEqual(await delayed.evaluate(()=>window.fixture()),{prompts:1,lookups:0,registrations:0,waiting:false});
   await delayed.close();
  }
+ assert.equal((await page.evaluate(()=>window.cameraEvidence())).cameraRequests,0);
  assert.deepEqual(errors,[]);
  assert.deepEqual(external,[]);
- console.log('Web notification permission: explicit prompt, unsupported/blocked states, settings refresh, revocation, and stale prompt handling in Settings and onboarding passed.');
+ console.log('Web notification permission: explicit prompt, unsupported/blocked states, read-only camera status, settings refresh, revocation, and stale prompt handling in Settings and onboarding passed.');
 }finally{
  await browser?.close();
  await server.close();
