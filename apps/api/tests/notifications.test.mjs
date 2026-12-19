@@ -1,5 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import webpush from 'web-push';
+import {makeSender} from '../src/push-worker.mjs';
 import {fcmCredentials} from '../src/fcm-credentials.mjs';
 import {validDevice,pushConfig,enqueueMessage,deviceBrandingInsert,notificationDeviceUpsert} from '../src/notifications.mjs';
 import {notificationPresentation,notificationBrandJoin,apnsNotificationPayload} from '../src/notification-presentation.mjs';
@@ -95,4 +97,27 @@ test('APNs sends mutable group logo metadata only for opted-in branded group not
   const p=apnsNotificationPayload({...row,...patch});
   assert.equal(p.logoKey,undefined);assert.equal(p.conversationId,undefined);assert.equal(p.aps['mutable-content'],undefined);
  }
+});
+
+
+test('saved Web Push subscriptions distinguish permanent local errors from provider retries',async t=>{
+ const env={SCHOOLDAY_VAPID_PUBLIC_KEY:'fixture-public',SCHOOLDAY_VAPID_PRIVATE_KEY:'fixture-private',SCHOOLDAY_VAPID_SUBJECT:'mailto:fixture@example.invalid'};
+ const send=makeSender(env);
+ const fixture={endpoint:'https://fcm.googleapis.com/fcm/send/test-only',keys:{p256dh:'A'.repeat(87),auth:'A'.repeat(22)}};
+ const row={platform:'web',kind:'test'};
+ let providerStatus=200;
+ const mock=t.mock.method(webpush,'sendNotification',async()=>{
+  if(providerStatus!==200)throw Object.assign(new Error('Synthetic provider response'),{statusCode:providerStatus});
+ });
+ for(const subscription of ['{damaged',null,'null','{}']){
+  await assert.rejects(send({...row,subscription}),{message:'Push device invalid',permanent:true});
+ }
+ assert.equal(mock.mock.callCount(),0);
+ await send({...row,subscription:JSON.stringify(fixture)});
+ assert.equal(mock.mock.callCount(),1);
+ for(const status of [404,410,429,503]){
+  providerStatus=status;
+  await assert.rejects(send({...row,subscription:JSON.stringify(fixture)}),{message:'Push device invalid',permanent:[404,410].includes(status)});
+ }
+ assert.equal(mock.mock.callCount(),5);
 });

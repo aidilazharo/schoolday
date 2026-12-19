@@ -23,7 +23,8 @@ export function makeSender(env=process.env){
   if(!config[row.platform])throw Error('Provider not configured');
   const presentation=notificationPresentation(row);
   if(row.platform==='web'){
-   const subscription=JSON.parse(row.subscription);
+   let subscription;
+   try{subscription=JSON.parse(row.subscription)}catch{throw invalid(true)}
    if(!validDevice({platform:'web',subscription}))throw invalid(true);
    try{await webpush.sendNotification(subscription,JSON.stringify(presentation),{TTL:ttl,urgency:'normal',topic:'schoolday',timeout:10000,vapidDetails:{subject:env.SCHOOLDAY_VAPID_SUBJECT,publicKey:env.SCHOOLDAY_VAPID_PUBLIC_KEY,privateKey:env.SCHOOLDAY_VAPID_PRIVATE_KEY}})}
    catch(e){throw invalid([404,410].includes(e.statusCode))}
