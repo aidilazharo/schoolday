@@ -37,3 +37,23 @@ test('live crests use exact institution IDs and never demo channel aliases',()=>
   assert.equal(institutionLogoChannel(alias),'');
  }
 });
+
+test('an imported catalogue round trip retains MRSM full-name and short-name search',async t=>{
+ const {mkdtemp,rm,writeFile}=await import('node:fs/promises');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {loadDirectory}=await import('../../api/src/institution-directory.mjs');
+ const {validInstitutionPack}=await import('../src/institutionCacheTypes.ts');
+ const dir=await mkdtemp(join(tmpdir(),'schoolday-offline-aliases-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const path=join(dir,'import.json');
+ const id='my-directory-fixture-dungun';
+ await writeFile(path,JSON.stringify({schemaVersion:1,asOf:'2026-01-01',institutions:[
+  {id,name:'Maktab Rendah Sains Mara Dungun',state:'Terengganu',kind:'school',level:'secondary',country:'MY',source:'KPM'},
+ ]}));
+ const cached=JSON.parse(JSON.stringify(loadDirectory(path)));
+ assert.ok(validInstitutionPack(cached));
+ for(const query of ['mrsm dungun','maktab rendah sains mara dungun']){
+  assert.deepEqual(cached.institutions.filter(item=>matchesRegistrationInstitution(item,query)).map(item=>item.id),[id]);
+ }
+});

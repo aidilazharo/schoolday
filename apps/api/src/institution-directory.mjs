@@ -122,10 +122,17 @@ export function loadDirectory(path=process.env.SCHOOLDAY_INSTITUTION_DIRECTORY_P
  }
  if(coverage!=='featured-only'){
    const mrsm=JSON.parse(readFileSync(new URL('./malaysia-mrsm.json',import.meta.url),'utf8'));
-   const existingNames=new Set([...merged.values()].map(x=>x.name.trim().toUpperCase()));
-   for(const [id,name,state] of mrsm.schools){if(!merged.has(id)&&!existingNames.has(name))merged.set(id,{id,name,state,kind:'school',level:'secondary',country:'MY',featured:false,source:'MARA',verification:'source-listed'});}
+   const fold=value=>value?.trim().replace(/\s+/g,' ').toUpperCase()??'';
+   const keyOf=(name,state)=>JSON.stringify([fold(normalizeInstitutionName(name,'school')),fold(state)]);
+   const knownNames=new Set([...merged.values()].filter(x=>x.kind==='school').map(x=>keyOf(x.name,x.state)));
+   for(const [id,name,state] of mrsm.schools){
+     const key=keyOf(name,state);
+     if(merged.has(id)||knownNames.has(key))continue;
+     merged.set(id,{id,name,state,kind:'school',level:'secondary',country:'MY',featured:false,source:'MARA',verification:'source-listed'});
+     knownNames.add(key);
+   }
  }
- const institutions=[...merged.values()].map(item=>{const name=normalizeInstitutionName(item.name,item.kind);const canonicalName=item.source==='MARA'&&name.startsWith('MRSM ')?'MAKTAB RENDAH SAINS MARA '+name.slice(5):name!==item.name?item.name:undefined;return {...item,name,...(canonicalName?{canonicalName}:{})};}).sort((a,b)=>Number(b.featured)-Number(a.featured)||a.name.localeCompare(b.name,'en-MY')||a.id.localeCompare(b.id));
+ const institutions=[...merged.values()].map(item=>{const name=normalizeInstitutionName(item.name,item.kind);const canonicalName=name!==item.name?item.name:item.kind==='school'&&/^MRSM\s+/i.test(name)?name.replace(/^MRSM\s+/i,'MAKTAB RENDAH SAINS MARA '):undefined;return {...item,name,...(canonicalName?{canonicalName}:{})};}).sort((a,b)=>Number(b.featured)-Number(a.featured)||a.name.localeCompare(b.name,'en-MY')||a.id.localeCompare(b.id));
  const version=createHash('sha256').update(JSON.stringify({institutions,asOf,coverage})).digest('hex').slice(0,16);
  return {schemaVersion:1,country:'MY',version,coverage,asOf,sources,institutions};
 }

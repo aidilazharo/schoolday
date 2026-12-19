@@ -28,3 +28,9 @@ still find the authorized `my-uia` room. School-specific room names are left
 unchanged. Rankings normalize the label of an institution only when the
 API includes it in an authorized row. Asset selection remains exact-ID and
 an unknown institution still shows initials.
+
+Imported school snapshots match bundled MRSM entries by normalized school name
+and state. An exact match keeps the imported ID and accepts both the original
+full name and the MRSM abbreviation; records in different states remain
+separate. This did not change the bundled snapshot, add logos, or run a live
+migration.
