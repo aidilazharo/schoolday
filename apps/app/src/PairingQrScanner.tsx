@@ -1,14 +1,14 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 type Detector={detect(source:HTMLVideoElement|ImageBitmap):Promise<{rawValue:string}[]>};
 type DetectorConstructor=new(options:{formats:string[]})=>Detector;
-const PREVIEW_START_TIMEOUT_MS=10_000;
+const PREVIEW_START_TIMEOUT_MS=10_000,SCAN_TIMEOUT_MS=60_000;
 const detectorClass=()=> (globalThis as typeof globalThis & {BarcodeDetector?:DetectorConstructor}).BarcodeDetector;
 const valid=(value:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$/i.test(value.trim());
 export function PairingQrScanner({disabled,onCode}:{disabled:boolean;onCode:(code:string)=>void}){
- const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),generation=useRef(0),alive=useRef(true),timer=useRef<number|null>(null),running=useRef(false);
+ const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),generation=useRef(0),alive=useRef(true),timer=useRef<number|null>(null),scanDeadlineTimer=useRef<number|null>(null),running=useRef(false);
  const removeTrackListeners=useRef<(()=>void)|null>(null);
  const [active,setActive]=useState(false),[notice,setNotice]=useState('');
- function release(){running.current=false;generation.current++;if(timer.current!==null){clearTimeout(timer.current);timer.current=null}removeTrackListeners.current?.();removeTrackListeners.current=null;stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;if(video.current)video.current.srcObject=null}
+ function release(){running.current=false;generation.current++;if(timer.current!==null){clearTimeout(timer.current);timer.current=null}if(scanDeadlineTimer.current!==null){clearTimeout(scanDeadlineTimer.current);scanDeadlineTimer.current=null}removeTrackListeners.current?.();removeTrackListeners.current=null;stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;if(video.current)video.current.srcObject=null}
  function stop(){release();setActive(false)}
  function stopForContext(){
   if(!running.current)return;
@@ -54,11 +54,18 @@ export function PairingQrScanner({disabled,onCode}:{disabled:boolean;onCode:(cod
    // An older playback promise must not clear the timer of a newer scan.
    if(!alive.current||run!==generation.current)return;
    if(timer.current!==null){clearTimeout(timer.current);timer.current=null}
-   const deadline=Date.now()+60000;
+   const deadline=performance.now()+SCAN_TIMEOUT_MS;
+   function expire(){
+    if(!alive.current||run!==generation.current)return;
+    stop();setNotice('Scan timed out. Retry or paste the code.');
+   }
+   // Frame detection may never settle, so the camera deadline must run separately.
+   scanDeadlineTimer.current=window.setTimeout(expire,SCAN_TIMEOUT_MS);
    async function scan(){
     if(!alive.current||run!==generation.current)return;
-    if(Date.now()>deadline){stop();setNotice('Scan timed out. Retry or paste the code.');return}
+    if(performance.now()>=deadline){expire();return}
     try{const values=await detector.detect(element!);if(!alive.current||run!==generation.current)return;
+     if(performance.now()>=deadline){expire();return}
      if(document.visibilityState!=='visible'){stopForContext();return}
      const code=values.find(v=>valid(v.rawValue))?.rawValue;
      if(code){stop();onCode(code.trim().toLowerCase());setNotice('Code scanned. Review it before joining.');return}

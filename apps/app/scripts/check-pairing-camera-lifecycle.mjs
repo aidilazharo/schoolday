@@ -52,6 +52,7 @@ const server=await createServer({
      return new Promise(resolve=>{decodeFinish=resolve});
     }
    };
+   let staleDecode=null;
    window.fixture={stats:()=>({...stats}),mode:value=>{mode=value},
     holdPreview(value){holdPlayback=value},
     waitingPreview(){return finishPlayback!==null},
@@ -60,8 +61,10 @@ const server=await createServer({
     hidePage(){window.dispatchEvent(new Event('pagehide'))},
     endTrack(){latestTrack.readyState='ended';latestTrack.dispatchEvent(new Event('ended'))},
     releaseMedia(){const done=mediaFinish;mediaFinish=null;done()},
-    finishScan(){
-     const done=decodeFinish;decodeFinish=null;
+    holdDecode(){staleDecode=decodeFinish;decodeFinish=null},
+    finishScan(stale=false){
+     const done=stale?staleDecode:decodeFinish;
+     if(stale)staleDecode=null;else decodeFinish=null;
      done([{rawValue:'00000000-0000-0000-0000-000000000000.'+'a'.repeat(64)}]);
     },
    };
@@ -186,9 +189,27 @@ try{
  await page.getByRole('status').filter({hasText:'Code scanned. Review it before joining.'}).waitFor();
  assert.deepEqual(await stats(),{requests:11,stops:10,decoded:7,delivered:3,audioRequested:false});
 
+ // A detector promise may never settle. Release independently of frame polling.
+ await scan.click();
+ await page.waitForFunction(()=>window.fixture.stats().decoded===8);
+ await page.evaluate(()=>window.fixture.holdDecode());
+ await page.clock.fastForward(60001);
+ await page.getByRole('status').filter({hasText:'Scan timed out.'}).waitFor({timeout:3000});
+ await stop.waitFor({state:'detached'});
+ assert.equal(await page.locator('video').evaluate(video=>video.srcObject),null);
+ assert.deepEqual(await stats(),{requests:12,stops:11,decoded:8,delivered:3,audioRequested:false});
+
+ await scan.click();
+ await page.waitForFunction(()=>window.fixture.stats().decoded===9);
+ await page.evaluate(()=>window.fixture.finishScan(true));
+ assert.deepEqual(await stats(),{requests:13,stops:11,decoded:9,delivered:3,audioRequested:false});
+ await page.evaluate(()=>window.fixture.finishScan());
+ await page.getByRole('status').filter({hasText:'Code scanned. Review it before joining.'}).waitFor();
+ assert.deepEqual(await stats(),{requests:13,stops:12,decoded:9,delivered:4,audioRequested:false});
+
  assert.deepEqual(outbound,[]);
  assert.deepEqual(errors,[]);
- console.log('Synthetic QR camera passed: explicit request, denial, hidden tab, disabled pending stream, pagehide, unmount, camera interruption and explicit recovery.');
+ console.log('Synthetic QR camera passed: explicit request, denial, hidden tab, disabled pending stream, pagehide, unmount, camera interruption, preview and decode deadlines, and explicit recovery.');
 }finally{
  await browser?.close();
  await server.close();
