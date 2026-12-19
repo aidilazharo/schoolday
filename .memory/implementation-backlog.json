@@ -471,6 +471,7 @@
       "platform": "all",
       "acceptance": "Pinned signing key, rollback protection, hash checks, offline migration.",
       "evidence": [
+        "2026-12-19: the content builder generates signed expiring quiz manifests in an internal programmatic fixture mode. Local HTTP delivery and the isolated reader interoperated and refused the quiz at the expiry boundary. Bad options did not change the prior fixture. Production-mode builds reject the option; the CLI, runtime trust pins and native clients were unchanged.",
         "2026-12-19: the isolated web offline quiz coordinator requires a signed v2 expiry and refuses downloads and cached reads at or after the deadline. Chromium verified exact expiry after restart and retention of the prior checkpoint after rejecting an expired candidate. The v1 builder and interoperability fixture, production pins, and native clients were unchanged.",
         "2026-12-19: isolated offline quiz coordinator verifies before saving and re-verifies the exact requested cached version before returning it. Chromium verified restart reads, version misses and capture of caller bytes before writing. No trust provisioning, real download, or shipping app wiring was added.",
         "2026-12-19: browser checkpoint helper stores verified synthetic quiz bytes and version in one IndexedDB transaction. Local Chromium checked competing tabs, restart, abort, existing version policy, catalogue isolation and snapshot of caller changes. No shipping app consumer, trust pin or public download was configured.",

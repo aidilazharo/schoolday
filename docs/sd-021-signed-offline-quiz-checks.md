@@ -58,3 +58,10 @@ Direct v1 interoperability stays available to the existing non-production
 harness; the coordinator never falls back to v1 or treats HTTP TTL as expiry.
 This is not a trusted-clock or clock-rollback solution. Production signing,
 pin provisioning, manifest migration and native consumption remain open.
+
+A programmatic internal-fixture mode in the content builder can emit v2
+with a supplied expiry. The integration test serves the exact resulting
+manifest and quiz bytes on loopback and checks acceptance immediately before
+expiry and rejection at the deadline. The mode requires a fixture signing
+key and is rejected in production mode. The existing CLI and production
+startup still use v1.

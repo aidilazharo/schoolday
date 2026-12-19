@@ -7,9 +7,18 @@ import {contentSigningKey} from "../src/content-key.mjs";
 const root = fileURLToPath(new URL("../",import.meta.url));
 const encode = x => Buffer.from(JSON.stringify(x,null,2)+"\n");
 export const sha256 = bytes => createHash("sha256").update(bytes).digest("hex");
-export async function build({source=join(root,"content"),output=join(root,"public"),privateKey,production=false}={}) {
+export async function build({source=join(root,"content"),output=join(root,"public"),privateKey,production=false,fixtureExpiresAt}={}) {
   const key = contentSigningKey(privateKey);
   if (production && !key) throw new Error("Production requires an Ed25519 content signing key");
+  const expiringFixture=fixtureExpiresAt!==undefined;
+  if(expiringFixture){
+    // Programmatic test fixtures only. Neither production startup nor the CLI
+    // opts in, and the production mode explicitly rejects this option.
+    if(production)throw Error("Expiring quiz fixtures are unavailable in production mode");
+    if(!key)throw Error("Expiring quiz fixtures require a signing key");
+    if(!Number.isSafeInteger(fixtureExpiresAt)||fixtureExpiresAt<=0||fixtureExpiresAt>8_640_000_000_000_000)
+      throw Error("Invalid quiz fixture expiry");
+  }
   const read = async (folder,schema) => {
     const names=(await readdir(join(source,folder))).filter(n=>n.endsWith(".json")).sort();
     return Promise.all(names.map(async name=>schema.parse(JSON.parse(await readFile(join(source,folder,name),"utf8")))));
@@ -37,7 +46,7 @@ export async function build({source=join(root,"content"),output=join(root,"publi
     for (const p of policies) await add(`v1/points/versions/v${p.policyVersion}.json`,p,{kind:"policy",version:p.policyVersion});
     await add("v1/points/policy.json",current,{kind:"policy-current",version:current.policyVersion});
     for (const q of quizzes) await add(quizPath(q),q,{kind:"quiz",quizId:q.quizId,version:q.version,country:q.country,educationLevel:q.educationLevel,grade:q.grade,subject:q.subject,language:q.language,ageRange:q.ageRange});
-    const manifest={schemaVersion:1,signing:key?"Ed25519":"unsigned-development",policyVersion:current.policyVersion,entries:entries.sort((a,b)=>a.path.localeCompare(b.path))};
+    const manifest={schemaVersion:expiringFixture?2:1,...(expiringFixture?{expiresAt:fixtureExpiresAt}:{}),signing:key?"Ed25519":"unsigned-development",policyVersion:current.policyVersion,entries:entries.sort((a,b)=>a.path.localeCompare(b.path))};
     const bytes=encode(manifest); await write("v1/manifest.json",bytes);
     if(key){
       const keyId=sha256(createPublicKey(key).export({type:"spki",format:"der"}));

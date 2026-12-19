@@ -151,3 +151,36 @@ test('synthetic signed quiz delivery verifies with a pinned key, rejects mutatio
   assert.equal(denied.headers.get('cache-control'),'no-store');
  }
 });
+
+test('expiring quiz fixtures interoperate from the content builder through the local download route',async t=>{
+ const directory=await mkdtemp(join(tmpdir(),'schoolday-expiring-quiz-fixture-'));
+ t.after(()=>rm(directory,{recursive:true,force:true}));
+ const source=join(directory,'source'),output=join(directory,'output');
+ for(const sub of ['policies','quizzes'])await mkdir(join(source,sub),{recursive:true});
+ await writeFile(join(source,'policies','fixture.json'),json(policy));
+ await writeFile(join(source,'quizzes','fixture.json'),json(fixtureQuiz));
+ const keys=generateKeyPairSync('ed25519');
+ const privateKey=keys.privateKey.export({type:'pkcs8',format:'pem'});
+ const pin=Uint8Array.from(keys.publicKey.export({type:'spki',format:'der'})).buffer;
+ const expiresAt=1_900_000_000_000;
+ const config={source,output,privateKey,fixtureExpiresAt:expiresAt};
+ const manifest=await build(config);
+ assert.equal(manifest.schemaVersion,2);
+ assert.equal(manifest.expiresAt,expiresAt);
+ const base=await loopback(t,{signedContent:true,contentRoot:output});
+ const delivered=await fetchFixture(base,1);
+ const evidence={
+  manifest:Uint8Array.from(delivered.manifestBytes).buffer,
+  signature:Uint8Array.from(delivered.signatureBytes).buffer,
+  artifact:Uint8Array.from(delivered.body).buffer,
+ };
+ const read=now=>verifySignedQuiz(evidence,pin,fixtureQuiz,quizSchema.parse,undefined,undefined,{requireExpiry:true,now:()=>now});
+ assert.equal((await read(expiresAt-1)).quiz.title,fixtureQuiz.title);
+ await assert.rejects(read(expiresAt),/Signed quiz expired/);
+ for(const bad of [0,'1900000000000',8_640_000_000_000_001]){
+  await assert.rejects(build({...config,fixtureExpiresAt:bad}),/Invalid quiz fixture expiry/);
+ }
+ await assert.rejects(build({...config,privateKey:undefined}),/require a signing key/);
+ await assert.rejects(build({...config,production:true}),/unavailable in production mode/);
+ assert.deepEqual(await fetchFixture(base,1),delivered,'invalid build options must not replace the current fixture');
+});
