@@ -8,6 +8,13 @@ This web Settings change does not alter notification onboarding, existing server
 
 Private conversation pairing QR input is opt-in. iOS uses VisionKit's live QR scanner and requests camera access; Android delegates to the system camera or scoped image picker and decodes locally with ZXing; compatible web browsers use BarcodeDetector and a camera stream, stopped on successful scan, cancellation, timeout or unmount. Unsupported devices can paste the code. Only UUID plus 64 hexadecimal characters are accepted; users still explicitly join the conversation. QR contents contain the private conversation key: share only through a trusted channel. No camera frames or QR contents are uploaded by the scanners. This is not one-time account/device linking.
 
+On web, switching away from a visible scan, leaving the page, or disabling the
+scanner now stops every acquired camera track and ignores late scans or camera
+requests. Returning does not restart the camera. Users can explicitly retry
+or paste a code. Run `node scripts/check-pairing-camera-lifecycle.mjs` from
+`apps/app` for a synthetic browser test; it does not access a real camera or
+perform a join.
+
 Nearby Wi-Fi still requires accepted private conversations with both devices active. Bluetooth, audio/video calling, media transfer, location/contact sharing and biometric app lock are not completed by this change. Do not declare unused sensitive permissions.
 
 ## Acceptance checklist (not yet executed)
