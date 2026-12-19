@@ -23,11 +23,17 @@ const workerPath=backend.pathname+'sw.js';
 // The WebKit window has omitted the shell entry after a successful offline
 // navigation. Audit the active worker's cache as well as the window view.
 const workerProbe='\n;('+installWorkerCacheProbe.toString()+')();\n';
-let online=true;
+let online=true,stalePrecache=false,staleManifestReads=0;
 // Drop every connection to the origin when offline. Browser-wide offline
 // emulation can itself bypass navigation/service-worker handling in WebKit.
 const proxy=createServer((req,res)=>{
  if(!online){res.destroy();return}
+ if(stalePrecache&&req.url===backend.pathname+'precache.json'&&req.method==='GET'){
+  staleManifestReads++;
+  res.writeHead(200,{'content-type':'application/json','cache-control':'no-store'});
+  res.end('[]');
+  return;
+ }
  if(req.url===privatePath&&req.method==='GET'){
   res.writeHead(200,{'content-type':'text/plain','cache-control':'no-store'});
   res.end('Synthetic private response');
@@ -200,6 +206,35 @@ try {
     'The private response must not be served while offline');
    await checkPublicCache(page);
    await setOffline(false);
+   // The UI's selective deletion mechanism is exercised in the real Profile
+   // test. Here remove only its active public shell cache with the worker still
+   // registered, to exercise the deployed worker's recovery path.
+   const workerBefore=await page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL);
+   const cacheName=await page.evaluate(async url=>{
+    for(const key of await caches.keys()){
+     if(key.startsWith('schoolday-shell-')&&await caches.match(url,{cacheName:key}))return key;
+    }
+    return null;
+   },origin);
+   assert.ok(cacheName);
+   assert.equal(await page.evaluate(key=>caches.delete(key),cacheName),true);
+   const staleReadStart=staleManifestReads;
+   stalePrecache=true;
+   try{
+    await page.reload({waitUntil:'domcontentloaded'});
+    for(let i=0;i<50&&staleManifestReads===staleReadStart;i++)await delay(50);
+    assert.ok(staleManifestReads>staleReadStart,'The old worker must attempt a static restore');
+    await delay(100);
+    assert.equal(await page.evaluate(async ({url,key})=>!!(await caches.match(url,{cacheName:key})),
+     {url:origin,key:cacheName}),false,'A different build manifest must not restore the shell');
+   }finally{stalePrecache=false;}
+   await page.reload({waitUntil:'domcontentloaded'});
+   await waitForInstalledShell(page);
+   assert.equal(await page.evaluate(()=>navigator.serviceWorker.controller?.scriptURL),workerBefore);
+   await openOfflineShell(page,setOffline,name,'Offline reload after clearing only the app shell cache');
+   await checkOfflineKeyboard(page,name);
+   await checkPublicCache(page);
+   await setOffline(false);
    // Simulate a browser clearing the full site storage while online. This
    // tests fresh installation, not restoring chat history or credentials.
    await page.evaluate(async()=>{
@@ -220,7 +255,7 @@ try {
    await checkOfflineKeyboard(page,name);
    await checkPublicCache(page);
    await setOffline(false);
-   console.log(name+' '+path+': installed shell reopened offline; keyboard continued to sign-in; cache stayed public; shell reinstalled after site data loss.');
+   console.log(name+' '+path+': installed shell reopened offline; keyboard continued to sign-in; cache stayed public; verified shell recovered after selective clear and reinstalled after site data loss.');
   }catch(error){
    failures.push(new Error(name+' '+path+': '+error.message,{cause:error}));
    console.error(failures.at(-1).message);

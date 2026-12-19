@@ -54,3 +54,44 @@ export function formatStorageBytes(value:number):string{
  const scale=value>0?Math.min(Math.floor(Math.log(value)/Math.log(1024)),units.length-1):0;
  return new Intl.NumberFormat(undefined,{maximumFractionDigits:1}).format(value/1024**scale)+' '+units[scale];
 }
+
+type ShellCacheStorage=Pick<CacheStorage,'keys'|'delete'>;
+export type ShellCacheClearResult='cleared'|'empty'|'unavailable'|'failed';
+
+function browserCaches():ShellCacheStorage|undefined{
+ try{return typeof caches==='undefined'?undefined:caches}
+ catch{return undefined}
+}
+
+function shellCachePrefix(pathname:string):string|null{
+ if(typeof pathname!=='string'||!pathname.startsWith('/')||!pathname.endsWith('/'))return null;
+ try{
+  const base='https://schoolday.invalid',scope=new URL(pathname,base);
+  return scope.origin===base&&scope.pathname===pathname&&scope.search===''&&scope.hash===''
+   ?'schoolday-shell-'+encodeURIComponent(pathname)+':schoolday-shell-':null;
+ }catch{return null}
+}
+
+// Only remove this app scope's public, regenerable shell versions. No
+// origin-wide storage mutation and no worker or persistent data operations.
+export async function clearSchooldayShellCaches(
+ scopePathname:string,cache:ShellCacheStorage|null|undefined=browserCaches(),
+):Promise<ShellCacheClearResult>{
+ const prefix=shellCachePrefix(scopePathname);
+ if(!prefix)return 'failed';
+ try{
+  if(typeof cache?.keys!=='function'||typeof cache.delete!=='function')return 'unavailable';
+  const matches=(key:string)=>{
+   if(!key.startsWith(prefix))return false;
+   const version=key.slice(prefix.length);
+   return version==='vdev'||(version.length===20&&!/[^a-f0-9]/.test(version));
+  };
+  const selected=(await cache.keys()).filter(matches);
+  if(!selected.length)return 'empty';
+  const deleted=await Promise.allSettled(selected.map(async key=>await cache.delete(key)));
+  const remaining=(await cache.keys()).some(matches);
+  // A false result can mean another tab already removed the cache. Verify
+  // absence, rather than treating that ordinary race as a deletion failure.
+  return !remaining&&deleted.every(outcome=>outcome.status==='fulfilled')?'cleared':'failed';
+ }catch{return 'failed'}
+}

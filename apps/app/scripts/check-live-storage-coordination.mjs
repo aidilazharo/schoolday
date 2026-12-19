@@ -216,6 +216,40 @@ try{
  await one.evaluate(()=>{window.storageTrial.holdEstimate=false});
  await refreshStorage.click();
  await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
+
+ const owned=['schoolday-shell-%2F:schoolday-shell-vdev','schoolday-shell-%2F:schoolday-shell-0123456789abcdef0123'];
+ const retained=['schoolday-shell-%2Fschoolday%2F:schoolday-shell-vdev',owned[1]+'-private','unrelated-cache'];
+ const other={...scope,account:'synthetic-other-account'};
+ const envelope={id:'synthetic-unsent-envelope',account,conversation:'fictional-chat',ciphertext:'a'.repeat(58),created:123};
+ await one.evaluate(async({owned,retained,other,envelope})=>{
+  for(const key of [...owned,...retained])await (await caches.open(key)).put('/local-fixture-asset',new Response('fictional cache data'));
+  const {enqueueGroupJoin}=await import('/src/groupJoinQueue.ts');await enqueueGroupJoin(other,'other-pending');
+  const {queueEncryptedMessage}=await import('/src/encryptedOutbox.ts');await queueEncryptedMessage(envelope);
+  localStorage.setItem('sd026-fixture-sentinel','kept');
+ },{owned,retained,other,envelope});
+ const appCaches=()=>two.evaluate(()=>caches.keys());
+ const clear=storage.getByRole('button',{name:'Clear cached app files',exact:true});
+ const confirmClear=storage.getByRole('button',{name:'Confirm clear cached app files',exact:true});
+ await clear.click();
+ await storage.getByText('Your pending work stays on this browser. Reconnect and reload before relying on offline access.',{exact:true}).waitFor();
+ for(const key of owned)assert.ok((await appCaches()).includes(key),'Prompt must not clear a cache');
+ await storage.getByRole('button',{name:'Cancel cache clear',exact:true}).click();
+ assert.equal(await confirmClear.count(),0);
+ for(const key of owned)assert.ok((await appCaches()).includes(key),'Cancel must not clear a cache');
+ await clear.click();
+ await confirmClear.click();
+ await storage.getByText('Cached app files cleared.',{exact:true}).waitFor();
+ for(const key of owned)assert.equal((await appCaches()).includes(key),false);
+ for(const key of retained)assert.ok((await appCaches()).includes(key),'Unowned cache was removed: '+key);
+ await expectPending('Confirmed cache clear');
+ assert.deepEqual(await two.evaluate(async other=>(await import('/src/groupJoinQueue.ts')).readGroupJoinQueue(other),other),['other-pending']);
+ assert.deepEqual(await two.evaluate(async({account,conversation})=>
+  (await import('/src/encryptedOutbox.ts')).pendingEncryptedMessages(account,conversation),envelope),[envelope]);
+ assert.equal(await two.evaluate(()=>localStorage.getItem('sd026-fixture-sentinel')),'kept');
+ assert.equal(await requests(),3,'Cache clear must not change persistence');
+ await clear.click();
+ await confirmClear.click();
+ await storage.getByText('No cached app files to clear.',{exact:true}).waitFor();
  const delivered=two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/community/join'&&r.request().method()==='POST'&&r.status()===200,{timeout:10000});
  online=true;
  accountBoundGroupJoin=true;
@@ -231,7 +265,7 @@ try{
  assert.deepEqual(pending,[]);
  assert.deepEqual(submitted,[[account,'fixture-school']]);
  assert.deepEqual(attempts,[account]);
- console.log('Live workspace UI: account-bound offline joins, bounded read-only quota, and denied, failed, unavailable and granted storage outcomes passed.');
+ console.log('Live workspace UI: account-bound offline joins, bounded read-only quota, exact cache clear with queue preservation, and browser storage outcomes passed.');
 
  // Reset the existing polling timer so this proof can't pass by waiting for
  // the periodic 20-second refresh. Only one foreground page can deliver.

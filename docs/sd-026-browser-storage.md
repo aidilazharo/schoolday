@@ -1,9 +1,38 @@
-# SD-026: browser storage estimate and persistence control
+# SD-026: browser storage and cache controls
 
-Profile → Privacy & account uses the browser’s [Storage Standard](https://storage.spec.whatwg.org/) to report approximate site-origin usage and quota. The values are not measurement of the viewer’s account data, total device storage, or removable bytes. Usage and quota are independent estimates and can be unavailable. The estimate and the persistence read have separate two-second deadlines; a stalled read does not hide a result already reported by the other browser API. The profile never sends these measurements to the API.
+In **Profile → Privacy & account → Browser storage**, quota and usage are
+advisory estimates for this site in the browser. They do not measure the
+current account, total device storage, or the space that clearing cached
+files will free. Each estimate and persistence read has its own deadline.
+The measurements are not sent to the API.
 
-Opening Profile and **Refresh browser storage** only inspect browser status. **Keep offline data on this browser** explicitly requests persistence, without changing account data. Granted, denied, failed and unavailable requests are distinct. A grant does not prevent manual clearing in browser settings. This web-only control uses browser APIs that do not apply to the native Settings screens.
+**Refresh browser storage** only checks status. **Keep offline data on this
+browser** explicitly requests persistence. A denied request does not stop
+best-effort storage, and a grant does not prevent manual clearing through
+the browser.
 
-From `apps/app`, generate logos with `npm run generate:logos`, then use Playwright Chromium to run `node scripts/check-live-storage-coordination.mjs`. The fixture uses the actual Profile, fakes the browser estimates and persistence calls, and checks grant, denial, thrown errors and missing APIs. No real storage permission is requested. The unit suite also checks independent failures and proves a read does not call the request method.
+## Clear cached app files
 
-This increment adds no app deletion or purge and does not alter retention or pending records. Secure preservation of unsent work and account separation must be independently verified before adding purge or accepting all of SD-026; SD-009, SD-010 and SD-011 remain explicit dependencies.
+Select **Clear cached app files**, review the warning, then choose **Confirm
+clear cached app files**. Only Schoolday's regenerable public shell cache
+versions for the current app path are removed. Other apps' caches, offline
+drafts, pending messages and group requests, and settings are not removed.
+This does not clear browsing history, sign out accounts, or change
+persistence. Reconnect and reload before relying on offline access.
+
+The existing service worker can restore the public files after a successful
+online navigation. It rebuilds from the static root and precache manifest,
+not from an account navigation response, and ties both to its build. It
+writes the shell into the cache after the required assets are present, so
+an older worker will not mark a different build ready. If a browser or
+network does not permit rebuilding, stay online and try again after the
+correct build is available.
+
+Run the web unit suite and `node scripts/check-live-storage-coordination.mjs`
+from `apps/app` for the actual Profile flow with synthetic sessions,
+pending records, and local CacheStorage. Run
+`node scripts/check-offline-shell.mjs` against a local production-mode build
+for service-worker restore and offline reload. See the script for the
+`/schoolday/` base option. These are internal checks, not production device
+or browser-matrix acceptance. SD-011 remains an explicit prerequisite for
+full tracker acceptance; the purge does not touch encrypted local storage.
