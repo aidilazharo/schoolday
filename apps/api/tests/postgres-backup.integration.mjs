@@ -6,6 +6,7 @@ import {tmpdir} from 'node:os';
 import {join,sep} from 'node:path';
 import {pathToFileURL} from 'node:url';
 import {test} from 'node:test';
+import {setTimeout as delay} from 'node:timers/promises';
 import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 import {migrate} from '../scripts/migrate-postgres.mjs';
@@ -79,13 +80,28 @@ async function verifyRestoredMigrationIntegrity(restored,expected){
  }finally{await rm(scratch,{recursive:true,force:true});}
 }
 
+async function waitForFixturePoolsToDisconnect(admin,names,lingeringPID){
+ // pg.Pool.end() can resolve while its sockets are still closing. Let
+ // PostgreSQL retire those backends before sending any forced termination.
+ const deadline=performance.now()+5000;
+ do {
+  const {rows:[row]}=await admin.query(
+   "SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname=ANY($1::text[]) AND ($2::int IS NULL OR pid<>$2)",
+   [names,lingeringPID??null]);
+  if(row.count===0)return;
+  await delay(25);
+ }while(performance.now()<deadline);
+ throw Error('Fixture pool sessions did not disconnect');
+}
+
 test('PostgreSQL restores a synthetic backup independently and rejects a truncated archive',async()=>{
  const cfg=fixtureConnection();
- const admin=new pg.Client(cfg);
+ const admin=new pg.Client({...cfg,query_timeout:5000});
  const suffix=randomBytes(6).toString('hex');
  const created=[];
  const open=[];
- let lingering, testError;
+ let lingering, lingeringPID, testError;
+ let terminatingLingering=false;
  const cleanupErrors=[];
  const noteCleanup=(step,error)=>{
   const code=/^[0-9A-Z]{5}$/.test(error?.code??'')?error.code:'unknown';
@@ -150,9 +166,17 @@ test('PostgreSQL restores a synthetic backup independently and rejects a truncat
   assert.deepEqual(await snapshot(source),expected,'backup leaves its source unchanged');
   // Regression: a client can still be connected when fixture teardown starts.
   lingering=new pg.Client(destination(created[2]));
-  lingering.on('error',()=>{}); // Server terminates this synthetic session during cleanup.
+  lingering.on('error',error=>{
+   // pg can emit the server's shutdown error and a separate socket-close
+   // error for this intentionally terminated client.
+   const expected=terminatingLingering&&(error.code==='57P01'||
+    (error.code==null&&error.message==='Connection terminated unexpectedly'));
+   if(!expected)noteCleanup('fixture client error',error);
+  });
   await lingering.connect();
-  assert.equal((await lingering.query('SELECT current_database() AS name')).rows[0].name,created[2]);
+  const {rows:[session]}=await lingering.query('SELECT current_database() AS name, pg_backend_pid() AS pid');
+  assert.equal(session.name,created[2]);
+  lingeringPID=session.pid;
  }catch(error){
   testError=error;
  }finally{
@@ -160,11 +184,23 @@ test('PostgreSQL restores a synthetic backup independently and rejects a truncat
   pools.forEach((result,index)=>{
    if(result.status==='rejected')noteCleanup(`pool ${index+1} close`,result.reason);
   });
+  let poolsDisconnected=false;
+  try {
+   if(created.length)await waitForFixturePoolsToDisconnect(admin,created,lingeringPID);
+   poolsDisconnected=true;
+  }catch(error){noteCleanup('verify fixture pools disconnected',error);}
+  if(!poolsDisconnected||lingeringPID==null){
+   try {await lingering?.end();lingering=null;}catch(error){noteCleanup('fixture client close',error);}
+  }
   for(const name of [...created].reverse()){
    try {
     // Only drop exact names successfully created above, in the checked loopback fixture.
     assert.ok(/^schoolday_fixture_(source|restore|corrupt)_[a-f0-9]{12}$/.test(name));
-    await admin.query('DROP DATABASE '+name+' WITH (FORCE)');
+    // Force is exclusively for the explicitly observed synthetic client;
+    // ordinary test pools must never be force-terminated while closing.
+    const force=poolsDisconnected&&lingeringPID!=null&&name===created[2];
+    if(force)terminatingLingering=true;
+    await admin.query('DROP DATABASE '+name+(force?' WITH (FORCE)':''));
    }catch(error){noteCleanup('fixture database drop',error);}
   }
   try {
