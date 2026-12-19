@@ -1070,3 +1070,77 @@ test('local PostgreSQL enforces starting time, expiry, account scope and revocat
  const {rows:[{count}]}=await pool.query('SELECT count(*)::int AS count FROM production_payment_orders WHERE user_id=ANY($1)',[[adult,pending,other]]);
  assert.equal(count,0);
 });
+
+test('room poll creation retries safely after its deadline',async t=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const config=databaseConfig(process.env,{allowLocalTest:true});
+  assert.ok(config&&config.ssl===false&&['127.0.0.1','localhost'].includes(config.host));
+  const pool=new pg.Pool(config),secret='d'.repeat(64);
+  const school='fixture-poll-'+randomUUID(),room=school+'-class';
+  const author=randomUUID(),recipient=randomUUID(),pollId=randomUUID(),expiredId=randomUUID(),device=randomUUID();
+  const started=Date.UTC(2026,0,1),deadline=started+60000;
+  let now=started;
+  const route=createAccountRoutes({pool,secret,clock:()=>now,registrationEnabled:false,restrictLogin:false,institutionRoomsEnabled:true,sendCode:()=>{throw Error('Mail disabled')}});
+  const server=createApi({pool,accountRoutes:route,institutionRoomsEnabled:true,mode:'production'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{
+    server.closeAllConnections();
+    await new Promise(resolve=>server.close(resolve));
+    try {
+      await pool.query('DELETE FROM room_polls WHERE message_id=ANY($1::text[])',[[pollId,expiredId]]);
+      await pool.query('DELETE FROM institution_room_messages WHERE room_id=$1',[room]);
+      await pool.query('DELETE FROM institution_room_members WHERE room_id=$1',[room]);
+      await pool.query('DELETE FROM institution_rooms WHERE id=$1',[room]);
+      await pool.query('DELETE FROM institutions WHERE id=$1',[school]);
+      await pool.query('DELETE FROM sessions WHERE user_id=ANY($1::text[])',[[author,recipient]]);
+      await pool.query('DELETE FROM users WHERE id=ANY($1::text[])',[[author,recipient]]);
+    }finally{await pool.end()}
+  });
+  await pool.query("INSERT INTO institutions(id,name,kind) VALUES($1,'Synthetic poll school','school')",[school]);
+  await pool.query("INSERT INTO institution_rooms(id,institution_id,name,kind) VALUES($1,$2,'Synthetic poll class','class')",[room,school]);
+  async function session(id,role){
+    const token=randomBytes(32).toString('hex');
+    const digest=createHmac('sha256',Buffer.from(secret,'hex')).update('session\0'+token).digest('hex');
+    await pool.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$1,$4)',[id,'Synthetic poll account',id+'@example.invalid',started]);
+    await pool.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest,id,started+3600000]);
+    await pool.query('INSERT INTO institution_room_members(room_id,user_id,role,can_post) VALUES($1,$2,$3,true)',[room,id,role]);
+    return {token,digest};
+  }
+  const authorSession=await session(author,'teacher'),recipientSession=await session(recipient,'student');
+  await pool.query("INSERT INTO notification_devices(id,user_id,session_digest,platform,subscription,updated) VALUES($1,$2,$3,'android','{}'::jsonb,$4)",[device,recipient,recipientSession.digest,started]);
+  const endpoint='http://127.0.0.1:'+server.address().port+'/v1/rooms/'+room+'/polls';
+  async function call(data) {
+    const response=await fetch(endpoint,{method:data?'POST':'GET',headers:{
+      Authorization:'Bearer '+(data?authorSession.token:recipientSession.token),
+      ...(data?{'Content-Type':'application/json'}:{})
+    },...(data?{body:JSON.stringify(data)}:{})});
+    return {status:response.status,data:await response.json()};
+  }
+  async function persisted(){
+    const {rows}=await pool.query(`SELECT m.id,m.created,p.ends,n.id AS notification,d.id AS delivery
+      FROM institution_room_messages m JOIN room_polls p ON p.message_id=m.id
+      LEFT JOIN notifications n ON n.source_id=m.id AND n.kind='group'
+      LEFT JOIN notification_deliveries d ON d.notification_id=n.id WHERE m.room_id=$1`,[room]);
+    return rows;
+  }
+  const poll={kind:'poll',id:pollId,question:'Which day for the synthetic class activity?',options:['Monday','Tuesday'],multiple:false,ends:deadline};
+  assert.deepEqual(await call(poll),{status:200,data:{ok:true}});
+  const fresh=await call();
+  assert.equal(fresh.status,200);
+  assert.equal(fresh.data.polls[0].closed,false);
+  const before=await persisted();
+  assert.equal(before.length,1);
+  assert.equal(before[0].id,pollId);
+  assert.equal(Number(before[0].created),started);
+  assert.equal(Number(before[0].ends),deadline);
+  assert.ok(before[0].notification&&before[0].delivery);
+
+  now=deadline+1;
+  assert.deepEqual(await call(poll),{status:200,data:{ok:true}});
+  assert.equal((await call({...poll,id:expiredId})).status,400);
+  assert.equal((await call({...poll,question:'Which other day?'})).status,409);
+  const closed=await call();
+  assert.equal(closed.status,200);
+  assert.deepEqual(closed.data.polls,[{...fresh.data.polls[0],closed:true}]);
+  assert.deepEqual(await persisted(),before);
+});
