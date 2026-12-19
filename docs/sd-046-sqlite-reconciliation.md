@@ -16,6 +16,12 @@ reference, and a reversal timestamp. Each mutation must report just its
 affected relation, and restoring the value must restore parity. No field
 values are emitted in mismatch diagnostics.
 
+The fixture also advances the untouched PostgreSQL message sequence to its
+synthetic high-water mark. An ordinary insert then gets the next precise
+64-bit ID in both engines, and the appended rows still reconcile. This is not
+a production reseed procedure: existing sequence state, concurrent writers,
+and rollback need separate review before any live transfer.
+
 A future transfer still needs a separately reviewed mapping and dry-run,
 reference and content verification, verified cleanup/rollback, and an explicit
 policy for secrets, sessions, other transient rows, and PostgreSQL sequences.

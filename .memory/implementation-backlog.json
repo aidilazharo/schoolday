@@ -1028,6 +1028,7 @@
       "platform": "API",
       "acceptance": "Async PostgreSQL queries, isolated transactions, receipt and ledger concurrency tests, verified data reconciliation, backup and rollback before cutover.",
       "evidence": [
+        "2026-12-19: disposable PostgreSQL 18.7 and in-memory SQLite generated the same next precise 64-bit cursor after the synthetic seeded high-water mark; the appended rows reconciled. No live sequence adjustment, data import or rollback rehearsal ran.",
         "2026-12-19: local PostgreSQL 18.7 and in-memory SQLite reconciliation passed full synthetic comparison and detected same-count invitation recipient, opaque message bytes, payment reference and reversal timestamp drift independently. No live source, transfer, verification or cutover ran.",
         "database/postgresql/schema.ts",
         "database/postgresql/migrations/001-baseline.sql",

@@ -89,6 +89,21 @@ test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when
   assert.deepEqual(await differingRelations(legacy,db),[]);
   const messageOrder=normal(sqliteRows(legacy,comparisons.messages)).map(row=>row.seq);
   assert.deepEqual(messageOrder,['9007199254740992','9007199254740993'],'adjacent 64-bit IDs must stay distinct');
+  // Explicit 64-bit IDs in the disposable target don't update its sequence.
+  // Align the untouched fixture sequence to the seeded maximum, then use
+  // ordinary inserts on both engines. This is not a production import step.
+  const {rows:[sequence]}=await db.query(
+   "SELECT pg_get_serial_sequence('public.messages','seq') AS name, MAX(seq)::text AS maximum FROM messages");
+  assert.ok(sequence.name,'The target message cursor must have an owned sequence');
+  assert.equal(sequence.maximum,messageOrder.at(-1));
+  await db.query('SELECT setval($1::regclass,$2::bigint,true)',[sequence.name,sequence.maximum]);
+  const appended="INSERT INTO messages(id,conversation,sender,ciphertext,created) VALUES ('fixture-msg-next','fixture-thread','fixture-a','fixture-cipher-next',4)";
+  legacy.exec(appended);
+  const {rows:[generated]}=await db.query(appended+' RETURNING seq::text AS seq');
+  const expected=(BigInt(sequence.maximum)+1n).toString();
+  assert.equal(generated.seq,expected,'The new target cursor must sort after all imported cursors');
+  assert.deepEqual(normal(sqliteRows(legacy,comparisons.messages)).map(row=>row.seq),[...messageOrder,expected]);
+  assert.deepEqual(await differingRelations(legacy,db),[]);
   // Make one synthetic field inconsistent while preserving every row count.
   for(const [label,alter,restore] of [
    ['conversations',"UPDATE conversations SET recipient=NULL WHERE id='fixture-thread'",
