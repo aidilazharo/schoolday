@@ -1,0 +1,73 @@
+// Loopback-only synthetic institution group discovery and retry fixture.
+import assert from 'node:assert/strict';
+import {chromium} from 'playwright';
+import {createServer} from 'vite';
+
+const html='/__schoolday-group-retry.html',entry='/__schoolday-group-retry.mjs',virtual='\0schoolday-group-retry';
+const server=await createServer({
+ server:{host:'127.0.0.1',port:0,hmr:false},mode:'pilot',
+ optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime']},
+ plugins:[{
+  name:'synthetic-group-retry',
+  configureServer(vite){
+   vite.middlewares.use(html,(_req,res)=>{
+    res.setHeader('Content-Type','text/html');res.end('<!doctype html><div id="root"></div><script type="module" src="'+entry+'"></script>');
+   });
+  },
+  resolveId(id){if(id===entry)return virtual},
+  load(id){if(id===virtual)return `
+   import {createElement} from 'react';
+   import {createRoot} from 'react-dom/client';
+   import {InstitutionGroupsPage} from '/src/InstitutionRooms.tsx';
+   let loads=0,joined=false;
+   const writes=[],opened=[];
+   window.groupFixture={loads:()=>loads,writes,opened};
+   async function request(path,body,token){
+    if(path!=='/v1/rooms/fictional-room/subgroups'||token!=='synthetic-session')throw Error('Unexpected fixture request');
+    if(body){writes.push(body);joined=true;return {ok:true}}
+    if([1,3].includes(++loads))throw Error('Synthetic list failure');
+    return {groups:[{id:'synthetic-chemistry',name:'Chemistry Lab',kind:'course',session:'2027 Term A',joined,memberCount:3},{id:'other',name:'Art Studio',kind:'club',joined:false}],canCreate:false};
+   }
+   createRoot(document.getElementById('root')).render(createElement(InstitutionGroupsPage,{
+    roomId:'fictional-room',request,token:'synthetic-session',onBack:()=>{},onOpen:async id=>opened.push(id)
+   }));
+  `;}
+ }]
+});
+let browser;
+try{
+ await server.listen();
+ const url=new URL(html,server.resolvedUrls.local[0]);
+ browser=await chromium.launch(process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE?{executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE}:{});
+ const page=await browser.newPage({serviceWorkers:'block'});
+ await page.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());
+ await page.goto(url.href);
+ const retry=page.getByRole('button',{name:'Retry group list',exact:true});
+ const error=page.getByRole('alert').filter({hasText:'Unable to load groups.'});
+ await error.waitFor({timeout:4000});
+ assert.equal(await page.getByText('No groups yet.',{exact:true}).count(),0);
+ const search=page.getByRole('searchbox',{name:'Search groups',exact:true});
+ await search.fill('2027 Term A');
+ await retry.click();
+ const row=page.locator('.schoolday-group-list').last().locator('.schoolday-group-row');
+ await row.getByText('Chemistry Lab',{exact:true}).waitFor();
+ assert.equal(await row.count(),1);
+ assert.equal(await search.inputValue(),'2027 Term A');
+ assert.equal(await error.count(),0);
+ await row.getByRole('button',{name:'Join',exact:true}).click();
+ await page.getByRole('status').filter({hasText:'Request saved.'}).waitFor();
+ await error.waitFor();
+ assert.equal(await page.getByText('No matching groups.',{exact:true}).count(),0);
+ assert.deepEqual(await page.evaluate(()=>window.groupFixture.writes),[{action:'join',id:'synthetic-chemistry'}]);
+ await retry.click();
+ await row.getByRole('button',{name:'Open',exact:true}).click();
+ assert.equal(await search.inputValue(),'2027 Term A');
+ assert.equal(await error.count(),0);
+ assert.deepEqual(await page.evaluate(()=>window.groupFixture.opened),['synthetic-chemistry']);
+ assert.equal(await page.evaluate(()=>window.groupFixture.loads()),4);
+ assert.equal(await page.evaluate(()=>window.groupFixture.writes.length),1);
+ console.log('Institution group retry: initial failure and failed post-action refresh recover without duplicate writes or losing search.');
+}finally{
+ await browser?.close();
+ await server.close();
+}
