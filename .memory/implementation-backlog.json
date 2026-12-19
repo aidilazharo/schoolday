@@ -1955,6 +1955,7 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Verified adults explicitly opt in; anonymous otherwise; authenticated rank profile cards only, never publish email, NRIC, age, sex or school membership. Add full profile screen, photo, cover, current-consent refresh and reporting controls.",
       "evidence": [
+        "2026-12-19: local Chromium verified that ranking names from a previous web sign-in do not appear while a new sign-in loads its own results, even though both use the same cookie sentinel. In-view expiry, profile selection and the existing consent gates remain unchanged. No real member information was used.",
         "Name opt-in API and profile settings on all platforms; rank card visibility; no public web directory",
         "Own full name now displayed to self in ranking even when other viewers receive anonymous label; other privacy controls retained.",
         "Verified adult default-name visibility can use the existing adult list after operator confirms notice and free opt-out. Explicit false choices preserved.",

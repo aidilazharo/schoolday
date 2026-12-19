@@ -7,9 +7,12 @@ type Ranking={leaders:Leader[];enabled:boolean;automatic?:boolean;publicProfileE
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 const root='/v1/auth/awards/leaderboard';
 const snapshotLifetime=300000;
-// In-memory, session-bound ranking snapshot; do not persist other members' identities in browser storage.
-let rankingSnapshot:{token:string;data:Ranking;at:number}|null=null;
-export function LiveLeaderboard({token,request}:{token:string;request:Request}){
+export function LiveLeaderboard(props:{token:string;request:Request}){
+ return <RankingView key={props.token} {...props}/>;
+}
+function RankingView({token,request}:{token:string;request:Request}){
+ // Keep results only in this mounted view. A web sign-in may reuse the
+ // same cookie sentinel with different identity and consent context.
  const [data,setData]=useState<Ranking|null>(null),[profile,setProfile]=useState<Leader|null>(null),[unavailable,setUnavailable]=useState(false);
  const profileRequest=useRef(0);
  useLayoutEffect(()=>()=>{profileRequest.current++},[token,request]);
@@ -25,24 +28,20 @@ export function LiveLeaderboard({token,request}:{token:string;request:Request}){
  }
  useEffect(()=>{
   let active=true,pollTimer:number|undefined,expiryTimer:number|undefined;
-  if(rankingSnapshot?.token!==token||Date.now()-rankingSnapshot.at>=snapshotLifetime)rankingSnapshot=null;
-  let current=rankingSnapshot;
-  setData(current?.data??null);setProfile(null);setUnavailable(false);
+  setData(null);setProfile(null);setUnavailable(false);
   function discard(){
-   if(rankingSnapshot===current)rankingSnapshot=null;
-   current=null;profileRequest.current++;setProfile(null);setData(null);
+   profileRequest.current++;setProfile(null);setData(null);
   }
   function expireSnapshot(){
    window.clearTimeout(expiryTimer);
-   if(current)expiryTimer=window.setTimeout(()=>{
+   expiryTimer=window.setTimeout(()=>{
     if(active){discard();setUnavailable(true)}
-   },Math.max(0,current.at+snapshotLifetime-Date.now()));
+   },snapshotLifetime);
   }
   async function load(){
    try{
     const next=await request<Ranking>(root,undefined,token);
     if(!active)return;
-    current=rankingSnapshot={token,data:next,at:Date.now()};
     setData(next);
     setProfile(previous=>previous?next.leaders.find(r=>r.id===previous.id)??null:null);
     setUnavailable(false);expireSnapshot();
@@ -56,7 +55,7 @@ export function LiveLeaderboard({token,request}:{token:string;request:Request}){
     if(active)pollTimer=window.setTimeout(load,20000);
    }
   }
-  expireSnapshot();void load();
+  void load();
   return()=>{active=false;window.clearTimeout(pollTimer);window.clearTimeout(expiryTimer)};
  },[token,request]);
  return <section className="live-rankings" aria-label="Top ten rankings">

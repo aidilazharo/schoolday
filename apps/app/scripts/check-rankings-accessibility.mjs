@@ -20,7 +20,7 @@ const server = await createServer({
     load(id) {
       if (id !== '\0rank-layout') return;
       return `
-        import {createElement} from 'react';
+        import {createElement,useState} from 'react';
         import {createRoot} from 'react-dom/client';
         import {LiveLeaderboard,PublicNameSetting} from '/src/LiveLeaderboard.tsx';
         import '/src/style.css';
@@ -56,7 +56,19 @@ const server = await createServer({
           }
           throw new Error('Unexpected fixture path');
         }
-        createRoot(document.getElementById('root')).render(createElement('div',null,
+        const scoped=new URL(location.href).searchParams.has('scope-switch');
+        let resumeScope;
+        window.fixtureScopeWaiting=()=>Boolean(resumeScope);
+        window.fixtureFinishScope=()=>resumeScope();
+        const scopeRequest=account=>account==='signed-in-first'?
+         async()=>({automatic:true,leaders:[{...leader,fullName:'First Fixture Name',publicProfile:true}]}):
+         async()=>new Promise(resolve=>{resumeScope=()=>resolve({automatic:true,leaders:[{...leader,id:'anon-scope',fullName:'Learner Scope',publicProfile:false,primaryInstitution:undefined}]})});
+        function ScopeHost(){
+         const [account,setAccount]=useState('signed-in-first');
+         window.fixtureChangeScope=setAccount;
+         return account?createElement(LiveLeaderboard,{key:account,token:'cookie',request:scopeRequest(account)}):createElement('h1',null,'Signed out');
+        }
+        createRoot(document.getElementById('root')).render(scoped?createElement(ScopeHost):createElement('div',null,
           createElement(LiveLeaderboard,{token:'fictional',request}),
           createElement(PublicNameSetting,{token:'fictional',request})));
       `;
@@ -174,6 +186,22 @@ try {
  await local.waitFor();
  assert.equal(await status.count(),0);
  await outage.close();
+ const switched=await browser.newPage();
+ await switched.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());
+ const scopedUrl=new URL(url);
+ scopedUrl.searchParams.set('scope-switch','1');
+ await switched.goto(scopedUrl.href);
+ const first=switched.getByRole('button',{name:/First Fixture Name/});
+ await first.waitFor();
+ await switched.evaluate(()=>window.fixtureChangeScope(''));
+ await switched.getByRole('heading',{name:'Signed out',exact:true}).waitFor();
+ await switched.evaluate(()=>window.fixtureChangeScope('signed-in-second'));
+ await switched.waitForFunction(()=>window.fixtureScopeWaiting());
+ assert.equal(await first.count(),0,'A new sign-in cannot display the previous ranking responses while its own request is pending');
+ await switched.evaluate(()=>window.fixtureFinishScope());
+ await switched.getByRole('button',{name:/Learner Scope/}).waitFor();
+ assert.equal(await first.count(),0);
+ await switched.close();
 } finally {
   await browser?.close();
   await server.close();
