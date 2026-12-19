@@ -156,6 +156,7 @@
       "platform": "all",
       "acceptance": "Server authorization tests for parent/teacher/student across institutions; revoke access.",
       "evidence": [
+        "2026-12-19: disposable PostgreSQL verified a synthetic account can be an adult student and teacher in the same school. Revoking the teacher enrollment removed only teacher-room access; student access remained at both schools. Inactivating a course membership removed that course without revoking enrollment. No authorization code or live school data changed.",
         "2026-12-19: disposable PostgreSQL verified one synthetic account acting as a teacher at one institution and an adult student at another. The student role begins at the recorded verification time; revoking the teacher role does not affect the separate student role, and inactive rooms stay hidden. No live school or identity records were used."
       ],
       "source": "release-scope audit and architecture plan",
@@ -2275,6 +2276,7 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Free event creation and participation; date/time/timezone, optional location, invitations, RSVP, cancellation, authorization, calendar integration and notifications; text draft only implemented. WhatsApp-inspired rounded attachment grid and dedicated poll/event composer forms on iOS, Android and Web. Forms generate explicit text drafts with bounded fields, optional times and settings. Interactive voting, add-option permissions, anonymity, RSVP, reminders, event image editing and calling remain pending; never present text draft as a live event or poll.",
       "evidence": [
+        "2026-12-19: synthetic Chromium verified the web event draft suggests an optional end an hour after the selected start when representable, keeps a manually edited end, leaves the suggestion blank during an ambiguous fallback, and reports a start that expires before submission. Events remain text drafts: no RSVP, notifications, calendar integration or native verification.",
         "2026-12-19: synthetic Chromium in New York and Kuala Lumpur verified web event drafts reject a nonexistent spring-forward time, use an explicit local zone and UTC offset at both ends of a clock change, and remain labeled text drafts without scheduling reminders, RSVP or any server write.",
         "Chat composer event draft templates",
         "Attachment grid and validated creator forms; no schema or points changes."

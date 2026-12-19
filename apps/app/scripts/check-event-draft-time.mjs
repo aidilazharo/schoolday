@@ -45,6 +45,7 @@ try{
    await dialog.getByText('Time zone: America/New_York (UTC-04:00)',{exact:true}).waitFor();
    await dialog.getByRole('switch',{name:'Include end time'}).check();
    const ends=dialog.getByLabel('Ends',{exact:true});
+   assert.equal(await ends.inputValue(),'','An unrepresentable second 01:30 is not suggested');
    await ends.fill('2026-11-01T01:00');
    assert.equal(await add.isDisabled(),true,'An end before the saved start cannot be added');
    await ends.fill('2026-11-01T02:30');
@@ -62,9 +63,39 @@ try{
    assert.match(draft,/Starts: .*1:30.*America\/New_York \(UTC-04:00\)/);
    assert.match(draft,/Ends: .*2:30.*America\/New_York \(UTC-05:00\)/);
   }else{assert.match(draft,/Starts: .*2:30.*Asia\/Kuala_Lumpur \(UTC\+08:00\)/)}
+
+  // The mounted form stays open; only its synthetic draft callback is observed.
+  const includeEnd=dialog.getByRole('switch',{name:'Include end time'});
+  if(await includeEnd.isChecked())await includeEnd.uncheck();
+  if(timezoneId==='Asia/Kuala_Lumpur'){
+   await starts.fill('');
+   await includeEnd.check();
+   const ends=dialog.getByLabel('Ends',{exact:true});
+   assert.equal(await ends.inputValue(),'','No start must not invent a closing time');
+   assert.equal(await add.isDisabled(),true);
+   await includeEnd.uncheck();
+   await starts.fill('2026-07-25T10:00');
+   await includeEnd.check();
+   assert.equal(await ends.inputValue(),'2026-07-25T11:00');
+   await ends.fill('2026-07-25T12:30');
+   await includeEnd.uncheck();
+   await starts.fill('2026-07-25T11:30');
+   await includeEnd.check();
+   assert.equal(await ends.inputValue(),'2026-07-25T12:30','An explicit end is preserved');
+  }
+  if(await includeEnd.isChecked())await includeEnd.uncheck();
+  await starts.fill('2026-12-20T10:00');
+  assert.equal(await add.isEnabled(),true);
+  await page.clock.setSystemTime(new Date('2026-12-23T00:00:00Z'));
+  assert.equal(await add.isEnabled(),true,'A stale enabled button is still rendered');
+  await add.click();
+  await dialog.getByRole('alert').filter({hasText:'Choose an event start time in the future.'}).waitFor();
+  assert.equal(await page.evaluate(()=>window.fixtureDrafts.length),1,'An expired start cannot add a second draft');
+  await starts.fill('2026-12-28T10:00');
+  assert.equal(await dialog.getByRole('alert').count(),0);
   await page.close();
  }
- console.log('Event drafts: nonexistent local times are rejected, actual offsets are visible, and no event was published.');
+ console.log('Event drafts: nonexistent local times are rejected, actual offsets are visible, end defaults are safe, stale starts are rejected, and no event was published.');
 }finally{
  await browser?.close();
  await server.close();

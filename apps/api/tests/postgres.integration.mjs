@@ -731,7 +731,7 @@ test('verified institution roles and guardian decisions are scoped and revocable
   const actor=role=>({id:randomUUID(),token:randomBytes(32).toString('hex'),enrollment:randomUUID(),email:role+'.'+suffix+'@example.invalid'});
   const student=actor('student'),teacher=actor('teacher'),parent=actor('parent'),outsider=actor('outsider'),unknown=actor('unknown');
   const actors=[student,teacher,parent,outsider,unknown];
-  const a='fixture-a-'+suffix,b='fixture-b-'+suffix,roomA=a+'-class',roomB=b+'-class';
+  const a='fixture-a-'+suffix,b='fixture-b-'+suffix,roomA=a+'-class',roomB=b+'-class',roomACourse=a+'-course';
   const guardian=randomUUID(),otherGuardian=randomUUID();
   const routes=createAccountRoutes({pool,clock:()=>currentTime,secret,registrationEnabled:false,registrationMode:'closed',restrictLogin:false,institutionRoomsEnabled:true,sendCode:async()=>{throw Error('Email is not part of these fixtures')}});
   const server=createApi({pool,accountRoutes:routes,institutionRoomsEnabled:true,mode:'production'});
@@ -739,8 +739,8 @@ test('verified institution roles and guardian decisions are scoped and revocable
     server.closeAllConnections();
     await new Promise(resolve=>server.close(resolve));
     try{
-      await pool.query('DELETE FROM institution_room_members WHERE room_id=ANY($1::text[])',[[roomA,roomB]]);
-      await pool.query('DELETE FROM institution_rooms WHERE id=ANY($1::text[])',[[roomA,roomB]]);
+      await pool.query('DELETE FROM institution_room_members WHERE room_id=ANY($1::text[])',[[roomA,roomB,roomACourse]]);
+      await pool.query('DELETE FROM institution_rooms WHERE id=ANY($1::text[])',[[roomA,roomB,roomACourse]]);
       await pool.query('DELETE FROM sessions WHERE user_id=ANY($1::text[])',[actors.map(x=>x.id)]);
       await pool.query('DELETE FROM users WHERE id=ANY($1::text[])',[actors.map(x=>x.id)]);
       await pool.query('DELETE FROM institutions WHERE id=ANY($1::text[])',[[a,b]]);
@@ -811,12 +811,25 @@ test('verified institution roles and guardian decisions are scoped and revocable
     {institutionId:a,institutionName:'Fixture A',role:'teacher'},
     {institutionId:b,institutionName:'Fixture B',role:'student'},
   ]);
+  // A teacher can also study at the same institution. Revoke the teacher
+  // enrollment without changing the separately verified student assignment.
+  await pool.query(`INSERT INTO institution_enrollments(id,institution_id,user_id,role,age_band,verified_at)
+    VALUES($1,$2,$3,'student','adult',$4)`,[randomUUID(),a,teacher.id,currentTime]);
+  await pool.query("INSERT INTO institution_rooms(id,institution_id,name,kind) VALUES($1,$2,'Course A','course')",[roomACourse,a]);
+  await pool.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES($1,$2,'student')",[roomACourse,teacher.id]);
+  assert.deepEqual((await call(teacher,list(a))).data.rooms.map(r=>r.id),[roomA,roomACourse]);
   await pool.query('UPDATE institution_enrollments SET revoked_at=$2 WHERE id=$1',[teacher.enrollment,currentTime]);
-  assert.equal((await call(teacher,list(a))).status,404);
+  assert.deepEqual((await call(teacher,list(a))).data.rooms.map(r=>r.id),[roomACourse]);
   assert.deepEqual((await call(teacher,list(b))).data.rooms.map(r=>r.id),[roomB]);
   assert.deepEqual((await call(teacher,'/enrollments')).data.enrollments,[
+    {institutionId:a,institutionName:'Fixture A',role:'student'},
     {institutionId:b,institutionName:'Fixture B',role:'student'},
   ]);
+  await pool.query('UPDATE institution_room_members SET active=false WHERE room_id=$1 AND user_id=$2',[roomACourse,teacher.id]);
+  const inactiveMembership=await call(teacher,list(a));
+  assert.equal(inactiveMembership.status,200);
+  assert.deepEqual(inactiveMembership.data.rooms,[]);
+  assert.ok((await call(teacher,'/enrollments')).data.enrollments.some(e=>e.institutionId===a&&e.role==='student'));
   await pool.query('UPDATE institution_rooms SET active=false WHERE id=$1',[roomB]);
   assert.deepEqual((await call(teacher,list(b))).data.rooms,[],'A closed class must not remain visible through an active enrollment');
 });
