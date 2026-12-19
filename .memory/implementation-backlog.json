@@ -1031,6 +1031,7 @@
       "platform": "API",
       "acceptance": "Async PostgreSQL queries, isolated transactions, receipt and ledger concurrency tests, verified data reconciliation, backup and rollback before cutover.",
       "evidence": [
+        "2026-12-19: disposable PostgreSQL verified two simultaneous winning Tic-Tac-Toe submissions wait on the same row; only one finalized revision and changed the non-monetary activity and wallet balances by one per participant. The third account was unchanged. No production database, payments, provider services or client code were used or changed.",
         "2026-12-19: disposable PostgreSQL 18.7 and in-memory SQLite generated the same next precise 64-bit cursor after the synthetic seeded high-water mark; the appended rows reconciled. No live sequence adjustment, data import or rollback rehearsal ran.",
         "2026-12-19: local PostgreSQL 18.7 and in-memory SQLite reconciliation passed full synthetic comparison and detected same-count invitation recipient, opaque message bytes, payment reference and reversal timestamp drift independently. No live source, transfer, verification or cutover ran.",
         "database/postgresql/schema.ts",

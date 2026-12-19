@@ -1,4 +1,5 @@
 import {test} from 'node:test';
+import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import {createHmac,randomBytes,randomUUID} from 'node:crypto';
 import pg from 'pg';
@@ -307,9 +308,9 @@ test('self-join community groups serialize first five admins and require four un
   assert.equal((await call(join,{institutionId:'synthetic-community'},member.token)).data.role,'member');
 });
 
-test('welcome points granted once and two-player tic-tac-toe settles exactly one point per account',async t=>{
+test('welcome points granted once and concurrent tic-tac-toe winning moves settle exactly once',async t=>{
  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
- const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+ const pool=new pg.Pool({...databaseConfig(process.env,{allowLocalTest:true}),query_timeout:10000});
  const mail=new Map(),routes=createAccountRoutes({pool,secret:'d'.repeat(64),registrationMode:'public',restrictLogin:false,sendCode:async(e,c)=>mail.set(e,c)});
  const server=createApi({pool,accountRoutes:routes,registrationEnabled:true,registrationMode:'public',mode:'production'});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -352,9 +353,45 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal((await call(root+'/join',{id},b)).status,200);
  assert.equal((await call(root+'/'+id,undefined,c)).status,404);
  assert.equal((await call(root+'/move',{id,index:0,revision:0},b)).status,409);
- for(const [rev,index,token] of [[0,0,a],[1,3,b],[2,1,a],[3,4,b],[4,2,a]])assert.equal((await call(root+'/move',{id,index,revision:rev},token)).status,200);
- assert.equal((await call(root+'/'+id,undefined,a)).data.game.result,'X');
- assert.equal(await bal(a),101);assert.equal(await bal(b),99);
+ for(const [rev,index,token] of [[0,0,a],[1,3,b],[2,1,a],[3,4,b]])assert.equal((await call(root+'/move',{id,index,revision:rev},token)).status,200);
+ const hold=await pool.connect();
+ let duplicateMoves;
+ try{
+  await hold.query('BEGIN');
+  await hold.query('SELECT id FROM tic_tac_toe_games WHERE id=$1 FOR UPDATE',[id]);
+  const winningMove={id,index:2,revision:4};
+  duplicateMoves=Promise.allSettled([call(root+'/move',winningMove,a),call(root+'/move',winningMove,a)]);
+  // Make both requests reach the locked row before either can settle.
+  const deadline=Date.now()+5000;
+  let waiting=0;
+  do{
+   await hold.query('SELECT pg_stat_clear_snapshot()');
+   const {rows:[row]}=await hold.query(
+    'SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND wait_event_type=$1 AND query=$2',
+    ['Lock','SELECT * FROM tic_tac_toe_games WHERE id=$1 FOR UPDATE']);
+   waiting=row.waiting;
+   if(waiting===2)break;
+   await delay(20);
+  }while(Date.now()<deadline);
+  assert.equal(waiting,2,'both winning-move requests must contend on the database row');
+ }finally{
+  try{await hold.query('ROLLBACK')}finally{hold.release()}
+ }
+ const moves=(await duplicateMoves).map(result=>{
+  assert.equal(result.status,'fulfilled');
+  return result.value;
+ });
+ assert.deepEqual(moves.map(move=>move.status).sort(),[200,409]);
+ const accepted=moves.find(move=>move.status===200).data;
+ assert.equal(accepted.game.result,'X');
+ assert.equal(accepted.game.revision,5);
+ assert.equal(accepted.balance,101);
+ const persisted=await call(root+'/'+id,undefined,a);
+ assert.equal(persisted.data.game.result,'X');
+ assert.equal(persisted.data.game.revision,5);
+ assert.equal(await bal(a),101);assert.equal(await bal(b),99);assert.equal(await bal(c),100);
+ assert.equal((await call(awards+'/wallet',undefined,a)).data.balance,101);
+ assert.equal((await call(awards+'/wallet',undefined,b)).data.balance,99);
  assert.equal((await call(root+'/move',{id,index:8,revision:5},a)).status,409);
  assert.equal(await bal(a),101);assert.equal(await bal(b),99);
  const draw='ac1d0000-0000-4000-8000-000000000002';
