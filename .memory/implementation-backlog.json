@@ -574,6 +574,7 @@
       "platform": "all",
       "acceptance": "FCM/APNs/Web Push, opt-in, no sensitive lock-screen content, supported-browser fallback. Push notifications should only signal new activity; recipients fetch authorized encrypted payload and save locally, foreground/background sync validation. Automatically register device push after explicit OS/browser consent and retry on authenticated foreground/reconnect; show sanitized provider registration and delivery diagnostics; institution-branded group notifications with per-device privacy opt-in and no message content. Automatic permission onboarding and token registration after consent, honor explicit disable/denial, retry on reconnect; platform-specific camera, mic, Bluetooth, Wi-Fi/local network and media permissions requested only for supported features, no permission loops, no mandatory unrelated access. Verify first login, resumed session, revoked permission, logout and physical-device delivery.",
       "evidence": [
+        "2026-12-19: the Android push sender bounds provider authentication and treats a timeout as retryable, not as an invalid device. A stubbed authentication timeout made no delivery request, and a subsequent fixture token allowed one normal send. No Firebase or other provider was contacted.",
         "apps/api/migrations/011-notifications.sql",
         "apps/api/src/notifications.mjs",
         "apps/api/src/push-worker.mjs",
