@@ -641,3 +641,85 @@ test('verified institution roles and guardian decisions are scoped and revocable
   await pool.query('UPDATE institution_enrollments SET revoked_at=$2 WHERE id=$1',[teacher.enrollment,now]);
   assert.equal((await call(teacher,list(a))).status,404);
 });
+
+test('push opt-out, logout and device reassignment clear only the affected delivery queue across transports',async t=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const config=databaseConfig(process.env,{allowLocalTest:true});
+  assert.equal(config?.ssl,false,'notification lifecycle fixture requires local PostgreSQL');
+  const project='schoolday-fixture';
+  const localFetch=globalThis.fetch;
+  t.mock.method(globalThis,'fetch',async(input,...args)=>{
+    assert.equal(new URL(input).hostname,'127.0.0.1','fixture must not contact providers');
+    return localFetch(input,...args);
+  });
+  const env={
+    SCHOOLDAY_VAPID_PUBLIC_KEY:'fixture-public',SCHOOLDAY_VAPID_PRIVATE_KEY:'fixture-private',
+    SCHOOLDAY_VAPID_SUBJECT:'mailto:fixture@example.invalid',SCHOOLDAY_FCM_PROJECT_ID:project,
+    SCHOOLDAY_FCM_SERVICE_ACCOUNT_BASE64:Buffer.from(JSON.stringify({type:'service_account',project_id:project,client_email:'fixture@schoolday-fixture.iam.gserviceaccount.com',private_key:'-----BEGIN PRIVATE KEY-----\nFIXTURE\n-----END PRIVATE KEY-----\n',token_uri:'https://oauth2.googleapis.com/token'})).toString('base64'),
+    SCHOOLDAY_APNS_KEY_ID:'fixture',SCHOOLDAY_APNS_TEAM_ID:'fixture',SCHOOLDAY_APNS_KEY_PEM:'fixture',SCHOOLDAY_APNS_TOPIC:'invalid.schoolday.fixture',SCHOOLDAY_APNS_ENV:'sandbox'
+  };
+  for(const [key,value] of Object.entries(env)){
+    const old=process.env[key];process.env[key]=value;
+    t.after(()=>{if(old===undefined)delete process.env[key];else process.env[key]=old});
+  }
+  const pool=new pg.Pool(config);
+  const secret='c'.repeat(64),now=Date.now(),users=[];
+  const origin='https://schoolday.example.invalid';
+  const routes=createAccountRoutes({pool,secret,clock:()=>now,origins:[origin],registrationEnabled:false,restrictLogin:false,sendCode:()=>{throw Error('Email disabled in fixture')}});
+  const server=createApi({pool,accountRoutes:routes,origins:[origin],mode:'production'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{
+    server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
+    try{
+      await pool.query('DELETE FROM sessions WHERE user_id=ANY($1::text[])',[users]);
+      await pool.query('DELETE FROM users WHERE id=ANY($1::text[])',[users]);
+    }finally{await pool.end()}
+  });
+  const createUser=async()=>{
+    const id=randomUUID();users.push(id);
+    await pool.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$1,$4)',[id,'Synthetic push fixture',id+'@example.invalid',now]);
+    return id;
+  };
+  const createSession=async(id,platform)=>{
+    const token=randomBytes(32).toString('hex');
+    const digest=createHmac('sha256',Buffer.from(secret,'hex')).update('session\0'+token).digest('hex');
+    await pool.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest,id,now+3600000]);
+    return {token,digest,platform};
+  };
+  const call=async(session,action,data={},status=200)=>{
+    const auth=session.platform==='web'?{Origin:origin,'X-Schoolday-Client':'web',Cookie:'__Host-schoolday_session='+session.token}:{Authorization:'Bearer '+session.token};
+    const r=await fetch('http://127.0.0.1:'+server.address().port+'/v1/auth/'+action,{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify(data)});
+    assert.equal(r.status,status,action+': '+await r.text());
+  };
+  const notify=(session,action,data,status)=>call(session,'notifications/'+action,data,status);
+  const count=async(session)=>{
+    const {rows:[row]}=await pool.query('SELECT count(DISTINCT d.id)::int AS devices,count(j.id)::int AS deliveries FROM notification_devices d LEFT JOIN notification_deliveries j ON j.device_id=d.id WHERE d.session_digest=$1',[session.digest]);
+    return [row.devices,row.deliveries];
+  };
+  for(const platform of ['web','android','ios'])await t.test(platform,async()=>{
+    const user=await createUser(),otherUser=await createUser();
+    const [session,untouched,replacement]=await Promise.all([createSession(user,platform),createSession(user,'android'),createSession(otherUser,platform)]);
+    const suffix=randomBytes(20).toString('hex');
+    const device=platform==='web'?{platform,subscription:{endpoint:'https://fcm.googleapis.com/fcm/send/'+suffix,keys:{p256dh:'A'.repeat(87),auth:'A'.repeat(22)}}}:{platform,token:suffix};
+    const independent={platform:'android',token:randomBytes(20).toString('hex')};
+    await notify(session,'register',device);
+    await notify(untouched,'register',independent);
+    await notify(session,'test');await notify(untouched,'test');
+    assert.deepEqual(await count(session),[1,1]);assert.deepEqual(await count(untouched),[1,1]);
+
+    await notify(session,'disable');
+    assert.deepEqual(await count(session),[0,0]);assert.deepEqual(await count(untouched),[1,1]);
+    await notify(session,'test');
+    assert.deepEqual(await count(session),[0,0]);
+
+    await notify(session,'register',device);await notify(session,'test');
+    assert.deepEqual(await count(session),[1,1]);
+    await notify(replacement,'register',device);
+    assert.deepEqual(await count(session),[0,0]);assert.deepEqual(await count(replacement),[1,0]);
+    await notify(replacement,'test');
+    assert.deepEqual(await count(replacement),[1,1]);
+    await call(replacement,'logout');
+    assert.deepEqual(await count(replacement),[0,0]);assert.deepEqual(await count(untouched),[1,1]);
+    await notify(replacement,'register',device,401);
+  });
+});
