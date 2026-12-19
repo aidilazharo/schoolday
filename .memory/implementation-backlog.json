@@ -646,6 +646,7 @@
       "platform": "native",
       "acceptance": "Match web pilot scope; prevent voting, escrow and experimental controls in release UI.",
       "evidence": [
+        "2026-12-19: added a separate opt-in source audit for Android main/release Java and Kotlin roots and the iOS app, shared Live Activity, widget and notification service source directories. Local Python fixtures verified exact demo exemptions, alternate source packages, excluded test/debug roots and missing-root reporting. No existing CI or release check, app runtime, native artifact or physical navigation changed.",
         "2026-12-19: the Android APK manifest wrapper now invokes the existing variant guard. Synthetic extracted manifests verified a private World preview passes debug, the same declaration is rejected in release, and a debug preview with an intent filter is rejected. No APK was built or published, and no launcher or workflow settings changed.",
         "2026-12-19: a local opt-in variant checker rejected synthetic release manifests containing the debug World preview or its alias and accepted the private, filter-free debug form. No workflow configuration, signed artifact, or native UI acceptance changed.",
         "2026-12-19: ten internal scope guard tests passed, including extracted iOS entitlement XML and binary plist handling plus rejection of malformed input. No signed artifact or native navigation acceptance in this run.",

@@ -36,3 +36,11 @@ It does not change the publish workflow or replace testing a packaged build.
 This is a source regression guard, not a full parity audit or automated
 navigation through the native builds. No release behavior, authorization
 policy, or running deployment is changed by this check.
+
+For a broader **local source review**, run
+`python3 scripts/native_pilot_source_audit.py`. It covers Android main and
+release Java/Kotlin source roots and the iOS app, shared Live Activity code,
+widget and notification service source roots described by the checked-in
+project definitions. It checks for known source-text markers, with
+legacy demo exemptions only for exact paths. This opt-in inventory is not part of any workflow and does not verify
+merged APK/IPA artifacts, native navigation or release eligibility.
