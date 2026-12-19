@@ -57,3 +57,23 @@ test('an imported catalogue round trip retains MRSM full-name and short-name sea
   assert.deepEqual(cached.institutions.filter(item=>matchesRegistrationInstitution(item,query)).map(item=>item.id),[id]);
  }
 });
+
+test('cached UIAM import remains discoverable under all aliases without a second featured entry',async t=>{
+ const {mkdtemp,rm,writeFile}=await import('node:fs/promises');
+ const {tmpdir}=await import('node:os');
+ const {join}=await import('node:path');
+ const {loadDirectory}=await import('../../api/src/institution-directory.mjs');
+ const {validInstitutionPack}=await import('../src/institutionCacheTypes.ts');
+ const dir=await mkdtemp(join(tmpdir(),'schoolday-uiam-fixture-'));
+ t.after(()=>rm(dir,{recursive:true,force:true}));
+ const path=join(dir,'import.json');
+ const id='my-directory-fixture-uiam';
+ await writeFile(path,JSON.stringify({schemaVersion:1,asOf:'2026-01-01',institutions:[
+  {id,name:'Universiti Islam Antarabangsa Malaysia',kind:'university',level:'higher',country:'MY',source:'JPT'},
+ ]}));
+ const cached=JSON.parse(JSON.stringify(loadDirectory(path)));
+ assert.ok(validInstitutionPack(cached));
+ for(const query of ['uia','uiam','iium','universiti islam antarabangsa malaysia']){
+  assert.deepEqual(cached.institutions.filter(item=>matchesRegistrationInstitution(item,query)).map(item=>item.id),[id]);
+ }
+});

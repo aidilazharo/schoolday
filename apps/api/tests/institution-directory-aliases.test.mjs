@@ -37,3 +37,25 @@ test('bundled school and university aliases remain available under their existin
  assert.match(byId.get('my-uia').canonicalName,/UIA \/ UIAM/);
  assert.equal(byId.get('my-mrsm-dungun').name,'MRSM DUNGUN');
 });
+
+test('an exact parent UIAM alias replaces only the featured fallback and keeps the importer ID',async t=>{
+ const uiam={...row('my-fixture-uiam','Universiti Islam Antarabangsa Malaysia (IIUM)','Selangor'),kind:'university',level:'higher',source:'JPT'};
+ const campus={...uiam,id:'my-fixture-uiam-campus',name:'Universiti Islam Antarabangsa Malaysia Kampus Gambang'};
+ const {pack,path}=await imported(t,[uiam,campus]);
+ const byId=new Map(pack.institutions.map(item=>[item.id,item]));
+ assert.equal(byId.has('my-uia'),false);
+ assert.equal(byId.get(uiam.id).name,'UNIVERSITI ISLAM ANTARABANGSA MALAYSIA');
+ assert.equal(byId.get(uiam.id).featured,true);
+ for(const alias of ['UIA','UIAM','IIUM'])assert.match(byId.get(uiam.id).canonicalName,new RegExp('\\b'+alias+'\\b'));
+ assert.equal(byId.get(campus.id).name,campus.name);
+ assert.equal(byId.get(campus.id).featured,false);
+ assert.equal(loadDirectory(path).version,pack.version);
+});
+
+test('a separately imported UIAM ID is never dropped when replacing a featured fallback',async t=>{
+ const uiam={...row('my-uia','Universiti Islam Antarabangsa Malaysia','Selangor'),kind:'university',level:'higher',source:'JPT'};
+ const other={...uiam,id:'my-fixture-partner-uiam',name:'Universiti Islam Antarabangsa Malaysia (UIAM)'};
+ const {pack}=await imported(t,[uiam,other]);
+ assert.deepEqual(pack.institutions.filter(item=>item.name==='UNIVERSITI ISLAM ANTARABANGSA MALAYSIA').map(item=>item.id).sort(),
+  [other.id,uiam.id].sort());
+});
