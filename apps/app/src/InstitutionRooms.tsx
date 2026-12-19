@@ -10,6 +10,8 @@ type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 type SenderProfile={fullName:string;points?:number;rank?:number;publicProfile:boolean};
 type Voter={id:string;name:string};
 type Poll={id:string;question:string;options:string[];multiple:boolean;counts:number[];selected:number[];closed:boolean;kind?:'poll'|'quiz';anonymous?:boolean;totalVotes?:number;voters?:Voter[][];correctChoice?:number|null;explanation?:string|null};
+type PollSync={version:number;reading:boolean;writing:boolean};
+const savedPollUnavailable='Vote saved. Poll results are temporarily unavailable.';
 function PollVoterAvatar({voter,path,token,request,size=23}:{voter:Voter;path:string;token:string;request:Request;size?:number}){
  const [image,setImage]=useState<string|null>(null);
  useEffect(()=>{let active=true;setImage(null);request<{image?:string|null}>(path,undefined,token).then(r=>{if(active&&typeof r.image==='string'&&r.image.length<=350000)setImage(r.image)}).catch(()=>{});return()=>{active=false}},[path,token,request]);
@@ -85,10 +87,60 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
    try{const m=await request<RoomMediaList>(mediaPath,undefined,token);setMedia(Array.isArray(m?.photos)?m.photos:[]);const v=await fetchRoomPage();applyRoomPage(v)}catch{setError('Attachment accepted. Refreshing conversation…')}
   }finally{lock.current=false;setBusy(false)}
  }
- async function readPolls(){setPolls(await fetchRoomPolls(request,pollsPath,token));setPollsReady(true)}
- async function publishPoll(payload:object){await request(pollsPath,payload,token);await readPolls().catch(()=>{});}
- async function vote(p:Poll,n:number){if(voting)return;setVoting(true);setPollError('');const choices=p.kind==='quiz'?[n]:p.selected.includes(n)?p.selected.filter(x=>x!==n):p.multiple?[...p.selected,n]:[n];try{await request(pollsPath+'/'+p.id+'/vote',{choices,quiz:p.kind==='quiz',visible:p.anonymous===false},token);await readPolls()}catch{setPollError('Vote not confirmed. Retry.')}finally{setVoting(false)}}
- useEffect(()=>{let active=true;const load=async()=>{try{const next=await fetchRoomPolls(request,pollsPath,token);if(active){setPolls(next);setPollsReady(true)}}catch{if(active){setPolls([]);setPollsReady(false)}}};void load();const t=window.setInterval(load,8000);return()=>{active=false;clearInterval(t)}},[pollsPath,token,request]);
+ const pollSync=useRef<PollSync|null>(null);
+ async function readPolls(scope:PollSync){
+  const version=++scope.version;
+  scope.reading=true;
+  const current=()=>pollSync.current===scope&&scope.version===version;
+  try{
+   const next=await fetchRoomPolls(request,pollsPath,token);
+   if(!current())return false;
+   setPolls(next);setPollsReady(true);
+   setPollError(previous=>previous===savedPollUnavailable?'':previous);
+   return true;
+  }catch{
+   if(current()){setPolls([]);setPollsReady(false)}
+   return false;
+  }finally{if(current())scope.reading=false}
+ }
+ function beginPollWrite(){
+  const scope=pollSync.current;
+  if(!scope||scope.writing)return null;
+  scope.version++;scope.reading=false;scope.writing=true;
+  setVoting(true);setPollError('');
+  return scope;
+ }
+ function endPollWrite(scope:PollSync){
+  scope.writing=false;
+  if(pollSync.current===scope)setVoting(false);
+ }
+ async function publishPoll(payload:object){
+  const scope=beginPollWrite();
+  if(!scope)throw Error('Another poll action is still saving. Try again.');
+  try{
+   await request(pollsPath,payload,token);
+   if(pollSync.current===scope)await readPolls(scope);
+  }finally{endPollWrite(scope)}
+ }
+ async function vote(p:Poll,n:number){
+  const scope=beginPollWrite();
+  if(!scope)return;
+  const choices=p.kind==='quiz'?[n]:p.selected.includes(n)?p.selected.filter(x=>x!==n):p.multiple?[...p.selected,n]:[n];
+  try{
+   await request(pollsPath+'/'+p.id+'/vote',{choices,quiz:p.kind==='quiz',visible:p.anonymous===false},token);
+   if(pollSync.current===scope&&!await readPolls(scope)&&pollSync.current===scope)setPollError(savedPollUnavailable);
+  }catch{if(pollSync.current===scope)setPollError('Vote not confirmed. Retry.')}
+  finally{endPollWrite(scope)}
+ }
+ useEffect(()=>{
+  const scope:PollSync={version:0,reading:false,writing:false};
+  pollSync.current=scope;
+  setPolls([]);setPollsReady(false);setVoting(false);setPollError('');
+  const load=()=>{if(!scope.writing&&!scope.reading)void readPolls(scope)};
+  load();
+  const timer=window.setInterval(load,8000);
+  return()=>{pollSync.current=null;window.clearInterval(timer)};
+ },[pollsPath,token,request]);
  const [profileMessage,setProfileMessage]=useState<string|null>(null),[profile,setProfile]=useState<SenderProfile|null>(null),[profileStatus,setProfileStatus]=useState('');
  useEffect(()=>{
   if(!profileMessage)return;
@@ -165,11 +217,11 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
  function reply(m:RoomMessage){setDraft(v=>'> '+m.senderName.slice(0,100)+': '+m.text.slice(0,350).replace(/\n/g,' ')+'\n\n'+v);setActionMessage(null)}
  if(profileMessage)return <section className="schoolday-public-profile-page"><button type="button" className="schoolday-profile-back" onClick={()=>{setProfileMessage(null);setProfile(null)}}>‹ Back to chat</button><h2>Public profile</h2>{profile?<PublicProfileContent name={profile.fullName} rank={profile.rank} points={profile.points} visible={profile.publicProfile} friendActions={friendControls}/>:<p role="status">{profileStatus}</p>}</section>;
  return <><div className="schoolday-thread-tools"><input type="search" aria-label="Search recent messages" placeholder="Search recent messages" value={messageSearch} maxLength={160} onChange={e=>changeRoomSearch(e.target.value)} aria-describedby="room-search-scope"/><button type="button" disabled={busy||!messageSearch.trim()||roomQuery===messageSearch.trim()} onClick={searchWholeRoom}>Search entire room</button><small id="room-search-scope">{roomQuery===null?'Matching loaded messages':'Searching room history'}</small>{hidden.length>0&&<button type="button" onClick={()=>setHidden([])}>Restore hidden</button>}</div><div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div>{room.classNoticeCandidate===true&&<PinnedClassNotice roomId={room.id} token={token} request={request} visible={loaded} suppressedIds={[...hidden,...removedNoticeIds]}/>}<div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
- {error&&<p role="status">{error}</p>}
+ {error&&<p role="status">{error}</p>}{pollError&&<p role="status">{pollError}</p>}
  {loaded&&!messages.length&&<p className="live-thread-empty">No messages yet.</p>}
  {messageSearch&&loaded&&!visibleMessages.length&&<p className="live-thread-empty">{roomQuery===null?'No matching recent messages.':'No matching room messages.'}</p>}
  {roomWindow.olderBeforeId?<button type="button" onClick={()=>setRoomBefore(roomWindow.olderBeforeId)}>Older loaded messages</button>:nextRoomBefore&&<button type="button" disabled={busy} onClick={()=>navigateRoomHistory([...roomHistory,nextRoomBefore])}>Load older room messages</button>}
- {visibleMessages.map((m,i)=><div key={m.id} className="schoolday-message-entry">{(i===0||new Date(m.created).toDateString()!==new Date(visibleMessages[i-1].created).toDateString())&&<div className="schoolday-message-day">{new Date(m.created).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}</div>}<div className={"schoolday-message-row"+(m.own?" own":"")}>{!m.own&&<PollVoterAvatar voter={{id:m.id,name:m.senderName}} path={path+'/'+encodeURIComponent(m.id)+'/avatar'} token={token} request={request} size={30}/>} <div className={'live-chat-bubble'+(m.own?' own':'')} onContextMenu={e=>{e.preventDefault();setActionMessage(m)}}><button type="button" className="schoolday-message-options" aria-label="Message actions" onClick={()=>setActionMessage(m)}>⋯</button>{!m.own&&<small><button type="button" style={{background:'transparent',border:0,padding:0,color:'inherit',font:'inherit',textAlign:'left',cursor:'pointer'}} onClick={()=>setProfileMessage(m.id)} aria-label={'Open public profile of '+m.senderName}>{m.senderName}</button></small>}{(()=>{const item=media.find(x=>x.id===m.id);return item?<RoomMedia key={item.id} path={mediaPath+'/'+item.id} token={token} request={request} type={item.contentType}/>:null})()}{(()=>{const p=polls.find(x=>x.id===m.id);return p?<div><strong>{p.question}</strong><p>{p.kind==='quiz'?'Quiz · One answer':p.anonymous===false?'Poll · Voters visible':'Anonymous poll'}{p.closed?' · Closed':''}</p>{p.kind!=='quiz'&&p.anonymous===false&&<small>Your name and avatar are visible when you vote.</small>}{p.options.map((option,n)=><div key={n} style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap'}}><button type="button" aria-pressed={p.selected.includes(n)} disabled={voting||p.closed||!room.canPost||(p.kind==='quiz'&&p.selected.length>0)} onClick={()=>void vote(p,n)}>{p.selected.includes(n)?'✓ ':''}{option}{p.kind==='quiz'?(p.correctChoice===n?' · Correct answer':''):' · '+(p.counts[n]||0)}</button>{p.kind!=='quiz'&&p.anonymous===false&&p.voters?.[n]?.map(v=><PollVoterAvatar key={v.id} voter={v} path={pollsPath+'/'+p.id+'/avatar/'+encodeURIComponent(v.id)} token={token} request={request}/>)}{p.kind!=='quiz'&&p.anonymous===false&&(p.counts[n]||0)>(p.voters?.[n]?.length||0)&&<small>+{(p.counts[n]||0)-(p.voters?.[n]?.length||0)}</small>}</div>)}<small>{p.totalVotes??0} {p.kind==='quiz'?'participants':'total voters'}</small>{p.kind==='quiz'&&p.selected.length>0&&<p role="status">{p.correctChoice===p.selected[0]?'Correct!':'Incorrect.'} {p.explanation}</p>}{pollError&&<p role="status">{pollError}</p>}</div>:<p>{m.text}</p>})()}{!!m.reactions?.length&&<div style={{display:'flex',gap:5,flexWrap:'wrap'}}>{m.reactions.map(r=><button key={r.emoji} type="button" aria-pressed={r.mine} disabled={!actionsReady||busy||!room.canPost} onClick={()=>void messageAction(m,'react',r.mine?null:r.emoji)}>{r.emoji} {r.count}</button>)}</div>}{Number.isFinite(m.created)&&m.created>0&&<time dateTime={new Date(m.created).toISOString()}>{new Date(m.created).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</time>}</div></div></div>)}
+ {visibleMessages.map((m,i)=><div key={m.id} className="schoolday-message-entry">{(i===0||new Date(m.created).toDateString()!==new Date(visibleMessages[i-1].created).toDateString())&&<div className="schoolday-message-day">{new Date(m.created).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}</div>}<div className={"schoolday-message-row"+(m.own?" own":"")}>{!m.own&&<PollVoterAvatar voter={{id:m.id,name:m.senderName}} path={path+'/'+encodeURIComponent(m.id)+'/avatar'} token={token} request={request} size={30}/>} <div className={'live-chat-bubble'+(m.own?' own':'')} onContextMenu={e=>{e.preventDefault();setActionMessage(m)}}><button type="button" className="schoolday-message-options" aria-label="Message actions" onClick={()=>setActionMessage(m)}>⋯</button>{!m.own&&<small><button type="button" style={{background:'transparent',border:0,padding:0,color:'inherit',font:'inherit',textAlign:'left',cursor:'pointer'}} onClick={()=>setProfileMessage(m.id)} aria-label={'Open public profile of '+m.senderName}>{m.senderName}</button></small>}{(()=>{const item=media.find(x=>x.id===m.id);return item?<RoomMedia key={item.id} path={mediaPath+'/'+item.id} token={token} request={request} type={item.contentType}/>:null})()}{(()=>{const p=polls.find(x=>x.id===m.id);return p?<div><strong>{p.question}</strong><p>{p.kind==='quiz'?'Quiz · One answer':p.anonymous===false?'Poll · Voters visible':'Anonymous poll'}{p.closed?' · Closed':''}</p>{p.kind!=='quiz'&&p.anonymous===false&&<small>Your name and avatar are visible when you vote.</small>}{p.options.map((option,n)=><div key={n} style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap'}}><button type="button" aria-pressed={p.selected.includes(n)} disabled={voting||p.closed||!room.canPost||(p.kind==='quiz'&&p.selected.length>0)} onClick={()=>void vote(p,n)}>{p.selected.includes(n)?'✓ ':''}{option}{p.kind==='quiz'?(p.correctChoice===n?' · Correct answer':''):' · '+(p.counts[n]||0)}</button>{p.kind!=='quiz'&&p.anonymous===false&&p.voters?.[n]?.map(v=><PollVoterAvatar key={v.id} voter={v} path={pollsPath+'/'+p.id+'/avatar/'+encodeURIComponent(v.id)} token={token} request={request}/>)}{p.kind!=='quiz'&&p.anonymous===false&&(p.counts[n]||0)>(p.voters?.[n]?.length||0)&&<small>+{(p.counts[n]||0)-(p.voters?.[n]?.length||0)}</small>}</div>)}<small>{p.totalVotes??0} {p.kind==='quiz'?'participants':'total voters'}</small>{p.kind==='quiz'&&p.selected.length>0&&<p role="status">{p.correctChoice===p.selected[0]?'Correct!':'Incorrect.'} {p.explanation}</p>}</div>:<p>{m.text}</p>})()}{!!m.reactions?.length&&<div style={{display:'flex',gap:5,flexWrap:'wrap'}}>{m.reactions.map(r=><button key={r.emoji} type="button" aria-pressed={r.mine} disabled={!actionsReady||busy||!room.canPost} onClick={()=>void messageAction(m,'react',r.mine?null:r.emoji)}>{r.emoji} {r.count}</button>)}</div>}{Number.isFinite(m.created)&&m.created>0&&<time dateTime={new Date(m.created).toISOString()}>{new Date(m.created).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</time>}</div></div></div>)}
  {roomWindow.hasNewer?<button type="button" onClick={()=>setRoomBefore(roomWindow.newerBeforeId)}>Newer loaded messages</button>:roomHistory.length>0&&<button type="button" disabled={busy} onClick={()=>navigateRoomHistory(roomHistory.slice(0,-1))}>Newer room page</button>}
  </div>{actionMessage&&<div className="schoolday-message-overlay" onClick={()=>setActionMessage(null)}><section role="dialog" aria-modal="true" aria-label="Message actions" onClick={e=>e.stopPropagation()} className="schoolday-message-action-sheet"><p className="schoolday-action-excerpt">{actionMessage.text}</p>{actionsReady&&room.canPost&&<div style={{display:"flex",flexWrap:"wrap",gap:4}}>{reactionEmojis.slice(0,moreReactions?12:6).map(e=><button key={e} type="button" aria-label={"React "+e} style={{width:"auto",fontSize:22,padding:5}} disabled={busy} onClick={()=>void messageAction(actionMessage,"react",actionMessage.reactions?.some(r=>r.mine&&r.emoji===e)?null:e)}>{e}</button>)}<button type="button" onClick={()=>setMoreReactions(v=>!v)}>{moreReactions?"−":"+"}</button></div>}{room.canPost&&<button type="button" onClick={()=>reply(actionMessage)}>↩ Reply with quote</button>}<button type="button" onClick={()=>{void navigator.clipboard.writeText(actionMessage.text).catch(()=>setError("Clipboard unavailable."));setActionMessage(null)}}>Copy text</button>{typeof navigator.share==="function"&&!media.some(m=>m.id===actionMessage.id)&&!polls.some(p=>p.id===actionMessage.id)&&<button type="button" onClick={()=>{void navigator.share({text:actionMessage.text}).catch(()=>{});setActionMessage(null)}}>Share text</button>}{actionsReady?<><button type="button" disabled={busy} onClick={()=>void messageAction(actionMessage,"deleteForMe")}>Delete for me</button>{actionMessage.own&&<button type="button" style={{color:"#b91c1c"}} disabled={busy} onClick={()=>void messageAction(actionMessage,"deleteForEveryone")}>Delete for everyone</button>}</>:<button type="button" onClick={()=>{setHidden(v=>[...v,actionMessage.id]);setActionMessage(null)}}>Hide in this view</button>}<button type="button" onClick={()=>setActionMessage(null)}>Cancel</button></section></div>}{room.canPost?<form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void send()}}><ChatComposerControls onMedia={sendMedia} onPoll={pollsReady?publishPoll:undefined} loadQuizBank={pollsReady?async()=>{const r=await request<{questions:import('./ChatActivityCreator').RoomQuizQuestion[]}>(pollsPath+'/bank',undefined,token);return r.questions}:undefined} onDraft={text=>setDraft(previous=>previous.trim()?previous+'\n\n'+text:text)} hasText={!!draft.trim()} canSend={loaded&&!busy&&!!draft.trim()}><textarea aria-label="Room message" placeholder="Write a message…" rows={1} value={draft} onChange={e=>setDraft(e.target.value)} disabled={!loaded||busy}/></ChatComposerControls></form>:<p className="live-room-notice">You have read-only access to this room.</p>}</>;
 }

@@ -1899,6 +1899,7 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Free group poll creation and voting; options, single/multiple choice, close date, idempotent votes, authorized results, optional anonymity and sync; text draft only implemented. WhatsApp-inspired rounded attachment grid and dedicated poll/event composer forms on iOS, Android and Web. Forms generate explicit text drafts with bounded fields, optional times and settings. Interactive voting, add-option permissions, anonymity, RSVP, reminders, event image editing and calling remain pending; never present text draft as a live event or poll.",
       "evidence": [
+        "2026-12-19: synthetic Chromium proved an older web poll refresh cannot overwrite a confirmed vote. A saved vote with an unavailable follow-up list is reported separately and the list recovers without another vote. Existing server permissions and vote semantics are unchanged.",
         "Chat composer poll draft templates",
         "Attachment grid and validated creator forms; no schema or points changes.",
         "2026-12-13: room-scoped anonymous poll API, migration 018, iOS live create/vote card, validation tests; Android/web interactive clients, integration, migration and release unverified.",
