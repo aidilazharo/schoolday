@@ -1,5 +1,5 @@
 import {createSessionResultGuard} from './session-result-guard';
-import {startSessionRechecks} from './session-recheck';
+import {startSessionRechecks,startupStatusDelay} from './session-recheck';
 import {matchesRegistrationInstitution,registrationInstitutionName,registrationInstitutionOptions} from './registrationInstitutionNames';
 import {PrivateChatWindow,type ChatLine} from './PrivateChatWindow';
 import {useState,useEffect,useRef,lazy,Suspense} from 'react';
@@ -75,9 +75,38 @@ async function open(key:CryptoKey,m:Envelope,conversation:string){try{const b=by
 export function LiveApp(){
  const [localStoreWarning,setLocalStoreWarning]=useState(false);
  const [service,setService]=useState<ServiceStatus|null>(null),[serviceError,setServiceError]=useState(false),[checking,setChecking]=useState(true);
- const statusLock=useRef(false);
- async function refreshService(){if(!base||statusLock.current)return;statusLock.current=true;setChecking(true);try{const v=await api<ServiceStatus>('/v1/auth/status');if(typeof v.capabilities?.accountAuthentication!=='boolean'||typeof v.capabilities?.accountRegistration!=='boolean')throw Error('Invalid service status');setService(v);setServiceError(false)}catch{setServiceError(true)}finally{statusLock.current=false;setChecking(false)}}
- useEffect(()=>{if(!base)return;void refreshService();const timer=window.setInterval(()=>{if(document.visibilityState==='visible')void refreshService()},60000);const visible=()=>{if(document.visibilityState==='visible')void refreshService()};document.addEventListener('visibilitychange',visible);return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',visible)}},[]);
+ const statusWake=useRef<(()=>void)|null>(null);
+ const refreshService=()=>statusWake.current?.();
+ useEffect(()=>{
+  if(!base)return;
+  let active=true,failures=0;
+  const foreground=()=>document.visibilityState==='visible'&&navigator.onLine!==false;
+  const poll=startSessionRechecks(async()=>{
+   if(!foreground()){
+    if(active){setChecking(false);if(navigator.onLine===false)setServiceError(true)}
+    return;
+   }
+   setChecking(true);
+   try{
+    const next=await api<ServiceStatus>('/v1/auth/status');
+    if(typeof next.capabilities?.accountAuthentication!=='boolean'||typeof next.capabilities?.accountRegistration!=='boolean')throw Error('Invalid service status');
+    if(active){failures=0;setService(next);setServiceError(false)}
+   }catch{
+    if(active){failures=Math.min(5,failures+1);setServiceError(true)}
+   }finally{if(active)setChecking(false)}
+  },()=>foreground()?startupStatusDelay(failures):60000,{
+   set:(callback,delay)=>window.setTimeout(callback,delay),cancel:id=>window.clearTimeout(id),
+  });
+  statusWake.current=poll.wake;
+  const onReturn=()=>{if(foreground())poll.wake()};
+  window.addEventListener('online',onReturn);
+  document.addEventListener('visibilitychange',onReturn);
+  return()=>{
+   active=false;statusWake.current=null;poll.stop();
+   window.removeEventListener('online',onReturn);
+   document.removeEventListener('visibilitychange',onReturn);
+  };
+ },[]);
  const health=service?.serviceHealth;
  const authReady=service?.capabilities.accountAuthentication===true&&(!health||(health.authentication==='ready'&&health.database==='ready'&&health.email!=='not_configured'));
  const dot=!base||serviceError?'red':checking||!health||!authReady||health.email!=='configured'?'amber':'green';
@@ -305,7 +334,7 @@ export function LiveApp(){
  <StartupQuiz key={(session?.token||'guest')+':'+quizRevision} token={session?.token} request={api}/>
  {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
  {!base&&<p role="alert">Account service is not configured. Ask the Schoolday administrator.</p>}
- {base&&serviceError&&<section className="live-card"><p role="alert">Unable to check account service availability. Try again shortly.</p><button onClick={()=>void refreshService()}>Retry connection</button></section>}
+ {base&&serviceError&&<section className="live-card"><p role="alert">Unable to check account service availability. Try again shortly.</p><button disabled={checking} onClick={()=>void refreshService()}>Retry connection</button></section>}
  {service&&!authReady&&<section className="live-card"><p role="status">{service.capabilities.accountAuthentication?'Authentication dependencies are unavailable.':'Account authentication is temporarily unavailable.'}</p><button disabled={checking} onClick={()=>void refreshService()}>Retry connection</button></section>}
  {service?.capabilities.accountAuthentication&&!service.capabilities.accountRegistration&&<p role="status">New registrations are currently closed. Existing users can sign in.</p>}
  {restoring&&!session?<section className="live-card"><p role="status">Checking your saved sign-in…</p><button type="button" onClick={()=>{sessionResults.invalidate();setRestoring(false)}}>Use another account</button></section>:!session?<section className="live-card"><div aria-label="Schoolday" style={{fontFamily:"Georgia,serif",fontStyle:"italic",fontWeight:900,fontSize:"2.5rem",letterSpacing:"-0.08em",textAlign:"center",color:"currentColor",margin:"12px 0"}}>Schoolday</div><h1>{tr(register?'Register':'Sign in')}</h1><label>{tr('Language')}<select value={authLanguage} onChange={e=>{setAuthLanguage(e.target.value);try{localStorage.setItem('schoolday.auth.language',e.target.value)}catch{}}}>{registrationLanguages.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>

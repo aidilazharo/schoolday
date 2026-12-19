@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import {setImmediate} from 'node:timers/promises';
 import {test} from 'node:test';
-import {startSessionRechecks} from '../src/session-recheck.ts';
+import {startSessionRechecks,startupStatusDelay} from '../src/session-recheck.ts';
 
 function fakeTimers(){
  let latest=0;
@@ -43,4 +43,11 @@ test('cleanup prevents a pending completion from restarting checks',async()=>{
  await setImmediate();
  rechecks.wake();await setImmediate();
  assert.equal(calls,1);assert.equal(timers.pending.size,0);
+});
+
+test('startup check delays grow with bounded jitter and reset after success',()=>{
+ assert.deepEqual([0,1,2,3,4,5,50].map(n=>startupStatusDelay(n,0)),[60000,2000,4000,8000,16000,30000,30000]);
+ assert.equal(startupStatusDelay(1,0.5),2250);
+ assert.equal(startupStatusDelay(3,1),10000);
+ assert.equal(startupStatusDelay(0,1),60000);
 });

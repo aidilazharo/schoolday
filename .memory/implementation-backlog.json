@@ -1814,6 +1814,7 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Retry transient startup/session/service errors promptly without clearing valid saved session, maintain last good service state, distinguish auth revocation from network failures, recover lists and startup on slow API/network change; test cold launch, offline restart, expired session and production API readiness. Remaining: persistent authorized joined-group cache, bounded backoff/jitter, instrument sanitized request failures and physical-device testing.",
       "evidence": [
+        "2026-12-19: web startup service status retries sooner with bounded jitter, makes no requests while offline, rechecks on return, and keeps last confirmed readiness. Synthetic Chromium and timer unit tests verified recovery with no login write or live API call.",
         "Startup retry and service state preservation changes; exact screenshot error and live production root cause not verified."
       ],
       "autoEligible": false,
