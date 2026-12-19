@@ -5,13 +5,85 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **864**. Release groups: **113**.
+Tracked source commits: **909**. Release groups: **115**.
 
 ## Unreleased
+
+### Updates
+
+- Wire staged World assets into the Android debug preview
+- Build a self-contained World fixture for iOS preview testing
+- Deduplicate imported MRSM catalogue aliases by name and state
+- Test same-count drift in database reconciliation
+- Refresh notification settings on browser permission changes
+- Explain prerequisites and downstream work for a single backlog task
+- Store verified offline quiz checkpoints atomically in browser fixtures
+- Verify generated message cursors after synthetic data reconciliation
+- Stop the pairing camera when its browser context is hidden
+- Coalesce web session rechecks on focus and reconnect
+- Re-verify exact signed quiz versions on offline cache reads
+- Offer a local game fallback and retry when World graphics fail
+- Verify offline institution search across Chromium restarts
+- Explain excluded prerequisite chains in the backlog plan
+- Verify concurrent game points settlement against PostgreSQL
+- Keep imported UIAM catalogue entries searchable without a fallback duplicate
+- Revalidate web sessions restored from browser history
+- Test concurrent receipt replay and refund persistence in PostgreSQL
+- Keep keyboard focus through World practice transitions
+- Refresh notification onboarding when browser permission changes
+- Validate institution snapshot dates and preserve string IDs
+- Rehearse migration rollback and retry in disposable PostgreSQL
+- Explain automatic runner eligibility in backlog task reports
+- Check native and web navigation labels for source parity
+- Keep World progress when recovering from WebGL context loss
+- Verify web checkout authorization boundaries in PostgreSQL
+
+### Features
+
+- Add an opt-out for the web World lab without changing local games
+- Add an internal manifest check for debug-only World preview wiring
+
+### Fixes
+
+- Recover web QR scanning when camera access ends
+
+## schoolday-published/web/v0.0.461/73316d9e4ccfb52355ab3c77a06d4d1dba0285ab / v0.0.461
+
+Status: **published** · 8 commits · [Source](https://github.com/aidilazharo/schoolday/commit/73316d9e4ccfb52355ab3c77a06d4d1dba0285ab)
+
+Platform publishing markers: web
+
+### Updates
+
+- SD-029: Start - Cover cache audit timeout and late controller replacement.
+- SD-029: In Progress
+- SD-001: Start - Verify account recovery against delayed old-session responses.
+- SD-024: Start - Add an internal check for extracted iOS entitlements.
+- SD-024: In Progress
+- SD-001: In Progress
+- Test World package touch and checkpoint persistence
+- Stage offline World assets for internal mobile tests
+
+## schoolday-published/web/v0.0.460/fb11cdb084d398da426f0b49c785a59b591a8d13 / v0.0.460
+
+Status: **published** · 9 commits · [Source](https://github.com/aidilazharo/schoolday/commit/fb11cdb084d398da426f0b49c785a59b591a8d13)
+
+Platform publishing markers: web
 
 ### Documentation
 
 - docs(backlog): record pending offline join preservation test [skip ci]
+
+### Updates
+
+- SD-024: Start - Expand internal native pilot scope regression checks.
+- SD-024: In Progress
+- SD-029: Start - Isolate the offline browser cache audit on a dedicated reply channel.
+- SD-029: In Progress
+- SD-090: Start - Extract an internal standalone World package builder.
+- SD-090: In Progress
+- SD-001: Start - Protect the current web account from stale restoration results.
+- SD-001: In Progress
 
 ## schoolday-published/web/v0.0.459/74498a5645196306030b4b7487fb3cf52fc36bbc
 

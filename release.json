@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 864,
+  "total_commit_count": 909,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -8771,23 +8771,402 @@
           "fix(notifications): stop retrying malformed saved Web Push subscriptions"
         ]
       }
+    },
+    {
+      "source_sha": "fb11cdb084d398da426f0b49c785a59b591a8d13",
+      "tags": [
+        "schoolday-published/web/v0.0.460/fb11cdb084d398da426f0b49c785a59b591a8d13",
+        "v0.0.460"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.460",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-19T03:49:31Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.460"
+        }
+      ],
+      "commit_count": 9,
+      "commits": [
+        {
+          "sha": "b1d58bd7094436da69775a6230b81d933599aeb5",
+          "date": "2026-12-19T09:53:50+08:00",
+          "subject": "docs(backlog): record pending offline join preservation test [skip ci]"
+        },
+        {
+          "sha": "3e1d209be54f05c33e796923d87637a0662e3b4d",
+          "date": "2026-12-19T11:38:11+08:00",
+          "subject": "SD-024: Start - Expand internal native pilot scope regression checks."
+        },
+        {
+          "sha": "81b3742ecf06d89d0645ea98c58874627a7f10fa",
+          "date": "2026-12-19T11:38:20+08:00",
+          "subject": "SD-024: In Progress"
+        },
+        {
+          "sha": "44ca10efc1a36e232acc9dcc744236e4e89e1c0a",
+          "date": "2026-12-19T11:38:25+08:00",
+          "subject": "SD-029: Start - Isolate the offline browser cache audit on a dedicated reply channel."
+        },
+        {
+          "sha": "c23893456878e3527f9120adef83a511fc484e4a",
+          "date": "2026-12-19T11:38:30+08:00",
+          "subject": "SD-029: In Progress"
+        },
+        {
+          "sha": "898d1ff79bdde6786a6adb3425821ff73b37ee57",
+          "date": "2026-12-19T11:38:33+08:00",
+          "subject": "SD-090: Start - Extract an internal standalone World package builder."
+        },
+        {
+          "sha": "e7d2ae6deae4ba7bf014e5e20896902365595122",
+          "date": "2026-12-19T11:38:38+08:00",
+          "subject": "SD-090: In Progress"
+        },
+        {
+          "sha": "e33973e93bfeb27d8a60aba70176bdb6200bdcda",
+          "date": "2026-12-19T11:38:40+08:00",
+          "subject": "SD-001: Start - Protect the current web account from stale restoration results."
+        },
+        {
+          "sha": "fb11cdb084d398da426f0b49c785a59b591a8d13",
+          "date": "2026-12-19T11:38:44+08:00",
+          "subject": "SD-001: In Progress"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record pending offline join preservation test [skip ci]",
+        "SD-024: Start - Expand internal native pilot scope regression checks.",
+        "SD-024: In Progress",
+        "SD-029: Start - Isolate the offline browser cache audit on a dedicated reply channel.",
+        "SD-029: In Progress",
+        "SD-090: Start - Extract an internal standalone World package builder.",
+        "SD-090: In Progress",
+        "SD-001: Start - Protect the current web account from stale restoration results.",
+        "SD-001: In Progress"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record pending offline join preservation test [skip ci]"
+        ],
+        "Updates": [
+          "SD-024: Start - Expand internal native pilot scope regression checks.",
+          "SD-024: In Progress",
+          "SD-029: Start - Isolate the offline browser cache audit on a dedicated reply channel.",
+          "SD-029: In Progress",
+          "SD-090: Start - Extract an internal standalone World package builder.",
+          "SD-090: In Progress",
+          "SD-001: Start - Protect the current web account from stale restoration results.",
+          "SD-001: In Progress"
+        ]
+      }
+    },
+    {
+      "source_sha": "73316d9e4ccfb52355ab3c77a06d4d1dba0285ab",
+      "tags": [
+        "schoolday-published/web/v0.0.461/73316d9e4ccfb52355ab3c77a06d4d1dba0285ab",
+        "v0.0.461"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.461",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-19T04:10:15Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.461"
+        }
+      ],
+      "commit_count": 8,
+      "commits": [
+        {
+          "sha": "dd33846391024bc46be8513bafc802c0c9deb3e2",
+          "date": "2026-12-19T11:49:48+08:00",
+          "subject": "SD-029: Start - Cover cache audit timeout and late controller replacement."
+        },
+        {
+          "sha": "4ff1f96d609683e4466dfb4373aa4eafd175d10e",
+          "date": "2026-12-19T11:49:53+08:00",
+          "subject": "SD-029: In Progress"
+        },
+        {
+          "sha": "9169df2d6ed6203455331fa17a8953743b01403f",
+          "date": "2026-12-19T11:49:57+08:00",
+          "subject": "SD-001: Start - Verify account recovery against delayed old-session responses."
+        },
+        {
+          "sha": "296f86251662d29ee9bbcbcf694e6094d3d920b3",
+          "date": "2026-12-19T11:50:00+08:00",
+          "subject": "SD-024: Start - Add an internal check for extracted iOS entitlements."
+        },
+        {
+          "sha": "c97e493fc37903660a9cc4aacdcc4f972d9b1c3d",
+          "date": "2026-12-19T11:50:05+08:00",
+          "subject": "SD-024: In Progress"
+        },
+        {
+          "sha": "e864e6b6cf2be15737311902a7ae23c2b6071d8d",
+          "date": "2026-12-19T11:50:10+08:00",
+          "subject": "SD-001: In Progress"
+        },
+        {
+          "sha": "fc99dc3af2924e8a7bdf4eed38beae33ceda52a8",
+          "date": "2026-12-19T11:53:54+08:00",
+          "subject": "Test World package touch and checkpoint persistence"
+        },
+        {
+          "sha": "73316d9e4ccfb52355ab3c77a06d4d1dba0285ab",
+          "date": "2026-12-19T11:57:22+08:00",
+          "subject": "Stage offline World assets for internal mobile tests"
+        }
+      ],
+      "changes": [
+        "SD-029: Start - Cover cache audit timeout and late controller replacement.",
+        "SD-029: In Progress",
+        "SD-001: Start - Verify account recovery against delayed old-session responses.",
+        "SD-024: Start - Add an internal check for extracted iOS entitlements.",
+        "SD-024: In Progress",
+        "SD-001: In Progress",
+        "Test World package touch and checkpoint persistence",
+        "Stage offline World assets for internal mobile tests"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "SD-029: Start - Cover cache audit timeout and late controller replacement.",
+          "SD-029: In Progress",
+          "SD-001: Start - Verify account recovery against delayed old-session responses.",
+          "SD-024: Start - Add an internal check for extracted iOS entitlements.",
+          "SD-024: In Progress",
+          "SD-001: In Progress",
+          "Test World package touch and checkpoint persistence",
+          "Stage offline World assets for internal mobile tests"
+        ]
+      }
     }
   ],
   "unreleased": {
-    "commit_count": 1,
+    "commit_count": 29,
     "commits": [
       {
-        "sha": "b1d58bd7094436da69775a6230b81d933599aeb5",
-        "date": "2026-12-19T09:53:50+08:00",
-        "subject": "docs(backlog): record pending offline join preservation test [skip ci]"
+        "sha": "e52cf5932c3d7b50a6618e5a7f3ab0a4b851a68d",
+        "date": "2026-12-19T13:36:00+08:00",
+        "subject": "Wire staged World assets into the Android debug preview"
+      },
+      {
+        "sha": "f1b42c2b313e8cfed55ed5097c9e6c48fd426a67",
+        "date": "2026-12-19T13:40:25+08:00",
+        "subject": "Build a self-contained World fixture for iOS preview testing"
+      },
+      {
+        "sha": "b2e4ecc0c40d42f123eb714cd563c82b6f905a99",
+        "date": "2026-12-19T13:43:33+08:00",
+        "subject": "Deduplicate imported MRSM catalogue aliases by name and state"
+      },
+      {
+        "sha": "9f77a61417a78c25afbce5a49f5901ff926da6de",
+        "date": "2026-12-19T13:50:44+08:00",
+        "subject": "Test same-count drift in database reconciliation"
+      },
+      {
+        "sha": "831ecfbb16c5a1d449ffc01a75465d8a1794b87c",
+        "date": "2026-12-19T13:59:22+08:00",
+        "subject": "Refresh notification settings on browser permission changes"
+      },
+      {
+        "sha": "d4185f8e789b944ddf3f93bf6f4d7a246bb081d7",
+        "date": "2026-12-19T14:08:15+08:00",
+        "subject": "Explain prerequisites and downstream work for a single backlog task"
+      },
+      {
+        "sha": "97c5cfa74c8e08f3cd67c75d5283c2fa919161b4",
+        "date": "2026-12-19T14:15:27+08:00",
+        "subject": "Store verified offline quiz checkpoints atomically in browser fixtures"
+      },
+      {
+        "sha": "d54889c883ed43d50c3e0bc72166dea8181997fc",
+        "date": "2026-12-19T14:18:18+08:00",
+        "subject": "Verify generated message cursors after synthetic data reconciliation"
+      },
+      {
+        "sha": "18b5d054dc246a68fc7a16b85c75f4894d308ceb",
+        "date": "2026-12-19T14:26:47+08:00",
+        "subject": "Stop the pairing camera when its browser context is hidden"
+      },
+      {
+        "sha": "8785fcdb53e3c1e78f438f4d08d8986f1d2b2683",
+        "date": "2026-12-19T14:30:44+08:00",
+        "subject": "Coalesce web session rechecks on focus and reconnect"
+      },
+      {
+        "sha": "7d3d6b40c92f4acab5dbaf597765164a35de5a9b",
+        "date": "2026-12-19T14:34:32+08:00",
+        "subject": "Re-verify exact signed quiz versions on offline cache reads"
+      },
+      {
+        "sha": "39677974526a2da2e2a50b55ec267f52a05443d5",
+        "date": "2026-12-19T14:41:39+08:00",
+        "subject": "Offer a local game fallback and retry when World graphics fail"
+      },
+      {
+        "sha": "5d8b64bc88202cfe628370d1b43df03f9fc3159b",
+        "date": "2026-12-19T14:46:00+08:00",
+        "subject": "Verify offline institution search across Chromium restarts"
+      },
+      {
+        "sha": "16944e26838b1c368ae43bdf88fda4ab14a45484",
+        "date": "2026-12-19T14:50:03+08:00",
+        "subject": "Add an opt-out for the web World lab without changing local games"
+      },
+      {
+        "sha": "cf54113d31d8aaa8ebc165ce4156d208d1cd17c3",
+        "date": "2026-12-19T14:55:30+08:00",
+        "subject": "Explain excluded prerequisite chains in the backlog plan"
+      },
+      {
+        "sha": "711d5a4a60234fbc0f7445e9e7ca076bac80645a",
+        "date": "2026-12-19T14:58:36+08:00",
+        "subject": "Recover web QR scanning when camera access ends"
+      },
+      {
+        "sha": "7a263dea0ed1763d2b6ac06a669e22c3ecdee975",
+        "date": "2026-12-19T15:07:40+08:00",
+        "subject": "Verify concurrent game points settlement against PostgreSQL"
+      },
+      {
+        "sha": "d1e50ff2c5c5823bf57b88aec963e3234a4865d2",
+        "date": "2026-12-19T15:11:50+08:00",
+        "subject": "Keep imported UIAM catalogue entries searchable without a fallback duplicate"
+      },
+      {
+        "sha": "a875632d43ab69eb4beaa74d8d125b1bc150c780",
+        "date": "2026-12-19T15:19:43+08:00",
+        "subject": "Revalidate web sessions restored from browser history"
+      },
+      {
+        "sha": "6780935382b5d05b00c775bb77fbf387ddadaa26",
+        "date": "2026-12-19T15:25:05+08:00",
+        "subject": "Test concurrent receipt replay and refund persistence in PostgreSQL"
+      },
+      {
+        "sha": "b0b193baf022311380437cc66b82f164734610f5",
+        "date": "2026-12-19T15:27:39+08:00",
+        "subject": "Add an internal manifest check for debug-only World preview wiring"
+      },
+      {
+        "sha": "64b777fd82ebd6f461d95d54eea5be5aac97e966",
+        "date": "2026-12-19T15:35:19+08:00",
+        "subject": "Keep keyboard focus through World practice transitions"
+      },
+      {
+        "sha": "ccbb65779a7d29876e01523cd2466e15c4b3ece5",
+        "date": "2026-12-19T15:41:37+08:00",
+        "subject": "Refresh notification onboarding when browser permission changes"
+      },
+      {
+        "sha": "94ef5bb1aa7fc61144cfab88c98a0ff7e6f5b4a7",
+        "date": "2026-12-19T15:44:24+08:00",
+        "subject": "Validate institution snapshot dates and preserve string IDs"
+      },
+      {
+        "sha": "5a657d06975b4992563592079c999466fb1f9379",
+        "date": "2026-12-19T15:51:06+08:00",
+        "subject": "Rehearse migration rollback and retry in disposable PostgreSQL"
+      },
+      {
+        "sha": "8ade1ee3fdcfaad82531650bd767a5935a27e306",
+        "date": "2026-12-19T15:54:20+08:00",
+        "subject": "Explain automatic runner eligibility in backlog task reports"
+      },
+      {
+        "sha": "bc918852d34da4340a47b327ca0f9e04d22f71f6",
+        "date": "2026-12-19T16:03:51+08:00",
+        "subject": "Check native and web navigation labels for source parity"
+      },
+      {
+        "sha": "6713d9b814decd129a59cc8e4f286dc9b90146ac",
+        "date": "2026-12-19T16:10:12+08:00",
+        "subject": "Keep World progress when recovering from WebGL context loss"
+      },
+      {
+        "sha": "9ac9794371c9c06f93f6f39c0b9b9be6b2355c3a",
+        "date": "2026-12-19T16:12:59+08:00",
+        "subject": "Verify web checkout authorization boundaries in PostgreSQL"
       }
     ],
     "changes": [
-      "docs(backlog): record pending offline join preservation test [skip ci]"
+      "Wire staged World assets into the Android debug preview",
+      "Build a self-contained World fixture for iOS preview testing",
+      "Deduplicate imported MRSM catalogue aliases by name and state",
+      "Test same-count drift in database reconciliation",
+      "Refresh notification settings on browser permission changes",
+      "Explain prerequisites and downstream work for a single backlog task",
+      "Store verified offline quiz checkpoints atomically in browser fixtures",
+      "Verify generated message cursors after synthetic data reconciliation",
+      "Stop the pairing camera when its browser context is hidden",
+      "Coalesce web session rechecks on focus and reconnect",
+      "Re-verify exact signed quiz versions on offline cache reads",
+      "Offer a local game fallback and retry when World graphics fail",
+      "Verify offline institution search across Chromium restarts",
+      "Add an opt-out for the web World lab without changing local games",
+      "Explain excluded prerequisite chains in the backlog plan",
+      "Recover web QR scanning when camera access ends",
+      "Verify concurrent game points settlement against PostgreSQL",
+      "Keep imported UIAM catalogue entries searchable without a fallback duplicate",
+      "Revalidate web sessions restored from browser history",
+      "Test concurrent receipt replay and refund persistence in PostgreSQL",
+      "Add an internal manifest check for debug-only World preview wiring",
+      "Keep keyboard focus through World practice transitions",
+      "Refresh notification onboarding when browser permission changes",
+      "Validate institution snapshot dates and preserve string IDs",
+      "Rehearse migration rollback and retry in disposable PostgreSQL",
+      "Explain automatic runner eligibility in backlog task reports",
+      "Check native and web navigation labels for source parity",
+      "Keep World progress when recovering from WebGL context loss",
+      "Verify web checkout authorization boundaries in PostgreSQL"
     ],
     "changes_by_category": {
-      "Documentation": [
-        "docs(backlog): record pending offline join preservation test [skip ci]"
+      "Updates": [
+        "Wire staged World assets into the Android debug preview",
+        "Build a self-contained World fixture for iOS preview testing",
+        "Deduplicate imported MRSM catalogue aliases by name and state",
+        "Test same-count drift in database reconciliation",
+        "Refresh notification settings on browser permission changes",
+        "Explain prerequisites and downstream work for a single backlog task",
+        "Store verified offline quiz checkpoints atomically in browser fixtures",
+        "Verify generated message cursors after synthetic data reconciliation",
+        "Stop the pairing camera when its browser context is hidden",
+        "Coalesce web session rechecks on focus and reconnect",
+        "Re-verify exact signed quiz versions on offline cache reads",
+        "Offer a local game fallback and retry when World graphics fail",
+        "Verify offline institution search across Chromium restarts",
+        "Explain excluded prerequisite chains in the backlog plan",
+        "Verify concurrent game points settlement against PostgreSQL",
+        "Keep imported UIAM catalogue entries searchable without a fallback duplicate",
+        "Revalidate web sessions restored from browser history",
+        "Test concurrent receipt replay and refund persistence in PostgreSQL",
+        "Keep keyboard focus through World practice transitions",
+        "Refresh notification onboarding when browser permission changes",
+        "Validate institution snapshot dates and preserve string IDs",
+        "Rehearse migration rollback and retry in disposable PostgreSQL",
+        "Explain automatic runner eligibility in backlog task reports",
+        "Check native and web navigation labels for source parity",
+        "Keep World progress when recovering from WebGL context loss",
+        "Verify web checkout authorization boundaries in PostgreSQL"
+      ],
+      "Features": [
+        "Add an opt-out for the web World lab without changing local games",
+        "Add an internal manifest check for debug-only World preview wiring"
+      ],
+      "Fixes": [
+        "Recover web QR scanning when camera access ends"
       ]
     }
   },
