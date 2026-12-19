@@ -1241,13 +1241,15 @@
       "area": "Points",
       "title": "Atomic optional feature redemption and child requests",
       "priority": "P1",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-044"
       ],
       "platform": "all",
       "acceptance": "Server authorizes feature fulfillment and deduction together; verified guardian relationship; optional only, free core functions, no wagering or transfers.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: standalone disposable PostgreSQL prototype proved synthetic optional avatar fulfillment and points debit commit together, exact retries do not duplicate writes, and an injected failure rolls both back. The zero-balance starter stayed free and synthetic minors could not spend on an optional change. No production ledger, real charges, provider, guardian request flow, routes or settlement changed."
+      ],
       "source": "User points pricing requirements",
       "autoEligible": false
     },
