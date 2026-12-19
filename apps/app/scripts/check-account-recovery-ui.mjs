@@ -28,10 +28,13 @@ try{
   const holdOld=new Promise(resolve=>{releaseOld=resolve});
   let restoreHits=0,revoked=false,profileChanged=false;
   const updatedProfile={...replacement,user:{...replacement.user,fullName:'Casey Updated',email:'updated@example.invalid'}};
-  const recoveryRequests=[];
+  const recoveryRequests=[],avatarWrites=[];
+  let fixtureAvatar=null,chooserCount=0;
+  const allowAvatar=wakeEvent==='pageshow';
   const page=await context.newPage();
   page.setDefaultTimeout(9000);
   const pageErrors=[];page.on('pageerror',error=>pageErrors.push(error.message));
+  page.on('filechooser',()=>chooserCount++);
   try{
    await page.route('**/*',async route=>{
     const req=route.request(),target=new URL(req.url()),method=req.method();
@@ -53,6 +56,11 @@ try{
      case '/v1/auth/startup-quiz/v2': return send(startup);
      case '/v1/institutions/MY': return send({institutions:[]});
      case '/v1/auth/awards/leaderboard/primary-institution': return send({primaryInstitution:null});
+     case '/v1/auth/me/avatar':
+      if(method==='GET')return send({state:fixtureAvatar?'approved':'none',uploadEnabled:allowAvatar,image:fixtureAvatar});
+      avatarWrites.push(target.pathname);return send({error:'Fixture does not allow avatar changes'},409);
+     case '/v1/storage/upload':
+      avatarWrites.push(target.pathname);return send({error:'Fixture does not accept uploads'},409);
      case '/v1/auth/payments': return send({mode:'sandbox',balance:0,providers:{stripe:false,google:false,apple:false},packages:[],orders:[]});
      case '/v1/auth/recover':
       recoveryRequests.push({path:target.pathname,body:req.postDataJSON()});
@@ -88,6 +96,13 @@ try{
     {path:'/v1/auth/recover',body:{email:replacement.user.email}},
     {path:'/v1/auth/verify',body:{requestId,code:'111111'}},
    ]);
+   if(wakeEvent==='online'){
+    await skip.click();
+    await profile.click();
+    await page.getByRole('heading',{name:'ROBIN RECOVERED',exact:true}).waitFor();
+    assert.ok(await page.getByRole('button',{name:'Change photo',exact:true}).isDisabled());
+    assert.equal(chooserCount,0);
+   }
    if(wakeEvent==='pageshow'){
     profileChanged=true;
     const refreshed=page.waitForResponse(r=>r.headers()['x-fixture-restore']==='profile-updated');
@@ -96,9 +111,32 @@ try{
     await page.waitForFunction(()=>document.querySelector('button[aria-label="Profile"]')?.textContent==='C',null,{timeout:3000});
     // The recovered account has its own startup quiz state.
     await skip.click();
+    fixtureAvatar=await page.evaluate(()=>{
+     const canvas=document.createElement('canvas');
+     canvas.width=canvas.height=2;
+     const painter=canvas.getContext('2d');painter.fillStyle='#5949ba';painter.fillRect(0,0,2,2);
+     return canvas.toDataURL('image/jpeg').split(',')[1];
+    });
     await profile.click();
     await page.getByRole('heading',{name:'CASEY UPDATED',exact:true}).waitFor();
     await page.getByText(updatedProfile.user.email,{exact:true}).waitFor();
+    // Only the user's explicit action opens the image chooser. An empty
+    // selection must not replace the existing synthetic avatar or upload.
+    const existing=page.getByRole('img',{name:'Your avatar',exact:true});
+    await existing.waitFor();
+    const beforePhoto=await existing.getAttribute('src');
+    assert.ok(beforePhoto?.endsWith(fixtureAvatar));
+    assert.equal(chooserCount,0);
+    const openChooser=page.waitForEvent('filechooser');
+    await page.getByRole('button',{name:'Change photo',exact:true}).click();
+    const chooser=await openChooser;
+    assert.equal(await chooser.element().getAttribute('accept'),'image/*');
+    assert.equal(await chooser.element().getAttribute('capture'),null);
+    await chooser.setFiles([]);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await existing.getAttribute('src'),beforePhoto);
+    assert.equal(chooserCount,1);
+    assert.deepEqual(avatarWrites,[]);
     // An ordinary initial page-show must not trigger a second startup check.
     const before=restoreHits;
     await page.evaluate(async()=>{
@@ -115,12 +153,13 @@ try{
    await profile.waitFor({state:'detached'});
    await page.getByRole('heading',{name:'Sign in',exact:true}).waitFor();
    assert.deepEqual(pageErrors,[]);
+   assert.deepEqual(avatarWrites,[]);
   }finally{
    releaseOld();
    await context.close();
   }
  }
- console.log('Recovery browser fixture passed: stale results preserve the replacement account; current revocation clears the session on focus, reconnect, or cached page restoration.');
+ console.log('Recovery browser fixture passed: stale results preserve the replacement account; current revocation clears the session on focus, reconnect, or cached page restoration. Photo chooser cancellation left the avatar unchanged.');
 }finally{
  await browser?.close();
  await new Promise(resolve=>server.httpServer.close(resolve));
