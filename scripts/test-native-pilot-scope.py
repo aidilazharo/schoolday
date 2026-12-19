@@ -2,6 +2,7 @@
 """Source-level release scope guard; supplements, not replaces, native UI tests."""
 from pathlib import Path
 import argparse
+import plistlib
 import re
 import unittest
 import xml.etree.ElementTree as ET
@@ -94,6 +95,16 @@ def android_manifest_violations(manifest):
             problems.append('Deferred device-control declaration: '+name)
     return problems
 
+def ios_entitlement_violations(entitlements):
+    if not isinstance(entitlements, dict):
+        return ['Expected an iOS entitlement dictionary']
+    deferred = 'com.apple.developer.family-controls'
+    return [
+        'Deferred iOS device-control entitlement: ' + key
+        for key in sorted(entitlements)
+        if key == deferred or key.startswith(deferred + '.')
+    ]
+
 class NativePilotScope(unittest.TestCase):
     def test_release_entrypoints_use_authenticated_live_workspace(self):
         android=(ANDROID/'MainActivity.kt').read_text()
@@ -133,6 +144,30 @@ class NativePilotScope(unittest.TestCase):
         meta=ET.SubElement(service,'meta-data')
         meta.set(ANDROID_ATTRIBUTE+'name','android.accessibilityservice')
         self.assertEqual(len(android_manifest_violations(manifest)),3)
+
+    def test_ios_release_entitlements_exclude_deferred_device_controls(self):
+        directory=IOS.parent
+        entitlements=sorted(directory.rglob('*.entitlements'))
+        self.assertTrue((directory/'Schoolday-Push.entitlements').is_file())
+        self.assertTrue((directory/'Schoolday-Communication.entitlements').is_file())
+        for path in entitlements:
+            with self.subTest(source=path.relative_to(ROOT)):
+                self.assertEqual(ios_entitlement_violations(plistlib.loads(path.read_bytes())),[])
+
+    def test_ios_entitlement_guard_allows_push_but_flags_family_controls(self):
+        approved={
+            'aps-environment':'production',
+            'com.apple.developer.usernotifications.communication':True,
+        }
+        self.assertEqual(ios_entitlement_violations(approved),[])
+        deferred='com.apple.developer.family-controls'
+        self.assertEqual(ios_entitlement_violations({**approved,deferred:True}),[
+            'Deferred iOS device-control entitlement: '+deferred
+        ])
+        self.assertEqual(ios_entitlement_violations({deferred+'.app-and-website-usage':False}),[
+            'Deferred iOS device-control entitlement: '+deferred+'.app-and-website-usage'
+        ])
+        self.assertEqual(ios_entitlement_violations([]),['Expected an iOS entitlement dictionary'])
 
     def test_device_enforcement_remains_disabled(self):
         self.assertRegex((ANDROID/'StudyDeviceControlReadiness.kt').read_text(),r'const val enforcementEnabled\s*=\s*false\b')
