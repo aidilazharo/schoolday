@@ -133,6 +133,46 @@ try{
  await page.getByText(/^Benchmark running:/).waitFor();
  await page.getByRole('button',{name:'Stop benchmark'}).click();
  await page.getByText(/^Benchmark running:/).waitFor({state:'hidden'});
+ // Hold only the first completed run's ending sample. Advancing the
+ // local measurement clock avoids waiting for two real 60-second runs.
+ await page.evaluate(()=>{
+  let adjustment=0,reads=0;
+  const clock=performance.now.bind(performance);
+  Object.defineProperty(performance,'now',{configurable:true,value:()=>clock()+adjustment});
+  window.finishFixtureBenchmark=()=>{adjustment+=61_000};
+  window.fixtureBatteryReads=()=>reads;
+  Object.defineProperty(navigator,'getBattery',{configurable:true,value:()=>{
+   reads++;
+   if(reads===2)return new Promise(resolve=>{
+    window.finishFirstFixtureSample=()=>resolve({level:.65,charging:false});
+   });
+   return Promise.resolve({level:reads===1?.8:reads===3?.4:.3,charging:false});
+  }});
+ });
+ await benchmark.click();
+ await page.waitForFunction(()=>window.fixtureBatteryReads()===1);
+ await page.getByText(/^Benchmark running:/).waitFor();
+ await page.evaluate(()=>window.finishFixtureBenchmark());
+ await page.waitForFunction(()=>typeof window.finishFirstFixtureSample==='function');
+ await benchmark.click();
+ await page.waitForFunction(()=>window.fixtureBatteryReads()===3);
+ await page.getByText(/^Benchmark running:/).waitFor();
+ await page.evaluate(async()=>{
+  window.finishFirstFixtureSample();
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ });
+ const benchmarkReport=page.locator('.world-report');
+ assert.equal(await benchmarkReport.count(),0,'an old result must not appear during the new run');
+ await page.evaluate(()=>window.finishFixtureBenchmark());
+ await benchmarkReport.waitFor();
+ const measurements=JSON.parse(await benchmarkReport.textContent());
+ assert.equal(measurements.startBattery,40);
+ assert.equal(measurements.endBattery,30);
+ await page.evaluate(()=>{
+  // Keep the synthetic clock monotonic for the rest of this page.
+  Object.defineProperty(navigator,'getBattery',{configurable:true,value:async()=>null});
+ });
+
  // The benchmark start resets the quest; collect the same marker on re-entry.
  await movement.getByRole('button',{name:'right'}).click();
  await movement.getByRole('button',{name:'left'}).click();

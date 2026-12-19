@@ -12,7 +12,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  const canvas=useRef<HTMLCanvasElement>(null),avatars=useRef<Mesh[]>([]),latest=useRef(positions),mode=useRef(online),capRef=useRef<Cap>(30);
  const [cap,setCap]=useState<Cap>(30),[backend,setBackend]=useState<'webgl'|'webgpu'>('webgl'),[actual,setActual]=useState('Starting'),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [metrics,setMetrics]=useState({frames:0,averageFps:0,p95Ms:0}),[score,setScore]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[report,setReport]=useState<Report|null>(null);
- const collected=useRef(new Set<number>()),coinMeshes=useRef<Mesh[]>([]),run=useRef<{start:number;times:number[];battery:number|null}|null>(null),epoch=useRef(0),live=useRef(false);
+ const collected=useRef(new Set<number>()),coinMeshes=useRef<Mesh[]>([]),run=useRef<{attempt:number;start:number;times:number[];battery:number|null}|null>(null),benchAttempt=useRef(0),epoch=useRef(0),live=useRef(false);
  const engineRef=useRef<AbstractEngine|null>(null),rendering=useRef(false),visibilityEpoch=useRef(0);
  const [course,setCourse]=useState<CourseState|null>(null),courseRef=useRef<CourseState|null>(null);
  const [checkpointNotice,setCheckpointNotice]=useState('');
@@ -42,16 +42,16 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   if(!online&&!run.current&&!courseRef.current){coins.forEach(([x,z],i)=>{if(Math.hypot(x-positions[0].x,z-positions[0].z)<.8&&!collected.current.has(i)){collected.current.add(i);coinMeshes.current[i]?.setEnabled(false)}});setScore(collected.current.size)}
  },[positions,online]);
  function resetQuest(){collected.current.clear();updateLayers();setScore(0)}
- function stopBench(){run.current=null;setRunning(false);setElapsed(0)}
+ function stopBench(){benchAttempt.current++;run.current=null;setRunning(false);setElapsed(0)}
  async function startBench(){
   if(!engineRef.current||online||run.current||courseRef.current)return;
   if(document.hidden||!rendering.current){setError('Keep the game visible to start the benchmark.');return}
-  const token=epoch.current,visibleToken=visibilityEpoch.current,b=await battery();
-  if(!live.current||token!==epoch.current||!engineRef.current||run.current||mode.current||courseRef.current)return;
+  const token=epoch.current,visibleToken=visibilityEpoch.current,attempt=++benchAttempt.current,b=await battery();
+  if(!live.current||attempt!==benchAttempt.current||token!==epoch.current||!engineRef.current||run.current||mode.current||courseRef.current)return;
   if(document.hidden||!rendering.current||visibleToken!==visibilityEpoch.current){
    setError('The game left view before the benchmark started. Try again with the game visible.');return;
   }
-  setError('');setReport(null);resetQuest();run.current={start:performance.now(),times:[],battery:b&&!b.charging?Math.round(b.level*100):null};setElapsed(0);setRunning(true);
+  setError('');setReport(null);resetQuest();run.current={attempt,start:performance.now(),times:[],battery:b&&!b.charging?Math.round(b.level*100):null};setElapsed(0);setRunning(true);
  }
  useEffect(()=>{
   if(!canvas.current)return;const el=canvas.current;let engine:AbstractEngine|undefined,observer:ResizeObserver|undefined,intersection:IntersectionObserver|undefined,scene:Scene|undefined,disposed=false,visible=true,looping=false,graphicsLost=false;
@@ -74,7 +74,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
    const test=run.current;
    if(test){const seconds=(now-test.start)/1000;const p=benchmarkPosition(seconds);if(avatars.current[0]){avatars.current[0].position.x=p.x;avatars.current[0].position.z=p.z}if(delta>0&&test.times.length<10000)test.times.push(delta);
     if(seconds>=BENCH_SECONDS){const stats=frameStats(test.times),width=engine.getRenderWidth(),height=engine.getRenderHeight(),name=backend,measuredCap=capRef.current;run.current=null;setRunning(false);setElapsed(BENCH_SECONDS);
-      void battery().then(b=>{if(!disposed&&epoch.current===token)setReport({backend:name,cap:measuredCap,seconds:BENCH_SECONDS,...stats,width,height,startBattery:test.battery,endBattery:b&&!b.charging?Math.round(b.level*100):null})});
+      void battery().then(b=>{if(!disposed&&epoch.current===token&&benchAttempt.current===test.attempt)setReport({backend:name,cap:measuredCap,seconds:BENCH_SECONDS,...stats,width,height,startBattery:test.battery,endBattery:b&&!b.charging?Math.round(b.level*100):null})});
     }else if(now-lastUI>500)setElapsed(Math.floor(seconds));
    }else{avatars.current.forEach((m,i)=>{const p=i===0&&!mode.current?courseRef.current?.position??latest.current[i]:latest.current[i];m.position.x=p.x;m.position.z=p.z})}
    scene.render();if(delta>0)windowTimes.push(delta);
