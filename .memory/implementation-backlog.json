@@ -1561,14 +1561,16 @@
       "area": "Messaging",
       "title": "Voice message recording and playback",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-019",
         "SD-053"
       ],
       "platform": "Android + iOS + web",
       "acceptance": "Opt-in microphone, visible recording, stop/cancel, duration and size limits, preview and accessible playback, authorized encrypted attachment transport and cleanup; no covert recording.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: isolated web preview recorded generated audio in local Chromium, played it only on request, and enforced finish, discard, duration, and byte limits. Synthetic empty/error/late callbacks failed safely; discard and unmount released the draft and owned stream. No microphone, attachment, upload, production wiring, native playback, or live service was used."
+      ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false
     },
