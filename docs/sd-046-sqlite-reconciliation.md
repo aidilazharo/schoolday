@@ -12,6 +12,12 @@ so equal rows still fail if wallet entries refer to another account’s order.
 The fixture never reads a SQLite file, transfers source
 rows, opens a production connection, or reports private field values.
 
+The fixture also compares each credit and full reversal against the points
+on its legacy order. Increasing both by the same amount leaves the net
+balance unchanged but is flagged in the engine with the invalid amounts.
+This only checks the old full-reversal ledger, not settlement or partial
+refunds from current payment providers.
+
 The reconciliation check independently verifies message membership in both
 engines. It flags a message whose conversation was never accepted or whose
 sender is neither participant, even when the same invalid rows appear in both

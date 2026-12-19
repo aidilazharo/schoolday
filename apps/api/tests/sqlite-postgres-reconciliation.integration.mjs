@@ -23,9 +23,9 @@ const fixtures = [
  "INSERT INTO users(id,name,email,nric_digest,created) VALUES ('fixture-a','Test A','a@example.invalid','fixture-digest-a',1),('fixture-b','Test B','b@example.invalid','fixture-digest-b',2),('fixture-c','Test C','c@example.invalid','fixture-digest-c',2)",
  "INSERT INTO conversations(id,creator,target_email,recipient,created) VALUES ('fixture-thread','fixture-a','b@example.invalid','fixture-b',3),('fixture-pending','fixture-a','c@example.invalid',NULL,3)",
  "INSERT INTO messages(seq,id,conversation,sender,ciphertext,created) VALUES (9007199254740992,'fixture-msg-a','fixture-thread','fixture-a','fixture-cipher-a',9007199254740992),(9007199254740993,'fixture-msg-b','fixture-thread','fixture-b','fixture-cipher-b',9007199254740993)",
- "INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,session_id,payment_id,status,created) VALUES ('fixture-order-a','fixture-a','fixture-test',100,500,'fixture','fixture-session-a','fixture-payment-a','paid',1),('fixture-order-b','fixture-b','fixture-test',100,500,'fixture','fixture-session-b','fixture-payment-b','paid',2)",
+ "INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,session_id,payment_id,status,created) VALUES ('fixture-order-a','fixture-a','fixture-test',100,500,'fixture','fixture-session-a','fixture-payment-a','paid',1),('fixture-order-b','fixture-b','fixture-test',100,500,'fixture','fixture-session-b','fixture-payment-b','paid',2),('fixture-order-c','fixture-c','fixture-test',100,500,'fixture','fixture-session-c','fixture-payment-c','reversed',3)",
  "INSERT INTO point_reversals(payment_id,created) VALUES ('fixture-payment-a',4)",
- "INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES ('fixture-credit-a','fixture-a','fixture-order-a','credit',100,1),('fixture-credit-b','fixture-b','fixture-order-b','credit',100,2)",
+ "INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES ('fixture-credit-a','fixture-a','fixture-order-a','credit',100,1),('fixture-credit-b','fixture-b','fixture-order-b','credit',100,2),('fixture-credit-c','fixture-c','fixture-order-c','credit',100,3),('fixture-reversed-c','fixture-c','fixture-order-c','reversal',-100,4)",
 ];
 const quoteIdentifier=name=>'"'+name.replaceAll('"','""')+'"';
 function missingSourceKeys(legacy,keyColumns){
@@ -48,6 +48,11 @@ const normal = rows => rows.map(row=>Object.fromEntries(Object.entries(row).map(
 // bad reference in both fixture stores is not a successful reconciliation.
 const invalidLedgerOwnership=`SELECT 1 FROM point_ledger l LEFT JOIN point_orders o ON o.id=l.order_id
  WHERE o.id IS NULL OR o.user_id IS NULL OR l.user_id IS NULL OR o.user_id<>l.user_id LIMIT 1`;
+// The legacy writer credits the full order and reverses that exact delta.
+// Check each magnitude, not just the user's balance after a full reversal.
+const invalidLedgerAmounts=`SELECT 1 FROM point_ledger l JOIN point_orders o ON o.id=l.order_id
+ WHERE CASE WHEN o.points<=0 THEN TRUE WHEN l.kind='credit' THEN l.delta<>o.points
+            WHEN l.kind='reversal' THEN l.delta<>-o.points ELSE TRUE END LIMIT 1`;
 // Both relay versions require acceptance and a participant as sender.
 // Compare only the existence of bad rows, never content or identifiers.
 const invalidMessageMembership=`SELECT 1 FROM messages m LEFT JOIN conversations c ON c.id=m.conversation
@@ -61,6 +66,8 @@ async function differingRelations(sqlite,db) {
  }
  if(sqlite.prepare(invalidLedgerOwnership).get())different.push('sqliteLedgerOwnership');
  if((await db.query(invalidLedgerOwnership)).rowCount)different.push('postgresLedgerOwnership');
+ if(sqlite.prepare(invalidLedgerAmounts).get())different.push('sqliteLedgerAmounts');
+ if((await db.query(invalidLedgerAmounts)).rowCount)different.push('postgresLedgerAmounts');
  if(sqlite.prepare(invalidMessageMembership).get())different.push('sqliteMessageMembership');
  if((await db.query(invalidMessageMembership)).rowCount)different.push('postgresMessageMembership');
  return different;
@@ -200,6 +207,19 @@ test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when
   assert.deepEqual(await differingRelations(legacy,db),['sqliteMessageMembership','postgresMessageMembership']);
   legacy.exec(reaccept);
   assert.equal((await db.query(reaccept)).rowCount,1);
+  assert.deepEqual(await differingRelations(legacy,db),[]);
+
+  // Inflate a credit and its full reversal by the same amount: counts,
+  // ownership, net balance, and (once both stores agree) row parity are intact.
+  const wrongAmount="UPDATE point_ledger SET delta=CASE kind WHEN 'credit' THEN 110 ELSE -110 END WHERE order_id='fixture-order-c'";
+  const correctAmount="UPDATE point_ledger SET delta=CASE kind WHEN 'credit' THEN 100 ELSE -100 END WHERE order_id='fixture-order-c'";
+  assert.equal((await db.query(wrongAmount)).rowCount,2);
+  assert.deepEqual(await differingRelations(legacy,db),['ledger','postgresLedgerAmounts']);
+  legacy.exec(wrongAmount);
+  assert.deepEqual(await differingRelations(legacy,db),['sqliteLedgerAmounts','postgresLedgerAmounts']);
+  assert.equal((await db.query(correctAmount)).rowCount,2);
+  assert.deepEqual(await differingRelations(legacy,db),['ledger','sqliteLedgerAmounts']);
+  legacy.exec(correctAmount);
   assert.deepEqual(await differingRelations(legacy,db),[]);
 
   const swap="UPDATE point_ledger SET user_id=CASE id WHEN 'fixture-credit-a' THEN 'fixture-b' ELSE 'fixture-a' END WHERE id IN ('fixture-credit-a','fixture-credit-b')";
