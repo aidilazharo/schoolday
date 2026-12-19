@@ -1,13 +1,12 @@
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {Engine,WebGPUEngine,Scene,ArcRotateCamera,Vector3,HemisphericLight,MeshBuilder,StandardMaterial,Color3,Mesh,type AbstractEngine} from '@babylonjs/core';
 import type {State,Direction} from './gameModel';
-import {BENCH_SECONDS,CAPS,coins,frameStats,benchmarkPosition,type Cap} from './worldBench';
+import {BENCH_SECONDS,CAPS,coins,frameStats,benchmarkPosition,sampleBatteryPercent,type Cap} from './worldBench';
 import {localWorldDirection} from './worldKeyboard';
 import {courseBarriers,courseCheckpoints,returnToCheckpoint,startCourse,stepCourse,type CourseState} from './worldCourse';
 import {forgetPractice,loadPractice,savePractice} from './worldCourseStorage';
 type Report={backend:string;cap:number;seconds:number;averageFps:number;p95Ms:number;frames:number;width:number;height:number;startBattery:number|null;endBattery:number|null};
-type Battery={level:number;charging:boolean};
-const battery=async():Promise<Battery|null>=>{try{const n=navigator as Navigator&{getBattery?:()=>Promise<Battery>};return await n.getBattery?.()??null}catch{return null}};
+const battery=()=>sampleBatteryPercent(()=>{const browser=navigator as Navigator&{getBattery?:()=>Promise<unknown>};return browser.getBattery?.()});
 export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),avatars=useRef<Mesh[]>([]),latest=useRef(positions),mode=useRef(online),capRef=useRef<Cap>(30);
  const [cap,setCap]=useState<Cap>(30),[backend,setBackend]=useState<'webgl'|'webgpu'>('webgl'),[actual,setActual]=useState('Starting'),[error,setError]=useState(''),[retry,setRetry]=useState(0);
@@ -51,7 +50,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   if(document.hidden||!rendering.current||visibleToken!==visibilityEpoch.current){
    setError('The game left view before the benchmark started. Try again with the game visible.');return;
   }
-  setError('');setReport(null);resetQuest();run.current={attempt,start:performance.now(),times:[],battery:b&&!b.charging?Math.round(b.level*100):null};setElapsed(0);setRunning(true);
+  setError('');setReport(null);resetQuest();run.current={attempt,start:performance.now(),times:[],battery:b};setElapsed(0);setRunning(true);
  }
  useEffect(()=>{
   if(!canvas.current)return;const el=canvas.current;let engine:AbstractEngine|undefined,observer:ResizeObserver|undefined,intersection:IntersectionObserver|undefined,scene:Scene|undefined,disposed=false,visible=true,looping=false,graphicsLost=false;
@@ -74,7 +73,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
    const test=run.current;
    if(test){const seconds=(now-test.start)/1000;const p=benchmarkPosition(seconds);if(avatars.current[0]){avatars.current[0].position.x=p.x;avatars.current[0].position.z=p.z}if(delta>0&&test.times.length<10000)test.times.push(delta);
     if(seconds>=BENCH_SECONDS){const stats=frameStats(test.times),width=engine.getRenderWidth(),height=engine.getRenderHeight(),name=backend,measuredCap=capRef.current;run.current=null;setRunning(false);setElapsed(BENCH_SECONDS);
-      void battery().then(b=>{if(!disposed&&epoch.current===token&&benchAttempt.current===test.attempt)setReport({backend:name,cap:measuredCap,seconds:BENCH_SECONDS,...stats,width,height,startBattery:test.battery,endBattery:b&&!b.charging?Math.round(b.level*100):null})});
+      void battery().then(b=>{if(!disposed&&epoch.current===token&&benchAttempt.current===test.attempt)setReport({backend:name,cap:measuredCap,seconds:BENCH_SECONDS,...stats,width,height,startBattery:test.battery,endBattery:b})});
     }else if(now-lastUI>500)setElapsed(Math.floor(seconds));
    }else{avatars.current.forEach((m,i)=>{const p=i===0&&!mode.current?courseRef.current?.position??latest.current[i]:latest.current[i];m.position.x=p.x;m.position.z=p.z})}
    scene.render();if(delta>0)windowTimes.push(delta);
@@ -233,6 +232,6 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   {!online&&<p role="status">{checkpointNotice}</p>}
   {running&&<p role="status">Benchmark running: {elapsed} / {BENCH_SECONDS} s</p>}
   {report&&<><h4>Measured benchmark result</h4><pre className="world-report">{JSON.stringify(report,null,2)}</pre><button onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='schoolday-world-benchmark.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Export JSON report</button></>}
-  <small>FPS and frame intervals are measured, not GPU timings. Battery reading is coarse and unavailable on some browsers; record OS battery percentage separately. WebGPU may need additional online compiler assets; WebGL is the offline baseline. Obstacle practice uses fixed local barrier checks, not a physics engine.</small>
+  <small>FPS and frame intervals are measured, not GPU timings. Battery readings are approximate and omitted when unavailable; record OS battery percentage separately. WebGPU may need additional online compiler assets; WebGL is the offline baseline. Obstacle practice uses fixed local barrier checks, not a physics engine.</small>
  </>;
 }

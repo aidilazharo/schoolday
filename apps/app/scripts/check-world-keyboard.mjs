@@ -173,6 +173,24 @@ try{
   Object.defineProperty(navigator,'getBattery',{configurable:true,value:async()=>null});
  });
 
+ // Optional readings must not block the benchmark or its final report.
+ await page.evaluate(()=>{
+  window.unansweredBatteryReads=0;
+  Object.defineProperty(navigator,'getBattery',{configurable:true,value:()=>{
+   window.unansweredBatteryReads++;
+   return new Promise(()=>{});
+  }});
+ });
+ await benchmark.click();
+ await page.getByText(/^Benchmark running:/).waitFor({timeout:3000});
+ await page.evaluate(()=>window.finishFixtureBenchmark());
+ await benchmarkReport.waitFor({timeout:3000});
+ const noBattery=JSON.parse(await benchmarkReport.textContent());
+ assert.equal(noBattery.startBattery,null);
+ assert.equal(noBattery.endBattery,null);
+ assert.equal(noBattery.seconds,60);
+ assert.ok(noBattery.frames>0);
+ assert.equal(await page.evaluate(()=>window.unansweredBatteryReads),2);
  // The benchmark start resets the quest; collect the same marker on re-entry.
  await movement.getByRole('button',{name:'right'}).click();
  await movement.getByRole('button',{name:'left'}).click();
