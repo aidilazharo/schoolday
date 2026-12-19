@@ -138,6 +138,47 @@ try{
  const readQueue=()=>two.evaluate(async scope=>(await import('/src/groupJoinQueue.ts')).readGroupJoinQueue(scope),scope);
  assert.deepEqual(await readQueue(),['fixture-school'],'An older API must not cause queued requests to be sent or discarded');
  assert.deepEqual(attempts,[],'Never fall back to an unguarded request');
+ await one.getByRole('button',{name:'Profile',exact:true}).click();
+ // Keep the join pending in real IndexedDB while the user exercises all
+ // storage controls in a different tab, then prove it still delivers once.
+ const expectPending=async stage=>{
+  assert.deepEqual(await readQueue(),['fixture-school'],stage+' must preserve unsent group joins');
+  assert.deepEqual(attempts,[],stage+' must not bypass the account-binding capability');
+ };
+ await expectPending('Opening Profile');
+ const storage=one.getByRole('region',{name:'Browser storage'});
+ const keep=storage.getByRole('button',{name:'Keep offline data on this browser'});
+ const refreshStorage=storage.getByRole('button',{name:'Refresh browser storage'});
+ const requests=()=>one.evaluate(()=>window.storageTrial.requests);
+ await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
+ assert.equal(await requests(),0,'Viewing a quota estimate must not ask for persistence');
+ await keep.click();
+ await storage.getByRole('status').filter({hasText:'Persistent storage wasn’t granted.'}).waitFor();
+ assert.equal(await requests(),1);
+ await expectPending('Denied persistence');
+
+ await one.evaluate(()=>{window.storageTrial.outcome='failed';});
+ await keep.click();
+ await storage.getByRole('status').filter({hasText:'Could not request persistent storage.'}).waitFor();
+ assert.equal(await requests(),2);
+ await expectPending('Failed persistence');
+
+ await one.evaluate(()=>{window.storageTrial.estimateFailure=true;window.setStorageTrialAvailable(false);});
+ await refreshStorage.click();
+ await storage.getByText('Estimated usage: unavailable. Estimated quota: unavailable.',{exact:true}).waitFor();
+ await storage.getByText('This browser does not offer a persistent storage request here.',{exact:true}).waitFor();
+ assert.equal(await keep.isDisabled(),true);
+ assert.equal(await requests(),2,'Refreshing or an unavailable API must not ask for persistence');
+ await expectPending('Refreshing without persistence support');
+
+ await one.evaluate(()=>{window.storageTrial.estimateFailure=false;window.storageTrial.outcome='granted';window.setStorageTrialAvailable(true);});
+ await refreshStorage.click();
+ await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
+ await keep.click();
+ await storage.getByRole('status').filter({hasText:'Persistent storage is enabled.'}).waitFor();
+ assert.equal(await keep.isDisabled(),true);
+ assert.equal(await requests(),3);
+ await expectPending('Granted persistence');
  const delivered=two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/community/join'&&r.request().method()==='POST'&&r.status()===200,{timeout:10000});
  online=true;
  accountBoundGroupJoin=true;
@@ -153,36 +194,6 @@ try{
  assert.deepEqual(pending,[]);
  assert.deepEqual(submitted,[[account,'fixture-school']]);
  assert.deepEqual(attempts,[account]);
- await one.getByRole('button',{name:'Profile',exact:true}).click();
- const storage=one.getByRole('region',{name:'Browser storage'});
- const keep=storage.getByRole('button',{name:'Keep offline data on this browser'});
- const refreshStorage=storage.getByRole('button',{name:'Refresh browser storage'});
- const requests=()=>one.evaluate(()=>window.storageTrial.requests);
- await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
- assert.equal(await requests(),0,'Viewing a quota estimate must not ask for persistence');
- await keep.click();
- await storage.getByRole('status').filter({hasText:'Persistent storage wasn’t granted.'}).waitFor();
- assert.equal(await requests(),1);
-
- await one.evaluate(()=>{window.storageTrial.outcome='failed';});
- await keep.click();
- await storage.getByRole('status').filter({hasText:'Could not request persistent storage.'}).waitFor();
- assert.equal(await requests(),2);
-
- await one.evaluate(()=>{window.storageTrial.estimateFailure=true;window.setStorageTrialAvailable(false);});
- await refreshStorage.click();
- await storage.getByText('Estimated usage: unavailable. Estimated quota: unavailable.',{exact:true}).waitFor();
- await storage.getByText('This browser does not offer a persistent storage request here.',{exact:true}).waitFor();
- assert.equal(await keep.isDisabled(),true);
- assert.equal(await requests(),2,'Refreshing or an unavailable API must not ask for persistence');
-
- await one.evaluate(()=>{window.storageTrial.estimateFailure=false;window.storageTrial.outcome='granted';window.setStorageTrialAvailable(true);});
- await refreshStorage.click();
- await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
- await keep.click();
- await storage.getByRole('status').filter({hasText:'Persistent storage is enabled.'}).waitFor();
- assert.equal(await keep.isDisabled(),true);
- assert.equal(await requests(),3);
  console.log('Live workspace UI: account-bound offline joins, read-only quota, and denied, failed, unavailable and granted storage outcomes passed.');
 
  // Reset the existing polling timer so this proof can't pass by waiting for
