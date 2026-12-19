@@ -86,7 +86,27 @@ try{
    assert.ok(await address.evaluate(input=>input.validity.typeMismatch&&input===document.activeElement));
    await address.fill(replacement.user.email);
    await recover.click();
-   await page.getByLabel('Recovery code',{exact:true}).fill('111111');
+   const code=page.getByLabel('Recovery code',{exact:true});
+   if(wakeEvent==='focus'){
+    function paste(value){
+     return code.evaluate((input,value)=>{
+      const data=new DataTransfer();
+      data.setData('text/plain',value);
+      const event=new ClipboardEvent('paste',{clipboardData:data,bubbles:true,cancelable:true});
+      input.dispatchEvent(event);
+      return event.defaultPrevented;
+     },value);
+    }
+    assert.equal(await paste('  012 345  '),true,'a formatted code is handled by the code field');
+    assert.equal(await code.inputValue(),'012345','normalize the six digits and preserve the leading zero');
+    assert.equal(await paste('0123456'),true,'do not let the browser truncate an oversized pasted number');
+    assert.equal(await code.inputValue(),'012345','an invalid paste must not replace the current code');
+    assert.equal(await page.getByText('Paste exactly six digits.',{exact:true}).count(),1);
+    assert.equal(await paste('012-345'),true);
+    assert.equal(await code.inputValue(),'012345');
+    assert.deepEqual(recoveryRequests,[{path:'/v1/auth/recover',body:{email:replacement.user.email}}],
+     'pasting a code must not verify until the user explicitly chooses Verify');
+   }else await code.fill('111111');
    const current=page.waitForResponse(r=>r.headers()['x-fixture-restore']==='current');
    await page.getByRole('button',{name:'Verify code',exact:true}).click();
    await (await current).finished();
@@ -101,7 +121,7 @@ try{
    assert.equal(await page.getByRole('button',{name:'Use another account',exact:true}).count(),0);
    assert.deepEqual(recoveryRequests,[
     {path:'/v1/auth/recover',body:{email:replacement.user.email}},
-    {path:'/v1/auth/verify',body:{requestId,code:'111111'}},
+    {path:'/v1/auth/verify',body:{requestId,code:wakeEvent==='focus'?'012345':'111111'}},
    ]);
    if(wakeEvent==='online'){
     await skip.click();
@@ -166,7 +186,7 @@ try{
    await context.close();
   }
  }
- console.log('Recovery browser fixture passed: stale results preserve the replacement account; current revocation clears the session on focus, reconnect, or cached page restoration. Photo chooser cancellation left the avatar unchanged.');
+ console.log('Recovery browser fixture passed: stale results preserve the replacement account; current revocation clears the session on focus, reconnect, or cached page restoration. Formatted code paste kept leading zeroes and required explicit verification. Photo chooser cancellation left the avatar unchanged.');
 }finally{
  await browser?.close();
  await new Promise(resolve=>server.httpServer.close(resolve));
