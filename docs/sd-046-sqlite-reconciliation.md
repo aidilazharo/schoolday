@@ -18,6 +18,14 @@ balance unchanged but is flagged in the engine with the invalid amounts.
 This only checks the old full-reversal ledger, not settlement or partial
 refunds from current payment providers.
 
+Both engines also check whether the legacy writer could have produced the
+recorded order status. Pending orders must not have a committed payment or
+ledger entries; paid orders require a checkout, payment and credit; reversed
+orders also require the full reversal and its matching marker. The check
+permits a reversal marker with no matching order because the provider event
+can arrive before settlement. It reports only the affected engine, not order
+details. This is a disposable test, not a live settlement or import check.
+
 The reconciliation check independently verifies message membership in both
 engines. It flags a message whose conversation was never accepted or whose
 sender is neither participant, even when the same invalid rows appear in both

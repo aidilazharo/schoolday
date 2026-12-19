@@ -23,8 +23,8 @@ const fixtures = [
  "INSERT INTO users(id,name,email,nric_digest,created) VALUES ('fixture-a','Test A','a@example.invalid','fixture-digest-a',1),('fixture-b','Test B','b@example.invalid','fixture-digest-b',2),('fixture-c','Test C','c@example.invalid','fixture-digest-c',2)",
  "INSERT INTO conversations(id,creator,target_email,recipient,created) VALUES ('fixture-thread','fixture-a','b@example.invalid','fixture-b',3),('fixture-pending','fixture-a','c@example.invalid',NULL,3)",
  "INSERT INTO messages(seq,id,conversation,sender,ciphertext,created) VALUES (9007199254740992,'fixture-msg-a','fixture-thread','fixture-a','fixture-cipher-a',9007199254740992),(9007199254740993,'fixture-msg-b','fixture-thread','fixture-b','fixture-cipher-b',9007199254740993)",
- "INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,session_id,payment_id,status,created) VALUES ('fixture-order-a','fixture-a','fixture-test',100,500,'fixture','fixture-session-a','fixture-payment-a','paid',1),('fixture-order-b','fixture-b','fixture-test',100,500,'fixture','fixture-session-b','fixture-payment-b','paid',2),('fixture-order-c','fixture-c','fixture-test',100,500,'fixture','fixture-session-c','fixture-payment-c','reversed',3)",
- "INSERT INTO point_reversals(payment_id,created) VALUES ('fixture-payment-a',4)",
+ "INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,session_id,payment_id,status,created) VALUES ('fixture-order-a','fixture-a','fixture-test',100,500,'fixture','fixture-session-a','fixture-payment-a','paid',1),('fixture-order-b','fixture-b','fixture-test',100,500,'fixture','fixture-session-b','fixture-payment-b','paid',2),('fixture-order-c','fixture-c','fixture-test',100,500,'fixture','fixture-session-c','fixture-payment-c','reversed',3),('fixture-order-pending','fixture-a','fixture-test',100,500,'fixture','fixture-session-pending',NULL,'pending',3)",
+ "INSERT INTO point_reversals(payment_id,created) VALUES ('fixture-payment-c',4),('fixture-reversal-before-order',3)",
  "INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES ('fixture-credit-a','fixture-a','fixture-order-a','credit',100,1),('fixture-credit-b','fixture-b','fixture-order-b','credit',100,2),('fixture-credit-c','fixture-c','fixture-order-c','credit',100,3),('fixture-reversed-c','fixture-c','fixture-order-c','reversal',-100,4)",
 ];
 const quoteIdentifier=name=>'"'+name.replaceAll('"','""')+'"';
@@ -53,6 +53,17 @@ const invalidLedgerOwnership=`SELECT 1 FROM point_ledger l LEFT JOIN point_order
 const invalidLedgerAmounts=`SELECT 1 FROM point_ledger l JOIN point_orders o ON o.id=l.order_id
  WHERE CASE WHEN o.points<=0 THEN TRUE WHEN l.kind='credit' THEN l.delta<>o.points
             WHEN l.kind='reversal' THEN l.delta<>-o.points ELSE TRUE END LIMIT 1`;
+// The legacy writer commits order status and ledger rows together. An
+// unmatched reversal marker is valid: the provider event may arrive first.
+const invalidLedgerState=`SELECT 1 FROM point_orders o
+ LEFT JOIN point_ledger c ON c.order_id=o.id AND c.kind='credit'
+ LEFT JOIN point_ledger r ON r.order_id=o.id AND r.kind='reversal'
+ LEFT JOIN point_reversals v ON v.payment_id=o.payment_id
+ WHERE (o.status='pending' AND (o.payment_id IS NOT NULL OR c.order_id IS NOT NULL OR r.order_id IS NOT NULL))
+    OR (o.status IN ('paid','reversed') AND (o.session_id IS NULL OR o.payment_id IS NULL OR c.order_id IS NULL))
+    OR (o.status='paid' AND (r.order_id IS NOT NULL OR v.payment_id IS NOT NULL))
+    OR (o.status='reversed' AND (r.order_id IS NULL OR v.payment_id IS NULL))
+ LIMIT 1`;
 // Both relay versions require acceptance and a participant as sender.
 // Compare only the existence of bad rows, never content or identifiers.
 const invalidMessageMembership=`SELECT 1 FROM messages m LEFT JOIN conversations c ON c.id=m.conversation
@@ -68,6 +79,8 @@ async function differingRelations(sqlite,db) {
  if((await db.query(invalidLedgerOwnership)).rowCount)different.push('postgresLedgerOwnership');
  if(sqlite.prepare(invalidLedgerAmounts).get())different.push('sqliteLedgerAmounts');
  if((await db.query(invalidLedgerAmounts)).rowCount)different.push('postgresLedgerAmounts');
+ if(sqlite.prepare(invalidLedgerState).get())different.push('sqliteLedgerState');
+ if((await db.query(invalidLedgerState)).rowCount)different.push('postgresLedgerState');
  if(sqlite.prepare(invalidMessageMembership).get())different.push('sqliteMessageMembership');
  if((await db.query(invalidMessageMembership)).rowCount)different.push('postgresMessageMembership');
  return different;
@@ -176,8 +189,8 @@ test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when
      "UPDATE messages SET ciphertext='fixture-cipher-b' WHERE id='fixture-msg-b'"],
    ['orders',"UPDATE point_orders SET payment_id='fixture-payment-drift' WHERE id='fixture-order-b'",
      "UPDATE point_orders SET payment_id='fixture-payment-b' WHERE id='fixture-order-b'"],
-   ['reversals',"UPDATE point_reversals SET created=5 WHERE payment_id='fixture-payment-a'",
-     "UPDATE point_reversals SET created=4 WHERE payment_id='fixture-payment-a'"],
+   ['reversals',"UPDATE point_reversals SET created=5 WHERE payment_id='fixture-payment-c'",
+     "UPDATE point_reversals SET created=4 WHERE payment_id='fixture-payment-c'"],
   ]){
    assert.equal((await db.query(alter)).rowCount,1);
    // Clearing this fixture's recipient also invalidates its stored messages.
@@ -221,6 +234,36 @@ test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when
   assert.deepEqual(await differingRelations(legacy,db),['ledger','sqliteLedgerAmounts']);
   legacy.exec(correctAmount);
   assert.deepEqual(await differingRelations(legacy,db),[]);
+
+  // A reversed order with both its credit and reversal incorrectly removed
+  // leaves the user's net balance at zero. Independent state checks must
+  // still flag it even after both engines contain exactly the same data.
+  const missingEntries="DELETE FROM point_ledger WHERE order_id='fixture-order-c'";
+  const restoreEntries="INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES ('fixture-credit-c','fixture-c','fixture-order-c','credit',100,3),('fixture-reversed-c','fixture-c','fixture-order-c','reversal',-100,4)";
+  legacy.exec(missingEntries);
+  assert.deepEqual(await differingRelations(legacy,db),['ledger','balances','sqliteLedgerState']);
+  assert.equal((await db.query(missingEntries)).rowCount,2);
+  assert.deepEqual(await differingRelations(legacy,db),['sqliteLedgerState','postgresLedgerState']);
+  legacy.exec(restoreEntries);
+  assert.equal((await db.query(restoreEntries)).rowCount,2);
+  assert.deepEqual(await differingRelations(legacy,db),[]);
+
+  for(const [change,restore,relation] of [
+   ["UPDATE point_orders SET status='pending' WHERE id='fixture-order-a'",
+    "UPDATE point_orders SET status='paid' WHERE id='fixture-order-a'",'orders'],
+   ["UPDATE point_orders SET status='paid' WHERE id='fixture-order-c'",
+    "UPDATE point_orders SET status='reversed' WHERE id='fixture-order-c'",'orders'],
+   ["DELETE FROM point_reversals WHERE payment_id='fixture-payment-c'",
+    "INSERT INTO point_reversals VALUES('fixture-payment-c',4)",'reversals'],
+  ]){
+   assert.equal((await db.query(change)).rowCount,1);
+   assert.deepEqual(await differingRelations(legacy,db),[relation,'postgresLedgerState']);
+   legacy.exec(change);
+   assert.deepEqual(await differingRelations(legacy,db),['sqliteLedgerState','postgresLedgerState']);
+   assert.equal((await db.query(restore)).rowCount,1);
+   legacy.exec(restore);
+   assert.deepEqual(await differingRelations(legacy,db),[]);
+  }
 
   const swap="UPDATE point_ledger SET user_id=CASE id WHEN 'fixture-credit-a' THEN 'fixture-b' ELSE 'fixture-a' END WHERE id IN ('fixture-credit-a','fixture-credit-b')";
   const restore="UPDATE point_ledger SET user_id=CASE id WHEN 'fixture-credit-a' THEN 'fixture-a' ELSE 'fixture-b' END WHERE id IN ('fixture-credit-a','fixture-credit-b')";
