@@ -140,8 +140,40 @@ try{
  assert.equal(await resume.count(),0);
  assert.equal(await page.getByRole('button',{name:'Return to checkpoint'}).count(),0);
  assert.ok(await movement.getByRole('button',{name:'up'}).isDisabled());
+
+ // A fresh application instance retains its default game. Force only the
+ // rendering failure in this browser; no network, scores or launcher change.
+ const recovery=await context.newPage();
+ await recovery.addInitScript(()=>{
+  localStorage.setItem('schoolday.world.lab.practice.v1',JSON.stringify({version:1,reached:1}));
+  const original=HTMLCanvasElement.prototype.getContext;
+  window.blockFixtureWebGL=true;
+  HTMLCanvasElement.prototype.getContext=function(type,...options){
+   if(window.blockFixtureWebGL&&['webgl','webgl2','experimental-webgl'].includes(type))return null;
+   return original.call(this,type,...options);
+  };
+ });
+ await recovery.goto(new URL(pagePath,origin).href);
+ assert.equal(await recovery.getByRole('button',{name:'Tic-Tac-Toe',exact:true}).getAttribute('aria-pressed'),'true');
+ const openWorld=recovery.getByRole('button',{name:'Schoolday World',exact:true});
+ await openWorld.click();
+ const graphics=recovery.getByRole('group',{name:'World graphics recovery'});
+ await graphics.waitFor();
+ assert.equal(await recovery.getByRole('button',{name:'Practice obstacle course'}).isDisabled(),true);
+ await graphics.getByRole('button',{name:'Open local Chess'}).click();
+ assert.equal(await recovery.getByRole('button',{name:'Chess',exact:true}).getAttribute('aria-pressed'),'true');
+ assert.deepEqual(await recovery.evaluate(()=>JSON.parse(localStorage.getItem('schoolday.world.lab.practice.v1'))),{version:1,reached:1});
+ await openWorld.click();
+ await graphics.waitFor();
+ await recovery.evaluate(()=>{window.blockFixtureWebGL=false});
+ await graphics.getByRole('button',{name:'Retry 3D graphics'}).click();
+ await recovery.getByText(/^WebGL [12]$/).waitFor();
+ await graphics.waitFor({state:'detached'});
+ await recovery.getByRole('button',{name:'Resume saved checkpoint'}).click();
+ await recovery.getByText('Checkpoints: 1 / 3.',{exact:true}).waitFor();
+ await recovery.close();
  assert.deepEqual(requests,[]);
- console.log('Local World keyboard/touch, durable obstacle checkpoints, default game, and multiplayer gate checks passed');
+ console.log('Local World keyboard/touch, durable obstacle checkpoints, default game, multiplayer gate, and graphics recovery checks passed');
 }finally{
  await browser?.close();
  await server.close();

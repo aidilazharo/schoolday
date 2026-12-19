@@ -83,3 +83,12 @@ local file in Playwright Chromium and checks touch movement and explicit
 checkpoint restore. It is not proof of iOS WKWebView behavior; launch, storage
 persistence and runtime behavior still need verification in an iOS simulator
 or on a device before wiring it into the iOS app.
+
+### Recovering from unavailable graphics
+
+In the web lab, retry 3D graphics on a fresh canvas, use WebGL if experimental
+WebGPU failed, or open local Chess without leaving the local game mode. These
+actions do not overwrite an explicitly saved obstacle checkpoint. Tic-Tac-Toe
+remains the default. The internal Chromium fixture forces WebGL initialization
+to fail, checks the Chess fallback, then restores WebGL and resumes the saved
+checkpoint explicitly.

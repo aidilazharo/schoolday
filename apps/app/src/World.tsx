@@ -8,9 +8,9 @@ import {forgetPractice,loadPractice,savePractice} from './worldCourseStorage';
 type Report={backend:string;cap:number;seconds:number;averageFps:number;p95Ms:number;frames:number;width:number;height:number;startBattery:number|null;endBattery:number|null};
 type Battery={level:number;charging:boolean};
 const battery=async():Promise<Battery|null>=>{try{const n=navigator as Navigator&{getBattery?:()=>Promise<Battery>};return await n.getBattery?.()??null}catch{return null}};
-export default function World({positions,online,onStep,enabled,seat}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number}){
+export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void}){
  const canvas=useRef<HTMLCanvasElement>(null),avatars=useRef<Mesh[]>([]),latest=useRef(positions),mode=useRef(online),capRef=useRef<Cap>(30);
- const [cap,setCap]=useState<Cap>(30),[backend,setBackend]=useState<'webgl'|'webgpu'>('webgl'),[actual,setActual]=useState('Starting'),[error,setError]=useState('');
+ const [cap,setCap]=useState<Cap>(30),[backend,setBackend]=useState<'webgl'|'webgpu'>('webgl'),[actual,setActual]=useState('Starting'),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [metrics,setMetrics]=useState({frames:0,averageFps:0,p95Ms:0}),[score,setScore]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[report,setReport]=useState<Report|null>(null);
  const collected=useRef(new Set<number>()),coinMeshes=useRef<Mesh[]>([]),run=useRef<{start:number;times:number[];battery:number|null}|null>(null),epoch=useRef(0),live=useRef(false);
  const engineRef=useRef<AbstractEngine|null>(null),rendering=useRef(false),visibilityEpoch=useRef(0);
@@ -93,7 +93,7 @@ export default function World({positions,online,onStep,enabled,seat}:{positions:
   }
   void init();
   return()=>{disposed=true;live.current=false;rendering.current=false;epoch.current++;run.current=null;document.removeEventListener('visibilitychange',suspend);observer?.disconnect();intersection?.disconnect();engine?.stopRenderLoop();engine?.dispose();if(engineRef.current===engine)engineRef.current=null;avatars.current=[];coinMeshes.current=[];questMeshes.current=[];courseMeshes.current=[];checkpoints.current=[]};
- },[backend]);
+ },[backend,retry]);
  function resumeCourse(){
   const saved=loadPractice(()=>window.localStorage);
   if(saved.kind==='found'){
@@ -113,7 +113,7 @@ export default function World({positions,online,onStep,enabled,seat}:{positions:
   setCheckpointNotice(forgetPractice(()=>window.localStorage)?'Saved checkpoint forgotten. Current practice is unchanged.':'Could not forget the saved checkpoint. Your current course was kept.');
  }
  const courseFinished=courseActive&&course.reached===courseCheckpoints.length;
- const canMove=enabled&&!running&&actual!=='Unavailable'&&!courseFinished;
+ const canMove=enabled&&!running&&actual!=='Starting'&&actual!=='Unavailable'&&!courseFinished;
  function step(direction:Direction){
   if(!canMove)return;
   const current=courseRef.current;
@@ -123,7 +123,13 @@ export default function World({positions,online,onStep,enabled,seat}:{positions:
  const canResume=!online&&!running&&actual!=='Starting'&&actual!=='Unavailable';
  return <>
   <div className="world-settings"><label>Renderer<select value={backend} disabled={running} onChange={e=>{setReport(null);setBackend(e.target.value as 'webgl'|'webgpu')}}><option value="webgl">WebGL (offline baseline)</option><option value="webgpu">WebGPU (experimental)</option></select></label><label>FPS cap<select value={cap} disabled={running} onChange={e=>{setReport(null);setCap(Number(e.target.value) as Cap)}}>{CAPS.map(c=><option key={c} value={c}>{c} FPS</option>)}</select></label></div>
-  <canvas key={backend} ref={canvas} className="world-canvas" aria-label="3D campus world"/>{error&&<p role="alert">{error}</p>}
+  <canvas key={backend+'-'+retry} ref={canvas} className="world-canvas" aria-label="3D campus world"/>{error&&<p role="alert">{error}</p>}
+  {actual==='Unavailable'&&<div className="game-actions" role="group" aria-label="World graphics recovery">
+    <button type="button" onClick={()=>{setReport(null);setRetry(current=>current+1)}}>Retry 3D graphics</button>
+    {backend==='webgpu'&&<button type="button" onClick={()=>{setReport(null);setBackend('webgl')}}>Use offline WebGL</button>}
+    {!online&&onOpenLocalChess&&<button type="button" onClick={onOpenLocalChess}>Open local Chess</button>}
+  </div>}
+
   <div className="world-metrics"><div><small>Renderer</small><strong>{actual}</strong></div><div><small>FPS</small><strong>{metrics.averageFps}</strong></div><div><small>P95 frame</small><strong>{metrics.p95Ms} ms</strong></div><div><small>Local quest</small><strong>{online||courseActive?'Off':score+' / '+coins.length}</strong></div></div>
   <p>{online?'Your avatar: '+(seat===0?'blue':'orange'):courseActive?'Move the blue avatar around the barriers to the checkpoints in order. Drag to orbit.':'Collect six gold markers by moving the blue avatar. Drag to orbit.'}</p>
   {!online&&<p>Use the movement buttons, or focus the movement controls and use the arrow or WASD keys.</p>}
