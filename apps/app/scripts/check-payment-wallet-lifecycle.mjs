@@ -21,12 +21,15 @@ const server=await createServer({
    import {createRoot} from 'react-dom/client';
    import {LivePayments} from '/src/LivePayments.tsx';
    const root='/v1/auth/payments';
+   const fixtureMode=new URL(location.href).searchParams.get('status');
    let resolveCheckout,requested=[];
    window.fixture={requests:()=>requested.slice(),finish(url){resolveCheckout({url})}};
    async function request(path,body,token){
     if(path===root&&!body)return {
-     mode:'sandbox',balance:token==='new-wallet'?99:0,
-     providers:{stripe:token!=='new-wallet',google:false,apple:false},
+     mode:fixtureMode&&fixtureMode!=='sandbox-disabled'?'production':'sandbox',
+     balance:token==='new-wallet'?99:0,
+     providers:{stripe:!fixtureMode&&token!=='new-wallet',google:false,apple:false},
+     purchaseStatus:fixtureMode==='authorized'?{stripeAuthorized:true}:fixtureMode==='unverified'?{stripeAuthorized:false}:undefined,
      packages:[{id:'fixture-points',points:100,amountSen:1000}],orders:[],
     };
     if(path===root+'/stripe/checkout'&&body?.confirmRealPayment===false){
@@ -88,8 +91,25 @@ try{
   if(next)assert.ok(await pack.isDisabled(),'A replacement wallet cannot inherit the old account checkout eligibility');
   await page.close();
  }
+ for(const [status,message,isTest] of [
+  ['authorized','Web checkout is currently unavailable. Your purchase history is still available.',false],
+  ['unverified','Web checkout requires verified purchase authorization.',false],
+  ['unknown','Web checkout is currently unavailable. Your purchase history is still available.',false],
+  ['sandbox-disabled','Stripe test checkout is currently unavailable.',true],
+ ]){
+  const page=await context.newPage();
+  page.on('pageerror',error=>errors.push(error.message));
+  const statusUrl=new URL(url);
+  statusUrl.searchParams.set('status',status);
+  await page.goto(statusUrl.href);
+  await page.getByText(message,{exact:true}).waitFor({timeout:3000});
+  const pack=page.getByRole('button',{name:'100 points · RM 10.00'+(isTest?' test':''),exact:true});
+  assert.ok(await pack.isDisabled(),'Checkout stays off independently of the display message');
+  assert.deepEqual(await page.evaluate(()=>window.fixture.requests()),[]);
+  await page.close();
+ }
  assert.deepEqual(errors,[]);
- console.log('Local wallet: retry keeps order ID; closing or replacing the wallet discards delayed checkout.');
+ console.log('Local wallet: retry keeps order ID; closing or replacing the wallet discards delayed checkout; disabled wallets display the correct reason.');
 }finally{
  await browser?.close();
  await server.close();
