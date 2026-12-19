@@ -7,11 +7,14 @@ import {createServer} from 'node:http';
 import {chromium} from 'playwright';
 import ts from 'typescript';
 
-const verifier=ts.transpileModule(await readFile(new URL('../src/signedQuizVerification.ts',import.meta.url),'utf8'),{
+const modules=new Map(await Promise.all([
+ ['/quiz-verifier.js','signedQuizVerification.ts'],
+ ['/quiz-checkpoint-store.js','signedQuizCheckpointStore.ts'],
+].map(async ([route,file])=>[route,ts.transpileModule(await readFile(new URL('../src/'+file,import.meta.url),'utf8'),{
  compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022},
-}).outputText;
+}).outputText])));
 const server=createServer((req,res)=>{
- if(req.url==='/quiz-verifier.js'){res.writeHead(200,{'Content-Type':'text/javascript'});res.end(verifier);return}
+ if(modules.has(req.url)){res.writeHead(200,{'Content-Type':'text/javascript'});res.end(modules.get(req.url));return}
  res.writeHead(200,{'Content-Type':'text/html'});res.end('<title>Synthetic quiz checkpoint fixture</title>');
 });
 await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -38,23 +41,18 @@ try{
  const pages=await Promise.all([context.newPage(),context.newPage()]);
  const install=page=>page.evaluate(async()=>{
   const {verifySignedQuiz}=await import('/quiz-verifier.js');
+  const {readQuizCandidate,commitQuizCandidate}=await import('/quiz-checkpoint-store.js');
   const open=()=>new Promise((resolve,reject)=>{
    const request=indexedDB.open('schoolday-signed-quiz-test-only',1);
    request.onupgradeneeded=()=>request.result.createObjectStore('fixture');
    request.onsuccess=()=>resolve(request.result);
    request.onerror=()=>reject(request.error);
   });
-  const sameCheckpoint=(a,b)=>a==null||b==null?a==null&&b==null:
-   ['catalog','policyVersion','version','digest'].every(name=>a[name]===b[name]);
-  const read=async catalog=>{
+  const withDatabase=async run=>{
    const db=await open();
-   return new Promise((resolve,reject)=>{
-    const tx=db.transaction('fixture','readonly');
-    const request=tx.objectStore('fixture').get(catalog);
-    tx.oncomplete=()=>{db.close();resolve(request.result??null)};
-    tx.onabort=()=>{db.close();reject(tx.error)};
-   });
+   try{return await run(db)}finally{db.close()}
   };
+  const read=catalog=>withDatabase(db=>readQuizCandidate(db,'fixture',catalog));
   const verify=async (input,checkpoint)=>{
    const bytes=name=>Uint8Array.from(input[name]).buffer;
    const evidence={artifact:bytes('artifact'),manifest:bytes('manifest'),signature:bytes('signature')};
@@ -66,24 +64,21 @@ try{
   };
   // Crypto is deliberately finished before starting the transaction so
   // awaiting Web Crypto cannot implicitly close an IndexedDB transaction.
-  const commit=async (expected,next,abortAfterPut=false)=>{
-   const db=await open();
-   return new Promise((resolve,reject)=>{
-    const tx=db.transaction('fixture','readwrite');
-    const store=tx.objectStore('fixture');
-    const request=store.get(next.checkpoint.catalog);
-    let conflict=false;
-    request.onsuccess=()=>{
-     const current=request.result?.checkpoint??null;
-     if(!sameCheckpoint(current,expected)){conflict=true;tx.abort();return}
-     const write=store.put(next,next.checkpoint.catalog);
-     if(abortAfterPut)write.onsuccess=()=>tx.abort();
-    };
-    tx.oncomplete=()=>{db.close();resolve('committed')};
-    tx.onabort=()=>{db.close();if(conflict)resolve('stale');else reject(tx.error??Error('Fixture commit aborted'))};
-   });
-  };
-  window.fixture={read,verify,commit};
+  const commit=(expected,next)=>withDatabase(db=>commitQuizCandidate(db,'fixture',expected,next));
+  // Force a separate test transaction to abort after a successful put.
+  const abortPut=next=>withDatabase(db=>new Promise((resolve,reject)=>{
+   const tx=db.transaction('fixture','readwrite');
+   tx.objectStore('fixture').put(next,next.checkpoint.catalog).onsuccess=()=>tx.abort();
+   tx.oncomplete=()=>resolve('unexpected commit');
+   tx.onabort=()=>reject(tx.error??Error('Fixture commit aborted'));
+  }));
+  const commitAndMutate=next=>withDatabase(async db=>{
+   const saved=commitQuizCandidate(db,'fixture',null,next);
+   next.checkpoint.version=999;
+   new Uint8Array(next.evidence.artifact).fill(0);
+   return saved;
+  });
+  window.fixture={read,verify,commit,abortPut,commitAndMutate};
  });
  await Promise.all(pages.map(async page=>{await page.goto(address);await install(page)}));
  const [first,second]=pages;
@@ -115,12 +110,29 @@ try{
  assert.equal(confirmed.version,winning);
  await assert.rejects(reopened.evaluate(async({input,confirmed})=>{
   const candidate=await window.fixture.verify(input,confirmed);
-  return window.fixture.commit(confirmed,candidate,true);
+  return window.fixture.abortPut(candidate);
  },{input:fixture(4),confirmed}),/Fixture commit aborted/);
  assert.deepEqual(await recheck(),confirmed);
  await assert.rejects(reopened.evaluate(({input,confirmed})=>window.fixture.verify(input,confirmed),{input:fixture(1),confirmed}),/rollback rejected/);
  assert.equal(await reopened.evaluate(key=>window.fixture.read(key),catalog+'/other'),null);
- console.log('Signed quiz IndexedDB fixture: one concurrent winner, restart verification, transaction abort, and rollback rejection passed.');
+
+ const independent=await reopened.evaluate(async input=>{
+  const candidate=await window.fixture.verify(input,null);
+  const key=candidate.checkpoint.catalog;
+  const result=await window.fixture.commitAndMutate(candidate);
+  const saved=await window.fixture.read(key);
+  const evidence=Object.fromEntries(Object.entries(saved.evidence).map(([name,data])=>[name,[...new Uint8Array(data)]]));
+  const reverified=await window.fixture.verify({...input,...evidence},saved.checkpoint);
+  return [result,reverified.checkpoint];
+ },fixture(1,'fixture-other'));
+ assert.equal(independent[0],'committed');
+ assert.equal(independent[1].version,1);
+ await assert.rejects(reopened.evaluate(async ({input,confirmed})=>{
+  const candidate=await window.fixture.verify(input,null);
+  return window.fixture.commit(confirmed,candidate);
+ },{input:fixture(2,'fixture-other'),confirmed}),/catalogue mismatch/);
+ assert.deepEqual(await recheck(),confirmed);
+ console.log('Signed quiz IndexedDB fixture: one concurrent winner, restart verification, transaction abort, rollback rejection, and independent immutable inputs passed.');
 }finally{
  try{await context?.close()}finally{
   server.closeAllConnections();

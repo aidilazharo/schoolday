@@ -29,3 +29,12 @@ not migrate or modify either Schoolday browser database. It also does not
 establish rollback resistance after browser storage deletion or binding to
 a provisioned key policy. The Chromium leg of Offline browser verification runs
 this fixture in CI; the fixture does not run in the Android or iOS apps.
+
+The browser fixture now exercises `signedQuizCheckpointStore.ts` rather than
+a test-only copy of the write logic. The caller supplies the open database and
+a previously verified record. The helper snapshots the input, compares the
+prior version inside the write transaction, and commits the bytes and version
+together. Tests also cover a caller modifying the input after starting the
+write, independent catalogues, and rejecting a mismatched catalogue base.
+No shipped code calls this helper; production trust and storage policies are
+still separate acceptance requirements.

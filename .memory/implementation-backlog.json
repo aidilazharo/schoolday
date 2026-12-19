@@ -465,6 +465,7 @@
       "platform": "all",
       "acceptance": "Pinned signing key, rollback protection, hash checks, offline migration.",
       "evidence": [
+        "2026-12-19: browser checkpoint helper stores verified synthetic quiz bytes and version in one IndexedDB transaction. Local Chromium checked competing tabs, restart, abort, existing version policy, catalogue isolation and snapshot of caller changes. No shipping app consumer, trust pin or public download was configured.",
         "apps/app/src/signedQuizVerification.ts",
         "docs/sd-021-signed-offline-quiz-checks.md",
         "apps/app/scripts/check-signed-quiz-checkpoint.mjs",
