@@ -68,3 +68,18 @@ does not produce an APK, an iOS app or a shipping game launcher.
    external connection, account lookup or release assets.
 
 The iOS staging copy is unchanged and is not yet wired to an iOS app target.
+
+### Single-file iOS preview fixture
+
+From `apps/app`, run
+`node scripts/build-world-ios-document.mjs /tmp/schoolday-world.html` with a
+destination that does not already exist. This creates one offline HTML file
+with inlined styles and JavaScript, no module downloads, and a content policy
+that allows only its bundled script. It is separate from the multi-file Android
+test package and does not add a source or resource to the iOS app target.
+
+`node scripts/check-world-ios-document.mjs` runs the fixture offline from a
+local file in Playwright Chromium and checks touch movement and explicit
+checkpoint restore. It is not proof of iOS WKWebView behavior; launch, storage
+persistence and runtime behavior still need verification in an iOS simulator
+or on a device before wiring it into the iOS app.

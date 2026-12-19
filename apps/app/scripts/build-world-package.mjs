@@ -15,12 +15,13 @@ export function assertStandaloneWorldPackage(files){
  }
 }
 
-export async function buildStandaloneWorldPackage(){
+export async function buildStandaloneWorldPackage({format='esm'}={}){
+ assert.ok(['esm','iife'].includes(format),'Choose an ESM or IIFE World package');
  const fixture=fileURLToPath(new URL('./fixtures/world-package/',import.meta.url));
  const {build}=await import('esbuild');
  const outDir=resolve(fixture,'__virtual_package');
  const {outputFiles}=await build({entryPoints:[join(fixture,'entry.tsx')],
-  outfile:join(outDir,'assets/entry.js'),write:false,bundle:true,format:'esm',jsx:'automatic',minify:true});
+  outfile:join(outDir,'assets/entry.js'),write:false,bundle:true,format,jsx:'automatic',minify:true});
  const files=new Map(outputFiles.map(f=>[relative(outDir,f.path).split(sep).join('/'),f.contents]));
  files.set('index.html',await readFile(join(fixture,'index.html')));
  assertStandaloneWorldPackage(files);
