@@ -42,3 +42,9 @@ preflight must check real-world integrity under separate authorization, reject
 ambiguous identifiers and mismatched ownership, preserve or explicitly retire
 64-bit message cursors, and evaluate destination defaults independently. The
 fixture reads only catalogs and independently seeded synthetic rows.
+
+
+The disposable fixture also checks account rows for unchanged names, email
+addresses, and opaque stored identity values. Only fabricated fixture
+accounts are compared, not PostgreSQL-only accounts created by migrations. Matching rows do not establish that production identity records can
+be transferred or that authentication will remain compatible.

@@ -10,6 +10,8 @@ import {databaseConfig} from '../src/database.mjs';
 // Test data only: each engine is independently seeded. This is intentionally
 // not an importer and has no file input, production mode or reusable DSN.
 const comparisons = {
+ // Migration-owned PostgreSQL accounts are not legacy rows.
+ accounts: "SELECT id,name,email,nric_digest,created FROM users WHERE id LIKE 'fixture-%' ORDER BY id",
  conversations: 'SELECT id,creator,target_email,recipient,created FROM conversations ORDER BY id',
  messages: 'SELECT seq,id,conversation,sender,ciphertext,created FROM messages ORDER BY seq',
  orders: 'SELECT id,user_id,package_id,points,amount_sen,provider,session_id,payment_id,status,created FROM point_orders ORDER BY id',
@@ -106,6 +108,12 @@ test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when
   assert.deepEqual(await differingRelations(legacy,db),[]);
   // Make one synthetic field inconsistent while preserving every row count.
   for(const [label,alter,restore] of [
+   ['accounts',"UPDATE users SET email='different-owner@example.invalid' WHERE id='fixture-b'",
+     "UPDATE users SET email='b@example.invalid' WHERE id='fixture-b'"],
+   ['accounts',"UPDATE users SET name='Different fixture name' WHERE id='fixture-b'",
+     "UPDATE users SET name='Test B' WHERE id='fixture-b'"],
+   ['accounts',"UPDATE users SET nric_digest='other-opaque-fixture' WHERE id='fixture-b'",
+     "UPDATE users SET nric_digest='fixture-digest-b' WHERE id='fixture-b'"],
    ['conversations',"UPDATE conversations SET recipient=NULL WHERE id='fixture-thread'",
      "UPDATE conversations SET recipient='fixture-b' WHERE id='fixture-thread'"],
    ['messages',"UPDATE messages SET ciphertext='fixture-cipher-drift' WHERE id='fixture-msg-b'",
