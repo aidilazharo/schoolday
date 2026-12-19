@@ -2481,6 +2481,7 @@
       "platform": "Web + Android + iOS + API as applicable",
       "acceptance": "Original low-poly avatar customization, virtual campus, collision, accessibility and low-power graphics; offline assets and local saves.",
       "evidence": [
+        "2026-12-19: the standalone offline practice offers an opt-in text-only mode with no 3D canvas, renderer or benchmark controls while active. Synthetic Chromium verified voluntary switching preserves course state and simulated WebGL failure still allows keyboard checkpoint completion without another context attempt. No live app, online, native performance or assistive-technology acceptance was exercised.",
         "2026-12-19: the standalone offline obstacle course now offers on-demand keyboard route cues for the next checkpoint using the existing collision rules. Unit tests followed cues through all checkpoints; synthetic Chromium verified cues neither move the player nor persist after moving or leaving the course. No shipped app opt-in, online or native-device acceptance.",
         "2026-12-19: local Chromium verified keyboard avatar preset selection, reload persistence and safe defaults for invalid storage in the standalone offline World fixture. Unit tests covered bounded storage records and denied storage. Shipped app entry points do not opt in; no online, native-device or publication acceptance was performed."
       ],

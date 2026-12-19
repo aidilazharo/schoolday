@@ -147,6 +147,30 @@ try{
     await requestCue();
     await displaced.waitFor();
     assert.notEqual(await cue.textContent(),displacedText,'Resuming recalculates from the canonical checkpoint');
+    const useText=page.getByRole('button',{name:'Use text-only practice',exact:true});
+    const return3D=page.getByRole('button',{name:'Return to 3D practice',exact:true});
+    const canvas=page.getByLabel('3D campus world',{exact:true});
+    const bench=page.getByRole('button',{name:'Run 60-second benchmark',exact:true});
+    await useText.focus();
+    await useText.press('Enter');
+    await page.getByText('Text-only practice. 3D graphics off.',{exact:true}).waitFor();
+    assert.equal(await canvas.count(),0,'Text practice must not mount a canvas');
+    assert.equal(await bench.count(),0,'Text practice must not offer a benchmark');
+    await checkpoint.waitFor();
+    await movement.focus();
+    await movement.press('ArrowLeft');
+    await requestCue();
+    await displaced.waitFor();
+    const textCue=await cue.textContent();
+    assert.equal(textCue,displacedText,'Keyboard in text mode uses the same course model');
+    await return3D.focus();
+    await return3D.press('Enter');
+    await engine.waitFor();
+    await canvas.waitFor();
+    await checkpoint.waitFor();
+    await requestCue();
+    await displaced.waitFor();
+    assert.equal(await cue.textContent(),textCue,'Returning to 3D preserves position and checkpoint');
     await page.getByRole('button',{name:'Back to collection quest',exact:true}).tap();
     await describe.waitFor({state:'detached'});
    }
@@ -167,10 +191,44 @@ try{
     assert.equal(await page.getByText('Saved avatar restored.',{exact:true}).count(),0);
     assert.equal(await checkpoint.count(),0,scope+' avatar storage must not implicitly restore progress');
    }
+   if(verifyCue){
+    const noGraphics=await context.newPage();
+    try{
+     noGraphics.setDefaultTimeout(15_000);
+     noGraphics.on('pageerror',error=>errors.push(error.message));
+     noGraphics.on('response',response=>{if(!response.ok())missing.push(response.status())});
+     await noGraphics.addInitScript(()=>{
+      const getContext=HTMLCanvasElement.prototype.getContext;
+      window.fixtureWebGLAttempts=0;
+      HTMLCanvasElement.prototype.getContext=function(type,...args){
+       if(/webgl/i.test(type)){window.fixtureWebGLAttempts++;return null;}
+       return getContext.call(this,type,...args);
+      };
+     });
+     await noGraphics.goto(origin+prefix);
+     await noGraphics.getByRole('group',{name:'World graphics recovery'}).waitFor();
+     const attempts=await noGraphics.evaluate(()=>window.fixtureWebGLAttempts);
+     assert.ok(attempts>0,'Fixture must simulate unavailable WebGL');
+     await noGraphics.getByRole('button',{name:'Use text-only practice',exact:true}).click();
+     await noGraphics.getByText('Text-only practice. 3D graphics off.',{exact:true}).waitFor();
+     assert.equal(await noGraphics.getByLabel('3D campus world',{exact:true}).count(),0);
+     assert.equal(await noGraphics.getByRole('button',{name:'Run 60-second benchmark',exact:true}).count(),0);
+     await noGraphics.getByRole('button',{name:'Describe next step',exact:true}).click();
+     await noGraphics.getByText(cueAtStart,{exact:true}).waitFor();
+     const directions=noGraphics.getByRole('group',{name:'World movement controls'});
+     await directions.focus();
+     for(const [key,count] of [['ArrowUp',6],['ArrowRight',4]]){
+      for(let i=0;i<count;i++)await directions.press(key);
+     }
+     await noGraphics.getByText('Checkpoints: 1 / 3.',{exact:true}).waitFor();
+     assert.equal(await noGraphics.evaluate(()=>window.fixtureWebGLAttempts),attempts,
+      'Text practice must not request a new WebGL context');
+    }finally{await noGraphics.close()}
+   }
    assert.deepEqual(outbound,[],scope+' must not load remote or absolute-path assets');
    assert.deepEqual(missing,[],scope+' assets must respond');
    assert.deepEqual(errors,[],scope+' must not raise browser runtime errors');
-   console.log('Standalone World packaging passed '+scope+': touch progress, explicit checkpoint restore and keyboard avatar persistence'+(verifyCue?' and on-demand course directions.':'.'));
+   console.log('Standalone World packaging passed '+scope+': touch progress, explicit checkpoint restore and keyboard avatar persistence'+(verifyCue?' and on-demand course directions, and graphics-free practice.':'.'));
   }finally{await context.close()}
  }
 }finally{

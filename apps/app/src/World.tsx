@@ -8,7 +8,7 @@ import {forgetPractice,loadPractice,savePractice} from './worldCourseStorage';
 import {isWorldAvatarPreset,loadWorldAvatar,saveWorldAvatar,worldAvatarPresets,type WorldAvatarPreset} from './worldAvatarPresets';
 type Report={backend:string;cap:number;seconds:number;averageFps:number;p95Ms:number;frames:number;width:number;height:number;startBattery:number|null;endBattery:number|null};
 const battery=()=>sampleBatteryPercent(()=>{const browser=navigator as Navigator&{getBattery?:()=>Promise<unknown>};return browser.getBattery?.()});
-export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess,offlineAvatarPresets=false,offlineCourseCues=false}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void;offlineAvatarPresets?:boolean;offlineCourseCues?:boolean}){
+export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess,offlineAvatarPresets=false,offlineCourseCues=false,offlineTextPractice=false}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void;offlineAvatarPresets?:boolean;offlineCourseCues?:boolean;offlineTextPractice?:boolean}){
  const canvas=useRef<HTMLCanvasElement>(null),avatars=useRef<Mesh[]>([]),latest=useRef(positions),mode=useRef(online),capRef=useRef<Cap>(30);
  const [cap,setCap]=useState<Cap>(30),[backend,setBackend]=useState<'webgl'|'webgpu'>('webgl'),[actual,setActual]=useState('Starting'),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [metrics,setMetrics]=useState({frames:0,averageFps:0,p95Ms:0}),[score,setScore]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[report,setReport]=useState<Report|null>(null);
@@ -49,6 +49,18 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  }
  const questMeshes=useRef<Mesh[]>([]),courseMeshes=useRef<Mesh[]>([]),checkpoints=useRef<Mesh[]>([]);
  const courseActive=!online&&course!==null;
+ const [textRequested,setTextRequested]=useState(false);
+ const textAllowed=offlineTextPractice&&!online;
+ const textMode=textAllowed&&textRequested;
+ const textToggle=useRef<HTMLButtonElement>(null);
+ const focusTextToggle=useRef(false);
+ useEffect(()=>{if(!textAllowed)setTextRequested(false)},[textAllowed]);
+ useLayoutEffect(()=>{
+  if(!textMode&&focusTextToggle.current){
+   focusTextToggle.current=false;textToggle.current?.focus();
+  }
+ },[textMode]);
+
  const [courseCue,setCourseCue]=useState('');
  const courseCueEnabled=offlineCourseCues&&courseActive;
  useEffect(()=>{setCourseCue('')},[courseCueEnabled,course?.position.x,course?.position.z,course?.reached]);
@@ -87,7 +99,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   setError('');setReport(null);resetQuest();run.current={attempt,start:performance.now(),times:[],battery:b};setElapsed(0);setRunning(true);
  }
  useEffect(()=>{
-  if(!canvas.current)return;const el=canvas.current;let engine:AbstractEngine|undefined,observer:ResizeObserver|undefined,intersection:IntersectionObserver|undefined,scene:Scene|undefined,disposed=false,visible=true,looping=false,graphicsLost=false;
+  if(textMode||!canvas.current)return;const el=canvas.current;let engine:AbstractEngine|undefined,observer:ResizeObserver|undefined,intersection:IntersectionObserver|undefined,scene:Scene|undefined,disposed=false,visible=true,looping=false,graphicsLost=false;
   const token=++epoch.current;live.current=true;setError('');setActual('Starting');stopBench();setMetrics({frames:0,averageFps:0,p95Ms:0});
   let previous=0,deadline=0,lastUI=0,windowTimes:number[]=[];
   const loseGraphics=()=>{
@@ -144,7 +156,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   el.addEventListener('webglcontextlost',loseGraphics);
   void init();
   return()=>{disposed=true;live.current=false;rendering.current=false;epoch.current++;run.current=null;el.removeEventListener('webglcontextlost',loseGraphics);document.removeEventListener('visibilitychange',suspend);observer?.disconnect();intersection?.disconnect();engine?.stopRenderLoop();engine?.dispose();if(engineRef.current===engine)engineRef.current=null;avatars.current=[];coinMeshes.current=[];questMeshes.current=[];courseMeshes.current=[];checkpoints.current=[]};
- },[backend,retry]);
+ },[backend,retry,textMode]);
  function resumeCourse(){
   stopTouchHold();
   const saved=loadPractice(()=>window.localStorage);
@@ -166,7 +178,8 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   setCheckpointNotice(forgetPractice(()=>window.localStorage)?'Saved checkpoint forgotten. Current practice is unchanged.':'Could not forget the saved checkpoint. Your current course was kept.');
  }
  const courseFinished=courseActive&&course.reached===courseCheckpoints.length;
- const canMove=enabled&&!running&&actual!=='Starting'&&actual!=='Unavailable'&&!courseFinished;
+ const graphicsReady=actual!=='Starting'&&actual!=='Unavailable';
+ const canMove=enabled&&!running&&(textMode?courseActive:graphicsReady)&&!courseFinished;
  function step(direction:Direction){
   if(!canMove)return;
   const current=courseRef.current;
@@ -175,7 +188,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
    // Completing the course disables movement. Move focus to the usable restart control.
    if(next!==current&&next.reached===courseCheckpoints.length)focusAfterCourse.current='course';
    switchCourse(next);
-  }else onStep(direction);
+  }else if(!textMode)onStep(direction);
  }
  const touchPractice=courseActive&&canMove;
  function startTouchHold(e:PointerEvent<HTMLButtonElement>,direction:Direction){
@@ -210,9 +223,9 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
    window.removeEventListener('blur',cancel);window.removeEventListener('pagehide',cancel);
    cancel();
   };
- },[touchPractice,backend,retry]);
- const localKeyboard=!online&&canMove&&actual!=='Starting';
- const canResume=!online&&!running&&actual!=='Starting'&&actual!=='Unavailable';
+ },[touchPractice,backend,retry,textMode]);
+ const localKeyboard=!online&&canMove;
+ const canResume=!online&&!running&&(textMode||graphicsReady);
  useLayoutEffect(()=>{
   const target=focusAfterCourse.current;
   if(!target)return;
@@ -220,14 +233,32 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   if(target==='quest')practiceButton.current?.focus();
   else if(localKeyboard)movement.current?.focus();
   else restartButton.current?.focus();
- },[course,localKeyboard]);
+ },[course,localKeyboard,textMode]);
  function changePractice(next:CourseState|null){
   stopTouchHold();
   focusAfterCourse.current=next?'course':'quest';
   setCheckpointNotice('');
   switchCourse(next);
  }
+ function enterTextPractice(){
+  if(!textAllowed||running)return;
+  stopTouchHold();
+  focusAfterCourse.current='course';
+  setActual('Starting');
+  setError('');
+  if(!courseRef.current)switchCourse(startCourse());
+  setTextRequested(true);
+ }
+ function leaveTextPractice(){
+  stopTouchHold();
+  focusTextToggle.current=true;
+  setActual('Starting');
+  setTextRequested(false);
+ }
  return <>
+  {textAllowed&&<div className="game-actions">{textMode?<button type="button" onClick={leaveTextPractice}>Return to 3D practice</button>:<button type="button" ref={textToggle} disabled={running} onClick={enterTextPractice}>Use text-only practice</button>}</div>}
+  {textMode&&<p role="status">Text-only practice. 3D graphics off.</p>}
+  {!textMode&&<>
   <div className="world-settings"><label>Renderer<select value={backend} disabled={running} onChange={e=>{setReport(null);setBackend(e.target.value as 'webgl'|'webgpu')}}><option value="webgl">WebGL (offline baseline)</option><option value="webgpu">WebGPU (experimental)</option></select></label><label>FPS cap<select value={cap} disabled={running} onChange={e=>{setReport(null);setCap(Number(e.target.value) as Cap)}}>{CAPS.map(c=><option key={c} value={c}>{c} FPS</option>)}</select></label></div>
   {avatarEnabled&&<div className="world-settings"><label>Practice avatar<select value={avatarPreset} onChange={e=>changeAvatar(e.target.value)}>{Object.entries(worldAvatarPresets).map(([id,preset])=><option key={id} value={id}>{preset.label}</option>)}</select></label>{avatarNotice&&<p role="status">{avatarNotice}</p>}</div>}
   <canvas key={backend+'-'+retry} ref={canvas} className="world-canvas" aria-label="3D campus world"/>{error&&<p role="alert">{error}</p>}
@@ -238,7 +269,8 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   </div>}
 
   <div className="world-metrics"><div><small>Renderer</small><strong>{actual}</strong></div><div><small>FPS</small><strong>{metrics.averageFps}</strong></div><div><small>P95 frame</small><strong>{metrics.p95Ms} ms</strong></div><div><small>Local quest</small><strong>{online||courseActive?'Off':score+' / '+coins.length}</strong></div></div>
-  <p>{online?'Your avatar: '+(seat===0?'blue':'orange'):courseActive?'Move your avatar around the barriers to the checkpoints in order. Drag to orbit.':'Collect six gold markers by moving your avatar. Drag to orbit.'}</p>
+  </>}
+  <p>{textMode?'Use the movement controls to reach each checkpoint.':online?'Your avatar: '+(seat===0?'blue':'orange'):courseActive?'Move your avatar around the barriers to the checkpoints in order. Drag to orbit.':'Collect six gold markers by moving your avatar. Drag to orbit.'}</p>
   {!online&&<p>Use the movement buttons, or focus the movement controls and use the arrow or WASD keys.{courseActive?' On touchscreens, hold a direction to move until the next checkpoint or barrier.':''}</p>}
   <div ref={movement} className={'game-actions world-movement'+(courseActive?' world-touch-practice':'')} role="group" aria-label="World movement controls" tabIndex={localKeyboard?0:undefined}
     onKeyDown={e=>{const direction=localWorldDirection(e.nativeEvent,localKeyboard);if(direction){e.preventDefault();step(direction)}}}>
@@ -259,16 +291,16 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
     <button disabled={courseFinished||!course.reached} onClick={()=>{stopTouchHold();switchCourse(returnToCheckpoint(course))}}>Return to checkpoint</button>
     <button disabled={!course.reached} onClick={storeCheckpoint}>Save checkpoint</button>
     <button ref={restartButton} onClick={()=>changePractice(startCourse())}>Restart obstacle course</button>
-    <button onClick={()=>changePractice(null)}>Back to collection quest</button>
+    {!textMode&&<button onClick={()=>changePractice(null)}>Back to collection quest</button>}
    </div>
-  </>:<div className="game-actions"><button ref={practiceButton} disabled={!canResume} onClick={()=>changePractice(startCourse())}>Practice obstacle course</button><button disabled={running} onClick={resetQuest}>Reset quest</button><button disabled={running||actual==='Starting'||actual==='Unavailable'} onClick={()=>void startBench()}>Run 60-second benchmark</button><button disabled={!running} onClick={stopBench}>Stop benchmark</button></div>)}
+  </>:!textMode&&<div className="game-actions"><button ref={practiceButton} disabled={!canResume} onClick={()=>changePractice(startCourse())}>Practice obstacle course</button><button disabled={running} onClick={resetQuest}>Reset quest</button><button disabled={running||actual==='Starting'||actual==='Unavailable'} onClick={()=>void startBench()}>Run 60-second benchmark</button><button disabled={!running} onClick={stopBench}>Stop benchmark</button></div>)}
   {!online&&!running&&<div className="game-actions">
    <button disabled={!canResume} onClick={resumeCourse}>Resume saved checkpoint</button>
    <button onClick={forgetCheckpoint}>Forget saved checkpoint</button>
   </div>}
   {!online&&<p role="status">{checkpointNotice}</p>}
-  {running&&<p role="status">Benchmark running: {elapsed} / {BENCH_SECONDS} s</p>}
-  {report&&<><h4>Measured benchmark result</h4><pre className="world-report">{JSON.stringify(report,null,2)}</pre><button onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='schoolday-world-benchmark.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Export JSON report</button></>}
-  <small>FPS and frame intervals are measured, not GPU timings. Battery readings are approximate and omitted when unavailable; record OS battery percentage separately. WebGPU may need additional online compiler assets; WebGL is the offline baseline. Obstacle practice uses fixed local barrier checks, not a physics engine.</small>
+  {!textMode&&running&&<p role="status">Benchmark running: {elapsed} / {BENCH_SECONDS} s</p>}
+  {!textMode&&report&&<><h4>Measured benchmark result</h4><pre className="world-report">{JSON.stringify(report,null,2)}</pre><button onClick={()=>{const url=URL.createObjectURL(new Blob([JSON.stringify(report,null,2)],{type:'application/json'}));const a=document.createElement('a');a.href=url;a.download='schoolday-world-benchmark.json';a.click();setTimeout(()=>URL.revokeObjectURL(url),1000)}}>Export JSON report</button></>}
+  {!textMode&&<small>FPS and frame intervals are measured, not GPU timings. Battery readings are approximate and omitted when unavailable; record OS battery percentage separately. WebGPU may need additional online compiler assets; WebGL is the offline baseline. Obstacle practice uses fixed local barrier checks, not a physics engine.</small>}
  </>;
 }
