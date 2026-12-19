@@ -578,7 +578,8 @@
       "platform": "web",
       "acceptance": "Quota estimate, persist request, safe purge, keep pending records.",
       "evidence": [
-        "e7955b6 added browser-origin quota estimates and an explicit persistence request. Web development run 50277249555 passed the Profile storage coordination fixture. See docs/sd-026-browser-storage.md."
+        "e7955b6 added browser-origin quota estimates and an explicit persistence request. Web development run 50277249555 passed the Profile storage coordination fixture. See docs/sd-026-browser-storage.md.",
+        "74498a5645196306030b4b7487fb3cf52fc36bbc: Chromium Profile fixture verified that pending offline joins survive storage refresh and denied, failed, unavailable and granted persistence outcomes across tabs, then submit exactly once. Web tests 82/82; browser-only test. No purge added."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
