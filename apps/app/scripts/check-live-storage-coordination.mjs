@@ -63,14 +63,29 @@ try{
   await save(b,first,1,null);
   const promotion=await save(c,fetchPack,2,null);
   assert.equal(promotion.pack.version,fetchPack.version,'A complete catalogue may replace featured-only');
-  const version={version:fetchPack.version,checkedAt:2};
-  assert.equal((await save(c,mostRecent,3,version)).pack.version,mostRecent.version);
+  const revision=(page,value)=>page.evaluate(async value=>(await import('/src/institutionCache.ts')).catalogueRevision(value),value);
+  const version=await revision(c,promotion);
+  const initial=await save(c,mostRecent,3,version);
+  const initialRevision=await revision(c,initial);
+  assert.equal(initial.pack.version,mostRecent.version);
   assert.equal((await save(b,fetchPack,4,version)).pack.version,mostRecent.version,'A late tab must not replace a newly committed full catalogue');
-  assert.equal((await save(c,first,5,{version:mostRecent.version,checkedAt:3})).pack.version,mostRecent.version,'A featured response must not replace the live full catalogue');
+  assert.equal((await save(c,first,5,initialRevision)).pack.version,mostRecent.version,'A featured response must not replace the live full catalogue');
+
+  // A corrected clock can repeat an earlier timestamp and the version hash
+  // can stay the same. The repeat must not allow an earlier tab to write.
+  const future=await save(c,mostRecent,1_000_000,initialRevision);
+  const corrected=await save(c,mostRecent,3,await revision(c,future));
+  assert.equal(corrected.checkedAt,3,'Successful revalidation on a corrected clock starts a new freshness interval');
+  assert.notDeepEqual(await revision(c,corrected),initialRevision);
+  assert.deepEqual(await save(b,fetchPack,10,initialRevision),corrected,'A read from the former clock state is still stale');
+  const unsupportedOldRequest={version:mostRecent.version,checkedAt:3};
+  assert.deepEqual(await save(b,fetchPack,10,unsupportedOldRequest),corrected,'A revision from before the commit ID existed cannot overwrite the upgraded record');
+  const restored=await save(c,fetchPack,10,await revision(c,corrected));
+  assert.equal(restored.pack.version,fetchPack.version,'A fresh tab can still install a complete update');
   await c.evaluate(async scope=>(await import('/src/groupJoinQueue.ts')).clearGroupJoinQueue(scope),scope);
   assert.deepEqual(await read(b,scope),[]);
   await context.close();
-  console.log('Live storage: concurrent requests, restart, account scope and stale catalogue passed ('+(fallback?'storage-event fallback':'BroadcastChannel')+')');
+  console.log('Live storage: concurrent requests, restart, account scope and clock-corrected catalogue passed ('+(fallback?'storage-event fallback':'BroadcastChannel')+')');
  }
 
  // Exercise the actual live UI with a synthetic HTTPS API, never production.

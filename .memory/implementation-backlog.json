@@ -1762,6 +1762,7 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Public institution catalogue saved locally (web IndexedDB, native atomic app-private files); search without API requests, version negotiation, automatic update check every 24h when catalogue view opens, manual update, no downgrade to featured-only after a full snapshot, cold-start download and offline restart tests. Remaining: bundled initial snapshot for no-network first launch; durable account-scoped authorized subgroup and joined-room metadata cache with safe expiry, signed or authenticated updates, deltas/tombstones, revocation, account switch/logout, offline navigation, background scheduling where supported and native/web physical tests. Joining/creation and permission changes remain server-authorized.",
       "evidence": [
+        "2026-12-19: actual IndexedDB in synthetic Chromium verified that a successful catalogue recheck resets freshness after a device clock correction. A separate commit ID rejects stale tab writes even if the server version and local timestamp repeat; full snapshots still cannot be downgraded to featured-only. No real directory or native runtime was used.",
         "Version-aware API and local public directory cache source changes; API negotiation test. Sub-group service and offline auth remain unfinished."
       ],
       "source": "2026-12-12 local institutions and sub-group catalogue requirement",
