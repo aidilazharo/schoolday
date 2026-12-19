@@ -23,14 +23,15 @@ const address='http://127.0.0.1:'+server.address().port;
 const keys=generateKeyPairSync('ed25519');
 const pin=keys.publicKey.export({format:'der',type:'spki'});
 const hash=bytes=>createHash('sha256').update(bytes).digest('hex');
-const fixture=(version,quizId='fixture')=>{
+const deadline=Date.now()+3_600_000;
+const fixture=(version,quizId='fixture',expiresAt=deadline)=>{
  const identity={country:'MY',educationLevel:'primary',grade:'year-1',subject:'mathematics',language:'en',quizId,version};
  const artifact=Buffer.from(JSON.stringify({...identity,scope:'test-only'}));
- const manifest=Buffer.from(JSON.stringify({schemaVersion:1,signing:'Ed25519',policyVersion:version,entries:[{
+ const manifest=Buffer.from(JSON.stringify({schemaVersion:2,signing:'Ed25519',policyVersion:version,expiresAt,entries:[{
   ...identity,kind:'quiz',path:'/v1/quizzes/MY/primary/year-1/mathematics/en/v'+version+'.json',bytes:artifact.byteLength,sha256:hash(artifact),
  }]}));
  const signature=Buffer.from(JSON.stringify({algorithm:'Ed25519',keyId:hash(pin),signature:sign(null,manifest,keys.privateKey).toString('base64')}));
- return {identity,artifact:[...artifact],manifest:[...manifest],signature:[...signature],pin:[...pin]};
+ return {identity,artifact:[...artifact],manifest:[...manifest],signature:[...signature],pin:[...pin],testNow:expiresAt-1};
 };
 let profile,context;
 const launch=()=>chromium.launchPersistentContext(profile,{
@@ -82,7 +83,7 @@ try{
   const {saveVerifiedOfflineQuiz,readVerifiedOfflineQuiz}=await import('/offlineSignedQuiz');
   const args=(db,input)=>{
    const bytes=name=>Uint8Array.from(input[name]).buffer;
-   const reader={pin:bytes('pin'),validateQuiz:value=>{
+   const reader={pin:bytes('pin'),now:()=>input.testNow,validateQuiz:value=>{
     if(value?.scope!=='test-only')throw Error('Invalid fixture quiz');
     return value;
    }};
@@ -111,6 +112,8 @@ try{
  const results=await Promise.all([attempt(first,2),attempt(second,3)]);
  assert.deepEqual([...results].sort(),['committed','stale']);
  const winning=results[0]==='committed'?2:3;
+ const expiring=fixture(1,'expiring');
+ assert.equal((await first.evaluate(input=>window.fixture.saveOffline(input),expiring)).status,'committed');
  // Restart Chromium using the same disposable profile and origin. A new
  // browser process must verify the winning bytes, not an in-memory copy.
  await context.close();
@@ -152,11 +155,22 @@ try{
  const exact=await reopened.evaluate(input=>window.fixture.readOffline(input),fixture(winning));
  assert.equal(exact.version,winning);
  assert.equal(await reopened.evaluate(input=>window.fixture.readOffline(input),fixture(1)),null);
+ const cachedBeforeExpiry=await reopened.evaluate(input=>window.fixture.readOffline(input),expiring);
+ assert.equal(cachedBeforeExpiry.quizId,'expiring');
+ await assert.rejects(reopened.evaluate(input=>window.fixture.readOffline(input),{...expiring,testNow:deadline}),/Signed quiz expired/);
+ const nextExpired={...fixture(2,'expiring'),testNow:deadline};
+ await assert.rejects(reopened.evaluate(input=>window.fixture.saveOffline(input),nextExpired),/Signed quiz expired/);
+ const preserved=await reopened.evaluate(async key=>{
+  const {checkpoint,evidence}=await window.fixture.read(key);
+  return {checkpoint,manifest:[...new Uint8Array(evidence.manifest)]};
+ },catalog.replace(/fixture$/,'expiring'));
+ assert.equal(preserved.checkpoint.version,1,'an expired download never advances the checkpoint');
+ assert.deepEqual(preserved.manifest,expiring.manifest);
  const fixtureForSave=fixture(1,'coordinated');
  const saved=await reopened.evaluate(input=>window.fixture.saveOffline(input),fixtureForSave);
  assert.equal(saved.status,'committed');
  assert.deepEqual(await reopened.evaluate(input=>window.fixture.readOffline(input),fixtureForSave),saved.quiz);
- console.log('Signed quiz IndexedDB fixture: one concurrent winner, restart verification, transaction abort, rollback rejection, and independent immutable inputs passed.');
+ console.log('Signed quiz IndexedDB fixture: one concurrent winner, restart verification, transaction abort, rollback rejection, independent immutable inputs, and exact expiry after restart passed.');
 }finally{
  try{await context?.close()}finally{
   server.closeAllConnections();

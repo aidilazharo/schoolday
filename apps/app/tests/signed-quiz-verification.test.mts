@@ -8,10 +8,10 @@ const bytes=(data:Uint8Array)=>Uint8Array.from(data).buffer;
 const encode=(value:unknown)=>new TextEncoder().encode(JSON.stringify(value)).buffer;
 const sha=(data:ArrayBuffer)=>createHash('sha256').update(new Uint8Array(data)).digest('hex');
 const keyBytes=(key=trust.publicKey)=>bytes(key.export({type:'spki',format:'der'}));
-const make=(id=identity, policyVersion=1, body:unknown={...id,fictional:true}, signing=trust, duplicate=false)=>{
+const make=(id=identity, policyVersion=1, body:unknown={...id,fictional:true}, signing=trust, duplicate=false, window:object={})=>{
   const artifact=encode(body);
   const entry={...id,kind:'quiz',path:'/v1/quizzes/MY/primary/year-1/mathematics/en/v'+id.version+'.json',bytes:artifact.byteLength,sha256:sha(artifact)};
-  const manifest=encode({schemaVersion:1,signing:'Ed25519',policyVersion,entries:duplicate?[entry,entry]:[entry]});
+  const manifest=encode({schemaVersion:1,...window,signing:'Ed25519',policyVersion,entries:duplicate?[entry,entry]:[entry]});
   const signature=encode({algorithm:'Ed25519',keyId:sha(keyBytes(signing.publicKey)),signature:sign(null,new Uint8Array(manifest),signing.privateKey).toString('base64')});
   return {artifact,manifest,signature};
 };
@@ -41,4 +41,21 @@ test('per-catalog checkpoints accept forward progress and refuse policy, quiz, a
   await assert.rejects(verifySignedQuiz(make(next,1),keyBytes(),next,validate,result.checkpoint),/rollback/);
   await assert.rejects(verifySignedQuiz(make(next,2,{...next,fictional:true,extra:true}),keyBytes(),next,validate,result.checkpoint),/immutable/);
   await assert.rejects(verifySignedQuiz(make(next,2),keyBytes(),next,validate,{...result.checkpoint,catalog:'another'}),/checkpoint/);
+});
+
+
+test('signed expiry is required by strict offline policy and checked at the exact boundary',async()=>{
+ const expiresAt=1_850_000_000_000;
+ const v2=make(identity,1,{...identity,fictional:true},trust,false,{schemaVersion:2,expiresAt});
+ const at=(now:number)=>({requireExpiry:true,now:()=>now});
+ const check=(input:ReturnType<typeof make>,now:number)=>verifySignedQuiz(input,keyBytes(),identity,validate,undefined,undefined,at(now));
+ assert.equal((await check(v2,expiresAt-1)).quiz.version,1);
+ await assert.rejects(check(v2,expiresAt),/Signed quiz expired/);
+ await assert.rejects(check(v2,expiresAt+1),/Signed quiz expired/);
+ await assert.rejects(check(make(),expiresAt-1),/requires an authenticated expiry/);
+ await assert.rejects(check(v2,NaN),/Invalid signed quiz clock/);
+ for(const invalid of [undefined,0,1.25,'1850000000000']){
+  const input=make(identity,1,{...identity,fictional:true},trust,false,{schemaVersion:2,expiresAt:invalid});
+  await assert.rejects(check(input,expiresAt-1),/Invalid signed quiz expiry/);
+ }
 });

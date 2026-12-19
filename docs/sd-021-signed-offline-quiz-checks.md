@@ -4,7 +4,7 @@ The production-style Node build signs the exact manifest bytes with the existing
 
 `apps/api/tests/signed-offline-quiz.test.mjs` runs the actual content builder and Node HTTP service on localhost with disposable fictional JSON and ephemeral test keys. It checks the signed-content gate, cache headers, known-pin success, unknown key rejection, changed manifest, changed or truncated bytes, a signed payload with invalid schema or identity, valid-but-older replay, same-version substitution and retention of the previous complete build after a validation failure. The test-only reference reader is not used by any app or production route. Run `npm test` from `apps/api` or `node --test tests/signed-offline-quiz.test.mjs` there.
 
-**Still open:** authoritative client pins and rotation on web/Android/iOS, explicit authenticated expiry/clock policy (manifest v1 has no expiry), durable per-catalog high-water marks, offline transactional migration under SD-009, and cross-platform acceptance. HTTP TTL is not signed expiry. The separate non-rewarded quick/subject practice endpoints are not inputs to this signed-content contract. The legacy Cloudflare development/static Worker is a different deployment path and is not validated by the localhost Node fixture; its signed capability/asset behavior should be reviewed separately before production trust. This test does not change any signer, deployment, key, runtime capability, client cache, or points policy.
+**Still open:** authoritative client pins and rotation on web/Android/iOS, authoritative expiry and clock policy for deployed manifests (the production builder still emits v1 without expiry), durable per-catalog high-water marks, offline transactional migration under SD-009, and cross-platform acceptance. HTTP TTL is not signed expiry. The separate non-rewarded quick/subject practice endpoints are not inputs to this signed-content contract. The legacy Cloudflare development/static Worker is a different deployment path and is not validated by the localhost Node fixture; its signed capability/asset behavior should be reviewed separately before production trust. This test does not change any signer, deployment, key, runtime capability, client cache, or points policy.
 
 An isolated web candidate, `apps/app/src/signedQuizVerification.ts`, verifies
 exact downloaded bytes with Web Crypto and an explicit independently supplied
@@ -48,3 +48,13 @@ report a stale concurrent update without replacing the newer record. The
 Chromium fixture exercises the coordinator after browser restart as well as
 the underlying transaction. The coordinator does not fetch any URL or
 connect to the shipping app's storage.
+
+The isolated coordinator requires a signed manifest v2 with an integer
+`expiresAt` in UTC epoch milliseconds. At or after that timestamp it refuses
+a download before writing and refuses a cached read before returning the quiz.
+The local Chromium fixture exercises the exact boundary after restarting the
+browser, and an expired new download leaves the previous checkpoint untouched.
+Direct v1 interoperability stays available to the existing non-production
+harness; the coordinator never falls back to v1 or treats HTTP TTL as expiry.
+This is not a trusted-clock or clock-rollback solution. Production signing,
+pin provisioning, manifest migration and native consumption remain open.
