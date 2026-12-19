@@ -1,6 +1,6 @@
 import {createSessionResultGuard} from './session-result-guard';
 import {startSessionRechecks} from './session-recheck';
-import {matchesRegistrationInstitution,registrationInstitutionName} from './registrationInstitutionNames';
+import {matchesRegistrationInstitution,registrationInstitutionName,registrationInstitutionOptions} from './registrationInstitutionNames';
 import {PrivateChatWindow,type ChatLine} from './PrivateChatWindow';
 import {useState,useEffect,useRef,lazy,Suspense} from 'react';
 import {LiveConnect} from './LiveConnect';
@@ -110,7 +110,7 @@ export function LiveApp(){
   })();
   return()=>{active=false;stopWatch()};
  },[register]);
- const institutionOptions=(registrationDirectory?.institutions??offlineInstitutions).filter(i=>i.id===primaryInstitutionId||matchesRegistrationInstitution(i,institutionQuery)).slice(0,100);
+ const institutionOptions=registrationInstitutionOptions(registrationDirectory?.institutions??offlineInstitutions,institutionQuery,primaryInstitutionId);
  const [registrationConsent,setRegistrationConsent]=useState(false);
  const nricError=registrationNricError(nric,birthYear);
  useEffect(()=>{setRegistrationConsent(false)},[register,fullName,nric,email,birthYear,primaryInstitutionId]);

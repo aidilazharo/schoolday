@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import {test} from 'node:test';
-import {institutionLogoChannel,matchesRegistrationInstitution,registrationInstitutionName} from '../src/registrationInstitutionNames.ts';
+import {institutionLogoChannel,matchesRegistrationInstitution,registrationInstitutionName,registrationInstitutionOptions} from '../src/registrationInstitutionNames.ts';
 
 test('registration uses the same school abbreviations online and offline',()=>{
  for(const [raw,expected] of [
@@ -76,4 +76,15 @@ test('cached UIAM import remains discoverable under all aliases without a second
  for(const query of ['uia','uiam','iium','universiti islam antarabangsa malaysia']){
   assert.deepEqual(cached.institutions.filter(item=>matchesRegistrationInstitution(item,query)).map(item=>item.id),[id]);
  }
+});
+
+test('registration keeps a selected ID outside the capped search results',()=>{
+ const items=Array.from({length:120},(_,i)=>({id:'school-'+i,name:'Fictional school '+i}));
+ const selected={id:'selected-school',name:'Selected institution'};
+ items.push(selected);
+ assert.deepEqual(registrationInstitutionOptions(items,'',selected.id),[...items.slice(0,99),selected]);
+ assert.deepEqual(registrationInstitutionOptions(items,'not matching',selected.id),[selected]);
+ assert.deepEqual(registrationInstitutionOptions(items,'',items[17].id),items.slice(0,100));
+ assert.deepEqual(registrationInstitutionOptions(items,'not matching','not in catalogue'),[]);
+ assert.equal(items.length,121);
 });

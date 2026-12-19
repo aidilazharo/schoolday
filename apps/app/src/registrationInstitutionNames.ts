@@ -23,6 +23,18 @@ export function matchesRegistrationInstitution(item:Pick<PublicInstitution,'id'|
 }
 
 
+// Preserve the current selection without lifting the result cap or
+// reordering the catalogue's first results when the selection fits.
+export function registrationInstitutionOptions<T extends Pick<PublicInstitution,'id'|'name'|'canonicalName'>>(
+ items:readonly T[],query:string,selectedId:string,
+):T[]{
+ const limit=100;
+ const options=items.filter(item=>item.id===selectedId||matchesRegistrationInstitution(item,query)).slice(0,limit);
+ if(!selectedId||options.some(item=>item.id===selectedId))return options;
+ const selected=items.find(item=>item.id===selectedId);
+ return selected?[...options.slice(0,limit-1),selected]:options;
+}
+
 // Keep live IDs out of the demo channel/legacy asset-key namespace.
 export function institutionLogoChannel(id:string):string {
  switch(id){

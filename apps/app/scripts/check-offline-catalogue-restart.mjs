@@ -16,7 +16,9 @@ const profile=await mkdtemp(join(tmpdir(),'schoolday-catalogue-restart-'));
 const target={id:'my-fixture-dungun',name:'MRSM DUNGUN',canonicalName:'Maktab Rendah Sains Mara Dungun',
  kind:'school',level:'secondary',featured:false,country:'MY',state:'Terengganu'};
 const pack=(version,coverage,institutions)=>({schemaVersion:1,country:'MY',version,coverage,institutions});
-const full=pack('f100000000000001','imported-snapshot',[target]);
+const distractors=Array.from({length:120},(_,i)=>({id:'my-fixture-other-'+i,name:'Fictional school '+i,
+ kind:'school',level:'secondary',featured:false}));
+const full=pack('f100000000000001','imported-snapshot',[...distractors,target]);
 const featured=pack('f200000000000002','featured-only',[
  {id:'my-fixture-other',name:'SK FIXTURE',kind:'school',level:'primary',featured:true,country:'MY'},
 ]);
@@ -100,6 +102,14 @@ try{
  await findAlias(reopened,'maktab rendah sains mara dungun');
  await picker.selectOption(target.id);
  assert.equal(await picker.inputValue(),target.id);
+ const search=reopened.getByRole('searchbox',{name:'Search primary institution'});
+ await search.fill('');
+ assert.equal(await picker.inputValue(),target.id,'clearing broad search must retain the selected ID');
+ assert.equal(await picker.getByRole('option',{name:'MRSM DUNGUN',exact:true}).count(),1);
+ assert.equal(await picker.locator('option').count(),101);
+ await search.fill('no matching school');
+ assert.equal(await picker.inputValue(),target.id);
+ assert.equal(await picker.locator('option').count(),2);
  assert.equal(await readVersion(reopened),full.version);
  await context.close();
  context=null;
