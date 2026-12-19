@@ -100,6 +100,16 @@ function validSnapshotDate(value){
 }
 const uiamDisplayName='UNIVERSITI ISLAM ANTARABANGSA MALAYSIA';
 const importedUiamName=/^universiti\s+islam\s+antarabangsa\s+malaysia(?:\s*\(\s*(?:uia\s*\/\s*uiam|uia|uiam|iium)\s*\))?$/i;
+const normalizedKey=value=>typeof value==='string'?value.trim().toUpperCase().replace(/\s+/g,' '):'';
+function matchesFeaturedSchool(row,featured,reference){
+ if(!reference||row.kind!=='school'||row.level!==featured.level)return false;
+ const [,name,code,,state]=reference;
+ if(normalizedKey(normalizeInstitutionName(row.name,'school'))!==normalizedKey(normalizeInstitutionName(name,'school')))return false;
+ const rowCode=normalizedKey(row.code),rowState=normalizedKey(row.state);
+ // A school name alone is not enough to replace a featured record.
+ // A conflicting code or state keeps both entries distinct.
+ return Boolean((rowCode||rowState)&&(!rowCode||rowCode===normalizedKey(code))&&(!rowState||rowState===normalizedKey(state)));
+}
 export function loadDirectory(path=process.env.SCHOOLDAY_INSTITUTION_DIRECTORY_PATH){
  const merged=new Map(featuredInstitutions.map(x=>[x.id,x]));
  let coverage='featured-only',asOf=null;
@@ -114,14 +124,21 @@ export function loadDirectory(path=process.env.SCHOOLDAY_INSTITUTION_DIRECTORY_P
    const data=JSON.parse(raw);
    if(data?.schemaVersion!==1||!Array.isArray(data.institutions)||!data.institutions.length||data.institutions.length>30000||!validSnapshotDate(data.asOf))throw Error('Invalid directory snapshot');
    const seen=new Set();
+   const schoolIds=new Set(featuredInstitutions.filter(item=>item.kind==='school').map(item=>item.id));
+   const {schools}=JSON.parse(readFileSync(new URL('./malaysia-institutions.json',import.meta.url),'utf8'));
+   const featuredSchoolReferences=new Map(schools.filter(([id])=>schoolIds.has(id)).map(row=>[row[0],row]));
    for(const row of data.institutions){
      if(!row||typeof row.id!=='string'||!validId.test(row.id)||seen.has(row.id)||typeof row.name!=='string'||!row.name.trim()||row.name.length>160||!['school','university','college','kindergarten'].includes(row.kind)||!['primary','secondary','higher','preschool','other'].includes(row.level)||row.country!=='MY'||!['KPM','JPT','MQA'].includes(row.source))throw Error('Invalid institution record');
      seen.add(row.id);
-     const key=row.name.trim().toLowerCase().replace(/\s+/g,' ');
+     const key=normalizedKey(row.name);
      // Match only the exact parent university, not a campus or a school
      // with a similar name. Suppress the synthetic fallback, not an imported ID.
      const uiam=row.kind==='university'&&importedUiamName.test(row.name.trim());
-     const featured=featuredInstitutions.find(d=>d.id===row.id||(d.id==='my-uia'?uiam:d.name.toLowerCase().replace(/\s+/g,' ')===key));
+     const featured=featuredInstitutions.find(d=>d.id===row.id)||featuredInstitutions.find(d=>{
+      if(d.kind==='school')return matchesFeaturedSchool(row,d,featuredSchoolReferences.get(d.id));
+      if(d.id==='my-uia')return uiam;
+      return d.kind===row.kind&&normalizedKey(d.name)===key;
+     });
      if(featured&&!seen.has(featured.id))merged.delete(featured.id);
      const clean={id:row.id,name:uiam?uiamDisplayName:row.name.trim(),kind:row.kind,level:row.level,country:'MY',featured:Boolean(featured),source:row.source,verification:'source-listed'};
      if(uiam)clean.canonicalName=uiamDisplayName+' (UIA / UIAM / IIUM)';

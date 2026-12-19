@@ -79,3 +79,34 @@ test('imported snapshots require a real ISO calendar date and preserve valid lea
  const next=await imported(t,institutions,'2024-03-01');
  assert.notEqual(next.pack.version,pack.version);
 });
+
+test('a matching imported school alias replaces the featured fallback without changing the imported ID',async t=>{
+ const original='Sekolah Menengah Kebangsaan Cyberjaya';
+ const known={...row('my-fixture-school',original,' selangor '),code:'bea9609'};
+ const different={...row('my-fixture-other-campus',original+' 2','Selangor'),code:'BEA9609'};
+ const stateOnly={...row('my-fixture-sk-jerantut','Sekolah Kebangsaan Jerantut','Pahang'),level:'primary'};
+ const {pack}=await imported(t,[known,different,stateOnly]);
+ const byId=new Map(pack.institutions.map(item=>[item.id,item]));
+ assert.equal(byId.has('my-smk-cyberjaya'),false);
+ assert.equal(byId.get(known.id).name,'SMK Cyberjaya');
+ assert.equal(byId.get(known.id).canonicalName,original);
+ assert.equal(byId.get(known.id).featured,true);
+ assert.equal(byId.get(different.id).name,'SMK Cyberjaya 2');
+ assert.equal(byId.get(different.id).featured,false);
+ assert.equal(byId.has('my-sk-jerantut'),false);
+ assert.equal(byId.get(stateOnly.id).featured,true);
+});
+
+test('same school name with conflicting metadata does not replace the featured school',async t=>{
+ const name='SMK Cyberjaya';
+ const rows=[
+  {...row('my-fixture-school-mismatched-code',name,'Selangor'),code:'ZZZ1234'},
+  {...row('my-fixture-school-mismatched-state',name,'Johor'),code:'BEA9609'},
+  row('my-fixture-school-no-proof',name,undefined),
+  {...row('my-fixture-school-wrong-level',name,'Selangor'),level:'primary',code:'BEA9609'},
+ ];
+ const {pack}=await imported(t,rows);
+ const byId=new Map(pack.institutions.map(item=>[item.id,item]));
+ assert.ok(byId.get('my-smk-cyberjaya')?.featured,'the fallback stays when no match is confirmed');
+ for(const fixture of rows)assert.equal(byId.get(fixture.id).featured,false);
+});
