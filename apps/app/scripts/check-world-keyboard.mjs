@@ -6,7 +6,9 @@ import {createServer} from 'vite';
 const pagePath='/__schoolday-world-fixture.html';
 const entry='/__schoolday-world-fixture.js';
 const id='\0schoolday-world-fixture';
+const worldDisabled=process.env.SCHOOLDAY_TEST_WORLD_DISABLED==='true';
 const server=await createServer({
+ define:worldDisabled?{'import.meta.env.VITE_SCHOOLDAY_WORLD_LAB_ENABLED':JSON.stringify('false')}:{},
  mode:'pilot', server:{host:'127.0.0.1',port:0},
  optimizeDeps:{include:['react','react-dom/client','react/jsx-dev-runtime','chess.js','@babylonjs/core']},
  plugins:[{
@@ -45,6 +47,30 @@ try{
   return route.abort();
  });
  const page=await context.newPage();
+ // The opt-out uses the same compiled setting as the app and has no
+ // runtime store or release side effects.
+ if(worldDisabled){
+  await context.addInitScript(()=>{
+   localStorage.setItem('schoolday.world.lab.practice.v1',JSON.stringify({version:1,reached:1}));
+  });
+  const scripts=[];
+  page.on('request',request=>scripts.push(new URL(request.url()).pathname));
+  await page.goto(new URL(pagePath,origin).href);
+  const tic=page.getByRole('button',{name:'Tic-Tac-Toe',exact:true});
+  const chess=page.getByRole('button',{name:'Chess',exact:true});
+  await tic.waitFor();
+  assert.equal(await tic.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getByRole('button',{name:'Schoolday World',exact:true}).count(),0);
+  await chess.click();
+  assert.equal(await chess.getAttribute('aria-pressed'),'true');
+  await tic.click();
+  assert.equal(await tic.getAttribute('aria-pressed'),'true');
+  assert.equal(await page.getByRole('group',{name:'World movement controls'}).count(),0);
+  assert.ok(scripts.every(path=>!path.endsWith('/World.tsx')));
+  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('schoolday.world.lab.practice.v1'))),{version:1,reached:1});
+  assert.deepEqual(requests,[]);
+  console.log('World opt-out: Tic-Tac-Toe and Chess remain local, World was not loaded, and the saved checkpoint is unchanged.');
+ }else{
  await page.goto(new URL(pagePath,origin).href);
  const world=page.getByRole('button',{name:'Schoolday World'});
  assert.equal(await page.getByRole('button',{name:'Tic-Tac-Toe'}).getAttribute('aria-pressed'),'true');
@@ -174,6 +200,7 @@ try{
  await recovery.close();
  assert.deepEqual(requests,[]);
  console.log('Local World keyboard/touch, durable obstacle checkpoints, default game, multiplayer gate, and graphics recovery checks passed');
+ }
 }finally{
  await browser?.close();
  await server.close();

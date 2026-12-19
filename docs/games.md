@@ -92,3 +92,13 @@ actions do not overwrite an explicitly saved obstacle checkpoint. Tic-Tac-Toe
 remains the default. The internal Chromium fixture forces WebGL initialization
 to fail, checks the Chess fallback, then restores WebGL and resumes the saved
 checkpoint explicitly.
+
+### Web World rollback switch
+
+For an internal web build, set `VITE_SCHOOLDAY_WORLD_LAB_ENABLED=false` before
+building to hide World without touching local Chess, Tic-Tac-Toe, or saved
+checkpoints. The default build keeps World available. The switch is build-time
+and web-only, and does not change permissions, the relay, or native launchers.
+From `apps/app`, run `SCHOOLDAY_TEST_WORLD_DISABLED=true node scripts/check-world-keyboard.mjs`
+with Playwright Chromium to check the opt-out; omit the variable for ordinary
+World/Fallback coverage. This does not require changing any publishing setting.

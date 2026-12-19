@@ -6,6 +6,12 @@ import './games.css';
 const World=lazy(()=>import('./World'));
 const glyph:Record<string,string>={wp:'♙',wr:'♖',wn:'♘',wb:'♗',wq:'♕',wk:'♔',bp:'♟',br:'♜',bn:'♞',bb:'♝',bq:'♛',bk:'♚'};
 const titles:Record<Game,string>={world:'Schoolday World',chess:'Chess',tic:'Tic-Tac-Toe'};
+
+// Build-time rollback for the web lab only. Preserve the existing default
+// and local saved data. This is not a multiplayer or membership gate.
+const worldLabEnabled=import.meta.env.VITE_SCHOOLDAY_WORLD_LAB_ENABLED!=='false';
+const gameChoices:readonly Game[]=worldLabEnabled?['world','chess','tic']:['chess','tic'];
+
 export function Games({adult}:{adult:boolean}){
  const [game,setGame]=useState<Game>('tic'),[online,setOnline]=useState(false),[state,setState]=useState<State>(()=>initial('tic'));
  const [seat,setSeat]=useState(0),[room,setRoom]=useState(''),[endpoint,setEndpoint]=useState(import.meta.env.VITE_GAME_SIGNAL_URL||'');
@@ -14,7 +20,7 @@ export function Games({adult}:{adult:boolean}){
  function update(s:State){current.current=s;setState(s)}
  function disconnect(){const ws=socket.current;socket.current=null;if(ws){ws.onclose=null;ws.onmessage=null;ws.onerror=null;ws.close()}setJoined(false);setReady(false)}
  useEffect(()=>()=>{const ws=socket.current;socket.current=null;if(ws){ws.onclose=null;ws.onmessage=null;ws.onerror=null;ws.close()}},[]);
- function reset(g:Game){disconnect();chess.current=new Chess();update(initial(g));setSelected(null);setRoom('');setStatus('');setGame(g)}
+ function reset(g:Game){if(!gameChoices.includes(g))return;disconnect();chess.current=new Chess();update(initial(g));setSelected(null);setRoom('');setStatus('');setGame(g)}
  function join(){
   if(!adult||socket.current)return;
   try{
@@ -37,7 +43,7 @@ export function Games({adult}:{adult:boolean}){
  const selectSquare=(sq:Square)=>{if(!canTurn)return;const piece=new Chess(state.fen).get(sq);if(piece?.color===(state.turn===0?'w':'b')){setSelected(sq);return}if(selected){act({type:'move',from:selected,to:sq,promotion});setSelected(null)}};
  return <section className="feature-card games-lab">
   <h2>Games lab</h2><p>Play locally or join a private two-player development room. No points, public matchmaking, chat or verified identity.</p>
-  <div className="game-actions">{(['world','chess','tic'] as Game[]).map(g=><button key={g} aria-pressed={game===g} onClick={()=>reset(g)}>{titles[g]}</button>)}</div>
+  <div className="game-actions">{gameChoices.map(g=><button key={g} aria-pressed={game===g} onClick={()=>reset(g)}>{titles[g]}</button>)}</div>
   <h3>{titles[game]}</h3>
   <label>Mode<select value={online?'online':'local'} onChange={e=>{reset(game);setOnline(e.target.value==='online')}}><option value="local">Local / same device</option>{adult&&<option value="online">Private multiplayer (adult demo)</option>}</select></label>
   {!adult&&<p>Connected games are unavailable for minors until verified contact and guardian safeguards exist. Local games are available.</p>}
@@ -46,7 +52,7 @@ export function Games({adult}:{adult:boolean}){
   {game!=='world'&&<p>{state.winner===null?(game==='chess'?(state.turn===0?'White':'Black'):(state.turn===0?'X':'O'))+' to move':state.winner==='draw'?'Draw':state.winner+' wins'}</p>}
   {game==='tic'&&<div className="tic-board">{state.board.map((v,i)=><button key={i} aria-label={'Square '+(i+1)} disabled={!canTurn||!!v} onClick={()=>act({type:'move',index:i})}>{v}</button>)}</div>}
   {game==='chess'&&<><label>Promotion<select value={promotion} onChange={e=>setPromotion(e.target.value)}><option value="q">Queen</option><option value="r">Rook</option><option value="b">Bishop</option><option value="n">Knight</option></select></label><div className="chess-board">{board.flat().map((p,i)=>{const sq=('abcdefgh'[i%8]+(8-Math.floor(i/8))) as Square;return <button key={sq} aria-label={sq} aria-pressed={selected===sq} className={(Math.floor(i/8)+i%8)%2?'dark-square':'light-square'} disabled={!canTurn} onClick={()=>selectSquare(sq)}>{p?glyph[p.color+p.type]:''}</button>})}</div></>}
-  {game==='world'&&<Suspense fallback={<p>Loading 3D world…</p>}><World positions={state.positions} online={online} enabled={canPlay} seat={seat} onStep={direction=>act({type:'step',direction})} onOpenLocalChess={online?undefined:()=>reset('chess')}/></Suspense>}
+  {worldLabEnabled&&game==='world'&&<Suspense fallback={<p>Loading 3D world…</p>}><World positions={state.positions} online={online} enabled={canPlay} seat={seat} onStep={direction=>act({type:'step',direction})} onOpenLocalChess={online?undefined:()=>reset('chess')}/></Suspense>}
   <button disabled={joined} onClick={()=>reset(game)}>New game</button>
  </section>;
 }
