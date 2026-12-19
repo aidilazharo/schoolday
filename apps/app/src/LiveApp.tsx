@@ -266,7 +266,14 @@ export function LiveApp(){
     if(!restored?.user?.id||typeof restored.token!=='string'||!Number.isFinite(restored.expiresAt))throw Error('Invalid session response');
     return restored;
   },{
-    onSuccess(restored){if(active){if(session&&session.user.id!==restored.user.id)reset();setSession(old=>old?.user.id===restored.user.id&&old.expiresAt===restored.expiresAt?old:restored);setRestoring(false)}},
+    onSuccess(restored){
+     if(!active)return;
+     if(session&&session.user.id!==restored.user.id)reset();
+     // A profile correction can arrive without a new cookie or expiry.
+     setSession(old=>old?.user.id===restored.user.id&&old.expiresAt===restored.expiresAt&&old.token===restored.token&&
+       old.user.fullName===restored.user.fullName&&old.user.email===restored.user.email?old:restored);
+     setRestoring(false);
+    },
     onFailure(e){if(active){if(e instanceof ApiError&&e.status===401){reset();setRestoring(false)}else if(!session){setStatus('Connection unavailable. Retrying saved sign-in…')}}},
     onSettled(){},
   });

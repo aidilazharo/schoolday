@@ -26,10 +26,12 @@ try{
   let resolveRestore;
   const firstRestore=new Promise(resolve=>{resolveRestore=resolve});
   const holdOld=new Promise(resolve=>{releaseOld=resolve});
-  let restoreHits=0,revoked=false;
+  let restoreHits=0,revoked=false,profileChanged=false;
+  const updatedProfile={...replacement,user:{...replacement.user,fullName:'Casey Updated',email:'updated@example.invalid'}};
   const recoveryRequests=[];
   const page=await context.newPage();
   page.setDefaultTimeout(9000);
+  const pageErrors=[];page.on('pageerror',error=>pageErrors.push(error.message));
   try{
    await page.route('**/*',async route=>{
     const req=route.request(),target=new URL(req.url()),method=req.method();
@@ -46,8 +48,12 @@ try{
        return send(delayedStatus===200?old:{error:'Please sign in again'},delayedStatus,{'x-fixture-restore':'stale'});
       }
       if(revoked)return send({error:'Please sign in again'},401,{'x-fixture-restore':'revoked'});
+      if(profileChanged)return send(updatedProfile,200,{'x-fixture-restore':'profile-updated'});
       return send(replacement,200,{'x-fixture-restore':'current'});
      case '/v1/auth/startup-quiz/v2': return send(startup);
+     case '/v1/institutions/MY': return send({institutions:[]});
+     case '/v1/auth/awards/leaderboard/primary-institution': return send({primaryInstitution:null});
+     case '/v1/auth/payments': return send({mode:'sandbox',balance:0,providers:{stripe:false,google:false,apple:false},packages:[],orders:[]});
      case '/v1/auth/recover':
       recoveryRequests.push({path:target.pathname,body:req.postDataJSON()});
       return send({requestId});
@@ -83,6 +89,16 @@ try{
     {path:'/v1/auth/verify',body:{requestId,code:'111111'}},
    ]);
    if(wakeEvent==='pageshow'){
+    profileChanged=true;
+    const refreshed=page.waitForResponse(r=>r.headers()['x-fixture-restore']==='profile-updated');
+    await page.evaluate(()=>window.dispatchEvent(new Event('focus')));
+    await (await refreshed).finished();
+    await page.waitForFunction(()=>document.querySelector('button[aria-label="Profile"]')?.textContent==='C',null,{timeout:3000});
+    // The recovered account has its own startup quiz state.
+    await skip.click();
+    await profile.click();
+    await page.getByRole('heading',{name:'CASEY UPDATED',exact:true}).waitFor();
+    await page.getByText(updatedProfile.user.email,{exact:true}).waitFor();
     // An ordinary initial page-show must not trigger a second startup check.
     const before=restoreHits;
     await page.evaluate(async()=>{
@@ -98,6 +114,7 @@ try{
    assert.equal((await rechecked).status(),401);
    await profile.waitFor({state:'detached'});
    await page.getByRole('heading',{name:'Sign in',exact:true}).waitFor();
+   assert.deepEqual(pageErrors,[]);
   }finally{
    releaseOld();
    await context.close();

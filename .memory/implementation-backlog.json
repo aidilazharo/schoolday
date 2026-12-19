@@ -31,6 +31,7 @@
       "platform": "API + native + web",
       "acceptance": "Verified identities and recovery; no sample credentials in production.",
       "evidence": [
+        "2026-12-19: synthetic Chromium confirmed web session rechecks refresh the current account name and email even when its ID, token and expiry are unchanged. Existing stale recovery and revocation cases still passed. No real account, mail, or native authentication was used.",
         "2026-12-19: local Chromium with synthetic account responses verified a simulated persisted pageshow rechecks the active web cookie session and returns a revoked session to sign-in; a non-persisted pageshow does not add a check. This browser-specific history-cache change did not touch native code or live authentication.",
         "2026-12-19: web return and reconnect events recheck the current session with coalesced requests and stale-response protection. Chromium with a synthetic API verified both stale recovery responses and current revocation on focus/reconnect. No live mail, identity proofing or native recovery was verified.",
         "2026-12-19: local Chromium exercised delayed old-session success and revocation after account recovery with a synthetic API. Local PostgreSQL with mock email verified usable native bearer recovery, previous bearer/cookie revocation, one-time code use and unaffected-account isolation.",
