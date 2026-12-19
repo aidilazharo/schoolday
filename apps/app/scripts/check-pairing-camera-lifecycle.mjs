@@ -22,11 +22,15 @@ const server=await createServer({
    import {createElement,useState} from 'react';
    import {createRoot} from 'react-dom/client';
    import {PairingQrScanner} from '/src/PairingQrScanner.tsx';
-   let visibility='visible',mode='stream',mediaFinish=null,decodeFinish=null;
+   let visibility='visible',mode='stream',mediaFinish=null,decodeFinish=null,latestTrack=null;
    const stats={requests:0,stops:0,decoded:0,delivered:0,audioRequested:false};
    const stream=()=>{
     const fake=new MediaStream();
-    Object.defineProperty(fake,'getTracks',{value:()=>[{stop(){stats.stops++}}]});
+    const track=new EventTarget();
+    track.readyState=mode==='already-ended'?'ended':'live';
+    track.stop=()=>{stats.stops++;track.readyState='ended'};
+    latestTrack=track;
+    Object.defineProperty(fake,'getTracks',{value:()=>[track]});
     return fake;
    };
    Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>visibility});
@@ -48,6 +52,7 @@ const server=await createServer({
    window.fixture={stats:()=>({...stats}),mode:value=>{mode=value},
     visibility(value){visibility=value;document.dispatchEvent(new Event('visibilitychange'))},
     hidePage(){window.dispatchEvent(new Event('pagehide'))},
+    endTrack(){latestTrack.readyState='ended';latestTrack.dispatchEvent(new Event('ended'))},
     releaseMedia(){const done=mediaFinish;mediaFinish=null;done()},
     finishScan(){
      const done=decodeFinish;decodeFinish=null;
@@ -129,9 +134,35 @@ try{
  await page.getByRole('status').filter({hasText:'Code scanned. Review it before joining.'}).waitFor();
  assert.deepEqual(await stats(),{requests:6,stops:5,decoded:4,delivered:1,audioRequested:false});
 
+
+ // Revocation or device loss invalidates an in-flight decode and never
+ // prompts again until the user explicitly chooses to retry.
+ const interrupted=page.getByRole('status').filter({hasText:'Camera access ended.'});
+ await scan.click();
+ await page.waitForFunction(()=>window.fixture.stats().decoded===5);
+ await page.evaluate(()=>window.fixture.endTrack());
+ await interrupted.waitFor({timeout:2500});
+ await stop.waitFor({state:'detached'});
+ await page.evaluate(()=>window.fixture.finishScan());
+ assert.deepEqual(await stats(),{requests:7,stops:6,decoded:5,delivered:1,audioRequested:false});
+ assert.equal(await page.locator('video').evaluate(video=>video.srcObject),null);
+
+ // A track that ended before the stream reached the component cannot
+ // enqueue a frame, even though the browser already emitted the event.
+ await page.evaluate(()=>window.fixture.mode('already-ended'));
+ await scan.click();
+ await interrupted.waitFor();
+ assert.deepEqual(await stats(),{requests:8,stops:7,decoded:5,delivered:1,audioRequested:false});
+ await page.evaluate(()=>window.fixture.mode('stream'));
+ await scan.click();
+ await page.waitForFunction(()=>window.fixture.stats().decoded===6);
+ await page.evaluate(()=>window.fixture.finishScan());
+ await page.getByRole('status').filter({hasText:'Code scanned. Review it before joining.'}).waitFor();
+ assert.deepEqual(await stats(),{requests:9,stops:8,decoded:6,delivered:2,audioRequested:false});
+
  assert.deepEqual(outbound,[]);
  assert.deepEqual(errors,[]);
- console.log('Synthetic QR camera passed: explicit request, denial, hidden tab, disabled pending stream, pagehide and unmount.');
+ console.log('Synthetic QR camera passed: explicit request, denial, hidden tab, disabled pending stream, pagehide, unmount, camera interruption and explicit recovery.');
 }finally{
  await browser?.close();
  await server.close();

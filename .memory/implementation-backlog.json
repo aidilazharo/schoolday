@@ -1195,6 +1195,7 @@
       "platform": "Android + iOS + web",
       "acceptance": "Unify permission status, contextual opt-in requests, denial/revocation and settings navigation; separate OS authorization from provider readiness; no login gating or unused sensitive permissions; test clean install and denial/revocation. Camera and system file/photo picker access requested contextually, no broad gallery/storage permission. Test denied camera, cancellation and platform compatibility.",
       "evidence": [
+        "2026-12-19: synthetic Chromium verified that interrupted web QR camera tracks stop scanning, discard in-flight decodes, clear the preview, and allow explicit retry; already-ended tracks never reach the decoder. This web MediaStream change does not change either native client. No physical cameras or native permissions were tested.",
         "2026-12-19: the web pairing scanner releases camera tracks on hidden tab, pagehide, disable, and unmount, and ignores late results. A synthetic Chromium fixture verified refusal, late media, no automatic restart, no audio and explicit retry. No real device permissions or native camera tests were run.",
         "2026-12-19: web Settings observes browser notification permission changes while focused without prompting again or registering push. Internal lifecycle unit tests and synthetic Chromium Settings fixture passed; native behavior, real permission dialogs and delivery were not changed or verified.",
         "apps/app/src/LiveNotifications.tsx",

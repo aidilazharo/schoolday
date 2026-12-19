@@ -5,8 +5,9 @@ const detectorClass=()=> (globalThis as typeof globalThis & {BarcodeDetector?:De
 const valid=(value:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$/i.test(value.trim());
 export function PairingQrScanner({disabled,onCode}:{disabled:boolean;onCode:(code:string)=>void}){
  const video=useRef<HTMLVideoElement>(null),stream=useRef<MediaStream|null>(null),generation=useRef(0),alive=useRef(true),timer=useRef<number|null>(null),running=useRef(false);
+ const removeTrackListeners=useRef<(()=>void)|null>(null);
  const [active,setActive]=useState(false),[notice,setNotice]=useState('');
- function release(){running.current=false;generation.current++;if(timer.current!==null){clearTimeout(timer.current);timer.current=null}stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;if(video.current)video.current.srcObject=null}
+ function release(){running.current=false;generation.current++;if(timer.current!==null){clearTimeout(timer.current);timer.current=null}removeTrackListeners.current?.();removeTrackListeners.current=null;stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;if(video.current)video.current.srcObject=null}
  function stop(){release();setActive(false)}
  function stopForContext(){
   if(!running.current)return;
@@ -35,6 +36,14 @@ export function PairingQrScanner({disabled,onCode}:{disabled:boolean;onCode:(cod
    if(!alive.current||run!==generation.current){media.getTracks().forEach(t=>t.stop());return}
    if(document.visibilityState!=='visible'){media.getTracks().forEach(t=>t.stop());stopForContext();return}
    stream.current=media;const element=video.current;if(!element)throw Error('Camera unavailable');
+   const tracks=media.getTracks();
+   function onTrackEnded(){
+    if(!alive.current||run!==generation.current)return;
+    stop();setNotice('Camera access ended. Start another scan or paste the code.');
+   }
+   for(const track of tracks)track.addEventListener('ended',onTrackEnded);
+   removeTrackListeners.current=()=>{for(const track of tracks)track.removeEventListener('ended',onTrackEnded)};
+   if(tracks.some(track=>track.readyState==='ended')){onTrackEnded();return}
    element.srcObject=media;await element.play();const deadline=Date.now()+60000;
    async function scan(){
     if(!alive.current||run!==generation.current)return;
