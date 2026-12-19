@@ -23,14 +23,17 @@ try{
    // Finish the previous component's cleanup before changing the browser
    // capabilities. A previous request or teardown keeps its own case closure.
    flushSync(()=>mount.render(null));
-   const log=[];let captures=0;let accepted=false;
+   const log=[];let captures=0,track=null,pendingEnd=null;let accepted=false;
    const request=async(_path,body)=>{
      if(!body)return {contacts:[{id:'fixture-contact',name:'Fixture contact'}],calls:kind==='unsupported'||kind==='permission-denied'||kind==='allowed'?[{...incoming,status:accepted?'accepted':'ringing'}]:[]};
      log.push(body.action);
      if(body.action==='ice')return {iceServers:[]};
      if(body.action==='accept'&&kind==='allowed'){accepted=true;return {ok:true}}
      if(body.action==='answer'&&kind==='allowed'&&accepted&&body.answer==='v=0')return {ok:true};
-     if(body.action==='end')return {ok:true};
+     if(body.action==='end'){
+      if(kind==='allowed')await new Promise((resolve,reject)=>{pendingEnd=ok=>{pendingEnd=null;if(ok)resolve();else reject(Error('Synthetic end failure'))}});
+      return {ok:true};
+     }
      throw Error('Unexpected call mutation');
    };
    Object.defineProperty(window,'RTCPeerConnection',{configurable:true,value:kind==='capture-error'||kind==='permission-denied'||kind==='allowed'?class{
@@ -39,11 +42,19 @@ try{
     async setLocalDescription(value){this.localDescription=value}
    }:undefined});
    Object.defineProperty(navigator.mediaDevices,'getUserMedia',{configurable:true,value:async()=>{
-    captures++;if(kind==='allowed'){log.push('captureGranted');return new MediaStream()}
+    captures++;if(kind==='allowed'){
+     log.push('captureGranted');
+     // Canvas media is generated locally; no actual mic or camera is accessed.
+     const synthetic=document.createElement('canvas').captureStream(0);
+     track=synthetic.getVideoTracks()[0];
+     return synthetic;
+    }
     throw new DOMException('Sensitive fixture camera',kind==='permission-denied'?'NotAllowedError':'NotFoundError');
    }});
    Object.defineProperty(window,'WebSocket',{configurable:true,value:undefined});
    window.callsFixture=()=>({log,captures});
+   window.callMediaState=()=>({track:track?.readyState,ending:!!pendingEnd});
+   window.callEndReply=ok=>pendingEnd(ok);
    const view=kind==='lab'
     ?createElement(Calls,{adult:true})
     :createElement(LiveRoomCalls,{roomId:'fixture-room',token:'fixture-token',video:true,request,onClose:()=>mount.render(null)});
@@ -120,10 +131,16 @@ try{
  await allowed.getByRole('button',{name:'Accept',exact:true}).click();
  await allowed.getByText('Connecting…',{exact:true}).waitFor();
  assert.deepEqual(await page.evaluate(()=>window.callsFixture()),{log:['ice','captureGranted','accept','answer'],captures:1});
+ assert.equal((await page.evaluate(()=>window.callMediaState())).track,'live');
  await allowed.getByRole('button',{name:'End call',exact:true}).click();
- await page.waitForFunction(()=>window.callsFixture().log.includes('end'));
+ await page.waitForFunction(()=>window.callMediaState().ending);
+ assert.deepEqual(await page.evaluate(()=>window.callMediaState()),{track:'ended',ending:true},'End must stop local media before the server responds');
+ await page.evaluate(()=>window.callEndReply(false));
+ await allowed.getByText('Call ended on this device. The server did not confirm the end.',{exact:true}).waitFor();
+ assert.equal((await page.evaluate(()=>window.callMediaState())).track,'ended');
+ assert.equal(await allowed.getByRole('button',{name:'End call',exact:true}).isVisible(),false);
  assert.deepEqual(external,[]);
- console.log('Calling UI checks passed: unsupported media makes no call mutation; decline remains available; capture failure is safe; manual fallback survives; no external traffic.');
+ console.log('Calling UI checks passed: unsupported media makes no call mutation; decline remains available; capture failure is safe; manual fallback survives; ending closes local media without waiting for the server; no external traffic.');
 }finally{
  if(browser)await browser.close();
  await server.close();

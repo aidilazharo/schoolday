@@ -13,7 +13,7 @@ export function LiveRoomCalls({roomId,token,request,video,onClose}:{roomId:strin
  const release=()=>{const peer=pc.current;pc.current=null;peer?.close();stream.current?.getTracks().forEach(t=>t.stop());stream.current=null;if(localVideo.current)localVideo.current.srcObject=null;if(remoteVideo.current)remoteVideo.current.srcObject=null;active.current=null;signalled.current=null;if(alive.current){setActiveId(null);setConnected(false);setMute(false);setCameraOff(false)}};
  const post=(body:object)=>request<{ok:boolean}>(path,body,token);
  async function refresh(){const next=await request<State>(path,undefined,token);if(!alive.current||lock.current)return;setState(next);setReady(true);const id=active.current;if(!id)return;const row=next.calls.find(c=>c.id===id&&c.owned);if(!row){release();setStatus('Call ended or access expired.');return}const peer=pc.current;if(row.outgoing&&row.description&&peer&&!peer.remoteDescription){await peer.setRemoteDescription({type:'answer',sdp:row.description})}}
- useEffect(()=>{alive.current=true;let running=false;async function tick(){if(running||lock.current)return;running=true;try{await refresh();if(!active.current&&alive.current)setStatus('Select an accepted contact or answer an incoming call.')}catch(e){if(alive.current){setReady(false);release();setStatus(e instanceof Error?e.message:'Calling unavailable.')}}finally{running=false}}void tick();const timer=window.setInterval(tick,3500);return()=>{alive.current=false;clearInterval(timer);const id=signalled.current;release();if(id)void post({action:'end',id}).catch(()=>{})}},[path,token,request]);
+ useEffect(()=>{alive.current=true;let running=false;async function tick(){if(running||lock.current)return;running=true;try{await refresh();if(!active.current&&alive.current)setStatus(previous=>previous.startsWith('Call ended on this device.')?previous:'Select an accepted contact or answer an incoming call.')}catch(e){if(alive.current){setReady(false);release();setStatus(e instanceof Error?e.message:'Calling unavailable.')}}finally{running=false}}void tick();const timer=window.setInterval(tick,3500);return()=>{alive.current=false;clearInterval(timer);const id=signalled.current;release();if(id)void post({action:'end',id}).catch(()=>{})}},[path,token,request]);
  async function peerFor(wantsVideo:boolean){
   const unavailable=browserCalling().unavailable;
   if(unavailable)throw Error(unavailable);
@@ -37,7 +37,21 @@ export function LiveRoomCalls({roomId,token,request,video,onClose}:{roomId:strin
   lock.current=true;setBusy(true);
   let id=call?.id??active.current;
   try{
-   if(kind==='end'){if(id)await post({action:'end',id});release();setStatus('Call ended.');return}
+   if(kind==='end'){
+    const wasActive=active.current!==null;
+    // End is a local privacy control first. Never hold capture open while
+    // waiting for the network to notify the other participant.
+    release();
+    if(wasActive)setStatus('Call ended on this device. Confirming with the server…');
+    try{if(id)await post({action:'end',id})}
+    catch(e){
+     if(!wasActive)throw e;
+     if(alive.current)setStatus('Call ended on this device. The server did not confirm the end.');
+     return;
+    }
+    if(alive.current)setStatus(wasActive?'Call ended on this device.':'Call ended.');
+    return;
+   }
    if(active.current)throw Error('End the active call first.');
    id=call?.id??crypto.randomUUID();active.current=id;setActiveId(id);
    if(kind==='start'){

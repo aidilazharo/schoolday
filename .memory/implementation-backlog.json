@@ -897,6 +897,7 @@
       "platform": "all",
       "acceptance": "Authenticated signaling, adult/minor safeguarding, physical device call tests.",
       "evidence": [
+        "2026-12-19: Chromium with an internally generated media track verified web End call stops local media immediately, even before a delayed server response and if remote confirmation fails. Unsupported browsers, permission denial and the manual fallback still passed. No real microphone, camera, call, or TURN provider was used.",
         "External provider meeting scheduling and invitation acceptance implemented across platforms; native media/signaling, TURN, group calls and device verification remain pending."
       ],
       "source": "release-scope audit and architecture plan",
