@@ -27,6 +27,17 @@ const fixtures = [
  "INSERT INTO point_reversals(payment_id,created) VALUES ('fixture-payment-a',4)",
  "INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES ('fixture-credit-a','fixture-a','fixture-order-a','credit',100,1),('fixture-credit-b','fixture-b','fixture-order-b','credit',100,2)",
 ];
+const quoteIdentifier=name=>'"'+name.replaceAll('"','""')+'"';
+function missingSourceKeys(legacy,keyColumns){
+ const issues=[];
+ for(const {relation,column} of keyColumns){
+  // Identifiers are from the verified schema inventory, not records.
+  const {nullRows}=legacy.prepare(
+   'SELECT COUNT(*) AS nullRows FROM '+quoteIdentifier(relation)+' WHERE '+quoteIdentifier(column)+' IS NULL').get();
+  if(nullRows)issues.push({relation,column,nullRows});
+ }
+ return issues;
+}
 function sqliteRows(db,sql) {
  const statement=db.prepare(sql);
  statement.setReadBigInts(true);
@@ -55,10 +66,11 @@ async function verifyMappingInventory(legacy,db){
  const sourceNames=legacy.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all().map(r=>r.name);
  assert.deepEqual(sourceNames.sort(),Object.keys(tables).sort(),'unclassified legacy relation');
  const validPolicies=new Set(['review_candidate','exclude_transient','ledger_review_hold','do_not_copy_engine_metadata']);
- const destination=(await db.query("SELECT table_name,column_name,data_type FROM information_schema.columns WHERE table_schema='public'")).rows;
+ const destination=(await db.query("SELECT table_name,column_name,data_type,is_nullable FROM information_schema.columns WHERE table_schema='public'")).rows;
+ const keyColumns=[];
  for(const [name,entry] of Object.entries(tables)){
   assert.ok(validPolicies.has(entry.policy),'unclassified policy: '+name);
-  const source=legacy.prepare('SELECT name,type FROM pragma_table_info(?)').all(name);
+  const source=legacy.prepare('SELECT name,type,pk,[notnull] AS required FROM pragma_table_info(?)').all(name);
   assert.deepEqual(source.map(r=>r.name).sort(),[...entry.columns].sort(),'legacy columns drifted: '+name);
   const target=destination.filter(r=>r.table_name===name);
   if(entry.targetOnly===null){
@@ -70,9 +82,15 @@ async function verifyMappingInventory(legacy,db){
   for(const column of source){
    const type={TEXT:'text',INTEGER:'bigint'}[column.type];
    assert.ok(type,'unclassified legacy column type: '+name+'.'+column.name);
-   assert.equal(target.find(r=>r.column_name===column.name)?.data_type,type,'target type drifted: '+name+'.'+column.name);
+   const mapped=target.find(r=>r.column_name===column.name);
+   assert.equal(mapped?.data_type,type,'target type drifted: '+name+'.'+column.name);
+   if((entry.policy==='review_candidate'||entry.policy==='ledger_review_hold')&&
+    column.type==='TEXT'&&column.pk>0&&!column.required&&mapped.is_nullable==='NO'){
+    keyColumns.push({relation:name,column:column.name});
+   }
   }
  }
+ return keyColumns;
 }
 
 test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when totals match',async()=>{
@@ -88,12 +106,31 @@ test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when
   assert.equal(target.tables,0,'Expected an empty PostgreSQL fixture');
   migrateLegacy(legacy);
   await migratePostgres(db);
-  await verifyMappingInventory(legacy,db);
+  const keyColumns=await verifyMappingInventory(legacy,db);
   for(const sql of fixtures){
    legacy.exec(sql);
    await db.query(sql);
   }
 
+  assert.deepEqual(missingSourceKeys(legacy,keyColumns),[]);
+  // The legacy rowid tables admit NULL in these TEXT primary keys. Use only
+  // fictional rows, then roll back so the parity cases below stay independent.
+  const nullThread="INSERT INTO conversations(id,creator,target_email,recipient,created) VALUES (NULL,'fixture-a','null-key@example.invalid',NULL,7)";
+  const nullReversal="INSERT INTO point_reversals(payment_id,created) VALUES (NULL,8)";
+  legacy.exec('BEGIN');
+  try{
+   legacy.exec(nullThread);
+   legacy.exec(nullThread);
+   legacy.exec(nullReversal);
+   legacy.exec("INSERT INTO limits(bucket,count,expires) VALUES (NULL,1,9)");
+   await assert.rejects(db.query(nullThread),{code:'23502'});
+   await assert.rejects(db.query(nullReversal),{code:'23502'});
+   assert.deepEqual(missingSourceKeys(legacy,keyColumns),[
+    {relation:'conversations',column:'id',nullRows:2},
+    {relation:'point_reversals',column:'payment_id',nullRows:1},
+   ]);
+  }finally{legacy.exec('ROLLBACK')}
+  assert.deepEqual(missingSourceKeys(legacy,keyColumns),[]);
   assert.deepEqual(await differingRelations(legacy,db),[]);
   const messageOrder=normal(sqliteRows(legacy,comparisons.messages)).map(row=>row.seq);
   assert.deepEqual(messageOrder,['9007199254740992','9007199254740993'],'adjacent 64-bit IDs must stay distinct');

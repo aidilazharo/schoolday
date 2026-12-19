@@ -24,6 +24,13 @@ synthetic high-water mark. An ordinary insert then gets the next precise
 a production reseed procedure: existing sequence state, concurrent writers,
 and rollback need separate review before any live transfer.
 
+The disposable preflight counts missing legacy text primary keys where the
+mapped PostgreSQL column is required. It reports only relation, column, and
+count. It checks candidate and held-ledger rows, not transient or engine
+metadata. The fixture demonstrates that SQLite accepts null conversation IDs
+and reversal keys which PostgreSQL rejects; optional fields such as an
+invitation recipient are not treated as missing keys.
+
 A future transfer still needs a separately reviewed mapping and dry-run,
 reference and content verification, verified cleanup/rollback, and an explicit
 policy for secrets, sessions, other transient rows, and PostgreSQL sequences.
