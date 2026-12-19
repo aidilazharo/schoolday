@@ -6,3 +6,12 @@ Acceptance checklist (not yet executed): on signed or debug builds, test system 
 
 ## Live submenu parity
 The live app now follows the demo module-picker pattern: a bottom-tab press or Connect options opens a dismissible overlay without first replacing the current workspace with a menu page. Web uses a modal dialog, Android a ModalBottomSheet, and iOS a SwiftUI sheet. Selecting a destination closes the overlay; dismissing it leaves the prior workspace unchanged. Rankings remains a separate destination accessible from Awards, and version/credits remain accessible from Me. Unimplemented modules remain disabled. Login verification screens also expose a direct resend action for existing-account login, using the API's fixed 30-day unused-code policy; registration resend still requires the original registration details. Successful verification consumes the code.
+
+
+## Navigation label parity check
+
+On a full checkout, run `node --test apps/app/tests/module-navigation-parity.test.mts`.
+This source check compares module IDs, English/Malay/Chinese/Tamil labels,
+and workspace module grouping across web, Android and iOS. It does not
+change or exercise live navigation, service or role gates, screen reader
+speech, or device layouts.
