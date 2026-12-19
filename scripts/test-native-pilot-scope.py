@@ -4,6 +4,9 @@ from pathlib import Path
 import argparse
 import plistlib
 import re
+import subprocess
+import sys
+import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
@@ -169,6 +172,25 @@ class NativePilotScope(unittest.TestCase):
         ])
         self.assertEqual(ios_entitlement_violations([]),['Expected an iOS entitlement dictionary'])
 
+    def test_ios_extracted_entitlement_cli_fails_closed(self):
+        with tempfile.TemporaryDirectory() as directory:
+            plist=Path(directory)/'extracted.plist'
+            def run():
+                return subprocess.run(
+                    [sys.executable,__file__,'--ios-entitlements',str(plist)],
+                    capture_output=True,text=True,check=False
+                )
+            plist.write_bytes(plistlib.dumps({'aps-environment':'development'},fmt=plistlib.FMT_BINARY))
+            self.assertEqual(run().returncode,0)
+            plist.write_bytes(plistlib.dumps({'com.apple.developer.family-controls':True}))
+            result=run()
+            self.assertEqual(result.returncode,1)
+            self.assertIn('Deferred iOS device-control entitlement',result.stderr)
+            plist.write_bytes(b'not a plist')
+            result=run()
+            self.assertEqual(result.returncode,1)
+            self.assertIn('Cannot read iOS entitlements',result.stderr)
+
     def test_device_enforcement_remains_disabled(self):
         self.assertRegex((ANDROID/'StudyDeviceControlReadiness.kt').read_text(),r'const val enforcementEnabled\s*=\s*false\b')
         self.assertRegex((IOS/'StudyDeviceControlReadiness.swift').read_text(),r'static let enforcementEnabled\s*=\s*false\b')
@@ -188,12 +210,22 @@ class NativePilotScope(unittest.TestCase):
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
-    parser.add_argument('--android-manifest',type=Path,help='Merged manifest XML extracted from an APK')
+    artifact=parser.add_mutually_exclusive_group()
+    artifact.add_argument('--android-manifest',type=Path,help='Merged manifest XML extracted from an APK')
+    artifact.add_argument('--ios-entitlements',type=Path,help='Extracted iOS entitlement plist (XML or binary)')
     args,rest=parser.parse_known_args()
     if args.android_manifest:
         problems=android_manifest_violations(ET.parse(args.android_manifest).getroot())
         if problems:
             parser.exit(1,'\n'.join(problems)+'\n')
         print('Packaged Android launcher and deferred device controls validated.')
+    elif args.ios_entitlements:
+        try:
+            problems=ios_entitlement_violations(plistlib.loads(args.ios_entitlements.read_bytes()))
+        except (OSError,ValueError,plistlib.InvalidFileException,ET.ParseError):
+            parser.exit(1,'Cannot read iOS entitlements as a plist.\n')
+        if problems:
+            parser.exit(1,'\n'.join(problems)+'\n')
+        print('Extracted iOS entitlements contain no deferred device controls.')
     else:
         unittest.main(argv=[__file__,*rest])
