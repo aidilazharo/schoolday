@@ -12,10 +12,17 @@ so equal rows still fail if wallet entries refer to another account’s order.
 The fixture never reads a SQLite file, transfers source
 rows, opens a production connection, or reports private field values.
 
+The reconciliation check independently verifies message membership in both
+engines. It flags a message whose conversation was never accepted or whose
+sender is neither participant, even when the same invalid rows appear in both
+stores and all foreign keys match. Empty pending conversations are valid.
+The failure label names the engine and invariant, not a sender or message.
+
 The local fixture also changes one synthetic field at a time without changing
 row counts: an invitation recipient, opaque message bytes, an order payment
-reference, and a reversal timestamp. Each mutation must report just its
-affected relation, and restoring the value must restore parity. No field
+reference, and a reversal timestamp. Each mutation reports its affected
+relation and any associated invariant failure. Restoring the value must
+restore parity. No field
 values are emitted in mismatch diagnostics.
 
 The fixture also advances the untouched PostgreSQL message sequence to its

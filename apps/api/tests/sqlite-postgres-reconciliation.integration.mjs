@@ -20,8 +20,8 @@ const comparisons = {
  balances: 'SELECT user_id,SUM(delta) AS balance FROM point_ledger GROUP BY user_id ORDER BY user_id',
 };
 const fixtures = [
- "INSERT INTO users(id,name,email,nric_digest,created) VALUES ('fixture-a','Test A','a@example.invalid','fixture-digest-a',1),('fixture-b','Test B','b@example.invalid','fixture-digest-b',2)",
- "INSERT INTO conversations(id,creator,target_email,recipient,created) VALUES ('fixture-thread','fixture-a','b@example.invalid','fixture-b',3)",
+ "INSERT INTO users(id,name,email,nric_digest,created) VALUES ('fixture-a','Test A','a@example.invalid','fixture-digest-a',1),('fixture-b','Test B','b@example.invalid','fixture-digest-b',2),('fixture-c','Test C','c@example.invalid','fixture-digest-c',2)",
+ "INSERT INTO conversations(id,creator,target_email,recipient,created) VALUES ('fixture-thread','fixture-a','b@example.invalid','fixture-b',3),('fixture-pending','fixture-a','c@example.invalid',NULL,3)",
  "INSERT INTO messages(seq,id,conversation,sender,ciphertext,created) VALUES (9007199254740992,'fixture-msg-a','fixture-thread','fixture-a','fixture-cipher-a',9007199254740992),(9007199254740993,'fixture-msg-b','fixture-thread','fixture-b','fixture-cipher-b',9007199254740993)",
  "INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,session_id,payment_id,status,created) VALUES ('fixture-order-a','fixture-a','fixture-test',100,500,'fixture','fixture-session-a','fixture-payment-a','paid',1),('fixture-order-b','fixture-b','fixture-test',100,500,'fixture','fixture-session-b','fixture-payment-b','paid',2)",
  "INSERT INTO point_reversals(payment_id,created) VALUES ('fixture-payment-a',4)",
@@ -48,6 +48,10 @@ const normal = rows => rows.map(row=>Object.fromEntries(Object.entries(row).map(
 // bad reference in both fixture stores is not a successful reconciliation.
 const invalidLedgerOwnership=`SELECT 1 FROM point_ledger l LEFT JOIN point_orders o ON o.id=l.order_id
  WHERE o.id IS NULL OR o.user_id IS NULL OR l.user_id IS NULL OR o.user_id<>l.user_id LIMIT 1`;
+// Both relay versions require acceptance and a participant as sender.
+// Compare only the existence of bad rows, never content or identifiers.
+const invalidMessageMembership=`SELECT 1 FROM messages m LEFT JOIN conversations c ON c.id=m.conversation
+ WHERE c.id IS NULL OR c.recipient IS NULL OR (m.sender<>c.creator AND m.sender<>c.recipient) LIMIT 1`;
 async function differingRelations(sqlite,db) {
  const different=[];
  for(const [label,sql] of Object.entries(comparisons)){
@@ -57,6 +61,8 @@ async function differingRelations(sqlite,db) {
  }
  if(sqlite.prepare(invalidLedgerOwnership).get())different.push('sqliteLedgerOwnership');
  if((await db.query(invalidLedgerOwnership)).rowCount)different.push('postgresLedgerOwnership');
+ if(sqlite.prepare(invalidMessageMembership).get())different.push('sqliteMessageMembership');
+ if((await db.query(invalidMessageMembership)).rowCount)different.push('postgresMessageMembership');
  return different;
 }
 // Compare metadata only. New source tables and new columns on either mapped
@@ -167,10 +173,35 @@ test('synthetic SQLite and PostgreSQL reconciliation detects row drift even when
      "UPDATE point_reversals SET created=4 WHERE payment_id='fixture-payment-a'"],
   ]){
    assert.equal((await db.query(alter)).rowCount,1);
-   assert.deepEqual(await differingRelations(legacy,db),[label]);
+   // Clearing this fixture's recipient also invalidates its stored messages.
+   assert.deepEqual(await differingRelations(legacy,db),label==='conversations'
+    ?['conversations','postgresMessageMembership']:[label]);
    assert.equal((await db.query(restore)).rowCount,1);
    assert.deepEqual(await differingRelations(legacy,db),[]);
   }
+  // Compare application membership independently from equal rows and foreign keys.
+  const unrelatedSender="UPDATE messages SET sender='fixture-c' WHERE id='fixture-msg-b'";
+  const restoreSender="UPDATE messages SET sender='fixture-b' WHERE id='fixture-msg-b'";
+  legacy.exec(unrelatedSender);
+  assert.deepEqual(await differingRelations(legacy,db),['messages','sqliteMessageMembership']);
+  assert.equal((await db.query(unrelatedSender)).rowCount,1);
+  assert.deepEqual(await differingRelations(legacy,db),['sqliteMessageMembership','postgresMessageMembership']);
+  legacy.exec(restoreSender);
+  assert.deepEqual(await differingRelations(legacy,db),['messages','postgresMessageMembership']);
+  assert.equal((await db.query(restoreSender)).rowCount,1);
+  assert.deepEqual(await differingRelations(legacy,db),[]);
+
+  // An empty pending conversation is valid; a pending conversation with
+  // messages must not reconcile even if both sides agree.
+  const unaccept="UPDATE conversations SET recipient=NULL WHERE id='fixture-thread'";
+  const reaccept="UPDATE conversations SET recipient='fixture-b' WHERE id='fixture-thread'";
+  legacy.exec(unaccept);
+  assert.equal((await db.query(unaccept)).rowCount,1);
+  assert.deepEqual(await differingRelations(legacy,db),['sqliteMessageMembership','postgresMessageMembership']);
+  legacy.exec(reaccept);
+  assert.equal((await db.query(reaccept)).rowCount,1);
+  assert.deepEqual(await differingRelations(legacy,db),[]);
+
   const swap="UPDATE point_ledger SET user_id=CASE id WHEN 'fixture-credit-a' THEN 'fixture-b' ELSE 'fixture-a' END WHERE id IN ('fixture-credit-a','fixture-credit-b')";
   const restore="UPDATE point_ledger SET user_id=CASE id WHEN 'fixture-credit-a' THEN 'fixture-a' ELSE 'fixture-b' END WHERE id IN ('fixture-credit-a','fixture-credit-b')";
   assert.equal((await db.query(swap)).rowCount,2);
