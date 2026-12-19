@@ -176,7 +176,9 @@
       ],
       "platform": "all",
       "acceptance": "Verified consent, revocation, age restrictions and denied-access tests.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: standalone Chromium preview used only synthetic guardian relationships and matching mock acknowledgements for class-activity consent. An explicit Allow or Withdraw choice was required; unconfirmed updates left the previous state unchanged and successful acknowledgements updated only the selected relationship. No learner details, real consent, deployed UI, authorization changes or client acceptance."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
