@@ -95,9 +95,21 @@ export function PushPermissionOnboarding({token,account,request}:{token:string;a
   let active=true;
   const refresh=()=>{if(!active||dismissed)return;const current=browserPermission();setPermission(current);if(current==='granted'&&document.visibilityState==='visible')void register().catch(()=>{})};
   const preference=()=>{try{setDismissed(localStorage.getItem(key)==='yes')}catch{}};window.addEventListener('schoolday-push-preference',preference);
+  // A browser settings event updates the setup card only. Keep push
+  // registration on its existing refresh and explicit consent paths.
+  const updatePermission=()=>{if(active&&!dismissed)setPermission(browserPermission())};
+  const stopPermissionObserver=dismissed?undefined:observeBrowserNotificationPermission(navigator.permissions,updatePermission);
+  window.addEventListener('focus',updatePermission);
   refresh();window.addEventListener('online',refresh);document.addEventListener('visibilitychange',refresh);
   const timer=window.setInterval(refresh,60000);
-  return()=>{active=false;window.removeEventListener('schoolday-push-preference',preference);window.removeEventListener('online',refresh);document.removeEventListener('visibilitychange',refresh);clearInterval(timer)};
+  return()=>{
+   active=false;stopPermissionObserver?.();
+   window.removeEventListener('focus',updatePermission);
+   window.removeEventListener('schoolday-push-preference',preference);
+   window.removeEventListener('online',refresh);
+   document.removeEventListener('visibilitychange',refresh);
+   clearInterval(timer);
+  };
  },[token,dismissed]);
  async function requestPermission(){
   const current=browserPermission();setPermission(current);

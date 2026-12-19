@@ -164,7 +164,18 @@ try{
  const onboarding=await context.newPage();
  onboarding.on('pageerror',error=>errors.push(error.message));
  await onboarding.goto(new URL(html+'?onboarding=1',origin).href);
- await onboarding.getByRole('region',{name:'Notification setup'}).waitFor();
+ const setup=onboarding.getByRole('region',{name:'Notification setup'});
+ await setup.waitFor();
+ const enable=setup.getByRole('button',{name:'Enable notifications',exact:true});
+ await onboarding.evaluate(()=>window.fixturePermission('denied','permissionchange'));
+ await setup.getByText('Allow notifications in browser site settings.').waitFor({timeout:3000});
+ await onboarding.evaluate(()=>window.fixturePermission('default','focus'));
+ await enable.waitFor();
+ await onboarding.evaluate(()=>{window.fixtureReady();window.fixturePermission('granted','permissionchange')});
+ await setup.waitFor({state:'detached'});
+ await onboarding.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.deepEqual(await onboarding.evaluate(()=>window.fixture()),{prompts:0,lookups:0,registrations:0,waiting:false});
+
  await onboarding.evaluate(()=>{
   window.fixtureReady();window.holdFixtureSubscription=true;
   window.fixturePermission('granted','visibilitychange');
