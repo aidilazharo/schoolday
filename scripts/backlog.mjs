@@ -38,7 +38,7 @@ const runnerBlockers=t=>[
 const ready=b.tasks.filter(t=>!runnerBlockers(t).length).sort((a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id));
 const queues=Object.fromEntries([...supportedPlatforms].map(p=>[p,ready.filter(t=>t.platform===p).map(t=>t.id)]));
 const args=process.argv.slice(2);
-const modes=['--next','--implementation-plan','--completion-plan','--parallel-plan'];
+const modes=['--next','--implementation-plan','--completion-plan','--parallel-plan','--internal-plan'];
 const requestedModes=args.filter(a=>modes.includes(a)||a.startsWith('--explain='));
 const platforms=args.filter(a=>a.startsWith('--platform='));
 const exclusions=args.filter(a=>a.startsWith('--exclude='));
@@ -48,22 +48,43 @@ const mode=requestedModes[0]?.startsWith('--explain=')?'--explain':requestedMode
 if(platforms.length>1)throw Error('Choose a single platform');
 const platform=platforms[0]?.slice('--platform='.length);
 if(platform!==undefined&&!Object.hasOwn(queues,platform))throw Error('Invalid platform');
-if(platform!==undefined&&['--completion-plan','--parallel-plan','--explain'].includes(mode))throw Error('--platform is not supported for this plan');
+if(platform!==undefined&&['--completion-plan','--parallel-plan','--internal-plan','--explain'].includes(mode))throw Error('--platform is not supported for this plan');
 if(exclusions.length&&mode!=='--parallel-plan')throw Error('--exclude requires --parallel-plan');
 const selected=platform?ready.filter(t=>t.platform===platform):ready;
-if(mode==='--parallel-plan'){
+if(mode==='--parallel-plan'||mode==='--internal-plan'){
+ const internal=mode==='--internal-plan';
+ const approval=internal?b.internalDevelopment:undefined;
+ const allowed=approval?.allowedClosedPrerequisites??[];
+ if(internal&&approval&&(approval.approvedBy!=='owner'||approval.scope!=='manual_internal_development_and_tests_only'||
+  !Array.isArray(allowed)||new Set(allowed).size!==allowed.length||allowed.some(id=>!ids.has(id))))
+  throw Error('Invalid internal development approval');
+ // A deferred closure can unblock manual implementation planning only.
+ // A reopened task is an ordinary unfinished prerequisite again.
+ const deferred=new Set(allowed.filter(id=>closed(byId.get(id))));
  // Reports dependencies, not permission to run a task or publish. Existing
  // runner eligibility and authorization are deliberately not changed.
  const requestedExclusions=new Set(exclusions.flatMap(a=>a.slice('--exclude='.length).split(',')));
  for(const id of requestedExclusions)if(!ids.has(id))throw Error('Invalid excluded task '+id);
- const exclude=new Set([...requestedExclusions,...closedWithoutVerification]);
+ const exclude=new Set([...requestedExclusions,...closedWithoutVerification.filter(id=>!deferred.has(id))]);
  const order=(a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
  const open=b.tasks.filter(openTask).sort(order);
- const finished=new Set(b.tasks.filter(done).map(t=>t.id));
+ const finished=new Set([...b.tasks.filter(done).map(t=>t.id),...deferred]);
  const waiting=new Map(open.filter(t=>!exclude.has(t.id)).map(t=>[t.id,t]));
+ const followUnverified=new Map();
+ function deferredPrerequisites(id){
+  const task=byId.get(id);
+  if(done(task))return [];
+  if(!followUnverified.has(id)){
+   const upstream=new Set(task.dependsOn.flatMap(deferredPrerequisites));
+   if(deferred.has(id))upstream.add(id);
+   followUnverified.set(id,[...upstream].sort());
+  }
+  return followUnverified.get(id);
+ }
  const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,
   unmetDependencies:t.dependsOn.filter(id=>!done(byId.get(id))),
-  action:t.status==='in_progress'?'already_in_progress':t.implementationStatus==='acceptance_pending'?'acceptance_review':ready.includes(t)?'runner_eligible':'operator_review'});
+  ...(internal?{deferredVerificationPrerequisites:deferredPrerequisites(t.id)}:{}),
+  action:internal&&t.status==='blocked'?'blocked':t.status==='in_progress'?'already_in_progress':t.implementationStatus==='acceptance_pending'?'acceptance_review':internal?'internal_development_review':ready.includes(t)?'runner_eligible':'operator_review'});
  const waves=[];
  while(waiting.size){
   const wave=[...waiting.values()].filter(t=>t.dependsOn.every(d=>finished.has(d)));
@@ -93,7 +114,11 @@ if(mode==='--parallel-plan'){
   return exclusionsById.get(id);
  }
  const blockedByExcluded=[...waiting.values()].map(t=>({...summarize(t),excludedPrerequisites:excludedPrerequisites(t.id)}));
- console.log(JSON.stringify({open:open.length,closedWithoutVerification,excluded:open.filter(t=>requestedExclusions.has(t.id)).map(t=>t.id),
+ if(internal){
+  console.log(JSON.stringify({mode:'manual_internal_development_only',open:open.length,
+   deferredClosedPrerequisites:[...deferred],readyForInternalReview:readyNow,
+   afterInternalPrerequisites:waves,blockedByUnapprovedClosure:blockedByExcluded},null,2));
+ }else console.log(JSON.stringify({open:open.length,closedWithoutVerification,excluded:open.filter(t=>requestedExclusions.has(t.id)).map(t=>t.id),
   readyNow,unlocksIfVerified,afterDependencies:waves,blockedByExcluded},null,2));
 }
 else if(mode==='--implementation-plan'){

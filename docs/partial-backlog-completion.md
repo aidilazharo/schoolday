@@ -54,3 +54,22 @@ status and outstanding check categories. The parallel plan excludes it from
 work projections and lists it as an unmet prerequisite for affected tasks;
 reopening it requires a separate decision. Only `verified` or `released` can
 satisfy a dependency.
+
+### Internal development with deferred verification
+
+On December 19, the owner kept SD-001 and the other recorded closures closed
+without verification and allowed their downstream work to proceed with local
+development and internal tests. Real-device and live-service checks will be
+done separately, with any issues reported later.
+
+Use `node scripts/backlog.mjs --internal-plan` to plan that work. This view
+honors only the listed closures in `internalDevelopment`; a closure for a different task is not implicitly approved, and a reopened
+task must be handled as an unfinished prerequisite. It never puts a closed task back in the
+queue. `readyForInternalReview` is the first manual development wave;
+`afterInternalPrerequisites` projects later waves in dependency order. Each
+task still shows its unmet direct dependencies and deferred verification
+prerequisites. Review each task's scope and acceptance individually.
+
+This does not change the ordinary parallel or completion plans, automatic
+runner eligibility, acceptance evidence, or any publishing gate. Internal
+tests must not be reported as physical-device or live-service verification.

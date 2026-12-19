@@ -111,6 +111,20 @@ assert.deepEqual(Object.fromEntries(multiExcluded.blockedByExcluded.map(t=>[t.id
 assert.deepEqual(Object.fromEntries(allParallel.blockedByExcluded.map(t=>[t.id,t.excludedPrerequisites])),expectedBlocked([]));
 console.log('Parallel dependency waves and exclusions validated');
 
+const internalPlanArgs=[planArgs[0],'--internal-plan'];
+const internal=JSON.parse(execFileSync(process.execPath,internalPlanArgs,{encoding:'utf8'}));
+const planned=[internal.readyForInternalReview,...internal.afterInternalPrerequisites].flat();
+assert.equal(internal.mode,'manual_internal_development_only');
+assert.deepEqual([...planned,...internal.blockedByUnapprovedClosure].map(t=>t.id).sort(),
+ b.tasks.filter(t=>!['verified','released','closed_unverified'].includes(t.status)).map(t=>t.id).sort());
+assert.ok(planned.every(t=>t.action!=='runner_eligible'));
+for(const item of planned){
+ assert.deepEqual(item.unmetDependencies,byId.get(item.id).dependsOn.filter(id=>!['verified','released'].includes(byId.get(id).status)));
+ const strictBlockers=allParallel.blockedByExcluded.find(t=>t.id===item.id)?.excludedPrerequisites??[];
+ assert.deepEqual(item.deferredVerificationPrerequisites,strictBlockers.filter(id=>internal.deferredClosedPrerequisites.includes(id)));
+}
+console.log('Internal development view retains unresolved verification and leaves runner eligibility unchanged');
+
 // Refuse an ambiguous or mistyped plan rather than silently returning work
 // that the caller intended to exclude.
 for(const [args,message] of [
@@ -118,6 +132,8 @@ for(const [args,message] of [
  [['--next','--exclude=SD-080'],/requires --parallel-plan/],
  [['--parallel-plan','--next'],/single backlog plan mode/],
  [['--parallel-plan','--platform=web'],/not supported/],
+ [['--internal-plan','--platform=web'],/not supported/],
+ [['--internal-plan','--exclude=SD-001'],/requires --parallel-plan/],
  [['--next','--platform='],/Invalid platform/],
  [['--next','--platform=web','--platform=ios'],/single platform/],
 ]){
@@ -197,9 +213,13 @@ try{
   task('SD-012',{platform:'ios'}),
   task('SD-013',{status:'closed_unverified',closure:{verification:'not_performed',previousStatus:'partial',outstandingChecks:['real_device']}}),
   task('SD-014',{dependsOn:['SD-013']}),
+  task('SD-015',{dependsOn:['SD-014']}),
+  task('SD-016',{status:'closed_unverified',closure:{verification:'not_performed',previousStatus:'partial',outstandingChecks:['real_device']}}),
+  task('SD-017',{dependsOn:['SD-016']}),
+  task('SD-018',{dependsOn:['SD-014','SD-017']}),
 
  ];
- writeFileSync(join(fixtureDir,'.memory','implementation-backlog.json'),JSON.stringify({...b,tasks}));
+ writeFileSync(join(fixtureDir,'.memory','implementation-backlog.json'),JSON.stringify({...b,internalDevelopment:{...b.internalDevelopment,allowedClosedPrerequisites:['SD-013']},tasks}));
  const run=(...args)=>JSON.parse(execFileSync(process.execPath,[script,...args],{encoding:'utf8'}));
  assert.deepEqual(run().ready,['SD-001','SD-011','SD-012']);
  assert.deepEqual(run().queues,{web:['SD-001'],android:['SD-011'],ios:['SD-012']});
@@ -209,12 +229,25 @@ try{
  assert.equal(run('--next','--platform=ios').id,'SD-012');
  assert.deepEqual(run('--implementation-plan').authorizedNow.map(t=>t.id),['SD-001','SD-011','SD-012']);
  const manifest=run('--parallel-plan');
- assert.deepEqual(run().closedWithoutVerification,['SD-013']);
- assert.deepEqual(manifest.closedWithoutVerification,['SD-013']);
+ assert.deepEqual(run().closedWithoutVerification,['SD-013','SD-016']);
+ assert.deepEqual(manifest.closedWithoutVerification,['SD-013','SD-016']);
  assert.equal(manifest.readyNow.some(t=>t.id==='SD-013'||t.id==='SD-014'),false);
  assert.deepEqual(manifest.blockedByExcluded.find(t=>t.id==='SD-014').excludedPrerequisites,['SD-013']);
  assert.equal(run('--explain=SD-013').action,'closed_unverified');
  assert.deepEqual(run('--explain=SD-014').unfinishedPrerequisites.map(t=>[t.id,t.action]),[['SD-013','closed_unverified']]);
+
+ const development=run('--internal-plan');
+ assert.deepEqual(development.deferredClosedPrerequisites,['SD-013']);
+ const child=development.readyForInternalReview.find(t=>t.id==='SD-014');
+ assert.deepEqual(child.unmetDependencies,['SD-013']);
+ assert.deepEqual(child.deferredVerificationPrerequisites,['SD-013']);
+ assert.equal(child.action,'internal_development_review');
+ assert.equal(development.readyForInternalReview.some(t=>t.id==='SD-013'||t.id==='SD-015'||t.id==='SD-017'),false);
+ assert.deepEqual(development.afterInternalPrerequisites.flat().find(t=>t.id==='SD-015').deferredVerificationPrerequisites,['SD-013']);
+ assert.deepEqual(development.blockedByUnapprovedClosure.find(t=>t.id==='SD-018').excludedPrerequisites,['SD-016']);
+ assert.deepEqual(development.blockedByUnapprovedClosure.find(t=>t.id==='SD-018').deferredVerificationPrerequisites,['SD-013']);
+ assert.deepEqual(run('--explain=SD-014').runnerBlockers,['prerequisites_unverified']);
+ assert.ok(run('--completion-plan').items.every(t=>t.id!=='SD-013'||t.status==='closed_unverified'));
 
  for(const id of ['SD-009','SD-010']){
   assert.equal(manifest.readyNow.find(t=>t.id===id)?.action,'operator_review');
@@ -234,6 +267,16 @@ try{
    ['SD-002',['auto_eligibility_disabled']],['SD-006',['prerequisites_unverified']],
   ]);
  }
+ const tracker=join(fixtureDir,'.memory','implementation-backlog.json');
+ const approved=b.internalDevelopment;
+ writeFileSync(tracker,JSON.stringify({...b,internalDevelopment:{...approved,allowedClosedPrerequisites:['SD-999']},tasks}));
+ assert.throws(()=>execFileSync(process.execPath,[script,'--internal-plan'],{encoding:'utf8',stdio:'pipe'}),/Invalid internal development approval/);
+ const reopened=tasks.map(t=>t.id==='SD-013'?{...t,status:'partial'}:t);
+ writeFileSync(tracker,JSON.stringify({...b,internalDevelopment:{...approved,allowedClosedPrerequisites:['SD-013']},tasks:reopened}));
+ const reopenedPlan=run('--internal-plan');
+ assert.deepEqual(reopenedPlan.deferredClosedPrerequisites,[]);
+ assert.ok(reopenedPlan.readyForInternalReview.some(t=>t.id==='SD-013'));
+ assert.ok(!reopenedPlan.readyForInternalReview.some(t=>t.id==='SD-014'));
 }finally{rmSync(fixtureDir,{recursive:true,force:true})}
 console.log('Automatic runner eligibility reasons match the read-only planner');
 
