@@ -1686,7 +1686,7 @@
       "area": "Privacy",
       "title": "Location sharing",
       "priority": "P1",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-004",
         "SD-005",
@@ -1694,7 +1694,9 @@
       ],
       "platform": "Android + iOS + web + API",
       "acceptance": "Explicit one-time sharing, approximate option, preview and recipient confirmation, age-appropriate restrictions, no background tracking by default, retention/deletion and denial fallback.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: isolated web preview used fixed fictional districts, places and recipients. Local Chromium verified approximate-only payloads by default, explicit exact opt-in, reconfirmation after changes, matching mock acknowledgement, and cancellation ignoring earlier responses. No device location, maps, contacts, real consent, persistence, transport, native access or service was used."
+      ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": false
     },
