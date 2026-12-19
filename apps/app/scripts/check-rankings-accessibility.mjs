@@ -22,18 +22,32 @@ const server = await createServer({
       return `
         import {createElement} from 'react';
         import {createRoot} from 'react-dom/client';
-        import {LiveLeaderboard} from '/src/LiveLeaderboard.tsx';
+        import {LiveLeaderboard,PublicNameSetting} from '/src/LiveLeaderboard.tsx';
         import '/src/style.css';
         import '/src/live.css';
         const leader={id:'local',fullName:'Fictional Student With a Very Long Name',rank:10,points:123456789,
           publicProfile:false,primaryInstitution:{id:'local-school',name:'Sample Institution'}};
         const root='/v1/auth/awards/leaderboard';
-        createRoot(document.getElementById('root')).render(createElement(LiveLeaderboard,
-          {token:'fictional',request:async(path)=> {
-            if(path===root)return {automatic:true,leaders:[leader]};
-            if(path===root+'/profile/local')return {profile:leader};
-            throw new Error('Unexpected fixture path');
-          }}));
+        const replacement={id:'fake-mrsm',name:'Maktab Rendah Sains MARA Bukit Contoh'};
+        const names=Array.from({length:120},(_,i)=>({id:'fake-'+i,name:'Example School '+i}));
+        let saved={id:'fake-uia',name:'Universiti Islam Antarabangsa Malaysia (UIA / UIAM)'};
+        window.savedInstitutionWrites=[];
+        async function request(path,body,token){
+          if(path===root)return {automatic:true,leaders:[leader],publicProfileEligible:true,publicProfileEnabled:false};
+          if(path===root+'/profile/local')return {profile:leader};
+          if(path==='/v1/institutions/MY')return {institutions:[...names,replacement]};
+          if(path===root+'/primary-institution'&&token==='fictional'){
+            if(body){
+              window.savedInstitutionWrites.push(body.primaryInstitutionId);
+              saved=body.primaryInstitutionId===null?null:replacement;
+            }
+            return {primaryInstitution:saved};
+          }
+          throw new Error('Unexpected fixture path');
+        }
+        createRoot(document.getElementById('root')).render(createElement('div',null,
+          createElement(LiveLeaderboard,{token:'fictional',request}),
+          createElement(PublicNameSetting,{token:'fictional',request})));
       `;
     }
   }]
@@ -62,8 +76,34 @@ try {
   }
   await button.click();
   await page.getByRole('heading',{name:'Ranking details'}).waitFor();
-  assert.equal(await page.getByRole('heading',{name:'Public profile'}).count(),0);
-  console.log('Ranking layout, full accessible row label, and existing detail route passed.');
+  assert.equal(await page.getByRole('region',{name:'Top ten rankings'}).getByRole('heading',{name:'Public profile'}).count(),0);
+  const select=page.getByRole('combobox',{name:'Primary institution'});
+  const search=page.getByRole('searchbox',{name:'Search institutions'});
+  const save=page.getByRole('button',{name:'Save institution'});
+  await select.waitFor();
+  assert.equal(await select.inputValue(),'fake-uia','Saved school must remain selected when absent from the directory response');
+  assert.equal(await select.locator('option:checked').textContent(),'UNIVERSITI ISLAM ANTARABANGSA MALAYSIA');
+  assert.ok((await select.locator('option').count())<=101,'Directory cap excludes the empty option');
+  assert.ok(await save.isDisabled());
+  await search.fill('MRSM Bukit Contoh');
+  await select.getByRole('option',{name:'MRSM Bukit Contoh'}).waitFor({state:'attached'});
+  assert.equal(await select.inputValue(),'fake-uia');
+  assert.deepEqual(await page.evaluate(()=>window.savedInstitutionWrites),[]);
+  await select.selectOption('fake-mrsm');
+  await save.click();
+  await page.getByRole('status').filter({hasText:'Primary institution saved.'}).waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.savedInstitutionWrites),['fake-mrsm']);
+  assert.equal(await select.inputValue(),'fake-mrsm');
+  await search.fill('absent query');
+  assert.equal(await select.inputValue(),'fake-mrsm');
+  await select.selectOption('');
+  await save.click();
+  await save.waitFor();
+  assert.deepEqual(await page.evaluate(()=>window.savedInstitutionWrites),['fake-mrsm',null]);
+  assert.equal(await select.inputValue(),'');
+  assert.ok(await save.isDisabled());
+  assert.equal(await select.getByRole('option',{name:'MRSM Bukit Contoh'}).count(),0);
+  console.log('Ranking layout, accessible row label, and primary-institution selection passed.');
 } finally {
   await browser?.close();
   await server.close();
