@@ -7,6 +7,14 @@ const b=JSON.parse(readFileSync(new URL('../.memory/implementation-backlog.json'
 const output=JSON.parse(execFileSync(process.execPath,[new URL('./backlog.mjs',import.meta.url).pathname],{encoding:'utf8'}));
 const byId=new Map(b.tasks.map(t=>[t.id,t]));
 assert.equal(output.total,b.tasks.length);
+const isClosed=t=>t.status==='closed_unverified';
+const closureIds=b.tasks.filter(isClosed).map(t=>t.id);
+assert.deepEqual(output.closedWithoutVerification,closureIds);
+assert.equal(output.open,b.tasks.filter(t=>!['verified','released','closed_unverified'].includes(t.status)).length);
+for(const t of b.tasks.filter(isClosed)){
+ assert.equal(t.closure.verification,'not_performed');
+ assert.ok(!output.ready.includes(t.id));
+}
 assert.equal(b.policy.autoMerge,true);
 for(const id of output.ready){
  const t=byId.get(id);
@@ -47,8 +55,9 @@ const allParallel=JSON.parse(execFileSync(process.execPath,planArgs,{encoding:'u
 const storeExcluded=JSON.parse(execFileSync(process.execPath,[...planArgs,'--exclude=SD-080'],{encoding:'utf8'}));
 for(const plan of [allParallel,storeExcluded]){
  const verified=new Set(b.tasks.filter(t=>['verified','released'].includes(t.status)).map(t=>t.id));
- const tracked=b.tasks.filter(t=>!verified.has(t.id));
+ const tracked=b.tasks.filter(t=>!verified.has(t.id)&&!isClosed(t));
  assert.equal(plan.open,tracked.length);
+ assert.deepEqual(plan.closedWithoutVerification,closureIds);
  assert.deepEqual(Object.keys(plan.unlocksIfVerified),plan.readyNow.map(x=>x.id));
  for(const item of plan.readyNow){
   const expected=tracked.filter(t=>!plan.excluded.includes(t.id)&&t.dependsOn.includes(item.id)&&
@@ -67,12 +76,12 @@ for(const plan of [allParallel,storeExcluded]){
  }
  assert.deepEqual([...ids,...plan.excluded,...plan.blockedByExcluded.map(t=>t.id)].sort(),tracked.map(t=>t.id).sort());
 }
-assert.deepEqual(storeExcluded.excluded,byId.get('SD-080').status==='verified'||byId.get('SD-080').status==='released'?[]:['SD-080']);
+assert.deepEqual(storeExcluded.excluded,['verified','released','closed_unverified'].includes(byId.get('SD-080').status)?[]:['SD-080']);
 assert.throws(()=>execFileSync(process.execPath,[...planArgs,'--exclude=SD-999'],{encoding:'utf8',stdio:'pipe'}),/Invalid excluded task/);
 // Excluding an unfinished direct prerequisite leaves its dependants waiting.
 const withoutIdentity=JSON.parse(execFileSync(process.execPath,[...planArgs,'--exclude=SD-001'],{encoding:'utf8'}));
 if(!['verified','released'].includes(byId.get('SD-001').status)){
- for(const t of b.tasks.filter(t=>t.dependsOn.includes('SD-001')&&!['verified','released'].includes(t.status))){
+ for(const t of b.tasks.filter(t=>t.dependsOn.includes('SD-001')&&!['verified','released','closed_unverified'].includes(t.status))){
   assert.ok(withoutIdentity.blockedByExcluded.some(item=>item.id===t.id));
  }
 }
@@ -80,28 +89,26 @@ if(!['verified','released'].includes(byId.get('SD-001').status)){
 // prerequisite is already satisfied even when its ID was passed to --exclude.
 const excludeIds=['SD-001','SD-002','SD-004','SD-080'];
 const multiExcluded=JSON.parse(execFileSync(process.execPath,[...planArgs,'--exclude='+excludeIds.join(',')],{encoding:'utf8'}));
-const expectedExcludedBy=new Map();
 const unfinished=b.tasks.filter(t=>!['verified','released'].includes(t.status));
-for(const id of excludeIds.filter(id=>unfinished.some(t=>t.id===id))){
- const affected=new Set([id]);
- let size;
- do{
-  size=affected.size;
-  for(const t of unfinished)if(t.dependsOn.some(d=>affected.has(d)))affected.add(t.id);
- }while(affected.size!==size);
- for(const dependant of affected){
-  if(excludeIds.includes(dependant))continue;
-  const causes=expectedExcludedBy.get(dependant)??[];
-  causes.push(id);
-  expectedExcludedBy.set(dependant,causes);
+function expectedBlocked(exclusions){
+ const skip=new Set([...exclusions,...closureIds]),expected=new Map();
+ for(const id of [...skip].sort().filter(id=>unfinished.some(t=>t.id===id))){
+  const affected=new Set([id]);
+  let size;
+  do{
+   size=affected.size;
+   for(const t of unfinished)if(t.dependsOn.some(d=>affected.has(d)))affected.add(t.id);
+  }while(affected.size!==size);
+  for(const dependant of affected){
+   if(skip.has(dependant))continue;
+   const causes=expected.get(dependant)??[];
+   causes.push(id);expected.set(dependant,causes);
+  }
  }
+ return Object.fromEntries(expected);
 }
-assert.deepEqual(Object.fromEntries(multiExcluded.blockedByExcluded.map(item=>[item.id,item.excludedPrerequisites])),
- Object.fromEntries(expectedExcludedBy));
-if(expectedExcludedBy.get('SD-005')?.length===2){
- assert.deepEqual(multiExcluded.blockedByExcluded.find(t=>t.id==='SD-005').excludedPrerequisites,['SD-001','SD-004']);
-}
-assert.deepEqual(allParallel.blockedByExcluded,[]);
+assert.deepEqual(Object.fromEntries(multiExcluded.blockedByExcluded.map(t=>[t.id,t.excludedPrerequisites])),expectedBlocked(excludeIds));
+assert.deepEqual(Object.fromEntries(allParallel.blockedByExcluded.map(t=>[t.id,t.excludedPrerequisites])),expectedBlocked([]));
 console.log('Parallel dependency waves and exclusions validated');
 
 // Refuse an ambiguous or mistyped plan rather than silently returning work
@@ -141,11 +148,12 @@ for(const id of ['SD-001','SD-002','SD-025','SD-048']){
  for(const item of view.unfinishedPrerequisites){
   for(const parent of item.unmetDependencies)assert.ok(position.get(parent)<position.get(item.id));
  }
- const downstream=b.tasks.filter(t=>!complete(t)&&t.dependsOn.includes(id));
+ const downstream=b.tasks.filter(t=>!complete(t)&&!isClosed(t)&&t.dependsOn.includes(id));
  assert.deepEqual(view.directDependants.map(t=>t.id).sort(),downstream.map(t=>t.id).sort());
  const unlocks=complete(task)?[]:downstream.filter(t=>t.dependsOn.every(d=>d===id||complete(byId.get(d)))).map(t=>t.id);
  assert.deepEqual(view.unlocksIfVerified.sort(),unlocks.sort());
  if(complete(task))assert.equal(view.action,'complete');
+ else if(isClosed(task)){assert.equal(view.action,'closed_unverified');assert.deepEqual(view.closure,task.closure)}
  else if(task.dependsOn.some(d=>!complete(byId.get(d))))assert.equal(view.action,'prerequisites');
  else if(task.implementationStatus==='acceptance_pending')assert.equal(view.action,'acceptance_review');
  else if(output.ready.includes(id))assert.equal(view.action,'runner_eligible');
@@ -187,6 +195,9 @@ try{
   task('SD-010',{platform:'web-preview',priority:'P0'}),
   task('SD-011',{platform:'android'}),
   task('SD-012',{platform:'ios'}),
+  task('SD-013',{status:'closed_unverified',closure:{verification:'not_performed',previousStatus:'partial',outstandingChecks:['real_device']}}),
+  task('SD-014',{dependsOn:['SD-013']}),
+
  ];
  writeFileSync(join(fixtureDir,'.memory','implementation-backlog.json'),JSON.stringify({...b,tasks}));
  const run=(...args)=>JSON.parse(execFileSync(process.execPath,[script,...args],{encoding:'utf8'}));
@@ -198,6 +209,13 @@ try{
  assert.equal(run('--next','--platform=ios').id,'SD-012');
  assert.deepEqual(run('--implementation-plan').authorizedNow.map(t=>t.id),['SD-001','SD-011','SD-012']);
  const manifest=run('--parallel-plan');
+ assert.deepEqual(run().closedWithoutVerification,['SD-013']);
+ assert.deepEqual(manifest.closedWithoutVerification,['SD-013']);
+ assert.equal(manifest.readyNow.some(t=>t.id==='SD-013'||t.id==='SD-014'),false);
+ assert.deepEqual(manifest.blockedByExcluded.find(t=>t.id==='SD-014').excludedPrerequisites,['SD-013']);
+ assert.equal(run('--explain=SD-013').action,'closed_unverified');
+ assert.deepEqual(run('--explain=SD-014').unfinishedPrerequisites.map(t=>[t.id,t.action]),[['SD-013','closed_unverified']]);
+
  for(const id of ['SD-009','SD-010']){
   assert.equal(manifest.readyNow.find(t=>t.id===id)?.action,'operator_review');
   assert.equal(run('--explain='+id).action,'operator_review');

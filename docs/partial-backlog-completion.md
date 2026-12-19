@@ -43,3 +43,14 @@ eligibility, acceptance or implementation state, status, priority, or pending
 prerequisites. An empty list means only that the task is eligible under the
 backlog filter; it does not confer approval or start work. The command does
 not alter the backlog, run jobs, or publish anything.
+
+### Owner-closed tasks without verification
+
+`closed_unverified` means the owner removed a task from the active work queue
+without running its outstanding device, live-service, or store checks. It
+is **not** a passing acceptance result, a release marker, or completion of a
+dependency. The task keeps its acceptance text, existing evidence, previous
+status and outstanding check categories. The parallel plan excludes it from
+work projections and lists it as an unmet prerequisite for affected tasks;
+reopening it requires a separate decision. Only `verified` or `released` can
+satisfy a dependency.

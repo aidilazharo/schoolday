@@ -20,6 +20,9 @@ function visit(id){
 }
 for(const id of ids)visit(id);
 const done=t=>['verified','released'].includes(t.status);
+const closed=t=>t.status==='closed_unverified';
+const openTask=t=>!done(t)&&!closed(t);
+const closedWithoutVerification=b.tasks.filter(closed).map(t=>t.id);
 const supportedPlatforms=new Set(['web','android','ios']);
 // Report the very same conditions used to build the runner queue, so the
 // explanation cannot accidentally imply permission the queue does not have.
@@ -51,10 +54,11 @@ const selected=platform?ready.filter(t=>t.platform===platform):ready;
 if(mode==='--parallel-plan'){
  // Reports dependencies, not permission to run a task or publish. Existing
  // runner eligibility and authorization are deliberately not changed.
- const exclude=new Set(exclusions.flatMap(a=>a.slice('--exclude='.length).split(',')));
- for(const id of exclude)if(!ids.has(id))throw Error('Invalid excluded task '+id);
+ const requestedExclusions=new Set(exclusions.flatMap(a=>a.slice('--exclude='.length).split(',')));
+ for(const id of requestedExclusions)if(!ids.has(id))throw Error('Invalid excluded task '+id);
+ const exclude=new Set([...requestedExclusions,...closedWithoutVerification]);
  const order=(a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
- const open=b.tasks.filter(t=>!done(t)).sort(order);
+ const open=b.tasks.filter(openTask).sort(order);
  const finished=new Set(b.tasks.filter(done).map(t=>t.id));
  const waiting=new Map(open.filter(t=>!exclude.has(t.id)).map(t=>[t.id,t]));
  const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,
@@ -89,7 +93,7 @@ if(mode==='--parallel-plan'){
   return exclusionsById.get(id);
  }
  const blockedByExcluded=[...waiting.values()].map(t=>({...summarize(t),excludedPrerequisites:excludedPrerequisites(t.id)}));
- console.log(JSON.stringify({open:open.length,excluded:open.filter(t=>exclude.has(t.id)).map(t=>t.id),
+ console.log(JSON.stringify({open:open.length,closedWithoutVerification,excluded:open.filter(t=>requestedExclusions.has(t.id)).map(t=>t.id),
   readyNow,unlocksIfVerified,afterDependencies:waves,blockedByExcluded},null,2));
 }
 else if(mode==='--implementation-plan'){
@@ -114,7 +118,7 @@ else if(mode==='--completion-plan'){
  const items=ordered.map(t=>{
   const unmet=t.dependsOn.filter(d=>!done(byId.get(d)));
   return {id:t.id,title:t.title,priority:t.priority,status:t.status,platform:t.platform,partialTarget:t.status==='partial',unmetDependencies:unmet,
-    action:unmet.length?'prerequisites':t.implementationStatus==='acceptance_pending'?'acceptance_review':ready.some(r=>r.id===t.id)?'authorized_implementation':'operator_review',
+    action:closed(t)?'closed_unverified':unmet.length?'prerequisites':t.implementationStatus==='acceptance_pending'?'acceptance_review':ready.some(r=>r.id===t.id)?'authorized_implementation':'operator_review',
     acceptance:t.acceptance,remaining:t.remaining??null,evidenceCount:t.evidence.length};
  });
  console.log(JSON.stringify({partialTargets:partial.length,dependencyReady:items.filter(t=>t.partialTarget&&!t.unmetDependencies.length).length,additionalPrerequisites:items.filter(t=>!t.partialTarget).length,items},null,2));
@@ -127,7 +131,7 @@ else if(mode==='--explain'){
  const order=(a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
  const unmet=t=>t.dependsOn.filter(d=>!done(byId.get(d)));
  const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,platform:t.platform});
- const action=t=>done(t)?'complete':unmet(t).length?'prerequisites':
+ const action=t=>done(t)?'complete':closed(t)?'closed_unverified':unmet(t).length?'prerequisites':
   t.status==='blocked'?'blocked':t.status==='in_progress'?'already_in_progress':
   ['acceptance_pending','completed'].includes(t.implementationStatus)?'acceptance_review':
   ready.includes(t)?'runner_eligible':'operator_review';
@@ -139,9 +143,9 @@ else if(mode==='--explain'){
   unfinishedPrerequisites.push({...summarize(t),action:action(t),unmetDependencies:unmet(t),runnerBlockers:runnerBlockers(t)});
  }
  task.dependsOn.map(d=>byId.get(d)).sort(order).forEach(addPrerequisite);
- const directDependants=b.tasks.filter(t=>!done(t)&&t.dependsOn.includes(id)).sort(order);
+ const directDependants=b.tasks.filter(t=>openTask(t)&&t.dependsOn.includes(id)).sort(order);
  console.log(JSON.stringify({
-  ...summarize(task),action:action(task),runnerBlockers:runnerBlockers(task),acceptance:task.acceptance,remaining:task.remaining??null,
+  ...summarize(task),action:action(task),runnerBlockers:runnerBlockers(task),acceptance:task.acceptance,remaining:task.remaining??null,...(closed(task)?{closure:task.closure}:{}),
   directPrerequisites:task.dependsOn.map(d=>summarize(byId.get(d))),
   unfinishedPrerequisites,
   directDependants:directDependants.map(t=>({...summarize(t),otherUnmetDependencies:unmet(t).filter(d=>d!==id)})),
@@ -149,4 +153,4 @@ else if(mode==='--explain'){
  },null,2));
 }
 else if(mode==='--next')console.log(JSON.stringify(selected[0]??null));
-else console.log(JSON.stringify({total:b.tasks.length,byStatus:Object.fromEntries(b.statuses.map(s=>[s,b.tasks.filter(t=>t.status===s).length])),ready:selected.map(t=>t.id),queues,acceptancePending:b.tasks.filter(t=>t.implementationStatus==='acceptance_pending').map(t=>t.id)},null,2));
+else console.log(JSON.stringify({total:b.tasks.length,open:b.tasks.filter(openTask).length,closedWithoutVerification,byStatus:Object.fromEntries(b.statuses.map(s=>[s,b.tasks.filter(t=>t.status===s).length])),ready:selected.map(t=>t.id),queues,acceptancePending:b.tasks.filter(t=>t.implementationStatus==='acceptance_pending').map(t=>t.id)},null,2));
