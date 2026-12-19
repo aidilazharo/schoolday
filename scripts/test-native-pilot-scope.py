@@ -98,6 +98,30 @@ def android_manifest_violations(manifest):
             problems.append('Deferred device-control declaration: '+name)
     return problems
 
+def android_world_preview_violations(manifest, variant):
+    # Match fully qualified and manifest-relative component names. An
+    # alias may expose the preview even if the activity itself is private.
+    def world_preview(component, attribute='name'):
+        return component.get(ANDROID_ATTRIBUTE+attribute,'').rsplit('.',1)[-1]=='WorldLabActivity'
+
+    problems=[]
+    for app in manifest.findall('./application'):
+        for activity in app.findall('./activity'):
+            if not world_preview(activity):
+                continue
+            if variant=='release':
+                problems.append('Debug-only World preview activity is present in the release manifest')
+            elif activity.get(ANDROID_ATTRIBUTE+'exported')!='false' or activity.findall('./intent-filter'):
+                problems.append('Debug World preview must be private and have no intent filters')
+        for alias in app.findall('./activity-alias'):
+            if not (world_preview(alias) or world_preview(alias,'targetActivity')):
+                continue
+            if variant=='release':
+                problems.append('Debug-only World preview activity alias is present in the release manifest')
+            else:
+                problems.append('Debug World preview must not have an activity alias')
+    return problems
+
 def ios_entitlement_violations(entitlements):
     if not isinstance(entitlements, dict):
         return ['Expected an iOS entitlement dictionary']
@@ -150,6 +174,37 @@ class NativePilotScope(unittest.TestCase):
         )
         app.append(alias)
         self.assertEqual(len(android_manifest_violations(manifest)),2)
+
+    def test_android_variant_cli_keeps_world_preview_private_and_debug_only(self):
+        manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml')
+        app=manifest.getroot().find('application')
+        with tempfile.TemporaryDirectory() as directory:
+            path=Path(directory)/'merged.xml'
+            def run(variant):
+                manifest.write(path,encoding='utf-8')
+                return subprocess.run(
+                    [sys.executable,__file__,'--android-manifest',str(path),'--android-variant',variant],
+                    capture_output=True,text=True,check=False
+                )
+            self.assertEqual(run('release').returncode,0)
+            preview=ET.SubElement(app,'activity',{
+                ANDROID_ATTRIBUTE+'name':'com.schoolday.app.WorldLabActivity',
+                ANDROID_ATTRIBUTE+'exported':'false',
+            })
+            self.assertEqual(run('debug').returncode,0)
+            release=run('release')
+            self.assertEqual(release.returncode,1)
+            self.assertIn('Debug-only World preview',release.stderr)
+            ET.SubElement(preview,'intent-filter')
+            self.assertIn('must be private and have no intent filters',run('debug').stderr)
+            app.remove(preview)
+            ET.SubElement(app,'activity-alias',{
+                ANDROID_ATTRIBUTE+'name':'.PreviewShortcut',
+                ANDROID_ATTRIBUTE+'targetActivity':'.WorldLabActivity',
+                ANDROID_ATTRIBUTE+'exported':'false',
+            })
+            self.assertIn('Debug-only World preview',run('release').stderr)
+            self.assertIn('must not have an activity alias',run('debug').stderr)
 
     def test_rejects_merged_device_admin_and_accessibility_declarations(self):
         manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml').getroot()
@@ -227,9 +282,19 @@ if __name__=='__main__':
     artifact=parser.add_mutually_exclusive_group()
     artifact.add_argument('--android-manifest',type=Path,help='Merged manifest XML extracted from an APK')
     artifact.add_argument('--ios-entitlements',type=Path,help='Extracted iOS entitlement plist (XML or binary)')
+    parser.add_argument('--android-variant',choices=['debug','release'],
+                        help='Also validate the debug-only World preview boundary in this extracted manifest')
     args,rest=parser.parse_known_args()
+    if args.android_variant and not args.android_manifest:
+        parser.error('--android-variant requires --android-manifest')
     if args.android_manifest:
-        problems=android_manifest_violations(ET.parse(args.android_manifest).getroot())
+        try:
+            manifest=ET.parse(args.android_manifest).getroot()
+        except (OSError,ET.ParseError):
+            parser.exit(1,'Cannot read Android manifest as XML.\n')
+        problems=android_manifest_violations(manifest)
+        if args.android_variant:
+            problems+=android_world_preview_violations(manifest,args.android_variant)
         if problems:
             parser.exit(1,'\n'.join(problems)+'\n')
         print('Packaged Android launcher and deferred device controls validated.')

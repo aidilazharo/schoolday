@@ -26,6 +26,13 @@ escrow and device enforcement calls. It intentionally permits authorized room
 polls and administrator governance. Android's older demo functions below the
 private demo entry remain intentionally outside that Activity check.
 
+For a local review of extracted Android APK manifest XML, pass
+`--android-manifest /path/to/manifest.xml --android-variant release` to the
+same checker. This optional check rejects the debug World preview and its
+aliases in release manifests. With `--android-variant debug`, the preview
+may be present only as a private activity with no intent filters or aliases.
+It does not change the publish workflow or replace testing a packaged build.
+
 This is a source regression guard, not a full parity audit or automated
 navigation through the native builds. No release behavior, authorization
 policy, or running deployment is changed by this check.
