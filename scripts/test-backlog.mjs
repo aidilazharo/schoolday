@@ -90,3 +90,49 @@ for(const [args,message] of [
  assert.throws(result,error=>error.status!==0&&error.stdout===''&&message.test(error.stderr));
 }
 console.log('Backlog planner rejects ignored and ambiguous filters');
+
+// The per-task view must agree with the tracker and leave runner eligibility untouched.
+const explain=id=>JSON.parse(execFileSync(process.execPath,[planArgs[0],'--explain='+id],{encoding:'utf8'}));
+const complete=t=>['verified','released'].includes(t.status);
+for(const id of ['SD-001','SD-002','SD-025','SD-048']){
+ const task=byId.get(id),view=explain(id);
+ assert.equal(view.id,id);
+ assert.equal(view.acceptance,task.acceptance);
+ assert.deepEqual(view.directPrerequisites.map(t=>t.id),task.dependsOn);
+ assert.ok(view.unfinishedPrerequisites.every(t=>!complete(byId.get(t.id))));
+ const prerequisites=new Set();
+ function collect(taskId){
+  const item=byId.get(taskId);
+  if(complete(item)||prerequisites.has(taskId))return;
+  prerequisites.add(taskId);
+  for(const parent of item.dependsOn)collect(parent);
+ }
+ for(const parent of task.dependsOn)collect(parent);
+ assert.deepEqual(view.unfinishedPrerequisites.map(t=>t.id).sort(),[...prerequisites].sort());
+ const position=new Map(view.unfinishedPrerequisites.map((t,i)=>[t.id,i]));
+ for(const item of view.unfinishedPrerequisites){
+  for(const parent of item.unmetDependencies)assert.ok(position.get(parent)<position.get(item.id));
+ }
+ const downstream=b.tasks.filter(t=>!complete(t)&&t.dependsOn.includes(id));
+ assert.deepEqual(view.directDependants.map(t=>t.id).sort(),downstream.map(t=>t.id).sort());
+ const unlocks=complete(task)?[]:downstream.filter(t=>t.dependsOn.every(d=>d===id||complete(byId.get(d)))).map(t=>t.id);
+ assert.deepEqual(view.unlocksIfVerified.sort(),unlocks.sort());
+ if(complete(task))assert.equal(view.action,'complete');
+ else if(task.dependsOn.some(d=>!complete(byId.get(d))))assert.equal(view.action,'prerequisites');
+ else if(task.implementationStatus==='acceptance_pending')assert.equal(view.action,'acceptance_review');
+ else if(output.ready.includes(id))assert.equal(view.action,'runner_eligible');
+ else if(task.status==='in_progress')assert.equal(view.action,'already_in_progress');
+ else if(task.status==='blocked')assert.equal(view.action,'blocked');
+ else assert.equal(view.action,'operator_review');
+}
+for(const [args,error] of [
+ [['--explain=SD-999'],/Invalid explained task/],
+ [['--explain='],/Invalid explained task/],
+ [['--explain=SD-001','--next'],/single backlog plan mode/],
+ [['--explain=SD-001','--platform=web'],/not supported/],
+ [['--explain=SD-001','--exclude=SD-002'],/--exclude requires/],
+]){
+ assert.throws(()=>execFileSync(process.execPath,[planArgs[0],...args],{encoding:'utf8',stdio:'pipe'}),error);
+}
+assert.deepEqual(JSON.parse(execFileSync(process.execPath,[planArgs[0]],{encoding:'utf8'})),output);
+console.log('Single-task blocker and downstream explanation validated');

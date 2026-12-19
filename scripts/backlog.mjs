@@ -10,16 +10,16 @@ const queueFor=t=>t.platform==='android'?'android':t.platform==='ios'?'ios':t.pl
 const queues=Object.fromEntries(['web','android','ios'].map(p=>[p,ready.filter(t=>queueFor(t)===p).map(t=>t.id)]));
 const args=process.argv.slice(2);
 const modes=['--next','--implementation-plan','--completion-plan','--parallel-plan'];
-const requestedModes=args.filter(a=>modes.includes(a));
+const requestedModes=args.filter(a=>modes.includes(a)||a.startsWith('--explain='));
 const platforms=args.filter(a=>a.startsWith('--platform='));
 const exclusions=args.filter(a=>a.startsWith('--exclude='));
 if(args.length!==requestedModes.length+platforms.length+exclusions.length)throw Error('Unknown backlog option');
 if(requestedModes.length>1)throw Error('Choose a single backlog plan mode');
-const mode=requestedModes[0];
+const mode=requestedModes[0]?.startsWith('--explain=')?'--explain':requestedModes[0];
 if(platforms.length>1)throw Error('Choose a single platform');
 const platform=platforms[0]?.slice('--platform='.length);
 if(platform!==undefined&&!Object.hasOwn(queues,platform))throw Error('Invalid platform');
-if(platform!==undefined&&['--completion-plan','--parallel-plan'].includes(mode))throw Error('--platform is not supported for this plan');
+if(platform!==undefined&&['--completion-plan','--parallel-plan','--explain'].includes(mode))throw Error('--platform is not supported for this plan');
 if(exclusions.length&&mode!=='--parallel-plan')throw Error('--exclude requires --parallel-plan');
 const selected=platform?ready.filter(t=>queueFor(t)===platform):ready;
 if(mode==='--parallel-plan'){
@@ -78,6 +78,35 @@ else if(mode==='--completion-plan'){
     acceptance:t.acceptance,remaining:t.remaining??null,evidenceCount:t.evidence.length};
  });
  console.log(JSON.stringify({partialTargets:partial.length,dependencyReady:items.filter(t=>t.partialTarget&&!t.unmetDependencies.length).length,additionalPrerequisites:items.filter(t=>!t.partialTarget).length,items},null,2));
+}
+else if(mode==='--explain'){
+ // Read-only: report why this exact task can or cannot advance, without
+ // adding it to a runner queue or changing authorization.
+ const id=requestedModes[0].slice('--explain='.length),task=byId.get(id);
+ if(!task)throw Error('Invalid explained task '+id);
+ const order=(a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
+ const unmet=t=>t.dependsOn.filter(d=>!done(byId.get(d)));
+ const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,platform:t.platform});
+ const action=t=>done(t)?'complete':unmet(t).length?'prerequisites':
+  t.status==='blocked'?'blocked':t.status==='in_progress'?'already_in_progress':
+  ['acceptance_pending','completed'].includes(t.implementationStatus)?'acceptance_review':
+  ready.includes(t)?'runner_eligible':'operator_review';
+ const seen=new Set(),unfinishedPrerequisites=[];
+ function addPrerequisite(t){
+  if(done(t)||seen.has(t.id))return;
+  seen.add(t.id);
+  t.dependsOn.map(d=>byId.get(d)).sort(order).forEach(addPrerequisite);
+  unfinishedPrerequisites.push({...summarize(t),action:action(t),unmetDependencies:unmet(t)});
+ }
+ task.dependsOn.map(d=>byId.get(d)).sort(order).forEach(addPrerequisite);
+ const directDependants=b.tasks.filter(t=>!done(t)&&t.dependsOn.includes(id)).sort(order);
+ console.log(JSON.stringify({
+  ...summarize(task),action:action(task),acceptance:task.acceptance,remaining:task.remaining??null,
+  directPrerequisites:task.dependsOn.map(d=>summarize(byId.get(d))),
+  unfinishedPrerequisites,
+  directDependants:directDependants.map(t=>({...summarize(t),otherUnmetDependencies:unmet(t).filter(d=>d!==id)})),
+  unlocksIfVerified:done(task)?[]:directDependants.filter(t=>unmet(t).every(d=>d===id)).map(t=>t.id),
+ },null,2));
 }
 else if(mode==='--next')console.log(JSON.stringify(selected[0]??null));
 else console.log(JSON.stringify({total:b.tasks.length,byStatus:Object.fromEntries(b.statuses.map(s=>[s,b.tasks.filter(t=>t.status===s).length])),ready:selected.map(t=>t.id),queues,acceptancePending:b.tasks.filter(t=>t.implementationStatus==='acceptance_pending').map(t=>t.id)},null,2));

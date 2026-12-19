@@ -28,3 +28,10 @@ starting a successor; the forecast does not mark its prerequisite verified.
 The planner rejects misspelled, conflicting or unsupported options rather
 than returning an unfiltered plan. Use `--exclude` with `--parallel-plan` and
 omit `--platform` from parallel and completion plans, which span platforms.
+
+Use `node scripts/backlog.mjs --explain=SD-025` to inspect one task. It reports
+direct dependencies, unfinished prerequisites in dependency order, and the
+open tasks that depend on it. `unlocksIfVerified` shows only downstream work
+whose other prerequisites are already verified or released. That forecast
+does not make the downstream task eligible for automatic execution. The
+command does not alter the backlog, run jobs, or publish anything.
