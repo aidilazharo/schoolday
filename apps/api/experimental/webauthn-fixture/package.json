@@ -1,0 +1,8 @@
+{
+  "name": "@schoolday/webauthn-loopback-fixture",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "engines": {"node": "22.x || 24.x"},
+  "devDependencies": {"@simplewebauthn/server": "14.2.1"}
+}

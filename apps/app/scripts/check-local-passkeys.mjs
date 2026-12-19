@@ -2,6 +2,7 @@
 import assert from 'node:assert/strict';
 import {chromium} from 'playwright';
 import {createServer} from 'vite';
+import {createLocalPasskeyFixture} from '../../api/experimental/webauthn-fixture/ceremony.mjs';
 
 const html='/__sd-local-passkeys.html',entry='/__sd-local-passkeys.mjs',entryId='\0sd-local-passkeys';
 const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hmr:false},
@@ -14,35 +15,10 @@ const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hm
   resolveId(url){if(url===entry)return entryId},
   load(url){if(url===entryId)return `
    import {browserPasskeysSupported,createBrowserPasskey,getBrowserPasskey} from '/src/browserPasskeys.ts';
-   window.runSyntheticPasskeyCeremony=async()=>{
-    const bytes=()=>crypto.getRandomValues(new Uint8Array(32));
-    const encoded=value=>btoa(String.fromCharCode(...value)).replace(/=+$/,'').replace(/\\+/g,'-').replace(/\\//g,'_');
-    const origin=location.origin,rpId=location.hostname;
-    const creationChallenge=bytes(),assertionChallenge=bytes();
-    function clientMatches(response,type,challenge){
-     const input=response.response.clientDataJSON.replace(/-/g,'+').replace(/_/g,'/');
-     const client=JSON.parse(atob(input));
-     return client.origin===origin&&client.type===type&&client.challenge===encoded(challenge)&&!client.crossOrigin;
-    }
-    if(!browserPasskeysSupported())return {supported:false};
-    const registration=await createBrowserPasskey({
-     challenge:encoded(creationChallenge),rp:{id:rpId,name:'Synthetic loopback fixture'},
-     user:{id:encoded(bytes()),name:'fixture@example.invalid',displayName:'Synthetic fixture'},
-     pubKeyCredParams:[{type:'public-key',alg:-7}],
-     authenticatorSelection:{residentKey:'required',userVerification:'required'},
-     attestation:'none',timeout:10000
-    });
-    const assertion=await getBrowserPasskey({
-     challenge:encoded(assertionChallenge),rpId,userVerification:'required',
-     allowCredentials:[{type:'public-key',id:registration.response.rawId}],timeout:10000
-    });
-    return {
-     registration:clientMatches(registration.response,'webauthn.create',creationChallenge),
-     assertion:clientMatches(assertion.response,'webauthn.get',assertionChallenge),
-     sameCredential:typeof registration.response.rawId==='string'&&registration.response.rawId.length>0&&
-      registration.response.rawId===assertion.response.rawId,
-     browserOnly:registration.verified===false&&assertion.verified===false,
-    };
+   window.syntheticPasskeyBrowser={
+    supported:browserPasskeysSupported(),
+    register:options=>createBrowserPasskey(options),
+    authenticate:options=>getBrowserPasskey(options)
    };
   `;}
  }]
@@ -70,11 +46,21 @@ try{
   isUserVerified:true,automaticPresenceSimulation:true
  }}));
  await page.goto(url.href);
- await page.waitForFunction(()=>typeof window.runSyntheticPasskeyCeremony==='function');
- const result=await page.evaluate(()=>window.runSyntheticPasskeyCeremony());
- assert.deepEqual(result,{registration:true,assertion:true,sameCredential:true,browserOnly:true});
+ await page.waitForFunction(()=>typeof window.syntheticPasskeyBrowser==='object');
+ assert.equal(await page.evaluate(()=>window.syntheticPasskeyBrowser.supported),true);
+ // Only in-memory Playwright transport connects the browser to this local
+ // verifier. The Vite server exposes no sign-in or verification endpoint.
+ const fixture=createLocalPasskeyFixture(url.origin);
+ const registration=await page.evaluate(options=>window.syntheticPasskeyBrowser.register(options),await fixture.registrationOptions());
+ assert.equal(registration.verified,false,'Browser data alone is not verification');
+ assert.equal(await fixture.verifyRegistration(registration.response),true,'Node fixture did not verify registration');
+ const authentication=await page.evaluate(options=>window.syntheticPasskeyBrowser.authenticate(options),await fixture.authenticationOptions());
+ assert.equal(authentication.verified,false,'Browser data alone is not verification');
+ assert.equal(await fixture.verifyAuthentication(authentication.response),true,'Node fixture did not verify authentication');
+ assert.equal(typeof registration.response.rawId==='string'&&registration.response.rawId.length>0&&
+  registration.response.rawId===authentication.response.rawId,true,'Synthetic ceremonies should use one opaque credential');
  assert.equal(egress,0,'Local fixture must not attempt external requests');
- console.log('Loopback WebAuthn registration and assertion matched one synthetic credential; no external requests.');
+ console.log('Loopback WebAuthn registration and authentication passed Node fixture verification; no external requests.');
 }finally{
  try{
   if(cdp){
