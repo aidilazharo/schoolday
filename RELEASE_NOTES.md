@@ -5,14 +5,92 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **977**. Release groups: **120**.
+Tracked source commits: **996**. Release groups: **126**.
 
 ## Unreleased
+
+No additional source commits.
+
+## schoolday-published/web/v0.0.472/7374c649a26dc38b9595e0791ca754211be05d6d / v0.0.472
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/7374c649a26dc38b9595e0791ca754211be05d6d)
+
+Platform publishing markers: web
+
+### Updates
+
+- Complete browser reconnect with optional sync signals
+- Complete local browser calling diagnostics
+
+## schoolday-published/web/v0.0.471/00a6d350a94a8d6d725121a540c51893a1d6afa3 / v0.0.471
+
+Status: **published** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/00a6d350a94a8d6d725121a540c51893a1d6afa3)
+
+Platform publishing markers: web
+
+### Updates
+
+- Complete safe browser shell cache clearing
+
+## schoolday-published/web/v0.0.470/cd05b3b5a513a9ac0b2c41ba50d1f0f78984a240 / v0.0.470
+
+Status: **published** · 4 commits · [Source](https://github.com/aidilazharo/schoolday/commit/cd05b3b5a513a9ac0b2c41ba50d1f0f78984a240)
+
+Platform publishing markers: web
+
+### Updates
+
+- Prototype guardian decisions without spending points
+- Prototype one-time sharing of fictional places
+- Prototype alias-only institution rankings
+
+### Features
+
+- Add a deterministic offline block challenge fixture
+
+## schoolday-published/web/v0.0.469/dda6bab5138f169ff182e0fa36840e12288baeb4
+
+Status: **tagged** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/dda6bab5138f169ff182e0fa36840e12288baeb4)
+
+Platform publishing markers: web
+
+### Updates
+
+- Prototype local voice drafts with generated audio
+- Exercise local chat attachment selection and retry
+
+## schoolday-published/web/v0.0.468/540656b19b8a5fd10613f604c75929a8f3b846aa
+
+Status: **tagged** · 5 commits · [Source](https://github.com/aidilazharo/schoolday/commit/540656b19b8a5fd10613f604c75929a8f3b846aa)
+
+Platform publishing markers: web
+
+### Features
+
+- Add text-only practice to the standalone campus demo
+
+### Updates
+
+- Verify queued institution joins on browser reconnect
+- Test independent guardian consent and exact relationship expiry
+- Prove atomic optional redemption in a disposable database
+- Prototype class-activity guardian consent with fictional data
+
+## schoolday-published/web/v0.0.467/cbd80fc5ea09b273d7d3367323bdb3ebfa653a8a
+
+Status: **tagged** · 7 commits · [Source](https://github.com/aidilazharo/schoolday/commit/cbd80fc5ea09b273d7d3367323bdb3ebfa653a8a)
+
+Platform publishing markers: web
 
 ### Updates
 
 - Exercise standard browser passkeys in a local fixture
 - Confirm saved poll creation retries after the deadline
+- Retry unconfirmed polls and report microphone permission separately
+- Verify synthetic passkeys with an isolated server fixture
+- Return the games demo to local play when eligibility ends
+- Test worker-backed outbox persistence across browser restarts
+- Expand the opt-in native pilot source audit
 
 ## schoolday-published/web/v0.0.466/29d262c6db17ad8b109d917992037a7652499040
 
