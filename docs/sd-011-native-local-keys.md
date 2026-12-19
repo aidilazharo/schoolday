@@ -6,3 +6,14 @@
 
 ## Simulator tests
 The non-signing iOS CI job uses an explicit in-memory key fixture for the cache tests, not a production Keychain fallback. The suite still exercises real CryptoKit encryption, scoped Application Support files, expiry, sign-out revocation, and legacy queue migration (including unavailable-key failures). Production always uses Security.framework with device-only accessibility and does not write a plaintext replacement when a key is unavailable. A simulator unit pass is not a signed-device Keychain integration test. This fix is iOS-specific; it does not change the Web or Android cache behavior.
+
+## Separate browser persistence check
+
+From `apps/app`, run `node scripts/check-encrypted-outbox-storage.mjs` with
+the project's Playwright Chromium. The test uses a disposable browser
+profile on loopback. It puts opaque synthetic envelopes in the real worker's
+IndexedDB queue, verifies the account and conversation views after a full
+browser restart, and verifies that acknowledging one envelope leaves the
+other accounts' and conversations' work intact after a second restart.
+It never signs in or uses a live messaging service. It does not test key
+management, encryption strength, real-device storage or sign-out purge.

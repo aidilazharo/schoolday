@@ -319,6 +319,7 @@
       "platform": "all",
       "acceptance": "Threat model, encrypted sensitive records, device key lifecycle and purge tests.",
       "evidence": [
+        "2026-12-19: a disposable Chromium profile exercised the real browser-worker IndexedDB outbox over three launches. Synthetic opaque messages stayed scoped by account and conversation; acknowledging one preserved the others after restart. No live messaging, real data, new purge behavior, cryptography changes or physical-device acceptance.",
         "database/contracts/local-store.json",
         "apps/app/src/encryptedOutbox.ts",
         "apps/android/app/src/main/java/com/schoolday/app/EncryptedOutbox.kt",
