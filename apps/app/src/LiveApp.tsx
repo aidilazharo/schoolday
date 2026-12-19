@@ -1,4 +1,5 @@
 import {createSessionResultGuard} from './session-result-guard';
+import {startSessionRechecks} from './session-recheck';
 import {matchesRegistrationInstitution,registrationInstitutionName} from './registrationInstitutionNames';
 import {PrivateChatWindow,type ChatLine} from './PrivateChatWindow';
 import {useState,useEffect,useRef,lazy,Suspense} from 'react';
@@ -258,7 +259,7 @@ export function LiveApp(){
  function reset(){sessionResults.invalidate();if(session)void clearGroupJoinQueue(groupJoinScope(session)).catch(()=>{});setSubmenuCategory(null);setRooms([]);setRoomId('');setRoomError('');keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');}
  useEffect(()=>{
   if(!base||(!restoring&&!session))return;
-  let active=true, timer:number|undefined;
+  let active=true;
   const validate=sessionResults.bind();
   const check=()=>validate(async()=>{
     const restored=await api<Session>('/v1/auth/session');
@@ -267,9 +268,20 @@ export function LiveApp(){
   },{
     onSuccess(restored){if(active){if(session&&session.user.id!==restored.user.id)reset();setSession(old=>old?.user.id===restored.user.id&&old.expiresAt===restored.expiresAt?old:restored);setRestoring(false)}},
     onFailure(e){if(active){if(e instanceof ApiError&&e.status===401){reset();setRestoring(false)}else if(!session){setStatus('Connection unavailable. Retrying saved sign-in…')}}},
-    onSettled(){if(active)timer=window.setTimeout(check,session?60000:5000)},
+    onSettled(){},
   });
-  void check();return()=>{active=false;window.clearTimeout(timer)};
+  const poll=startSessionRechecks(check,session?60000:5000,{
+    set:(callback,delay)=>window.setTimeout(callback,delay),
+    cancel:id=>window.clearTimeout(id),
+  });
+  const wake=()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)poll.wake()};
+  window.addEventListener('focus',wake);window.addEventListener('online',wake);
+  document.addEventListener('visibilitychange',wake);
+  return()=>{
+    active=false;poll.stop();
+    window.removeEventListener('focus',wake);window.removeEventListener('online',wake);
+    document.removeEventListener('visibilitychange',wake);
+  };
  },[restoring,session?.user.id,session?.expiresAt,sessionResults]);
  return <main className={"live-shell"+(session?" live-workspace":"")}>
  <UpdateNotice installed={version.startsWith('v')?version.slice(1):''}/>

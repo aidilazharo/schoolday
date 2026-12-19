@@ -26,7 +26,7 @@ try{
   let resolveRestore;
   const firstRestore=new Promise(resolve=>{resolveRestore=resolve});
   const holdOld=new Promise(resolve=>{releaseOld=resolve});
-  let restoreHits=0;
+  let restoreHits=0,revoked=false;
   const recoveryRequests=[];
   const page=await context.newPage();
   page.setDefaultTimeout(9000);
@@ -45,6 +45,7 @@ try{
        await holdOld;
        return send(delayedStatus===200?old:{error:'Please sign in again'},delayedStatus,{'x-fixture-restore':'stale'});
       }
+      if(revoked)return send({error:'Please sign in again'},401,{'x-fixture-restore':'revoked'});
       return send(replacement,200,{'x-fixture-restore':'current'});
      case '/v1/auth/startup-quiz/v2': return send(startup);
      case '/v1/auth/recover':
@@ -81,12 +82,19 @@ try{
     {path:'/v1/auth/recover',body:{email:replacement.user.email}},
     {path:'/v1/auth/verify',body:{requestId,code:'111111'}},
    ]);
+   revoked=true;
+   const rechecked=page.waitForResponse(r=>r.headers()['x-fixture-restore']==='revoked');
+   // Focus and network reconnect exercise separate foreground wake paths.
+   await page.evaluate(event=>window.dispatchEvent(new Event(event)),delayedStatus===200?'focus':'online');
+   assert.equal((await rechecked).status(),401);
+   await profile.waitFor({state:'detached'});
+   await page.getByRole('heading',{name:'Sign in',exact:true}).waitFor();
   }finally{
    releaseOld();
    await context.close();
   }
  }
- console.log('Recovery browser fixture passed: late old-session success and revocation both preserve the replacement account.');
+ console.log('Recovery browser fixture passed: stale results preserve the replacement account; current revocation clears the session on focus or reconnect.');
 }finally{
  await browser?.close();
  await new Promise(resolve=>server.httpServer.close(resolve));

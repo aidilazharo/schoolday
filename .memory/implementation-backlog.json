@@ -31,6 +31,7 @@
       "platform": "API + native + web",
       "acceptance": "Verified identities and recovery; no sample credentials in production.",
       "evidence": [
+        "2026-12-19: web return and reconnect events recheck the current session with coalesced requests and stale-response protection. Chromium with a synthetic API verified both stale recovery responses and current revocation on focus/reconnect. No live mail, identity proofing or native recovery was verified.",
         "2026-12-19: local Chromium exercised delayed old-session success and revocation after account recovery with a synthetic API. Local PostgreSQL with mock email verified usable native bearer recovery, previous bearer/cookie revocation, one-time code use and unaffected-account isolation.",
         "2026-12-19: browser session-generation guard and four mocked regression tests passed; live email and native end-to-end acceptance remain outside this internal run.",
         "apps/api/src/database.mjs",
