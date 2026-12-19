@@ -183,16 +183,32 @@ try{
   task('SD-006',{dependsOn:['SD-002','SD-007']}),
   task('SD-007',{status:'verified',implementationStatus:'completed',evidence:['Synthetic check']}),
   task('SD-008',{implementationStatus:'completed',autoEligible:false,priority:'P3',dependsOn:['SD-006']}),
+  task('SD-009',{platform:'API + native + web',priority:'P0'}),
+  task('SD-010',{platform:'web-preview',priority:'P0'}),
+  task('SD-011',{platform:'android'}),
+  task('SD-012',{platform:'ios'}),
  ];
  writeFileSync(join(fixtureDir,'.memory','implementation-backlog.json'),JSON.stringify({...b,tasks}));
  const run=(...args)=>JSON.parse(execFileSync(process.execPath,[script,...args],{encoding:'utf8'}));
- assert.deepEqual(run().ready,['SD-001']);
+ assert.deepEqual(run().ready,['SD-001','SD-011','SD-012']);
+ assert.deepEqual(run().queues,{web:['SD-001'],android:['SD-011'],ios:['SD-012']});
+ assert.equal(run('--next').id,'SD-001');
  assert.equal(run('--next','--platform=web').id,'SD-001');
+ assert.equal(run('--next','--platform=android').id,'SD-011');
+ assert.equal(run('--next','--platform=ios').id,'SD-012');
+ assert.deepEqual(run('--implementation-plan').authorizedNow.map(t=>t.id),['SD-001','SD-011','SD-012']);
+ const manifest=run('--parallel-plan');
+ for(const id of ['SD-009','SD-010']){
+  assert.equal(manifest.readyNow.find(t=>t.id===id)?.action,'operator_review');
+  assert.equal(run('--explain='+id).action,'operator_review');
+ }
  for(const [id,expected] of [
   ['SD-001',[]],['SD-002',['auto_eligibility_disabled']],['SD-003',['acceptance_pending']],
   ['SD-004',['status_not_queued']],['SD-005',['priority_out_of_scope']],
   ['SD-006',['prerequisites_unverified']],['SD-007',['implementation_completed','status_not_queued']],
   ['SD-008',['auto_eligibility_disabled','implementation_completed','priority_out_of_scope','prerequisites_unverified']],
+  ['SD-009',['platform_out_of_scope']],['SD-010',['platform_out_of_scope']],
+  ['SD-011',[]],['SD-012',[]],
  ]){
   const view=run('--explain='+id);
   assert.deepEqual(view.runnerBlockers,expected);

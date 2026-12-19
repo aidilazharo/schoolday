@@ -20,10 +20,12 @@ function visit(id){
 }
 for(const id of ids)visit(id);
 const done=t=>['verified','released'].includes(t.status);
+const supportedPlatforms=new Set(['web','android','ios']);
 // Report the very same conditions used to build the runner queue, so the
 // explanation cannot accidentally imply permission the queue does not have.
 const runnerBlockers=t=>[
  ...(t.autoEligible===true?[]:['auto_eligibility_disabled']),
+ ...(supportedPlatforms.has(t.platform)?[]:['platform_out_of_scope']),
  ...(['acceptance_pending','completed'].includes(t.implementationStatus)
   ?[t.implementationStatus==='completed'?'implementation_completed':'acceptance_pending']:[]),
  ...(['not_started','partial'].includes(t.status)?[]:['status_not_queued']),
@@ -31,8 +33,7 @@ const runnerBlockers=t=>[
  ...(t.dependsOn.every(d=>done(byId.get(d)))?[]:['prerequisites_unverified']),
 ];
 const ready=b.tasks.filter(t=>!runnerBlockers(t).length).sort((a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id));
-const queueFor=t=>t.platform==='android'?'android':t.platform==='ios'?'ios':t.platform==='web'?'web':null;
-const queues=Object.fromEntries(['web','android','ios'].map(p=>[p,ready.filter(t=>queueFor(t)===p).map(t=>t.id)]));
+const queues=Object.fromEntries([...supportedPlatforms].map(p=>[p,ready.filter(t=>t.platform===p).map(t=>t.id)]));
 const args=process.argv.slice(2);
 const modes=['--next','--implementation-plan','--completion-plan','--parallel-plan'];
 const requestedModes=args.filter(a=>modes.includes(a)||a.startsWith('--explain='));
@@ -46,7 +47,7 @@ const platform=platforms[0]?.slice('--platform='.length);
 if(platform!==undefined&&!Object.hasOwn(queues,platform))throw Error('Invalid platform');
 if(platform!==undefined&&['--completion-plan','--parallel-plan','--explain'].includes(mode))throw Error('--platform is not supported for this plan');
 if(exclusions.length&&mode!=='--parallel-plan')throw Error('--exclude requires --parallel-plan');
-const selected=platform?ready.filter(t=>queueFor(t)===platform):ready;
+const selected=platform?ready.filter(t=>t.platform===platform):ready;
 if(mode==='--parallel-plan'){
  // Reports dependencies, not permission to run a task or publish. Existing
  // runner eligibility and authorization are deliberately not changed.
