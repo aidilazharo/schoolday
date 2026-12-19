@@ -30,6 +30,7 @@ import {clearGroupJoinQueue,enqueueGroupJoin,readGroupJoinQueue,removeGroupJoin,
 import {watchLiveStorage} from './liveStorageCoordination';
 import {BrowserStorageSettings} from './BrowserStorageSettings';
 import {queueEncryptedMessage,pendingEncryptedMessages,removeEncryptedMessage} from './encryptedOutbox';
+import {foregroundChatPolling} from './foregroundChatPolling';
 import {learnModules,meModules,awardModules,type LearnModule,type MeModule,type AwardModule} from './liveModuleIds';
 const LiveTicTacToe=lazy(()=>import('./LiveTicTacToe').then(m=>({default:m.LiveTicTacToe})));
 const LivePayments=lazy(()=>import('./LivePayments').then(m=>({default:m.LivePayments})));
@@ -234,35 +235,49 @@ export function LiveApp(){
   return {messages:rows,nextBefore:result.nextBefore};
  }
  async function act(fn:()=>Promise<void>){if(busy)return;setBusy(true);setStatus('');try{await fn()}catch(e){setStatus(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}}
- useEffect(()=>{if(!chat||!session)return;let stopped=false,timer:number|undefined;
+ useEffect(()=>{if(!chat||!session)return;let stopped=false;
   let after:string|undefined,burst=0;
   const poll=async()=>{let catchUp=false;try{
     const path='/v1/chat/'+chat.id+'/messages';
     const queued=await pendingEncryptedMessages(session.user.id,chat.id);
-    if(stopped)return;setPendingCount(queued.length);
+    if(stopped)return 3000;setPendingCount(queued.length);
     const local=await Promise.all(queued.map(async m=>({id:m.id,own:true,text:await open(chat.key,{id:m.id,sender:session.user.id,ciphertext:m.ciphertext,created:m.created},chat.id)})));
-    if(stopped)return;setMessages(previous=>Array.from(new Map([...previous,...local].map(m=>[m.id,m])).values()).slice(-500));
+    if(stopped)return 3000;setMessages(previous=>Array.from(new Map([...previous,...local].map(m=>[m.id,m])).values()).slice(-500));
     const v=await api<Inbox>(path+(after?'?after='+encodeURIComponent(after):'?page=1'),undefined,session.token);
-    if(stopped)return;
+    if(stopped)return 3000;
     setAccepted(v.accepted);
-    if(!v.accepted){after=undefined;return}
+    if(!v.accepted){after=undefined;burst=0;return 3000}
     if(!after&&v.messages.length)setHistoryCursor(last=>last==null?v.nextBefore:last);
     const decoded=await Promise.all(v.messages.map(async m=>({id:m.id,own:m.sender===session.user.id,text:await open(chat.key,m,chat.id)})));
-    if(stopped)return;
+    if(stopped)return 3000;
     setMessages(previous=>Array.from(new Map([...previous,...decoded].map(m=>[m.id,m])).values()).slice(-500));
     catchUp=v.hasMore===true&&!!v.nextAfter&&v.nextAfter!==after;
     after=v.nextAfter;
     for(const row of queued.slice(0,10)){
-      if(stopped)return;
+      if(stopped)return 3000;
       await api(path,{id:row.id,ciphertext:row.ciphertext},session.token);
       await removeEncryptedMessage(row);
     }
     const pending=await pendingEncryptedMessages(session.user.id,chat.id);
     if(!stopped)setPendingCount(pending.length);
-  }catch(error){if(!stopped){setStatus('');if(error instanceof ApiError&&error.status===400&&after){after=undefined;catchUp=false}if(error instanceof ApiError&&[401,403,404].includes(error.status)){after=undefined;catchUp=false;setAccepted(false);setMessages([]);setHistoryCursor(undefined)}}}finally{
-    if(!stopped){burst=catchUp&&burst<3?burst+1:0;timer=window.setTimeout(poll,burst?250:3000)}
-  }};
-  void poll();return()=>{stopped=true;window.clearTimeout(timer)};
+  }catch(error){if(!stopped){setStatus('');if(error instanceof ApiError&&error.status===400&&after){after=undefined;catchUp=false}if(error instanceof ApiError&&[401,403,404].includes(error.status)){after=undefined;catchUp=false;setAccepted(false);setMessages([]);setHistoryCursor(undefined)}}}
+  burst=catchUp&&burst<3?burst+1:0;
+  return burst?250:3000;
+  };
+  const polling=foregroundChatPolling(poll,{set:(callback,delay)=>window.setTimeout(callback,delay),clear:timer=>window.clearTimeout(timer)});
+  const onVisible=()=>{if(document.visibilityState==='visible')polling.wake()};
+  const onPageShow=(event:PageTransitionEvent)=>{if(event.persisted)onVisible()};
+  window.addEventListener('online',onVisible);
+  document.addEventListener('visibilitychange',onVisible);
+  window.addEventListener('pageshow',onPageShow);
+  polling.wake();
+  return()=>{
+   stopped=true;
+   polling.stop();
+   window.removeEventListener('online',onVisible);
+   document.removeEventListener('visibilitychange',onVisible);
+   window.removeEventListener('pageshow',onPageShow);
+  };
  },[chat,session]);
  function enter(id:string,key:CryptoKey,code:string){
   keys.current.set(id,{key,code});setPairing(code);setSelectedId(id);setPanel('chat');setMobileDetail(true);
