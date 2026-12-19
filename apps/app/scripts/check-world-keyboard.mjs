@@ -123,11 +123,11 @@ try{
 
  // The obstacle route is optional and has its own in-memory position and progress.
  const practice=page.getByRole('button',{name:'Practice obstacle course'});
- await practice.click();
+ await practice.press('Enter');
  await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
+ assert.ok(await movement.evaluate(element=>element===document.activeElement),'practice must focus movement');
  assert.ok(await page.getByRole('button',{name:'Return to checkpoint'}).isDisabled());
  assert.equal(await page.getByRole('button',{name:'Run 60-second benchmark'}).count(),0);
- await movement.focus();
  for(let n=0;n<7;n++)await page.keyboard.press('ArrowRight');
  await page.getByText('Checkpoints: 0 / 3. Way blocked.',{exact:true}).waitFor();
  for(const key of ['a','a','w','w','w','w','w','w'])await page.keyboard.press(key);
@@ -140,8 +140,9 @@ try{
  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('schoolday.world.lab.practice.v1'))),{version:1,reached:1});
  await page.getByRole('button',{name:'Restart obstacle course'}).click();
  await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
- await page.getByRole('button',{name:'Back to collection quest'}).click();
+ await page.getByRole('button',{name:'Back to collection quest'}).press('Enter');
  await page.getByText('1 / 6',{exact:true}).waitFor();
+ assert.ok(await practice.evaluate(element=>element===document.activeElement),'returning must focus the practice button');
 
  // A new document must not resume automatically; explicit resume reads the durable point.
  await page.reload();
@@ -150,14 +151,21 @@ try{
  await page.getByText(/^WebGL [12]$/).waitFor();
  assert.equal(await page.getByText('Checkpoints: 1 / 3.',{exact:true}).count(),0);
  const resume=page.getByRole('button',{name:'Resume saved checkpoint'});
- await resume.click();
+ await resume.press('Enter');
  await page.getByText('Checkpoints: 1 / 3.',{exact:true}).waitFor();
+ assert.ok(await movement.evaluate(element=>element===document.activeElement),'a playable checkpoint must focus movement');
  await page.getByRole('button',{name:'Forget saved checkpoint'}).click();
  await page.getByText('Saved checkpoint forgotten. Current practice is unchanged.',{exact:true}).waitFor();
  assert.ok(await page.getByText('Checkpoints: 1 / 3.',{exact:true}).isVisible());
  await resume.click();
  await page.getByText('No saved checkpoint on this browser.',{exact:true}).waitFor();
  assert.ok(await page.getByText('Checkpoints: 1 / 3.',{exact:true}).isVisible());
+
+ await page.evaluate(()=>localStorage.setItem('schoolday.world.lab.practice.v1',JSON.stringify({version:1,reached:3})));
+ await resume.press('Enter');
+ await page.getByText('Course complete.',{exact:true}).waitFor();
+ const restart=page.getByRole('button',{name:'Restart obstacle course'});
+ assert.ok(await restart.evaluate(element=>element===document.activeElement),'a completed checkpoint must focus restart');
 
  await page.getByLabel('Mode').selectOption('online');
  await page.getByText('Off',{exact:true}).waitFor();

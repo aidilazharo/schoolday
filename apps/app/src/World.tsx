@@ -1,4 +1,4 @@
-import {useEffect,useRef,useState} from 'react';
+import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 import {Engine,WebGPUEngine,Scene,ArcRotateCamera,Vector3,HemisphericLight,MeshBuilder,StandardMaterial,Color3,Mesh,type AbstractEngine} from '@babylonjs/core';
 import type {State,Direction} from './gameModel';
 import {BENCH_SECONDS,CAPS,coins,frameStats,benchmarkPosition,type Cap} from './worldBench';
@@ -16,6 +16,8 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  const engineRef=useRef<AbstractEngine|null>(null),rendering=useRef(false),visibilityEpoch=useRef(0);
  const [course,setCourse]=useState<CourseState|null>(null),courseRef=useRef<CourseState|null>(null);
  const [checkpointNotice,setCheckpointNotice]=useState('');
+ const movement=useRef<HTMLDivElement>(null),practiceButton=useRef<HTMLButtonElement>(null),restartButton=useRef<HTMLButtonElement>(null);
+ const focusAfterCourse=useRef<'course'|'quest'|null>(null);
  const questMeshes=useRef<Mesh[]>([]),courseMeshes=useRef<Mesh[]>([]),checkpoints=useRef<Mesh[]>([]);
  const courseActive=!online&&course!==null;
  function switchCourse(next:CourseState|null){courseRef.current=next;setCourse(next)}
@@ -97,6 +99,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  function resumeCourse(){
   const saved=loadPractice(()=>window.localStorage);
   if(saved.kind==='found'){
+   focusAfterCourse.current='course';
    switchCourse(saved.course);
    setCheckpointNotice('Saved checkpoint resumed.');
   }else{
@@ -121,6 +124,19 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  }
  const localKeyboard=!online&&canMove&&actual!=='Starting';
  const canResume=!online&&!running&&actual!=='Starting'&&actual!=='Unavailable';
+ useLayoutEffect(()=>{
+  const target=focusAfterCourse.current;
+  if(!target)return;
+  focusAfterCourse.current=null;
+  if(target==='quest')practiceButton.current?.focus();
+  else if(localKeyboard)movement.current?.focus();
+  else restartButton.current?.focus();
+ },[course,localKeyboard]);
+ function changePractice(next:CourseState|null){
+  focusAfterCourse.current=next?'course':'quest';
+  setCheckpointNotice('');
+  switchCourse(next);
+ }
  return <>
   <div className="world-settings"><label>Renderer<select value={backend} disabled={running} onChange={e=>{setReport(null);setBackend(e.target.value as 'webgl'|'webgpu')}}><option value="webgl">WebGL (offline baseline)</option><option value="webgpu">WebGPU (experimental)</option></select></label><label>FPS cap<select value={cap} disabled={running} onChange={e=>{setReport(null);setCap(Number(e.target.value) as Cap)}}>{CAPS.map(c=><option key={c} value={c}>{c} FPS</option>)}</select></label></div>
   <canvas key={backend+'-'+retry} ref={canvas} className="world-canvas" aria-label="3D campus world"/>{error&&<p role="alert">{error}</p>}
@@ -133,7 +149,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   <div className="world-metrics"><div><small>Renderer</small><strong>{actual}</strong></div><div><small>FPS</small><strong>{metrics.averageFps}</strong></div><div><small>P95 frame</small><strong>{metrics.p95Ms} ms</strong></div><div><small>Local quest</small><strong>{online||courseActive?'Off':score+' / '+coins.length}</strong></div></div>
   <p>{online?'Your avatar: '+(seat===0?'blue':'orange'):courseActive?'Move the blue avatar around the barriers to the checkpoints in order. Drag to orbit.':'Collect six gold markers by moving the blue avatar. Drag to orbit.'}</p>
   {!online&&<p>Use the movement buttons, or focus the movement controls and use the arrow or WASD keys.</p>}
-  <div className="game-actions world-movement" role="group" aria-label="World movement controls" tabIndex={localKeyboard?0:undefined}
+  <div ref={movement} className="game-actions world-movement" role="group" aria-label="World movement controls" tabIndex={localKeyboard?0:undefined}
     onKeyDown={e=>{const direction=localWorldDirection(e.nativeEvent,localKeyboard);if(direction){e.preventDefault();step(direction)}}}>
    {(['up','left','down','right'] as Direction[]).map(d=><button key={d} disabled={!canMove} onClick={()=>step(d)}>{d}</button>)}
   </div>
@@ -142,10 +158,10 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
    <div className="game-actions">
     <button disabled={courseFinished||!course.reached} onClick={()=>switchCourse(returnToCheckpoint(course))}>Return to checkpoint</button>
     <button disabled={!course.reached} onClick={storeCheckpoint}>Save checkpoint</button>
-    <button onClick={()=>{setCheckpointNotice('');switchCourse(startCourse())}}>Restart obstacle course</button>
-    <button onClick={()=>{setCheckpointNotice('');switchCourse(null)}}>Back to collection quest</button>
+    <button ref={restartButton} onClick={()=>changePractice(startCourse())}>Restart obstacle course</button>
+    <button onClick={()=>changePractice(null)}>Back to collection quest</button>
    </div>
-  </>:<div className="game-actions"><button disabled={!canResume} onClick={()=>{setCheckpointNotice('');switchCourse(startCourse())}}>Practice obstacle course</button><button disabled={running} onClick={resetQuest}>Reset quest</button><button disabled={running||actual==='Starting'||actual==='Unavailable'} onClick={()=>void startBench()}>Run 60-second benchmark</button><button disabled={!running} onClick={stopBench}>Stop benchmark</button></div>)}
+  </>:<div className="game-actions"><button ref={practiceButton} disabled={!canResume} onClick={()=>changePractice(startCourse())}>Practice obstacle course</button><button disabled={running} onClick={resetQuest}>Reset quest</button><button disabled={running||actual==='Starting'||actual==='Unavailable'} onClick={()=>void startBench()}>Run 60-second benchmark</button><button disabled={!running} onClick={stopBench}>Stop benchmark</button></div>)}
   {!online&&!running&&<div className="game-actions">
    <button disabled={!canResume} onClick={resumeCourse}>Resume saved checkpoint</button>
    <button onClick={forgetCheckpoint}>Forget saved checkpoint</button>
