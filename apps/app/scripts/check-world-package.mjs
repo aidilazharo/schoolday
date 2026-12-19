@@ -59,6 +59,15 @@ try{
    const practice=page.getByRole('button',{name:'Practice obstacle course'});
    const movement=page.getByRole('group',{name:'World movement controls'});
    const checkpoint=page.getByText('Checkpoints: 1 / 3.',{exact:true});
+   const verifyCue=prefix==='/android-assets/world/'&&name==='tablet landscape';
+   const describe=page.getByRole('button',{name:'Describe next step',exact:true});
+   const cue=page.getByRole('status',{name:'Course directions',exact:true});
+   const cueAtStart='Checkpoint 1 of 3. Next step: Up. 10 moves remaining.';
+   const cueAfterMove='Checkpoint 1 of 3. Next step: Up. 9 moves remaining.';
+   async function requestCue(){
+    await describe.focus();
+    await describe.press('Enter');
+   }
    await page.goto(origin+prefix);
    await engine.waitFor();
    const avatar=page.getByRole('combobox',{name:'Practice avatar',exact:true});
@@ -69,8 +78,24 @@ try{
    await page.getByText('Avatar saved on this browser.',{exact:true}).waitFor();
    assert.equal(await avatar.inputValue(),'violet',scope+' supports keyboard selection');
    assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),avatarKey),{version:1,preset:'violet'});
+   if(verifyCue)assert.equal(await describe.count(),0,'Collection quest does not offer practice directions');
    await practice.tap();
-   await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
+   const noProgress=page.getByText('Checkpoints: 0 / 3.',{exact:true});
+   await noProgress.waitFor();
+   if(verifyCue){
+    await requestCue();
+    await cue.getByText(cueAtStart,{exact:true}).waitFor();
+    await requestCue();
+    assert.equal(await cue.textContent(),cueAtStart,'Repeated directions do not move the avatar');
+    assert.ok(await noProgress.isVisible(),'Describing a route does not award a checkpoint');
+    await movement.getByRole('button',{name:'up',exact:true}).tap();
+    await cue.getByText(cueAtStart,{exact:true}).waitFor({state:'hidden'});
+    assert.equal(await cue.textContent(),'','Moving clears the stale direction');
+    await requestCue();
+    await cue.getByText(cueAfterMove,{exact:true}).waitFor();
+    await movement.getByRole('button',{name:'down',exact:true}).tap();
+    await cue.getByText(cueAfterMove,{exact:true}).waitFor({state:'hidden'});
+   }
    assert.ok(await movement.isVisible(),scope+' must present movement controls');
    // Use genuine Chromium touch input in the phone fixture; the other
    // layouts still cover one-step taps against the exact same package.
@@ -110,6 +135,21 @@ try{
    await checkpoint.waitFor();
    await page.getByRole('button',{name:'Save checkpoint'}).tap();
    await page.getByText('Checkpoint saved on this browser.',{exact:true}).waitFor();
+   if(verifyCue){
+    await movement.getByRole('button',{name:'left',exact:true}).tap();
+    await requestCue();
+    const displaced=cue.getByText(/^Checkpoint 2 of 3\. Next step: (Up|Right|Down|Left)\. [1-9][0-9]* moves? remaining\.$/);
+    await displaced.waitFor();
+    const displacedText=await cue.textContent();
+    await page.getByRole('button',{name:'Resume saved checkpoint'}).tap();
+    await displaced.waitFor({state:'hidden'});
+    assert.equal(await cue.textContent(),'','Resuming clears the stale direction');
+    await requestCue();
+    await displaced.waitFor();
+    assert.notEqual(await cue.textContent(),displacedText,'Resuming recalculates from the canonical checkpoint');
+    await page.getByRole('button',{name:'Back to collection quest',exact:true}).tap();
+    await describe.waitFor({state:'detached'});
+   }
 
    await page.reload();
    await engine.waitFor();
@@ -130,7 +170,7 @@ try{
    assert.deepEqual(outbound,[],scope+' must not load remote or absolute-path assets');
    assert.deepEqual(missing,[],scope+' assets must respond');
    assert.deepEqual(errors,[],scope+' must not raise browser runtime errors');
-   console.log('Standalone World packaging passed '+scope+': touch progress, explicit checkpoint restore and keyboard avatar persistence.');
+   console.log('Standalone World packaging passed '+scope+': touch progress, explicit checkpoint restore and keyboard avatar persistence'+(verifyCue?' and on-demand course directions.':'.'));
   }finally{await context.close()}
  }
 }finally{

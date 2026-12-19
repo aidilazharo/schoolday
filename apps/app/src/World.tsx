@@ -3,12 +3,12 @@ import {Engine,WebGPUEngine,Scene,ArcRotateCamera,Vector3,HemisphericLight,MeshB
 import type {State,Direction} from './gameModel';
 import {BENCH_SECONDS,CAPS,coins,frameStats,benchmarkPosition,sampleBatteryPercent,type Cap} from './worldBench';
 import {localWorldDirection} from './worldKeyboard';
-import {courseBarriers,courseCheckpoints,returnToCheckpoint,startCourse,stepCourse,type CourseState} from './worldCourse';
+import {courseBarriers,courseCheckpoints,describeNextCourseStep,returnToCheckpoint,startCourse,stepCourse,type CourseState} from './worldCourse';
 import {forgetPractice,loadPractice,savePractice} from './worldCourseStorage';
 import {isWorldAvatarPreset,loadWorldAvatar,saveWorldAvatar,worldAvatarPresets,type WorldAvatarPreset} from './worldAvatarPresets';
 type Report={backend:string;cap:number;seconds:number;averageFps:number;p95Ms:number;frames:number;width:number;height:number;startBattery:number|null;endBattery:number|null};
 const battery=()=>sampleBatteryPercent(()=>{const browser=navigator as Navigator&{getBattery?:()=>Promise<unknown>};return browser.getBattery?.()});
-export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess,offlineAvatarPresets=false}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void;offlineAvatarPresets?:boolean}){
+export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess,offlineAvatarPresets=false,offlineCourseCues=false}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void;offlineAvatarPresets?:boolean;offlineCourseCues?:boolean}){
  const canvas=useRef<HTMLCanvasElement>(null),avatars=useRef<Mesh[]>([]),latest=useRef(positions),mode=useRef(online),capRef=useRef<Cap>(30);
  const [cap,setCap]=useState<Cap>(30),[backend,setBackend]=useState<'webgl'|'webgpu'>('webgl'),[actual,setActual]=useState('Starting'),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [metrics,setMetrics]=useState({frames:0,averageFps:0,p95Ms:0}),[score,setScore]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[report,setReport]=useState<Report|null>(null);
@@ -49,6 +49,17 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  }
  const questMeshes=useRef<Mesh[]>([]),courseMeshes=useRef<Mesh[]>([]),checkpoints=useRef<Mesh[]>([]);
  const courseActive=!online&&course!==null;
+ const [courseCue,setCourseCue]=useState('');
+ const courseCueEnabled=offlineCourseCues&&courseActive;
+ useEffect(()=>{setCourseCue('')},[courseCueEnabled,course?.position.x,course?.position.z,course?.reached]);
+ function describeNextStep(){
+  if(!courseCueEnabled||!course)return;
+  const next=describeNextCourseStep(course);
+  if(!next){setCourseCue('No route to the next checkpoint.');return}
+  const direction=next.direction[0].toUpperCase()+next.direction.slice(1);
+  setCourseCue(`Checkpoint ${next.checkpoint} of ${courseCheckpoints.length}. Next step: ${direction}. ${next.steps} ${next.steps===1?'move':'moves'} remaining.`);
+ }
+
  function switchCourse(next:CourseState|null){courseRef.current=next;setCourse(next)}
  function updateLayers(){
   const active=!mode.current&&courseRef.current!==null;
@@ -243,6 +254,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   </div>
   {!online&&(courseActive?<>
    <p role="status">{courseFinished?'Course complete.':`Checkpoints: ${course.reached} / ${courseCheckpoints.length}.${course.blocked?' Way blocked.':''}`}</p>
+   {courseCueEnabled&&<div><button type="button" disabled={courseFinished} onClick={describeNextStep}>Describe next step</button><p role="status" aria-label="Course directions">{courseCue}</p></div>}
    <div className="game-actions">
     <button disabled={courseFinished||!course.reached} onClick={()=>{stopTouchHold();switchCourse(returnToCheckpoint(course))}}>Return to checkpoint</button>
     <button disabled={!course.reached} onClick={storeCheckpoint}>Save checkpoint</button>

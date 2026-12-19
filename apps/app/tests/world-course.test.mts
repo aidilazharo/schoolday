@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import {courseCheckpoints,courseStart,returnToCheckpoint,startCourse,stepCourse,type CourseState} from '../src/worldCourse.ts';
+import {courseCheckpoints,courseStart,describeNextCourseStep,returnToCheckpoint,startCourse,stepCourse,type CourseState} from '../src/worldCourse.ts';
 import type {Direction} from '../src/gameModel.ts';
 
 const directions:Direction[]=['up','right','down','left'];
@@ -53,4 +53,42 @@ test('the entire fixed course is reachable without passing through barriers',()=
  assert.deepEqual(completed.position,courseCheckpoints.at(-1));
  assert.equal(stepCourse(completed,'right'),completed);
  assert.equal(startCourse().reached,0);
+});
+
+test('route cues follow the existing movement and collision rules through all checkpoints',()=>{
+ let state=startCourse();
+ const first=describeNextCourseStep(state);
+ assert.deepEqual(first,{checkpoint:1,direction:'up',steps:10});
+ for(let checkpoint=1;checkpoint<=courseCheckpoints.length;checkpoint++){
+  const initial=describeNextCourseStep(state);
+  assert.ok(initial);
+  assert.equal(initial.checkpoint,checkpoint);
+  assert.ok(initial.steps>0&&initial.steps<=37*37);
+  for(let left=initial.steps;left>0;left--){
+   const clue=describeNextCourseStep(state);
+   assert.equal(clue?.steps,left);
+   assert.equal(clue?.checkpoint,checkpoint);
+   const before=structuredClone(state);
+   const next=stepCourse(state,clue!.direction);
+   assert.deepEqual(state,before,'reading a cue must not change the course');
+   assert.equal(next.blocked,false);
+   assert.notDeepEqual(next.position,state.position);
+   state=next;
+  }
+  assert.equal(state.reached,checkpoint);
+  assert.deepEqual(state.position,courseCheckpoints[checkpoint-1]);
+  const resumed=returnToCheckpoint(stepCourse(state,'up'));
+  assert.deepEqual(describeNextCourseStep(resumed),describeNextCourseStep(state));
+ }
+ assert.equal(describeNextCourseStep(state),null);
+});
+
+test('a blocked move gets a detour rather than a suggestion to walk through the barrier',()=>{
+ const stuck=walk(startCourse(),'right',20);
+ assert.equal(stepCourse(stuck,'right').blocked,true);
+ const clue=describeNextCourseStep(stuck);
+ assert.ok(clue);
+ assert.notEqual(clue.direction,'right');
+ assert.equal(stepCourse(stuck,clue.direction).blocked,false);
+ assert.equal(clue.checkpoint,1);
 });

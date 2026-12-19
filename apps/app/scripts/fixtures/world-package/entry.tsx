@@ -12,6 +12,6 @@ function LocalWorld(){
   const clamp=(v:number)=>Math.max(-9,Math.min(9,v));
   setPositions(([p,other])=>[{x:clamp(p.x+x),z:clamp(p.z+z)},other]);
  }
- return <World positions={positions} online={false} offlineAvatarPresets enabled seat={0} onStep={step}/>;
+ return <World positions={positions} online={false} offlineAvatarPresets offlineCourseCues enabled seat={0} onStep={step}/>;
 }
 createRoot(document.getElementById('root')!).render(<LocalWorld/>);

@@ -33,3 +33,31 @@ export function returnToCheckpoint(state:CourseState):CourseState{
  const last=courseCheckpoints[state.reached-1]??courseStart;
  return {position:{...last},reached:state.reached,blocked:false};
 }
+
+// Search only the existing half-unit collision grid. A hint never moves the
+// player, and uses the same movement, barriers and checkpoints as practice.
+export function describeNextCourseStep(state:CourseState):{checkpoint:number;direction:Direction;steps:number}|null{
+ const {x,z}=state.position;
+ if(!Number.isInteger(x*2)||!Number.isInteger(z*2)||Math.abs(x)>edge||Math.abs(z)>edge||
+    !Number.isInteger(state.reached)||state.reached<0||state.reached>=courseCheckpoints.length)return null;
+ const directions:readonly Direction[]=['up','right','down','left'];
+ type Node={state:CourseState;first?:Direction;steps:number};
+ const queue:Node[]=[{state,steps:0}];
+ const key=({x,z}:Position)=>(x*2+edge*2)*(edge*4+1)+(z*2+edge*2);
+ const seen=new Set([key(state.position)]);
+ const limit=(edge*4+1)**2;
+ for(let i=0;i<queue.length&&i<limit;i++){
+  const current=queue[i];
+  for(const direction of directions){
+   const next=stepCourse(current.state,direction);
+   if(next.blocked)continue;
+   const first=current.first??direction,steps=current.steps+1;
+   if(next.reached!==state.reached)return {checkpoint:next.reached,direction:first,steps};
+   const position=key(next.position);
+   if(seen.has(position))continue;
+   seen.add(position);
+   queue.push({state:next,first,steps});
+  }
+ }
+ return null;
+}
