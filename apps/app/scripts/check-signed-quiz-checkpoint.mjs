@@ -8,8 +8,9 @@ import {chromium} from 'playwright';
 import ts from 'typescript';
 
 const modules=new Map(await Promise.all([
- ['/quiz-verifier.js','signedQuizVerification.ts'],
- ['/quiz-checkpoint-store.js','signedQuizCheckpointStore.ts'],
+ ['/signedQuizVerification','signedQuizVerification.ts'],
+ ['/signedQuizCheckpointStore','signedQuizCheckpointStore.ts'],
+ ['/offlineSignedQuiz','offlineSignedQuiz.ts'],
 ].map(async ([route,file])=>[route,ts.transpileModule(await readFile(new URL('../src/'+file,import.meta.url),'utf8'),{
  compilerOptions:{target:ts.ScriptTarget.ES2022,module:ts.ModuleKind.ES2022},
 }).outputText])));
@@ -40,8 +41,8 @@ try{
  context=await launch();
  const pages=await Promise.all([context.newPage(),context.newPage()]);
  const install=page=>page.evaluate(async()=>{
-  const {verifySignedQuiz}=await import('/quiz-verifier.js');
-  const {readQuizCandidate,commitQuizCandidate}=await import('/quiz-checkpoint-store.js');
+  const {verifySignedQuiz}=await import('/signedQuizVerification');
+  const {readQuizCandidate,commitQuizCandidate}=await import('/signedQuizCheckpointStore');
   const open=()=>new Promise((resolve,reject)=>{
    const request=indexedDB.open('schoolday-signed-quiz-test-only',1);
    request.onupgradeneeded=()=>request.result.createObjectStore('fixture');
@@ -78,7 +79,23 @@ try{
    new Uint8Array(next.evidence.artifact).fill(0);
    return saved;
   });
-  window.fixture={read,verify,commit,abortPut,commitAndMutate};
+  const {saveVerifiedOfflineQuiz,readVerifiedOfflineQuiz}=await import('/offlineSignedQuiz');
+  const args=(db,input)=>{
+   const bytes=name=>Uint8Array.from(input[name]).buffer;
+   const reader={pin:bytes('pin'),validateQuiz:value=>{
+    if(value?.scope!=='test-only')throw Error('Invalid fixture quiz');
+    return value;
+   }};
+   return [{db,storeName:'fixture'},reader,input.identity];
+  };
+  const readOffline=input=>withDatabase(db=>readVerifiedOfflineQuiz(...args(db,input)));
+  const saveOffline=input=>withDatabase(db=>{
+   const evidence=Object.fromEntries(['artifact','manifest','signature'].map(name=>[name,Uint8Array.from(input[name]).buffer]));
+   const saved=saveVerifiedOfflineQuiz(...args(db,input),evidence);
+   new Uint8Array(evidence.artifact).fill(0);
+   return saved;
+  });
+  window.fixture={read,verify,commit,abortPut,commitAndMutate,readOffline,saveOffline};
  });
  await Promise.all(pages.map(async page=>{await page.goto(address);await install(page)}));
  const [first,second]=pages;
@@ -132,6 +149,13 @@ try{
   return window.fixture.commit(confirmed,candidate);
  },{input:fixture(2,'fixture-other'),confirmed}),/catalogue mismatch/);
  assert.deepEqual(await recheck(),confirmed);
+ const exact=await reopened.evaluate(input=>window.fixture.readOffline(input),fixture(winning));
+ assert.equal(exact.version,winning);
+ assert.equal(await reopened.evaluate(input=>window.fixture.readOffline(input),fixture(1)),null);
+ const fixtureForSave=fixture(1,'coordinated');
+ const saved=await reopened.evaluate(input=>window.fixture.saveOffline(input),fixtureForSave);
+ assert.equal(saved.status,'committed');
+ assert.deepEqual(await reopened.evaluate(input=>window.fixture.readOffline(input),fixtureForSave),saved.quiz);
  console.log('Signed quiz IndexedDB fixture: one concurrent winner, restart verification, transaction abort, rollback rejection, and independent immutable inputs passed.');
 }finally{
  try{await context?.close()}finally{

@@ -38,3 +38,13 @@ together. Tests also cover a caller modifying the input after starting the
 write, independent catalogues, and rejecting a mismatched catalogue base.
 No shipped code calls this helper; production trust and storage policies are
 still separate acceptance requirements.
+
+The isolated coordinator `offlineSignedQuiz.ts` connects verification and
+storage. A caller supplies the expected quiz version, its independently
+trusted key, and the quiz validator. Reads return only the exact requested
+version after re-verifying the saved bytes; a version miss is not an automatic
+fallback. Saves snapshot the supplied bytes before asynchronous work and
+report a stale concurrent update without replacing the newer record. The
+Chromium fixture exercises the coordinator after browser restart as well as
+the underlying transaction. The coordinator does not fetch any URL or
+connect to the shipping app's storage.

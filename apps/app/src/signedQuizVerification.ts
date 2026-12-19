@@ -19,6 +19,15 @@ function signatureBytes(value:unknown):ArrayBuffer {
   return Uint8Array.from(decoded,char=>char.charCodeAt(0)).buffer;
 }
 
+const fields=['country','educationLevel','grade','subject','language','quizId'] as const;
+export function signedQuizCatalog(expected:QuizIdentity):string {
+  if(!fields.every(k=>segment(expected[k]))||!positive(expected.version))throw Error('Invalid requested quiz identity');
+  return fields.map(k=>expected[k]).join('/');
+}
+export function assertSignedQuizInputBounds(input:SignedQuizBytes,trustedPublicKeySpki:ArrayBuffer):void {
+  if(!trustedPublicKeySpki.byteLength||trustedPublicKeySpki.byteLength>1024||!input.manifest.byteLength||input.manifest.byteLength>2*1024*1024||
+     !input.signature.byteLength||input.signature.byteLength>1024||!input.artifact.byteLength||input.artifact.byteLength>2*1024*1024)throw Error('Invalid signed quiz input size');
+}
 export async function verifySignedQuiz<T extends QuizIdentity>(
   input:SignedQuizBytes,
   trustedPublicKeySpki:ArrayBuffer,
@@ -27,13 +36,10 @@ export async function verifySignedQuiz<T extends QuizIdentity>(
   previous?:QuizCheckpoint,
   cryptoApi:Crypto=globalThis.crypto,
 ):Promise<{quiz:T;checkpoint:QuizCheckpoint}> {
-  const fields=['country','educationLevel','grade','subject','language','quizId'] as const;
-  if(!fields.every(k=>segment(expected[k]))||!positive(expected.version))throw Error('Invalid requested quiz identity');
-  const catalog=fields.map(k=>expected[k]).join('/');
+  const catalog=signedQuizCatalog(expected);
   const path='/v1/quizzes/'+fields.slice(0,5).map(k=>expected[k]).join('/')+'/v'+expected.version+'.json';
   if(previous&&(previous.catalog!==catalog||!positive(previous.version)||!positive(previous.policyVersion)||!digestValue(previous.digest)))throw Error('Invalid quiz checkpoint');
-  if(!trustedPublicKeySpki.byteLength||trustedPublicKeySpki.byteLength>1024||!input.manifest.byteLength||input.manifest.byteLength>2*1024*1024||
-     !input.signature.byteLength||input.signature.byteLength>1024||!input.artifact.byteLength||input.artifact.byteLength>2*1024*1024)throw Error('Invalid signed quiz input size');
+  assertSignedQuizInputBounds(input,trustedPublicKeySpki);
   // Inputs and expected values are snapshotted before any asynchronous verification.
   const spki=trustedPublicKeySpki.slice(0),manifestBytes=input.manifest.slice(0),sigBytes=input.signature.slice(0),body=input.artifact.slice(0);
   const identity={...expected};
