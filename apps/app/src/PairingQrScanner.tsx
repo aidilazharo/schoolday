@@ -1,6 +1,7 @@
 import {useEffect,useLayoutEffect,useRef,useState} from 'react';
 type Detector={detect(source:HTMLVideoElement|ImageBitmap):Promise<{rawValue:string}[]>};
 type DetectorConstructor=new(options:{formats:string[]})=>Detector;
+const PREVIEW_START_TIMEOUT_MS=10_000;
 const detectorClass=()=> (globalThis as typeof globalThis & {BarcodeDetector?:DetectorConstructor}).BarcodeDetector;
 const valid=(value:string)=>/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\.[0-9a-f]{64}$/i.test(value.trim());
 export function PairingQrScanner({disabled,onCode}:{disabled:boolean;onCode:(code:string)=>void}){
@@ -44,7 +45,16 @@ export function PairingQrScanner({disabled,onCode}:{disabled:boolean;onCode:(cod
    for(const track of tracks)track.addEventListener('ended',onTrackEnded);
    removeTrackListeners.current=()=>{for(const track of tracks)track.removeEventListener('ended',onTrackEnded)};
    if(tracks.some(track=>track.readyState==='ended')){onTrackEnded();return}
-   element.srcObject=media;await element.play();const deadline=Date.now()+60000;
+   element.srcObject=media;
+   timer.current=window.setTimeout(()=>{
+    if(!alive.current||run!==generation.current)return;
+    stop();setNotice('Camera preview did not start. Try again or paste the code.');
+   },PREVIEW_START_TIMEOUT_MS);
+   await element.play();
+   // An older playback promise must not clear the timer of a newer scan.
+   if(!alive.current||run!==generation.current)return;
+   if(timer.current!==null){clearTimeout(timer.current);timer.current=null}
+   const deadline=Date.now()+60000;
    async function scan(){
     if(!alive.current||run!==generation.current)return;
     if(Date.now()>deadline){stop();setNotice('Scan timed out. Retry or paste the code.');return}

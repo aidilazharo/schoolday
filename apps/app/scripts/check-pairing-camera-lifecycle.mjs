@@ -34,7 +34,10 @@ const server=await createServer({
     return fake;
    };
    Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>visibility});
-   Object.defineProperty(HTMLMediaElement.prototype,'play',{configurable:true,value:async()=>{}});
+   let holdPlayback=false,finishPlayback=null;
+   Object.defineProperty(HTMLMediaElement.prototype,'play',{configurable:true,value:async()=>{
+    if(holdPlayback)await new Promise(resolve=>{finishPlayback=resolve});
+   }});
    Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
     async getUserMedia(options){
      stats.requests++;stats.audioRequested||=options.audio!==false;
@@ -50,6 +53,9 @@ const server=await createServer({
     }
    };
    window.fixture={stats:()=>({...stats}),mode:value=>{mode=value},
+    holdPreview(value){holdPlayback=value},
+    waitingPreview(){return finishPlayback!==null},
+    releasePreview(){const done=finishPlayback;finishPlayback=null;done()},
     visibility(value){visibility=value;document.dispatchEvent(new Event('visibilitychange'))},
     hidePage(){window.dispatchEvent(new Event('pagehide'))},
     endTrack(){latestTrack.readyState='ended';latestTrack.dispatchEvent(new Event('ended'))},
@@ -159,6 +165,26 @@ try{
  await page.evaluate(()=>window.fixture.finishScan());
  await page.getByRole('status').filter({hasText:'Code scanned. Review it before joining.'}).waitFor();
  assert.deepEqual(await stats(),{requests:9,stops:8,decoded:6,delivered:2,audioRequested:false});
+
+ // The live browser can return a track but never begin playback.
+ await page.clock.install();
+ await page.evaluate(()=>window.fixture.holdPreview(true));
+ await scan.click();
+ await page.waitForFunction(()=>window.fixture.waitingPreview());
+ await page.clock.fastForward(10001);
+ await page.getByRole('status').filter({hasText:'Camera preview did not start.'}).waitFor({timeout:3000});
+ await stop.waitFor({state:'detached'});
+ assert.deepEqual(await stats(),{requests:10,stops:9,decoded:6,delivered:2,audioRequested:false});
+ assert.equal(await page.locator('video').evaluate(video=>video.srcObject),null);
+
+ // Late playback from the old stream is ignored after the user retries.
+ await page.evaluate(()=>window.fixture.holdPreview(false));
+ await scan.click();
+ await page.waitForFunction(()=>window.fixture.stats().decoded===7);
+ await page.evaluate(()=>window.fixture.releasePreview());
+ await page.evaluate(()=>window.fixture.finishScan());
+ await page.getByRole('status').filter({hasText:'Code scanned. Review it before joining.'}).waitFor();
+ assert.deepEqual(await stats(),{requests:11,stops:10,decoded:7,delivered:3,audioRequested:false});
 
  assert.deepEqual(outbound,[]);
  assert.deepEqual(errors,[]);
