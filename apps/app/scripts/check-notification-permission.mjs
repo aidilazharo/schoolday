@@ -31,8 +31,14 @@ const server=await createServer({
     let camera='prompt',cameraQueries=0,cameraRequests=0,reportsCamera=true;
     const cameraPermissionStatus=new EventTarget();
     Object.defineProperty(cameraPermissionStatus,'state',{get:()=>camera});
+    let microphone='denied',microphoneQueries=0,reportsMicrophone=true;
+    const microphonePermissionStatus=new EventTarget();
+    Object.defineProperty(microphonePermissionStatus,'state',{get:()=>microphone});
+    window.microphoneFixture=value=>{microphone=value;microphonePermissionStatus.dispatchEvent(new Event('change'))};
+    window.microphoneReports=value=>{reportsMicrophone=value;window.dispatchEvent(new Event('focus'))};
+    window.microphoneEvidence=()=>microphoneQueries;
     Object.defineProperty(navigator,'mediaDevices',{configurable:true,value:{
-     async getUserMedia(){cameraRequests++;throw Error('Settings must not request camera access')}
+     async getUserMedia(){cameraRequests++;throw Error('Settings must not request media access')}
     }});
     window.cameraEvidence=()=>({cameraQueries,cameraRequests});
     window.cameraFixture=(value,event)=>{
@@ -48,6 +54,11 @@ const server=await createServer({
        cameraQueries++;
        if(reportsCamera)return cameraPermissionStatus;
        throw new TypeError('Camera status is not reported');
+      }
+      if(name==='microphone'){
+       microphoneQueries++;
+       if(reportsMicrophone)return microphonePermissionStatus;
+       throw new TypeError('Microphone status is not reported');
       }
       throw Error('Unexpected permission query');
      }
@@ -137,6 +148,21 @@ try{
  await cameraStatus('Status not reported by this browser').waitFor();
  await page.evaluate(()=>window.cameraReports(true));
  await cameraStatus('Allowed').waitFor();
+ const microphoneStatus=(text)=>page.getByRole('status').filter({hasText:'Microphone: '+text+'.'});
+ await microphoneStatus('Blocked in browser settings').waitFor();
+ const beforeMicrophone=await evidence();
+ await page.evaluate(()=>window.microphoneFixture('prompt'));
+ await microphoneStatus('Not decided').waitFor();
+ assert.equal(await cameraStatus('Allowed').count(),1);
+ await page.evaluate(()=>window.microphoneFixture('granted'));
+ await microphoneStatus('Allowed').waitFor();
+ await page.evaluate(()=>window.microphoneReports(false));
+ await microphoneStatus('Status not reported by this browser').waitFor();
+ assert.equal(await cameraStatus('Allowed').count(),1);
+ await page.evaluate(()=>window.microphoneReports(true));
+ await microphoneStatus('Allowed').waitFor();
+ assert.ok(await page.evaluate(()=>window.microphoneEvidence())>=3);
+ assert.deepEqual(await evidence(),beforeMicrophone,'Reading media permissions does not prompt or register notifications');
  const camera=await page.evaluate(()=>window.cameraEvidence());
  assert.ok(camera.cameraQueries>=4);
  assert.equal(camera.cameraRequests,0);
@@ -240,7 +266,7 @@ try{
   const settings=delayed.getByRole('region',{name:'Notifications',exact:true});
   const setup=delayed.getByRole('region',{name:'Notification setup'});
   const consent=surface==='settings'?settings.getByRole('button',{name:'Allow notifications',exact:true}):setup.getByRole('button',{name:'Enable notifications',exact:true});
-  const denied=surface==='settings'?settings.getByRole('status').filter({hasText:'Blocked in browser settings'}):setup.getByText('Allow notifications in browser site settings.');
+  const denied=surface==='settings'?settings.getByText('Notifications: Blocked in browser settings.',{exact:true}):setup.getByText('Allow notifications in browser site settings.');
   await consent.click();
   await delayed.waitForFunction(()=>window.fixture().prompts===1);
   await delayed.evaluate(()=>window.fixturePermission('denied','permissionchange'));
@@ -290,7 +316,7 @@ try{
  assert.equal((await page.evaluate(()=>window.cameraEvidence())).cameraRequests,0);
  assert.deepEqual(errors,[]);
  assert.deepEqual(external,[]);
- console.log('Web notification permission: explicit prompt, unsupported/blocked states, read-only camera status, settings refresh, revocation, and stale prompt handling in Settings and onboarding passed.');
+ console.log('Web notification permission: explicit prompt, unsupported/blocked states, independent read-only camera and microphone status, settings refresh, revocation, and stale prompt handling in Settings and onboarding passed.');
 }finally{
  await browser?.close();
  await server.close();
