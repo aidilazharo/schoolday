@@ -5,7 +5,19 @@ type Question={id:string;subject:string;prompt:string;options:Option[];image?:{d
 type Result={correct:boolean;delta:number;correctAnswer?:string;explanation?:string;balance:number;alreadySettled:boolean};
 function validQuestion(q:Question,scored:boolean){
  if(!q||typeof q.id!=='string'||!q.id||typeof q.prompt!=='string'||!q.prompt||!Array.isArray(q.options)||q.options.length<2||q.options.some(o=>typeof o?.id!=='string'||!o.id||typeof o.text!=='string'||!o.text)||new Set(q.options.map(o=>o.id)).size!==q.options.length)return false;
- return scored?Number.isSafeInteger(q.slot)&&Number.isSafeInteger(q.bankVersion)&&Number.isFinite(q.balance)&&typeof q.settled==='boolean':q.options.some(o=>o.id===q.correctAnswer);
+ return scored?Number.isSafeInteger(q.slot)&&Number.isSafeInteger(q.bankVersion)&&Number.isSafeInteger(q.balance)&&typeof q.settled==='boolean':q.options.some(o=>o.id===q.correctAnswer);
+}
+// Scored v2 replies either acknowledge a prior settlement or provide a
+// coherent new grade. Never replace the displayed balance on partial data.
+function scoreResult(value:unknown):Result{
+ if(!value||typeof value!=='object')throw Error('Invalid scored result');
+ const r=value as Partial<Result>;
+ if(typeof r.correct!=='boolean'||typeof r.alreadySettled!=='boolean'||r.delta!==(r.correct?1:-1)||
+  typeof r.balance!=='number'||!Number.isSafeInteger(r.balance)||
+  (!r.alreadySettled&&(typeof r.correctAnswer!=='string'||!r.correctAnswer.trim()||typeof r.explanation!=='string')))
+  throw Error('Invalid scored result');
+ return {correct:r.correct,delta:r.delta,balance:r.balance,alreadySettled:r.alreadySettled,
+  ...(r.alreadySettled?{}:{correctAnswer:r.correctAnswer,explanation:r.explanation})};
 }
 export function StartupQuiz({token,request,embedded=false,onDone}:{token?:string;request:Request;embedded?:boolean;onDone?:()=>void}){
  const dialog=useRef<HTMLDialogElement>(null),lock=useRef(false);
@@ -20,7 +32,7 @@ export function StartupQuiz({token,request,embedded=false,onDone}:{token?:string
   if(!q||!selected||result!==null||lock.current||q.settled)return;
   lock.current=true;setBusy(true);setError('');
   try{
-   if(token){const r=await request<Result>('/v1/auth/startup-quiz/v2/answer',{slot:q.slot,bankVersion:q.bankVersion,questionId:q.id,answer:selected},token);setBalance(r.balance);
+   if(token){const r=scoreResult(await request<unknown>('/v1/auth/startup-quiz/v2/answer',{slot:q.slot,bankVersion:q.bankVersion,questionId:q.id,answer:selected},token));setBalance(r.balance);
     setResult(r.alreadySettled?'Points already recorded.':r.correct?'Correct! +1 point':'Incorrect. −1 point');setDetail(r.alreadySettled?'':[(r.correct?'':'Correct answer: '+r.correctAnswer),r.explanation].filter(Boolean).join(' · '))}
    else{const correct=q.options.find(o=>o.id===q.correctAnswer);setResult(selected===q.correctAnswer?'Correct!':'Incorrect.');setDetail('Correct answer: '+(correct?.text??'')+' · '+(q.explanation??'')+' Sign in to earn points.')}
   }catch(e){if(e&&typeof e==='object'&&'status' in e&&e.status===400){setQ(null);setSelected('');setError('This question is no longer valid. Load a new question; no new score was recorded.')}else setError('Score not confirmed. Retry the answer or reload the question to check its status.')}finally{lock.current=false;setBusy(false)}

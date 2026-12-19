@@ -500,7 +500,9 @@
       ],
       "platform": "all",
       "acceptance": "Age appropriate questions, authorized publishing, offline results and server validation.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: synthetic Chromium verified that incomplete and contradictory scored quiz replies do not change the displayed balance or grade, retries use the same question and answer, an already-recorded result restores the confirmed balance, and a valid incorrect answer can produce a negative balance. No server grading, teacher permissions or native behavior changed."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
