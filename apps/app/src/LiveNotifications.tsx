@@ -1,5 +1,6 @@
 import {useEffect,useId,useRef,useState} from 'react';
 import {GroupAvatar} from './GroupAvatar';
+import {observeBrowserNotificationPermission} from './browser-notification-permission';
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 type Inbox={items:{id:string;kind:string;created:number;read:boolean;title?:string;logoKey?:string}[];unread:number;devices:number;institutionBranding?:boolean;showInstitution?:boolean;providers:{web:boolean;android:boolean;ios:boolean;vapidPublicKey:string}};
 const root='/v1/auth/notifications';
@@ -21,7 +22,8 @@ export function LiveNotifications({token,account,request}:{token:string;account:
   const update=()=>setPermission(browserPermission());
   window.addEventListener('focus',update);
   document.addEventListener('visibilitychange',update);
-  return()=>{window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update)};
+  const stopPermissionObserver=observeBrowserNotificationPermission(navigator.permissions,update);
+  return()=>{stopPermissionObserver();window.removeEventListener('focus',update);document.removeEventListener('visibilitychange',update)};
  },[]);
  async function allowBrowserNotifications(){
   // An explicit browser prompt is only for the undecided state and never

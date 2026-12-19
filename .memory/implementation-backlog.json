@@ -1189,6 +1189,7 @@
       "platform": "Android + iOS + web",
       "acceptance": "Unify permission status, contextual opt-in requests, denial/revocation and settings navigation; separate OS authorization from provider readiness; no login gating or unused sensitive permissions; test clean install and denial/revocation. Camera and system file/photo picker access requested contextually, no broad gallery/storage permission. Test denied camera, cancellation and platform compatibility.",
       "evidence": [
+        "2026-12-19: web Settings observes browser notification permission changes while focused without prompting again or registering push. Internal lifecycle unit tests and synthetic Chromium Settings fixture passed; native behavior, real permission dialogs and delivery were not changed or verified.",
         "apps/app/src/LiveNotifications.tsx",
         "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt",
         "apps/ios/Schoolday/LiveSchooldayView.swift",

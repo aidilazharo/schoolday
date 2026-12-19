@@ -27,10 +27,19 @@ const server=await createServer({
     let permission='default',ready=false,devices=0,prompts=0,lookups=0,registrations=0,late=null;
     window.fixture=()=>({prompts,lookups,registrations,waiting:late!==null});
     window.fixtureReady=()=>{ready=true};
+    const notificationPermissionStatus=new EventTarget();
+    Object.defineProperty(navigator,'permissions',{configurable:true,value:{
+     async query({name}){
+      if(name!=='notifications')throw Error('Unexpected permission query');
+      return notificationPermissionStatus;
+     }
+    }});
+
     window.fixturePermission=(status,event)=>{
      permission=status;
      if(event==='focus')window.dispatchEvent(new Event('focus'));
      if(event==='visibilitychange')document.dispatchEvent(new Event('visibilitychange'));
+     if(event==='permissionchange')notificationPermissionStatus.dispatchEvent(new Event('change'));
     };
     window.holdFixtureSubscription=false;
     window.fixtureRelease=()=>{const resolve=late;late=null;resolve()};
@@ -115,6 +124,17 @@ try{
  await page.evaluate(()=>window.fixtureReady());
  await page.getByRole('button',{name:'Refresh',exact:true}).click();
  await page.getByText('Browser push: Not registered').waitFor();
+
+ // A settings change while the tab stays focused updates the screen without
+ // a browser prompt, subscription lookup, or registration.
+ await page.evaluate(()=>window.fixturePermission('denied','permissionchange'));
+ await permission('denied').waitFor();
+ assert.equal(await register.isDisabled(),true);
+ await page.evaluate(()=>window.fixturePermission('granted','permissionchange'));
+ await permission('granted').waitFor();
+ assert.equal(await register.isEnabled(),true);
+ assert.deepEqual(await evidence(),{prompts:1,lookups:0,registrations:0,waiting:false});
+
 
  // Browser settings can change without a focus event. A stale enabled button
  // must still read current permission before contacting browser push.
