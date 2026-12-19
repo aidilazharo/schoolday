@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 996,
+  "total_commit_count": 997,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -10023,6 +10023,33 @@
         "Updates": [
           "Complete browser reconnect with optional sync signals",
           "Complete local browser calling diagnostics"
+        ]
+      }
+    },
+    {
+      "source_sha": "aa4d6879ac75256d1ddec5fc1dd946c6eb356eae",
+      "tags": [
+        "schoolday-published/ios/v0.0.446/aa4d6879ac75256d1ddec5fc1dd946c6eb356eae"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "ios"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "aa4d6879ac75256d1ddec5fc1dd946c6eb356eae",
+          "date": "2026-12-20T05:19:25+08:00",
+          "subject": "fix: allocate fresh iOS builds and correct Play review parameters"
+        }
+      ],
+      "changes": [
+        "fix: allocate fresh iOS builds and correct Play review parameters"
+      ],
+      "changes_by_category": {
+        "Fixes": [
+          "fix: allocate fresh iOS builds and correct Play review parameters"
         ]
       }
     }

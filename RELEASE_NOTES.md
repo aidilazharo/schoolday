@@ -5,11 +5,21 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **996**. Release groups: **126**.
+Tracked source commits: **997**. Release groups: **127**.
 
 ## Unreleased
 
 No additional source commits.
+
+## schoolday-published/ios/v0.0.446/aa4d6879ac75256d1ddec5fc1dd946c6eb356eae
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/aa4d6879ac75256d1ddec5fc1dd946c6eb356eae)
+
+Platform publishing markers: ios
+
+### Fixes
+
+- fix: allocate fresh iOS builds and correct Play review parameters
 
 ## schoolday-published/web/v0.0.472/7374c649a26dc38b9595e0791ca754211be05d6d / v0.0.472
 
