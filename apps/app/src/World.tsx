@@ -47,12 +47,19 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   setError('');setReport(null);resetQuest();run.current={start:performance.now(),times:[],battery:b&&!b.charging?Math.round(b.level*100):null};setElapsed(0);setRunning(true);
  }
  useEffect(()=>{
-  if(!canvas.current)return;const el=canvas.current;let engine:AbstractEngine|undefined,observer:ResizeObserver|undefined,intersection:IntersectionObserver|undefined,scene:Scene|undefined,disposed=false,visible=true,looping=false;
-  const token=++epoch.current;live.current=true;setError('');setActual('Starting');stopBench();setMetrics({frames:0,averageFps:0,p95Ms:0});resetQuest();
+  if(!canvas.current)return;const el=canvas.current;let engine:AbstractEngine|undefined,observer:ResizeObserver|undefined,intersection:IntersectionObserver|undefined,scene:Scene|undefined,disposed=false,visible=true,looping=false,graphicsLost=false;
+  const token=++epoch.current;live.current=true;setError('');setActual('Starting');stopBench();setMetrics({frames:0,averageFps:0,p95Ms:0});
   let previous=0,deadline=0,lastUI=0,windowTimes:number[]=[];
-  const suspend=()=>{if(document.hidden||!visible){rendering.current=false;visibilityEpoch.current++;if(run.current){stopBench();setError('Benchmark interrupted when the game was hidden. Restart to measure continuously.')}if(looping){engine?.stopRenderLoop();looping=false}previous=0;deadline=0;windowTimes=[]}else if(engine&&scene&&!disposed&&!looping){engine.runRenderLoop(render);looping=true;rendering.current=true}};
+  const loseGraphics=()=>{
+   if(disposed||graphicsLost||backend!=='webgl')return;
+   graphicsLost=true;rendering.current=false;epoch.current++;
+   if(looping){engine?.stopRenderLoop();looping=false}
+   stopBench();setReport(null);setActual('Unavailable');
+   setError('3D graphics were interrupted. Retry to continue.');
+  };
+  const suspend=()=>{if(graphicsLost)return;if(document.hidden||!visible){rendering.current=false;visibilityEpoch.current++;if(run.current){stopBench();setError('Benchmark interrupted when the game was hidden. Restart to measure continuously.')}if(looping){engine?.stopRenderLoop();looping=false}previous=0;deadline=0;windowTimes=[]}else if(engine&&scene&&!disposed&&!looping){engine.runRenderLoop(render);looping=true;rendering.current=true}};
   function render(){
-   if(document.hidden||!visible||disposed||!scene||!engine)return;
+   if(graphicsLost||document.hidden||!visible||disposed||!scene||!engine)return;
    const now=performance.now(),period=1000/capRef.current;
    if(deadline&&now+1<deadline)return;
    deadline=deadline?Math.max(deadline+period,now):now+period;
@@ -93,8 +100,9 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
     visible=el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0;intersection=new IntersectionObserver(entries=>{visible=entries.some(entry=>entry.isIntersecting);suspend()});intersection.observe(el);document.addEventListener('visibilitychange',suspend);suspend();
    }catch(e){if(!disposed){setError(e instanceof Error?e.message:'Graphics unavailable');setActual('Unavailable')}engine?.dispose();if(engineRef.current===engine)engineRef.current=null}
   }
+  el.addEventListener('webglcontextlost',loseGraphics);
   void init();
-  return()=>{disposed=true;live.current=false;rendering.current=false;epoch.current++;run.current=null;document.removeEventListener('visibilitychange',suspend);observer?.disconnect();intersection?.disconnect();engine?.stopRenderLoop();engine?.dispose();if(engineRef.current===engine)engineRef.current=null;avatars.current=[];coinMeshes.current=[];questMeshes.current=[];courseMeshes.current=[];checkpoints.current=[]};
+  return()=>{disposed=true;live.current=false;rendering.current=false;epoch.current++;run.current=null;el.removeEventListener('webglcontextlost',loseGraphics);document.removeEventListener('visibilitychange',suspend);observer?.disconnect();intersection?.disconnect();engine?.stopRenderLoop();engine?.dispose();if(engineRef.current===engine)engineRef.current=null;avatars.current=[];coinMeshes.current=[];questMeshes.current=[];courseMeshes.current=[];checkpoints.current=[]};
  },[backend,retry]);
  function resumeCourse(){
   const saved=loadPractice(()=>window.localStorage);

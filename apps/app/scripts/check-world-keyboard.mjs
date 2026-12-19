@@ -138,6 +138,24 @@ try{
  await page.getByRole('button',{name:'Save checkpoint'}).click();
  await page.getByText('Checkpoint saved on this browser.',{exact:true}).waitFor();
  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('schoolday.world.lab.practice.v1'))),{version:1,reached:1});
+ // Lose the actual WebGL context in the local renderer, then retry
+ // without discarding either the current course or the saved checkpoint.
+ await page.locator('canvas.world-canvas').evaluate(canvas=>{
+  const gl=canvas.getContext('webgl2')??canvas.getContext('webgl');
+  const extension=gl?.getExtension('WEBGL_lose_context');
+  if(!extension)throw Error('Fixture requires WebGL context-loss simulation');
+  extension.loseContext();
+ });
+ const midGameRecovery=page.getByRole('group',{name:'World graphics recovery'});
+ await midGameRecovery.waitFor({timeout:5000});
+ assert.ok(await movement.getByRole('button',{name:'up'}).isDisabled());
+ await page.getByRole('alert').filter({hasText:'3D graphics were interrupted'}).waitFor();
+ await midGameRecovery.getByRole('button',{name:'Retry 3D graphics'}).click();
+ await page.getByText(/^WebGL [12]$/).waitFor();
+ await midGameRecovery.waitFor({state:'detached'});
+ await page.getByText('Checkpoints: 1 / 3.',{exact:true}).waitFor();
+ assert.ok(await movement.getByRole('button',{name:'up'}).isEnabled());
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('schoolday.world.lab.practice.v1'))),{version:1,reached:1});
  await page.getByRole('button',{name:'Restart obstacle course'}).click();
  await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
  await page.getByRole('button',{name:'Back to collection quest'}).press('Enter');
