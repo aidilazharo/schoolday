@@ -43,7 +43,7 @@ export function Games({adult}:{adult:boolean}){
  const selectSquare=(sq:Square)=>{if(!canTurn)return;const piece=new Chess(state.fen).get(sq);if(piece?.color===(state.turn===0?'w':'b')){setSelected(sq);return}if(selected){act({type:'move',from:selected,to:sq,promotion});setSelected(null)}};
  return <section className="feature-card games-lab">
   <h2>Games lab</h2><p>Play locally or join a private two-player development room. No points, public matchmaking, chat or verified identity.</p>
-  <div className="game-actions">{gameChoices.map(g=><button key={g} aria-pressed={game===g} onClick={()=>reset(g)}>{titles[g]}</button>)}</div>
+  <div className="game-actions">{gameChoices.map(g=><button key={g} type="button" aria-pressed={game===g} onClick={()=>{if(game!==g)reset(g)}}>{titles[g]}</button>)}</div>
   <h3>{titles[game]}</h3>
   <label>Mode<select value={online?'online':'local'} onChange={e=>{reset(game);setOnline(e.target.value==='online')}}><option value="local">Local / same device</option>{adult&&<option value="online">Private multiplayer (adult demo)</option>}</select></label>
   {!adult&&<p>Connected games are unavailable for minors until verified contact and guardian safeguards exist. Local games are available.</p>}
