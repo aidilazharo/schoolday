@@ -43,7 +43,7 @@ class ListingTests(unittest.TestCase):
     def test_google_review_submission_requires_explicit_option(self):
         with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, {}, {}, {}]) as req:
             listing.google_sync(None, listing.load_manifest(), send_for_review=True)
-            self.assertEqual(req.call_args_list[-1].kwargs["params"], {"changesNotSentForReview": "false", "changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
+            self.assertEqual(req.call_args_list[-1].kwargs["params"], {"changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
 
     def test_google_review_parameter_error_has_safe_diagnostic(self):
         from unittest.mock import Mock
@@ -153,3 +153,4 @@ class ListingTests(unittest.TestCase):
 
 if __name__ == "__main__":
     unittest.main()
+

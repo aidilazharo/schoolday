@@ -149,7 +149,13 @@ def google_sync(session, manifest, icon=None, screenshots=None, *, send_for_revi
             return
         request(session, "POST", path + ":validate")
         # Only the operator-enabled, serialized listing workflow may reach this commit.
-        request(session, "POST", path + ":commit", params={"changesNotSentForReview": "false" if send_for_review else "true", "changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
+        # Google rejects an explicitly supplied changesNotSentForReview
+        # parameter when automatic review submission is required. Omit it
+        # only when the operator has explicitly opted into submission.
+        params = {"changesInReviewBehavior": "ERROR_IF_IN_REVIEW"}
+        if not send_for_review:
+            params["changesNotSentForReview"] = "true"
+        request(session, "POST", path + ":commit", params=params)
         committed = True
         print(f"Android listing edit committed: {changed} localization(s); check Play Console review status")
     finally:
@@ -383,3 +389,4 @@ if __name__ == "__main__":
         # Never emit response bodies, credential material or generated tokens.
         print("Store listing failed: " + (str(exc) if isinstance(exc, StoreError) else type(exc).__name__), file=sys.stderr)
         sys.exit(1)
+
