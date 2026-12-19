@@ -34,3 +34,12 @@ and state. An exact match keeps the imported ID and accepts both the original
 full name and the MRSM abbreviation; records in different states remain
 separate. This did not change the bundled snapshot, add logos, or run a live
 migration.
+
+For the web restart acceptance fixture, run
+`node scripts/check-offline-catalogue-restart.mjs` from `apps/app` with
+Playwright Chromium installed. It seeds a fictional imported catalogue through
+the registration screen, closes and reopens the browser profile, and verifies
+that the same institution can still be found and selected while the catalogue
+request fails. It also verifies that a featured-only response cannot replace
+the cached full catalogue. The fixture does not submit registration, use a live
+API, or stand in for native offline tests.
