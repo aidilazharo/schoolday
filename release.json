@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 909,
+  "total_commit_count": 977,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -8950,190 +8950,223 @@
           "Stage offline World assets for internal mobile tests"
         ]
       }
-    }
-  ],
-  "unreleased": {
-    "commit_count": 29,
-    "commits": [
-      {
-        "sha": "e52cf5932c3d7b50a6618e5a7f3ab0a4b851a68d",
-        "date": "2026-12-19T13:36:00+08:00",
-        "subject": "Wire staged World assets into the Android debug preview"
-      },
-      {
-        "sha": "f1b42c2b313e8cfed55ed5097c9e6c48fd426a67",
-        "date": "2026-12-19T13:40:25+08:00",
-        "subject": "Build a self-contained World fixture for iOS preview testing"
-      },
-      {
-        "sha": "b2e4ecc0c40d42f123eb714cd563c82b6f905a99",
-        "date": "2026-12-19T13:43:33+08:00",
-        "subject": "Deduplicate imported MRSM catalogue aliases by name and state"
-      },
-      {
-        "sha": "9f77a61417a78c25afbce5a49f5901ff926da6de",
-        "date": "2026-12-19T13:50:44+08:00",
-        "subject": "Test same-count drift in database reconciliation"
-      },
-      {
-        "sha": "831ecfbb16c5a1d449ffc01a75465d8a1794b87c",
-        "date": "2026-12-19T13:59:22+08:00",
-        "subject": "Refresh notification settings on browser permission changes"
-      },
-      {
-        "sha": "d4185f8e789b944ddf3f93bf6f4d7a246bb081d7",
-        "date": "2026-12-19T14:08:15+08:00",
-        "subject": "Explain prerequisites and downstream work for a single backlog task"
-      },
-      {
-        "sha": "97c5cfa74c8e08f3cd67c75d5283c2fa919161b4",
-        "date": "2026-12-19T14:15:27+08:00",
-        "subject": "Store verified offline quiz checkpoints atomically in browser fixtures"
-      },
-      {
-        "sha": "d54889c883ed43d50c3e0bc72166dea8181997fc",
-        "date": "2026-12-19T14:18:18+08:00",
-        "subject": "Verify generated message cursors after synthetic data reconciliation"
-      },
-      {
-        "sha": "18b5d054dc246a68fc7a16b85c75f4894d308ceb",
-        "date": "2026-12-19T14:26:47+08:00",
-        "subject": "Stop the pairing camera when its browser context is hidden"
-      },
-      {
-        "sha": "8785fcdb53e3c1e78f438f4d08d8986f1d2b2683",
-        "date": "2026-12-19T14:30:44+08:00",
-        "subject": "Coalesce web session rechecks on focus and reconnect"
-      },
-      {
-        "sha": "7d3d6b40c92f4acab5dbaf597765164a35de5a9b",
-        "date": "2026-12-19T14:34:32+08:00",
-        "subject": "Re-verify exact signed quiz versions on offline cache reads"
-      },
-      {
-        "sha": "39677974526a2da2e2a50b55ec267f52a05443d5",
-        "date": "2026-12-19T14:41:39+08:00",
-        "subject": "Offer a local game fallback and retry when World graphics fail"
-      },
-      {
-        "sha": "5d8b64bc88202cfe628370d1b43df03f9fc3159b",
-        "date": "2026-12-19T14:46:00+08:00",
-        "subject": "Verify offline institution search across Chromium restarts"
-      },
-      {
-        "sha": "16944e26838b1c368ae43bdf88fda4ab14a45484",
-        "date": "2026-12-19T14:50:03+08:00",
-        "subject": "Add an opt-out for the web World lab without changing local games"
-      },
-      {
-        "sha": "cf54113d31d8aaa8ebc165ce4156d208d1cd17c3",
-        "date": "2026-12-19T14:55:30+08:00",
-        "subject": "Explain excluded prerequisite chains in the backlog plan"
-      },
-      {
-        "sha": "711d5a4a60234fbc0f7445e9e7ca076bac80645a",
-        "date": "2026-12-19T14:58:36+08:00",
-        "subject": "Recover web QR scanning when camera access ends"
-      },
-      {
-        "sha": "7a263dea0ed1763d2b6ac06a669e22c3ecdee975",
-        "date": "2026-12-19T15:07:40+08:00",
-        "subject": "Verify concurrent game points settlement against PostgreSQL"
-      },
-      {
-        "sha": "d1e50ff2c5c5823bf57b88aec963e3234a4865d2",
-        "date": "2026-12-19T15:11:50+08:00",
-        "subject": "Keep imported UIAM catalogue entries searchable without a fallback duplicate"
-      },
-      {
-        "sha": "a875632d43ab69eb4beaa74d8d125b1bc150c780",
-        "date": "2026-12-19T15:19:43+08:00",
-        "subject": "Revalidate web sessions restored from browser history"
-      },
-      {
-        "sha": "6780935382b5d05b00c775bb77fbf387ddadaa26",
-        "date": "2026-12-19T15:25:05+08:00",
-        "subject": "Test concurrent receipt replay and refund persistence in PostgreSQL"
-      },
-      {
-        "sha": "b0b193baf022311380437cc66b82f164734610f5",
-        "date": "2026-12-19T15:27:39+08:00",
-        "subject": "Add an internal manifest check for debug-only World preview wiring"
-      },
-      {
-        "sha": "64b777fd82ebd6f461d95d54eea5be5aac97e966",
-        "date": "2026-12-19T15:35:19+08:00",
-        "subject": "Keep keyboard focus through World practice transitions"
-      },
-      {
-        "sha": "ccbb65779a7d29876e01523cd2466e15c4b3ece5",
-        "date": "2026-12-19T15:41:37+08:00",
-        "subject": "Refresh notification onboarding when browser permission changes"
-      },
-      {
-        "sha": "94ef5bb1aa7fc61144cfab88c98a0ff7e6f5b4a7",
-        "date": "2026-12-19T15:44:24+08:00",
-        "subject": "Validate institution snapshot dates and preserve string IDs"
-      },
-      {
-        "sha": "5a657d06975b4992563592079c999466fb1f9379",
-        "date": "2026-12-19T15:51:06+08:00",
-        "subject": "Rehearse migration rollback and retry in disposable PostgreSQL"
-      },
-      {
-        "sha": "8ade1ee3fdcfaad82531650bd767a5935a27e306",
-        "date": "2026-12-19T15:54:20+08:00",
-        "subject": "Explain automatic runner eligibility in backlog task reports"
-      },
-      {
-        "sha": "bc918852d34da4340a47b327ca0f9e04d22f71f6",
-        "date": "2026-12-19T16:03:51+08:00",
-        "subject": "Check native and web navigation labels for source parity"
-      },
-      {
-        "sha": "6713d9b814decd129a59cc8e4f286dc9b90146ac",
-        "date": "2026-12-19T16:10:12+08:00",
-        "subject": "Keep World progress when recovering from WebGL context loss"
-      },
-      {
-        "sha": "9ac9794371c9c06f93f6f39c0b9b9be6b2355c3a",
-        "date": "2026-12-19T16:12:59+08:00",
-        "subject": "Verify web checkout authorization boundaries in PostgreSQL"
-      }
-    ],
-    "changes": [
-      "Wire staged World assets into the Android debug preview",
-      "Build a self-contained World fixture for iOS preview testing",
-      "Deduplicate imported MRSM catalogue aliases by name and state",
-      "Test same-count drift in database reconciliation",
-      "Refresh notification settings on browser permission changes",
-      "Explain prerequisites and downstream work for a single backlog task",
-      "Store verified offline quiz checkpoints atomically in browser fixtures",
-      "Verify generated message cursors after synthetic data reconciliation",
-      "Stop the pairing camera when its browser context is hidden",
-      "Coalesce web session rechecks on focus and reconnect",
-      "Re-verify exact signed quiz versions on offline cache reads",
-      "Offer a local game fallback and retry when World graphics fail",
-      "Verify offline institution search across Chromium restarts",
-      "Add an opt-out for the web World lab without changing local games",
-      "Explain excluded prerequisite chains in the backlog plan",
-      "Recover web QR scanning when camera access ends",
-      "Verify concurrent game points settlement against PostgreSQL",
-      "Keep imported UIAM catalogue entries searchable without a fallback duplicate",
-      "Revalidate web sessions restored from browser history",
-      "Test concurrent receipt replay and refund persistence in PostgreSQL",
-      "Add an internal manifest check for debug-only World preview wiring",
-      "Keep keyboard focus through World practice transitions",
-      "Refresh notification onboarding when browser permission changes",
-      "Validate institution snapshot dates and preserve string IDs",
-      "Rehearse migration rollback and retry in disposable PostgreSQL",
-      "Explain automatic runner eligibility in backlog task reports",
-      "Check native and web navigation labels for source parity",
-      "Keep World progress when recovering from WebGL context loss",
-      "Verify web checkout authorization boundaries in PostgreSQL"
-    ],
-    "changes_by_category": {
-      "Updates": [
+    },
+    {
+      "source_sha": "b4fa6208775467e590d41d17fb25f17dc97897e9",
+      "tags": [
+        "schoolday-published/android/v0.0.448/b4fa6208775467e590d41d17fb25f17dc97897e9",
+        "schoolday-published/web/v0.0.462/b4fa6208775467e590d41d17fb25f17dc97897e9"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 40,
+      "commits": [
+        {
+          "sha": "e52cf5932c3d7b50a6618e5a7f3ab0a4b851a68d",
+          "date": "2026-12-19T13:36:00+08:00",
+          "subject": "Wire staged World assets into the Android debug preview"
+        },
+        {
+          "sha": "f1b42c2b313e8cfed55ed5097c9e6c48fd426a67",
+          "date": "2026-12-19T13:40:25+08:00",
+          "subject": "Build a self-contained World fixture for iOS preview testing"
+        },
+        {
+          "sha": "b2e4ecc0c40d42f123eb714cd563c82b6f905a99",
+          "date": "2026-12-19T13:43:33+08:00",
+          "subject": "Deduplicate imported MRSM catalogue aliases by name and state"
+        },
+        {
+          "sha": "9f77a61417a78c25afbce5a49f5901ff926da6de",
+          "date": "2026-12-19T13:50:44+08:00",
+          "subject": "Test same-count drift in database reconciliation"
+        },
+        {
+          "sha": "831ecfbb16c5a1d449ffc01a75465d8a1794b87c",
+          "date": "2026-12-19T13:59:22+08:00",
+          "subject": "Refresh notification settings on browser permission changes"
+        },
+        {
+          "sha": "d4185f8e789b944ddf3f93bf6f4d7a246bb081d7",
+          "date": "2026-12-19T14:08:15+08:00",
+          "subject": "Explain prerequisites and downstream work for a single backlog task"
+        },
+        {
+          "sha": "97c5cfa74c8e08f3cd67c75d5283c2fa919161b4",
+          "date": "2026-12-19T14:15:27+08:00",
+          "subject": "Store verified offline quiz checkpoints atomically in browser fixtures"
+        },
+        {
+          "sha": "d54889c883ed43d50c3e0bc72166dea8181997fc",
+          "date": "2026-12-19T14:18:18+08:00",
+          "subject": "Verify generated message cursors after synthetic data reconciliation"
+        },
+        {
+          "sha": "18b5d054dc246a68fc7a16b85c75f4894d308ceb",
+          "date": "2026-12-19T14:26:47+08:00",
+          "subject": "Stop the pairing camera when its browser context is hidden"
+        },
+        {
+          "sha": "8785fcdb53e3c1e78f438f4d08d8986f1d2b2683",
+          "date": "2026-12-19T14:30:44+08:00",
+          "subject": "Coalesce web session rechecks on focus and reconnect"
+        },
+        {
+          "sha": "7d3d6b40c92f4acab5dbaf597765164a35de5a9b",
+          "date": "2026-12-19T14:34:32+08:00",
+          "subject": "Re-verify exact signed quiz versions on offline cache reads"
+        },
+        {
+          "sha": "39677974526a2da2e2a50b55ec267f52a05443d5",
+          "date": "2026-12-19T14:41:39+08:00",
+          "subject": "Offer a local game fallback and retry when World graphics fail"
+        },
+        {
+          "sha": "5d8b64bc88202cfe628370d1b43df03f9fc3159b",
+          "date": "2026-12-19T14:46:00+08:00",
+          "subject": "Verify offline institution search across Chromium restarts"
+        },
+        {
+          "sha": "16944e26838b1c368ae43bdf88fda4ab14a45484",
+          "date": "2026-12-19T14:50:03+08:00",
+          "subject": "Add an opt-out for the web World lab without changing local games"
+        },
+        {
+          "sha": "cf54113d31d8aaa8ebc165ce4156d208d1cd17c3",
+          "date": "2026-12-19T14:55:30+08:00",
+          "subject": "Explain excluded prerequisite chains in the backlog plan"
+        },
+        {
+          "sha": "711d5a4a60234fbc0f7445e9e7ca076bac80645a",
+          "date": "2026-12-19T14:58:36+08:00",
+          "subject": "Recover web QR scanning when camera access ends"
+        },
+        {
+          "sha": "7a263dea0ed1763d2b6ac06a669e22c3ecdee975",
+          "date": "2026-12-19T15:07:40+08:00",
+          "subject": "Verify concurrent game points settlement against PostgreSQL"
+        },
+        {
+          "sha": "d1e50ff2c5c5823bf57b88aec963e3234a4865d2",
+          "date": "2026-12-19T15:11:50+08:00",
+          "subject": "Keep imported UIAM catalogue entries searchable without a fallback duplicate"
+        },
+        {
+          "sha": "a875632d43ab69eb4beaa74d8d125b1bc150c780",
+          "date": "2026-12-19T15:19:43+08:00",
+          "subject": "Revalidate web sessions restored from browser history"
+        },
+        {
+          "sha": "6780935382b5d05b00c775bb77fbf387ddadaa26",
+          "date": "2026-12-19T15:25:05+08:00",
+          "subject": "Test concurrent receipt replay and refund persistence in PostgreSQL"
+        },
+        {
+          "sha": "b0b193baf022311380437cc66b82f164734610f5",
+          "date": "2026-12-19T15:27:39+08:00",
+          "subject": "Add an internal manifest check for debug-only World preview wiring"
+        },
+        {
+          "sha": "64b777fd82ebd6f461d95d54eea5be5aac97e966",
+          "date": "2026-12-19T15:35:19+08:00",
+          "subject": "Keep keyboard focus through World practice transitions"
+        },
+        {
+          "sha": "ccbb65779a7d29876e01523cd2466e15c4b3ece5",
+          "date": "2026-12-19T15:41:37+08:00",
+          "subject": "Refresh notification onboarding when browser permission changes"
+        },
+        {
+          "sha": "94ef5bb1aa7fc61144cfab88c98a0ff7e6f5b4a7",
+          "date": "2026-12-19T15:44:24+08:00",
+          "subject": "Validate institution snapshot dates and preserve string IDs"
+        },
+        {
+          "sha": "5a657d06975b4992563592079c999466fb1f9379",
+          "date": "2026-12-19T15:51:06+08:00",
+          "subject": "Rehearse migration rollback and retry in disposable PostgreSQL"
+        },
+        {
+          "sha": "8ade1ee3fdcfaad82531650bd767a5935a27e306",
+          "date": "2026-12-19T15:54:20+08:00",
+          "subject": "Explain automatic runner eligibility in backlog task reports"
+        },
+        {
+          "sha": "bc918852d34da4340a47b327ca0f9e04d22f71f6",
+          "date": "2026-12-19T16:03:51+08:00",
+          "subject": "Check native and web navigation labels for source parity"
+        },
+        {
+          "sha": "6713d9b814decd129a59cc8e4f286dc9b90146ac",
+          "date": "2026-12-19T16:10:12+08:00",
+          "subject": "Keep World progress when recovering from WebGL context loss"
+        },
+        {
+          "sha": "9ac9794371c9c06f93f6f39c0b9b9be6b2355c3a",
+          "date": "2026-12-19T16:12:59+08:00",
+          "subject": "Verify web checkout authorization boundaries in PostgreSQL"
+        },
+        {
+          "sha": "3107be3572f5daef5761360deba43a22bf3f3ee2",
+          "date": "2026-12-19T16:20:48+08:00",
+          "subject": "Refresh displayed profile fields during web session validation"
+        },
+        {
+          "sha": "65fe74ad6fec56e97809bb4c8e711d69d08846ac",
+          "date": "2026-12-19T16:25:07+08:00",
+          "subject": "Keep selected registration institutions in capped search results"
+        },
+        {
+          "sha": "fb120423fd57f788852886a61bce95f5a021b1dc",
+          "date": "2026-12-19T16:31:45+08:00",
+          "subject": "Release stalled web QR camera previews and allow retry"
+        },
+        {
+          "sha": "4b4560deb3fc091b826e9dd035854edbf30a0575",
+          "date": "2026-12-19T16:34:48+08:00",
+          "subject": "Validate shared backlog dependencies without traversing each path"
+        },
+        {
+          "sha": "d578604af3ce213154b198c7c1f0f4d6088a5b32",
+          "date": "2026-12-19T16:39:13+08:00",
+          "subject": "Check synthetic account content in database reconciliation"
+        },
+        {
+          "sha": "22fb753e5fc92fa044e41238cf985f24c4a4803f",
+          "date": "2026-12-19T16:46:52+08:00",
+          "subject": "Verify profile photo chooser permission and cancellation in Chromium"
+        },
+        {
+          "sha": "e1698ede67ab3d65803e97033a308ada2bd74470",
+          "date": "2026-12-19T16:50:34+08:00",
+          "subject": "Check wallet ownership independently in database reconciliation fixtures"
+        },
+        {
+          "sha": "b70128e16dee03f881d5d4a2cb42ded5928a53c9",
+          "date": "2026-12-19T16:55:09+08:00",
+          "subject": "Reconcile imported school aliases against featured school references"
+        },
+        {
+          "sha": "625a25281a6ea0176927020a6d9c398ff61c4c7b",
+          "date": "2026-12-19T16:58:43+08:00",
+          "subject": "Leave the active game running when its tab is selected again"
+        },
+        {
+          "sha": "815dbf5513e7984dd1bee0b3b1518ffd6077971a",
+          "date": "2026-12-19T17:04:43+08:00",
+          "subject": "Add an internal Android manifest check for broad media access"
+        },
+        {
+          "sha": "b4fa6208775467e590d41d17fb25f17dc97897e9",
+          "date": "2026-12-19T17:09:54+08:00",
+          "subject": "Validate web recovery addresses before requesting a code"
+        }
+      ],
+      "changes": [
         "Wire staged World assets into the Android debug preview",
         "Build a self-contained World fixture for iOS preview testing",
         "Deduplicate imported MRSM catalogue aliases by name and state",
@@ -9147,11 +9180,14 @@
         "Re-verify exact signed quiz versions on offline cache reads",
         "Offer a local game fallback and retry when World graphics fail",
         "Verify offline institution search across Chromium restarts",
+        "Add an opt-out for the web World lab without changing local games",
         "Explain excluded prerequisite chains in the backlog plan",
+        "Recover web QR scanning when camera access ends",
         "Verify concurrent game points settlement against PostgreSQL",
         "Keep imported UIAM catalogue entries searchable without a fallback duplicate",
         "Revalidate web sessions restored from browser history",
         "Test concurrent receipt replay and refund persistence in PostgreSQL",
+        "Add an internal manifest check for debug-only World preview wiring",
         "Keep keyboard focus through World practice transitions",
         "Refresh notification onboarding when browser permission changes",
         "Validate institution snapshot dates and preserve string IDs",
@@ -9159,14 +9195,562 @@
         "Explain automatic runner eligibility in backlog task reports",
         "Check native and web navigation labels for source parity",
         "Keep World progress when recovering from WebGL context loss",
-        "Verify web checkout authorization boundaries in PostgreSQL"
+        "Verify web checkout authorization boundaries in PostgreSQL",
+        "Refresh displayed profile fields during web session validation",
+        "Keep selected registration institutions in capped search results",
+        "Release stalled web QR camera previews and allow retry",
+        "Validate shared backlog dependencies without traversing each path",
+        "Check synthetic account content in database reconciliation",
+        "Verify profile photo chooser permission and cancellation in Chromium",
+        "Check wallet ownership independently in database reconciliation fixtures",
+        "Reconcile imported school aliases against featured school references",
+        "Leave the active game running when its tab is selected again",
+        "Add an internal Android manifest check for broad media access",
+        "Validate web recovery addresses before requesting a code"
       ],
-      "Features": [
-        "Add an opt-out for the web World lab without changing local games",
-        "Add an internal manifest check for debug-only World preview wiring"
+      "changes_by_category": {
+        "Updates": [
+          "Wire staged World assets into the Android debug preview",
+          "Build a self-contained World fixture for iOS preview testing",
+          "Deduplicate imported MRSM catalogue aliases by name and state",
+          "Test same-count drift in database reconciliation",
+          "Refresh notification settings on browser permission changes",
+          "Explain prerequisites and downstream work for a single backlog task",
+          "Store verified offline quiz checkpoints atomically in browser fixtures",
+          "Verify generated message cursors after synthetic data reconciliation",
+          "Stop the pairing camera when its browser context is hidden",
+          "Coalesce web session rechecks on focus and reconnect",
+          "Re-verify exact signed quiz versions on offline cache reads",
+          "Offer a local game fallback and retry when World graphics fail",
+          "Verify offline institution search across Chromium restarts",
+          "Explain excluded prerequisite chains in the backlog plan",
+          "Verify concurrent game points settlement against PostgreSQL",
+          "Keep imported UIAM catalogue entries searchable without a fallback duplicate",
+          "Revalidate web sessions restored from browser history",
+          "Test concurrent receipt replay and refund persistence in PostgreSQL",
+          "Keep keyboard focus through World practice transitions",
+          "Refresh notification onboarding when browser permission changes",
+          "Validate institution snapshot dates and preserve string IDs",
+          "Rehearse migration rollback and retry in disposable PostgreSQL",
+          "Explain automatic runner eligibility in backlog task reports",
+          "Check native and web navigation labels for source parity",
+          "Keep World progress when recovering from WebGL context loss",
+          "Verify web checkout authorization boundaries in PostgreSQL",
+          "Refresh displayed profile fields during web session validation",
+          "Keep selected registration institutions in capped search results",
+          "Release stalled web QR camera previews and allow retry",
+          "Validate shared backlog dependencies without traversing each path",
+          "Check synthetic account content in database reconciliation",
+          "Verify profile photo chooser permission and cancellation in Chromium",
+          "Check wallet ownership independently in database reconciliation fixtures",
+          "Reconcile imported school aliases against featured school references",
+          "Leave the active game running when its tab is selected again",
+          "Validate web recovery addresses before requesting a code"
+        ],
+        "Features": [
+          "Add an opt-out for the web World lab without changing local games",
+          "Add an internal manifest check for debug-only World preview wiring",
+          "Add an internal Android manifest check for broad media access"
+        ],
+        "Fixes": [
+          "Recover web QR scanning when camera access ends"
+        ]
+      }
+    },
+    {
+      "source_sha": "24ce56fc75514916a1ff624c85223169bf22b29e",
+      "tags": [
+        "schoolday-published/web/v0.0.463/24ce56fc75514916a1ff624c85223169bf22b29e"
       ],
-      "Fixes": [
-        "Recover web QR scanning when camera access ends"
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 12,
+      "commits": [
+        {
+          "sha": "073968d6a28af672cfd4add0265844e942752f2e",
+          "date": "2026-12-19T17:19:29+08:00",
+          "subject": "Release the QR camera when frame detection stalls"
+        },
+        {
+          "sha": "e91c6b3fdee3110b6d75dc9e35e009ad653881d6",
+          "date": "2026-12-19T17:23:24+08:00",
+          "subject": "Retain the saved school in web ranking settings"
+        },
+        {
+          "sha": "32ba566d76f989c1d7158c3d90071db928576015",
+          "date": "2026-12-19T17:27:46+08:00",
+          "subject": "Move keyboard focus to restart when World practice finishes"
+        },
+        {
+          "sha": "f923bce77824747eb8e7306eebc3c246392bcd9e",
+          "date": "2026-12-19T17:35:26+08:00",
+          "subject": "Check legacy SQLite fixture rows for missing primary keys"
+        },
+        {
+          "sha": "062551be132a709329e0fa08567f988d7c1de9d6",
+          "date": "2026-12-19T17:38:21+08:00",
+          "subject": "Only select supported platforms for automatic backlog work"
+        },
+        {
+          "sha": "93cf4d3702697449277013466a51f6189635c0b2",
+          "date": "2026-12-19T17:45:41+08:00",
+          "subject": "Read current browser notification permission after the prompt"
+        },
+        {
+          "sha": "4fc11bf5e50bc5446cab79995f5be7e521657871",
+          "date": "2026-12-19T17:49:07+08:00",
+          "subject": "Discard delayed web checkout redirects after leaving the wallet"
+        },
+        {
+          "sha": "562c8ac09e36a13d14889a0dfa394d10ac2e0573",
+          "date": "2026-12-19T17:56:41+08:00",
+          "subject": "Ignore old ranking details after profile navigation"
+        },
+        {
+          "sha": "fc95ea5f1a57c5c8c08de9e99c45276cdfe23782",
+          "date": "2026-12-19T18:00:49+08:00",
+          "subject": "Accept formatted six-digit codes in web authentication"
+        },
+        {
+          "sha": "cfec103b31244219b33b88f72a49c9162eb79a45",
+          "date": "2026-12-19T18:03:54+08:00",
+          "subject": "Apply variant checks to Android pilot package manifests"
+        },
+        {
+          "sha": "9557980c17ba51898e3919c3efda2ac20d0b5df7",
+          "date": "2026-12-19T18:07:26+08:00",
+          "subject": "Cover iOS Live Activity packaging with synthetic signing fixtures"
+        },
+        {
+          "sha": "24ce56fc75514916a1ff624c85223169bf22b29e",
+          "date": "2026-12-19T18:14:28+08:00",
+          "subject": "Support holding touch directions in offline World practice"
+        }
+      ],
+      "changes": [
+        "Release the QR camera when frame detection stalls",
+        "Retain the saved school in web ranking settings",
+        "Move keyboard focus to restart when World practice finishes",
+        "Check legacy SQLite fixture rows for missing primary keys",
+        "Only select supported platforms for automatic backlog work",
+        "Read current browser notification permission after the prompt",
+        "Discard delayed web checkout redirects after leaving the wallet",
+        "Ignore old ranking details after profile navigation",
+        "Accept formatted six-digit codes in web authentication",
+        "Apply variant checks to Android pilot package manifests",
+        "Cover iOS Live Activity packaging with synthetic signing fixtures",
+        "Support holding touch directions in offline World practice"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Release the QR camera when frame detection stalls",
+          "Retain the saved school in web ranking settings",
+          "Move keyboard focus to restart when World practice finishes",
+          "Check legacy SQLite fixture rows for missing primary keys",
+          "Only select supported platforms for automatic backlog work",
+          "Read current browser notification permission after the prompt",
+          "Discard delayed web checkout redirects after leaving the wallet",
+          "Ignore old ranking details after profile navigation",
+          "Accept formatted six-digit codes in web authentication",
+          "Apply variant checks to Android pilot package manifests",
+          "Cover iOS Live Activity packaging with synthetic signing fixtures",
+          "Support holding touch directions in offline World practice"
+        ]
+      }
+    },
+    {
+      "source_sha": "f77a14aefa61e6e45f1527eb9f04379db799d78d",
+      "tags": [
+        "schoolday-published/android/v0.0.449/f77a14aefa61e6e45f1527eb9f04379db799d78d",
+        "schoolday-published/web/v0.0.464/f77a14aefa61e6e45f1527eb9f04379db799d78d"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 13,
+      "commits": [
+        {
+          "sha": "9aeb9a1f4249d55e88b806234582d6f46453360a",
+          "date": "2026-12-19T18:23:20+08:00",
+          "subject": "Let web group search retry its first directory download"
+        },
+        {
+          "sha": "fba84a5af15f778bc7ef8e0f2360f0cb0fb714d2",
+          "date": "2026-12-19T18:28:05+08:00",
+          "subject": "Verify conversation membership in the synthetic migration fixture"
+        },
+        {
+          "sha": "127b9541ec3fb44466ad42fe06daf429fd1a5c01",
+          "date": "2026-12-19T18:33:05+08:00",
+          "subject": "Enforce authenticated expiry for the offline quiz cache candidate"
+        },
+        {
+          "sha": "ee0cc0c12a8e4281186c73c520da83ec0b5c21b4",
+          "date": "2026-12-19T18:37:15+08:00",
+          "subject": "Distinguish web checkout availability from purchase authorization"
+        },
+        {
+          "sha": "26a50dd1d517b00cb9aee1f636a096c5c53c7c34",
+          "date": "2026-12-19T18:43:34+08:00",
+          "subject": "Verify recovery preserves existing sessions when replacement fails"
+        },
+        {
+          "sha": "78fc859264421bbf542c57b15b30b8b8f21cbd37",
+          "date": "2026-12-19T18:47:13+08:00",
+          "subject": "Show browser camera permission without requesting access"
+        },
+        {
+          "sha": "4e86813e271e6e1ee6388d0e1a909c8e405e91ed",
+          "date": "2026-12-19T18:50:39+08:00",
+          "subject": "Enlarge accessible iOS chat search controls"
+        },
+        {
+          "sha": "274cd45985d8bfa1bdd889590b38cb11b9ba3cd1",
+          "date": "2026-12-19T18:54:15+08:00",
+          "subject": "Make Android chat search controls accessible"
+        },
+        {
+          "sha": "e77710d1f6418cefeba7dd6406677100fe0af273",
+          "date": "2026-12-19T19:01:23+08:00",
+          "subject": "Build expiring signed quiz manifests for local integration fixtures"
+        },
+        {
+          "sha": "7c44130309fa3f89fc92ae1f48e2b0a965bdb10a",
+          "date": "2026-12-19T19:04:39+08:00",
+          "subject": "Check legacy credit and reversal amounts in reconciliation fixtures"
+        },
+        {
+          "sha": "d8be314d6b495d99dfa2eeb6636907396247b20c",
+          "date": "2026-12-19T19:09:50+08:00",
+          "subject": "Keep delayed World benchmark results tied to their run"
+        },
+        {
+          "sha": "af70d11ff8cf52e26fc62dce3d65f23b2f567039",
+          "date": "2026-12-19T19:14:55+08:00",
+          "subject": "Clear temporary purchase wallet errors after a successful refresh"
+        },
+        {
+          "sha": "f77a14aefa61e6e45f1527eb9f04379db799d78d",
+          "date": "2026-12-19T19:19:55+08:00",
+          "subject": "Refresh pinned class notices when the tab becomes visible"
+        }
+      ],
+      "changes": [
+        "Let web group search retry its first directory download",
+        "Verify conversation membership in the synthetic migration fixture",
+        "Enforce authenticated expiry for the offline quiz cache candidate",
+        "Distinguish web checkout availability from purchase authorization",
+        "Verify recovery preserves existing sessions when replacement fails",
+        "Show browser camera permission without requesting access",
+        "Enlarge accessible iOS chat search controls",
+        "Make Android chat search controls accessible",
+        "Build expiring signed quiz manifests for local integration fixtures",
+        "Check legacy credit and reversal amounts in reconciliation fixtures",
+        "Keep delayed World benchmark results tied to their run",
+        "Clear temporary purchase wallet errors after a successful refresh",
+        "Refresh pinned class notices when the tab becomes visible"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Let web group search retry its first directory download",
+          "Verify conversation membership in the synthetic migration fixture",
+          "Enforce authenticated expiry for the offline quiz cache candidate",
+          "Distinguish web checkout availability from purchase authorization",
+          "Verify recovery preserves existing sessions when replacement fails",
+          "Show browser camera permission without requesting access",
+          "Enlarge accessible iOS chat search controls",
+          "Make Android chat search controls accessible",
+          "Build expiring signed quiz manifests for local integration fixtures",
+          "Check legacy credit and reversal amounts in reconciliation fixtures",
+          "Keep delayed World benchmark results tied to their run",
+          "Clear temporary purchase wallet errors after a successful refresh",
+          "Refresh pinned class notices when the tab becomes visible"
+        ]
+      }
+    },
+    {
+      "source_sha": "9103cc7e326311982d76a43f9391049af9588d6a",
+      "tags": [
+        "schoolday-published/web/v0.0.465/9103cc7e326311982d76a43f9391049af9588d6a"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 26,
+      "commits": [
+        {
+          "sha": "22c19cd1172855794754c3c5be6ea018a28463f3",
+          "date": "2026-12-19T19:29:24+08:00",
+          "subject": "Share the activity points ledger across wallets and rankings"
+        },
+        {
+          "sha": "be01ca92b83cc4217bff4a5e3013827b57d6bf77",
+          "date": "2026-12-19T19:36:43+08:00",
+          "subject": "Show ranking outages and expire stale snapshots"
+        },
+        {
+          "sha": "1dc94a52f8d41f81fa9ebdc57275c6f818dd7b03",
+          "date": "2026-12-19T19:41:12+08:00",
+          "subject": "Keep support retries bound to the original request content"
+        },
+        {
+          "sha": "5874b87b1a376fdfbca353c3ad86e0d07eb8a4ed",
+          "date": "2026-12-19T19:48:10+08:00",
+          "subject": "Retry the web startup service check promptly after outages"
+        },
+        {
+          "sha": "fa690747960e936ec585ac03484bff1bfcbe23e8",
+          "date": "2026-12-19T19:53:39+08:00",
+          "subject": "Recover the institution group list without repeating a saved action"
+        },
+        {
+          "sha": "b8dd8fe6e24cd5211ca87bdc6ae0e604416d61df",
+          "date": "2026-12-19T19:57:30+08:00",
+          "subject": "Require a confirmed quiz score before updating activity points"
+        },
+        {
+          "sha": "ec2aeb2d4d4eb325706bcb666b9ce2d3c6bdee73",
+          "date": "2026-12-19T20:04:06+08:00",
+          "subject": "Reconcile legacy wallet order status against recorded ledger entries"
+        },
+        {
+          "sha": "005342a59527f7de5674770ce0e2b23b34fa6746",
+          "date": "2026-12-19T20:09:25+08:00",
+          "subject": "Keep older poll reads from overwriting a confirmed vote"
+        },
+        {
+          "sha": "f5ac306e35c190370a33a272890a4f097e9bf06d",
+          "date": "2026-12-19T20:13:52+08:00",
+          "subject": "Keep event draft times exact across local clock changes"
+        },
+        {
+          "sha": "74e2507c5f6a90450bc3fb130c00c07e6d0399c3",
+          "date": "2026-12-19T20:17:55+08:00",
+          "subject": "Ignore pending browser notification setup after sign-out"
+        },
+        {
+          "sha": "aa596f24dc007aafc29128b155a2af374c6535cb",
+          "date": "2026-12-19T20:21:23+08:00",
+          "subject": "Preserve acknowledged group messages across delayed refreshes"
+        },
+        {
+          "sha": "eecc2107708893f3eaa70ff2e678799a9c4d8aa5",
+          "date": "2026-12-19T20:24:42+08:00",
+          "subject": "Hide private profile copies before navigation caches the page"
+        },
+        {
+          "sha": "304162f2b003e3a5b2f981d33540835b4532b096",
+          "date": "2026-12-19T20:28:11+08:00",
+          "subject": "Bound stalled browser storage status checks"
+        },
+        {
+          "sha": "158e444081a0975b8078ee0f9a83e50e7dc13d52",
+          "date": "2026-12-19T20:32:07+08:00",
+          "subject": "Preserve confirmed contact preferences when refreshing the list"
+        },
+        {
+          "sha": "1d9fe03888a85242e02d0683710288b7420d405c",
+          "date": "2026-12-19T20:35:43+08:00",
+          "subject": "Verify independent teaching and student roles across institutions"
+        },
+        {
+          "sha": "37ff9640f7423c2d6467e4cee56438393a070f77",
+          "date": "2026-12-19T20:40:33+08:00",
+          "subject": "Reset catalogue freshness after device clock corrections"
+        },
+        {
+          "sha": "997ce0007841658231a20e4a86eddd89202b7b9b",
+          "date": "2026-12-19T20:45:42+08:00",
+          "subject": "Stop local call media before requesting a remote hangup"
+        },
+        {
+          "sha": "633d7ef7eca1cb70a253db08daf1d663b41e8802",
+          "date": "2026-12-19T20:49:39+08:00",
+          "subject": "Scope local practice results to the signed-in account"
+        },
+        {
+          "sha": "d0e63969be0782d88f9c0072b644cd495266a12e",
+          "date": "2026-12-19T20:52:59+08:00",
+          "subject": "Keep rankings in the active signed-in view only"
+        },
+        {
+          "sha": "f087395ec2d9823c20c5c6468c4c0140ce7ac117",
+          "date": "2026-12-19T21:01:22+08:00",
+          "subject": "Expire private document download links in the web room"
+        },
+        {
+          "sha": "28b86329f9c2be325ae7a36994e965faa77d39c5",
+          "date": "2026-12-19T21:09:57+08:00",
+          "subject": "Keep World benchmarks independent of optional battery readings"
+        },
+        {
+          "sha": "95fc28cf07859a6ae47926b5b152bd3efd722a23",
+          "date": "2026-12-19T21:13:27+08:00",
+          "subject": "Bound Android push authentication and leave retries to the queue"
+        },
+        {
+          "sha": "7ab2c43cf4f77686c8fa017895caec642f4904c5",
+          "date": "2026-12-19T21:16:24+08:00",
+          "subject": "Record owner-closed items separately from verified completion"
+        },
+        {
+          "sha": "a37e385560995bfd8159f994ee0c38cdf9f9c63a",
+          "date": "2026-12-19T21:21:35+08:00",
+          "subject": "Bound the QR scanner camera request wait"
+        },
+        {
+          "sha": "9a1208fffd90d71be37058a8343ae3b5d72c4f83",
+          "date": "2026-12-19T21:24:43+08:00",
+          "subject": "Plan internal task development with deferred verification"
+        },
+        {
+          "sha": "9103cc7e326311982d76a43f9391049af9588d6a",
+          "date": "2026-12-19T21:32:15+08:00",
+          "subject": "Refresh private chat on reconnect and validate poll deadlines"
+        }
+      ],
+      "changes": [
+        "Share the activity points ledger across wallets and rankings",
+        "Show ranking outages and expire stale snapshots",
+        "Keep support retries bound to the original request content",
+        "Retry the web startup service check promptly after outages",
+        "Recover the institution group list without repeating a saved action",
+        "Require a confirmed quiz score before updating activity points",
+        "Reconcile legacy wallet order status against recorded ledger entries",
+        "Keep older poll reads from overwriting a confirmed vote",
+        "Keep event draft times exact across local clock changes",
+        "Ignore pending browser notification setup after sign-out",
+        "Preserve acknowledged group messages across delayed refreshes",
+        "Hide private profile copies before navigation caches the page",
+        "Bound stalled browser storage status checks",
+        "Preserve confirmed contact preferences when refreshing the list",
+        "Verify independent teaching and student roles across institutions",
+        "Reset catalogue freshness after device clock corrections",
+        "Stop local call media before requesting a remote hangup",
+        "Scope local practice results to the signed-in account",
+        "Keep rankings in the active signed-in view only",
+        "Expire private document download links in the web room",
+        "Keep World benchmarks independent of optional battery readings",
+        "Bound Android push authentication and leave retries to the queue",
+        "Record owner-closed items separately from verified completion",
+        "Bound the QR scanner camera request wait",
+        "Plan internal task development with deferred verification",
+        "Refresh private chat on reconnect and validate poll deadlines"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Share the activity points ledger across wallets and rankings",
+          "Show ranking outages and expire stale snapshots",
+          "Keep support retries bound to the original request content",
+          "Retry the web startup service check promptly after outages",
+          "Require a confirmed quiz score before updating activity points",
+          "Reconcile legacy wallet order status against recorded ledger entries",
+          "Keep older poll reads from overwriting a confirmed vote",
+          "Keep event draft times exact across local clock changes",
+          "Ignore pending browser notification setup after sign-out",
+          "Preserve acknowledged group messages across delayed refreshes",
+          "Hide private profile copies before navigation caches the page",
+          "Bound stalled browser storage status checks",
+          "Preserve confirmed contact preferences when refreshing the list",
+          "Verify independent teaching and student roles across institutions",
+          "Reset catalogue freshness after device clock corrections",
+          "Stop local call media before requesting a remote hangup",
+          "Scope local practice results to the signed-in account",
+          "Keep rankings in the active signed-in view only",
+          "Expire private document download links in the web room",
+          "Keep World benchmarks independent of optional battery readings",
+          "Bound Android push authentication and leave retries to the queue",
+          "Record owner-closed items separately from verified completion",
+          "Bound the QR scanner camera request wait",
+          "Plan internal task development with deferred verification",
+          "Refresh private chat on reconnect and validate poll deadlines"
+        ],
+        "Fixes": [
+          "Recover the institution group list without repeating a saved action"
+        ]
+      }
+    },
+    {
+      "source_sha": "29d262c6db17ad8b109d917992037a7652499040",
+      "tags": [
+        "schoolday-published/web/v0.0.466/29d262c6db17ad8b109d917992037a7652499040"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 4,
+      "commits": [
+        {
+          "sha": "1448cc7675ce7eaaf158f5381bdbaf13e96ea66b",
+          "date": "2026-12-19T21:42:14+08:00",
+          "subject": "Cover independent school roles and improve event draft time defaults"
+        },
+        {
+          "sha": "3e538995725677d9d1c43c24b7df6ef732d197d1",
+          "date": "2026-12-19T21:48:31+08:00",
+          "subject": "Add local avatar presets to the offline World fixture"
+        },
+        {
+          "sha": "0787a3adc5df166f2f7bbb536d162de21faf6744",
+          "date": "2026-12-19T21:52:42+08:00",
+          "subject": "Export web event drafts as local calendar files"
+        },
+        {
+          "sha": "29d262c6db17ad8b109d917992037a7652499040",
+          "date": "2026-12-19T21:56:43+08:00",
+          "subject": "Describe collision-safe directions in offline campus practice"
+        }
+      ],
+      "changes": [
+        "Cover independent school roles and improve event draft time defaults",
+        "Add local avatar presets to the offline World fixture",
+        "Export web event drafts as local calendar files",
+        "Describe collision-safe directions in offline campus practice"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Cover independent school roles and improve event draft time defaults",
+          "Export web event drafts as local calendar files",
+          "Describe collision-safe directions in offline campus practice"
+        ],
+        "Features": [
+          "Add local avatar presets to the offline World fixture"
+        ]
+      }
+    }
+  ],
+  "unreleased": {
+    "commit_count": 2,
+    "commits": [
+      {
+        "sha": "65f65dc7d1eb1299630aed7de871bb1e328cde26",
+        "date": "2026-12-19T22:07:41+08:00",
+        "subject": "Exercise standard browser passkeys in a local fixture"
+      },
+      {
+        "sha": "18037253513d0dc76d69cc7790339cd34db7b1b1",
+        "date": "2026-12-19T22:15:50+08:00",
+        "subject": "Confirm saved poll creation retries after the deadline"
+      }
+    ],
+    "changes": [
+      "Exercise standard browser passkeys in a local fixture",
+      "Confirm saved poll creation retries after the deadline"
+    ],
+    "changes_by_category": {
+      "Updates": [
+        "Exercise standard browser passkeys in a local fixture",
+        "Confirm saved poll creation retries after the deadline"
       ]
     }
   },

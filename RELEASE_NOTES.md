@@ -5,9 +5,117 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **909**. Release groups: **115**.
+Tracked source commits: **977**. Release groups: **120**.
 
 ## Unreleased
+
+### Updates
+
+- Exercise standard browser passkeys in a local fixture
+- Confirm saved poll creation retries after the deadline
+
+## schoolday-published/web/v0.0.466/29d262c6db17ad8b109d917992037a7652499040
+
+Status: **tagged** · 4 commits · [Source](https://github.com/aidilazharo/schoolday/commit/29d262c6db17ad8b109d917992037a7652499040)
+
+Platform publishing markers: web
+
+### Updates
+
+- Cover independent school roles and improve event draft time defaults
+- Export web event drafts as local calendar files
+- Describe collision-safe directions in offline campus practice
+
+### Features
+
+- Add local avatar presets to the offline World fixture
+
+## schoolday-published/web/v0.0.465/9103cc7e326311982d76a43f9391049af9588d6a
+
+Status: **tagged** · 26 commits · [Source](https://github.com/aidilazharo/schoolday/commit/9103cc7e326311982d76a43f9391049af9588d6a)
+
+Platform publishing markers: web
+
+### Updates
+
+- Share the activity points ledger across wallets and rankings
+- Show ranking outages and expire stale snapshots
+- Keep support retries bound to the original request content
+- Retry the web startup service check promptly after outages
+- Require a confirmed quiz score before updating activity points
+- Reconcile legacy wallet order status against recorded ledger entries
+- Keep older poll reads from overwriting a confirmed vote
+- Keep event draft times exact across local clock changes
+- Ignore pending browser notification setup after sign-out
+- Preserve acknowledged group messages across delayed refreshes
+- Hide private profile copies before navigation caches the page
+- Bound stalled browser storage status checks
+- Preserve confirmed contact preferences when refreshing the list
+- Verify independent teaching and student roles across institutions
+- Reset catalogue freshness after device clock corrections
+- Stop local call media before requesting a remote hangup
+- Scope local practice results to the signed-in account
+- Keep rankings in the active signed-in view only
+- Expire private document download links in the web room
+- Keep World benchmarks independent of optional battery readings
+- Bound Android push authentication and leave retries to the queue
+- Record owner-closed items separately from verified completion
+- Bound the QR scanner camera request wait
+- Plan internal task development with deferred verification
+- Refresh private chat on reconnect and validate poll deadlines
+
+### Fixes
+
+- Recover the institution group list without repeating a saved action
+
+## schoolday-published/android/v0.0.449/f77a14aefa61e6e45f1527eb9f04379db799d78d / schoolday-published/web/v0.0.464/f77a14aefa61e6e45f1527eb9f04379db799d78d
+
+Status: **tagged** · 13 commits · [Source](https://github.com/aidilazharo/schoolday/commit/f77a14aefa61e6e45f1527eb9f04379db799d78d)
+
+Platform publishing markers: android, web
+
+### Updates
+
+- Let web group search retry its first directory download
+- Verify conversation membership in the synthetic migration fixture
+- Enforce authenticated expiry for the offline quiz cache candidate
+- Distinguish web checkout availability from purchase authorization
+- Verify recovery preserves existing sessions when replacement fails
+- Show browser camera permission without requesting access
+- Enlarge accessible iOS chat search controls
+- Make Android chat search controls accessible
+- Build expiring signed quiz manifests for local integration fixtures
+- Check legacy credit and reversal amounts in reconciliation fixtures
+- Keep delayed World benchmark results tied to their run
+- Clear temporary purchase wallet errors after a successful refresh
+- Refresh pinned class notices when the tab becomes visible
+
+## schoolday-published/web/v0.0.463/24ce56fc75514916a1ff624c85223169bf22b29e
+
+Status: **tagged** · 12 commits · [Source](https://github.com/aidilazharo/schoolday/commit/24ce56fc75514916a1ff624c85223169bf22b29e)
+
+Platform publishing markers: web
+
+### Updates
+
+- Release the QR camera when frame detection stalls
+- Retain the saved school in web ranking settings
+- Move keyboard focus to restart when World practice finishes
+- Check legacy SQLite fixture rows for missing primary keys
+- Only select supported platforms for automatic backlog work
+- Read current browser notification permission after the prompt
+- Discard delayed web checkout redirects after leaving the wallet
+- Ignore old ranking details after profile navigation
+- Accept formatted six-digit codes in web authentication
+- Apply variant checks to Android pilot package manifests
+- Cover iOS Live Activity packaging with synthetic signing fixtures
+- Support holding touch directions in offline World practice
+
+## schoolday-published/android/v0.0.448/b4fa6208775467e590d41d17fb25f17dc97897e9 / schoolday-published/web/v0.0.462/b4fa6208775467e590d41d17fb25f17dc97897e9
+
+Status: **tagged** · 40 commits · [Source](https://github.com/aidilazharo/schoolday/commit/b4fa6208775467e590d41d17fb25f17dc97897e9)
+
+Platform publishing markers: android, web
 
 ### Updates
 
@@ -37,11 +145,22 @@ Tracked source commits: **909**. Release groups: **115**.
 - Check native and web navigation labels for source parity
 - Keep World progress when recovering from WebGL context loss
 - Verify web checkout authorization boundaries in PostgreSQL
+- Refresh displayed profile fields during web session validation
+- Keep selected registration institutions in capped search results
+- Release stalled web QR camera previews and allow retry
+- Validate shared backlog dependencies without traversing each path
+- Check synthetic account content in database reconciliation
+- Verify profile photo chooser permission and cancellation in Chromium
+- Check wallet ownership independently in database reconciliation fixtures
+- Reconcile imported school aliases against featured school references
+- Leave the active game running when its tab is selected again
+- Validate web recovery addresses before requesting a code
 
 ### Features
 
 - Add an opt-out for the web World lab without changing local games
 - Add an internal manifest check for debug-only World preview wiring
+- Add an internal Android manifest check for broad media access
 
 ### Fixes
 
