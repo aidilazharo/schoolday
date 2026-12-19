@@ -1,4 +1,6 @@
-import { readFileSync } from 'node:fs';
+import {copyFileSync,mkdirSync,mkdtempSync,readFileSync,rmSync,writeFileSync} from 'node:fs';
+import {join} from 'node:path';
+import {tmpdir} from 'node:os';
 import { execFileSync } from 'node:child_process';
 import assert from 'node:assert/strict';
 const b=JSON.parse(readFileSync(new URL('../.memory/implementation-backlog.json',import.meta.url)));
@@ -162,3 +164,41 @@ for(const [args,error] of [
 }
 assert.deepEqual(JSON.parse(execFileSync(process.execPath,[planArgs[0]],{encoding:'utf8'})),output);
 console.log('Single-task blocker and downstream explanation validated');
+
+// Use a temporary tracker so every eligibility branch is exercised even
+// when the live tracker happens to have no currently eligible work.
+const fixtureDir=mkdtempSync(join(tmpdir(),'schoolday-backlog-eligibility-'));
+try{
+ mkdirSync(join(fixtureDir,'scripts'));mkdirSync(join(fixtureDir,'.memory'));
+ const script=join(fixtureDir,'scripts','backlog.mjs');
+ copyFileSync(planArgs[0],script);
+ const task=(id,overrides={})=>({id,title:id,status:'not_started',priority:'P1',platform:'web',
+  acceptance:'Synthetic fixture',autoEligible:true,evidence:[],dependsOn:[],...overrides});
+ const tasks=[
+  task('SD-001'),
+  task('SD-002',{autoEligible:false}),
+  task('SD-003',{implementationStatus:'acceptance_pending'}),
+  task('SD-004',{status:'in_progress'}),
+  task('SD-005',{priority:'P2'}),
+  task('SD-006',{dependsOn:['SD-002','SD-007']}),
+  task('SD-007',{status:'verified',implementationStatus:'completed',evidence:['Synthetic check']}),
+  task('SD-008',{implementationStatus:'completed',autoEligible:false,priority:'P3',dependsOn:['SD-006']}),
+ ];
+ writeFileSync(join(fixtureDir,'.memory','implementation-backlog.json'),JSON.stringify({...b,tasks}));
+ const run=(...args)=>JSON.parse(execFileSync(process.execPath,[script,...args],{encoding:'utf8'}));
+ assert.deepEqual(run().ready,['SD-001']);
+ assert.equal(run('--next','--platform=web').id,'SD-001');
+ for(const [id,expected] of [
+  ['SD-001',[]],['SD-002',['auto_eligibility_disabled']],['SD-003',['acceptance_pending']],
+  ['SD-004',['status_not_queued']],['SD-005',['priority_out_of_scope']],
+  ['SD-006',['prerequisites_unverified']],['SD-007',['implementation_completed','status_not_queued']],
+  ['SD-008',['auto_eligibility_disabled','implementation_completed','priority_out_of_scope','prerequisites_unverified']],
+ ]){
+  const view=run('--explain='+id);
+  assert.deepEqual(view.runnerBlockers,expected);
+  if(id==='SD-008')assert.deepEqual(view.unfinishedPrerequisites.map(t=>[t.id,t.runnerBlockers]),[
+   ['SD-002',['auto_eligibility_disabled']],['SD-006',['prerequisites_unverified']],
+  ]);
+ }
+}finally{rmSync(fixtureDir,{recursive:true,force:true})}
+console.log('Automatic runner eligibility reasons match the read-only planner');

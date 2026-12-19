@@ -36,5 +36,10 @@ Use `node scripts/backlog.mjs --explain=SD-025` to inspect one task. It reports
 direct dependencies, unfinished prerequisites in dependency order, and the
 open tasks that depend on it. `unlocksIfVerified` shows only downstream work
 whose other prerequisites are already verified or released. That forecast
-does not make the downstream task eligible for automatic execution. The
-command does not alter the backlog, run jobs, or publish anything.
+does not make the downstream task eligible for automatic execution.
+`runnerBlockers` names the existing eligibility conditions that are not met
+for the selected task and its unfinished prerequisites: disabled automatic
+eligibility, acceptance or implementation state, status, priority, or pending
+prerequisites. An empty list means only that the task is eligible under the
+backlog filter; it does not confer approval or start work. The command does
+not alter the backlog, run jobs, or publish anything.

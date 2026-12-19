@@ -5,7 +5,17 @@ if(ids.size!==b.tasks.length)throw Error('Duplicate task ID');
 const visit=(id,seen=new Set())=>{if(seen.has(id))throw Error('Dependency cycle '+id);for(const d of byId.get(id).dependsOn)visit(d,new Set([...seen,id]))};
 for(const t of b.tasks){if(!/^SD-\d{3}$/.test(t.id)||!b.statuses.includes(t.status)||!/^P[0-3]$/.test(t.priority)||!t.acceptance||!Array.isArray(t.evidence)||t.dependsOn.some(d=>!ids.has(d)))throw Error('Invalid task '+t.id);if(['verified','released'].includes(t.status)&&!t.evidence.length)throw Error('Missing evidence '+t.id);visit(t.id)}
 const done=t=>['verified','released'].includes(t.status);
-const ready=b.tasks.filter(t=>t.autoEligible===true&&t.implementationStatus!=='acceptance_pending'&&t.implementationStatus!=='completed'&&['not_started','partial'].includes(t.status)&&['P0','P1'].includes(t.priority)&&t.dependsOn.every(d=>done(byId.get(d)))).sort((a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id));
+// Report the very same conditions used to build the runner queue, so the
+// explanation cannot accidentally imply permission the queue does not have.
+const runnerBlockers=t=>[
+ ...(t.autoEligible===true?[]:['auto_eligibility_disabled']),
+ ...(['acceptance_pending','completed'].includes(t.implementationStatus)
+  ?[t.implementationStatus==='completed'?'implementation_completed':'acceptance_pending']:[]),
+ ...(['not_started','partial'].includes(t.status)?[]:['status_not_queued']),
+ ...(['P0','P1'].includes(t.priority)?[]:['priority_out_of_scope']),
+ ...(t.dependsOn.every(d=>done(byId.get(d)))?[]:['prerequisites_unverified']),
+];
+const ready=b.tasks.filter(t=>!runnerBlockers(t).length).sort((a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id));
 const queueFor=t=>t.platform==='android'?'android':t.platform==='ios'?'ios':t.platform==='web'?'web':null;
 const queues=Object.fromEntries(['web','android','ios'].map(p=>[p,ready.filter(t=>queueFor(t)===p).map(t=>t.id)]));
 const args=process.argv.slice(2);
@@ -110,12 +120,12 @@ else if(mode==='--explain'){
   if(done(t)||seen.has(t.id))return;
   seen.add(t.id);
   t.dependsOn.map(d=>byId.get(d)).sort(order).forEach(addPrerequisite);
-  unfinishedPrerequisites.push({...summarize(t),action:action(t),unmetDependencies:unmet(t)});
+  unfinishedPrerequisites.push({...summarize(t),action:action(t),unmetDependencies:unmet(t),runnerBlockers:runnerBlockers(t)});
  }
  task.dependsOn.map(d=>byId.get(d)).sort(order).forEach(addPrerequisite);
  const directDependants=b.tasks.filter(t=>!done(t)&&t.dependsOn.includes(id)).sort(order);
  console.log(JSON.stringify({
-  ...summarize(task),action:action(task),acceptance:task.acceptance,remaining:task.remaining??null,
+  ...summarize(task),action:action(task),runnerBlockers:runnerBlockers(task),acceptance:task.acceptance,remaining:task.remaining??null,
   directPrerequisites:task.dependsOn.map(d=>summarize(byId.get(d))),
   unfinishedPrerequisites,
   directDependants:directDependants.map(t=>({...summarize(t),otherUnmetDependencies:unmet(t).filter(d=>d!==id)})),
