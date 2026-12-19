@@ -556,7 +556,8 @@
         "apps/ios/Schoolday/SchooldayApp.swift",
         "docs/production-notifications.md",
         "apps/ios/Schoolday/LiveSchooldayView.swift",
-        "Native permission prompt and web user-gesture onboarding, automatic registration source changes; permission denial/retry, physical-device acceptance pending."
+        "Native permission prompt and web user-gesture onboarding, automatic registration source changes; permission denial/retry, physical-device acceptance pending.",
+        "cfcf813bde1ff194beec17b33255e32755bfec8d: Disposable PostgreSQL 18.7 verifies queue isolation on opt-out, logout and device reassignment for Web Push cookie sessions and Android/iOS bearer sessions. Account/database integration 12/12 and API tests 155/155 locally; exact hosted database CI pending. No live provider contact or device delivery was tested."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
