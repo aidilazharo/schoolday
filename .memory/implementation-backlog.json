@@ -1937,6 +1937,7 @@
       "platform": "Web + Android + iOS + API as applicable",
       "acceptance": "Implement shared Babylon.js TypeScript offline playable original 3D obstacle course MVP, avatar movement/camera/touch/keyboard, local assets and save/checkpoint; integrate in web, Android and iOS via bundled local content, respect phone portrait and tablet landscape. Replace Tic-Tac-Toe launchers only after playable fallback tested; preserve historical results and points, retain Chess; no new legacy matches after cutover. Feature flag and rollback; automated tests and device acceptance.",
       "evidence": [
+        "2026-12-19: packaged World passed internal Chromium touch, save and explicit restore checks at phone portrait and tablet landscape sizes on both simulated Android/iOS asset prefixes. Native app embedding and device acceptance remain open.",
         "2026-12-19: standalone internal World export produced the three allowed assets; three unit tests passed, including refusal to overwrite; it is not wired into native app releases.",
         "apps/app/src/worldKeyboard.ts",
         "apps/app/tests/world-keyboard.test.mts",

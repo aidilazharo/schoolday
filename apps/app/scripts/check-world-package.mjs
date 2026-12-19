@@ -7,6 +7,10 @@ import {chromium} from 'playwright';
 import {buildStandaloneWorldPackage} from './build-world-package.mjs';
 
 const prefixes=['/android-assets/world/','/ios-resources/test/world/'];
+const viewports=[
+ {name:'phone portrait',width:390,height:844},
+ {name:'tablet landscape',width:1180,height:820},
+];
 const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8'};
 let server,browser;
 try{
@@ -25,26 +29,50 @@ try{
   executablePath:process.env.SCHOOLDAY_TEST_CHROMIUM,
   args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader'],
  });
- for(const prefix of prefixes){
-  const context=await browser.newContext({serviceWorkers:'block',viewport:{width:1100,height:1000}});
-  const outbound=[],missing=[];
+ for(const prefix of prefixes)for(const {name,width,height} of viewports){
+  const scope=prefix+' ('+name+')';
+  const context=await browser.newContext({
+   serviceWorkers:'block',isMobile:true,hasTouch:true,viewport:{width,height},
+  });
+  const outbound=[],missing=[],errors=[];
   await context.route('**/*',route=>{
    if(route.request().url().startsWith(origin+prefix))return route.continue();
    outbound.push(route.request().url());return route.abort();
   });
   try{
    const page=await context.newPage();
+   page.setDefaultTimeout(15_000);
+   page.on('pageerror',error=>errors.push(error.message));
    page.on('response',response=>{if(!response.ok())missing.push(response.status())});
+   const engine=page.getByText(/^WebGL [12]$/);
+   const practice=page.getByRole('button',{name:'Practice obstacle course'});
+   const movement=page.getByRole('group',{name:'World movement controls'});
+   const checkpoint=page.getByText('Checkpoints: 1 / 3.',{exact:true});
    await page.goto(origin+prefix);
-   await page.getByText(/^WebGL [12]$/).waitFor();
-   await page.getByRole('button',{name:'Practice obstacle course'}).click();
+   await engine.waitFor();
+   await practice.tap();
    await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
-   assert.ok(await page.getByRole('group',{name:'World movement controls'}).isVisible());
-   assert.deepEqual(outbound,[],'World must not load remote or absolute-path assets');
-   assert.deepEqual(missing,[],'All required package assets must respond');
+   assert.ok(await movement.isVisible(),scope+' must present movement controls');
+   // Reach the first checkpoint using touch controls only.
+   for(const [direction,repeats] of [['right',7],['left',2],['up',6]]){
+    const button=movement.getByRole('button',{name:direction,exact:true});
+    for(let i=0;i<repeats;i++)await button.tap();
+   }
+   await checkpoint.waitFor();
+   await page.getByRole('button',{name:'Save checkpoint'}).tap();
+   await page.getByText('Checkpoint saved on this browser.',{exact:true}).waitFor();
+
+   await page.reload();
+   await engine.waitFor();
+   assert.equal(await checkpoint.count(),0,scope+' must not restore progress without a tap');
+   await page.getByRole('button',{name:'Resume saved checkpoint'}).tap();
+   await checkpoint.waitFor();
+   assert.deepEqual(outbound,[],scope+' must not load remote or absolute-path assets');
+   assert.deepEqual(missing,[],scope+' assets must respond');
+   assert.deepEqual(errors,[],scope+' must not raise browser runtime errors');
+   console.log('Standalone World packaging passed '+scope+': touch progress and explicit checkpoint restore.');
   }finally{await context.close()}
  }
- console.log('Standalone World WebGL package passed both synthetic native asset prefixes.');
 }finally{
  await browser?.close();
  if(server?.listening)await new Promise(resolve=>server.close(resolve));
