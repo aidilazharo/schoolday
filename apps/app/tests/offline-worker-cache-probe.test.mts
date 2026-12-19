@@ -43,3 +43,28 @@ test('offline worker propagates worker cache read failures',async t=>{
  await assert.rejects(readActiveWorkerCache(f.controller),/could not enumerate/);
  await f.settled();
 });
+
+test('offline worker rejects a valid reply if the controller silently changed',async t=>{
+ const f=fixture(t);
+ const remove=t.mock.method(f.serviceWorker,'removeEventListener');
+ let reply:MessagePort|undefined;
+ f.controller.postMessage=(_data,ports)=>{reply=ports[0]};
+ const pending=readActiveWorkerCache(f.controller);
+ f.serviceWorker.controller=null;
+ assert.ok(reply);
+ reply.postMessage({snapshot:[]});
+ reply.close();
+ await assert.rejects(pending,/changed during/);
+ assert.equal(remove.mock.calls.filter(call=>call.arguments[0]==='controllerchange').length,1);
+});
+
+test('offline worker times out and releases its listener when a reply never arrives',async t=>{
+ t.mock.timers.enable({apis:['setTimeout']});
+ const f=fixture(t);
+ const remove=t.mock.method(f.serviceWorker,'removeEventListener');
+ f.controller.postMessage=(_data,ports)=>{ports[0].close()};
+ const rejected=assert.rejects(readActiveWorkerCache(f.controller),/did not answer/);
+ t.mock.timers.tick(5000);
+ await rejected;
+ assert.equal(remove.mock.calls.filter(call=>call.arguments[0]==='controllerchange').length,1);
+});
