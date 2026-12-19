@@ -347,7 +347,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=4.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
             if(onBack!=null)TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription="Back to chats"}){Text("‹",color=Color(0xFF087A54),style=MaterialTheme.typography.headlineMedium)}
             GroupAvatar(room.logoChannel,institutionDisplayName(room.institutionName),36.dp)
-            Column(Modifier.weight(1f)){Text(if(room.id.startsWith("community-"))institutionDisplayName(room.name).uppercase() else room.name,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis);Text("Group chat",style=MaterialTheme.typography.labelSmall)}
+            Column(Modifier.weight(1f)){
+                Text(
+                    if(room.id.startsWith("community-")) institutionDisplayName(room.name).uppercase() else room.name,
+                    modifier=Modifier.semantics { heading() },
+                    fontWeight=FontWeight.Bold
+                )
+                Text("Group chat",style=MaterialTheme.typography.labelSmall)
+            }
             ChatTool("phone","Voice call",onClick={unavailable="Voice calls"})
             ChatTool("video","Video call",onClick={unavailable="Video calls"})
             Box{

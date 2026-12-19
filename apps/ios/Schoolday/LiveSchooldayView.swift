@@ -1174,7 +1174,14 @@ private struct LiveInstitutionThread:View {
             HStack(spacing:3){
                 if let back{Button(action:back){Image(systemName:"chevron.left").font(.title3.weight(.semibold)).frame(width:44,height:44)}.accessibilityLabel("Back to chats")}
                 GroupAvatar(channel:room.logoChannel,title:liveInstitutionDisplayName(room.institutionName),size:36)
-                VStack(alignment:.leading,spacing:2){Text(room.id.hasPrefix("community-") ? liveInstitutionDisplayName(room.name).uppercased() : room.name).font(.headline).lineLimit(1);Text("Group chat").font(.caption).foregroundStyle(.secondary)}
+                VStack(alignment:.leading,spacing:2){
+                    Text(room.id.hasPrefix("community-") ? liveInstitutionDisplayName(room.name).uppercased() : room.name)
+                        .font(.headline)
+                        .lineLimit(nil)
+                        .fixedSize(horizontal:false,vertical:true)
+                        .accessibilityAddTraits(.isHeader)
+                    Text("Group chat").font(.caption).foregroundStyle(.secondary)
+                }.frame(maxWidth:.infinity,alignment:.leading)
                 Spacer(minLength:4)
                 Button{placeholder("Voice calls")}label:{Image(systemName:"phone").frame(width:44,height:44)}.accessibilityLabel("Voice call")
                 Button{placeholder("Video calls")}label:{Image(systemName:"video").frame(width:44,height:44)}.accessibilityLabel("Video call")

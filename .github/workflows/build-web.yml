@@ -57,6 +57,7 @@ jobs:
           node scripts/check-browser-calling.mjs
           node scripts/check-notification-permission.mjs
           node scripts/check-rankings-accessibility.mjs
+          node scripts/check-class-notice-ui.mjs
           node scripts/check-demo-snapshot-migration.mjs
           node scripts/check-study-to-play-preview.mjs
           node scripts/check-demo-worker-ui.mjs

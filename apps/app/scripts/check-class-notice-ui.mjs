@@ -11,7 +11,9 @@ const syntheticRoom=(id,name,kind='class',classNoticeCandidate=false)=>({
  institutionKind:'school',logoKey:null,role:'student',canPost:true,
  ...(classNoticeCandidate?{classNoticeCandidate:true}:{}),
 });
+const longRoom='Long Fictional Classroom With A Readable Title';
 const rooms=[
+ syntheticRoom('long-class',longRoom),
  syntheticRoom('legacy-class','Legacy Class'),syntheticRoom('ordinary-group','User-created Class Group'),
  syntheticRoom('community-fixture','Community Fixture','wall'),
  syntheticRoom('notice-class','Notice Class','class',true),
@@ -81,6 +83,29 @@ try{
   await select(name);
   assert.equal(await panel.count(),0);
  }
+ await select(longRoom);
+ await page.setViewportSize({width:320,height:740});
+ const header=detail.locator('header.live-detail-heading');
+ for(const size of [16,32]){
+  await page.evaluate(value=>{document.documentElement.style.fontSize=value+'px'},size);
+  const title=header.getByRole('heading',{name:longRoom,exact:true});
+  const layout=await title.evaluate(element=>{
+   const range=document.createRange();
+   range.selectNodeContents(element);
+   const titleBox=element.getBoundingClientRect();
+   const menu=element.closest('header').querySelector('button[aria-label="Chat menu"]').getBoundingClientRect();
+   const lines=[...range.getClientRects()];
+   return {font:parseFloat(getComputedStyle(element).fontSize),lines:lines.length,
+    fits:lines.every(line=>line.left>=titleBox.left-1&&line.right<=titleBox.right+1&&line.bottom<=titleBox.bottom+1),
+    actionsVisible:menu.left>=titleBox.right-1&&menu.right<=innerWidth};
+  });
+  assert.equal(layout.font,size*1.0625);
+  assert.ok(layout.lines>1&&layout.fits,'The entire room title wraps without clipping');
+  assert.ok(layout.actionsVisible,'Chat actions remain inside the viewport beside the title');
+  for(const name of ['Back','Voice call','Video call','Chat menu'])assert.ok(await header.getByRole('button',{name,exact:true}).isVisible());
+ }
+ await page.evaluate(()=>{document.documentElement.style.removeProperty('font-size')});
+ await page.setViewportSize({width:1440,height:960});
  assert.deepEqual(attempts,[],'No notice requests without an explicit hint');
  for(const [name,id,status] of [['Denied Class','denied-class',404],['Unavailable Course','not-ready-course',503],['Empty Notice Class','empty-class',200],['Oversized Notice Class','oversized-class',200]]){
   const expected=noticeResponse(id,status);

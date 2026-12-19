@@ -156,7 +156,7 @@
 .schoolday-room-detail .live-detail-heading{min-height:58px;padding:8px 12px}
 .schoolday-room-detail .live-mobile-back{order:-1;color:#087a54;font-size:30px;line-height:1;min-width:44px;min-height:44px;background:transparent}
 .schoolday-room-detail .live-room-heading{flex:1}
-.schoolday-room-detail .live-room-heading h2{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.schoolday-room-detail .live-room-heading h2{font-size:1.0625rem;overflow:visible;overflow-wrap:anywhere;white-space:normal}
 .schoolday-room-detail .live-room-notice{background:#fff5db;color:#343434;font-size:12px;border:0;padding:8px 12px}
 .schoolday-room-detail .schoolday-room-thread{background-color:#f0ebe3;background-image:radial-gradient(#d9d2c5 .7px,transparent .7px);background-size:20px 20px;gap:6px;padding:12px;scrollbar-gutter:stable}
 .schoolday-message-row{display:flex;align-items:flex-end;gap:6px;justify-content:flex-start;min-width:0}
