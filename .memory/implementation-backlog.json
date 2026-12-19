@@ -1509,6 +1509,7 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "All registered users ranked automatically by activity points, no join/leave action, automatic refresh, session-scoped anonymous IDs, no full names or institution memberships disclosed; verify wallet parity, tie ordering, privacy, API and all three clients. Institution-filtered ranking and identifiable profiles require SD-068.",
       "evidence": [
+        "2026-12-19: synthetic Chromium verified that failed web rankings loads show an unavailable state and retry, cached results disclose that refresh failed, the list and open profile expire after five minutes, and a successful refresh restores rankings. No live member data or native runtime was involved.",
         "API and web/iOS/Android ranking changes and integration assertions in this revision; full CI and production acceptance pending."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",

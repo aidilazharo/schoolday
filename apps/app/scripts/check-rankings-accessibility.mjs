@@ -30,7 +30,8 @@ const server = await createServer({
         const root='/v1/auth/awards/leaderboard';
         const other={id:'local-other',fullName:'Another Fictional Student',rank:11,points:100,publicProfile:false};
         const pending=[];
-        window.fixtureRankings={pending:()=>pending.filter(Boolean).length,resolve(i,name){
+        let unavailable=new URL(location.href).searchParams.has('outage');
+        window.fixtureRankings={setUnavailable(next){unavailable=next},pending:()=>pending.filter(Boolean).length,resolve(i,name){
           const finish=pending[i];pending[i]=null;
           finish({profile:{...leader,fullName:name}});
         }};
@@ -39,7 +40,10 @@ const server = await createServer({
         let saved={id:'fake-uia',name:'Universiti Islam Antarabangsa Malaysia (UIA / UIAM)'};
         window.savedInstitutionWrites=[];
         async function request(path,body,token){
-          if(path===root)return {automatic:true,leaders:[leader,other],publicProfileEligible:true,publicProfileEnabled:false};
+          if(path===root){
+           if(unavailable)throw Error('Synthetic service outage');
+           return {automatic:true,leaders:[leader,other],publicProfileEligible:true,publicProfileEnabled:false};
+          }
           if(path===root+'/profile/local')return new Promise(resolve=>pending.push(resolve));
           if(path===root+'/profile/local-other')return {profile:other};
           if(path==='/v1/institutions/MY')return {institutions:[...names,replacement]};
@@ -140,6 +144,36 @@ try {
   assert.ok(await save.isDisabled());
   assert.equal(await select.getByRole('option',{name:'MRSM Bukit Contoh'}).count(),0);
   console.log('Ranking layout, accessible rows, delayed profile details, and primary-institution selection passed.');
+ // A separate synthetic tab exercises first-load outage and expiry/recovery.
+ const outage=await browser.newPage();
+ await outage.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());
+ await outage.clock.install();
+ const outageUrl=new URL(url);
+ outageUrl.searchParams.set('outage','1');
+ await outage.goto(outageUrl.href);
+ const outageRanking=outage.getByRole('region',{name:'Top ten rankings'});
+ const status=outageRanking.getByRole('status');
+ const firstOutage=status.filter({hasText:'Rankings unavailable. Retrying automatically.'});
+ await firstOutage.waitFor({timeout:5000});
+ await outage.evaluate(()=>window.fixtureRankings.setUnavailable(false));
+ await outage.clock.fastForward(21000);
+ const local=outageRanking.getByRole('button',{name:/Rank 10,/});
+ await local.waitFor();
+ assert.equal(await status.count(),0);
+ await local.click();
+ await outageRanking.getByRole('heading',{name:'Ranking details'}).waitFor();
+ await outage.evaluate(()=>window.fixtureRankings.setUnavailable(true));
+ await outage.clock.fastForward(21000);
+ await status.filter({hasText:'Showing the last rankings. Refresh unavailable.'}).waitFor();
+ await outage.clock.fastForward(300000);
+ await firstOutage.waitFor();
+ assert.equal(await outageRanking.getByRole('heading',{name:'Ranking details'}).count(),0);
+ assert.equal(await local.count(),0);
+ await outage.evaluate(()=>window.fixtureRankings.setUnavailable(false));
+ await outage.clock.fastForward(21000);
+ await local.waitFor();
+ assert.equal(await status.count(),0);
+ await outage.close();
 } finally {
   await browser?.close();
   await server.close();

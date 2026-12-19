@@ -6,10 +6,11 @@ type Leader={id:string;fullName:string;points:number;rank:number;institutions:st
 type Ranking={leaders:Leader[];enabled:boolean;automatic?:boolean;publicProfileEligible?:boolean;publicProfileEnabled?:boolean};
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 const root='/v1/auth/awards/leaderboard';
+const snapshotLifetime=300000;
 // In-memory, session-bound ranking snapshot; do not persist other members' identities in browser storage.
 let rankingSnapshot:{token:string;data:Ranking;at:number}|null=null;
 export function LiveLeaderboard({token,request}:{token:string;request:Request}){
- const [data,setData]=useState<Ranking|null>(null),[profile,setProfile]=useState<Leader|null>(null),[error,setError]=useState('');
+ const [data,setData]=useState<Ranking|null>(null),[profile,setProfile]=useState<Leader|null>(null),[unavailable,setUnavailable]=useState(false);
  const profileRequest=useRef(0);
  useLayoutEffect(()=>()=>{profileRequest.current++},[token,request]);
  function closeProfile(){profileRequest.current++;setProfile(null)}
@@ -22,13 +23,45 @@ export function LiveLeaderboard({token,request}:{token:string;request:Request}){
     current.publicProfile===row.publicProfile&&details.id===row.id?details:current);
   }).catch(()=>{});
  }
- useEffect(()=>{let active=true;let timer:number;if(rankingSnapshot?.token!==token||Date.now()-rankingSnapshot.at>300000)rankingSnapshot=null;setData(rankingSnapshot?.data??null);setProfile(null);setError('');
-  const load=async()=>{try{const v=await request<Ranking>(root,undefined,token);if(active){rankingSnapshot={token,data:v,at:Date.now()};setData(v);setProfile(previous=>previous?v.leaders.find(r=>r.id===previous.id)??null:null);setError('')}}catch(e){if(active&&[401,403].includes((e as {status?:number})?.status??0)){rankingSnapshot=null;setData(null);setProfile(null)}}finally{if(active)timer=window.setTimeout(load,20000)}};
-  void load();return()=>{active=false;window.clearTimeout(timer)}
+ useEffect(()=>{
+  let active=true,pollTimer:number|undefined,expiryTimer:number|undefined;
+  if(rankingSnapshot?.token!==token||Date.now()-rankingSnapshot.at>=snapshotLifetime)rankingSnapshot=null;
+  let current=rankingSnapshot;
+  setData(current?.data??null);setProfile(null);setUnavailable(false);
+  function discard(){
+   if(rankingSnapshot===current)rankingSnapshot=null;
+   current=null;profileRequest.current++;setProfile(null);setData(null);
+  }
+  function expireSnapshot(){
+   window.clearTimeout(expiryTimer);
+   if(current)expiryTimer=window.setTimeout(()=>{
+    if(active){discard();setUnavailable(true)}
+   },Math.max(0,current.at+snapshotLifetime-Date.now()));
+  }
+  async function load(){
+   try{
+    const next=await request<Ranking>(root,undefined,token);
+    if(!active)return;
+    current=rankingSnapshot={token,data:next,at:Date.now()};
+    setData(next);
+    setProfile(previous=>previous?next.leaders.find(r=>r.id===previous.id)??null:null);
+    setUnavailable(false);expireSnapshot();
+   }catch(e){
+    if(!active)return;
+    if([401,403].includes((e as {status?:number})?.status??0)){
+     window.clearTimeout(expiryTimer);discard();
+    }
+    setUnavailable(true);
+   }finally{
+    if(active)pollTimer=window.setTimeout(load,20000);
+   }
+  }
+  expireSnapshot();void load();
+  return()=>{active=false;window.clearTimeout(pollTimer);window.clearTimeout(expiryTimer)};
  },[token,request]);
  return <section className="live-rankings" aria-label="Top ten rankings">
- <h3>{profile?(profile.publicProfile?'Public profile':'Ranking details'):'Top 10 rankings'}</h3>{error&&<p role="alert">{error}</p>}
- {profile?<><button type="button" onClick={closeProfile}>‹ Rankings</button>{profile.publicProfile?<PublicProfileContent name={profile.fullName} rank={profile.rank} points={profile.points} visible={true}/>:<><h2>{profile.fullName}</h2><p>Rank {profile.rank} · {profile.points.toLocaleString()} activity points</p></>}</>:data?<>{data.automatic===true?data.leaders.length?data.leaders.map(r=><button key={r.id} className="live-rank-row" aria-label={['Rank '+r.rank,r.fullName,r.primaryInstitution&&institutionDisplayName(r.primaryInstitution.name),r.points.toLocaleString()+' points'].filter(Boolean).join(', ')} onClick={()=>openProfile(r)}><span className="live-rank-number">{r.rank}</span><span className="live-rank-name"><strong>{r.fullName}</strong></span><span className="schoolday-rank-institution" title={r.primaryInstitution&&institutionDisplayName(r.primaryInstitution.name)} aria-hidden="true">{r.primaryInstitution&&<GroupAvatar channel={institutionLogoChannel(r.primaryInstitution.id)} title={institutionDisplayName(r.primaryInstitution.name)} size={36}/>}</span><strong className="live-rank-points">{r.points.toLocaleString()} pts</strong></button>):<p>No ranked members yet.</p>:<p>Automatic rankings require the updated API.</p>}</>:!error?<p role="status">Rankings will appear after the first sync.</p>:null}
+ <h3>{profile?(profile.publicProfile?'Public profile':'Ranking details'):'Top 10 rankings'}</h3>{unavailable&&<p role="status">{data?'Showing the last rankings. Refresh unavailable.':'Rankings unavailable. Retrying automatically.'}</p>}
+ {profile?<><button type="button" onClick={closeProfile}>‹ Rankings</button>{profile.publicProfile?<PublicProfileContent name={profile.fullName} rank={profile.rank} points={profile.points} visible={true}/>:<><h2>{profile.fullName}</h2><p>Rank {profile.rank} · {profile.points.toLocaleString()} activity points</p></>}</>:data?<>{data.automatic===true?data.leaders.length?data.leaders.map(r=><button key={r.id} className="live-rank-row" aria-label={['Rank '+r.rank,r.fullName,r.primaryInstitution&&institutionDisplayName(r.primaryInstitution.name),r.points.toLocaleString()+' points'].filter(Boolean).join(', ')} onClick={()=>openProfile(r)}><span className="live-rank-number">{r.rank}</span><span className="live-rank-name"><strong>{r.fullName}</strong></span><span className="schoolday-rank-institution" title={r.primaryInstitution&&institutionDisplayName(r.primaryInstitution.name)} aria-hidden="true">{r.primaryInstitution&&<GroupAvatar channel={institutionLogoChannel(r.primaryInstitution.id)} title={institutionDisplayName(r.primaryInstitution.name)} size={36}/>}</span><strong className="live-rank-points">{r.points.toLocaleString()} pts</strong></button>):<p>No ranked members yet.</p>:<p>Automatic rankings require the updated API.</p>}</>:!unavailable?<p role="status">Rankings will appear after the first sync.</p>:null}
  </section>
 }
 
