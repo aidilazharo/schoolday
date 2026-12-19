@@ -2,6 +2,7 @@
 """Source-level release scope guard; supplements, not replaces, native UI tests."""
 from pathlib import Path
 import argparse
+import os
 import plistlib
 import re
 import subprocess
@@ -221,6 +222,45 @@ class NativePilotScope(unittest.TestCase):
             })
             self.assertIn('Debug-only World preview',run('release').stderr)
             self.assertIn('must not have an activity alias',run('debug').stderr)
+
+    def test_apk_wrapper_applies_the_selected_variant_guard(self):
+        manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml')
+        with tempfile.TemporaryDirectory() as directory:
+            fixture=Path(directory)
+            scripts=fixture/'scripts'
+            scripts.mkdir()
+            for script in ('check-android-pilot-apks.sh', 'test-native-pilot-scope.py'):
+                (scripts/script).write_bytes((ROOT/'scripts'/script).read_bytes())
+            sdk=fixture/'sdk'
+            analyzer=sdk/'cmdline-tools/latest/bin/apkanalyzer'
+            analyzer.parent.mkdir(parents=True)
+            # Feed synthetic XML to the wrapper without building or opening an APK.
+            analyzer.write_text('#!/bin/sh\nset -eu\ntest "$1" = manifest; test "$2" = print\ncat "$3"\n')
+            analyzer.chmod(0o700)
+
+            def run(variant):
+                apk=fixture/'apps/android/app/build/outputs/apk'/variant/'synthetic.apk'
+                apk.parent.mkdir(parents=True,exist_ok=True)
+                manifest.write(apk,encoding='utf-8')
+                return subprocess.run(
+                    ['bash',str(scripts/'check-android-pilot-apks.sh'),variant],
+                    env={**os.environ,'ANDROID_HOME':str(sdk)},
+                    capture_output=True,text=True,check=False
+                )
+
+            self.assertEqual(run('release').returncode,0)
+            preview=ET.SubElement(manifest.getroot().find('application'),'activity',{
+                ANDROID_ATTRIBUTE+'name':'.WorldLabActivity',
+                ANDROID_ATTRIBUTE+'exported':'false',
+            })
+            self.assertEqual(run('debug').returncode,0)
+            release=run('release')
+            self.assertEqual(release.returncode,1)
+            self.assertIn('Debug-only World preview',release.stderr)
+            ET.SubElement(preview,'intent-filter')
+            debug=run('debug')
+            self.assertEqual(debug.returncode,1)
+            self.assertIn('must be private and have no intent filters',debug.stderr)
 
     def test_rejects_merged_device_admin_and_accessibility_declarations(self):
         manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml').getroot()

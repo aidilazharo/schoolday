@@ -17,5 +17,5 @@ manifest="$(mktemp)"
 trap 'rm -f "$manifest"' EXIT
 for apk in "${apks[@]}"; do
   "${ANDROID_HOME:?Android SDK required}/cmdline-tools/latest/bin/apkanalyzer" manifest print "$apk" > "$manifest"
-  python3 "$root/scripts/test-native-pilot-scope.py" --android-manifest "$manifest"
+  python3 "$root/scripts/test-native-pilot-scope.py" --android-manifest "$manifest" --android-variant "$variant"
 done
