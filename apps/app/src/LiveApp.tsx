@@ -31,6 +31,7 @@ import {watchLiveStorage} from './liveStorageCoordination';
 import {BrowserStorageSettings} from './BrowserStorageSettings';
 import {queueEncryptedMessage,pendingEncryptedMessages,removeEncryptedMessage} from './encryptedOutbox';
 import {foregroundChatPolling} from './foregroundChatPolling';
+import {listenForOptionalReconnect,requestOptionalReconnect} from './optionalReconnect';
 import {learnModules,meModules,awardModules,type LearnModule,type MeModule,type AwardModule} from './liveModuleIds';
 const LiveTicTacToe=lazy(()=>import('./LiveTicTacToe').then(m=>({default:m.LiveTicTacToe})));
 const LivePayments=lazy(()=>import('./LivePayments').then(m=>({default:m.LivePayments})));
@@ -42,6 +43,11 @@ function LiveIcon({name}:{name:string}){return <svg width="22" height="22" viewB
 type User={id:string;fullName:string;email:string};
 type Session={token:string;expiresAt:number;user:User;welcomePointsGranted?:number;recovered?:boolean};
 class ApiError extends Error{constructor(message:string,readonly status:number){super(message)}}
+function retryableReconnect(error:unknown){
+ return error instanceof ApiError?[408,425,429].includes(error.status)||error.status>=500:
+  error instanceof Error&&error.message.startsWith('Cannot connect to Schoolday.');
+}
+const reconnectForeground=()=>document.visibilityState==='visible'&&navigator.onLine!==false;
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
 type Inbox={accepted:boolean;messages:Envelope[];nextBefore?:string|null;nextAfter?:string;hasMore?:boolean};
 type Conversation={id:string;peerEmail:string;accepted:boolean;incoming:boolean;updated:number};
@@ -160,19 +166,35 @@ export function LiveApp(){
  const [rooms,setRooms]=useState<Room[]>([]),[roomId,setRoomId]=useState(''),[roomError,setRoomError]=useState(''),[roomsLoading,setRoomsLoading]=useState(false);
  const roomCapability=service?.capabilities.institutionRooms===true;
  const accountBoundGroupJoin=service?.capabilities.accountBoundGroupJoin===true;
+ const reconnectReady=authReady&&!!session&&session.expiresAt>Date.now();
+ const reconnectScope=useRef({ready:reconnectReady,session,roomCapability,accountBoundGroupJoin,privateSync:service?.capabilities.privateSync===true});
+ reconnectScope.current={ready:reconnectReady,session,roomCapability,accountBoundGroupJoin,privateSync:service?.capabilities.privateSync===true};
  const [roomRevision,setRoomRevision]=useState(0);
  const pullStart=useRef<{x:number;y:number;id:number}|null>(null);
  useEffect(()=>{
   if(!session||!roomCapability){setRooms([]);setRoomId('');return}
   let active=true,running=false,wakeAgain=false,timer:number|undefined;
-  const foreground=()=>document.visibilityState==='visible'&&navigator.onLine!==false;
+  const foreground=reconnectForeground,scope=groupJoinScope(session);
+  const eligible=()=>active&&reconnectScope.current.ready&&reconnectScope.current.session===session&&
+   reconnectScope.current.roomCapability&&reconnectScope.current.accountBoundGroupJoin&&session.expiresAt>Date.now();
+  async function withPendingJoin(action:()=>void,visibleOnly=false){
+   if(!eligible()||(visibleOnly&&!foreground()))return;
+   try{
+    const ids=await readGroupJoinQueue(scope);
+    if(ids.length&&eligible()&&(!visibleOnly||foreground()))action();
+   }catch{/* Pending work stays in its own store. */}
+  }
+  const registerRetainedJoin=()=>{void withPendingJoin(()=>{void requestOptionalReconnect()})};
   setRoomsLoading(true);
   const poll=async()=>{
    if(!active||running)return;
    window.clearTimeout(timer);
    running=true;
    try{
-    if(accountBoundGroupJoin&&foreground())await syncJoinQueue(session,()=>active,foreground);
+    if(accountBoundGroupJoin){
+     if(foreground())await syncJoinQueue(session,()=>active,foreground,registerRetainedJoin);
+     else registerRetainedJoin();
+    }
     if(!active)return;
     const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);
     if(active){setRooms(v.rooms);setRoomError('')}
@@ -193,11 +215,13 @@ export function LiveApp(){
    if(running){wakeAgain=true;return}
    void poll();
   };
+  const stopReconnect=accountBoundGroupJoin?listenForOptionalReconnect(()=>{void withPendingJoin(wake,true)}):()=>{};
+  const stopJoinWatch=accountBoundGroupJoin?watchLiveStorage(kind=>{if(kind==='join-queue'&&!foreground())registerRetainedJoin()}):()=>{};
   window.addEventListener('online',wake);
   document.addEventListener('visibilitychange',wake);
   void poll();
   return()=>{
-   active=false;
+   active=false;stopReconnect();stopJoinWatch();
    window.clearTimeout(timer);
    window.removeEventListener('online',wake);
    document.removeEventListener('visibilitychange',wake);
@@ -226,6 +250,8 @@ export function LiveApp(){
  const selected=conversations.find(c=>c.id===selectedId);
 
  const [target,setTarget]=useState(''),[pairing,setPairing]=useState(''),[chat,setChat]=useState<{id:string;key:CryptoKey}|null>(null),[accepted,setAccepted]=useState(false),[messages,setMessages]=useState<{id:string;own:boolean;text:string}[]>([]),[message,setMessage]=useState('');
+ const reconnectChat=useRef(chat);reconnectChat.current=chat;
+ const requestPrivateReconnect=useRef<((owner:Session,conversation:{id:string;key:CryptoKey})=>void)|null>(null);
  const [historyCursor,setHistoryCursor]=useState<string|null|undefined>(undefined);
  async function loadEarlierChat(activeChat:{id:string;key:CryptoKey},activeSession:Session,cursor:string){
   const path='/v1/chat/'+activeChat.id+'/messages?page=1&before='+encodeURIComponent(cursor);
@@ -235,17 +261,33 @@ export function LiveApp(){
   return {messages:rows,nextBefore:result.nextBefore};
  }
  async function act(fn:()=>Promise<void>){if(busy)return;setBusy(true);setStatus('');try{await fn()}catch(e){setStatus(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}}
- useEffect(()=>{if(!chat||!session)return;let stopped=false;
+ useEffect(()=>{if(!chat||!session)return;let stopped=false,denied=false;
+  const currentChat=chat,currentSession=session;
+  const eligible=()=>!stopped&&!denied&&reconnectScope.current.ready&&reconnectScope.current.privateSync&&
+   reconnectScope.current.session===currentSession&&reconnectChat.current===currentChat&&currentSession.expiresAt>Date.now();
+  async function withPendingPrivate(action:()=>void,visibleOnly=false){
+   if(!eligible()||(visibleOnly&&!reconnectForeground()))return;
+   try{
+    const pending=await pendingEncryptedMessages(currentSession.user.id,currentChat.id);
+    if(pending.length&&eligible()&&(!visibleOnly||reconnectForeground()))action();
+   }catch{/* Existing foreground polling can recover once storage is readable. */}
+  }
+  const registerRetainedPrivate=()=>{void withPendingPrivate(()=>{void requestOptionalReconnect()})};
+  const afterPrivateEnqueue=(owner:Session,conversation:{id:string;key:CryptoKey})=>{
+   if(owner===currentSession&&conversation===currentChat&&!reconnectForeground()&&eligible())void requestOptionalReconnect();
+  };
+  requestPrivateReconnect.current=afterPrivateEnqueue;
   let after:string|undefined,burst=0;
-  const poll=async()=>{let catchUp=false;try{
+  const poll=async()=>{let catchUp=false,hasPending=false;try{
     const path='/v1/chat/'+chat.id+'/messages';
     const queued=await pendingEncryptedMessages(session.user.id,chat.id);
-    if(stopped)return 3000;setPendingCount(queued.length);
+    if(stopped)return 3000;hasPending=queued.length>0;setPendingCount(queued.length);
+    if(hasPending&&!reconnectForeground()&&eligible())void requestOptionalReconnect();
     const local=await Promise.all(queued.map(async m=>({id:m.id,own:true,text:await open(chat.key,{id:m.id,sender:session.user.id,ciphertext:m.ciphertext,created:m.created},chat.id)})));
     if(stopped)return 3000;setMessages(previous=>Array.from(new Map([...previous,...local].map(m=>[m.id,m])).values()).slice(-500));
     const v=await api<Inbox>(path+(after?'?after='+encodeURIComponent(after):'?page=1'),undefined,session.token);
     if(stopped)return 3000;
-    setAccepted(v.accepted);
+    denied=!v.accepted;setAccepted(v.accepted);
     if(!v.accepted){after=undefined;burst=0;return 3000}
     if(!after&&v.messages.length)setHistoryCursor(last=>last==null?v.nextBefore:last);
     const decoded=await Promise.all(v.messages.map(async m=>({id:m.id,own:m.sender===session.user.id,text:await open(chat.key,m,chat.id)})));
@@ -259,20 +301,22 @@ export function LiveApp(){
       await removeEncryptedMessage(row);
     }
     const pending=await pendingEncryptedMessages(session.user.id,chat.id);
-    if(!stopped)setPendingCount(pending.length);
-  }catch(error){if(!stopped){setStatus('');if(error instanceof ApiError&&error.status===400&&after){after=undefined;catchUp=false}if(error instanceof ApiError&&[401,403,404].includes(error.status)){after=undefined;catchUp=false;setAccepted(false);setMessages([]);setHistoryCursor(undefined)}}}
+    if(!stopped){setPendingCount(pending.length);if(pending.length&&eligible())void requestOptionalReconnect()}
+  }catch(error){if(!stopped){if(hasPending&&retryableReconnect(error))registerRetainedPrivate();setStatus('');if(error instanceof ApiError&&error.status===400&&after){after=undefined;catchUp=false}if(error instanceof ApiError&&[401,403,404].includes(error.status)){denied=true;after=undefined;catchUp=false;setAccepted(false);setMessages([]);setHistoryCursor(undefined)}}}
   burst=catchUp&&burst<3?burst+1:0;
   return burst?250:3000;
   };
   const polling=foregroundChatPolling(poll,{set:(callback,delay)=>window.setTimeout(callback,delay),clear:timer=>window.clearTimeout(timer)});
   const onVisible=()=>{if(document.visibilityState==='visible')polling.wake()};
   const onPageShow=(event:PageTransitionEvent)=>{if(event.persisted)onVisible()};
+  const stopReconnect=listenForOptionalReconnect(()=>{void withPendingPrivate(()=>polling.wake(),true)});
   window.addEventListener('online',onVisible);
   document.addEventListener('visibilitychange',onVisible);
   window.addEventListener('pageshow',onPageShow);
   polling.wake();
   return()=>{
-   stopped=true;
+   stopped=true;stopReconnect();
+   if(requestPrivateReconnect.current===afterPrivateEnqueue)requestPrivateReconnect.current=null;
    polling.stop();
    window.removeEventListener('online',onVisible);
    document.removeEventListener('visibilitychange',onVisible);
@@ -394,7 +438,7 @@ export function LiveApp(){
    {accepted&&!messages.length&&<p className="live-thread-empty">No messages yet. Start the conversation.</p>}
    {accepted&&<PrivateChatWindow key={session.user.id+":"+chat.id} messages={messages} initialCursor={historyCursor} loadEarlier={cursor=>loadEarlierChat(chat,session,cursor)}/>}
    {pendingCount>0&&<p className="live-thread-note" role="status">Pending encrypted messages: {pendingCount}</p>}
-  </div><form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void act(async()=>{const text=message.trim();if(!text||utf8.encode(text).length>4096)throw Error('Enter up to 4096 UTF-8 bytes.');const id=crypto.randomUUID();const ciphertext=await seal(chat.key,id,session.user.id,chat.id,text);await queueEncryptedMessage({id,account:session.user.id,conversation:chat.id,ciphertext,created:Date.now()});setMessages(previous=>[...previous,{id,own:true,text}].slice(-500));setPendingCount(n=>n+1);setMessage('');setStatus('Message queued for delivery.')})}}><ChatComposerControls onDraft={text=>setMessage(previous=>previous.trim()?previous+'\n\n'+text:text)} hasText={!!message.trim()} canSend={!busy&&accepted&&!!message.trim()}><textarea aria-label="Message" placeholder="Write a message…" rows={1} value={message} onChange={e=>setMessage(e.target.value)} disabled={!accepted}/></ChatComposerControls></form></>:
+  </div><form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void act(async()=>{const text=message.trim();if(!text||utf8.encode(text).length>4096)throw Error('Enter up to 4096 UTF-8 bytes.');const id=crypto.randomUUID();const ciphertext=await seal(chat.key,id,session.user.id,chat.id,text);await queueEncryptedMessage({id,account:session.user.id,conversation:chat.id,ciphertext,created:Date.now()});requestPrivateReconnect.current?.(session,chat);setMessages(previous=>[...previous,{id,own:true,text}].slice(-500));setPendingCount(n=>n+1);setMessage('');setStatus('Message queued for delivery.')})}}><ChatComposerControls onDraft={text=>setMessage(previous=>previous.trim()?previous+'\n\n'+text:text)} hasText={!!message.trim()} canSend={!busy&&accepted&&!!message.trim()}><textarea aria-label="Message" placeholder="Write a message…" rows={1} value={message} onChange={e=>setMessage(e.target.value)} disabled={!accepted}/></ChatComposerControls></form></>:
   <div className="live-thread-empty"><h2>Your groups</h2><p>Choose a group or search for an institution to join.</p></div>}
  </section>
  {submenuCategory&&<LiveSubmenu category={submenuCategory} onClose={()=>setSubmenuCategory(null)} onCategory={setSubmenuCategory} busy={busy}>
@@ -408,13 +452,13 @@ export function LiveApp(){
 
 // Store only institution IDs in a session-scoped local outbox. Never store the bearer token.
 function groupJoinScope(session:Session):JoinQueueScope{return {base,account:session.user.id,token:session.token}}
-async function syncJoinQueue(session:Session,active:()=>boolean,foreground:()=>boolean){
+async function syncJoinQueue(session:Session,active:()=>boolean,foreground:()=>boolean,onRetained:()=>void){
  const scope=groupJoinScope(session);
  await withGroupJoinDelivery(scope,async()=>{
   let ids:string[];
   try{ids=await readGroupJoinQueue(scope)}catch{return}
   for(const id of ids){
-   if(!active()||!foreground())return;
+   if(!active()||!foreground()){if(active())onRetained();return;}
    try{
     await api<{roomId:string}>('/v1/rooms/community/join',{institutionId:id},scope.token,scope.account);
     if(!active())return;
@@ -423,6 +467,7 @@ async function syncJoinQueue(session:Session,active:()=>boolean,foreground:()=>b
     // A cookie may now belong to another account; keep the scoped work
     // pending for the original account, never submit more with that cookie.
     if(e instanceof ApiError&&[400,403,404,422].includes(e.status))continue;
+    if(retryableReconnect(e)&&active())onRetained();
     return;
    }
   }

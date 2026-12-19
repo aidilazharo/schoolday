@@ -743,6 +743,7 @@
       "platform": "web",
       "acceptance": "Sync on launch/foreground/reconnect, feature-detected Background Sync.",
       "evidence": [
+        "2026-12-20: web implementation complete and internally tested. Optional Background Sync registers a fixed tag for retained eligible work and only wakes current scoped foreground clients. Chromium with synthetic accounts proved a hidden or foreign signal does not send, repeated trusted signals deliver one queued request, and denied or unavailable sync keeps ordinary foreground/reconnect fallback. Worker unit checks prove no work runs without a controlled window and the signal carries no user data. Production-mode local offline shell and 150 web unit tests passed; no real service, OS scheduling or device checks.",
         "2026-12-19: disposable loopback Chromium exercised the actual LiveApp institution join queue with synthetic API replies. Offline work remained pending; reconnect sent one account-bound request even with repeated wake events; acknowledgement removed the queue item and the joined room appeared. No Background Sync, real account or live service was exercised.",
         "2026-12-19: four synthetic-clock web unit tests verified that a foreground wake replaces the idle poll, overlapping wakes coalesce, stale completions do not reschedule after cleanup, and retry timing is preserved. Browser event handlers are wired to the active private-chat scope; no Background Sync, live relay, or native acceptance was exercised.",
         "apps/app/src/LiveApp.tsx",
@@ -750,9 +751,10 @@
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
-      "implementationStatus": "code_pending",
-      "implementationNote": "Foreground cloud retry and persistent outbox implemented; Background Sync and browser device verification remain open.",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationStatus": "acceptance_pending",
+      "implementationNote": "Foreground retry and feature-detected optional wake signaling are implemented. Browser/device verification and the SD-016 prerequisite remain deferred.",
+      "implementationReview": "Implementation and internal web tests complete. No background delivery when all app windows are closed is claimed.",
+      "remaining": "Deferred real-browser/OS and live-service acceptance; retain SD-016 as an unverified prerequisite."
     },
     {
       "id": "SD-028",

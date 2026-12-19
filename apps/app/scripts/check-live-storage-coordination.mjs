@@ -9,6 +9,8 @@ const pack=(version,coverage='imported-snapshot')=>({schemaVersion:1,country:'MY
  {id:'fixture-school',name:'Fixture School',kind:'school',level:'primary',featured:true},
  {id:'fixture-reconnect',name:'Recovery School',kind:'school',level:'primary',featured:true},
  {id:'fixture-foreground',name:'Return School',kind:'school',level:'primary',featured:true},
+ {id:'fixture-sync',name:'Sync School',kind:'school',level:'primary',featured:true},
+ {id:'fixture-sync-denied',name:'Fallback School',kind:'school',level:'primary',featured:true},
 ]});
 const mostRecent=pack('3333333333333333');
 const fetchPack=pack('2222222222222222');
@@ -111,6 +113,29 @@ try{
   }});
   Object.defineProperty(navigator.storage,'persisted',{value:async()=>trial.granted});
   window.setStorageTrialAvailable(true);
+  // The Chromium fixture uses no OS sync permission or external traffic.
+  // Keep the real browser event target, but inject synthetic controller and
+  // registration handles so each feature/denial branch is deterministic.
+  const trialSync=window.fixtureSyncTrial={mode:'unavailable',requests:0,tags:[]};
+  const controls=navigator.serviceWorker;
+  const controller={scriptURL:new URL('/sw.js',location.origin).href};
+  Object.defineProperty(controls,'controller',{configurable:true,get:()=>controller});
+  Object.defineProperty(controls,'getRegistration',{configurable:true,value:async()=>{
+   if(trialSync.mode==='unavailable')return {active:controller};
+   return {active:controller,sync:{
+    getTags:async()=>[...trialSync.tags],
+    register:async tag=>{
+     trialSync.requests++;
+     if(trialSync.mode==='denied')throw Error('Synthetic sync denied');
+     trialSync.tags.push(tag);
+    },
+   }};
+  }});
+  window.fixtureWake=(source='controller',payload={type:'schoolday-reconnect-v1'})=>{
+   const event=new Event('message');
+   Object.defineProperties(event,{source:{value:source==='controller'?controller:{}},data:{value:payload}});
+   controls.dispatchEvent(event);
+  };
  });
  let online=false,accountBoundGroupJoin=false;
  const attempts=[];
@@ -322,7 +347,53 @@ try{
  await foregrounded;
  await expectEmptyQueue();
  assert.deepEqual(submitted,[[account,'fixture-school'],[account,'fixture-reconnect'],[account,'fixture-foreground']]);
- console.log('Live workspace UI: reconnect, retained hidden queue, and foreground retry passed.');
+ assert.deepEqual(await two.evaluate(()=>window.fixtureSyncTrial.tags),[],'Unsupported sync must not affect foreground retry');
+
+ online=false;
+ await two.evaluate(()=>{
+  window.fixtureSyncTrial.mode='supported';
+  window.fixtureNetwork=false;
+  Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>window.fixtureNetwork});
+ });
+ await queueThroughUI('Sync School');
+ await two.waitForFunction(()=>window.fixtureSyncTrial.tags.length===1,null,{timeout:8000});
+ assert.deepEqual(await two.evaluate(()=>window.fixtureSyncTrial.tags),['schoolday-reconnect-v1']);
+ assert.deepEqual(await readQueue(),['fixture-sync']);
+ online=true;
+ await two.evaluate(()=>{window.fixtureNetwork=true;});
+ const requestsBeforeIgnored=attempts.length;
+ await two.evaluate(()=>{
+  window.fixtureForeground=false;
+  window.fixtureWake();
+  window.fixtureForeground=true;
+  window.fixtureWake('other-worker');
+  window.fixtureWake('controller',{type:'schoolday-reconnect-v1',extra:true});
+ });
+ await new Promise(resolve=>setTimeout(resolve,125));
+ assert.equal(attempts.length,requestsBeforeIgnored,'Hidden, other-worker and non-exact signals must not try delivery');
+ assert.deepEqual(await readQueue(),['fixture-sync']);
+ const signaled=joinResponse('fixture-sync');
+ await two.evaluate(()=>{for(let i=0;i<6;i++)window.fixtureWake();});
+ await signaled;
+ await expectEmptyQueue();
+ assert.deepEqual(submitted.filter(([,id])=>id==='fixture-sync'),[[account,'fixture-sync']]);
+ assert.equal(await two.evaluate(()=>window.fixtureSyncTrial.requests),1,'One fixed tag registers for pending work');
+
+ online=false;
+ await two.evaluate(()=>{
+  window.fixtureNetwork=false;window.fixtureSyncTrial.mode='denied';window.fixtureSyncTrial.tags=[];
+ });
+ await queueThroughUI('Fallback School');
+ await two.waitForFunction(()=>window.fixtureSyncTrial.requests>1,null,{timeout:8000});
+ assert.deepEqual(await two.evaluate(()=>window.fixtureSyncTrial.tags),[]);
+ assert.deepEqual(await readQueue(),['fixture-sync-denied']);
+ online=true;
+ const deniedFallback=joinResponse('fixture-sync-denied');
+ await two.evaluate(()=>{window.fixtureNetwork=true;window.dispatchEvent(new Event('online'));});
+ await deniedFallback;
+ await expectEmptyQueue();
+ assert.deepEqual(submitted.filter(([,id])=>id==='fixture-sync-denied'),[[account,'fixture-sync-denied']]);
+ console.log('Live workspace UI: guarded optional sync, denial fallback, hidden queue, and foreground reconnect passed.');
 
 }finally{
  await browser?.close();

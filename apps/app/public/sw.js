@@ -75,6 +75,23 @@ self.addEventListener('fetch',event=>{
  }else if(u.pathname.startsWith(scope.pathname+'assets/')||u.href===new URL('manifest.webmanifest',scope).href||u.href===new URL('schoolday-icon.svg',scope).href)event.respondWith((async()=>{const c=await caches.open(CACHE);return (await c.match(event.request))||fetch(event.request)})());
 });
 
+// Optional Background Sync can only wake existing app windows. The worker
+// never opens a window or reads/replays authenticated work.
+const RECONNECT_TAG='schoolday-reconnect-v1';
+self.addEventListener('sync',event=>{
+ if(event.tag!==RECONNECT_TAG)return;
+ event.waitUntil((async()=>{
+  const windows=await self.clients.matchAll({type:'window',includeUncontrolled:false});
+  for(const client of windows){
+   if(client.type!=='window')continue;
+   try{
+    const target=new URL(client.url);
+    if(target.origin===scope.origin&&target.pathname.startsWith(scope.pathname))client.postMessage({type:RECONNECT_TAG});
+   }catch{/* A closing or stale client has no work to receive. */}
+  }
+ })());
+});
+
 self.addEventListener('push',event=>{
  let data={};try{data=event.data?.json()||{}}catch{}
  const title=typeof data.title==='string'&&data.title.length>0&&data.title.length<=120&&!/[\u0000-\u001f\u007f]/.test(data.title)?data.title:'Schoolday';
