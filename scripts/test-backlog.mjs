@@ -74,6 +74,32 @@ if(!['verified','released'].includes(byId.get('SD-001').status)){
   assert.ok(withoutIdentity.blockedByExcluded.some(item=>item.id===t.id));
  }
 }
+// Follow unfinished edges forward from each exclusion. A verified
+// prerequisite is already satisfied even when its ID was passed to --exclude.
+const excludeIds=['SD-001','SD-002','SD-004','SD-080'];
+const multiExcluded=JSON.parse(execFileSync(process.execPath,[...planArgs,'--exclude='+excludeIds.join(',')],{encoding:'utf8'}));
+const expectedExcludedBy=new Map();
+const unfinished=b.tasks.filter(t=>!['verified','released'].includes(t.status));
+for(const id of excludeIds.filter(id=>unfinished.some(t=>t.id===id))){
+ const affected=new Set([id]);
+ let size;
+ do{
+  size=affected.size;
+  for(const t of unfinished)if(t.dependsOn.some(d=>affected.has(d)))affected.add(t.id);
+ }while(affected.size!==size);
+ for(const dependant of affected){
+  if(excludeIds.includes(dependant))continue;
+  const causes=expectedExcludedBy.get(dependant)??[];
+  causes.push(id);
+  expectedExcludedBy.set(dependant,causes);
+ }
+}
+assert.deepEqual(Object.fromEntries(multiExcluded.blockedByExcluded.map(item=>[item.id,item.excludedPrerequisites])),
+ Object.fromEntries(expectedExcludedBy));
+if(expectedExcludedBy.get('SD-005')?.length===2){
+ assert.deepEqual(multiExcluded.blockedByExcluded.find(t=>t.id==='SD-005').excludedPrerequisites,['SD-001','SD-004']);
+}
+assert.deepEqual(allParallel.blockedByExcluded,[]);
 console.log('Parallel dependency waves and exclusions validated');
 
 // Refuse an ambiguous or mistyped plan rather than silently returning work

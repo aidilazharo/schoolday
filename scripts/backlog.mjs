@@ -49,8 +49,22 @@ if(mode==='--parallel-plan'){
  const unlocksIfVerified=Object.fromEntries(readyNow.map(({id})=>[id,
   open.filter(t=>!exclude.has(t.id)&&t.dependsOn.includes(id)&&
    t.dependsOn.every(dep=>dep===id||done(byId.get(dep)))).map(t=>t.id)]));
+ // Keep the reasons tied to the real tracker, not the projected waves.
+ // Verified dependencies satisfy an edge even when the caller excludes them.
+ const exclusionsById=new Map();
+ function excludedPrerequisites(id){
+  const task=byId.get(id);
+  if(done(task))return [];
+  if(!exclusionsById.has(id)){
+   const upstream=new Set(task.dependsOn.flatMap(excludedPrerequisites));
+   if(exclude.has(id))upstream.add(id);
+   exclusionsById.set(id,[...upstream].sort());
+  }
+  return exclusionsById.get(id);
+ }
+ const blockedByExcluded=[...waiting.values()].map(t=>({...summarize(t),excludedPrerequisites:excludedPrerequisites(t.id)}));
  console.log(JSON.stringify({open:open.length,excluded:open.filter(t=>exclude.has(t.id)).map(t=>t.id),
-  readyNow,unlocksIfVerified,afterDependencies:waves,blockedByExcluded:[...waiting.values()].map(summarize)},null,2));
+  readyNow,unlocksIfVerified,afterDependencies:waves,blockedByExcluded},null,2));
 }
 else if(mode==='--implementation-plan'){
  const tasks=b.tasks.filter(t=>t.status==='partial'||t.status==='in_progress'||t.status==='not_started');

@@ -18,8 +18,11 @@ Android store-listing task. `readyNow` means the listed dependencies are
 verified, not that all work is authorized or safe to automate. Work already
 tracked as active, acceptance review, and operator review are separated from
 runner eligibility. Later waves show what could start as prerequisites are
-verified, and separately list work blocked by exclusions. The planner does
-not start tasks, update status, or change the automatic runner queue.
+verified. Each entry in `blockedByExcluded` lists the unfinished
+`excludedPrerequisites` that block it, whether direct or further upstream.
+An excluded ID that is already verified or released does not block a
+dependency. The planner does not start tasks, update status, or change
+the automatic runner queue.
 
 `unlocksIfVerified` lists direct successors whose other prerequisites are
 already complete, excluding out-of-scope tasks. Re-read the tracker before

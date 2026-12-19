@@ -789,6 +789,7 @@
       "platform": "CI",
       "acceptance": "Approved reports and ready tasks selected; patch/test/PR; status tracks merge and release.",
       "evidence": [
+        "2026-12-19: local planner regressions confirmed direct and transitive excluded prerequisites are listed once per blocked task, verified prerequisites do not block a plan, and runner selection is unchanged.",
         "2026-12-19: the read-only per-task planner explains prerequisite order, blockers and immediately unlocked tasks; local tooling tests passed, with no changes to runner selection, authorizations, release or publishing.",
         "Central runner f971980429ae498e3156354c688bbb50d9657e2a: private Codex lifecycle audit; server status CI 49008084497 passed. Central runner 848a148a100c6d0064c01e59095c582d83c1e9da: release tracking by versioned, commit-bound successful publication markers, including skipped latest workflow handling; new runner CI pending.",
         "Central runner 848a148a100c6d0064c01e59095c582d83c1e9da: Server status checks 49012353009 and daily reporting 49012353003 passed; live automation verification pending.",
