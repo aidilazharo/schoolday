@@ -2465,13 +2465,15 @@
       "area": "Schoolday World",
       "title": "Avatar and virtual school campus",
       "priority": "P1",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-090"
       ],
       "platform": "Web + Android + iOS + API as applicable",
       "acceptance": "Original low-poly avatar customization, virtual campus, collision, accessibility and low-power graphics; offline assets and local saves.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: local Chromium verified keyboard avatar preset selection, reload persistence and safe defaults for invalid storage in the standalone offline World fixture. Unit tests covered bounded storage records and denied storage. Shipped app entry points do not opt in; no online, native-device or publication acceptance was performed."
+      ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": false,
       "implementationStatus": "code_pending",

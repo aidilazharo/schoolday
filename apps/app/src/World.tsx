@@ -5,9 +5,10 @@ import {BENCH_SECONDS,CAPS,coins,frameStats,benchmarkPosition,sampleBatteryPerce
 import {localWorldDirection} from './worldKeyboard';
 import {courseBarriers,courseCheckpoints,returnToCheckpoint,startCourse,stepCourse,type CourseState} from './worldCourse';
 import {forgetPractice,loadPractice,savePractice} from './worldCourseStorage';
+import {isWorldAvatarPreset,loadWorldAvatar,saveWorldAvatar,worldAvatarPresets,type WorldAvatarPreset} from './worldAvatarPresets';
 type Report={backend:string;cap:number;seconds:number;averageFps:number;p95Ms:number;frames:number;width:number;height:number;startBattery:number|null;endBattery:number|null};
 const battery=()=>sampleBatteryPercent(()=>{const browser=navigator as Navigator&{getBattery?:()=>Promise<unknown>};return browser.getBattery?.()});
-export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void}){
+export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess,offlineAvatarPresets=false}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void;offlineAvatarPresets?:boolean}){
  const canvas=useRef<HTMLCanvasElement>(null),avatars=useRef<Mesh[]>([]),latest=useRef(positions),mode=useRef(online),capRef=useRef<Cap>(30);
  const [cap,setCap]=useState<Cap>(30),[backend,setBackend]=useState<'webgl'|'webgpu'>('webgl'),[actual,setActual]=useState('Starting'),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [metrics,setMetrics]=useState({frames:0,averageFps:0,p95Ms:0}),[score,setScore]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[report,setReport]=useState<Report|null>(null);
@@ -15,6 +16,28 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  const engineRef=useRef<AbstractEngine|null>(null),rendering=useRef(false),visibilityEpoch=useRef(0);
  const [course,setCourse]=useState<CourseState|null>(null),courseRef=useRef<CourseState|null>(null);
  const [checkpointNotice,setCheckpointNotice]=useState('');
+ const avatarEnabled=offlineAvatarPresets&&!online;
+ const [avatarPreset,setAvatarPreset]=useState<WorldAvatarPreset>('blue'),[avatarNotice,setAvatarNotice]=useState('');
+ const visibleAvatar=useRef<WorldAvatarPreset>('blue');
+ useLayoutEffect(()=>{
+  if(!avatarEnabled){setAvatarPreset('blue');setAvatarNotice('');return}
+  const stored=loadWorldAvatar(()=>window.localStorage);
+  setAvatarPreset(stored.kind==='found'?stored.preset:'blue');
+  setAvatarNotice(stored.kind==='found'?'Saved avatar restored.':stored.kind==='invalid'?'Saved avatar was not recognized.':stored.kind==='unavailable'?'Avatar storage is unavailable.':'');
+ },[avatarEnabled]);
+ useLayoutEffect(()=>{
+  visibleAvatar.current=avatarEnabled?avatarPreset:'blue';
+  const material=avatars.current[0]?.material;
+  const [r,g,b]=worldAvatarPresets[visibleAvatar.current].rgb;
+  if(material instanceof StandardMaterial)material.diffuseColor.set(r,g,b);
+ },[avatarEnabled,avatarPreset]);
+ function changeAvatar(value:unknown){
+  if(!avatarEnabled||!isWorldAvatarPreset(value))return;
+  setAvatarPreset(value);
+  const result=saveWorldAvatar(()=>window.localStorage,value);
+  setAvatarNotice(result==='saved'?'Avatar saved on this browser.':'Avatar changed for this session only. Could not save it.');
+ }
+
  const movement=useRef<HTMLDivElement>(null),practiceButton=useRef<HTMLButtonElement>(null),restartButton=useRef<HTMLButtonElement>(null);
  const focusAfterCourse=useRef<'course'|'quest'|null>(null);
  const touchHold=useRef<{pointer:number;timer:number}|null>(null),repeatedTouch=useRef<Direction|null>(null);
@@ -101,7 +124,8 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
     const markerMaterial=mat('flags',.13,.45,.95);
     checkpoints.current=courseCheckpoints.map(({x,z},i)=>{const marker=MeshBuilder.CreateCylinder('checkpoint'+i,{diameter:.8,height:.15,tessellation:12},sc);marker.position=new Vector3(x,.075,z);marker.material=markerMaterial;return marker});
     updateLayers();
-    avatars.current=latest.current.map((p,i)=>{const m=MeshBuilder.CreateBox('avatar'+i,{width:.7,height:1.6,depth:.7},sc);m.position=new Vector3(p.x,.8,p.z);m.material=i===0?mat('blue',.15,.4,.95):mat('orange',.95,.4,.12);m.setEnabled(i===0||mode.current);return m});
+    const [avatarR,avatarG,avatarB]=worldAvatarPresets[visibleAvatar.current].rgb;
+    avatars.current=latest.current.map((p,i)=>{const m=MeshBuilder.CreateBox('avatar'+i,{width:.7,height:1.6,depth:.7},sc);m.position=new Vector3(p.x,.8,p.z);m.material=i===0?mat('blue',avatarR,avatarG,avatarB):mat('orange',.95,.4,.12);m.setEnabled(i===0||mode.current);return m});
     const e=engine;observer=new ResizeObserver(()=>e.resize());observer.observe(el);
     visible=el.getBoundingClientRect().width>0&&el.getBoundingClientRect().height>0;intersection=new IntersectionObserver(entries=>{visible=entries.some(entry=>entry.isIntersecting);suspend()});intersection.observe(el);document.addEventListener('visibilitychange',suspend);suspend();
    }catch(e){if(!disposed){setError(e instanceof Error?e.message:'Graphics unavailable');setActual('Unavailable')}engine?.dispose();if(engineRef.current===engine)engineRef.current=null}
@@ -194,6 +218,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  }
  return <>
   <div className="world-settings"><label>Renderer<select value={backend} disabled={running} onChange={e=>{setReport(null);setBackend(e.target.value as 'webgl'|'webgpu')}}><option value="webgl">WebGL (offline baseline)</option><option value="webgpu">WebGPU (experimental)</option></select></label><label>FPS cap<select value={cap} disabled={running} onChange={e=>{setReport(null);setCap(Number(e.target.value) as Cap)}}>{CAPS.map(c=><option key={c} value={c}>{c} FPS</option>)}</select></label></div>
+  {avatarEnabled&&<div className="world-settings"><label>Practice avatar<select value={avatarPreset} onChange={e=>changeAvatar(e.target.value)}>{Object.entries(worldAvatarPresets).map(([id,preset])=><option key={id} value={id}>{preset.label}</option>)}</select></label>{avatarNotice&&<p role="status">{avatarNotice}</p>}</div>}
   <canvas key={backend+'-'+retry} ref={canvas} className="world-canvas" aria-label="3D campus world"/>{error&&<p role="alert">{error}</p>}
   {actual==='Unavailable'&&<div className="game-actions" role="group" aria-label="World graphics recovery">
     <button type="button" onClick={()=>{setReport(null);setRetry(current=>current+1)}}>Retry 3D graphics</button>
@@ -202,7 +227,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   </div>}
 
   <div className="world-metrics"><div><small>Renderer</small><strong>{actual}</strong></div><div><small>FPS</small><strong>{metrics.averageFps}</strong></div><div><small>P95 frame</small><strong>{metrics.p95Ms} ms</strong></div><div><small>Local quest</small><strong>{online||courseActive?'Off':score+' / '+coins.length}</strong></div></div>
-  <p>{online?'Your avatar: '+(seat===0?'blue':'orange'):courseActive?'Move the blue avatar around the barriers to the checkpoints in order. Drag to orbit.':'Collect six gold markers by moving the blue avatar. Drag to orbit.'}</p>
+  <p>{online?'Your avatar: '+(seat===0?'blue':'orange'):courseActive?'Move your avatar around the barriers to the checkpoints in order. Drag to orbit.':'Collect six gold markers by moving your avatar. Drag to orbit.'}</p>
   {!online&&<p>Use the movement buttons, or focus the movement controls and use the arrow or WASD keys.{courseActive?' On touchscreens, hold a direction to move until the next checkpoint or barrier.':''}</p>}
   <div ref={movement} className={'game-actions world-movement'+(courseActive?' world-touch-practice':'')} role="group" aria-label="World movement controls" tabIndex={localKeyboard?0:undefined}
     onKeyDown={e=>{const direction=localWorldDirection(e.nativeEvent,localKeyboard);if(direction){e.preventDefault();step(direction)}}}>

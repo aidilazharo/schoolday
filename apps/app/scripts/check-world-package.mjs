@@ -15,6 +15,7 @@ const viewports=[
  {name:'phone portrait',width:390,height:844},
  {name:'tablet landscape',width:1180,height:820},
 ];
+const avatarKey='schoolday.world.lab.avatar.v1';
 const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8'};
 const temp=await mkdtemp(join(tmpdir(),'schoolday-world-browser-'));
 let server,browser;
@@ -60,6 +61,14 @@ try{
    const checkpoint=page.getByText('Checkpoints: 1 / 3.',{exact:true});
    await page.goto(origin+prefix);
    await engine.waitFor();
+   const avatar=page.getByRole('combobox',{name:'Practice avatar',exact:true});
+   await avatar.waitFor();
+   assert.equal(await avatar.inputValue(),'blue',scope+' defaults to a safe avatar');
+   await avatar.focus();
+   await avatar.press('ArrowDown');
+   await page.getByText('Avatar saved on this browser.',{exact:true}).waitFor();
+   assert.equal(await avatar.inputValue(),'violet',scope+' supports keyboard selection');
+   assert.deepEqual(await page.evaluate(key=>JSON.parse(localStorage.getItem(key)),avatarKey),{version:1,preset:'violet'});
    await practice.tap();
    await page.getByText('Checkpoints: 0 / 3.',{exact:true}).waitFor();
    assert.ok(await movement.isVisible(),scope+' must present movement controls');
@@ -104,13 +113,24 @@ try{
 
    await page.reload();
    await engine.waitFor();
+   await page.getByText('Saved avatar restored.',{exact:true}).waitFor();
+   assert.equal(await avatar.inputValue(),'violet',scope+' persists the avatar across reload');
    assert.equal(await checkpoint.count(),0,scope+' must not restore progress without a tap');
    await page.getByRole('button',{name:'Resume saved checkpoint'}).tap();
    await checkpoint.waitFor();
+
+   for(const bad of ['{bad JSON',JSON.stringify({version:1,preset:'unknown'})]){
+    await page.evaluate(({key,value})=>localStorage.setItem(key,value),{key:avatarKey,value:bad});
+    await page.reload();
+    await engine.waitFor();
+    assert.equal(await avatar.inputValue(),'blue',scope+' falls back safely from bad avatar storage');
+    assert.equal(await page.getByText('Saved avatar restored.',{exact:true}).count(),0);
+    assert.equal(await checkpoint.count(),0,scope+' avatar storage must not implicitly restore progress');
+   }
    assert.deepEqual(outbound,[],scope+' must not load remote or absolute-path assets');
    assert.deepEqual(missing,[],scope+' assets must respond');
    assert.deepEqual(errors,[],scope+' must not raise browser runtime errors');
-   console.log('Standalone World packaging passed '+scope+': touch progress and explicit checkpoint restore.');
+   console.log('Standalone World packaging passed '+scope+': touch progress, explicit checkpoint restore and keyboard avatar persistence.');
   }finally{await context.close()}
  }
 }finally{
