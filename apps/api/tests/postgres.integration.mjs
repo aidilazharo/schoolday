@@ -525,8 +525,27 @@ test('email recovery consumes its code and atomically revokes only the recovered
   const pool=new pg.Pool(config);
   const email='recovery-owner@example.invalid',other='recovery-other@example.invalid',nativeEmail='recovery-native@example.invalid';
   const sent=new Map(),webOrigin='https://schoolday-recovery.example.invalid';
-  let now=Date.now();
-  const routes=createAccountRoutes({pool,clock:()=>now,secret:'f'.repeat(64),allowedEmails:[email,other,nativeEmail],origins:[webOrigin],
+  let now=Date.now(),failReplacementSession=false,failedReplacementWrites=0;
+  // Inject an ordinary application-visible write failure only in this test's
+  // real PostgreSQL transaction, after recovery deletes but before replacement.
+  const accountPool={
+    query:pool.query.bind(pool),
+    async connect(){
+      const db=await pool.connect();
+      return {
+        query(sql,...args){
+          if(failReplacementSession&&/^INSERT INTO sessions\b/i.test(sql)){
+            failReplacementSession=false;
+            failedReplacementWrites++;
+            throw Error('Synthetic replacement-session write failed');
+          }
+          return db.query(sql,...args);
+        },
+        release:db.release.bind(db),
+      };
+    },
+  };
+  const routes=createAccountRoutes({pool:accountPool,clock:()=>now,secret:'f'.repeat(64),allowedEmails:[email,other,nativeEmail],origins:[webOrigin],
     sendCode:async(to,code,metadata)=>sent.set(to,{code,...metadata})});
   const server=createApi({pool,accountRoutes:routes,origins:[webOrigin],mode:'production'});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -620,6 +639,29 @@ test('email recovery consumes its code and atomically revokes only the recovered
     assert.equal((await call('session',undefined,oldNative.token)).status,401);
     assert.equal((await browserSession(oldWebCookie)).status,401);
     assert.equal((await verify(requested,code)).status,400);
+    assert.equal((await call('session',undefined,unaffected.token)).status,200);
+
+    const newLogin=await call('login',{email:nativeEmail});
+    assert.equal(newLogin.status,200);
+    const stillCurrentCookie=browserCookie(await verify(newLogin,sent.get(nativeEmail).code,web));
+    const retryRequest=await call('recover',{email:nativeEmail});
+    assert.equal(retryRequest.status,200);
+    const retryCode=sent.get(nativeEmail).code;
+    failReplacementSession=true;
+    const failed=await verify(retryRequest,retryCode,web);
+    assert.equal(failReplacementSession,false,'the fixture must reach the session insertion exactly once');
+    assert.equal(failedReplacementWrites,1);
+    assert.deepEqual(failed,{status:500,data:{error:'Service unavailable'},cookie:null});
+    assert.equal((await call('session',undefined,response.data.token)).status,200);
+    assert.equal((await browserSession(stillCurrentCookie)).status,200);
+
+    const retryResponse=await verify(retryRequest,retryCode,web);
+    const retryCookie=browserCookie(retryResponse);
+    assert.equal(retryResponse.data.recovered,true);
+    assert.equal((await browserSession(retryCookie)).data.user.id,oldNative.user.id);
+    assert.equal((await call('session',undefined,response.data.token)).status,401);
+    assert.equal((await browserSession(stillCurrentCookie)).status,401);
+    assert.equal((await verify(retryRequest,retryCode,web)).status,400);
     assert.equal((await call('session',undefined,unaffected.token)).status,200);
   });
 
