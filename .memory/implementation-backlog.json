@@ -156,6 +156,7 @@
       "platform": "all",
       "acceptance": "Server authorization tests for parent/teacher/student across institutions; revoke access.",
       "evidence": [
+        "2026-12-19: a disposable PostgreSQL/loopback test of restricted class-activity access used two separately verified synthetic guardian links. One guardian withdrew consent without cancelling the other grant. Student access was still allowed immediately before the final relationship expired and ended exactly at expiration. Existing school and operator checks passed; no real institution, live data or client acceptance was exercised.",
         "2026-12-19: disposable PostgreSQL verified a synthetic account can be an adult student and teacher in the same school. Revoking the teacher enrollment removed only teacher-room access; student access remained at both schools. Inactivating a course membership removed that course without revoking enrollment. No authorization code or live school data changed.",
         "2026-12-19: disposable PostgreSQL verified one synthetic account acting as a teacher at one institution and an adult student at another. The student role begins at the recorded verification time; revoking the teacher role does not affect the separate student role, and inactive rooms stay hidden. No live school or identity records were used."
       ],

@@ -729,10 +729,10 @@ test('verified institution roles and guardian decisions are scoped and revocable
   const secret='c'.repeat(64),now=Date.now(),suffix=randomUUID();
   let currentTime=now;
   const actor=role=>({id:randomUUID(),token:randomBytes(32).toString('hex'),enrollment:randomUUID(),email:role+'.'+suffix+'@example.invalid'});
-  const student=actor('student'),teacher=actor('teacher'),parent=actor('parent'),outsider=actor('outsider'),unknown=actor('unknown');
-  const actors=[student,teacher,parent,outsider,unknown];
+  const student=actor('student'),teacher=actor('teacher'),parent=actor('parent'),secondParent=actor('second-parent'),outsider=actor('outsider'),unknown=actor('unknown');
+  const actors=[student,teacher,parent,secondParent,outsider,unknown];
   const a='fixture-a-'+suffix,b='fixture-b-'+suffix,roomA=a+'-class',roomB=b+'-class',roomACourse=a+'-course';
-  const guardian=randomUUID(),otherGuardian=randomUUID();
+  const guardian=randomUUID(),otherGuardian=randomUUID(),secondGuardian=randomUUID();
   const routes=createAccountRoutes({pool,clock:()=>currentTime,secret,registrationEnabled:false,registrationMode:'closed',restrictLogin:false,institutionRoomsEnabled:true,sendCode:async()=>{throw Error('Email is not part of these fixtures')}});
   const server=createApi({pool,accountRoutes:routes,institutionRoomsEnabled:true,mode:'production'});
   t.after(async()=>{
@@ -761,7 +761,7 @@ test('verified institution roles and guardian decisions are scoped and revocable
   }
   await pool.query("INSERT INTO institutions(id,name,kind) VALUES($1,'Fixture A','school'),($2,'Fixture B','school')",[a,b]);
   await pool.query("INSERT INTO institution_rooms(id,institution_id,name,kind) VALUES($1,$2,'Class A','class'),($3,$4,'Class B','class')",[roomA,a,roomB,b]);
-  for(const [who,school,role,age] of [[student,a,'student','minor'],[teacher,a,'teacher','adult'],[parent,a,'parent','adult'],[outsider,b,'parent','adult'],[unknown,a,'student','unknown']]){
+  for(const [who,school,role,age] of [[student,a,'student','minor'],[teacher,a,'teacher','adult'],[parent,a,'parent','adult'],[secondParent,a,'parent','adult'],[outsider,b,'parent','adult'],[unknown,a,'student','unknown']]){
     await pool.query('INSERT INTO institution_enrollments(id,institution_id,user_id,role,age_band,verified_at) VALUES($1,$2,$3,$4,$5,$6)',[who.enrollment,school,who.id,role,age,now-1000]);
   }
   await pool.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES($1,$2,'student'),($1,$3,'teacher'),($1,$4,'student'),($5,$2,'student')",[roomA,student.id,teacher.id,unknown.id,roomB]);
@@ -789,7 +789,30 @@ test('verified institution roles and guardian decisions are scoped and revocable
   assert.equal((await call(parent,'/consent',choice('revoke'))).status,200);
   assert.equal((await call(student,list(a))).status,404);
   assert.equal((await call(parent,'/consent',choice('grant'))).status,200);
-  await pool.query('UPDATE institution_guardianships SET revoked_at=$2 WHERE id=$1',[guardian,now]);
+  // Each verified guardian controls their own current grant. The last grant
+  // ends at its relationship expiry, even with a still-valid student session.
+  const secondExpiry=now+750;
+  await pool.query(link,[secondGuardian,a,secondParent.enrollment,student.enrollment,now-500,secondExpiry]);
+  const secondChoice={...choice('grant'),guardianshipId:secondGuardian};
+  assert.equal((await call(secondParent,'/consent',secondChoice)).status,200);
+  assert.deepEqual((await call(secondParent,'/guardianships')).data.guardianships,[
+    {id:secondGuardian,institutionId:a,granted:true},
+  ]);
+  assert.equal((await call(parent,'/consent',choice('revoke'))).status,200);
+  assert.deepEqual((await call(parent,'/guardianships')).data.guardianships,[
+    {id:guardian,institutionId:a,granted:false},
+  ]);
+  assert.deepEqual((await call(student,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  currentTime=secondExpiry-1;
+  assert.deepEqual((await call(student,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  currentTime=secondExpiry;
+  assert.equal((await call(student,list(a))).status,404);
+  assert.deepEqual((await call(secondParent,'/guardianships')).data.guardianships,[]);
+
+  // Restore the first grant solely to preserve the existing operator test.
+  assert.equal((await call(parent,'/consent',choice('grant'))).status,200);
+  assert.deepEqual((await call(student,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  await pool.query('UPDATE institution_guardianships SET revoked_at=$2 WHERE id=$1',[guardian,currentTime]);
   assert.equal((await call(student,list(a))).status,404);
   assert.equal((await call(parent,'/consent',choice('grant'))).status,404);
   // Keep two verified roles for one authenticated account independent. The
