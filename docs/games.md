@@ -50,3 +50,21 @@ existing destination. `node scripts/check-world-package.mjs` serves the staged
 copies in local Chromium and checks touch controls and checkpoint restore at
 phone and tablet sizes. Neither app project imports the directories yet; this
 does not produce an APK, an iOS app or a shipping game launcher.
+
+### Android emulator preview (debug only)
+
+1. Stage the World lab into a new directory with the command above.
+2. With a local Android emulator running and the normal Android SDK/Gradle
+   installed, set `SCHOOLDAY_INTERNAL_WORLD_STAGE` to the absolute staging
+   directory. From the repository root, run
+   `gradle -p apps/android :app:installDebug :app:installDebugAndroidTest`, then
+   `adb shell am instrument -w com.schoolday.aidilazhar.test/com.schoolday.app.WorldLabInstrumentation`.
+   The opt-in instrumentation opens the non-exported debug Activity. Look for
+   `Android debug World loaded its local practice controls.` and
+   `INSTRUMENTATION_CODE: -1` together.
+3. Run `bash scripts/test-android-world-lab.sh` with JDK 17 or newer for the
+   standalone route tests. The preview serves only the three staged assets at
+   an Android-local HTTPS origin. It does not add a launcher, JavaScript bridge,
+   external connection, account lookup or release assets.
+
+The iOS staging copy is unchanged and is not yet wired to an iOS app target.

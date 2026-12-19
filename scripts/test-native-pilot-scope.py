@@ -116,6 +116,20 @@ class NativePilotScope(unittest.TestCase):
         self.assertRegex(ios,r'WindowGroup\s*\{\s*LiveSchooldayView\(\)')
         self.assertRegex(android,LEGACY_ANDROID_BOUNDARY)
 
+    def test_android_world_preview_stays_in_debug(self):
+        debug=ANDROID_ROOT.parent/'debug'
+        debug_manifest=ET.parse(debug/'AndroidManifest.xml').getroot()
+        activity=debug_manifest.find('./application/activity')
+        self.assertEqual(activity.get(ANDROID_ATTRIBUTE+'name'),'.WorldLabActivity')
+        self.assertEqual(activity.get(ANDROID_ATTRIBUTE+'exported'),'false')
+        self.assertEqual(activity.findall('intent-filter'),[])
+        main_manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml').getroot()
+        self.assertFalse(any('WorldLab' in repr(element.attrib) for element in main_manifest.iter()))
+        config=(ANDROID_ROOT.parent.parent/'build.gradle.kts').read_text()
+        self.assertIn('sourceSets.getByName("debug").assets.srcDir(it)',config)
+        self.assertEqual(config.count('assets.srcDir(it)'),1)
+        self.assertFalse(any(ANDROID.rglob('WorldLab*')))
+
     def test_android_exposes_only_live_activity_to_launch(self):
         manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml').getroot()
         self.assertEqual(android_manifest_violations(manifest),[])

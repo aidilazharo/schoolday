@@ -7,11 +7,21 @@ val registrationCatalogue = tasks.register<Copy>("bundleRegistrationCatalogue") 
     from(rootProject.file("../api/src")) { include("malaysia-institutions.json", "malaysia-mrsm.json") }
     into(layout.buildDirectory.dir("generated/registrationCatalogue"))
 }
+val worldLabStage = providers.environmentVariable("SCHOOLDAY_INTERNAL_WORLD_STAGE").orNull
+val worldLabAssets = worldLabStage?.let { stage ->
+    file(stage).resolve("android/assets").also { assets ->
+        require(listOf("index.html", "assets/entry.css", "assets/entry.js").all {
+            assets.resolve("schoolday-world").resolve(it).isFile
+        }) { "SCHOOLDAY_INTERNAL_WORLD_STAGE must point to a complete staged World lab package" }
+    }
+}
 android {
+    worldLabAssets?.let { sourceSets.getByName("debug").assets.srcDir(it) }
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/registrationCatalogue"))
     namespace = "com.schoolday.app"
     compileSdk = 36
     defaultConfig {
+        if (worldLabAssets != null) testInstrumentationRunner = "com.schoolday.app.WorldLabInstrumentation"
         buildConfigField("boolean", "SCHOOLDAY_BILLING_SANDBOX", (providers.environmentVariable("SCHOOLDAY_BILLING_SANDBOX").orNull == "true").toString())
         applicationId = "com.schoolday.aidilazhar"
         val apiUrl = providers.environmentVariable("SCHOOLDAY_API_URL").orElse("").get()
