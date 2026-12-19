@@ -779,6 +779,7 @@
       "platform": "all",
       "acceptance": "Authenticated private intake, consent, no chat/child/token data, report ID and status.",
       "evidence": [
+        "2026-12-19: local Chromium and PostgreSQL verified that an unchanged support retry reuses its reference, an edited web draft gets a new reference, and the API rejects changed data for an existing reference instead of falsely acknowledging the change. No live ticket or email was sent.",
         "apps/api/src/support-diagnostic.mjs",
         "apps/api/scripts/check-support-diagnostic-postgres.mjs",
         "apps/app/src/LiveMe.tsx",

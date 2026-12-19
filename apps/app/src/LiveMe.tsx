@@ -18,7 +18,9 @@ export function LiveMe({module,token,request,onBack}:{module:MeModule;token:stri
  const [links,setLinks]=useState<Link[]>([]),[sessions,setSessions]=useState<Sessions|null>(null),[tickets,setTickets]=useState<Ticket[]>([]);
  const [diagnosticsAvailable,setDiagnosticsAvailable]=useState(false);
  const [privacy,setPrivacy]=useState<PrivacyRequest[]>([]),[privacyAvailable,setPrivacyAvailable]=useState(false);
- const [email,setEmail]=useState(''),[category,setCategory]=useState('technical'),[subject,setSubject]=useState(''),[details,setDetails]=useState(''),[ticketId,setTicketId]=useState('');
+ const [email,setEmail]=useState(''),[category,setCategory]=useState('technical'),[subject,setSubject]=useState(''),[details,setDetails]=useState('');
+ const submittedTicket=useRef<{id:string;category:string;subject:string;details:string}|null>(null);;
+ const actionLock=useRef(false);
  const [loading,setLoading]=useState(true),[busy,setBusy]=useState(false),[error,setError]=useState(''),[notice,setNotice]=useState(''),[revision,setRevision]=useState(0);
  useEffect(()=>{let active=true;setLoading(true);setError('');setSessions(null);setPrivacy([]);setPrivacyAvailable(false);(async()=>{try{
   if(module==='FamilyControls'){const r=await request<{links:Link[]}>(root+'/family',undefined,token);if(active)setLinks(r.links)}
@@ -28,7 +30,7 @@ export function LiveMe({module,token,request,onBack}:{module:MeModule;token:stri
   }
   else{const r=await request<{requests:Ticket[];diagnosticsAvailable?:boolean}>(root+'/support',undefined,token);if(active){setTickets(r.requests);setDiagnosticsAvailable(r.diagnosticsAvailable===true)}}
  }catch(e){if(active)setError(e instanceof Error?e.message:'Unable to load account settings')}finally{if(active)setLoading(false)}})();return()=>{active=false}},[module,token,revision]);
- async function action(fn:()=>Promise<void>){if(busy)return;setBusy(true);setNotice('');setError('');try{await fn();setRevision(n=>n+1)}catch(e){setError(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}}
+ async function action(fn:()=>Promise<void>){if(actionLock.current)return;actionLock.current=true;setBusy(true);setNotice('');setError('');try{await fn();setRevision(n=>n+1)}catch(e){setError(e instanceof Error?e.message:'Request failed')}finally{actionLock.current=false;setBusy(false)}}
  function submitPrivacy(kind:PrivacyKind){
   const confirm=kind==='delete'?'Submit an account deletion request? Schoolday will review it. This does not immediately delete your account.':'Request a copy of your account data? Schoolday will review it and contact you to arrange secure delivery.';
   if(!window.confirm(confirm))return;
@@ -49,7 +51,18 @@ export function LiveMe({module,token,request,onBack}:{module:MeModule;token:stri
   const r=await request<{reference:string}>(root+'/support/create',payload,token);
   clear();setNotice('Private diagnostic submitted. Reference: '+r.reference);
  })}/>}
- <form onSubmit={e=>{e.preventDefault();const id=ticketId||crypto.randomUUID();setTicketId(id);void action(async()=>{const r=await request<{reference:string}>(root+'/support/create',{id,category,subject,details},token);setNotice('Request recorded. Reference: '+r.reference);setSubject('');setDetails('');setTicketId('')})}}><label>Category<select value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Subject<input required maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>Description<textarea required maxLength={2000} value={details} onChange={e=>setDetails(e.target.value)}/></label><button disabled={busy||!subject.trim()||!details.trim()}>Submit request</button></form><h3>My requests</h3>{loading?<p>Loading…</p>:tickets.length?tickets.map(t=><article key={t.id} className="live-card"><strong>{t.subject}</strong><p>{t.category} · {t.status} · {date(t.created)}</p><p style={{whiteSpace:'pre-wrap'}}>{t.details}</p><small>Reference: {t.id}</small></article>):<p>No support requests yet.</p>}</>}
+ <form onSubmit={e=>{
+  e.preventDefault();
+  if(actionLock.current||!subject.trim()||!details.trim())return;
+  const current={category,subject:subject.trim(),details:details.trim()},previous=submittedTicket.current;
+  const retry=previous&&previous.category===current.category&&previous.subject===current.subject&&previous.details===current.details;
+  const payload={...current,id:retry?previous.id:crypto.randomUUID()};
+  submittedTicket.current=payload;
+  void action(async()=>{
+   const r=await request<{reference:string}>(root+'/support/create',payload,token);
+   setNotice('Request recorded. Reference: '+r.reference);setSubject('');setDetails('');submittedTicket.current=null;
+  });
+ }}><label>Category<select disabled={busy} value={category} onChange={e=>setCategory(e.target.value)}>{categories.map(c=><option key={c}>{c}</option>)}</select></label><label>Subject<input required disabled={busy} maxLength={160} value={subject} onChange={e=>setSubject(e.target.value)}/></label><label>Description<textarea required disabled={busy} maxLength={2000} value={details} onChange={e=>setDetails(e.target.value)}/></label><button disabled={busy||!subject.trim()||!details.trim()}>Submit request</button></form><h3>My requests</h3>{loading?<p>Loading…</p>:tickets.length?tickets.map(t=><article key={t.id} className="live-card"><strong>{t.subject}</strong><p>{t.category} · {t.status} · {date(t.created)}</p><p style={{whiteSpace:'pre-wrap'}}>{t.details}</p><small>Reference: {t.id}</small></article>):<p>No support requests yet.</p>}</>}
  <button type="button" disabled={busy||loading} onClick={()=>setRevision(n=>n+1)}>Refresh</button></section>
 }
 

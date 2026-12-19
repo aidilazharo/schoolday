@@ -82,10 +82,27 @@ try{
  assert.equal(ownerResponse.headers.get('cache-control'),'no-store');
  const history=await ownerResponse.json();
  assert.deepEqual(history.requests,[{id,category:'technical',subject:'Consented technical diagnostic',details:'Platform: Web; Area: Notifications; Symptom: Does not load.',status:'in_review',created:now}]);
+ now+=day+1;
+ const general={id:randomUUID(),category:'account',subject:'Synthetic original',details:'Original description'};
+ const created=await post(active,general);
+ const repeated=await post(active,{...general,subject:'  '+general.subject+'  '});
+ for(const result of [created,repeated]){
+  assert.equal(result.status,200);
+  assert.deepEqual(await result.json(),{ok:true,reference:general.id});
+ }
+ const rejected=await post(active,{...general,details:'Changed description'});
+ assert.equal(rejected.status,409);
+ assert.deepEqual(await rejected.json(),{error:'Request unavailable'});
+ const edited={...general,id:randomUUID(),details:'Changed description'};
+ assert.equal((await post(active,edited)).status,200);
+ const generalRows=await admin.query('SELECT id,details FROM support_requests WHERE id=ANY($1)',[[general.id,edited.id]]);
+ assert.deepEqual(Object.fromEntries(generalRows.rows.map(r=>[r.id,r.details])),{
+  [general.id]:general.details,[edited.id]:edited.details
+ });
  assert.deepEqual(logs,[],'Support diagnostics must not write to application logs');
 }finally{
  for(const level of Object.keys(originals))console[level]=originals[level];
  for(const server of servers){server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}
  await runtime.end();await admin.end();
 }
-console.log('Support diagnostic verified: explicit consent, exact stored labels, private status, idempotency, default off and no headers, logs or email.');
+console.log('Support diagnostic verified: explicit consent, exact stored labels, private status, idempotency, default off and no headers, logs or email; generic retries preserve exact content.');

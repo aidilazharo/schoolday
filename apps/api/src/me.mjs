@@ -105,9 +105,7 @@ export async function meRoute({path,req,res,user,pool,one,body,transaction,rate,
    await db.query('SELECT id FROM users WHERE id=$1 FOR UPDATE',[id]);
    const previous=await one(db,'SELECT id,category,subject,details FROM support_requests WHERE id=$1 AND user_id=$2',[b.id,id]);
    if(previous){
-    if(previous.subject===diagnosticSubject||structured){
-     if(!structured||previous.category!==category||previous.subject!==subject||previous.details!==details)fail(409,'Request unavailable');
-    }
+    if(previous.category!==category||previous.subject!==subject||previous.details!==details)fail(409,'Request unavailable');
     return;
    }
    const count=await one(db,'SELECT count(*) AS n FROM support_requests WHERE user_id=$1',[id]);
