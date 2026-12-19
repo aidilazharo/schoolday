@@ -72,14 +72,27 @@ function BasicProfileCopy({token,request}:{token:string;request:Request}){
  const path=root+'/privacy/profile-copy';
  const [available,setAvailable]=useState(false),[challenge,setChallenge]=useState<CopyChallenge|null>(null),[profile,setProfile]=useState<ProfileCopy|null>(null);
  const [code,setCode]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
- const generation=useRef(0);
- const clear=()=>{generation.current++;setChallenge(null);setProfile(null);setCode('');setNotice('')};
+ const generation=useRef(0),copyView=useRef<HTMLDivElement>(null);
+ const clear=()=>{
+  generation.current++;
+  // Hide the visible projection before the browser can freeze the page.
+  if(copyView.current)copyView.current.hidden=true;
+  setChallenge(null);setProfile(null);setCode('');setNotice('');
+ };
  useEffect(()=>{
   let active=true;
   void request<{available:boolean}>(path,undefined,token).then(r=>{if(active)setAvailable(r.available)}).catch(()=>{});
   const hide=()=>{if(document.hidden)clear()};
+  const restored=(event:PageTransitionEvent)=>{if(event.persisted)clear()};
   document.addEventListener('visibilitychange',hide);
-  return()=>{active=false;generation.current++;document.removeEventListener('visibilitychange',hide)};
+  window.addEventListener('pagehide',clear);
+  window.addEventListener('pageshow',restored);
+  return()=>{
+   active=false;generation.current++;
+   document.removeEventListener('visibilitychange',hide);
+   window.removeEventListener('pagehide',clear);
+   window.removeEventListener('pageshow',restored);
+  };
  },[token]);
  const run=async(action:(epoch:number)=>Promise<void>)=>{
   if(busy)return;setBusy(true);setNotice('');const epoch=generation.current;
@@ -96,7 +109,7 @@ function BasicProfileCopy({token,request}:{token:string;request:Request}){
   const r=await request<{profile:ProfileCopy}>(path+'/verify',{requestId:challenge.requestId,code},token);
   if(epoch===generation.current&&!document.hidden){clear();setProfile(r.profile)}
  })}}><p>Use the code sent to your registered email before {new Date(challenge.expiresAt).toLocaleTimeString()}.</p><label>Profile copy code<input value={code} onChange={e=>setCode(e.target.value.replace(/[^0-9]/g,'').slice(0,6))} maxLength={6} autoComplete="off" inputMode="numeric"/></label><button disabled={busy||code.length!==6}>View basic profile</button><button type="button" disabled={busy} onClick={clear}>Cancel</button></form>}
- {profile&&<><dl><dt>Account ID</dt><dd>{profile.accountId}</dd><dt>Full name</dt><dd>{profile.fullName}</dd><dt>Registered email</dt><dd>{profile.email}</dd><dt>Created</dt><dd>{new Date(profile.created).toLocaleString()}</dd></dl><button type="button" onClick={clear}>Hide profile copy</button></>}
+ {profile&&<div ref={copyView}><dl><dt>Account ID</dt><dd>{profile.accountId}</dd><dt>Full name</dt><dd>{profile.fullName}</dd><dt>Registered email</dt><dd>{profile.email}</dd><dt>Created</dt><dd>{new Date(profile.created).toLocaleString()}</dd></dl><button type="button" onClick={clear}>Hide profile copy</button></div>}
  </div>;
 }
 

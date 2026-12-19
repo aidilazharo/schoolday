@@ -19,6 +19,8 @@ try{
  page.setDefaultTimeout(9000);
  let signedIn=false,enabled=false,used=false,availableReads=0,lastChallenge;
  const requests=[];
+ let pendingVerification,holdVerification=false;
+
  const user={id:'fixture-signed-in-user',fullName:'Synthetic Fixture',email:'fixture-app@example.invalid'};
  const session={token:'cookie',expiresAt:Date.now()+86400000,user};
  const copy={accountId:user.id,fullName:'Verified Fixture Name',email:'verified-fixture@example.invalid',created:123};
@@ -45,7 +47,11 @@ try{
   }else if(path===profilePath+'/verify'){
    const body=request.postDataJSON();requests.push({action:'verify',body});
    if(used||body.requestId!==lastChallenge||body.code!=='123456'){status=400;data={error:'Invalid or expired profile copy code.'}}
-   else{used=true;data={scope:'basic-profile',profile:{...copy,internalNote:'DO-NOT-RENDER-FIXTURE'}}}
+   else{
+    used=true;
+    if(holdVerification)await new Promise(resolve=>{pendingVerification=resolve});
+    data={scope:'basic-profile',profile:{...copy,internalNote:'DO-NOT-RENDER-FIXTURE'}};
+   }
   }
   return route.fulfill({status,json:data,headers:cors});
  });
@@ -96,13 +102,42 @@ try{
  await page.getByRole('button',{name:'Hide profile copy'}).click();
  assert.equal(await page.getByText(copy.email,{exact:true}).count(),0);
  await begin();await input.fill('123456');await page.getByRole('button',{name:'View basic profile'}).click();await page.getByText(copy.email,{exact:true}).waitFor();
+ const storedDetails=page.getByText(copy.email,{exact:true});
+ const pageHides=()=>page.evaluate(()=>{
+  window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
+ });
+ const pageReturns=()=>page.evaluate(()=>{
+  window.dispatchEvent(new PageTransitionEvent('pageshow',{persisted:true}));
+ });
+ await pageHides();
+ await storedDetails.waitFor({state:'hidden',timeout:4000});
+ await pageReturns();
+ assert.equal(await storedDetails.count(),0,'Restoring a cached page must not redisplay the private copy');
+
+ // A response issued before leaving the page must not bring the copy back.
+ await begin();await input.fill('123456');
+ holdVerification=true;
+ const delayed=page.waitForRequest(r=>new URL(r.url()).pathname===profilePath+'/verify');
+ await page.getByRole('button',{name:'View basic profile'}).click();
+ await delayed;
+ await pageHides();
+ await input.waitFor({state:'detached'});
+ await pageReturns();
+ assert.equal(typeof pendingVerification,'function');
+ const received=page.waitForResponse(r=>new URL(r.url()).pathname===profilePath+'/verify'&&r.status()===200);
+ pendingVerification();holdVerification=false;
+ await received;
+ await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ assert.equal(await storedDetails.count(),0,'A delayed verification must not redisplay the copy');
+ await begin();await input.fill('123456');await page.getByRole('button',{name:'View basic profile'}).click();await storedDetails.waitFor();
+
  await page.getByRole('button',{name:'‹ Me',exact:true}).click();
  // The existing Back button opens the submenu; selecting Settings mounts its panel again.
  // Opening a different destination first actually unmounts Settings.
  await page.getByRole('dialog').getByRole('button',{name:/Profile/}).click();
  await page.getByRole('heading',{name:'Basic profile copy',exact:true}).waitFor({state:'detached'});
  assert.equal(await page.getByText(copy.email,{exact:true}).count(),0);
- console.log('Schoolday Settings fixture passed: off hides control; consent, check, exact projection, hide, and panel unmount.');
+ console.log('Schoolday Settings fixture passed: off hides control; consent, check, exact projection, manual hide, cached navigation, stale verification, and panel unmount.');
 }finally{
  await browser?.close();
  server.kill('SIGTERM');

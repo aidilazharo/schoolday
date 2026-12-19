@@ -151,6 +151,7 @@
       "platform": "all",
       "acceptance": "Account deletion/export, retention policy, no real child data in diagnostics.",
       "evidence": [
+        "2026-12-19: synthetic Chromium exercised page-hide and cached-page restore events for the web basic profile copy. The copy clears and a delayed verification cannot redisplay it; a new explicit verification still succeeds. No real account information, email or erasure was used.",
         "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 (PR #280); authenticated request intake and status, operator preview, and dry-run-first expired-auth cleanup. Disposable PostgreSQL and API CI passed.",
         "Read-only operator inventory now counts device subscriptions, notifications, avatar references, both ends of recorded family/friend links and private conversation involvement. Two API unit tests plus synthetic PGlite checks over all 32 PostgreSQL migrations validated ownership, deduplication, restricted grants and fail-closed behavior."
       ],
