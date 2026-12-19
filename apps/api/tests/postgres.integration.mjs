@@ -727,12 +727,13 @@ test('verified institution roles and guardian decisions are scoped and revocable
   assert.ok(config&&config.ssl===false&&['127.0.0.1','localhost'].includes(config.host));
   const pool=new pg.Pool(config);
   const secret='c'.repeat(64),now=Date.now(),suffix=randomUUID();
+  let currentTime=now;
   const actor=role=>({id:randomUUID(),token:randomBytes(32).toString('hex'),enrollment:randomUUID(),email:role+'.'+suffix+'@example.invalid'});
   const student=actor('student'),teacher=actor('teacher'),parent=actor('parent'),outsider=actor('outsider'),unknown=actor('unknown');
   const actors=[student,teacher,parent,outsider,unknown];
   const a='fixture-a-'+suffix,b='fixture-b-'+suffix,roomA=a+'-class',roomB=b+'-class';
   const guardian=randomUUID(),otherGuardian=randomUUID();
-  const routes=createAccountRoutes({pool,clock:()=>now,secret,registrationEnabled:false,registrationMode:'closed',restrictLogin:false,institutionRoomsEnabled:true,sendCode:async()=>{throw Error('Email is not part of these fixtures')}});
+  const routes=createAccountRoutes({pool,clock:()=>currentTime,secret,registrationEnabled:false,registrationMode:'closed',restrictLogin:false,institutionRoomsEnabled:true,sendCode:async()=>{throw Error('Email is not part of these fixtures')}});
   const server=createApi({pool,accountRoutes:routes,institutionRoomsEnabled:true,mode:'production'});
   t.after(async()=>{
     server.closeAllConnections();
@@ -791,8 +792,33 @@ test('verified institution roles and guardian decisions are scoped and revocable
   await pool.query('UPDATE institution_guardianships SET revoked_at=$2 WHERE id=$1',[guardian,now]);
   assert.equal((await call(student,list(a))).status,404);
   assert.equal((await call(parent,'/consent',choice('grant'))).status,404);
-  await pool.query('UPDATE institution_enrollments SET revoked_at=$2 WHERE id=$1',[teacher.enrollment,now]);
+  // Keep two verified roles for one authenticated account independent. The
+  // member can be a teacher at A and study as an adult at B, but must not
+  // gain B access before verification or lose B when the A role is revoked.
+  const studyEnrollment=randomUUID(),studyVerifiedAt=now+1000;
+  await pool.query(`INSERT INTO institution_enrollments(id,institution_id,user_id,role,age_band,verified_at)
+    VALUES($1,$2,$3,'student','adult',$4)`,[studyEnrollment,b,teacher.id,studyVerifiedAt]);
+  await pool.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES($1,$2,'student')",[roomB,teacher.id]);
+  currentTime=studyVerifiedAt-1;
+  assert.equal((await call(teacher,list(b))).status,404);
+  assert.deepEqual((await call(teacher,'/enrollments')).data.enrollments,[
+    {institutionId:a,institutionName:'Fixture A',role:'teacher'},
+  ]);
+  currentTime=studyVerifiedAt;
+  assert.deepEqual((await call(teacher,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  assert.deepEqual((await call(teacher,list(b))).data.rooms.map(r=>r.id),[roomB]);
+  assert.deepEqual((await call(teacher,'/enrollments')).data.enrollments,[
+    {institutionId:a,institutionName:'Fixture A',role:'teacher'},
+    {institutionId:b,institutionName:'Fixture B',role:'student'},
+  ]);
+  await pool.query('UPDATE institution_enrollments SET revoked_at=$2 WHERE id=$1',[teacher.enrollment,currentTime]);
   assert.equal((await call(teacher,list(a))).status,404);
+  assert.deepEqual((await call(teacher,list(b))).data.rooms.map(r=>r.id),[roomB]);
+  assert.deepEqual((await call(teacher,'/enrollments')).data.enrollments,[
+    {institutionId:b,institutionName:'Fixture B',role:'student'},
+  ]);
+  await pool.query('UPDATE institution_rooms SET active=false WHERE id=$1',[roomB]);
+  assert.deepEqual((await call(teacher,list(b))).data.rooms,[],'A closed class must not remain visible through an active enrollment');
 });
 
 test('push opt-out, logout and device reassignment clear only the affected delivery queue across transports',async t=>{

@@ -94,7 +94,9 @@
       ],
       "platform": "all",
       "acceptance": "Server authorization tests for parent/teacher/student across institutions; revoke access.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: disposable PostgreSQL verified one synthetic account acting as a teacher at one institution and an adult student at another. The student role begins at the recorded verification time; revoking the teacher role does not affect the separate student role, and inactive rooms stay hidden. No live school or identity records were used."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
       "implementationStatus": "code_pending",
