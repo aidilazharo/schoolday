@@ -1,4 +1,4 @@
-import {lazy,Suspense,useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useLayoutEffect,useRef,useState} from 'react';
 import {Chess,type Square} from 'chess.js';
 import {initial,localMove,type Action,type Game,type State} from './gameModel';
 import {newRoom,relayAddress} from './callProtocol';
@@ -11,15 +11,29 @@ const titles:Record<Game,string>={world:'Schoolday World',chess:'Chess',tic:'Tic
 // and local saved data. This is not a multiplayer or membership gate.
 const worldLabEnabled=import.meta.env.VITE_SCHOOLDAY_WORLD_LAB_ENABLED!=='false';
 const gameChoices:readonly Game[]=worldLabEnabled?['world','chess','tic']:['chess','tic'];
+const defaultEndpoint=import.meta.env.VITE_GAME_SIGNAL_URL||'';
 
 export function Games({adult}:{adult:boolean}){
  const [game,setGame]=useState<Game>('tic'),[online,setOnline]=useState(false),[state,setState]=useState<State>(()=>initial('tic'));
- const [seat,setSeat]=useState(0),[room,setRoom]=useState(''),[endpoint,setEndpoint]=useState(import.meta.env.VITE_GAME_SIGNAL_URL||'');
+ const [seat,setSeat]=useState(0),[room,setRoom]=useState(''),[endpoint,setEndpoint]=useState(defaultEndpoint);
  const [joined,setJoined]=useState(false),[ready,setReady]=useState(false),[status,setStatus]=useState(''),[selected,setSelected]=useState<Square|null>(null),[promotion,setPromotion]=useState('q');
  const socket=useRef<WebSocket|null>(null),chess=useRef(new Chess()),current=useRef(state);
  function update(s:State){current.current=s;setState(s)}
- function disconnect(){const ws=socket.current;socket.current=null;if(ws){ws.onclose=null;ws.onmessage=null;ws.onerror=null;ws.close()}setJoined(false);setReady(false)}
- useEffect(()=>()=>{const ws=socket.current;socket.current=null;if(ws){ws.onclose=null;ws.onmessage=null;ws.onerror=null;ws.close()}},[]);
+ function closeConnection(){
+  const ws=socket.current;socket.current=null;
+  if(ws){ws.onopen=null;ws.onmessage=null;ws.onerror=null;ws.onclose=null;ws.close()}
+ }
+ function disconnect(){closeConnection();setJoined(false);setReady(false)}
+ useLayoutEffect(()=>closeConnection,[]);
+ useLayoutEffect(()=>{
+  if(adult)return;
+  // Invalidate even a connection still waiting for its open event.
+  const wasOnline=online||socket.current!==null;
+  setRoom('');setEndpoint(defaultEndpoint);setSeat(0);
+  if(!wasOnline)return;
+  disconnect();setOnline(false);setStatus('');
+  chess.current=new Chess();update(initial(game));setSelected(null);setPromotion('q');
+ },[adult,game,online]);
  function reset(g:Game){if(!gameChoices.includes(g))return;disconnect();chess.current=new Chess();update(initial(g));setSelected(null);setRoom('');setStatus('');setGame(g)}
  function join(){
   if(!adult||socket.current)return;
@@ -27,7 +41,7 @@ export function Games({adult}:{adult:boolean}){
    if(!/^[a-f0-9]{64}$/.test(room))throw Error('Enter a private 64-character room code.');
    const url=relayAddress(endpoint);if(new URL(url).pathname!=='/games')throw Error('Use the /games endpoint.');
    const ws=new WebSocket(url);socket.current=ws;setJoined(true);setStatus('Connecting');
-   ws.onopen=()=>ws.send(JSON.stringify({type:'join',game,seat,room}));
+   ws.onopen=()=>{if(socket.current===ws)ws.send(JSON.stringify({type:'join',game,seat,room}))};
    ws.onmessage=e=>{if(socket.current!==ws||typeof e.data!=='string')return;try{
     const msg=JSON.parse(e.data);if(msg.type==='state'&&msg.state?.game===game&&msg.seat===seat){update(msg.state);setReady(msg.ready===true);setStatus(msg.ready?'Both players connected':'Waiting for the other player')}
     else if(msg.type==='invalid'){setStatus('Move rejected')}

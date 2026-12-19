@@ -2510,13 +2510,15 @@
       "area": "Schoolday World",
       "title": "Child safety and moderation foundation",
       "priority": "P0",
-      "status": "not_started",
+      "status": "partial",
       "dependsOn": [
         "SD-090"
       ],
       "platform": "Web + Android + iOS + API as applicable",
       "acceptance": "Institution-only rooms by default, age-appropriate access, report/block, rate limits, approved assets, parent/teacher controls, moderation audit, data minimization and restricted communications; independent review before public multiplayer or UGC.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-19: synthetic Chromium verified that withdrawing the existing games demo eligibility closes pending and active connections, clears room state, ignores stale callbacks, and returns to playable local mode without reconnecting automatically. No admission rule, live service, actual age verification, device acceptance, public matchmaking or moderation review changed."
+      ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": false,
       "implementationStatus": "code_pending",
