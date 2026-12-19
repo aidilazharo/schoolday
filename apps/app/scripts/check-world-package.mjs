@@ -2,34 +2,15 @@
 // synthetic native asset prefixes. Requires Playwright and Chromium.
 import assert from 'node:assert/strict';
 import {once} from 'node:events';
-import {mkdtemp,readdir,readFile,rm,writeFile} from 'node:fs/promises';
 import {createServer} from 'node:http';
-import {tmpdir} from 'node:os';
-import {join} from 'node:path';
-import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
-import {build} from 'esbuild';
+import {buildStandaloneWorldPackage} from './build-world-package.mjs';
 
-const root=fileURLToPath(new URL('./fixtures/world-package/',import.meta.url));
-const outDir=await mkdtemp(join(tmpdir(),'schoolday-world-package-'));
 const prefixes=['/android-assets/world/','/ios-resources/test/world/'];
 const mime={html:'text/html; charset=utf-8',js:'text/javascript; charset=utf-8',css:'text/css; charset=utf-8'};
 let server,browser;
 try{
- await build({entryPoints:[join(root,'entry.tsx')],outfile:join(outDir,'assets/entry.js'),
-  bundle:true,format:'esm',jsx:'automatic',minify:true});
- await writeFile(join(outDir,'index.html'),await readFile(join(root,'index.html')));
- const files=new Map();
- for(const relative of (await readdir(outDir,{recursive:true})).sort()){
-  if(relative==='assets')continue;
-  assert.match(relative,/^(?:index\.html|assets\/[A-Za-z0-9_.-]+\.(?:js|css))$/,'Only standalone WebGL application assets are expected');
-  files.set(relative,await readFile(join(outDir,relative)));
- }
- const html=files.get('index.html').toString('utf8');
- for(const extension of ['js','css']){
-  const asset=[...files.keys()].find(path=>html.includes('"./'+path+'"')&&path.endsWith('.'+extension));
-  assert.ok(asset,'Entry must reference a packaged relative '+extension+' file');
- }
+ const files=await buildStandaloneWorldPackage();
  server=createServer((req,res)=>{
   const url=req.url??'';
   const prefix=prefixes.find(value=>url.startsWith(value));
@@ -67,5 +48,4 @@ try{
 }finally{
  await browser?.close();
  if(server?.listening)await new Promise(resolve=>server.close(resolve));
- await rm(outDir,{recursive:true,force:true});
 }
