@@ -21,7 +21,7 @@ const server=await createServer({
   resolveId(id){if(id===entry)return fixtureModule;},
   load(id){
    if(id===fixtureModule)return `
-    import {createElement} from 'react';
+    import {createElement,useState} from 'react';
     import {createRoot} from 'react-dom/client';
     import {LiveNotifications,PushPermissionOnboarding} from '/src/LiveNotifications.tsx';
     let permission='default',ready=false,devices=0,prompts=0,lookups=0,registrations=0,late=null;
@@ -94,7 +94,12 @@ const server=await createServer({
      throw Error('Unexpected fixture route');
     };
     const Component=new URL(location.href).searchParams.has('onboarding')?PushPermissionOnboarding:LiveNotifications;
-    createRoot(document.getElementById('root')).render(createElement(Component,{token:'fixture',account:'fixture-account',request}));
+    function Host(){
+     const [active,setActive]=useState(true);
+     window.fixtureSignOut=()=>setActive(false);
+     return active?createElement(Component,{token:'fixture',account:'fixture-account',request}):createElement('h1',null,'Signed out of fixture');
+    }
+    createRoot(document.getElementById('root')).render(createElement(Host));
    `;
   },
  }],
@@ -248,6 +253,39 @@ try{
   assert.equal(await delayed.getByText('Browser permission allowed.',{exact:false}).count(),0);
   assert.deepEqual(await delayed.evaluate(()=>window.fixture()),{prompts:1,lookups:0,registrations:0,waiting:false});
   await delayed.close();
+ }
+ // A user can leave the signed-in screen while a browser operation is
+ // still running. A late reply must not register a push device.
+ for(const mode of ['settings','onboarding-prompt','onboarding-lookup']){
+  const leaving=await context.newPage();
+  leaving.on('pageerror',error=>errors.push(error.message));
+  await leaving.goto(new URL(html+(mode==='settings'?'':'?onboarding=1'),origin).href);
+  await leaving.evaluate(()=>window.fixtureReady());
+  if(mode==='onboarding-prompt'){
+   await leaving.evaluate(()=>{window.holdFixturePrompt=true});
+   await leaving.getByRole('button',{name:'Enable notifications',exact:true}).click();
+   await leaving.waitForFunction(()=>window.fixture().prompts===1);
+  }else{
+   await leaving.evaluate(()=>{window.holdFixtureSubscription=true;window.fixturePermission('granted','visibilitychange')});
+   if(mode==='settings'){
+    await leaving.getByRole('button',{name:'Refresh',exact:true}).click();
+    await leaving.getByRole('button',{name:'Register / refresh push',exact:true}).click();
+   }
+   await leaving.waitForFunction(()=>window.fixture().waiting);
+  }
+  await leaving.evaluate(()=>window.fixtureSignOut());
+  await leaving.getByRole('heading',{name:'Signed out of fixture'}).waitFor();
+  await leaving.evaluate(async mode=>{
+   if(mode==='onboarding-prompt'){
+    window.fixturePermission('granted');
+    window.finishFixturePrompt('granted');
+   }else{window.fixtureRelease()}
+   await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+  },mode);
+  const observed=await leaving.evaluate(()=>window.fixture());
+  assert.equal(observed.registrations,0,mode+' cannot register a device after sign-out');
+  if(mode==='onboarding-prompt')assert.equal(observed.lookups,0,'A late prompt result should not even look up a subscription');
+  await leaving.close();
  }
  assert.equal((await page.evaluate(()=>window.cameraEvidence())).cameraRequests,0);
  assert.deepEqual(errors,[]);

@@ -1840,6 +1840,7 @@
       "platform": "Android + iOS + web",
       "acceptance": "At signed-in launch explain required service availability and notification consent; automatic native prompt only if eligible; web explicit gesture; register after consent; settings for denied/revoked permissions; explain camera, microphone, nearby Wi-Fi/local network, Bluetooth, media, storage and calls only when supported and used; decline optional access without blocking core functions; no repeated OS prompts, no unsupported permission requests. Test account switching, logout, OS/browser versions and physical devices. Verify contextual camera and gallery picker flow, without forcing camera/gallery permissions at launch.",
       "evidence": [
+        "2026-12-19: local Chromium showed late permission prompts and subscription lookups are ignored after the signed-in notification UI unmounts. Both Settings and onboarding keep existing consent/revocation behavior; no OS prompt, provider, or live registration was used.",
         "Notification onboarding implemented in source; consolidated permission dashboard and other contextual permission flows pending."
       ],
       "autoEligible": false,
