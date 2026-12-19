@@ -65,7 +65,8 @@
         "apps/api/tests/postgres.integration.mjs",
         "apps/api/tests/postgres-backup.integration.mjs",
         "0e98dd74b82d80687075df0c2370d9568713801f: Database migration checks run 50308639859 passed all migration and disposable backup/restore steps on PostgreSQL 18.",
-        "9d2fe513e1baa0f6fed028c25fa8a185f2ad14be: Scoped test-only follow-up to CI 50388713062. PostgreSQL 18.7 controlled lingering-session case reproduced DROP DATABASE SQLSTATE 55006 without FORCE; fixed fixture passed three full runs and confirmed all three generated fixture databases were removed. Keeps original assertion failures visible and separately reports sanitized cleanup diagnostics. Production migration/schema unchanged; exact hosted CI pending."
+        "9d2fe513e1baa0f6fed028c25fa8a185f2ad14be: Scoped test-only follow-up to CI 50388713062. PostgreSQL 18.7 controlled lingering-session case reproduced DROP DATABASE SQLSTATE 55006 without FORCE; fixed fixture passed three full runs and confirmed all three generated fixture databases were removed. Keeps original assertion failures visible and separately reports sanitized cleanup diagnostics. Production migration/schema unchanged; exact hosted CI pending.",
+        "9f5365428897f5190a2e9bff8407ccfb734f48f2: Reproduced exact hosted 50395142423 PostgreSQL 57P01 uncaught test failure in 2/8 concurrent PostgreSQL 18.7 runs on the prior code. Test now waits for ordinary pool backends to disappear and limits forced cleanup to the deliberately lingering synthetic client. Fixed fixture 8/8 concurrent runs, all generated databases removed; exact hosted CI pending. No production code or migration changes."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": false,
