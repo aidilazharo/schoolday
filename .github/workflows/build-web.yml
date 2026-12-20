@@ -84,6 +84,7 @@ jobs:
           npm run build:pilot
           node scripts/check-profile-copy-ui.mjs
           node scripts/check-support-diagnostic-ui.mjs
+          node scripts/check-account-recovery-ui.mjs
       - name: Verify offline PWA launch in both hosting scopes
         working-directory: apps/app
         shell: bash
