@@ -23,20 +23,25 @@ const done=t=>['verified','released'].includes(t.status);
 const closed=t=>t.status==='closed_unverified';
 const openTask=t=>!done(t)&&!closed(t);
 const closedWithoutVerification=b.tasks.filter(closed).map(t=>t.id);
-const supportedPlatforms=new Set(['web','android','ios']);
-// Report the very same conditions used to build the runner queue, so the
-// explanation cannot accidentally imply permission the queue does not have.
+const supportedPlatforms=new Set(['web','android','ios','api']);
+const taskPlatforms=t=>{
+ const value=t.automationPlatforms??t.automationPlatform??t.platform??'';
+ if(Array.isArray(value))return [...supportedPlatforms].filter(p=>value.includes(p));
+ if(typeof value!=='string')return [];
+ const text=value.toLowerCase();
+ if(text.trim()==='all')return [...supportedPlatforms];
+ return [...supportedPlatforms].filter(p=>new RegExp(p==='android'?'\\b(android|native)\\b':p==='ios'?'\\b(ios|native)\\b':p==='api'?'\\b(api|server)\\b':'\\bweb\\b').test(text));
+};
+const nextPlatform=t=>taskPlatforms(t).find(p=>!Object.hasOwn(t.autoImplementation?.platforms??{},p));
 const runnerBlockers=t=>[
- ...(t.autoEligible===true?[]:['auto_eligibility_disabled']),
- ...(supportedPlatforms.has(t.platform)?[]:['platform_out_of_scope']),
+ ...(nextPlatform(t)?[]:['platform_out_of_scope']),
  ...(['acceptance_pending','completed'].includes(t.implementationStatus)
   ?[t.implementationStatus==='completed'?'implementation_completed':'acceptance_pending']:[]),
- ...(['not_started','partial'].includes(t.status)?[]:['status_not_queued']),
- ...(['P0','P1'].includes(t.priority)?[]:['priority_out_of_scope']),
+ ...(['not_started','partial','in_progress'].includes(t.status)||(t.status==='closed_unverified'&&t.implementationStatus==='code_pending')?[]:['status_not_queued']),
  ...(t.dependsOn.every(d=>done(byId.get(d)))?[]:['prerequisites_unverified']),
 ];
 const ready=b.tasks.filter(t=>!runnerBlockers(t).length).sort((a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id));
-const queues=Object.fromEntries([...supportedPlatforms].map(p=>[p,ready.filter(t=>t.platform===p).map(t=>t.id)]));
+const queues=Object.fromEntries([...supportedPlatforms].map(p=>[p,ready.filter(t=>nextPlatform(t)===p).map(t=>t.id)]));
 const args=process.argv.slice(2);
 const modes=['--next','--implementation-plan','--completion-plan','--parallel-plan','--internal-plan'];
 const requestedModes=args.filter(a=>modes.includes(a)||a.startsWith('--explain='));
@@ -50,7 +55,7 @@ const platform=platforms[0]?.slice('--platform='.length);
 if(platform!==undefined&&!Object.hasOwn(queues,platform))throw Error('Invalid platform');
 if(platform!==undefined&&['--completion-plan','--parallel-plan','--internal-plan','--explain'].includes(mode))throw Error('--platform is not supported for this plan');
 if(exclusions.length&&mode!=='--parallel-plan')throw Error('--exclude requires --parallel-plan');
-const selected=platform?ready.filter(t=>t.platform===platform):ready;
+const selected=platform?ready.filter(t=>nextPlatform(t)===platform):ready;
 if(mode==='--parallel-plan'||mode==='--internal-plan'){
  const internal=mode==='--internal-plan';
  const approval=internal?b.internalDevelopment:undefined;
@@ -124,7 +129,7 @@ if(mode==='--parallel-plan'||mode==='--internal-plan'){
 else if(mode==='--implementation-plan'){
  const tasks=b.tasks.filter(t=>t.status==='partial'||t.status==='in_progress'||t.status==='not_started');
  const code=tasks.filter(t=>t.implementationStatus!=='acceptance_pending'&&t.implementationStatus!=='completed');
- const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,platform:t.platform,unmetDependencies:t.dependsOn.filter(d=>!done(byId.get(d))),autoEligible:t.autoEligible===true,remaining:t.remaining??t.acceptance});
+ const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,platform:t.platform,unmetDependencies:t.dependsOn.filter(d=>!done(byId.get(d))),remaining:t.remaining??t.acceptance});
  const sort=(a,b)=>Number(b.status==='partial')-Number(a.status==='partial')||a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
  console.log(JSON.stringify({implementation:code.sort(sort).map(summarize),acceptanceLater:tasks.filter(t=>t.implementationStatus==='acceptance_pending'||t.implementationStatus==='completed').sort(sort).map(summarize),authorizedNow:selected.map(summarize)},null,2));
 }
