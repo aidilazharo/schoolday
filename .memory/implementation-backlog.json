@@ -130,7 +130,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Identity",
+        "taskSummary": "Verified registration, login, recovery and session revocation"
       }
     },
     {
@@ -168,7 +173,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Data",
+        "taskSummary": "PostgreSQL schema and migrations"
       }
     },
     {
@@ -204,7 +214,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Identity",
+        "taskSummary": "Institution enrollment and multi-role relationship authorization"
       }
     },
     {
@@ -237,7 +252,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Safety",
+        "taskSummary": "Guardian consent and age-appropriate access"
       }
     },
     {
@@ -271,7 +291,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Safety",
+        "taskSummary": "Report, block and institutional moderation"
       }
     },
     {
@@ -308,7 +333,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Security",
+        "taskSummary": "Production privacy, retention, deletion and export"
       }
     },
     {
@@ -342,7 +372,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Web",
+        "taskSummary": "Installable PWA manifest and icons"
       }
     },
     {
@@ -377,7 +412,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Web",
+        "taskSummary": "Database worker and async repository interface"
       }
     },
     {
@@ -411,7 +451,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Web",
+        "taskSummary": "SQLite WASM OPFS persistence and IndexedDB migration"
       }
     },
     {
@@ -445,7 +490,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Web",
+        "taskSummary": "Multi-tab coordination and persistent storage"
       }
     },
     {
@@ -485,7 +535,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Security",
+        "taskSummary": "Encrypted local storage and key management"
       }
     },
     {
@@ -518,7 +573,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Identity",
+        "taskSummary": "WebAuthn passkeys and device sessions"
       }
     },
     {
@@ -549,7 +609,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Identity",
+        "taskSummary": "One-time QR device linking backend"
       }
     },
     {
@@ -579,7 +644,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Identity",
+        "taskSummary": "Web QR login and linked-device management"
       }
     },
     {
@@ -618,7 +688,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Identity",
+        "taskSummary": "Android and iOS QR scanner and approval"
       }
     },
     {
@@ -667,7 +742,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Sync",
+        "taskSummary": "Transactional outbox and incremental synchronization"
       }
     },
     {
@@ -718,7 +798,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Authenticated real-time text and group messages"
       }
     },
     {
@@ -755,7 +840,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Message encryption and key exchange"
       }
     },
     {
@@ -807,7 +897,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Private attachments and media"
       }
     },
     {
@@ -847,7 +942,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Community",
+        "taskSummary": "School announcements and class wall synchronization"
       }
     },
     {
@@ -888,7 +988,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Learning",
+        "taskSummary": "Signed offline quiz downloads and verification"
       }
     },
     {
@@ -923,7 +1028,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Learning",
+        "taskSummary": "Quiz progress and teacher publishing"
       }
     },
     {
@@ -958,7 +1068,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Points",
+        "taskSummary": "Authoritative non-monetary points ledger"
       }
     },
     {
@@ -999,7 +1114,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Safety",
+        "taskSummary": "Disable deferred risky experiments in native pilot"
       }
     },
     {
@@ -1054,7 +1174,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Notifications",
+        "taskSummary": "Push notifications and permission management"
       }
     },
     {
@@ -1092,7 +1217,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Web",
+        "taskSummary": "Storage management and cache controls"
       }
     },
     {
@@ -1131,7 +1261,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Web",
+        "taskSummary": "Foreground reconnect and optional Background Sync"
       }
     },
     {
@@ -1170,7 +1305,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Web",
+        "taskSummary": "Virtualized chat, FTS search and lazy loading"
       }
     },
     {
@@ -1228,7 +1368,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Web",
+        "taskSummary": "Cross-browser offline and accessibility verification"
       }
     },
     {
@@ -1263,7 +1408,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Infrastructure",
+        "taskSummary": "Deploy DigitalOcean production web application"
       }
     },
     {
@@ -1321,7 +1471,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Infrastructure",
+        "taskSummary": "Deploy authenticated API and private storage"
       }
     },
     {
@@ -1367,7 +1522,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Release",
+        "taskSummary": "Physical Android and iOS release validation"
       }
     },
     {
@@ -1408,7 +1568,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Feedback",
+        "taskSummary": "Private in-app issue report and sanitized diagnostics"
       }
     },
     {
@@ -1459,7 +1624,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Feedback",
+        "taskSummary": "AI fix pipeline and verified release tracking"
       }
     },
     {
@@ -1491,7 +1661,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Community",
+        "taskSummary": "Institution support and elected group governance"
       }
     },
     {
@@ -1537,7 +1712,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Mesh",
+        "taskSummary": "BLE and local Wi-Fi peer communication"
       }
     },
     {
@@ -1575,7 +1755,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Mesh",
+        "taskSummary": "External LoRa bridge and store-and-forward"
       }
     },
     {
@@ -1621,7 +1806,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Calls",
+        "taskSummary": "Voice/video calls with secured signaling and TURN"
       }
     },
     {
@@ -1654,7 +1844,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Games",
+        "taskSummary": "Schoolday World replaces Tic-Tac-Toe; retain existing Chess"
       }
     },
     {
@@ -1683,7 +1878,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Points",
+        "taskSummary": "FFMSP and offline settlement research"
       }
     },
     {
@@ -1730,7 +1930,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Device",
+        "taskSummary": "OS-supported parental controls and kiosk unlock"
       }
     },
     {
@@ -1765,7 +1970,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Education",
+        "taskSummary": "Advanced LMS, calendar, attendance and credentials"
       }
     },
     {
@@ -1801,7 +2011,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Web",
+        "taskSummary": "WebRTC, WebTransport, WebCodecs and hardware feature detection"
       }
     },
     {
@@ -1855,7 +2070,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Points",
+        "taskSummary": "Verified Stripe, Google Play and StoreKit payments"
       }
     },
     {
@@ -1887,7 +2107,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Points",
+        "taskSummary": "Atomic optional feature redemption and child requests"
       }
     },
     {
@@ -1947,7 +2172,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Database",
+        "taskSummary": "PostgreSQL runtime adapter and verified SQLite data import"
       }
     },
     {
@@ -2002,7 +2232,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Release",
+        "taskSummary": "Production capability gates and controlled public launch"
       }
     },
     {
@@ -2050,7 +2285,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "UI/UX",
+        "taskSummary": "Android production navigation and accessibility parity"
       }
     },
     {
@@ -2097,7 +2337,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "UI/UX",
+        "taskSummary": "iOS production navigation and accessibility parity"
       }
     },
     {
@@ -2134,7 +2379,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Encrypted local-first inbox and community history"
       }
     },
     {
@@ -2177,7 +2427,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Offline media downloads and encrypted attachment cache"
       }
     },
     {
@@ -2217,7 +2472,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Device storage management and reliable relay retention"
       }
     },
     {
@@ -2269,7 +2529,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Permissions",
+        "taskSummary": "Centralized cross-platform permission manager"
       }
     },
     {
@@ -2314,7 +2579,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Camera photo and video capture"
       }
     },
     {
@@ -2346,7 +2616,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Voice message recording and playback"
       }
     },
     {
@@ -2380,7 +2655,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Photo, video and document picker integration"
       }
     },
     {
@@ -2429,7 +2709,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Security",
+        "taskSummary": "Face ID, fingerprint and biometric app lock"
       }
     },
     {
@@ -2473,7 +2758,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Offline",
+        "taskSummary": "Automatic authenticated nearby device discovery"
       }
     },
     {
@@ -2508,7 +2798,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Privacy",
+        "taskSummary": "Contact discovery and sharing"
       }
     },
     {
@@ -2541,7 +2836,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Privacy",
+        "taskSummary": "Location sharing"
       }
     },
     {
@@ -2582,7 +2882,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Offline",
+        "taskSummary": "Native background communication"
       }
     },
     {
@@ -2621,7 +2926,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "OS integration",
+        "taskSummary": "Default messaging application integration"
       }
     },
     {
@@ -2660,7 +2970,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "OS integration",
+        "taskSummary": "Default calling application integration"
       }
     },
     {
@@ -2699,7 +3014,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "OS integration",
+        "taskSummary": "Live Activities"
       }
     },
     {
@@ -2740,7 +3060,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "OS integration",
+        "taskSummary": "Siri and system assistant integration"
       }
     },
     {
@@ -2773,7 +3098,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Offline",
+        "taskSummary": "Automatic communication channel selection"
       }
     },
     {
@@ -2807,7 +3137,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Awards",
+        "taskSummary": "Automatic Top 5 activity rankings"
       }
     },
     {
@@ -2842,7 +3177,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Awards",
+        "taskSummary": "Institution-filtered rankings and consented profile cards"
       }
     },
     {
@@ -2878,7 +3218,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Community",
+        "taskSummary": "Institution sub-group discovery and search"
       }
     },
     {
@@ -2913,7 +3258,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Community",
+        "taskSummary": "Group templates, cohorts and academic sessions"
       }
     },
     {
@@ -2949,7 +3299,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Community",
+        "taskSummary": "Sub-group creation, membership and administration"
       }
     },
     {
@@ -2982,7 +3337,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Community",
+        "taskSummary": "Abandoned group review and safe reuse"
       }
     },
     {
@@ -3015,7 +3375,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Community",
+        "taskSummary": "Academic class progression and graduation"
       }
     },
     {
@@ -3071,7 +3436,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Community",
+        "taskSummary": "Institution names and logo coverage across all views"
       }
     },
     {
@@ -3103,7 +3473,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Message delivery receipts and incremental sync protocol"
       }
     },
     {
@@ -3136,7 +3511,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Encrypted optional backup and restore"
       }
     },
     {
@@ -3188,7 +3568,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Offline messaging",
+        "taskSummary": "Automatic nearby group message and media replication"
       }
     },
     {
@@ -3233,7 +3618,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Community",
+        "taskSummary": "Local-first institution and authorized sub-group catalogue"
       }
     },
     {
@@ -3280,7 +3670,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Notifications",
+        "taskSummary": "Institution branded group notifications and local logo presentation"
       }
     },
     {
@@ -3323,7 +3718,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Release",
+        "taskSummary": "Android app identity and store listing review"
       }
     },
     {
@@ -3368,7 +3768,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Reliability",
+        "taskSummary": "Recover intermittent startup and connection failures"
       }
     },
     {
@@ -3413,7 +3818,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Permissions",
+        "taskSummary": "Cross-platform contextual permission onboarding"
       }
     },
     {
@@ -3447,7 +3857,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Interactive chat quizzes"
       }
     },
     {
@@ -3484,7 +3899,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Chat events and RSVP"
       }
     },
     {
@@ -3524,7 +3944,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Chat polls and voting"
       }
     },
     {
@@ -3568,7 +3993,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Messaging",
+        "taskSummary": "Configurable media send points policy and atomic debit"
       }
     },
     {
@@ -3605,7 +4035,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Account",
+        "taskSummary": "Member-visible profile and privacy-preserving full-name rankings"
       }
     },
     {
@@ -3639,7 +4074,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Account",
+        "taskSummary": "Private NRIC-derived profile details and state flags"
       }
     },
     {
@@ -3681,7 +4121,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Account",
+        "taskSummary": "Schoolday monochrome login wordmark and profile settings"
       }
     },
     {
@@ -3744,7 +4189,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Schoolday World",
+        "taskSummary": "Game engine and Tic-Tac-Toe replacement"
       }
     },
     {
@@ -3779,7 +4229,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Schoolday World",
+        "taskSummary": "Avatar and virtual school campus"
       }
     },
     {
@@ -3813,7 +4268,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Schoolday World",
+        "taskSummary": "Offline game catalogue and sandbox"
       }
     },
     {
@@ -3846,7 +4306,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Schoolday World",
+        "taskSummary": "Child safety and moderation foundation"
       }
     },
     {
@@ -3878,7 +4343,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Schoolday World",
+        "taskSummary": "Authoritative multiplayer game server"
       }
     },
     {
@@ -3910,7 +4380,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Schoolday World",
+        "taskSummary": "Points, inventory and tournaments"
       }
     },
     {
@@ -3942,7 +4417,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Schoolday World",
+        "taskSummary": "Schoolday Studio world editor"
       }
     },
     {
@@ -3973,7 +4453,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Schoolday World",
+        "taskSummary": "Visual programming and AI-assisted creation"
       }
     },
     {
@@ -4006,7 +4491,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Schoolday World",
+        "taskSummary": "Moderated world publishing and collaboration"
       }
     },
     {
@@ -4048,7 +4538,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Schoolday World",
+        "taskSummary": "Cross-platform performance and production release"
       }
     },
     {
@@ -4094,7 +4589,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Live Activities",
+        "taskSummary": "iOS Dynamic Island and local Live Activities"
       }
     },
     {
@@ -4124,7 +4624,12 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Live Activities",
+        "taskSummary": "Native voice/video call and PdPR Live Activities"
       }
     },
     {
@@ -4163,8 +4668,32 @@
         "attemptStatus": "not_observed",
         "developmentPlan": null,
         "testPlan": null,
-        "testErrorLogs": null
+        "testErrorLogs": null,
+        "modelsUsed": null,
+        "modelHistory": null,
+        "latestTaskCommit": null,
+        "appArea": "Live Activities",
+        "taskSummary": "Remote live game, event and upload progress"
       }
     }
-  ]
+  ],
+  "executionTemplate": {
+    "schema": 1,
+    "taskId": null,
+    "startedAt": null,
+    "endedAt": null,
+    "attemptCount": null,
+    "attemptCountSince": null,
+    "lastAttemptStartedAt": null,
+    "lastAttemptEndedAt": null,
+    "attemptStatus": "not_observed",
+    "developmentPlan": null,
+    "testPlan": null,
+    "testErrorLogs": null,
+    "modelsUsed": null,
+    "modelHistory": null,
+    "latestTaskCommit": null,
+    "appArea": null,
+    "taskSummary": null
+  }
 }
