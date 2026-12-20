@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 1014,
+  "total_commit_count": 1017,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -10184,23 +10184,77 @@
           "Add model commit and task context fields to backlog"
         ]
       }
+    },
+    {
+      "source_sha": "889166099250fcc735d550091042b17efd735339",
+      "tags": [
+        "schoolday-published/android/v0.0.451/889166099250fcc735d550091042b17efd735339",
+        "schoolday-published/ios/v0.0.448/889166099250fcc735d550091042b17efd735339",
+        "schoolday-published/web/v0.0.473/889166099250fcc735d550091042b17efd735339",
+        "v0.0.473"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.473",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-20T16:06:08Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.473"
+        }
+      ],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "d2fcc3bf2754625e34c0adee9ed75a5b7804e23c",
+          "date": "2026-12-20T20:44:41+08:00",
+          "subject": "Align registration email order and institution labels across clients [skip ci]"
+        },
+        {
+          "sha": "889166099250fcc735d550091042b17efd735339",
+          "date": "2026-12-20T23:57:47+08:00",
+          "subject": "Permit exact SD-101 iOS Live Activity candidate scope"
+        }
+      ],
+      "changes": [
+        "Align registration email order and institution labels across clients [skip ci]",
+        "Permit exact SD-101 iOS Live Activity candidate scope"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Align registration email order and institution labels across clients [skip ci]",
+          "Permit exact SD-101 iOS Live Activity candidate scope"
+        ]
+      }
     }
   ],
   "unreleased": {
-    "commit_count": 1,
+    "commit_count": 2,
     "commits": [
       {
-        "sha": "d2fcc3bf2754625e34c0adee9ed75a5b7804e23c",
-        "date": "2026-12-20T20:44:41+08:00",
-        "subject": "Align registration email order and institution labels across clients [skip ci]"
+        "sha": "8ff7fed327742b7d18648c319a44fe9b04015126",
+        "date": "2026-12-21T01:34:08+08:00",
+        "subject": "Record independently validated SD-080 implementation"
+      },
+      {
+        "sha": "1adfc627b208c115c4a5e8b18ee4aca7e4c5df14",
+        "date": "2026-12-21T02:33:26+08:00",
+        "subject": "Run SD-001 account recovery UI regression in non-live web CI"
       }
     ],
     "changes": [
-      "Align registration email order and institution labels across clients [skip ci]"
+      "Record independently validated SD-080 implementation",
+      "Run SD-001 account recovery UI regression in non-live web CI"
     ],
     "changes_by_category": {
       "Updates": [
-        "Align registration email order and institution labels across clients [skip ci]"
+        "Record independently validated SD-080 implementation",
+        "Run SD-001 account recovery UI regression in non-live web CI"
       ]
     }
   },

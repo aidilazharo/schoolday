@@ -5,13 +5,25 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **1014**. Release groups: **128**.
+Tracked source commits: **1017**. Release groups: **129**.
 
 ## Unreleased
 
 ### Updates
 
+- Record independently validated SD-080 implementation
+- Run SD-001 account recovery UI regression in non-live web CI
+
+## schoolday-published/android/v0.0.451/889166099250fcc735d550091042b17efd735339 / schoolday-published/ios/v0.0.448/889166099250fcc735d550091042b17efd735339 / schoolday-published/web/v0.0.473/889166099250fcc735d550091042b17efd735339 / v0.0.473
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/889166099250fcc735d550091042b17efd735339)
+
+Platform publishing markers: android, ios, web
+
+### Updates
+
 - Align registration email order and institution labels across clients [skip ci]
+- Permit exact SD-101 iOS Live Activity candidate scope
 
 ## schoolday-published/android/v0.0.450/da7ca55766fbb2e8af417a93f52680bda72086a1 / schoolday-published/ios/v0.0.447/da7ca55766fbb2e8af417a93f52680bda72086a1
 
