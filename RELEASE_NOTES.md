@@ -5,11 +5,26 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **997**. Release groups: **127**.
+Tracked source commits: **1008**. Release groups: **127**.
 
 ## Unreleased
 
-No additional source commits.
+### Updates
+
+- Replace fixed automation task IDs with tracker-based eligibility
+- Automatically schedule Schoolday work without task opt-in
+- Schedule unfinished Schoolday tasks across legacy statuses
+
+### Features
+
+- Enable tracker-wide Schoolday assessment and platform-sliced development
+- Add per-task execution metadata fields to implementation backlog
+- Enable approved automatic Google Play listing review
+- Add model commit and task context fields to backlog
+
+### Fixes
+
+- Fix Google Play review mode diagnostics and safe retry
 
 ## schoolday-published/ios/v0.0.446/aa4d6879ac75256d1ddec5fc1dd946c6eb356eae
 
