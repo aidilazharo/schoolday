@@ -9,7 +9,7 @@ on:
         description: Platform to verify without publishing
         required: true
         type: choice
-        options: [web, android, ios]
+        options: [web, android, ios, api]
 permissions:
   contents: read
 env:
@@ -76,6 +76,27 @@ jobs:
           node scripts/check-offline-shell.mjs
           env -u VITE_SCHOOLDAY_API_URL npm run build
           SCHOOLDAY_WEB_PATH=/schoolday/ node scripts/check-offline-shell.mjs
+  api:
+    if: >-
+      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex-validation/')) ||
+      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'api')
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: python3 scripts/generate-database-schema.py --check
+      - name: API unit tests and build
+        run: |
+          npm --prefix apps/api install --no-audit --no-fund
+          npm --prefix apps/api test
+          npm --prefix apps/api run build
+          npm --prefix apps/signalling install --no-audit --no-fund
+          npm --prefix apps/signalling test
   android:
     if: >-
       (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex-validation/')) ||
