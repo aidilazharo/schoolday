@@ -192,23 +192,20 @@ jobs:
     needs: [check, build, publish, store-listing]
     if: always() && (needs.check.result == 'failure' || needs.build.result == 'failure' || needs.publish.result == 'failure' || needs.store-listing.result == 'failure')
     runs-on: ubuntu-latest
-    permissions:
-      issues: write
+    permissions: {}
     env:
-      GH_TOKEN: ${{ github.token }}
+      CHECK_RESULT: ${{ needs.check.result }}
       BUILD_RESULT: ${{ needs.build.result }}
       PUBLISH_RESULT: ${{ needs.publish.result }}
       LISTING_RESULT: ${{ needs.store-listing.result }}
     steps:
-      - name: Report failure without credentials
+      - name: Write failure summary
+        shell: bash
         run: |
           set -euo pipefail
-          title="iOS release or listing failed: $GITHUB_SHA"
-          existing=$(gh issue list --repo "$GITHUB_REPOSITORY" --state open --search "$GITHUB_SHA in:title" --json title,number --jq ".[] | select(.title == \"$title\") | .number" | head -1)
-          body=$(printf 'Build: %s\nPublish: %s\nStore listing: %s\nCommit: %s\nWorkflow logs: %s/%s/actions/runs/%s\nInspect masked logs; do not attach credentials.\n' "$BUILD_RESULT" "$PUBLISH_RESULT" "$LISTING_RESULT" "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID")
-          if [[ -n "$existing" ]]; then
-            gh issue comment "$existing" --repo "$GITHUB_REPOSITORY" --body "$body"
-          else
-            gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
-          fi
-
+          {
+            printf '### iOS release or listing failure\n\n'
+            printf '| Step | Result |\n| --- | --- |\n'
+            printf '| Check | %s |\n| Build | %s |\n| Publish | %s |\n| Store listing | %s |\n' "$CHECK_RESULT" "$BUILD_RESULT" "$PUBLISH_RESULT" "$LISTING_RESULT"
+            printf '\nCommit: `%s`\n\n[Workflow log](%s/%s/actions/runs/%s)\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
+          } >> "$GITHUB_STEP_SUMMARY"
