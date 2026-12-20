@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 1017,
+  "total_commit_count": 1018,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -10234,7 +10234,7 @@
     }
   ],
   "unreleased": {
-    "commit_count": 2,
+    "commit_count": 3,
     "commits": [
       {
         "sha": "8ff7fed327742b7d18648c319a44fe9b04015126",
@@ -10245,16 +10245,23 @@
         "sha": "1adfc627b208c115c4a5e8b18ee4aca7e4c5df14",
         "date": "2026-12-21T02:33:26+08:00",
         "subject": "Run SD-001 account recovery UI regression in non-live web CI"
+      },
+      {
+        "sha": "8fd7f64f7f9632a791784c815179612f784ef764",
+        "date": "2026-12-21T03:33:05+08:00",
+        "subject": "Record SD-001 non-live development and regression evidence"
       }
     ],
     "changes": [
       "Record independently validated SD-080 implementation",
-      "Run SD-001 account recovery UI regression in non-live web CI"
+      "Run SD-001 account recovery UI regression in non-live web CI",
+      "Record SD-001 non-live development and regression evidence"
     ],
     "changes_by_category": {
       "Updates": [
         "Record independently validated SD-080 implementation",
-        "Run SD-001 account recovery UI regression in non-live web CI"
+        "Run SD-001 account recovery UI regression in non-live web CI",
+        "Record SD-001 non-live development and regression evidence"
       ]
     }
   },
