@@ -117,6 +117,20 @@
           "real_device",
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-001",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -141,7 +155,21 @@
       "autoEligible": true,
       "implementationStatus": "completed",
       "implementationReview": "Schema, institution scoping, constraints, migration idempotency, backup and rollback/restore passed disposable PostgreSQL tests and PostgreSQL 18 database CI on main.",
-      "remaining": "None for schema and migration development. Live migration, managed backup retention or recovery, and privileged deployment remain separate SD-031 work and were not performed."
+      "remaining": "None for schema and migration development. Live migration, managed backup retention or recovery, and privileged deployment remain separate SD-031 work and were not performed.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-002",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-003",
@@ -163,7 +191,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-003",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-004",
@@ -182,7 +224,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-004",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-005",
@@ -202,7 +258,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "remaining": "Verify full private reporting, block enforcement and audited appeals across web, Android and iOS; keep authorization and safeguarding prerequisites SD-003/004."
+      "remaining": "Verify full private reporting, block enforcement and audited appeals across web, Android and iOS; keep authorization and safeguarding prerequisites SD-003/004.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-005",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-006",
@@ -225,7 +295,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "remaining": "Secure export fulfillment, protected account erasure and retention sign-off. The merged code does not perform erasure or enable production cleanup."
+      "remaining": "Secure export fulfillment, protected account erasure and retention sign-off. The merged code does not perform erasure or enable production cleanup.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-006",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-007",
@@ -245,7 +329,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "completed",
-      "remaining": "None for SD-007. Physical iOS Home Screen, Firefox/Edge/Safari and device-level offline/accessibility verification remain separate SD-029 acceptance; production rollout is SD-030."
+      "remaining": "None for SD-007. Physical iOS Home Screen, Firefox/Edge/Safari and device-level offline/accessibility verification remain separate SD-029 acceptance; production rollout is SD-030.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-007",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-008",
@@ -266,7 +364,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "completed",
-      "remaining": "None for SD-008. OPFS migration and its storage acceptance remain separate under SD-009."
+      "remaining": "None for SD-008. OPFS migration and its storage acceptance remain separate under SD-009.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-008",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-009",
@@ -286,7 +398,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "completed",
-      "remaining": "None for SD-009. Broader browser/device offline acceptance is tracked separately under SD-029."
+      "remaining": "None for SD-009. Broader browser/device offline acceptance is tracked separately under SD-029.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-009",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-010",
@@ -306,7 +432,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "completed",
-      "remaining": "None for SD-010; cross-browser/accessibility scope remains tracked under SD-029."
+      "remaining": "None for SD-010; cross-browser/accessibility scope remains tracked under SD-029.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-010",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-011",
@@ -332,7 +472,21 @@
       "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationNote": "Ciphertext-only pending outbox on all clients. Secure persistent conversation keys, retention, purge controls and independent security review remain open.",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-011",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-012",
@@ -351,7 +505,21 @@
         "2026-12-19: standalone loopback Chromium with a synthetic authenticator exercised standard WebAuthn JSON registration and assertion for the same local credential. Unit tests covered unsupported contexts, exact options, refusal, and cancelling a pending browser operation. Browser results explicitly remain unverified; no server verification, recovery, revocation, session issuance, live sign-in or real device was tested."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-012",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-013",
@@ -368,7 +536,21 @@
       "acceptance": "Expiring single-use challenge bound to browser, authenticated approval, anti-replay tests.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-013",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-014",
@@ -384,7 +566,21 @@
       "acceptance": "QR refresh, approval status, secure cookies, list and revoke devices.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-014",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-015",
@@ -409,6 +605,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-015",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -444,6 +654,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-016",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -481,6 +705,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-017",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -504,7 +742,21 @@
       "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationNote": "LAN frames use existing privately exchanged conversation key, authenticated AES-GCM and HMAC acknowledgments. Independent protocol review, automatic authenticated key exchange, rotation and revocation remain open.",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-018",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-019",
@@ -542,6 +794,20 @@
         "outstandingChecks": [
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-019",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -568,7 +834,21 @@
       "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Default-off private pin API candidate uses current verified class activity access and visible messages; only disposable test schema, not production.",
-      "remaining": "Reviewed migration and runtime grants, production gate approval, school-wide announcements, native and web client controls, comments and cross-device/offline synchronization remain open."
+      "remaining": "Reviewed migration and runtime grants, production gate approval, school-wide announcements, native and web client controls, comments and cross-device/offline synchronization remain open.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-020",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-021",
@@ -595,7 +875,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Local and hosted Chromium verified signed-byte persistence across process restart, stale transaction rejection, and rollback. Production trust pins, a deployed expiry/clock policy, durable app wiring and native consumption remain."
+      "implementationReview": "Local and hosted Chromium verified signed-byte persistence across process restart, stale transaction rejection, and rollback. Production trust pins, a deployed expiry/clock policy, durable app wiring and native consumption remain.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-021",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-022",
@@ -616,7 +910,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-022",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-023",
@@ -637,7 +945,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-023",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-024",
@@ -664,7 +986,21 @@
       "autoEligible": true,
       "implementationStatus": "code_pending",
       "remaining": "Complete native UI parity against approved live modules on Android and iOS; manifest checks and standard iOS tests do not exercise release navigation.",
-      "implementationReview": "Packaged Android debug and unsigned release manifest checks passed. Full Android/iOS release UI scope remains open."
+      "implementationReview": "Packaged Android debug and unsigned release manifest checks passed. Full Android/iOS release UI scope remains open.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-024",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-025",
@@ -705,6 +1041,20 @@
           "real_device",
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-025",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -729,7 +1079,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "acceptance_pending",
-      "remaining": "Implementation and internal web tests are complete. Deferred browser/device and production acceptance, including the existing SD-011 prerequisite, remain; no release or dependency gate was changed."
+      "remaining": "Implementation and internal web tests are complete. Deferred browser/device and production acceptance, including the existing SD-011 prerequisite, remain; no release or dependency gate was changed.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-026",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-027",
@@ -754,7 +1118,21 @@
       "implementationStatus": "acceptance_pending",
       "implementationNote": "Foreground retry and feature-detected optional wake signaling are implemented. Browser/device verification and the SD-016 prerequisite remain deferred.",
       "implementationReview": "Implementation and internal web tests complete. No background delivery when all app windows are closed is claimed.",
-      "remaining": "Deferred real-browser/OS and live-service acceptance; retain SD-016 as an unverified prerequisite."
+      "remaining": "Deferred real-browser/OS and live-service acceptance; retain SD-016 as an unverified prerequisite.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-027",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-028",
@@ -779,7 +1157,21 @@
       "autoEligible": true,
       "implementationStatus": "completed",
       "remaining": "None for web development acceptance. Private encrypted history search is local to loaded authorized messages; live production load and native acceptance were not part of this check.",
-      "implementationReview": "Synthetic Chromium measured 50 live DOM bubbles with 500 buffered messages. PostgreSQL fixtures verified private paging and authorized institution-room FTS. The built web manifest kept game code out of the initial bundle."
+      "implementationReview": "Synthetic Chromium measured 50 live DOM bubbles with 500 buffered messages. PostgreSQL fixtures verified private paging and authorized institution-room FTS. The built web manifest kept game code out of the initial bundle.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-028",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-029",
@@ -823,6 +1215,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-029",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -844,7 +1250,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "completed",
-      "remaining": "None for SD-030. Cross-browser/device accessibility and wider offline acceptance remain separate under SD-029."
+      "remaining": "None for SD-030. Cross-browser/device accessibility and wider offline acceptance remain separate under SD-029.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-030",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-031",
@@ -888,6 +1308,20 @@
         "outstandingChecks": [
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-031",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -920,6 +1354,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-032",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -947,7 +1395,21 @@
       "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Existing private support queue plus a default-off, consented enum-only web diagnostic, privately referenceable and status-tracked; synthetic PostgreSQL and Chromium verification.",
-      "remaining": "Android/iOS structured diagnostic UI and platform acceptance, approved support retention and review policy, and release validation remain open. No diagnostic logs, attachments or automatic personal data collection."
+      "remaining": "Android/iOS structured diagnostic UI and platform acceptance, approved support retention and review policy, and release validation remain open. No diagnostic logs, attachments or automatic personal data collection.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-033",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-034",
@@ -984,6 +1446,20 @@
         "outstandingChecks": [
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-034",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1002,7 +1478,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-035",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-036",
@@ -1034,6 +1524,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-036",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1058,6 +1562,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-037",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1090,6 +1608,20 @@
           "real_device",
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-038",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1104,12 +1636,26 @@
         "SD-028"
       ],
       "platform": "all",
-      "acceptance": "Superseded 3D scope by SD-090\u2013SD-099; replace all visible Tic-Tac-Toe game entry points with Schoolday World once a playable offline MVP passes cross-platform acceptance; preserve historic game results and point ledger; retain Chess and other unrelated games. Reject new legacy Tic-Tac-Toe sessions after cutover while allowing safe completion of existing matches.",
+      "acceptance": "Superseded 3D scope by SD-090–SD-099; replace all visible Tic-Tac-Toe game entry points with Schoolday World once a playable offline MVP passes cross-platform acceptance; preserve historic game results and point ledger; retain Chess and other unrelated games. Reject new legacy Tic-Tac-Toe sessions after cutover while allowing safe completion of existing matches.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "User requested replacement on 2026-12-16. Track new implementation under SD-090\u2013SD-099; do not claim legacy replacement until acceptance passes."
+      "implementationReview": "User requested replacement on 2026-12-16. Track new implementation under SD-090–SD-099; do not claim legacy replacement until acceptance passes.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-039",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-040",
@@ -1124,7 +1670,21 @@
       "acceptance": "Formal threat model and independent security validation before monetary use.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-040",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-041",
@@ -1157,6 +1717,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-041",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1178,7 +1752,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-042",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-043",
@@ -1200,7 +1788,21 @@
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "acceptance_pending",
-      "remaining": "Web diagnostic implementation and internal coverage complete. Wider browser/device compatibility and representative real-call performance are acceptance work; SD-036, SD-038 and SD-039 remain prerequisites. No experimental transport is enabled."
+      "remaining": "Web diagnostic implementation and internal coverage complete. Wider browser/device compatibility and representative real-call performance are acceptance work; SD-036, SD-038 and SD-039 remain prerequisites. No experimental transport is enabled.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-043",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-044",
@@ -1240,6 +1842,20 @@
         "outstandingChecks": [
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-044",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1258,7 +1874,21 @@
         "2026-12-19: companion disposable PostgreSQL fixture verified fictional request, approval, decline, withdrawal, and current-relationship revocation. Exact retries left the audit count unchanged; conflicts and disallowed actors could not change state. Approval left the separate fixture avatar, balance, fulfillment and ledger unchanged; no verified real guardian, wallet, payments, settlement or app wiring."
       ],
       "source": "User points pricing requirements",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-045",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-046",
@@ -1304,6 +1934,20 @@
         "outstandingChecks": [
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-046",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1345,6 +1989,20 @@
         "outstandingChecks": [
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-047",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1379,6 +2037,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-048",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1412,6 +2084,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-049",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1435,7 +2121,21 @@
       "source": "Local-first communication storage requirement",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "remaining": "Encrypted cross-platform offline persistence and synchronization, reviewed group encryption and key lifecycle, and cache revocation and purge acceptance."
+      "remaining": "Encrypted cross-platform offline persistence and synchronization, reviewed group encryption and key lifecycle, and cache revocation and purge acceptance.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-050",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-051",
@@ -1464,6 +2164,20 @@
           "real_device",
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-051",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1490,6 +2204,20 @@
         "outstandingChecks": [
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-052",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1528,7 +2256,21 @@
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "iOS camera and notification policy suites passed in simulator CI. Browser consent passed synthetic Chromium. Broader camera-picker lifecycle, denial and revocation behavior across all platforms remains open."
+      "implementationReview": "iOS camera and notification policy suites passed in simulator CI. Browser consent passed synthetic Chromium. Broader camera-picker lifecycle, denial and revocation behavior across all platforms remains open.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-053",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-054",
@@ -1559,6 +2301,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-054",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1577,7 +2333,21 @@
         "2026-12-19: isolated web preview recorded generated audio in local Chromium, played it only on request, and enforced finish, discard, duration, and byte limits. Synthetic empty/error/late callbacks failed safely; discard and unmount released the draft and owned stream. No microphone, attachment, upload, production wiring, native playback, or live service was used."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-055",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-056",
@@ -1597,7 +2367,21 @@
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": true,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete. Source review identified that the iOS room document importer clears its current preview before replacement validation and read finish; fix and exercise on an appropriate iOS test environment."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete. Source review identified that the iOS room document importer clears its current preview before replacement validation and read finish; fix and exercise on an appropriate iOS test environment.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-056",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-057",
@@ -1632,6 +2416,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-057",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1662,6 +2460,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-058",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1683,7 +2495,21 @@
         "Manual consent-based adult contacts, opt-in email matching, request/accept/decline/remove/block and search implemented across platforms. Migration 021, end-to-end checks and broader contact sharing remain pending."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-059",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-060",
@@ -1702,7 +2528,21 @@
         "2026-12-19: isolated web preview used fixed fictional districts, places and recipients. Local Chromium verified approximate-only payloads by default, explicit exact opt-in, reconfirmation after changes, matching mock acknowledgement, and cancellation ignoring earlier responses. No device location, maps, contacts, real consent, persistence, transport, native access or service was used."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-060",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-061",
@@ -1729,6 +2569,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-061",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1754,6 +2608,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-062",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1779,6 +2647,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-063",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1804,6 +2686,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-064",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1831,6 +2727,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-065",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -1850,7 +2760,21 @@
       "acceptance": "Select authenticated available transport according to connectivity, opt-in and capabilities: Wi-Fi/BLE, supported internet peer route or API, durable offline queue; no unauthenticated fallback, idempotent delivery, bounded retries and cross-platform tests. Integrate authenticated nearby Wi-Fi/BLE with internet relay and durable retry; no assumption background delivery or offline group support is complete. Prefer authenticated nearby Wi-Fi for bulk attachments, Bluetooth for discovery or supported smaller transfers, API relay fallback when available; resume without duplicates.",
       "evidence": [],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-066",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-067",
@@ -1870,7 +2794,21 @@
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-067",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-068",
@@ -1891,7 +2829,21 @@
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-068",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-069",
@@ -1913,7 +2865,21 @@
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-069",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-070",
@@ -1934,7 +2900,21 @@
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-070",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-071",
@@ -1956,7 +2936,21 @@
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-071",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-072",
@@ -1975,7 +2969,21 @@
         "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-072",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-073",
@@ -1994,7 +3002,21 @@
         "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-073",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-074",
@@ -2036,6 +3058,20 @@
         "outstandingChecks": [
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-074",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2054,7 +3090,21 @@
       "acceptance": "Cursor-based pagination and sync, durable per-device acknowledgements, idempotent outbox and retry, push signals not message payload, authenticated access, membership revocation, offline recovery and cross-device validation. Maintain per-device and per-origin gap-aware sync inventories, authenticated immutable message IDs and receipts compatible with peer replication and later cloud reconciliation.",
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-075",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-076",
@@ -2073,7 +3123,21 @@
       "acceptance": "Optional encrypted backup with recovery key, consent and retention, account isolation, restore verification; no recovery promise after relay expiry without backup.",
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": true
+      "autoEligible": true,
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-076",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-077",
@@ -2111,6 +3175,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-077",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2142,6 +3220,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-078",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2175,6 +3267,20 @@
           "real_device",
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-079",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2204,6 +3310,20 @@
           "real_device",
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-080",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2235,6 +3355,20 @@
           "real_device",
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-081",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2266,6 +3400,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-082",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2286,7 +3434,21 @@
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-083",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-084",
@@ -2309,7 +3471,21 @@
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-084",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-085",
@@ -2335,7 +3511,21 @@
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-085",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-086",
@@ -2365,6 +3555,20 @@
         "outstandingChecks": [
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-086",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2388,7 +3592,21 @@
       "source": "2026-12-12 profile and registration improvements",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-087",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-088",
@@ -2408,7 +3626,21 @@
       "source": "2026-12-12 profile and registration improvements",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
+      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-088",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-089",
@@ -2436,6 +3668,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-089",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2485,6 +3731,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-090",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2506,7 +3766,21 @@
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-091",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-092",
@@ -2526,7 +3800,21 @@
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-092",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-093",
@@ -2545,7 +3833,21 @@
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-093",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-094",
@@ -2563,7 +3865,21 @@
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-094",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-095",
@@ -2581,7 +3897,21 @@
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-095",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-096",
@@ -2599,7 +3929,21 @@
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-096",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-097",
@@ -2616,7 +3960,21 @@
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-097",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-098",
@@ -2635,7 +3993,21 @@
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
+      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-098",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-099",
@@ -2663,6 +4035,20 @@
           "real_device",
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-099",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2695,6 +4081,20 @@
         "outstandingChecks": [
           "real_device"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-100",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     },
     {
@@ -2711,7 +4111,21 @@
       "evidence": [],
       "source": "User requested Dynamic Island support",
       "autoEligible": true,
-      "implementationStatus": "code_pending"
+      "implementationStatus": "code_pending",
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-101",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
+      }
     },
     {
       "id": "SD-102",
@@ -2736,6 +4150,20 @@
         "outstandingChecks": [
           "live_service_or_store"
         ]
+      },
+      "execution": {
+        "schema": 1,
+        "taskId": "SD-102",
+        "startedAt": null,
+        "endedAt": null,
+        "attemptCount": null,
+        "attemptCountSince": null,
+        "lastAttemptStartedAt": null,
+        "lastAttemptEndedAt": null,
+        "attemptStatus": "not_observed",
+        "developmentPlan": null,
+        "testPlan": null,
+        "testErrorLogs": null
       }
     }
   ]
