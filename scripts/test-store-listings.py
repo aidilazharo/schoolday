@@ -40,10 +40,18 @@ class ListingTests(unittest.TestCase):
         self.assertIn("changes already in review", str(ctx.exception))
         self.assertNotIn("private", str(ctx.exception))
 
-    def test_google_review_submission_requires_explicit_option(self):
+    def test_google_review_submission_uses_safe_in_review_behavior(self):
         with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, {}, {}, {}]) as req:
             listing.google_sync(None, listing.load_manifest(), send_for_review=True)
             self.assertEqual(req.call_args_list[-1].kwargs["params"], {"changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
+
+    def test_google_review_submission_defaults_to_enabled_and_respects_explicit_hold(self):
+        self.assertTrue(listing.google_send_for_review(None))
+        self.assertTrue(listing.google_send_for_review(""))
+        self.assertTrue(listing.google_send_for_review("true"))
+        self.assertFalse(listing.google_send_for_review("false"))
+        with self.assertRaises(listing.StoreError):
+            listing.google_send_for_review("unexpected")
 
     def test_google_review_parameter_error_has_safe_diagnostic(self):
         from unittest.mock import Mock

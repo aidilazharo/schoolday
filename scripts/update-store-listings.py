@@ -98,6 +98,16 @@ def delta(current, wanted):
     return {key: value for key, value in wanted.items() if current.get(key) != value}
 
 
+def google_send_for_review(value):
+    """Default to the owner's authorized automatic review submission."""
+    setting = (value or "").strip().lower()
+    if setting in ("", "true"):
+        return True
+    if setting == "false":
+        return False
+    raise StoreError("SCHOOLDAY_GOOGLE_LISTING_SEND_FOR_REVIEW must be true or false")
+
+
 def google_sync(session, manifest, icon=None, screenshots=None, *, send_for_review=False):
     screenshots = screenshots or {}
     if icon is not None and (not icon.startswith(b"\x89PNG\r\n\x1a\n") or len(icon)>1024*1024):
@@ -386,7 +396,7 @@ def main():
         )
         with AuthorizedSession(credentials) as session:
             google_sync(session, manifest, (ROOT / "store-listing/generated/icon.png").read_bytes(), assets.load("android", manifest),
-                        send_for_review=os.environ.get("SCHOOLDAY_GOOGLE_LISTING_SEND_FOR_REVIEW") == "true")
+                        send_for_review=google_send_for_review(os.environ.get("SCHOOLDAY_GOOGLE_LISTING_SEND_FOR_REVIEW")))
     else:
         import jwt
         import requests
