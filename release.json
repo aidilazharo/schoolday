@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 1008,
+  "total_commit_count": 1014,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -10052,91 +10052,155 @@
           "fix: allocate fresh iOS builds and correct Play review parameters"
         ]
       }
+    },
+    {
+      "source_sha": "da7ca55766fbb2e8af417a93f52680bda72086a1",
+      "tags": [
+        "schoolday-published/android/v0.0.450/da7ca55766fbb2e8af417a93f52680bda72086a1",
+        "schoolday-published/ios/v0.0.447/da7ca55766fbb2e8af417a93f52680bda72086a1"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android",
+        "ios"
+      ],
+      "github_releases": [],
+      "commit_count": 16,
+      "commits": [
+        {
+          "sha": "c4761321e47cfc11f13e1ee91135b8710abff45a",
+          "date": "2026-12-18T13:30:47+08:00",
+          "subject": "Schoolday: verify basic profile copy and recover demo database startup"
+        },
+        {
+          "sha": "5cd52566f6ff87d9744d9fc7d3869f240f540100",
+          "date": "2026-12-20T10:25:54+08:00",
+          "subject": "Replace fixed automation task IDs with tracker-based eligibility"
+        },
+        {
+          "sha": "9630e9917dec0f8b1a5af4d9e33aa1f13f923fa4",
+          "date": "2026-12-20T10:30:52+08:00",
+          "subject": "Enable tracker-wide Schoolday assessment and platform-sliced development"
+        },
+        {
+          "sha": "994fc3d330618c94b97887aa0226ded49074e929",
+          "date": "2026-12-20T10:31:18+08:00",
+          "subject": "Enable tracker-wide Schoolday assessment and platform-sliced development"
+        },
+        {
+          "sha": "48eacf77c2ae318f3cab9af051c021e14b6dcc41",
+          "date": "2026-12-20T10:43:07+08:00",
+          "subject": "Automatically schedule Schoolday work without task opt-in"
+        },
+        {
+          "sha": "522d4cb795259ab61b6ce0872b3d08a7aca781cc",
+          "date": "2026-12-20T10:43:11+08:00",
+          "subject": "Automatically schedule Schoolday work without task opt-in"
+        },
+        {
+          "sha": "855bad057af1a68ba5340e9a0d4e91c757f87946",
+          "date": "2026-12-20T10:57:23+08:00",
+          "subject": "Schedule unfinished Schoolday tasks across legacy statuses"
+        },
+        {
+          "sha": "4a15c12db26bba564b0018b5e40e5ac00897d274",
+          "date": "2026-12-20T10:57:26+08:00",
+          "subject": "Schedule unfinished Schoolday tasks across legacy statuses"
+        },
+        {
+          "sha": "4c25d4fe218e6d4f056a9370f3bb4b497727aee5",
+          "date": "2026-12-20T11:20:46+08:00",
+          "subject": "Add per-task execution metadata fields to implementation backlog"
+        },
+        {
+          "sha": "6454d3521ca11f1855f7cea9491b07686f30f8fb",
+          "date": "2026-12-20T11:32:54+08:00",
+          "subject": "Fix Google Play review mode diagnostics and safe retry"
+        },
+        {
+          "sha": "397357d88b0e9ee87026efc6b012893d192cc766",
+          "date": "2026-12-20T11:39:22+08:00",
+          "subject": "Enable approved automatic Google Play listing review"
+        },
+        {
+          "sha": "b149b6544332a4839f766ea5ae3d8bd128b4d48b",
+          "date": "2026-12-20T12:14:57+08:00",
+          "subject": "Add model commit and task context fields to backlog"
+        },
+        {
+          "sha": "9dc4e162f31016438a7dd54a8271d42f19d92e8d",
+          "date": "2026-12-20T18:06:05+08:00",
+          "subject": "Validate AI candidates from main without remote branches"
+        },
+        {
+          "sha": "9d3ce5e2175262574250ed808bccf4dd423f41a8",
+          "date": "2026-12-20T10:25:51Z",
+          "subject": "Merge remote-tracking branch 'refs/remotes/origin/main' into codex-validation/sd006-sd008-next-20261218"
+        },
+        {
+          "sha": "ea0f1848d7459c401bc5f3e1266119a8402a8c00",
+          "date": "2026-12-20T18:26:15+08:00",
+          "subject": "Merge pull request #283 from aidilazharo/codex-validation/sd006-sd008-next-20261218"
+        },
+        {
+          "sha": "da7ca55766fbb2e8af417a93f52680bda72086a1",
+          "date": "2026-12-20T18:54:12+08:00",
+          "subject": "Report mobile release failures without opening GitHub issues"
+        }
+      ],
+      "changes": [
+        "Schoolday: verify basic profile copy and recover demo database startup",
+        "Replace fixed automation task IDs with tracker-based eligibility",
+        "Enable tracker-wide Schoolday assessment and platform-sliced development",
+        "Automatically schedule Schoolday work without task opt-in",
+        "Schedule unfinished Schoolday tasks across legacy statuses",
+        "Add per-task execution metadata fields to implementation backlog",
+        "Fix Google Play review mode diagnostics and safe retry",
+        "Enable approved automatic Google Play listing review",
+        "Add model commit and task context fields to backlog",
+        "Validate AI candidates from main without remote branches",
+        "Merge remote-tracking branch 'refs/remotes/origin/main' into codex-validation/sd006-sd008-next-20261218",
+        "Merge pull request #283 from aidilazharo/codex-validation/sd006-sd008-next-20261218",
+        "Report mobile release failures without opening GitHub issues"
+      ],
+      "changes_by_category": {
+        "Fixes": [
+          "Schoolday: verify basic profile copy and recover demo database startup",
+          "Fix Google Play review mode diagnostics and safe retry"
+        ],
+        "Updates": [
+          "Replace fixed automation task IDs with tracker-based eligibility",
+          "Automatically schedule Schoolday work without task opt-in",
+          "Schedule unfinished Schoolday tasks across legacy statuses",
+          "Validate AI candidates from main without remote branches",
+          "Merge remote-tracking branch 'refs/remotes/origin/main' into codex-validation/sd006-sd008-next-20261218",
+          "Merge pull request #283 from aidilazharo/codex-validation/sd006-sd008-next-20261218",
+          "Report mobile release failures without opening GitHub issues"
+        ],
+        "Features": [
+          "Enable tracker-wide Schoolday assessment and platform-sliced development",
+          "Add per-task execution metadata fields to implementation backlog",
+          "Enable approved automatic Google Play listing review",
+          "Add model commit and task context fields to backlog"
+        ]
+      }
     }
   ],
   "unreleased": {
-    "commit_count": 11,
+    "commit_count": 1,
     "commits": [
       {
-        "sha": "5cd52566f6ff87d9744d9fc7d3869f240f540100",
-        "date": "2026-12-20T10:25:54+08:00",
-        "subject": "Replace fixed automation task IDs with tracker-based eligibility"
-      },
-      {
-        "sha": "9630e9917dec0f8b1a5af4d9e33aa1f13f923fa4",
-        "date": "2026-12-20T10:30:52+08:00",
-        "subject": "Enable tracker-wide Schoolday assessment and platform-sliced development"
-      },
-      {
-        "sha": "994fc3d330618c94b97887aa0226ded49074e929",
-        "date": "2026-12-20T10:31:18+08:00",
-        "subject": "Enable tracker-wide Schoolday assessment and platform-sliced development"
-      },
-      {
-        "sha": "48eacf77c2ae318f3cab9af051c021e14b6dcc41",
-        "date": "2026-12-20T10:43:07+08:00",
-        "subject": "Automatically schedule Schoolday work without task opt-in"
-      },
-      {
-        "sha": "522d4cb795259ab61b6ce0872b3d08a7aca781cc",
-        "date": "2026-12-20T10:43:11+08:00",
-        "subject": "Automatically schedule Schoolday work without task opt-in"
-      },
-      {
-        "sha": "855bad057af1a68ba5340e9a0d4e91c757f87946",
-        "date": "2026-12-20T10:57:23+08:00",
-        "subject": "Schedule unfinished Schoolday tasks across legacy statuses"
-      },
-      {
-        "sha": "4a15c12db26bba564b0018b5e40e5ac00897d274",
-        "date": "2026-12-20T10:57:26+08:00",
-        "subject": "Schedule unfinished Schoolday tasks across legacy statuses"
-      },
-      {
-        "sha": "4c25d4fe218e6d4f056a9370f3bb4b497727aee5",
-        "date": "2026-12-20T11:20:46+08:00",
-        "subject": "Add per-task execution metadata fields to implementation backlog"
-      },
-      {
-        "sha": "6454d3521ca11f1855f7cea9491b07686f30f8fb",
-        "date": "2026-12-20T11:32:54+08:00",
-        "subject": "Fix Google Play review mode diagnostics and safe retry"
-      },
-      {
-        "sha": "397357d88b0e9ee87026efc6b012893d192cc766",
-        "date": "2026-12-20T11:39:22+08:00",
-        "subject": "Enable approved automatic Google Play listing review"
-      },
-      {
-        "sha": "b149b6544332a4839f766ea5ae3d8bd128b4d48b",
-        "date": "2026-12-20T12:14:57+08:00",
-        "subject": "Add model commit and task context fields to backlog"
+        "sha": "d2fcc3bf2754625e34c0adee9ed75a5b7804e23c",
+        "date": "2026-12-20T20:44:41+08:00",
+        "subject": "Align registration email order and institution labels across clients [skip ci]"
       }
     ],
     "changes": [
-      "Replace fixed automation task IDs with tracker-based eligibility",
-      "Enable tracker-wide Schoolday assessment and platform-sliced development",
-      "Automatically schedule Schoolday work without task opt-in",
-      "Schedule unfinished Schoolday tasks across legacy statuses",
-      "Add per-task execution metadata fields to implementation backlog",
-      "Fix Google Play review mode diagnostics and safe retry",
-      "Enable approved automatic Google Play listing review",
-      "Add model commit and task context fields to backlog"
+      "Align registration email order and institution labels across clients [skip ci]"
     ],
     "changes_by_category": {
       "Updates": [
-        "Replace fixed automation task IDs with tracker-based eligibility",
-        "Automatically schedule Schoolday work without task opt-in",
-        "Schedule unfinished Schoolday tasks across legacy statuses"
-      ],
-      "Features": [
-        "Enable tracker-wide Schoolday assessment and platform-sliced development",
-        "Add per-task execution metadata fields to implementation backlog",
-        "Enable approved automatic Google Play listing review",
-        "Add model commit and task context fields to backlog"
-      ],
-      "Fixes": [
-        "Fix Google Play review mode diagnostics and safe retry"
+        "Align registration email order and institution labels across clients [skip ci]"
       ]
     }
   },

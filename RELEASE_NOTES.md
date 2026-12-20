@@ -5,15 +5,34 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **1008**. Release groups: **127**.
+Tracked source commits: **1014**. Release groups: **128**.
 
 ## Unreleased
+
+### Updates
+
+- Align registration email order and institution labels across clients [skip ci]
+
+## schoolday-published/android/v0.0.450/da7ca55766fbb2e8af417a93f52680bda72086a1 / schoolday-published/ios/v0.0.447/da7ca55766fbb2e8af417a93f52680bda72086a1
+
+Status: **tagged** · 16 commits · [Source](https://github.com/aidilazharo/schoolday/commit/da7ca55766fbb2e8af417a93f52680bda72086a1)
+
+Platform publishing markers: android, ios
+
+### Fixes
+
+- Schoolday: verify basic profile copy and recover demo database startup
+- Fix Google Play review mode diagnostics and safe retry
 
 ### Updates
 
 - Replace fixed automation task IDs with tracker-based eligibility
 - Automatically schedule Schoolday work without task opt-in
 - Schedule unfinished Schoolday tasks across legacy statuses
+- Validate AI candidates from main without remote branches
+- Merge remote-tracking branch 'refs/remotes/origin/main' into codex-validation/sd006-sd008-next-20261218
+- Merge pull request #283 from aidilazharo/codex-validation/sd006-sd008-next-20261218
+- Report mobile release failures without opening GitHub issues
 
 ### Features
 
@@ -21,10 +40,6 @@ Tracked source commits: **1008**. Release groups: **127**.
 - Add per-task execution metadata fields to implementation backlog
 - Enable approved automatic Google Play listing review
 - Add model commit and task context fields to backlog
-
-### Fixes
-
-- Fix Google Play review mode diagnostics and safe retry
 
 ## schoolday-published/ios/v0.0.446/aa4d6879ac75256d1ddec5fc1dd946c6eb356eae
 
