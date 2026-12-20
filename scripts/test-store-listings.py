@@ -54,6 +54,46 @@ class ListingTests(unittest.TestCase):
             listing.request(session, "POST", listing.PLAY + "package/edits/private-id:commit")
         self.assertNotIn("private", str(ctx.exception))
 
+    def test_google_distinguishes_review_modes_without_leaking_response(self):
+        from unittest.mock import Mock
+        session = Mock()
+        session.request.return_value.status_code = 400
+        for message, mode in [
+            ("Changes are sent for review automatically. The query parameter changesNotSentForReview must not be set.", "automatic_required"),
+            ("Changes cannot be sent for review automatically. Please set the query parameter changesNotSentForReview to true.", "manual_required"),
+        ]:
+            session.request.return_value.json.return_value = {"error": {"message": message + " private detail"}}
+            with self.assertRaises(listing.StoreError) as ctx:
+                listing.request(session, "POST", listing.PLAY + "package/edits/private-id:commit")
+            self.assertEqual(ctx.exception.review_mode, mode)
+            self.assertNotIn("private", str(ctx.exception))
+
+    def test_google_retries_manual_hold_only_when_play_requires_it(self):
+        error = listing.StoreError("manual review required", review_mode="manual_required")
+        with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, {}, {}, error, {}]) as req:
+            listing.google_sync(None, listing.load_manifest(), send_for_review=True)
+            self.assertEqual(req.call_args_list[-2].kwargs["params"], {"changesInReviewBehavior": "ERROR_IF_IN_REVIEW"})
+            self.assertEqual(req.call_args_list[-1].kwargs["params"], {"changesInReviewBehavior": "ERROR_IF_IN_REVIEW", "changesNotSentForReview": "true"})
+
+    def test_google_never_automatically_overrides_hold_mode(self):
+        error = listing.StoreError("automatic review required", review_mode="automatic_required")
+        with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, {}, {}, error, {}]) as req:
+            with self.assertRaises(listing.StoreError):
+                listing.google_sync(None, listing.load_manifest())
+            commits=[c for c in req.call_args_list if c.args[2].endswith(":commit")]
+            self.assertEqual(len(commits),1)
+
+    def test_google_does_not_retry_unknown_or_in_review_commit_errors(self):
+        for error in (listing.StoreError("unknown failure"),
+                      listing.StoreError("changes already in review")):
+            with self.subTest(message=str(error)):
+                with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, {}, {}, error, {}]) as req:
+                    with self.assertRaises(listing.StoreError):
+                        listing.google_sync(None, listing.load_manifest(), send_for_review=True)
+                    commits=[c for c in req.call_args_list if c.args[2].endswith(":commit")]
+                    self.assertEqual(len(commits),1)
+                    self.assertEqual(req.call_args_list[-1].args[1], "DELETE")
+
     def test_google_cleanup_does_not_mask_original_error(self):
         with patch.object(listing, "request", side_effect=[{"id": "edit"}, {"listings": [{"language": "en-US"}]}, listing.StoreError("original failure"), listing.StoreError("cleanup failed")]):
             with self.assertRaisesRegex(listing.StoreError, "original failure"):

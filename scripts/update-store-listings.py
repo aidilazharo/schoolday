@@ -19,7 +19,9 @@ LIVE = {"READY_FOR_DISTRIBUTION", "READY_FOR_SALE"}
 
 
 class StoreError(Exception):
-    pass
+    def __init__(self, message, *, review_mode=None):
+        super().__init__(message)
+        self.review_mode = review_mode
 
 _assets_spec = importlib.util.spec_from_file_location("store_media", ROOT / "scripts/store-media.py")
 assets = importlib.util.module_from_spec(_assets_spec)
@@ -64,6 +66,7 @@ def request(session, method, url, **kwargs):
             else:
                 operation = "edits"
         reason = ""
+        review_mode = None
         try:
             error = response.json().get("error", {})
             status = error.get("status")
@@ -73,14 +76,21 @@ def request(session, method, url, **kwargs):
             if "CHANGES_ALREADY_IN_REVIEW" in reasons or "already have changes in review" in message:
                 reason = "; changes already in review: wait for review completion"
             elif operation == "edits.commit" and response.status_code == 400 and "changesnotsentforreview" in message:
-                reason = "; Play rejected the review submission setting; check Publishing overview and SCHOOLDAY_GOOGLE_LISTING_SEND_FOR_REVIEW"
+                if "must not be set" in message or "are sent for review automatically" in message:
+                    review_mode = "automatic_required"
+                    reason = "; Play requires automatic review submission; the hold-for-review setting cannot be used"
+                elif "cannot be sent for review automatically" in message or ("set" in message and "true" in message):
+                    review_mode = "manual_required"
+                    reason = "; Play requires the edit to be held for manual submission"
+                else:
+                    reason = "; Play rejected the review submission setting; check Publishing overview and SCHOOLDAY_GOOGLE_LISTING_SEND_FOR_REVIEW"
             elif operation == "edits.commit" and response.status_code == 400 and ("app content" in message or "declaration" in message):
                 reason = "; complete required app content declarations in Play Console"
             elif status in ("INVALID_ARGUMENT", "FAILED_PRECONDITION", "PERMISSION_DENIED", "NOT_FOUND", "RESOURCE_EXHAUSTED", "ABORTED"):
                 reason = "; " + status
         except (ValueError, TypeError, AttributeError):
             pass
-        raise StoreError(f"Store API {method} {operation} HTTP {response.status_code}{reason}")
+        raise StoreError(f"Store API {method} {operation} HTTP {response.status_code}{reason}", review_mode=review_mode)
     return response.json() if response.content else {}
 
 
@@ -155,7 +165,16 @@ def google_sync(session, manifest, icon=None, screenshots=None, *, send_for_revi
         params = {"changesInReviewBehavior": "ERROR_IF_IN_REVIEW"}
         if not send_for_review:
             params["changesNotSentForReview"] = "true"
-        request(session, "POST", path + ":commit", params=params)
+        try:
+            request(session, "POST", path + ":commit", params=params)
+        except StoreError as error:
+            if not send_for_review or error.review_mode != "manual_required":
+                raise
+            # A rejected app may only accept an edit held for manual review.
+            # Keep the in-review conflict check on the retry.
+            held_params = {**params, "changesNotSentForReview": "true"}
+            request(session, "POST", path + ":commit", params=held_params)
+            print("Android listing saved; Play Console submission is required")
         committed = True
         print(f"Android listing edit committed: {changed} localization(s); check Play Console review status")
     finally:
