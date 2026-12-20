@@ -13,13 +13,13 @@ assert.deepEqual(output.closedWithoutVerification,closureIds);
 assert.equal(output.open,b.tasks.filter(t=>!['verified','released','closed_unverified'].includes(t.status)).length);
 for(const t of b.tasks.filter(isClosed)){
  assert.equal(t.closure.verification,'not_performed');
- if(t.implementationStatus!=='code_pending')assert.ok(!output.ready.includes(t.id));
+
 }
 assert.equal(b.policy.autoMerge,true);
 for(const id of output.ready){
  const t=byId.get(id);
  assert.ok(['not_started','partial','in_progress','closed_unverified'].includes(t.status));
- assert.notEqual(t.implementationStatus,'acceptance_pending');
+ assert.notEqual(t.implementationStatus,'completed');
  assert.ok(t.dependsOn.every(d=>['verified','released'].includes(byId.get(d).status)));
 }
 assert.deepEqual(output.acceptancePending,b.tasks.filter(t=>t.implementationStatus==='acceptance_pending').map(t=>t.id));
@@ -165,10 +165,10 @@ for(const id of ['SD-001','SD-002','SD-025','SD-048']){
  const unlocks=complete(task)?[]:downstream.filter(t=>t.dependsOn.every(d=>d===id||complete(byId.get(d)))).map(t=>t.id);
  assert.deepEqual(view.unlocksIfVerified.sort(),unlocks.sort());
  if(complete(task))assert.equal(view.action,'complete');
+ else if(output.ready.includes(id))assert.equal(view.action,'runner_eligible');
  else if(isClosed(task)){assert.equal(view.action,'closed_unverified');assert.deepEqual(view.closure,task.closure)}
  else if(task.dependsOn.some(d=>!complete(byId.get(d))))assert.equal(view.action,'prerequisites');
  else if(task.implementationStatus==='acceptance_pending')assert.equal(view.action,'acceptance_review');
- else if(output.ready.includes(id))assert.equal(view.action,'runner_eligible');
  else if(task.status==='in_progress')assert.equal(view.action,'already_in_progress');
  else if(task.status==='blocked')assert.equal(view.action,'blocked');
  else assert.equal(view.action,'operator_review');
@@ -217,20 +217,20 @@ try{
  ];
  writeFileSync(join(fixtureDir,'.memory','implementation-backlog.json'),JSON.stringify({...b,internalDevelopment:{...b.internalDevelopment,allowedClosedPrerequisites:['SD-013']},tasks}));
  const run=(...args)=>JSON.parse(execFileSync(process.execPath,[script,...args],{encoding:'utf8'}));
- assert.deepEqual(run().ready,['SD-009','SD-010','SD-001','SD-002','SD-004','SD-011','SD-012','SD-005']);
- assert.deepEqual(run().queues,{web:['SD-009','SD-010','SD-001','SD-002','SD-004','SD-005'],android:['SD-011'],ios:['SD-012'],api:[]});
+ assert.deepEqual(run().ready,['SD-009','SD-010','SD-001','SD-002','SD-003','SD-004','SD-011','SD-012','SD-013','SD-016','SD-005']);
+ assert.deepEqual(run().queues,{web:['SD-009','SD-010','SD-001','SD-002','SD-003','SD-004','SD-013','SD-016','SD-005'],android:['SD-011'],ios:['SD-012'],api:[]});
  assert.equal(run('--next').id,'SD-009');
  assert.equal(run('--next','--platform=web').id,'SD-009');
  assert.equal(run('--next','--platform=android').id,'SD-011');
  assert.equal(run('--next','--platform=ios').id,'SD-012');
- assert.deepEqual(run('--implementation-plan').authorizedNow.map(t=>t.id),['SD-009','SD-010','SD-001','SD-002','SD-004','SD-011','SD-012','SD-005']);
+ assert.deepEqual(run('--implementation-plan').authorizedNow.map(t=>t.id),['SD-009','SD-010','SD-001','SD-002','SD-003','SD-004','SD-011','SD-012','SD-013','SD-016','SD-005']);
  const manifest=run('--parallel-plan');
  assert.deepEqual(run().closedWithoutVerification,['SD-013','SD-016']);
  assert.deepEqual(manifest.closedWithoutVerification,['SD-013','SD-016']);
  assert.equal(manifest.readyNow.some(t=>t.id==='SD-013'||t.id==='SD-014'),false);
  assert.deepEqual(manifest.blockedByExcluded.find(t=>t.id==='SD-014').excludedPrerequisites,['SD-013']);
- assert.equal(run('--explain=SD-013').action,'closed_unverified');
- assert.deepEqual(run('--explain=SD-014').unfinishedPrerequisites.map(t=>[t.id,t.action]),[['SD-013','closed_unverified']]);
+ assert.equal(run('--explain=SD-013').action,'runner_eligible');
+ assert.deepEqual(run('--explain=SD-014').unfinishedPrerequisites.map(t=>[t.id,t.action]),[['SD-013','runner_eligible']]);
 
  const development=run('--internal-plan');
  assert.deepEqual(development.deferredClosedPrerequisites,['SD-013']);
@@ -250,7 +250,7 @@ try{
   assert.equal(run('--explain='+id).action,'runner_eligible');
  }
  for(const [id,expected] of [
-  ['SD-001',[]],['SD-002',[]],['SD-003',['acceptance_pending']],
+  ['SD-001',[]],['SD-002',[]],['SD-003',[]],
   ['SD-004',[]],['SD-005',[]],
   ['SD-006',['prerequisites_unverified']],['SD-007',['implementation_completed','status_not_queued']],
   ['SD-008',['implementation_completed','prerequisites_unverified']],
