@@ -420,16 +420,18 @@ struct LiveSchooldayView: View {
                             Picker("Action", selection: $registering) { Text(tr("Login")).tag(false); if service?.capabilities.accountRegistration != false { Text(tr("Register")).tag(true) } }.pickerStyle(.segmented).disabled(busy).onChange(of:registering){_,_ in registrationConsent=false}
                             if registering {
                                 TextField(tr("Full name"),text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters)
+                            }
+                            TextField(tr("Email"),text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}
+                            if registering {
                                 TextField(tr("NRIC (12 digits)"),text:$nric).keyboardType(.numberPad).onChange(of:nric){_,v in nric=String(v.filter{"0123456789-".contains($0)}.prefix(14));let years=RegistrationPresentation.years(nric,valid:registrationNricError);birthYear=years.count==1 ? years[0] : "";registrationConsent=false}
                                 if birthYears.count>1{Picker(tr("Confirm birth year"),selection:$birthYear){Text(tr("Not selected")).tag("");ForEach(birthYears,id:\.self){year in Text(year).tag(year)}}.onChange(of:birthYear){_,_ in registrationConsent=false}}
                                 if nricError==nil{let info=RegistrationPresentation.preview(nric,birthYear);LabeledContent(tr("Birth date"),value:info.date);LabeledContent(tr("Birth state"),value:tr(info.state));LabeledContent(tr("NRIC sex indicator (estimated)"),value:tr(info.sex))}
                                 TextField(tr("Search primary institution"),text:$primaryInstitutionSearch)
-                                Picker(tr("Primary institution (optional)"),selection:$primaryInstitutionId){Text(tr("Not selected")).tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || RegistrationInstitutionNames.matches(id:$0.id,name:$0.name,canonicalName:$0.canonicalName,search:primaryInstitutionSearch)}.prefix(100))){Text(RegistrationInstitutionNames.display($0.name)).tag($0.id)}}
+                                Picker(tr("Institution"),selection:$primaryInstitutionId){Text(tr("Institution")).tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || RegistrationInstitutionNames.matches(id:$0.id,name:$0.name,canonicalName:$0.canonicalName,search:primaryInstitutionSearch)}.prefix(100))){Text(RegistrationInstitutionNames.display($0.name)).tag($0.id)}}
                                 .onChange(of:primaryInstitutionId){_,_ in registrationConsent=false}
                                 .task{let cached=InstitutionDirectoryCache.read();if let cached{registrationInstitutions=cached.pack.institutions}else{registrationInstitutions=RegistrationPresentation.bundledInstitutions()};if let (pack,_)=try? await InstitutionDirectoryCache.refresh(cached){registrationInstitutions=pack.institutions}}
                                 if !nric.isEmpty,let nricError,birthYears.count != 2 || !birthYear.isEmpty{Text(tr(nricError)).font(.caption).foregroundStyle(.red)}
                             }
-                            TextField(tr("Email"),text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}
                             if registering {
                                 Toggle(tr("I agree to registration data processing and the Terms of Service."),isOn:$registrationConsent).font(.caption).disabled(busy)
                                 Link(tr("Privacy policy"),destination:URL(string:"https://schoolday.my/privacy/")!).font(.caption)

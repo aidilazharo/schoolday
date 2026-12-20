@@ -71,7 +71,7 @@ async function open(mode){
 async function findAlias(page,query){
  const search=page.getByRole('searchbox',{name:'Search primary institution'});
  await search.fill(query);
- const picker=page.getByRole('combobox',{name:/Primary institution/});
+ const picker=page.getByRole('combobox',{name:'Institution',exact:true});
  const option=picker.getByRole('option',{name:'MRSM DUNGUN',exact:true});
  try{await option.waitFor({state:'attached'})}catch(error){
   console.error('Fixture picker options:',await page.locator('select').evaluateAll(items=>items.map(select=>Array.from(select.options).map(choice=>choice.textContent))));
@@ -97,6 +97,23 @@ try{
  await server.listen();
  origin=new URL(server.resolvedUrls.local[0]);
  const online=await open('full');
+ await online.setViewportSize({width:320,height:700});
+ const name=online.getByRole('textbox',{name:'Full name',exact:true});
+ const email=online.getByRole('textbox',{name:'Email',exact:true});
+ const id=online.getByRole('textbox',{name:'NRIC (12 digits)',exact:true});
+ await name.focus();
+ await online.keyboard.press('Tab');
+ assert.equal(await email.evaluate(input=>document.activeElement===input),true,'Email follows Full name in keyboard order');
+ await online.keyboard.press('Tab');
+ assert.equal(await id.evaluate(input=>document.activeElement===input),true,'NRIC follows Email');
+ for(const input of [name,email,id]){
+  const rect=await input.boundingBox();
+  assert.ok(rect && rect.x>=0 && rect.x+rect.width<=320,'Every field fits the narrow registration viewport');
+ }
+ const institution=online.getByRole('combobox',{name:'Institution',exact:true});
+ assert.equal(await institution.inputValue(),'','Institution remains optional and unselected');
+ assert.equal(await institution.getByRole('option',{name:'Institution',exact:true}).count(),1);
+ assert.equal(await online.getByRole('button',{name:'Send login code',exact:true}).isDisabled(),true);
  await findAlias(online,'Maktab Rendah Sains Mara Dungun');
  await verifyCached(online,full.version);
  await context.close();

@@ -14,6 +14,7 @@ enum RegistrationPresentation {
 "Female":["Perempuan","女","பெண்"],
 "Unknown or outside Malaysia":["Tidak diketahui atau luar Malaysia","未知或马来西亚境外","தெரியவில்லை அல்லது மலேசியாவிற்கு வெளியே"],
 "Search primary institution":["Cari institusi utama","搜索主要院校","முதன்மை நிறுவனத்தைத் தேடுக"],
+"Institution":["Institusi","院校","நிறுவனம்"],
 "Primary institution (optional)":["Institusi utama (pilihan)","主要院校（选填）","முதன்மை நிறுவனம் (விருப்பம்)"],
 "Not selected":["Belum dipilih","未选择","தேர்ந்தெடுக்கவில்லை"],
 "Email":["E-mel","电子邮件","மின்னஞ்சல்"],

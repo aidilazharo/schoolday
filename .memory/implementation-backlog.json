@@ -82,6 +82,7 @@
       "platform": "API + native + web",
       "acceptance": "Verified identities and recovery; no sample credentials in production.",
       "evidence": [
+        "2026-12-20: registration now places Email directly after Full name and uses the localized Institution label across web, Android, and iOS. Browser regression covers narrow form order and the optional offline institution picker; native source checks do not establish native runtime or identity verification.",
         "2026-12-19: disposable PostgreSQL and mock mail verified recovery rolls back when the replacement session insert fails. Existing bearer and browser sessions survived the error, retrying the same code succeeded once and revoked both, and the unrelated account was unaffected. No production or native runtime changed.",
         "2026-12-19: synthetic Chromium verified the shared web code entry accepts pasted formatted six-digit recovery codes, preserves leading zeroes, rejects a longer value instead of truncating it, and waits for explicit verification. The API and all live delivery and native behavior were unchanged.",
         "2026-12-19: synthetic Chromium verified an invalid web recovery email is highlighted before any request, and a corrected email proceeds through the normal recovery flow. API eligibility, account enumeration protections, provider delivery and native validation were unchanged.",
