@@ -32,12 +32,11 @@ const taskPlatforms=t=>{
  if(text.trim()==='all')return [...supportedPlatforms];
  return [...supportedPlatforms].filter(p=>new RegExp(p==='android'?'\\b(android|native)\\b':p==='ios'?'\\b(ios|native)\\b':p==='api'?'\\b(api|server)\\b':'\\bweb\\b').test(text));
 };
-const nextPlatform=t=>taskPlatforms(t).find(p=>!Object.hasOwn(t.autoImplementation?.platforms??{},p));
+const nextPlatform=t=>{const platforms=taskPlatforms(t);return platforms.find(p=>!Object.hasOwn(t.autoImplementation?.platforms??{},p))??(t.implementationStatus==='acceptance_pending'?platforms[0]:undefined)};
 const runnerBlockers=t=>[
  ...(nextPlatform(t)?[]:['platform_out_of_scope']),
- ...(['acceptance_pending','completed'].includes(t.implementationStatus)
-  ?[t.implementationStatus==='completed'?'implementation_completed':'acceptance_pending']:[]),
- ...(['not_started','partial','in_progress'].includes(t.status)||(t.status==='closed_unverified'&&t.implementationStatus==='code_pending')?[]:['status_not_queued']),
+ ...(t.implementationStatus==='completed'?['implementation_completed']:[]),
+ ...(['not_started','partial','in_progress','closed_unverified'].includes(t.status)?[]:['status_not_queued']),
  ...(t.dependsOn.every(d=>done(byId.get(d)))?[]:['prerequisites_unverified']),
 ];
 const ready=b.tasks.filter(t=>!runnerBlockers(t).length).sort((a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id));
@@ -161,7 +160,7 @@ else if(mode==='--explain'){
  const order=(a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
  const unmet=t=>t.dependsOn.filter(d=>!done(byId.get(d)));
  const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,platform:t.platform});
- const action=t=>done(t)?'complete':closed(t)?'closed_unverified':unmet(t).length?'prerequisites':
+ const action=t=>done(t)?'complete':ready.includes(t)?'runner_eligible':closed(t)?'closed_unverified':unmet(t).length?'prerequisites':
   t.status==='blocked'?'blocked':t.status==='in_progress'?'already_in_progress':
   ['acceptance_pending','completed'].includes(t.implementationStatus)?'acceptance_review':
   ready.includes(t)?'runner_eligible':'operator_review';
