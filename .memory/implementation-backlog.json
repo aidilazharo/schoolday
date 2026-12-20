@@ -16,7 +16,7 @@
     "completed": "retain commit and test evidence; regression-passing changes are partial with implementationStatus=acceptance_pending until task-specific acceptance is verified; only verified or released prerequisites unlock work",
     "autoMerge": true,
     "automaticImplementation": "ATGV VSIX attempt retains priority on the shared build runner; Schoolday incident recovery uses its independent lock and exact-main evidence. Recover missing/interrupted publishing jobs with bounded retries; schema-blocked publishing resumes only after verified migration and API readiness. Require independent Linux regression and exact-SHA candidate CI before fast-forwarding main. Never rerun successful releases periodically; record precise infrastructure/credential blockers without bypassing gates.",
-    "scope": "Automatic proposals require per-task autoEligible=true and a supported single platform (web, android or ios), or an explicit automationPlatform for a bounded platform slice. Preserve security, identity, safeguarding, payments, migration, signing and physical-device acceptance gates. No automatic task acceptance. Cross-platform work requires review of all affected clients.",
+    "scope": "All tasks are eligible for assessment and bounded implementation. Completed and acceptance-only tasks are not redeveloped. Dependencies, security, production approvals and independent platform validation remain required. Multi-platform tasks are implemented and validated one platform at a time.",
     "platformCiRepair": true,
     "platformCandidateValidation": true,
     "implementationFirst": "Implementation before task-specific acceptance remains the feature workflow only after production, required CI and publishing recovery are healthy. Track code_pending separately from acceptance_pending and verified/released; retain all authorization, dependency and publication gates."
@@ -105,7 +105,7 @@
         "79d0978cf9f93325346c895a679f96cb753abb1a: iOS restore and periodic validation now ignore stale or cancelled results, including a replaced stored credential; three focused XCTest cases added. Native CI 50328061962 passed iOS simulator build and tests."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Migration-backed browser recovery and expiry passed. Android restore/revalidation coordinator passed isolated Kotlin tests for current and stale revocation and cancellation; native build CI passed; production mail and end-to-end native revocation are not verified.",
       "closure": {
@@ -138,7 +138,7 @@
         "9f5365428897f5190a2e9bff8407ccfb734f48f2: Reproduced exact hosted 50395142423 PostgreSQL 57P01 uncaught test failure in 2/8 concurrent PostgreSQL 18.7 runs on the prior code. Test now waits for ordinary pool backends to disappear and limits forced cleanup to the deliberately lingering synthetic client. Fixed fixture 8/8 concurrent runs, all generated databases removed; exact hosted Database migration checks 50415366772 passed, including disposable backup restore and constraints. No production code or migration changes."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "completed",
       "implementationReview": "Schema, institution scoping, constraints, migration idempotency, backup and rollback/restore passed disposable PostgreSQL tests and PostgreSQL 18 database CI on main.",
       "remaining": "None for schema and migration development. Live migration, managed backup retention or recovery, and privileged deployment remain separate SD-031 work and were not performed."
@@ -161,7 +161,7 @@
         "2026-12-19: disposable PostgreSQL verified one synthetic account acting as a teacher at one institution and an adult student at another. The student role begins at the recorded verification time; revoking the teacher role does not affect the separate student role, and inactive rooms stay hidden. No live school or identity records were used."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
@@ -180,7 +180,7 @@
         "2026-12-19: standalone Chromium preview used only synthetic guardian relationships and matching mock acknowledgements for class-activity consent. An explicit Allow or Withdraw choice was required; unconfirmed updates left the previous state unchanged and successful acknowledgements updated only the selected relationship. No learner details, real consent, deployed UI, authorization changes or client acceptance."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
@@ -200,7 +200,7 @@
         "7509394 (PR #274) merged approved moderation and appeal migrations 031/032; room moderation and appeals routes are present on main. This does not establish full report, block, and appeals acceptance across clients."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "remaining": "Verify full private reporting, block enforcement and audited appeals across web, Android and iOS; keep authorization and safeguarding prerequisites SD-003/004."
     },
@@ -223,7 +223,7 @@
         "Read-only operator inventory now counts device subscriptions, notifications, avatar references, both ends of recorded family/friend links and private conversation involvement. Two API unit tests plus synthetic PGlite checks over all 32 PostgreSQL migrations validated ownership, deduplication, restricted grants and fail-closed behavior."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "remaining": "Secure export fulfillment, protected account erasure and retention sign-off. The merged code does not perform erasure or enable production cleanup."
     },
@@ -284,7 +284,7 @@
         "Automated acceptance on current main: snapshot and real demo UI fixtures verified legacy import, byte-for-byte mirror validation, failed-write rollback, corruption recovery, concurrent initialization, and IndexedDB fallback; no manual test required for this task. No human, physical-device or production-data test was run."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "completed",
       "remaining": "None for SD-009. Broader browser/device offline acceptance is tracked separately under SD-029."
     },
@@ -329,7 +329,7 @@
         "apps/ios/Schoolday/EncryptedOutbox.swift"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationNote": "Ciphertext-only pending outbox on all clients. Secure persistent conversation keys, retention, purge controls and independent security review remain open.",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
@@ -351,7 +351,7 @@
         "2026-12-19: standalone loopback Chromium with a synthetic authenticator exercised standard WebAuthn JSON registration and assertion for the same local credential. Unit tests covered unsupported contexts, exact options, refusal, and cancelling a pending browser operation. Browser results explicitly remain unverified; no server verification, recovery, revocation, session issuance, live sign-in or real device was tested."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-013",
@@ -368,7 +368,7 @@
       "acceptance": "Expiring single-use challenge bound to browser, authenticated approval, anti-replay tests.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-014",
@@ -384,7 +384,7 @@
       "acceptance": "QR refresh, approval status, secure cookies, list and revoke devices.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-015",
@@ -399,7 +399,7 @@
       "acceptance": "Native camera, device authentication, explicit browser approval and revocation.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "remaining": "Private conversation QR input is separate from one-time device linking. Device linking backend, approval flow and physical-device tests remain unimplemented.",
       "closure": {
         "previousStatus": "not_started",
@@ -432,7 +432,7 @@
         "apps/ios/Schoolday/EncryptedOutbox.swift"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationNote": "Durable encrypted sender queue, account/conversation scope, relay idempotency and retry after reopening. Cursor-based sync, durable receive acknowledgments and end-to-end device validation remain open.",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
@@ -469,7 +469,7 @@
         "apps/ios/Schoolday/LiveSchooldayView.swift"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationNote": "PostgreSQL invitation, acceptance, encrypted one-to-one relay, authorization and replay tests. Group chat, WebSocket and push, moderation and physical device tests remain open.",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
@@ -501,7 +501,7 @@
         "apps/ios/Schoolday/NearbyLan.swift"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationNote": "LAN frames use existing privately exchanged conversation key, authenticated AES-GCM and HMAC acknowledgments. Independent protocol review, automatic authenticated key exchange, rotation and revocation remain open.",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
@@ -531,7 +531,7 @@
         "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "closure": {
@@ -565,7 +565,7 @@
         "docs/class-notice-candidate.md"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Default-off private pin API candidate uses current verified class activity access and visible messages; only disposable test schema, not production.",
       "remaining": "Reviewed migration and runtime grants, production gate approval, school-wide announcements, native and web client controls, comments and cross-device/offline synchronization remain open."
@@ -593,7 +593,7 @@
         "Exact 9059a52 hosted workflow 50385743248 passed the Chromium restart and IndexedDB signed-byte checkpoint step."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Local and hosted Chromium verified signed-byte persistence across process restart, stale transaction rejection, and rollback. Production trust pins, a deployed expiry/clock policy, durable app wiring and native consumption remain."
     },
@@ -614,7 +614,7 @@
         "2026-12-19: synthetic Chromium verified that incomplete and contradictory scored quiz replies do not change the displayed balance or grade, retries use the same question and answer, an already-recorded result restores the confirmed balance, and a valid incorrect answer can produce a negative balance. No server grading, teacher permissions or native behavior changed."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
@@ -635,7 +635,7 @@
         "2026-12-19: wallet balance, ranking and activity API now use the same non-cash event sources. A disposable PostgreSQL fixture checked X and O outcomes, wrong answers, ties, truncated recent history, and exclusion of synthetic sandbox credits. No production data, provider, transfer or deployment was used."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
@@ -661,7 +661,7 @@
         "de952c0706caa5f2c5a853491a3cd9c69db79b3f: Native CI 50325004881 passed built Android debug and unsigned release APK scope checks, unsigned release lint, and iOS simulator build and unit tests."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "remaining": "Complete native UI parity against approved live modules on Android and iOS; manifest checks and standard iOS tests do not exercise release navigation.",
       "implementationReview": "Packaged Android debug and unsigned release manifest checks passed. Full Android/iOS release UI scope remains open."
@@ -694,7 +694,7 @@
         "Corrupt saved Web Push JSON now follows the same permanent-invalid cleanup path as other invalid subscriptions. Stubbed provider tests distinguish permanent 404/410 from retryable 429/503; valid delivery path unchanged. API tests 156/156 locally; native transports unchanged."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "remaining": "Device permission requests are independent of provider readiness; production credentials, signed builds, end-to-end push delivery, physical-device permission/revocation tests, per-group mute and additional event triggers remain open.",
       "closure": {
         "previousStatus": "in_progress",
@@ -750,7 +750,7 @@
         "apps/app/src/encryptedOutbox.ts"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "acceptance_pending",
       "implementationNote": "Foreground retry and feature-detected optional wake signaling are implemented. Browser/device verification and the SD-016 prerequisite remain deferred.",
       "implementationReview": "Implementation and internal web tests complete. No background delivery when all app windows are closed is claimed.",
@@ -842,7 +842,7 @@
         "80d6994ce07cae0762318cdc2821f6a7e1d57083: on 2026-12-18 the DigitalOcean app at https://app.schoolday.my/ returned HTTPS 200 and served web v0.0.740 with this exact embedded source SHA; the service worker was served, production /v1/health returned ok, and Web development run 50277249555 passed automated offline launch for root and Pages scopes."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "completed",
       "remaining": "None for SD-030. Cross-browser/device accessibility and wider offline acceptance remain separate under SD-029."
     },
@@ -877,7 +877,7 @@
         "docs/production-spaces.md"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "closure": {
@@ -909,7 +909,7 @@
       "acceptance": "Signed builds, devices, store privacy disclosures, safety controls and release checklist.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "closure": {
@@ -944,7 +944,7 @@
         "docs/production-me.md"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Existing private support queue plus a default-off, consented enum-only web diagnostic, privately referenceable and status-tracked; synthetic PostgreSQL and Chromium verification.",
       "remaining": "Android/iOS structured diagnostic UI and platform acceptance, approved support retention and review policy, and release validation remain open. No diagnostic logs, attachments or automatic personal data collection."
@@ -972,7 +972,7 @@
         "6d9b225a48131c31b4381fe73b84aeba9afa95a9: CLI rejects misspelled options, incompatible modes, empty or duplicate platform choices, and exclusions outside the parallel planner. Reproduced old typo leaving SD-080 in the plan; local regressions and exact Release scheduler backlog job 50358371393 passed. No execution or release policy changed."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "remaining": "Live server synchronization and real approved Codex execution from selection through independent checks, verified merge and publication marker.",
       "implementationStatus": "code_pending",
       "implementationReview": "Read-only planner validates dependency waves, exclusions, and the exact related tasks one verified prerequisite would unlock. Automatic execution, repair, and live release reconciliation remain outside this development slice.",
@@ -1000,7 +1000,7 @@
       "acceptance": "Safety-reviewed Q&A and elections, appeals, no peer punishment automation.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
@@ -1022,7 +1022,7 @@
         "docs/production-messaging.md"
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationNote": "Prior online pairing, foreground NSD/Bonjour discovery and encrypted cross-platform TCP messaging with cloud fallback. Hardware tests, durable offline identity, BLE, web LAN and background transport remain open.",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
@@ -1049,7 +1049,7 @@
       "acceptance": "Legal hardware settings, delivery tests, no claims of phone-native LoRa.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "closure": {
         "previousStatus": "not_started",
         "date": "2026-12-19",
@@ -1078,7 +1078,7 @@
         "External provider meeting scheduling and invitation acceptance implemented across platforms; native media/signaling, TURN, group calls and device verification remain pending."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "closure": {
@@ -1104,12 +1104,12 @@
         "SD-028"
       ],
       "platform": "all",
-      "acceptance": "Superseded 3D scope by SD-090–SD-099; replace all visible Tic-Tac-Toe game entry points with Schoolday World once a playable offline MVP passes cross-platform acceptance; preserve historic game results and point ledger; retain Chess and other unrelated games. Reject new legacy Tic-Tac-Toe sessions after cutover while allowing safe completion of existing matches.",
+      "acceptance": "Superseded 3D scope by SD-090\u2013SD-099; replace all visible Tic-Tac-Toe game entry points with Schoolday World once a playable offline MVP passes cross-platform acceptance; preserve historic game results and point ledger; retain Chess and other unrelated games. Reject new legacy Tic-Tac-Toe sessions after cutover while allowing safe completion of existing matches.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "User requested replacement on 2026-12-16. Track new implementation under SD-090–SD-099; do not claim legacy replacement until acceptance passes."
+      "implementationReview": "User requested replacement on 2026-12-16. Track new implementation under SD-090\u2013SD-099; do not claim legacy replacement until acceptance passes."
     },
     {
       "id": "SD-040",
@@ -1124,7 +1124,7 @@
       "acceptance": "Formal threat model and independent security validation before monetary use.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-041",
@@ -1145,7 +1145,7 @@
         "Study-to-Play source preview: automated browser fixture covers accessible progress, quiz retry, elapsed time on resume, expiry and reset. Preview remains unpublished and does not enforce device restrictions."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "remaining": "Guardian authorization, platform-supported enforcement and essential-access safeguards, plus device acceptance; no enforcement enabled.",
@@ -1176,7 +1176,7 @@
         "2026-12-19: internal Chromium verified local web practice scores are scoped to the signed-in account rather than the shared cookie sentinel. Separate synthetic learners retain their own results across switching and reload, and older unscoped scores are not assigned to anyone. No official grades, live student data, or server writes were used."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
@@ -1198,7 +1198,7 @@
         "Browser calling fixtures cover missing capture/transport APIs, permission denial before incoming acceptance, manual lab signalling, and optional capability probes without experimental transport dependencies."
       ],
       "source": "release-scope audit and architecture plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "acceptance_pending",
       "remaining": "Web diagnostic implementation and internal coverage complete. Wider browser/device compatibility and representative real-call performance are acceptance work; SD-036, SD-038 and SD-039 remain prerequisites. No experimental transport is enabled."
     },
@@ -1228,7 +1228,7 @@
         "docs/sd-044-settlement-verification.md"
       ],
       "source": "User points purchase requirements",
-      "autoEligible": false,
+      "autoEligible": true,
       "remaining": "Provider credentials, actual sandbox testing, verified parent entitlement, native refund/void reconciliation, signed-data trust-chain verification for live Apple events, live settlement and paid entitlement fulfillment.",
       "implementationStatus": "code_pending",
       "implementationReview": "Synthetic settlement tests verify isolation across payment providers. Live payment, refund/webhook reconciliation and production approval remain outside this verification.",
@@ -1258,7 +1258,7 @@
         "2026-12-19: companion disposable PostgreSQL fixture verified fictional request, approval, decline, withdrawal, and current-relationship revocation. Exact retries left the audit count unchanged; conflicts and disallowed actors could not change state. Approval left the separate fixture avatar, balance, fulfillment and ledger unchanged; no verified real guardian, wallet, payments, settlement or app wiring."
       ],
       "source": "User points pricing requirements",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-046",
@@ -1292,7 +1292,7 @@
         "database/contracts/legacy-server-sqlite-postgres.json"
       ],
       "source": "Unified database migration plan",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationNote": "Private text relay added to PostgreSQL runtime. Migration/reconciliation of existing SQLite account data and production backup/restore are still pending.",
       "implementationReview": "Disposable SQLite/PostgreSQL fixture reconciles data and checks all 11 legacy relations for schema drift. Reviewed live-data mapping, import dry-run, and cutover remain.",
@@ -1333,7 +1333,7 @@
         "docs/production-messaging.md"
       ],
       "source": "Production deployment request",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationNote": "Private messaging has independent disabled-by-default deployment switch. Production rollout requires auth, live verification, moderation, privacy and guardian safeguards.",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
@@ -1433,7 +1433,7 @@
         "Room-cache reconciliation also binds the expected account before reading cached IDs; browser account-switch and native bearer isolation have database regression coverage."
       ],
       "source": "Local-first communication storage requirement",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "remaining": "Encrypted cross-platform offline persistence and synchronization, reviewed group encryption and key lifecycle, and cache revocation and purge acceptance."
     },
@@ -1454,7 +1454,7 @@
         "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled."
       ],
       "source": "Local-first communication storage requirement",
-      "autoEligible": false,
+      "autoEligible": true,
       "closure": {
         "previousStatus": "not_started",
         "date": "2026-12-19",
@@ -1481,7 +1481,7 @@
       "acceptance": "Show per-account/per-conversation storage and download progress, adjustable media policy and clear-media controls; retain server ciphertext/authorized objects until recipient sync and defined recovery window, then apply reviewed retention; test multi-device delivery, reinstall, offline access, low storage, revoked accounts and privacy deletion. Never remove shared data solely because one device downloaded it. Proposed remote text/media/undelivered relay expiry 30 days; configurable local text retention 30/90/365 days or until deletion; verified PostgreSQL and Spaces cleanup, backup caveats, offline devices, moderation/legal holds, deletion auditing; no destructive cleanup until acceptance.",
       "evidence": [],
       "source": "Local-first communication storage requirement",
-      "autoEligible": false,
+      "autoEligible": true,
       "closure": {
         "previousStatus": "not_started",
         "date": "2026-12-19",
@@ -1526,7 +1526,7 @@
         "17fadfc8cc349a503a01342f3962dff8d551ac51: Native CI 50335175496 passed the iOS simulator build and unit tests, including both ChatCameraAccessTests. Camera is contextual, offers Settings only for denial, and ignores late responses after navigation or room access loss. Android and web use system capture without new app permissions."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "iOS camera and notification policy suites passed in simulator CI. Browser consent passed synthetic Chromium. Broader camera-picker lifecycle, denial and revocation behavior across all platforms remains open."
     },
@@ -1548,7 +1548,7 @@
         "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
       "closure": {
@@ -1577,7 +1577,7 @@
         "2026-12-19: isolated web preview recorded generated audio in local Chromium, played it only on request, and enforced finish, discard, duration, and byte limits. Synthetic empty/error/late callbacks failed safely; discard and unmount released the draft and owned stream. No microphone, attachment, upload, production wiring, native playback, or live service was used."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-056",
@@ -1596,7 +1596,7 @@
         "2026-12-19: real web composer controls exercised locally with generated PNG/PDF and a mock delivery callback. Tested size/type checks, no-file and invalid replacement, preview URL cleanup, no send control without a callback, and explicit retry after rejection before a confirmed success. No live attachments, OS picker, camera, backend, or service was tested."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete. Source review identified that the iOS room document importer clears its current preview before replacement validation and read finish; fix and exercise on an appropriate iOS test environment."
     },
     {
@@ -1620,7 +1620,7 @@
         "5dd5ad8012581e3107c868ec6d33551e47b5d38b: Native CI 50316082658 passed Android debug build and unit tests, unsigned Android release lint, and iOS simulator build and unit tests."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "remaining": "Complete SD-012 web passkeys. Android debug and unsigned release lint and iOS simulator tests passed. No physical-device verification claimed.",
       "implementationReview": "Exact native builds and unit tests passed; supported web passkeys (SD-012) and their prerequisites remain open.",
@@ -1651,7 +1651,7 @@
         "apps/android/app/src/main/java/com/schoolday/app/NearbyLan.kt"
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "closure": {
@@ -1683,7 +1683,7 @@
         "Manual consent-based adult contacts, opt-in email matching, request/accept/decline/remove/block and search implemented across platforms. Migration 021, end-to-end checks and broader contact sharing remain pending."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-060",
@@ -1702,7 +1702,7 @@
         "2026-12-19: isolated web preview used fixed fictional districts, places and recipients. Local Chromium verified approximate-only payloads by default, explicit exact opt-in, reconfirmation after changes, matching mock acknowledgement, and cancellation ignoring earlier responses. No device location, maps, contacts, real consent, persistence, transport, native access or service was used."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-061",
@@ -1720,7 +1720,7 @@
       "acceptance": "OS-supported scheduled work and background modes only for legitimate use, bounded retries, power/network awareness, no continuous iOS execution promise; test suspension, termination, revocation, reboot and battery.",
       "evidence": [],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false,
+      "autoEligible": true,
       "closure": {
         "previousStatus": "not_started",
         "date": "2026-12-19",
@@ -1745,7 +1745,7 @@
       "acceptance": "Assess regional/platform eligibility and required capabilities; implement supported intents/role/entitlements only if applicable, explicit user selection, secure routing, fallback and real-device tests; no unsupported SMS claims.",
       "evidence": [],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false,
+      "autoEligible": true,
       "closure": {
         "previousStatus": "not_started",
         "date": "2026-12-19",
@@ -1770,7 +1770,7 @@
       "acceptance": "Assess eligible roles/entitlements and system call UI, explicit user selection, secure routing and fallback, preserve supported system emergency calling behavior; physical tests.",
       "evidence": [],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false,
+      "autoEligible": true,
       "closure": {
         "previousStatus": "not_started",
         "date": "2026-12-19",
@@ -1795,7 +1795,7 @@
       "acceptance": "ActivityKit for supported ongoing user-visible activity, generic privacy-preserving content, explicit lifecycle start/update/end, no sensitive lock-screen information, device tests.",
       "evidence": [],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false,
+      "autoEligible": true,
       "closure": {
         "previousStatus": "not_started",
         "date": "2026-12-19",
@@ -1822,7 +1822,7 @@
       "acceptance": "Supported App Intents/system assistant actions; confirmation/authentication for sensitive actions, no automatic contact/message disclosure, safe fallback and device tests.",
       "evidence": [],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false,
+      "autoEligible": true,
       "closure": {
         "previousStatus": "not_started",
         "date": "2026-12-19",
@@ -1850,7 +1850,7 @@
       "acceptance": "Select authenticated available transport according to connectivity, opt-in and capabilities: Wi-Fi/BLE, supported internet peer route or API, durable offline queue; no unauthenticated fallback, idempotent delivery, bounded retries and cross-platform tests. Integrate authenticated nearby Wi-Fi/BLE with internet relay and durable retry; no assumption background delivery or offline group support is complete. Prefer authenticated nearby Wi-Fi for bulk attachments, Bluetooth for discovery or supported smaller transfers, API relay fallback when available; resume without duplicates.",
       "evidence": [],
       "source": "2026-12-12 cross-platform permission and communication audit",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-067",
@@ -1868,7 +1868,7 @@
         "API and web/iOS/Android ranking changes and integration assertions in this revision; full CI and production acceptance pending."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
@@ -1890,7 +1890,7 @@
         "2026-12-20: isolated projection of fictional cohort rows returned only aliases, ranks and activity points. Unit tests verified deterministic ties, denied preflight, mismatched rows, no fallback, and a membership change or revocation during loading. No identifiable profile, verified real membership, API wiring, native client or live service."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
@@ -1912,7 +1912,7 @@
         "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
@@ -1933,7 +1933,7 @@
         "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
@@ -1955,7 +1955,7 @@
         "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
     {
@@ -1975,7 +1975,7 @@
         "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-073",
@@ -1994,7 +1994,7 @@
         "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-074",
@@ -2025,7 +2025,7 @@
         "211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19: Web CI 50343579741 passed Chromium joined-chat crest mismatch and initials fixtures; native CI 50343579670 passed Android debug build and unit suite and the iOS simulator build and named exact-ID crest test."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Joined chats choose bundled crests by institution ID only. Aliases remain searchable, and missing artwork shows initials. Expanded authorised artwork and production migration verification remain open.",
       "closure": {
@@ -2054,7 +2054,7 @@
       "acceptance": "Cursor-based pagination and sync, durable per-device acknowledgements, idempotent outbox and retry, push signals not message payload, authenticated access, membership revocation, offline recovery and cross-device validation. Maintain per-device and per-origin gap-aware sync inventories, authenticated immutable message IDs and receipts compatible with peer replication and later cloud reconciliation.",
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-076",
@@ -2073,7 +2073,7 @@
       "acceptance": "Optional encrypted backup with recovery key, consent and retention, account isolation, restore verification; no recovery promise after relay expiry without backup.",
       "evidence": [],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
-      "autoEligible": false
+      "autoEligible": true
     },
     {
       "id": "SD-077",
@@ -2100,7 +2100,7 @@
         "Reference bounded inventory delta planner and synthetic tests: apps/api/src/group-sync-plan.mjs and apps/api/tests/group-sync-plan.test.mjs. No device transport or authorization integration; CI and physical-device acceptance pending."
       ],
       "source": "2026-12-12 user requirement: automatically sync missing group messages and photos/videos between nearby phones over Wi-Fi or Bluetooth",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "closure": {
@@ -2131,7 +2131,7 @@
         "Version-aware API and local public directory cache source changes; API negotiation test. Sub-group service and offline auth remain unfinished."
       ],
       "source": "2026-12-12 local institutions and sub-group catalogue requirement",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "closure": {
@@ -2163,7 +2163,7 @@
         "Updated client registration advertises default institution titles; server preserves existing device/account privacy decisions, legacy client fallback and cross-account reset. Primary switch replaced by optional collapsed privacy action. Source and regression assertions; device acceptance pending."
       ],
       "source": "2026-12-12 institution name and logo notification requirement",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "closure": {
@@ -2191,7 +2191,7 @@
       "evidence": [
         "Android branded icon resources, manifest and independent authorized listing job update; store review and actual device acceptance pending."
       ],
-      "autoEligible": false,
+      "autoEligible": true,
       "source": "2026-12-12 Android screenshots",
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
@@ -2222,7 +2222,7 @@
         "2026-12-19: web startup service status retries sooner with bounded jitter, makes no requests while offline, rechecks on return, and keeps last confirmed readiness. Synthetic Chromium and timer unit tests verified recovery with no login write or live API call.",
         "Startup retry and service state preservation changes; exact screenshot error and live production root cause not verified."
       ],
-      "autoEligible": false,
+      "autoEligible": true,
       "source": "2026-12-12 intermittent opening failure",
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
@@ -2254,7 +2254,7 @@
         "2026-12-19: local Chromium showed late permission prompts and subscription lookups are ignored after the signed-in notification UI unmounts. Both Settings and onboarding keep existing consent/revocation behavior; no OS prompt, provider, or live registration was used.",
         "Notification onboarding implemented in source; consolidated permission dashboard and other contextual permission flows pending."
       ],
-      "autoEligible": false,
+      "autoEligible": true,
       "source": "2026-12-12 permission request",
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
@@ -2284,7 +2284,7 @@
         "Chat composer quiz draft templates"
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
@@ -2307,7 +2307,7 @@
         "Attachment grid and validated creator forms; no schema or points changes."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
@@ -2333,7 +2333,7 @@
         "Added interactive poll creation and vote rendering to Android and web alongside iOS; migration 018 and new builds required. User real-device screenshots are defect evidence for prior release, not pass evidence for this revision."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
@@ -2354,7 +2354,7 @@
         "Migration 015 and iOS controlled test path; fail-closed scan and group membership checks. Not production enabled."
       ],
       "source": "2026-12-12 chat quiz/event/poll and media points requirement",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "closure": {
@@ -2386,7 +2386,7 @@
         "Added regression tests for notice-confirmed adult-list default and preserved opt-outs; deployment configuration not verified."
       ],
       "source": "2026-12-12 profile and registration improvements",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete."
     },
@@ -2406,7 +2406,7 @@
         "Private identity preview endpoint and UI, official JPN state mapping, synthetic tests"
       ],
       "source": "2026-12-12 profile and registration improvements",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates."
     },
@@ -2425,7 +2425,7 @@
         "Native and web text wordmark, profile notification entry"
       ],
       "source": "2026-12-12 profile and registration improvements",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
       "closure": {
@@ -2474,7 +2474,7 @@
         "cf24d6151712d1e43ec95d5c7d36505b87dc8bda: Standalone test-only World bundle passed Chromium WebGL and obstacle practice under both simulated Android/iOS asset path prefixes with zero external or missing requests; 12 World units passed. Production entry, native apps, release settings and Tic-Tac-Toe unchanged."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Local World bundle proven in two synthetic native paths; actual APK/.app assets, embedded origin, runtime integration and cutover remain open.",
       "closure": {
@@ -2504,7 +2504,7 @@
         "2026-12-19: local Chromium verified keyboard avatar preset selection, reload persistence and safe defaults for invalid storage in the standalone offline World fixture. Unit tests covered bounded storage records and denied storage. Shipped app entry points do not opt in; no online, native-device or publication acceptance was performed."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
     },
@@ -2524,7 +2524,7 @@
         "2026-12-19: standalone Block Bridge fixture added a fixed 4x4 local challenge with quota, exact-pattern completion and memory-only checkpoints. Unit tests and local Chromium verified keyboard moves, out-of-bounds and quota rejection, canonical saved cells, explicit restore and reload reset. No rewards, external assets, app routing, native, multiplayer, or real service."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
     },
@@ -2543,7 +2543,7 @@
         "2026-12-19: synthetic Chromium verified that withdrawing the existing games demo eligibility closes pending and active connections, clears room state, ignores stale callbacks, and returns to playable local mode without reconnecting automatically. No admission rule, live service, actual age verification, device acceptance, public matchmaking or moderation review changed."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
     },
@@ -2561,7 +2561,7 @@
       "acceptance": "Colyseus WebSocket rooms with existing Schoolday auth, server authority, institution membership checks, reconnect, anti-cheat, no TURN dependency; load and abuse tests; offline single player remains usable.",
       "evidence": [],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
     },
@@ -2579,7 +2579,7 @@
       "acceptance": "Integrate existing wallet with idempotent server-validated rewards, no client-trusted offline credit, no paid random items, gambling, cash-out or pay-to-win; preserve legacy ledger; independent wallet and safeguarding review.",
       "evidence": [],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
     },
@@ -2597,7 +2597,7 @@
       "acceptance": "Offline drag/drop block and terrain editor, validated versioned JSON rules, undo/redo, local preview, asset allowlist and quotas; no arbitrary user code.",
       "evidence": [],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
     },
@@ -2614,7 +2614,7 @@
       "acceptance": "Constrained visual logic and moderated AI-generated draft worlds, schema validation, no arbitrary code, protect minors' data, manual approval.",
       "evidence": [],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
     },
@@ -2633,7 +2633,7 @@
       "acceptance": "Private drafts, teacher review and moderation before catalogue publication, reporting/takedown, permissions, versioning and safe collaboration.",
       "evidence": [],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory."
     },
@@ -2651,7 +2651,7 @@
       "acceptance": "Web Android iOS device acceptance, memory/battery/frame rate/load/security regression, offline sync, orientations, accessibility, store compliance; release gates and release.json/RELEASE_NOTES.md reflect actual commits; no false completion.",
       "evidence": [],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
       "closure": {
@@ -2684,7 +2684,7 @@
         "Exact 2c3bc68 Native build checks 50388713114 passed Android and the iOS simulator suite, including both expired-timer and stale-progress regressions."
       ],
       "source": "User requested Dynamic Island support",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "acceptance_pending",
       "implementationReview": "Native CI passed stale and expired presentation tests. Signed widget rendering, background lifecycle, and physical-device behavior were not verified.",
       "closure": {
@@ -2710,7 +2710,7 @@
       "acceptance": "Connect actual WebRTC/CallKit call lifecycle and real classroom session events; no placeholder or external call claims.",
       "evidence": [],
       "source": "User requested Dynamic Island support",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending"
     },
     {
@@ -2726,7 +2726,7 @@
       "acceptance": "APNs ActivityKit token lifecycle and authorized remote game/event updates; real byte progress for uploads, background reconciliation and Android equivalent; adapt to Schoolday World.",
       "evidence": [],
       "source": "User requested Dynamic Island support",
-      "autoEligible": false,
+      "autoEligible": true,
       "implementationStatus": "code_pending",
       "closure": {
         "previousStatus": "not_started",
