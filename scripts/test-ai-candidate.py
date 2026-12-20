@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Offline exact-candidate pack tests. No provider requests, pushes or real branches."""
 import base64
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -28,16 +29,24 @@ class CandidatePackTests(unittest.TestCase):
         self.path = self.source/'apps/app/src/Example.ts'
         self.path.parent.mkdir(parents=True)
         self.path.write_text('export const count = 1;\n')
+        self.shared=self.source/'apps/ios/LiveActivityShared/SchooldayActivityAttributes.swift'
+        self.widget=self.source/'apps/ios/SchooldayLiveActivityWidget/SchooldayLiveActivityWidget.swift'
+        for file in (self.shared,self.widget):
+            file.parent.mkdir(parents=True,exist_ok=True)
+            file.write_text('let value = 1\n')
+        tracker=self.source/'.memory/implementation-backlog.json'
+        tracker.parent.mkdir()
+        tracker.write_text(json.dumps({'tasks':[{'id':'SD-101','title':'Native voice/video call and PdPR Live Activities','platform':'iOS'}]}))
         git(self.source, 'add', '.')
         git(self.source, 'commit', '-m', 'Base')
         self.base = git(self.source, 'rev-parse', 'HEAD').decode().strip()
 
-    def candidate(self, path=None):
+    def candidate(self, path=None, message='Candidate'):
         target = path or self.path
         target.parent.mkdir(parents=True, exist_ok=True)
         target.write_text('export const count = 2;\n')
         git(self.source, 'add', '.')
-        git(self.source, 'commit', '-m', 'Candidate')
+        git(self.source, 'commit', '-m', message)
         candidate = git(self.source, 'rev-parse', 'HEAD').decode().strip()
         pack = git(self.source, 'pack-objects', '--stdout', '--revs', '--thin',
                    data=(candidate+'\n^'+self.base+'\n').encode())
@@ -89,6 +98,37 @@ class CandidatePackTests(unittest.TestCase):
         work,result=self.verify(candidate,pack)
         self.assertNotEqual(result.returncode,0)
         self.assertEqual(git(work,'rev-parse','HEAD').decode().strip(),self.base)
+
+    def test_sd101_shared_and_widget_scope_accepts_coordinated_existing_files(self):
+        self.shared.write_text('let value = 2\n')
+        self.widget.write_text('let value = 2\n')
+        git(self.source,'add','.')
+        git(self.source,'commit','-m','fix: bounded idle backlog SD-101')
+        candidate=git(self.source,'rev-parse','HEAD').decode().strip()
+        pack=git(self.source,'pack-objects','--stdout','--revs','--thin',
+                 data=(candidate+'\n^'+self.base+'\n').encode())
+        work,result=self.verify(candidate,base64.b64encode(pack).decode(),platform='ios')
+        self.assertEqual(result.returncode,0,result.stderr)
+        self.assertEqual(git(work,'rev-parse','HEAD').decode().strip(),candidate)
+
+    def test_sd101_shared_scope_rejects_other_task(self):
+        candidate,pack=self.candidate(self.shared,'fix: bounded idle backlog SD-100')
+        work,result=self.verify(candidate,pack,platform='ios')
+        self.assertNotEqual(result.returncode,0)
+        self.assertEqual(git(work,'rev-parse','HEAD').decode().strip(),self.base)
+
+    def test_sd101_scope_rejects_other_widget_file(self):
+        candidate,pack=self.candidate(self.widget.parent/'Other.swift','fix: bounded idle backlog SD-101')
+        work,result=self.verify(candidate,pack,platform='ios')
+        self.assertNotEqual(result.returncode,0)
+
+    def test_sd101_scope_rejects_new_extra_file(self):
+        git(self.source,'rm',str(self.shared.relative_to(self.source)))
+        git(self.source,'commit','-m','Fixture removes existing file')
+        self.base=git(self.source,'rev-parse','HEAD').decode().strip()
+        candidate,pack=self.candidate(self.shared,'fix: bounded idle backlog SD-101')
+        work,result=self.verify(candidate,pack,platform='ios')
+        self.assertNotEqual(result.returncode,0)
 
 
 if __name__=='__main__':

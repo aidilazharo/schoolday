@@ -2,6 +2,7 @@
 """Verify a bounded exact candidate pack in the main-triggered, read-only CI job."""
 import base64
 import binascii
+import json
 import os
 import re
 import subprocess
@@ -10,6 +11,10 @@ import sys
 SHA = re.compile(r'[a-f0-9]{40}')
 MAX_PACK_B64 = 60000
 MAX_CHANGED_BYTES = 256 * 1024
+SD101_IOS_EXTRA = frozenset((
+    "apps/ios/LiveActivityShared/SchooldayActivityAttributes.swift",
+    "apps/ios/SchooldayLiveActivityWidget/SchooldayLiveActivityWidget.swift",
+))
 
 
 def git(*args, data=None):
@@ -21,7 +26,7 @@ def git(*args, data=None):
     ).stdout
 
 
-def permitted(path, platform):
+def permitted(path, platform, task_id=None):
     parts = path.split('/')
     if any(p in ('', '.', '..') or p.startswith('.') for p in parts):
         return False
@@ -45,6 +50,8 @@ def permitted(path, platform):
         return False
     if platform == 'android':
         return bool(re.fullmatch(r'apps/android/app/src/main/java/com/schoolday/app/[A-Za-z0-9_./-]+\.kt', path))
+    if task_id == 'SD-101' and path in SD101_IOS_EXTRA:
+        return True
     return bool(re.fullmatch(r'apps/ios/Schoolday/[A-Za-z0-9_./-]+\.swift', path))
 
 
@@ -75,10 +82,24 @@ def verify(base, candidate, platform, encoded, event_sha, event_ref):
     rows = git('diff-tree', '--no-commit-id', '-r', '--no-renames', '--name-status', '-z', base, candidate).split(b'\0')
     if not rows or rows[-1] != b'' or (len(rows)-1) % 2 or not 1 <= (len(rows)-1)//2 <= 20:
         raise ValueError('Invalid candidate diff')
+    # A trusted runner-generated candidate subject binds the exceptional scope
+    # to SD-101, and the task must exist on the exact dispatched main base.
+    task_id = None
+    if platform == 'ios' and any(rows[i+1].decode() in SD101_IOS_EXTRA for i in range(0,len(rows)-1,2)):
+        if git('show','-s','--format=%s',candidate).decode().strip() != 'fix: bounded idle backlog SD-101':
+            raise ValueError('Live Activity source scope requires SD-101')
+        raw = git('show',base+':.memory/implementation-backlog.json')
+        if len(raw)>4_000_000:
+            raise ValueError('Oversized task tracker')
+        tracker=json.loads(raw)
+        matches=[t for t in tracker.get('tasks',[]) if isinstance(t,dict) and t.get('id')=='SD-101']
+        if len(matches)!=1 or matches[0].get('title')!='Native voice/video call and PdPR Live Activities' or matches[0].get('platform')!='iOS':
+            raise ValueError('SD-101 not present on exact main')
+        task_id='SD-101'
     size = 0
     for i in range(0, len(rows)-1, 2):
         action, path = rows[i], rows[i+1].decode()
-        if action not in (b'A', b'M') or not permitted(path, platform):
+        if action not in (b'A', b'M') or (path in SD101_IOS_EXTRA and action != b'M') or not permitted(path, platform, task_id):
             raise ValueError('Out-of-scope candidate change')
         before, after = entry(base, path), entry(candidate, path)
         if after is None or after[0] != (before[0] if before else '100644') or (action == b'M') != bool(before):
