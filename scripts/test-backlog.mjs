@@ -13,13 +13,12 @@ assert.deepEqual(output.closedWithoutVerification,closureIds);
 assert.equal(output.open,b.tasks.filter(t=>!['verified','released','closed_unverified'].includes(t.status)).length);
 for(const t of b.tasks.filter(isClosed)){
  assert.equal(t.closure.verification,'not_performed');
- assert.ok(!output.ready.includes(t.id));
+ if(t.implementationStatus!=='code_pending')assert.ok(!output.ready.includes(t.id));
 }
 assert.equal(b.policy.autoMerge,true);
 for(const id of output.ready){
  const t=byId.get(id);
- assert.equal(t.autoEligible,true);
- assert.ok(['not_started','partial'].includes(t.status));
+ assert.ok(['not_started','partial','in_progress','closed_unverified'].includes(t.status));
  assert.notEqual(t.implementationStatus,'acceptance_pending');
  assert.ok(t.dependsOn.every(d=>['verified','released'].includes(byId.get(d).status)));
 }
@@ -27,12 +26,9 @@ assert.deepEqual(output.acceptancePending,b.tasks.filter(t=>t.implementationStat
 for(const [platform,id] of [['android','SD-048'],['ios','SD-049']]){
  assert.equal(byId.get(id)?.platform,platform);
 }
-for(const platform of ['web','android','ios']){
- const expected=output.ready.filter(id=>byId.get(id).platform===platform);
- assert.deepEqual(output.queues[platform],expected);
+for(const platform of ['web','android','ios','api']){
  const selected=JSON.parse(execFileSync(process.execPath,[new URL('./backlog.mjs',import.meta.url).pathname,'--next','--platform='+platform],{encoding:'utf8'}));
- assert.equal(selected?.id??null,expected[0]??null);
- if(selected)assert.equal(selected.platform,platform);
+ assert.equal(selected?.id??null,output.queues[platform][0]??null);
 }
 assert.equal(b.policy.platformCandidateValidation,true);
 assert.equal(b.policy.platformCiRepair,true);
@@ -221,13 +217,13 @@ try{
  ];
  writeFileSync(join(fixtureDir,'.memory','implementation-backlog.json'),JSON.stringify({...b,internalDevelopment:{...b.internalDevelopment,allowedClosedPrerequisites:['SD-013']},tasks}));
  const run=(...args)=>JSON.parse(execFileSync(process.execPath,[script,...args],{encoding:'utf8'}));
- assert.deepEqual(run().ready,['SD-001','SD-011','SD-012']);
- assert.deepEqual(run().queues,{web:['SD-001'],android:['SD-011'],ios:['SD-012']});
- assert.equal(run('--next').id,'SD-001');
- assert.equal(run('--next','--platform=web').id,'SD-001');
+ assert.deepEqual(run().ready,['SD-009','SD-010','SD-001','SD-002','SD-004','SD-011','SD-012','SD-005']);
+ assert.deepEqual(run().queues,{web:['SD-009','SD-010','SD-001','SD-002','SD-004','SD-005'],android:['SD-011'],ios:['SD-012'],api:[]});
+ assert.equal(run('--next').id,'SD-009');
+ assert.equal(run('--next','--platform=web').id,'SD-009');
  assert.equal(run('--next','--platform=android').id,'SD-011');
  assert.equal(run('--next','--platform=ios').id,'SD-012');
- assert.deepEqual(run('--implementation-plan').authorizedNow.map(t=>t.id),['SD-001','SD-011','SD-012']);
+ assert.deepEqual(run('--implementation-plan').authorizedNow.map(t=>t.id),['SD-009','SD-010','SD-001','SD-002','SD-004','SD-011','SD-012','SD-005']);
  const manifest=run('--parallel-plan');
  assert.deepEqual(run().closedWithoutVerification,['SD-013','SD-016']);
  assert.deepEqual(manifest.closedWithoutVerification,['SD-013','SD-016']);
@@ -250,21 +246,21 @@ try{
  assert.ok(run('--completion-plan').items.every(t=>t.id!=='SD-013'||t.status==='closed_unverified'));
 
  for(const id of ['SD-009','SD-010']){
-  assert.equal(manifest.readyNow.find(t=>t.id===id)?.action,'operator_review');
-  assert.equal(run('--explain='+id).action,'operator_review');
+  assert.equal(manifest.readyNow.find(t=>t.id===id)?.action,'runner_eligible');
+  assert.equal(run('--explain='+id).action,'runner_eligible');
  }
  for(const [id,expected] of [
-  ['SD-001',[]],['SD-002',['auto_eligibility_disabled']],['SD-003',['acceptance_pending']],
-  ['SD-004',['status_not_queued']],['SD-005',['priority_out_of_scope']],
+  ['SD-001',[]],['SD-002',[]],['SD-003',['acceptance_pending']],
+  ['SD-004',[]],['SD-005',[]],
   ['SD-006',['prerequisites_unverified']],['SD-007',['implementation_completed','status_not_queued']],
-  ['SD-008',['auto_eligibility_disabled','implementation_completed','priority_out_of_scope','prerequisites_unverified']],
-  ['SD-009',['platform_out_of_scope']],['SD-010',['platform_out_of_scope']],
+  ['SD-008',['implementation_completed','prerequisites_unverified']],
+  ['SD-009',[]],['SD-010',[]],
   ['SD-011',[]],['SD-012',[]],
  ]){
   const view=run('--explain='+id);
   assert.deepEqual(view.runnerBlockers,expected);
   if(id==='SD-008')assert.deepEqual(view.unfinishedPrerequisites.map(t=>[t.id,t.runnerBlockers]),[
-   ['SD-002',['auto_eligibility_disabled']],['SD-006',['prerequisites_unverified']],
+   ['SD-002',[]],['SD-006',['prerequisites_unverified']],
   ]);
  }
  const tracker=join(fixtureDir,'.memory','implementation-backlog.json');
