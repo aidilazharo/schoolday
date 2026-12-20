@@ -1,8 +1,6 @@
-name: Codex candidate checks
-run-name: Codex candidate ${{ inputs.platform }} ${{ github.sha }}
+name: AI candidate checks
+run-name: AI candidate ${{ inputs.platform }} ${{ inputs.candidateSha }}
 on:
-  pull_request:
-    branches: [main]
   workflow_dispatch:
     inputs:
       platform:
@@ -10,6 +8,18 @@ on:
         required: true
         type: choice
         options: [web, android, ios, api]
+      baseSha:
+        description: Exact main revision for this candidate
+        required: true
+        type: string
+      candidateSha:
+        description: Exact candidate commit verified before executing tests
+        required: true
+        type: string
+      candidatePack:
+        description: Bounded base64 Git object pack; no remote candidate branch
+        required: true
+        type: string
 permissions:
   contents: read
 env:
@@ -18,9 +28,7 @@ env:
   SCHOOLDAY_WEB_PATH: /
 jobs:
   web:
-    if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex-validation/')) ||
-      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'web')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.platform == 'web'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -28,6 +36,13 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Verify exact candidate
+        env:
+          CANDIDATE_BASE: ${{ inputs.baseSha }}
+          CANDIDATE_SHA: ${{ inputs.candidateSha }}
+          CANDIDATE_PLATFORM: ${{ inputs.platform }}
+          CANDIDATE_PACK: ${{ inputs.candidatePack }}
+        run: python3 scripts/verify-ai-candidate.py
       - run: python3 scripts/generate-database-schema.py --check
       - uses: actions/setup-python@v5
         with:
@@ -70,22 +85,27 @@ jobs:
           node scripts/check-chat-entry-bundle.mjs "$bundle/.vite/manifest.json"
       - name: Offline shell and chat checks
         working-directory: apps/app
-        if: github.event_name == 'pull_request'
         run: |
           env -u VITE_SCHOOLDAY_API_URL npm run build:production
           node scripts/check-offline-shell.mjs
           env -u VITE_SCHOOLDAY_API_URL npm run build
           SCHOOLDAY_WEB_PATH=/schoolday/ node scripts/check-offline-shell.mjs
   api:
-    if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex-validation/')) ||
-      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'api')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.platform == 'api'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact candidate
+        env:
+          CANDIDATE_BASE: ${{ inputs.baseSha }}
+          CANDIDATE_SHA: ${{ inputs.candidateSha }}
+          CANDIDATE_PLATFORM: ${{ inputs.platform }}
+          CANDIDATE_PACK: ${{ inputs.candidatePack }}
+        run: python3 scripts/verify-ai-candidate.py
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -98,15 +118,21 @@ jobs:
           npm --prefix apps/signalling install --no-audit --no-fund
           npm --prefix apps/signalling test
   android:
-    if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex-validation/')) ||
-      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'android')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.platform == 'android'
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact candidate
+        env:
+          CANDIDATE_BASE: ${{ inputs.baseSha }}
+          CANDIDATE_SHA: ${{ inputs.candidateSha }}
+          CANDIDATE_PLATFORM: ${{ inputs.platform }}
+          CANDIDATE_PACK: ${{ inputs.candidatePack }}
+        run: python3 scripts/verify-ai-candidate.py
       - run: python3 scripts/generate-database-schema.py --check
       - uses: actions/setup-python@v5
         with:
@@ -124,15 +150,21 @@ jobs:
       - name: Android debug build and unit tests
         run: gradle -p apps/android :app:assembleDebug :app:testDebugUnitTest
   ios:
-    if: >-
-      (github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && startsWith(github.head_ref, 'codex-validation/')) ||
-      (github.event_name == 'workflow_dispatch' && startsWith(github.ref, 'refs/heads/codex-validation/') && inputs.platform == 'ios')
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.platform == 'ios'
     runs-on: xcode-27
     timeout-minutes: 40
     steps:
       - uses: actions/checkout@v4
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Verify exact candidate
+        env:
+          CANDIDATE_BASE: ${{ inputs.baseSha }}
+          CANDIDATE_SHA: ${{ inputs.candidateSha }}
+          CANDIDATE_PLATFORM: ${{ inputs.platform }}
+          CANDIDATE_PACK: ${{ inputs.candidatePack }}
+        run: python3 scripts/verify-ai-candidate.py
       - run: python3 scripts/generate-database-schema.py --check
       - name: Test iOS SDK validation rules
         run: python3 scripts/test-ios-sdk.py

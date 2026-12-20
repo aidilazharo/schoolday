@@ -3,6 +3,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -15,6 +16,7 @@ jobs:
       - name: Check native pilot release scope
         run: python3 scripts/test-native-pilot-scope.py
 
+      - run: python3 scripts/test-ai-candidate.py
       - run: node scripts/test-backlog.mjs && node scripts/backlog.mjs --next
   standalone-web:
     runs-on: ubuntu-latest
