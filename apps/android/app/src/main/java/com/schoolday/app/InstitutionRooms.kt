@@ -53,7 +53,8 @@ import org.json.JSONObject
 import java.util.UUID
 
 // Presentation only: IDs and original searchable names are retained.
-internal fun institutionDisplayName(name:String):String {
+internal fun institutionDisplayName(rawName:String):String {
+    val name=RegistrationInstitutionNames.display(rawName)
     val suffix=Regex("""\s+\(([A-Za-z0-9]{2,12})\)\s*$""").find(name)?:return name
     val base=name.substring(0,suffix.range.first).trimEnd()
     val short=suffix.groupValues[1].uppercase(java.util.Locale.ROOT)
@@ -61,8 +62,8 @@ internal fun institutionDisplayName(name:String):String {
     val known=setOf("UITM","UTEM","UNIMAP","UNISZA","UNIMAS","UMK","UPNM","UPSI","USIM","UUM","UMS","UTHM","UMT","UTAR","IIUM","UIAM","MMU")
     return if(short==initials||short in known)base else name
 }
-private data class InstitutionRoom(val id:String,val name:String,val institutionId:String,val institutionName:String,val role:String,val canPost:Boolean,val logoKey:String,val lastMessage:RoomLine?=null){
-    val logoChannel:String get()=when(logoKey){"sk"->"school";"smk"->"secondary";"um"->"university";else->liveInstitutionLogoChannel(institutionId)}
+private data class InstitutionRoom(val id:String,val name:String,val institutionId:String,val institutionName:String,val role:String,val canPost:Boolean,val lastMessage:RoomLine?=null){
+    val logoChannel:String get()=liveInstitutionLogoChannel(institutionId)
 }
 private data class RoomReaction(val emoji:String,val count:Int,val mine:Boolean)
 private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String,val created:Long,val reactions:List<RoomReaction> = emptyList())
@@ -109,8 +110,9 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         val joined=rooms.filter{it.id.startsWith("community-")}.map{it.institutionId}.toSet()
         if(rows==null||search.trim().length<2)emptyList() else (0 until rows.length()).asSequence().map{rows.getJSONObject(it)}.filter{
             val name=it.optString("name")
-            val alias=name.lowercase().replace("sekolah menengah kebangsaan ","smk ").replace("sekolah kebangsaan ","sk ").replace("sekolah jenis kebangsaan (c) ","sjkc ").replace("sekolah jenis kebangsaan (t) ","sjkt ")
-            it.optString("id") !in joined && (name+" "+alias+" "+name.replace("SJK(C)","SJKC",ignoreCase=true).replace("SJK(T)","SJKT",ignoreCase=true)+" "+it.optString("canonicalName")+" "+it.optString("state")+" "+it.optString("code")).contains(search.trim(),ignoreCase=true)
+            val query=search.trim()
+            it.optString("id") !in joined && (RegistrationInstitutionNames.matches(it.optString("id"),name,it.optString("canonicalName"),query) ||
+                (name+" "+it.optString("canonicalName")+" "+it.optString("state")+" "+it.optString("code")).contains(query,ignoreCase=true))
         }.take(250).toList()
     }
     LaunchedEffect(token,enabled,refresh){
@@ -119,7 +121,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             pendingJoins=LiveJoinQueue.pending(context,token)
             try{
                 val a=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms")
-                rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optString("logoKey",""),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
+                rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
                 if(rooms.none{it.id==selected})selected=""
                 error=""
             }catch(e:CancellationException){throw e}catch(e:Exception){if(e is LiveHttpError&&(e.status==401||e.status==403)){rooms=emptyList();selected=""};error=""}
@@ -129,7 +131,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     val current=rooms.firstOrNull{it.id==selected}
     LaunchedEffect(current?.id){onThreadChanged(current!=null)}
     DisposableEffect(Unit){onDispose{onThreadChanged(false)}}
-    val visible=rooms.filter{(it.name+" "+it.institutionName+" "+it.role).contains(search.trim(),ignoreCase=true)}.sortedWith(compareByDescending<InstitutionRoom>{it.lastMessage?.created?:0L}.thenBy{it.institutionName}.thenBy{it.name}.thenBy{it.id})
+    val visible=rooms.filter{(it.name+" "+it.institutionName+" "+it.role).contains(search.trim(),ignoreCase=true)||RegistrationInstitutionNames.matches(it.institutionId,it.institutionName,"",search)}.sortedWith(compareByDescending<InstitutionRoom>{it.lastMessage?.created?:0L}.thenBy{it.institutionName}.thenBy{it.name}.thenBy{it.id})
     BoxWithConstraints(modifier.fillMaxWidth()){
         val wide=maxWidth>=768.dp
         val sidebarWidth=(maxWidth*0.32f).coerceIn(250.dp,390.dp)
@@ -137,7 +139,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         Row(Modifier.fillMaxSize()){
             if(wide||current==null){
                 Column(if(wide)Modifier.width(sidebarWidth).fillMaxHeight() else Modifier.fillMaxSize()){
-                    OutlinedTextField(search,{search=it},label={Text("Search groups or institutions")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),shape=RoundedCornerShape(12.dp),trailingIcon={if(search.isNotEmpty())TextButton(onClick={search=""},modifier=Modifier.semantics{contentDescription="Clear search"}){Text("×")}})
+                    OutlinedTextField(search,{search=it},label={Text("Search groups or institutions")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(12.dp).focusRequester(focus),shape=RoundedCornerShape(12.dp),trailingIcon={if(search.isNotEmpty())ChatTool("close","Clear search",onClick={search=""})})
                     if(!enabled)Text("Institution rooms are not currently enabled.",modifier=Modifier.padding(16.dp))
                     else if(loading)Text("Loading rooms…",modifier=Modifier.padding(16.dp))
                     else if(error.isNotEmpty())Text(error,modifier=Modifier.padding(16.dp))
@@ -345,7 +347,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=4.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
             if(onBack!=null)TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription="Back to chats"}){Text("‹",color=Color(0xFF087A54),style=MaterialTheme.typography.headlineMedium)}
             GroupAvatar(room.logoChannel,institutionDisplayName(room.institutionName),36.dp)
-            Column(Modifier.weight(1f)){Text(if(room.id.startsWith("community-"))institutionDisplayName(room.name).uppercase() else room.name,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis);Text("Group chat",style=MaterialTheme.typography.labelSmall)}
+            Column(Modifier.weight(1f)){
+                Text(
+                    if(room.id.startsWith("community-")) institutionDisplayName(room.name).uppercase() else room.name,
+                    modifier=Modifier.semantics { heading() },
+                    fontWeight=FontWeight.Bold
+                )
+                Text("Group chat",style=MaterialTheme.typography.labelSmall)
+            }
             ChatTool("phone","Voice call",onClick={unavailable="Voice calls"})
             ChatTool("video","Video call",onClick={unavailable="Video calls"})
             Box{
@@ -359,7 +368,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             }
         }
         HorizontalDivider()
-        if(showMessageSearch)OutlinedTextField(messageSearch,{messageSearch=it},placeholder={Text("Search recent messages")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(8.dp),trailingIcon={TextButton(onClick={showMessageSearch=false;messageSearch=""}){Text("×")}})
+        if(showMessageSearch)OutlinedTextField(messageSearch,{messageSearch=it},label={Text("Search recent messages")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(8.dp),trailingIcon={ChatTool("close","Close search",onClick={showMessageSearch=false;messageSearch=""})})
         if(hidden.isNotEmpty())TextButton(onClick={hidden=emptySet()}){Text("Restore hidden messages")}
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
             item{Surface(color=Color(0xFFFFF4D4),shape=RoundedCornerShape(10.dp),modifier=Modifier.fillMaxWidth()){Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.",modifier=Modifier.padding(10.dp),style=MaterialTheme.typography.labelSmall,color=Color(0xFF333333))}}
@@ -479,6 +488,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         "phone"->"M5 3H9L11 8L8 10Q10 14 14 16L16 13L21 15V19Q21 22 17 21Q6 18 3 7Q2 3 5 3Z"
         "video"->"M3 5H15Q17 5 17 7V17Q17 19 15 19H3Q1 19 1 17V7Q1 5 3 5ZM17 9L23 5V19L17 15"
         "plus"->"M12 4V20M4 12H20"
+        "close"->"M6 6L18 18M18 6L6 18"
         "camera"->"M3 6H7L9 3H15L17 6H21V21H3ZM16 13A4 4 0 1 1 8 13A4 4 0 0 1 16 13"
         "sticker"->"M6 3H18Q21 3 21 6V14L14 21H6Q3 21 3 18V6Q3 3 6 3ZM14 21V16Q14 14 16 14H21"
         "mic"->"M9 5A3 3 0 0 1 15 5V12A3 3 0 0 1 9 12ZM5 11V12A7 7 0 0 0 19 12V11M12 19V22M8 22H16"

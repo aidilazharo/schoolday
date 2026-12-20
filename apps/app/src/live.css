@@ -156,7 +156,7 @@
 .schoolday-room-detail .live-detail-heading{min-height:58px;padding:8px 12px}
 .schoolday-room-detail .live-mobile-back{order:-1;color:#087a54;font-size:30px;line-height:1;min-width:44px;min-height:44px;background:transparent}
 .schoolday-room-detail .live-room-heading{flex:1}
-.schoolday-room-detail .live-room-heading h2{font-size:17px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.schoolday-room-detail .live-room-heading h2{font-size:1.0625rem;overflow:visible;overflow-wrap:anywhere;white-space:normal}
 .schoolday-room-detail .live-room-notice{background:#fff5db;color:#343434;font-size:12px;border:0;padding:8px 12px}
 .schoolday-room-detail .schoolday-room-thread{background-color:#f0ebe3;background-image:radial-gradient(#d9d2c5 .7px,transparent .7px);background-size:20px 20px;gap:6px;padding:12px;scrollbar-gutter:stable}
 .schoolday-message-row{display:flex;align-items:flex-end;gap:6px;justify-content:flex-start;min-width:0}
@@ -207,7 +207,7 @@
 .live-chat-composer .live-chat-feature-notice{top:auto;bottom:100%}
 @media(max-width:400px){.live-workspace .live-detail-heading{padding:5px;gap:3px}.live-chat-header-actions{gap:0}.live-workspace .live-chat-header-actions>button{width:32px;min-width:32px}.live-detail-heading .live-room-heading{gap:4px}.live-composer-controls{gap:3px}.live-workspace .live-chat-composer .live-composer-tool{min-width:32px;width:32px}}
 
-.live-rankings{display:grid;gap:8px;border-bottom:1px solid #ddd;padding-bottom:14px;margin-bottom:8px}.live-module-menu .live-rank-row{display:flex;align-items:center;gap:10px;width:100%;padding:12px 8px;text-align:left;background:white;color:#171717;border-bottom:1px solid #eee}.live-rank-number{font-weight:750;font-size:18px;min-width:22px}.live-rank-name{flex:1;min-width:0;overflow-wrap:anywhere}.live-rank-name small{display:block;line-height:1.4;white-space:normal}.live-rank-row>strong{white-space:nowrap}.live-rankings h3{margin:0}
+.live-rankings{display:grid;gap:8px;border-bottom:1px solid #ddd;padding-bottom:14px;margin-bottom:8px}.live-module-menu .live-rank-row{display:flex;align-items:center;gap:10px;width:100%;padding:12px 8px;text-align:left;background:white;color:#171717;border-bottom:1px solid #eee}.live-rank-number{font-weight:750;font-size:1.125rem;min-width:22px}.live-rank-name{flex:1;min-width:0;overflow-wrap:anywhere}.live-rank-name small{display:block;line-height:1.4;white-space:normal}.live-rank-row>strong{white-space:nowrap}.live-rankings h3{margin:0}
 
 .live-notification-bell{position:relative;margin-left:auto;display:flex;gap:4px;align-items:center;background:transparent!important;color:inherit!important;padding:4px!important}.live-notification-bell small{font-weight:700;color:#b91c1c}
 
@@ -302,3 +302,10 @@
 .live-shell:not(.live-workspace),.live-shell:not(.live-workspace)>.live-card,.live-shell:not(.live-workspace) .live-card form,.live-shell:not(.live-workspace) .live-card label{grid-template-columns:minmax(0,1fr)}
 .live-shell:not(.live-workspace) .live-card select{display:block;width:100%;max-width:100%;min-width:0;box-sizing:border-box;font:inherit;min-height:44px}
 .live-shell:not(.live-workspace) .live-card .live-check>*{min-width:0}
+
+/* Keep ranked names and points readable when the panel narrows or text grows. */
+.live-rankings{container-type:inline-size}
+@container (max-width:19rem){
+ .live-module-menu .live-rank-row{grid-template-columns:max-content minmax(0,1fr) 42px}
+ .live-rank-row .live-rank-points{grid-column:2/-1;text-align:left;white-space:normal;overflow-wrap:anywhere}
+}

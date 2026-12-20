@@ -7,10 +7,30 @@ import {fcmCredentials} from './fcm-credentials.mjs';
 import {notificationPresentation,notificationBrandJoin,apnsNotificationPayload} from './notification-presentation.mjs';
 const ttl=300;
 const invalid=(error)=>Object.assign(new Error('Push device invalid'),{permanent:error===true});
-export function makeSender(env=process.env){
+export function makeSender(env=process.env,{androidAuthTimeoutMs=10000}={}){
  const config=pushConfig(env);
  const credentials=fcmCredentials(env);
  let auth,apnsToken='',apnsTime=0;
+ async function androidAccessToken(){
+  auth??=new GoogleAuth({
+   credentials,scopes:['https://www.googleapis.com/auth/firebase.messaging'],
+   clientOptions:{transporterOptions:{timeout:androidAuthTimeoutMs,retry:false}},
+  });
+  let timer;
+  try{
+   // Bound the complete auth phase as well as the HTTP transport. The
+   // durable push queue owns retry timing; auth failure is not device failure.
+   const token=await Promise.race([
+    auth.getAccessToken(),
+    new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Push authentication timeout')),androidAuthTimeoutMs)}),
+   ]);
+   if(typeof token!=='string'||!token)throw Error('No access token');
+   return token;
+  }catch{
+   auth=undefined;
+   throw Error('Android push authentication unavailable');
+  }finally{clearTimeout(timer)}
+ }
  const apnsJWT=()=>{
   const now=Math.floor(Date.now()/1000);
   if(apnsToken&&now-apnsTime<2400)return apnsToken;
@@ -23,14 +43,14 @@ export function makeSender(env=process.env){
   if(!config[row.platform])throw Error('Provider not configured');
   const presentation=notificationPresentation(row);
   if(row.platform==='web'){
-   const subscription=JSON.parse(row.subscription);
+   let subscription;
+   try{subscription=JSON.parse(row.subscription)}catch{throw invalid(true)}
    if(!validDevice({platform:'web',subscription}))throw invalid(true);
    try{await webpush.sendNotification(subscription,JSON.stringify(presentation),{TTL:ttl,urgency:'normal',topic:'schoolday',timeout:10000,vapidDetails:{subject:env.SCHOOLDAY_VAPID_SUBJECT,publicKey:env.SCHOOLDAY_VAPID_PUBLIC_KEY,privateKey:env.SCHOOLDAY_VAPID_PRIVATE_KEY}})}
    catch(e){throw invalid([404,410].includes(e.statusCode))}
   }else if(row.platform==='android'){
    if(!validDevice({platform:'android',token:row.subscription}))throw invalid(true);
-   auth??=new GoogleAuth({credentials,scopes:['https://www.googleapis.com/auth/firebase.messaging']});
-   const token=await auth.getAccessToken();
+   const token=await androidAccessToken();
    const response=await fetch('https://fcm.googleapis.com/v1/projects/'+encodeURIComponent(env.SCHOOLDAY_FCM_PROJECT_ID)+'/messages:send',{method:'POST',headers:{Authorization:'Bearer '+token,'Content-Type':'application/json'},body:JSON.stringify({message:{token:row.subscription,data:presentation,android:{priority:'high',ttl:ttl+'s',collapse_key:'schoolday'}}}),signal:AbortSignal.timeout(10000),redirect:'error'});
    if(!response.ok){const b=await response.json().catch(()=>null);throw invalid(response.status===404&&b?.error?.details?.some(d=>d.errorCode==='UNREGISTERED'))}
   }else if(row.platform==='ios'){

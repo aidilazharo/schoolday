@@ -1,10 +1,18 @@
 import {test} from 'node:test';
+import {setTimeout as delay} from 'node:timers/promises';
 import assert from 'node:assert/strict';
 import {createHmac,randomBytes,randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 import {createAccountRoutes} from '../src/accounts.mjs';
 import {createApi} from '../src/server.mjs';
+import {activityBalance} from '../src/activity-games.mjs';
+import {hasVerifiedPurchaseAuthorization,recordVerifiedAdjustment,recordVerifiedPurchase} from '../src/production-settlement.mjs';
+import {mkdtemp,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,sep} from 'node:path';
+import {pathToFileURL} from 'node:url';
+import {migrate} from '../scripts/migrate-postgres.mjs';
 test('PostgreSQL registration, reusable login codes, duplicate identity, atomic registration and logout',async t=>{
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
   const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
@@ -307,9 +315,24 @@ test('self-join community groups serialize first five admins and require four un
   assert.equal((await call(join,{institutionId:'synthetic-community'},member.token)).data.role,'member');
 });
 
-test('welcome points granted once and two-player tic-tac-toe settles exactly one point per account',async t=>{
+test('activity balance supports databases before quiz and games are installed',async()=>{
  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
- const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+ const db=new pg.Client(databaseConfig(process.env,{allowLocalTest:true}));
+ await db.connect();
+ try{
+  await db.query('BEGIN');
+  await db.query('SET LOCAL search_path=pg_temp');
+  await db.query('CREATE TEMP TABLE users(id text PRIMARY KEY)');
+  assert.equal(await activityBalance(db,'earlier-fixture'),0);
+  await db.query(`CREATE TEMP TABLE startup_quiz_attempts(user_id text,slot bigint,delta bigint,created bigint);
+   INSERT INTO startup_quiz_attempts VALUES('earlier-fixture',1,-1,1),('other-fixture',1,1,1)`);
+  assert.equal(await activityBalance(db,'earlier-fixture'),-1);
+  assert.equal(await activityBalance(db,'other-fixture'),1);
+ }finally{try{await db.query('ROLLBACK')}finally{await db.end()}}
+});
+test('welcome points granted once and concurrent tic-tac-toe winning moves settle exactly once',async t=>{
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ const pool=new pg.Pool({...databaseConfig(process.env,{allowLocalTest:true}),query_timeout:10000});
  const mail=new Map(),routes=createAccountRoutes({pool,secret:'d'.repeat(64),registrationMode:'public',restrictLogin:false,sendCode:async(e,c)=>mail.set(e,c)});
  const server=createApi({pool,accountRoutes:routes,registrationEnabled:true,registrationMode:'public',mode:'production'});
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
@@ -352,9 +375,45 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal((await call(root+'/join',{id},b)).status,200);
  assert.equal((await call(root+'/'+id,undefined,c)).status,404);
  assert.equal((await call(root+'/move',{id,index:0,revision:0},b)).status,409);
- for(const [rev,index,token] of [[0,0,a],[1,3,b],[2,1,a],[3,4,b],[4,2,a]])assert.equal((await call(root+'/move',{id,index,revision:rev},token)).status,200);
- assert.equal((await call(root+'/'+id,undefined,a)).data.game.result,'X');
- assert.equal(await bal(a),101);assert.equal(await bal(b),99);
+ for(const [rev,index,token] of [[0,0,a],[1,3,b],[2,1,a],[3,4,b]])assert.equal((await call(root+'/move',{id,index,revision:rev},token)).status,200);
+ const hold=await pool.connect();
+ let duplicateMoves;
+ try{
+  await hold.query('BEGIN');
+  await hold.query('SELECT id FROM tic_tac_toe_games WHERE id=$1 FOR UPDATE',[id]);
+  const winningMove={id,index:2,revision:4};
+  duplicateMoves=Promise.allSettled([call(root+'/move',winningMove,a),call(root+'/move',winningMove,a)]);
+  // Make both requests reach the locked row before either can settle.
+  const deadline=Date.now()+5000;
+  let waiting=0;
+  do{
+   await hold.query('SELECT pg_stat_clear_snapshot()');
+   const {rows:[row]}=await hold.query(
+    'SELECT count(*)::int AS waiting FROM pg_stat_activity WHERE datname=current_database() AND pid<>pg_backend_pid() AND wait_event_type=$1 AND query=$2',
+    ['Lock','SELECT * FROM tic_tac_toe_games WHERE id=$1 FOR UPDATE']);
+   waiting=row.waiting;
+   if(waiting===2)break;
+   await delay(20);
+  }while(Date.now()<deadline);
+  assert.equal(waiting,2,'both winning-move requests must contend on the database row');
+ }finally{
+  try{await hold.query('ROLLBACK')}finally{hold.release()}
+ }
+ const moves=(await duplicateMoves).map(result=>{
+  assert.equal(result.status,'fulfilled');
+  return result.value;
+ });
+ assert.deepEqual(moves.map(move=>move.status).sort(),[200,409]);
+ const accepted=moves.find(move=>move.status===200).data;
+ assert.equal(accepted.game.result,'X');
+ assert.equal(accepted.game.revision,5);
+ assert.equal(accepted.balance,101);
+ const persisted=await call(root+'/'+id,undefined,a);
+ assert.equal(persisted.data.game.result,'X');
+ assert.equal(persisted.data.game.revision,5);
+ assert.equal(await bal(a),101);assert.equal(await bal(b),99);assert.equal(await bal(c),100);
+ assert.equal((await call(awards+'/wallet',undefined,a)).data.balance,101);
+ assert.equal((await call(awards+'/wallet',undefined,b)).data.balance,99);
  assert.equal((await call(root+'/move',{id,index:8,revision:5},a)).status,409);
  assert.equal(await bal(a),101);assert.equal(await bal(b),99);
  const draw='ac1d0000-0000-4000-8000-000000000002';
@@ -399,6 +458,31 @@ test('welcome points granted once and two-player tic-tac-toe settles exactly one
  assert.equal((await call(rank+'/profile/'+leaders[0].id,undefined,a)).status,404);
  assert.equal((await call(rank+'/visibility',{enabled:false},a)).data.automatic,true);
  assert.deepEqual((await call(rank,undefined,c)).data.leaders,leaders);
+ // 104 synthetic quiz results make recent history a strict subset of the
+ // ledger. The same viewer also has an O win and unrelated sandbox credits.
+ const {rows:pointsAccounts}=await pool.query("SELECT id,email FROM users WHERE email IN ('tic-1@example.invalid','tic-2@example.invalid') ORDER BY email");
+ const [first,second]=pointsAccounts.map(r=>r.id);
+ const pointsAt=Date.now()+1000;
+ await pool.query(`INSERT INTO startup_quiz_attempts(user_id,slot,correct,delta,created)
+  SELECT $1,-n,n<=76,CASE WHEN n<=76 THEN 1 ELSE -1 END,$2::bigint+n FROM generate_series(1,104) n`,[first,pointsAt]);
+ await pool.query(`INSERT INTO tic_tac_toe_games(id,player_x,player_o,result,created,updated)
+  VALUES('activity-parity-o-win',$1,$2,'O',$3,$3)`,[second,first,pointsAt]);
+ await pool.query(`INSERT INTO sandbox_payment_orders(id,user_id,product_id,credits,amount_sen,provider,status,created)
+  VALUES('activity-parity-paid',$1,'points_100',100,1000,'stripe','paid',$2)`,[first,pointsAt]);
+ await pool.query(`INSERT INTO sandbox_payment_ledger(order_id,kind,delta,created)
+  VALUES('activity-parity-paid','credit',100,$1)`,[pointsAt]);
+ const bounded=await call(awards+'/wallet',undefined,a);
+ assert.equal(bounded.status,200);
+ assert.equal(bounded.data.history.length,100);
+ assert.ok(bounded.data.history.every(r=>r.kind==='quiz'));
+ assert.equal(bounded.data.history.reduce((subtotal,r)=>subtotal+r.delta,0),44);
+ assert.equal(bounded.data.balance,150);
+ assert.equal(await bal(a),150);
+ assert.equal((await call(rank,undefined,a)).data.leaders.find(r=>r.fullName==='GAME TESTER 1').points,150);
+ assert.equal(await bal(b),98);
+ const otherWallet=(await call(awards+'/wallet',undefined,b)).data;
+ assert.equal(otherWallet.balance,98);
+ assert.equal(otherWallet.history.find(r=>r.id==='activity-parity-o-win').delta,-1);
  const learn='/v1/auth/learn';
  const study={id:'ac1d0000-0000-4000-8000-000000000077',kind:'tasks',title:'Synthetic task',subject:'Science',notes:'Private note',link:'https://example.invalid/resource',dueDate:'2027-01-01',status:'pending'};
  assert.equal((await call(learn+'/records',undefined)).status,401);
@@ -477,23 +561,53 @@ test('one-time primary institution backfill preserves existing selections',async
 
 test('email recovery consumes its code and atomically revokes only the recovered account’s previous sessions',async t=>{
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
-  const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
-  const email='recovery-owner@example.invalid',other='recovery-other@example.invalid';
-  const sent=new Map();
-  let now=Date.now();
-  const routes=createAccountRoutes({pool,clock:()=>now,secret:'f'.repeat(64),allowedEmails:[email,other],
+  const config=databaseConfig(process.env,{allowLocalTest:true});
+  assert.ok(config&&config.ssl===false&&['127.0.0.1','localhost'].includes(config.host));
+  const pool=new pg.Pool(config);
+  const email='recovery-owner@example.invalid',other='recovery-other@example.invalid',nativeEmail='recovery-native@example.invalid';
+  const sent=new Map(),webOrigin='https://schoolday-recovery.example.invalid';
+  let now=Date.now(),failReplacementSession=false,failedReplacementWrites=0;
+  // Inject an ordinary application-visible write failure only in this test's
+  // real PostgreSQL transaction, after recovery deletes but before replacement.
+  const accountPool={
+    query:pool.query.bind(pool),
+    async connect(){
+      const db=await pool.connect();
+      return {
+        query(sql,...args){
+          if(failReplacementSession&&/^INSERT INTO sessions\b/i.test(sql)){
+            failReplacementSession=false;
+            failedReplacementWrites++;
+            throw Error('Synthetic replacement-session write failed');
+          }
+          return db.query(sql,...args);
+        },
+        release:db.release.bind(db),
+      };
+    },
+  };
+  const routes=createAccountRoutes({pool:accountPool,clock:()=>now,secret:'f'.repeat(64),allowedEmails:[email,other,nativeEmail],origins:[webOrigin],
     sendCode:async(to,code,metadata)=>sent.set(to,{code,...metadata})});
-  const server=createApi({pool,accountRoutes:routes,mode:'production'});
+  const server=createApi({pool,accountRoutes:routes,origins:[webOrigin],mode:'production'});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
   const origin='http://127.0.0.1:'+server.address().port;
-  const call=async(path,data,token)=>{
+  const call=async(path,data,token,{web=false,cookie}={})=>{
     const response=await fetch(origin+'/v1/auth/'+path,{method:data?'POST':'GET',
-      headers:{...(data?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{})},
+      headers:{...(data?{'Content-Type':'application/json'}:{}),...(token?{Authorization:'Bearer '+token}:{}),
+        ...(web?{Origin:webOrigin,'X-Schoolday-Client':'web'}:{}),...(cookie?{Cookie:cookie}:{})},
       ...(data?{body:JSON.stringify(data)}:{})});
-    return {status:response.status,data:await response.json()};
+    return {status:response.status,data:await response.json(),cookie:response.headers.get('Set-Cookie')};
   };
-  const verify=(issued,code)=>call('verify',{requestId:issued.data.requestId,code});
+  const verify=(issued,code,options)=>call('verify',{requestId:issued.data.requestId,code},undefined,options);
+  const web={web:true};
+  function browserCookie(response){
+    assert.equal(response.status,200);
+    assert.equal(response.data.token,'cookie');
+    assert.match(response.cookie,/^__Host-schoolday_session=[a-f0-9]{64}; Max-Age=2592000; Path=\/; Secure; HttpOnly; SameSite=Strict$/);
+    return response.cookie.split(';')[0];
+  }
+  const browserSession=cookie=>call('session',undefined,undefined,{...web,cookie});
   const register=async (email,nric)=>{
     const issued=await call('register',{email,nric,fullName:'Synthetic account',consent:true});
     assert.equal(issued.status,200);
@@ -506,6 +620,8 @@ test('email recovery consumes its code and atomically revokes only the recovered
   const login=await call('login',{email}),loginCode=sent.get(email).code;
   const second=await verify(login,loginCode);
   assert.equal(second.status,200);
+  const oldCookie=browserCookie(await verify(login,loginCode,web));
+  assert.equal((await browserSession(oldCookie)).data.user.id,first.user.id);
   const unknown=await call('recover',{email:'not-registered-recovery@example.invalid'});
   assert.equal(unknown.status,200);
   assert.equal(sent.has('not-registered-recovery@example.invalid'),false);
@@ -519,9 +635,12 @@ test('email recovery consumes its code and atomically revokes only the recovered
   assert.equal((await verify(original,code)).status,400);
   assert.equal((await call('session',undefined,first.token)).status,200);
   const requested=await call('recover',{email}), recoveryCode=sent.get(email).code;
-  const results=await Promise.all([verify(requested,recoveryCode),verify(requested,recoveryCode)]);
+  const results=await Promise.all([verify(requested,recoveryCode,web),verify(requested,recoveryCode,web)]);
   assert.deepEqual(results.map(r=>r.status).sort(),[200,400]);
-  const replacement=results.find(r=>r.status===200).data;
+  assert.equal(results.find(r=>r.status===400).cookie,null);
+  const success=results.find(r=>r.status===200),replacement=success.data;
+  const newCookie=browserCookie(success);
+  assert.notEqual(newCookie,oldCookie);
   assert.equal(replacement.recovered,true);
   assert.equal(replacement.welcomePointsGranted,0);
   assert.equal(replacement.user.id,first.user.id);
@@ -529,7 +648,76 @@ test('email recovery consumes its code and atomically revokes only the recovered
   assert.equal((await call('session',undefined,second.data.token)).status,401);
   assert.equal((await verify(login,loginCode)).status,400);
   assert.equal((await call('session',undefined,unaffected.token)).status,200);
-  assert.equal((await call('session',undefined,replacement.token)).status,200);
+  assert.equal((await browserSession(oldCookie)).status,401);
+  assert.equal((await browserSession(newCookie)).data.user.id,first.user.id);
+  const logout=await call('logout',{},undefined,{...web,cookie:newCookie});
+  assert.equal(logout.status,200);
+  assert.match(logout.cookie,/^__Host-schoolday_session=; Max-Age=0; Path=\/; Secure; HttpOnly; SameSite=Strict$/);
+  assert.equal((await browserSession(newCookie)).status,401);
+  assert.equal((await call('session',undefined,unaffected.token)).status,200);
+
+  await t.test('native recovery issues a bearer session without a web cookie',async()=>{
+    const oldNative=await register(nativeEmail,'900101010793');
+    const login=await call('login',{email:nativeEmail});
+    assert.equal(login.status,200);
+    const oldWebCookie=browserCookie(await verify(login,sent.get(nativeEmail).code,web));
+    assert.equal((await call('session',undefined,oldNative.token)).status,200);
+    assert.equal((await browserSession(oldWebCookie)).status,200);
+    const requested=await call('recover',{email:nativeEmail});
+    assert.equal(requested.status,200);
+    const code=sent.get(nativeEmail).code;
+    const response=await verify(requested,code);
+    assert.equal(response.status,200);
+    assert.equal(response.cookie,null);
+    assert.equal(response.data.recovered,true);
+    assert.equal(response.data.welcomePointsGranted,0);
+    assert.match(response.data.token,/^[a-f0-9]{64}$/);
+    assert.equal(response.data.user.id,oldNative.user.id);
+    const restored=await call('session',undefined,response.data.token);
+    assert.equal(restored.status,200);
+    assert.equal(restored.cookie,null);
+    assert.equal(restored.data.user.id,oldNative.user.id);
+    assert.equal((await call('session',undefined,oldNative.token)).status,401);
+    assert.equal((await browserSession(oldWebCookie)).status,401);
+    assert.equal((await verify(requested,code)).status,400);
+    assert.equal((await call('session',undefined,unaffected.token)).status,200);
+
+    const newLogin=await call('login',{email:nativeEmail});
+    assert.equal(newLogin.status,200);
+    const stillCurrentCookie=browserCookie(await verify(newLogin,sent.get(nativeEmail).code,web));
+    const retryRequest=await call('recover',{email:nativeEmail});
+    assert.equal(retryRequest.status,200);
+    const retryCode=sent.get(nativeEmail).code;
+    failReplacementSession=true;
+    const failed=await verify(retryRequest,retryCode,web);
+    assert.equal(failReplacementSession,false,'the fixture must reach the session insertion exactly once');
+    assert.equal(failedReplacementWrites,1);
+    assert.deepEqual(failed,{status:500,data:{error:'Service unavailable'},cookie:null});
+    assert.equal((await call('session',undefined,response.data.token)).status,200);
+    assert.equal((await browserSession(stillCurrentCookie)).status,200);
+
+    const retryResponse=await verify(retryRequest,retryCode,web);
+    const retryCookie=browserCookie(retryResponse);
+    assert.equal(retryResponse.data.recovered,true);
+    assert.equal((await browserSession(retryCookie)).data.user.id,oldNative.user.id);
+    assert.equal((await call('session',undefined,response.data.token)).status,401);
+    assert.equal((await browserSession(stillCurrentCookie)).status,401);
+    assert.equal((await verify(retryRequest,retryCode,web)).status,400);
+    assert.equal((await call('session',undefined,unaffected.token)).status,200);
+  });
+
+  // A read must not silently extend another account's legitimate session.
+  now=unaffected.expiresAt-1;
+  const beforeExpiry=await call('session',undefined,unaffected.token);
+  assert.equal(beforeExpiry.status,200);
+  assert.equal(beforeExpiry.data.expiresAt,unaffected.expiresAt);
+  assert.equal(beforeExpiry.data.user.id,unaffected.user.id);
+  now=unaffected.expiresAt;
+  const expired=await call('session',undefined,unaffected.token);
+  assert.equal(expired.status,401);
+  assert.equal(expired.cookie,null);
+  assert.equal('user' in expired.data,false);
+  assert.equal('token' in expired.data,false);
 });
 
 
@@ -539,19 +727,20 @@ test('verified institution roles and guardian decisions are scoped and revocable
   assert.ok(config&&config.ssl===false&&['127.0.0.1','localhost'].includes(config.host));
   const pool=new pg.Pool(config);
   const secret='c'.repeat(64),now=Date.now(),suffix=randomUUID();
+  let currentTime=now;
   const actor=role=>({id:randomUUID(),token:randomBytes(32).toString('hex'),enrollment:randomUUID(),email:role+'.'+suffix+'@example.invalid'});
-  const student=actor('student'),teacher=actor('teacher'),parent=actor('parent'),outsider=actor('outsider'),unknown=actor('unknown');
-  const actors=[student,teacher,parent,outsider,unknown];
-  const a='fixture-a-'+suffix,b='fixture-b-'+suffix,roomA=a+'-class',roomB=b+'-class';
-  const guardian=randomUUID(),otherGuardian=randomUUID();
-  const routes=createAccountRoutes({pool,clock:()=>now,secret,registrationEnabled:false,registrationMode:'closed',restrictLogin:false,institutionRoomsEnabled:true,sendCode:async()=>{throw Error('Email is not part of these fixtures')}});
+  const student=actor('student'),teacher=actor('teacher'),parent=actor('parent'),secondParent=actor('second-parent'),outsider=actor('outsider'),unknown=actor('unknown');
+  const actors=[student,teacher,parent,secondParent,outsider,unknown];
+  const a='fixture-a-'+suffix,b='fixture-b-'+suffix,roomA=a+'-class',roomB=b+'-class',roomACourse=a+'-course';
+  const guardian=randomUUID(),otherGuardian=randomUUID(),secondGuardian=randomUUID();
+  const routes=createAccountRoutes({pool,clock:()=>currentTime,secret,registrationEnabled:false,registrationMode:'closed',restrictLogin:false,institutionRoomsEnabled:true,sendCode:async()=>{throw Error('Email is not part of these fixtures')}});
   const server=createApi({pool,accountRoutes:routes,institutionRoomsEnabled:true,mode:'production'});
   t.after(async()=>{
     server.closeAllConnections();
     await new Promise(resolve=>server.close(resolve));
     try{
-      await pool.query('DELETE FROM institution_room_members WHERE room_id=ANY($1::text[])',[[roomA,roomB]]);
-      await pool.query('DELETE FROM institution_rooms WHERE id=ANY($1::text[])',[[roomA,roomB]]);
+      await pool.query('DELETE FROM institution_room_members WHERE room_id=ANY($1::text[])',[[roomA,roomB,roomACourse]]);
+      await pool.query('DELETE FROM institution_rooms WHERE id=ANY($1::text[])',[[roomA,roomB,roomACourse]]);
       await pool.query('DELETE FROM sessions WHERE user_id=ANY($1::text[])',[actors.map(x=>x.id)]);
       await pool.query('DELETE FROM users WHERE id=ANY($1::text[])',[actors.map(x=>x.id)]);
       await pool.query('DELETE FROM institutions WHERE id=ANY($1::text[])',[[a,b]]);
@@ -572,7 +761,7 @@ test('verified institution roles and guardian decisions are scoped and revocable
   }
   await pool.query("INSERT INTO institutions(id,name,kind) VALUES($1,'Fixture A','school'),($2,'Fixture B','school')",[a,b]);
   await pool.query("INSERT INTO institution_rooms(id,institution_id,name,kind) VALUES($1,$2,'Class A','class'),($3,$4,'Class B','class')",[roomA,a,roomB,b]);
-  for(const [who,school,role,age] of [[student,a,'student','minor'],[teacher,a,'teacher','adult'],[parent,a,'parent','adult'],[outsider,b,'parent','adult'],[unknown,a,'student','unknown']]){
+  for(const [who,school,role,age] of [[student,a,'student','minor'],[teacher,a,'teacher','adult'],[parent,a,'parent','adult'],[secondParent,a,'parent','adult'],[outsider,b,'parent','adult'],[unknown,a,'student','unknown']]){
     await pool.query('INSERT INTO institution_enrollments(id,institution_id,user_id,role,age_band,verified_at) VALUES($1,$2,$3,$4,$5,$6)',[who.enrollment,school,who.id,role,age,now-1000]);
   }
   await pool.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES($1,$2,'student'),($1,$3,'teacher'),($1,$4,'student'),($5,$2,'student')",[roomA,student.id,teacher.id,unknown.id,roomB]);
@@ -600,9 +789,381 @@ test('verified institution roles and guardian decisions are scoped and revocable
   assert.equal((await call(parent,'/consent',choice('revoke'))).status,200);
   assert.equal((await call(student,list(a))).status,404);
   assert.equal((await call(parent,'/consent',choice('grant'))).status,200);
-  await pool.query('UPDATE institution_guardianships SET revoked_at=$2 WHERE id=$1',[guardian,now]);
+  // Each verified guardian controls their own current grant. The last grant
+  // ends at its relationship expiry, even with a still-valid student session.
+  const secondExpiry=now+750;
+  await pool.query(link,[secondGuardian,a,secondParent.enrollment,student.enrollment,now-500,secondExpiry]);
+  const secondChoice={...choice('grant'),guardianshipId:secondGuardian};
+  assert.equal((await call(secondParent,'/consent',secondChoice)).status,200);
+  assert.deepEqual((await call(secondParent,'/guardianships')).data.guardianships,[
+    {id:secondGuardian,institutionId:a,granted:true},
+  ]);
+  assert.equal((await call(parent,'/consent',choice('revoke'))).status,200);
+  assert.deepEqual((await call(parent,'/guardianships')).data.guardianships,[
+    {id:guardian,institutionId:a,granted:false},
+  ]);
+  assert.deepEqual((await call(student,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  currentTime=secondExpiry-1;
+  assert.deepEqual((await call(student,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  currentTime=secondExpiry;
+  assert.equal((await call(student,list(a))).status,404);
+  assert.deepEqual((await call(secondParent,'/guardianships')).data.guardianships,[]);
+
+  // Restore the first grant solely to preserve the existing operator test.
+  assert.equal((await call(parent,'/consent',choice('grant'))).status,200);
+  assert.deepEqual((await call(student,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  await pool.query('UPDATE institution_guardianships SET revoked_at=$2 WHERE id=$1',[guardian,currentTime]);
   assert.equal((await call(student,list(a))).status,404);
   assert.equal((await call(parent,'/consent',choice('grant'))).status,404);
-  await pool.query('UPDATE institution_enrollments SET revoked_at=$2 WHERE id=$1',[teacher.enrollment,now]);
-  assert.equal((await call(teacher,list(a))).status,404);
+  // Keep two verified roles for one authenticated account independent. The
+  // member can be a teacher at A and study as an adult at B, but must not
+  // gain B access before verification or lose B when the A role is revoked.
+  const studyEnrollment=randomUUID(),studyVerifiedAt=now+1000;
+  await pool.query(`INSERT INTO institution_enrollments(id,institution_id,user_id,role,age_band,verified_at)
+    VALUES($1,$2,$3,'student','adult',$4)`,[studyEnrollment,b,teacher.id,studyVerifiedAt]);
+  await pool.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES($1,$2,'student')",[roomB,teacher.id]);
+  currentTime=studyVerifiedAt-1;
+  assert.equal((await call(teacher,list(b))).status,404);
+  assert.deepEqual((await call(teacher,'/enrollments')).data.enrollments,[
+    {institutionId:a,institutionName:'Fixture A',role:'teacher'},
+  ]);
+  currentTime=studyVerifiedAt;
+  assert.deepEqual((await call(teacher,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  assert.deepEqual((await call(teacher,list(b))).data.rooms.map(r=>r.id),[roomB]);
+  assert.deepEqual((await call(teacher,'/enrollments')).data.enrollments,[
+    {institutionId:a,institutionName:'Fixture A',role:'teacher'},
+    {institutionId:b,institutionName:'Fixture B',role:'student'},
+  ]);
+  // A teacher can also study at the same institution. Revoke the teacher
+  // enrollment without changing the separately verified student assignment.
+  await pool.query(`INSERT INTO institution_enrollments(id,institution_id,user_id,role,age_band,verified_at)
+    VALUES($1,$2,$3,'student','adult',$4)`,[randomUUID(),a,teacher.id,currentTime]);
+  await pool.query("INSERT INTO institution_rooms(id,institution_id,name,kind) VALUES($1,$2,'Course A','course')",[roomACourse,a]);
+  await pool.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES($1,$2,'student')",[roomACourse,teacher.id]);
+  assert.deepEqual((await call(teacher,list(a))).data.rooms.map(r=>r.id),[roomA,roomACourse]);
+  await pool.query('UPDATE institution_enrollments SET revoked_at=$2 WHERE id=$1',[teacher.enrollment,currentTime]);
+  assert.deepEqual((await call(teacher,list(a))).data.rooms.map(r=>r.id),[roomACourse]);
+  assert.deepEqual((await call(teacher,list(b))).data.rooms.map(r=>r.id),[roomB]);
+  assert.deepEqual((await call(teacher,'/enrollments')).data.enrollments,[
+    {institutionId:a,institutionName:'Fixture A',role:'student'},
+    {institutionId:b,institutionName:'Fixture B',role:'student'},
+  ]);
+  await pool.query('UPDATE institution_room_members SET active=false WHERE room_id=$1 AND user_id=$2',[roomACourse,teacher.id]);
+  const inactiveMembership=await call(teacher,list(a));
+  assert.equal(inactiveMembership.status,200);
+  assert.deepEqual(inactiveMembership.data.rooms,[]);
+  assert.ok((await call(teacher,'/enrollments')).data.enrollments.some(e=>e.institutionId===a&&e.role==='student'));
+  await pool.query('UPDATE institution_rooms SET active=false WHERE id=$1',[roomB]);
+  assert.deepEqual((await call(teacher,list(b))).data.rooms,[],'A closed class must not remain visible through an active enrollment');
+});
+
+test('push opt-out, logout and device reassignment clear only the affected delivery queue across transports',async t=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const config=databaseConfig(process.env,{allowLocalTest:true});
+  assert.equal(config?.ssl,false,'notification lifecycle fixture requires local PostgreSQL');
+  const project='schoolday-fixture';
+  const localFetch=globalThis.fetch;
+  t.mock.method(globalThis,'fetch',async(input,...args)=>{
+    assert.equal(new URL(input).hostname,'127.0.0.1','fixture must not contact providers');
+    return localFetch(input,...args);
+  });
+  const env={
+    SCHOOLDAY_VAPID_PUBLIC_KEY:'fixture-public',SCHOOLDAY_VAPID_PRIVATE_KEY:'fixture-private',
+    SCHOOLDAY_VAPID_SUBJECT:'mailto:fixture@example.invalid',SCHOOLDAY_FCM_PROJECT_ID:project,
+    SCHOOLDAY_FCM_SERVICE_ACCOUNT_BASE64:Buffer.from(JSON.stringify({type:'service_account',project_id:project,client_email:'fixture@schoolday-fixture.iam.gserviceaccount.com',private_key:'-----BEGIN PRIVATE KEY-----\nFIXTURE\n-----END PRIVATE KEY-----\n',token_uri:'https://oauth2.googleapis.com/token'})).toString('base64'),
+    SCHOOLDAY_APNS_KEY_ID:'fixture',SCHOOLDAY_APNS_TEAM_ID:'fixture',SCHOOLDAY_APNS_KEY_PEM:'fixture',SCHOOLDAY_APNS_TOPIC:'invalid.schoolday.fixture',SCHOOLDAY_APNS_ENV:'sandbox'
+  };
+  for(const [key,value] of Object.entries(env)){
+    const old=process.env[key];process.env[key]=value;
+    t.after(()=>{if(old===undefined)delete process.env[key];else process.env[key]=old});
+  }
+  const pool=new pg.Pool(config);
+  const secret='c'.repeat(64),now=Date.now(),users=[];
+  const origin='https://schoolday.example.invalid';
+  const routes=createAccountRoutes({pool,secret,clock:()=>now,origins:[origin],registrationEnabled:false,restrictLogin:false,sendCode:()=>{throw Error('Email disabled in fixture')}});
+  const server=createApi({pool,accountRoutes:routes,origins:[origin],mode:'production'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{
+    server.closeAllConnections();await new Promise(resolve=>server.close(resolve));
+    try{
+      await pool.query('DELETE FROM sessions WHERE user_id=ANY($1::text[])',[users]);
+      await pool.query('DELETE FROM users WHERE id=ANY($1::text[])',[users]);
+    }finally{await pool.end()}
+  });
+  const createUser=async()=>{
+    const id=randomUUID();users.push(id);
+    await pool.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$1,$4)',[id,'Synthetic push fixture',id+'@example.invalid',now]);
+    return id;
+  };
+  const createSession=async(id,platform)=>{
+    const token=randomBytes(32).toString('hex');
+    const digest=createHmac('sha256',Buffer.from(secret,'hex')).update('session\0'+token).digest('hex');
+    await pool.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest,id,now+3600000]);
+    return {token,digest,platform};
+  };
+  const call=async(session,action,data={},status=200)=>{
+    const auth=session.platform==='web'?{Origin:origin,'X-Schoolday-Client':'web',Cookie:'__Host-schoolday_session='+session.token}:{Authorization:'Bearer '+session.token};
+    const r=await fetch('http://127.0.0.1:'+server.address().port+'/v1/auth/'+action,{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify(data)});
+    assert.equal(r.status,status,action+': '+await r.text());
+  };
+  const notify=(session,action,data,status)=>call(session,'notifications/'+action,data,status);
+  const count=async(session)=>{
+    const {rows:[row]}=await pool.query('SELECT count(DISTINCT d.id)::int AS devices,count(j.id)::int AS deliveries FROM notification_devices d LEFT JOIN notification_deliveries j ON j.device_id=d.id WHERE d.session_digest=$1',[session.digest]);
+    return [row.devices,row.deliveries];
+  };
+  for(const platform of ['web','android','ios'])await t.test(platform,async()=>{
+    const user=await createUser(),otherUser=await createUser();
+    const [session,untouched,replacement]=await Promise.all([createSession(user,platform),createSession(user,'android'),createSession(otherUser,platform)]);
+    const suffix=randomBytes(20).toString('hex');
+    const device=platform==='web'?{platform,subscription:{endpoint:'https://fcm.googleapis.com/fcm/send/'+suffix,keys:{p256dh:'A'.repeat(87),auth:'A'.repeat(22)}}}:{platform,token:suffix};
+    const independent={platform:'android',token:randomBytes(20).toString('hex')};
+    await notify(session,'register',device);
+    await notify(untouched,'register',independent);
+    await notify(session,'test');await notify(untouched,'test');
+    assert.deepEqual(await count(session),[1,1]);assert.deepEqual(await count(untouched),[1,1]);
+
+    await notify(session,'disable');
+    assert.deepEqual(await count(session),[0,0]);assert.deepEqual(await count(untouched),[1,1]);
+    await notify(session,'test');
+    assert.deepEqual(await count(session),[0,0]);
+
+    await notify(session,'register',device);await notify(session,'test');
+    assert.deepEqual(await count(session),[1,1]);
+    await notify(replacement,'register',device);
+    assert.deepEqual(await count(session),[0,0]);assert.deepEqual(await count(replacement),[1,0]);
+    await notify(replacement,'test');
+    assert.deepEqual(await count(replacement),[1,1]);
+    await call(replacement,'logout');
+    assert.deepEqual(await count(replacement),[0,0]);assert.deepEqual(await count(untouched),[1,1]);
+    await notify(replacement,'register',device,401);
+  });
+});
+
+test('PostgreSQL receipt and refund writes serialize behind an uncommitted synthetic order',async t=>{
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ const pool=new pg.Pool({...databaseConfig(process.env,{allowLocalTest:true}),query_timeout:10000});
+ t.after(()=>pool.end());
+ const userId=randomUUID(),now=Date.now();
+ await pool.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$1,$4)',
+  [userId,'Synthetic receipt fixture',userId+'@example.invalid',now]);
+ // Direct database fixtures only: no checkout, providers or live receipts.
+ const purchase={provider:'stripe',receiptId:'synthetic-'+userId,userId,productId:'points_100',credits:100,currency:'MYR',amountMinor:1000};
+ const refund={provider:purchase.provider,receiptId:purchase.receiptId,eventId:'refund-'+userId,kind:'refund',cumulativeRefundMinor:250};
+ const original=await pool.connect(),retry=await pool.connect(),adjust=await pool.connect();
+ const inTransaction=async(db,work)=>{
+  await db.query('BEGIN');
+  try{const result=await work(db);await db.query('COMMIT');return result}
+  catch(error){await db.query('ROLLBACK');throw error}
+ };
+ let order,contenders,committed=false;
+ try{
+  await original.query('BEGIN');
+  order=await recordVerifiedPurchase(original,purchase,now);
+  assert.equal(order.duplicate,false);
+  assert.equal(order.retainedCredits,100);
+  const backend=async db=>(await db.query('SELECT pg_backend_pid() AS pid')).rows[0].pid;
+  const [retryPid,adjustPid]=await Promise.all([backend(retry),backend(adjust)]);
+  contenders=Promise.allSettled([
+   inTransaction(retry,db=>recordVerifiedPurchase(db,purchase,now+1)),
+   inTransaction(adjust,db=>recordVerifiedAdjustment(db,refund,now+2)),
+  ]);
+  const deadline=Date.now()+5000;
+  let blocked=false;
+  do{
+   const {rows:[state]}=await original.query(
+    'SELECT cardinality(pg_blocking_pids($1))>0 AND cardinality(pg_blocking_pids($2))>0 AS blocked',[retryPid,adjustPid]);
+   blocked=state.blocked;
+   if(blocked)break;
+   await delay(20);
+  }while(Date.now()<deadline);
+  assert.equal(blocked,true,'both transactions must be blocked before the original commits');
+  await original.query('COMMIT');
+  committed=true;
+ }finally{
+  try{
+   if(!committed)await original.query('ROLLBACK');
+  }finally{
+   await contenders;
+   original.release();retry.release();adjust.release();
+  }
+ }
+ const [duplicate,adjustment]=(await contenders).map(result=>{
+  if(result.status==='rejected')throw result.reason;
+  return result.value;
+ });
+ assert.equal(duplicate.orderId,order.orderId);
+ assert.equal(duplicate.duplicate,true);
+ assert.deepEqual(adjustment,{duplicate:false,retainedCredits:75});
+ const client=await pool.connect();
+ try{
+  assert.deepEqual(await inTransaction(client,db=>recordVerifiedPurchase(db,purchase,now+3)),
+   {orderId:order.orderId,duplicate:true,retainedCredits:75});
+  assert.deepEqual(await inTransaction(client,db=>recordVerifiedAdjustment(db,refund,now+4)),
+   {duplicate:true,retainedCredits:75});
+ }finally{client.release()}
+ const {rows:[counts]}=await pool.query(`SELECT
+  (SELECT count(*)::int FROM production_payment_orders WHERE provider=$1 AND receipt_id=$2) AS orders,
+  (SELECT count(*)::int FROM production_payment_adjustments WHERE provider=$1 AND receipt_id=$2) AS adjustments,
+  (SELECT count(*)::int FROM point_ledger WHERE user_id=$3) AS legacy,
+  (SELECT count(*)::int FROM sandbox_payment_orders WHERE user_id=$3) AS sandbox`,[purchase.provider,purchase.receiptId,userId]);
+ assert.deepEqual(counts,{orders:1,adjustments:1,legacy:0,sandbox:0});
+});
+
+test('failed PostgreSQL migration rolls back data and schema, then retries without reapplying earlier steps',async t=>{
+ const config=databaseConfig(process.env,{allowLocalTest:true});
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ assert.ok(['127.0.0.1','localhost'].includes(config?.host)&&config.ssl===false,'disposable loopback database required');
+ const schema='sd_migration_fixture_'+randomUUID().replaceAll('-','');
+ const folder=await mkdtemp(join(tmpdir(),'schoolday-transaction-fixture-'));
+ const directory=pathToFileURL(folder+sep);
+ t.after(()=>rm(folder,{recursive:true,force:true}));
+ const admin=new pg.Pool(config);
+ const pool=new pg.Pool({...config,options:'-c search_path='+schema});
+ let schemaCreated=false;
+ t.after(async()=>{
+  try{
+   await pool.end();
+   if(schemaCreated)await admin.query('DROP SCHEMA '+schema+' CASCADE');
+  }finally{await admin.end()}
+ });
+ await admin.query('CREATE SCHEMA '+schema);
+ schemaCreated=true;
+ assert.equal((await pool.query('SELECT current_schema() AS name')).rows[0].name,schema);
+
+ const first='001-fixture.sql',second='002-follow-up.sql';
+ const initial='CREATE TABLE migration_probe(value integer NOT NULL); INSERT INTO migration_probe VALUES (10);';
+ const update='UPDATE migration_probe SET value=value+5; CREATE TABLE migration_probe_follow_up(id integer);';
+ await writeFile(new URL(first,directory),initial);
+ await writeFile(new URL(second,directory),update+" SELECT 'synthetic migration error'::integer;");
+ const probe=async()=>({
+  value:(await pool.query('SELECT value FROM migration_probe')).rows[0].value,
+  followUp:(await pool.query("SELECT to_regclass('migration_probe_follow_up') IS NOT NULL AS exists")).rows[0].exists,
+  recorded:(await pool.query('SELECT id FROM schema_migrations ORDER BY id')).rows.map(row=>row.id),
+ });
+ await assert.rejects(migrate(pool,{directory}),{code:'22P02'});
+ assert.deepEqual(await probe(),{value:10,followUp:false,recorded:[first]});
+
+ await writeFile(new URL(second,directory),update);
+ await migrate(pool,{directory});
+ const finished={value:15,followUp:true,recorded:[first,second]};
+ assert.deepEqual(await probe(),finished);
+ await migrate(pool,{directory});
+ assert.deepEqual(await probe(),finished);
+
+ await writeFile(new URL(first,directory),initial+' UPDATE migration_probe SET value=999;');
+ await assert.rejects(migrate(pool,{directory}),/Migration checksum mismatch: 001-fixture\.sql/);
+ assert.deepEqual(await probe(),finished);
+});
+
+test('local PostgreSQL enforces starting time, expiry, account scope and revocation for web checkout authorization',async t=>{
+ const config=databaseConfig(process.env,{allowLocalTest:true});
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ assert.ok(['127.0.0.1','localhost'].includes(config?.host)&&config.ssl===false,'disposable loopback database required');
+ const pool=new pg.Pool(config);
+ t.after(()=>pool.end());
+ const adult=randomUUID(),pending=randomUUID(),other=randomUUID(),missing=randomUUID(),now=Date.now();
+ for(const [id,adultConfirmed] of [[adult,true],[pending,false],[other,false]]){
+  await pool.query(
+   'INSERT INTO users(id,name,email,nric_digest,created,nric_adult_confirmed) VALUES($1,$2,$3,$1,$4,$5)',
+   [id,'Synthetic authorization fixture',id+'@example.invalid',now,adultConfirmed]);
+ }
+ const web=(id,time=now)=>hasVerifiedPurchaseAuthorization(pool,id,time,'stripe');
+ assert.equal(await web(missing),false);
+ assert.equal(await web(adult),true);
+ assert.equal(await web(pending),false);
+ const authorize=(id,start,expiry)=>pool.query(
+  'INSERT INTO production_payment_authorizations(user_id,verified_at,expires_at) VALUES($1,$2,$3)',[id,start,expiry]);
+
+ await authorize(pending,now+10,now+20);
+ assert.equal(await web(pending,now+9),false);
+ assert.equal(await web(pending,now+10),true);
+ assert.equal(await web(other,now+10),false,'one account must not inherit another grant');
+ assert.equal(await web(pending,now+19),true);
+ assert.equal(await web(pending,now+20),false);
+
+ await authorize(adult,now,now+100);
+ assert.equal(await web(adult,now+99),true);
+ assert.equal(await web(adult,now+100),false,'an expired restriction must not fall back to the adult grant');
+ await authorize(other,now,now+100);
+ await pool.query('UPDATE production_payment_authorizations SET revoked_at=$2 WHERE user_id=$1',[adult,now+30]);
+ assert.equal(await web(adult,now+30),false);
+ assert.equal(await web(other,now+30),true,'revoking one account must not revoke another');
+
+ // The helper must not write orders or start checkout.
+ const {rows:[{count}]}=await pool.query('SELECT count(*)::int AS count FROM production_payment_orders WHERE user_id=ANY($1)',[[adult,pending,other]]);
+ assert.equal(count,0);
+});
+
+test('room poll creation retries safely after its deadline',async t=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const config=databaseConfig(process.env,{allowLocalTest:true});
+  assert.ok(config&&config.ssl===false&&['127.0.0.1','localhost'].includes(config.host));
+  const pool=new pg.Pool(config),secret='d'.repeat(64);
+  const school='fixture-poll-'+randomUUID(),room=school+'-class';
+  const author=randomUUID(),recipient=randomUUID(),pollId=randomUUID(),expiredId=randomUUID(),device=randomUUID();
+  const started=Date.UTC(2026,0,1),deadline=started+60000;
+  let now=started;
+  const route=createAccountRoutes({pool,secret,clock:()=>now,registrationEnabled:false,restrictLogin:false,institutionRoomsEnabled:true,sendCode:()=>{throw Error('Mail disabled')}});
+  const server=createApi({pool,accountRoutes:route,institutionRoomsEnabled:true,mode:'production'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{
+    server.closeAllConnections();
+    await new Promise(resolve=>server.close(resolve));
+    try {
+      await pool.query('DELETE FROM room_polls WHERE message_id=ANY($1::text[])',[[pollId,expiredId]]);
+      await pool.query('DELETE FROM institution_room_messages WHERE room_id=$1',[room]);
+      await pool.query('DELETE FROM institution_room_members WHERE room_id=$1',[room]);
+      await pool.query('DELETE FROM institution_rooms WHERE id=$1',[room]);
+      await pool.query('DELETE FROM institutions WHERE id=$1',[school]);
+      await pool.query('DELETE FROM sessions WHERE user_id=ANY($1::text[])',[[author,recipient]]);
+      await pool.query('DELETE FROM users WHERE id=ANY($1::text[])',[[author,recipient]]);
+    }finally{await pool.end()}
+  });
+  await pool.query("INSERT INTO institutions(id,name,kind) VALUES($1,'Synthetic poll school','school')",[school]);
+  await pool.query("INSERT INTO institution_rooms(id,institution_id,name,kind) VALUES($1,$2,'Synthetic poll class','class')",[room,school]);
+  async function session(id,role){
+    const token=randomBytes(32).toString('hex');
+    const digest=createHmac('sha256',Buffer.from(secret,'hex')).update('session\0'+token).digest('hex');
+    await pool.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$1,$4)',[id,'Synthetic poll account',id+'@example.invalid',started]);
+    await pool.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest,id,started+3600000]);
+    await pool.query('INSERT INTO institution_room_members(room_id,user_id,role,can_post) VALUES($1,$2,$3,true)',[room,id,role]);
+    return {token,digest};
+  }
+  const authorSession=await session(author,'teacher'),recipientSession=await session(recipient,'student');
+  await pool.query("INSERT INTO notification_devices(id,user_id,session_digest,platform,subscription,updated) VALUES($1,$2,$3,'android','{}'::jsonb,$4)",[device,recipient,recipientSession.digest,started]);
+  const endpoint='http://127.0.0.1:'+server.address().port+'/v1/rooms/'+room+'/polls';
+  async function call(data) {
+    const response=await fetch(endpoint,{method:data?'POST':'GET',headers:{
+      Authorization:'Bearer '+(data?authorSession.token:recipientSession.token),
+      ...(data?{'Content-Type':'application/json'}:{})
+    },...(data?{body:JSON.stringify(data)}:{})});
+    return {status:response.status,data:await response.json()};
+  }
+  async function persisted(){
+    const {rows}=await pool.query(`SELECT m.id,m.created,p.ends,n.id AS notification,d.id AS delivery
+      FROM institution_room_messages m JOIN room_polls p ON p.message_id=m.id
+      LEFT JOIN notifications n ON n.source_id=m.id AND n.kind='group'
+      LEFT JOIN notification_deliveries d ON d.notification_id=n.id WHERE m.room_id=$1`,[room]);
+    return rows;
+  }
+  const poll={kind:'poll',id:pollId,question:'Which day for the synthetic class activity?',options:['Monday','Tuesday'],multiple:false,ends:deadline};
+  assert.deepEqual(await call(poll),{status:200,data:{ok:true}});
+  const fresh=await call();
+  assert.equal(fresh.status,200);
+  assert.equal(fresh.data.polls[0].closed,false);
+  const before=await persisted();
+  assert.equal(before.length,1);
+  assert.equal(before[0].id,pollId);
+  assert.equal(Number(before[0].created),started);
+  assert.equal(Number(before[0].ends),deadline);
+  assert.ok(before[0].notification&&before[0].delivery);
+
+  now=deadline+1;
+  assert.deepEqual(await call(poll),{status:200,data:{ok:true}});
+  assert.equal((await call({...poll,id:expiredId})).status,400);
+  assert.equal((await call({...poll,question:'Which other day?'})).status,409);
+  const closed=await call();
+  assert.equal(closed.status,200);
+  assert.deepEqual(closed.data.polls,[{...fresh.data.polls[0],closed:true}]);
+  assert.deepEqual(await persisted(),before);
 });

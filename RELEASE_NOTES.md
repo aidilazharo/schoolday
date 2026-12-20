@@ -5,11 +5,698 @@ Repository: `aidilazharo/schoolday`
 Generated from Git ancestry. Published means a GitHub release exists; tagged or draft is not proof of deployment.
 Schoolday platform markers are listed separately and do not imply store approval.
 
-Tracked source commits: **775**. Release groups: **86**.
+Tracked source commits: **1008**. Release groups: **127**.
 
 ## Unreleased
 
-No additional source commits.
+### Updates
+
+- Replace fixed automation task IDs with tracker-based eligibility
+- Automatically schedule Schoolday work without task opt-in
+- Schedule unfinished Schoolday tasks across legacy statuses
+
+### Features
+
+- Enable tracker-wide Schoolday assessment and platform-sliced development
+- Add per-task execution metadata fields to implementation backlog
+- Enable approved automatic Google Play listing review
+- Add model commit and task context fields to backlog
+
+### Fixes
+
+- Fix Google Play review mode diagnostics and safe retry
+
+## schoolday-published/ios/v0.0.446/aa4d6879ac75256d1ddec5fc1dd946c6eb356eae
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/aa4d6879ac75256d1ddec5fc1dd946c6eb356eae)
+
+Platform publishing markers: ios
+
+### Fixes
+
+- fix: allocate fresh iOS builds and correct Play review parameters
+
+## schoolday-published/web/v0.0.472/7374c649a26dc38b9595e0791ca754211be05d6d / v0.0.472
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/7374c649a26dc38b9595e0791ca754211be05d6d)
+
+Platform publishing markers: web
+
+### Updates
+
+- Complete browser reconnect with optional sync signals
+- Complete local browser calling diagnostics
+
+## schoolday-published/web/v0.0.471/00a6d350a94a8d6d725121a540c51893a1d6afa3 / v0.0.471
+
+Status: **published** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/00a6d350a94a8d6d725121a540c51893a1d6afa3)
+
+Platform publishing markers: web
+
+### Updates
+
+- Complete safe browser shell cache clearing
+
+## schoolday-published/web/v0.0.470/cd05b3b5a513a9ac0b2c41ba50d1f0f78984a240 / v0.0.470
+
+Status: **published** · 4 commits · [Source](https://github.com/aidilazharo/schoolday/commit/cd05b3b5a513a9ac0b2c41ba50d1f0f78984a240)
+
+Platform publishing markers: web
+
+### Updates
+
+- Prototype guardian decisions without spending points
+- Prototype one-time sharing of fictional places
+- Prototype alias-only institution rankings
+
+### Features
+
+- Add a deterministic offline block challenge fixture
+
+## schoolday-published/web/v0.0.469/dda6bab5138f169ff182e0fa36840e12288baeb4
+
+Status: **tagged** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/dda6bab5138f169ff182e0fa36840e12288baeb4)
+
+Platform publishing markers: web
+
+### Updates
+
+- Prototype local voice drafts with generated audio
+- Exercise local chat attachment selection and retry
+
+## schoolday-published/web/v0.0.468/540656b19b8a5fd10613f604c75929a8f3b846aa
+
+Status: **tagged** · 5 commits · [Source](https://github.com/aidilazharo/schoolday/commit/540656b19b8a5fd10613f604c75929a8f3b846aa)
+
+Platform publishing markers: web
+
+### Features
+
+- Add text-only practice to the standalone campus demo
+
+### Updates
+
+- Verify queued institution joins on browser reconnect
+- Test independent guardian consent and exact relationship expiry
+- Prove atomic optional redemption in a disposable database
+- Prototype class-activity guardian consent with fictional data
+
+## schoolday-published/web/v0.0.467/cbd80fc5ea09b273d7d3367323bdb3ebfa653a8a
+
+Status: **tagged** · 7 commits · [Source](https://github.com/aidilazharo/schoolday/commit/cbd80fc5ea09b273d7d3367323bdb3ebfa653a8a)
+
+Platform publishing markers: web
+
+### Updates
+
+- Exercise standard browser passkeys in a local fixture
+- Confirm saved poll creation retries after the deadline
+- Retry unconfirmed polls and report microphone permission separately
+- Verify synthetic passkeys with an isolated server fixture
+- Return the games demo to local play when eligibility ends
+- Test worker-backed outbox persistence across browser restarts
+- Expand the opt-in native pilot source audit
+
+## schoolday-published/web/v0.0.466/29d262c6db17ad8b109d917992037a7652499040
+
+Status: **tagged** · 4 commits · [Source](https://github.com/aidilazharo/schoolday/commit/29d262c6db17ad8b109d917992037a7652499040)
+
+Platform publishing markers: web
+
+### Updates
+
+- Cover independent school roles and improve event draft time defaults
+- Export web event drafts as local calendar files
+- Describe collision-safe directions in offline campus practice
+
+### Features
+
+- Add local avatar presets to the offline World fixture
+
+## schoolday-published/web/v0.0.465/9103cc7e326311982d76a43f9391049af9588d6a
+
+Status: **tagged** · 26 commits · [Source](https://github.com/aidilazharo/schoolday/commit/9103cc7e326311982d76a43f9391049af9588d6a)
+
+Platform publishing markers: web
+
+### Updates
+
+- Share the activity points ledger across wallets and rankings
+- Show ranking outages and expire stale snapshots
+- Keep support retries bound to the original request content
+- Retry the web startup service check promptly after outages
+- Require a confirmed quiz score before updating activity points
+- Reconcile legacy wallet order status against recorded ledger entries
+- Keep older poll reads from overwriting a confirmed vote
+- Keep event draft times exact across local clock changes
+- Ignore pending browser notification setup after sign-out
+- Preserve acknowledged group messages across delayed refreshes
+- Hide private profile copies before navigation caches the page
+- Bound stalled browser storage status checks
+- Preserve confirmed contact preferences when refreshing the list
+- Verify independent teaching and student roles across institutions
+- Reset catalogue freshness after device clock corrections
+- Stop local call media before requesting a remote hangup
+- Scope local practice results to the signed-in account
+- Keep rankings in the active signed-in view only
+- Expire private document download links in the web room
+- Keep World benchmarks independent of optional battery readings
+- Bound Android push authentication and leave retries to the queue
+- Record owner-closed items separately from verified completion
+- Bound the QR scanner camera request wait
+- Plan internal task development with deferred verification
+- Refresh private chat on reconnect and validate poll deadlines
+
+### Fixes
+
+- Recover the institution group list without repeating a saved action
+
+## schoolday-published/android/v0.0.449/f77a14aefa61e6e45f1527eb9f04379db799d78d / schoolday-published/web/v0.0.464/f77a14aefa61e6e45f1527eb9f04379db799d78d
+
+Status: **tagged** · 13 commits · [Source](https://github.com/aidilazharo/schoolday/commit/f77a14aefa61e6e45f1527eb9f04379db799d78d)
+
+Platform publishing markers: android, web
+
+### Updates
+
+- Let web group search retry its first directory download
+- Verify conversation membership in the synthetic migration fixture
+- Enforce authenticated expiry for the offline quiz cache candidate
+- Distinguish web checkout availability from purchase authorization
+- Verify recovery preserves existing sessions when replacement fails
+- Show browser camera permission without requesting access
+- Enlarge accessible iOS chat search controls
+- Make Android chat search controls accessible
+- Build expiring signed quiz manifests for local integration fixtures
+- Check legacy credit and reversal amounts in reconciliation fixtures
+- Keep delayed World benchmark results tied to their run
+- Clear temporary purchase wallet errors after a successful refresh
+- Refresh pinned class notices when the tab becomes visible
+
+## schoolday-published/web/v0.0.463/24ce56fc75514916a1ff624c85223169bf22b29e
+
+Status: **tagged** · 12 commits · [Source](https://github.com/aidilazharo/schoolday/commit/24ce56fc75514916a1ff624c85223169bf22b29e)
+
+Platform publishing markers: web
+
+### Updates
+
+- Release the QR camera when frame detection stalls
+- Retain the saved school in web ranking settings
+- Move keyboard focus to restart when World practice finishes
+- Check legacy SQLite fixture rows for missing primary keys
+- Only select supported platforms for automatic backlog work
+- Read current browser notification permission after the prompt
+- Discard delayed web checkout redirects after leaving the wallet
+- Ignore old ranking details after profile navigation
+- Accept formatted six-digit codes in web authentication
+- Apply variant checks to Android pilot package manifests
+- Cover iOS Live Activity packaging with synthetic signing fixtures
+- Support holding touch directions in offline World practice
+
+## schoolday-published/android/v0.0.448/b4fa6208775467e590d41d17fb25f17dc97897e9 / schoolday-published/web/v0.0.462/b4fa6208775467e590d41d17fb25f17dc97897e9
+
+Status: **tagged** · 40 commits · [Source](https://github.com/aidilazharo/schoolday/commit/b4fa6208775467e590d41d17fb25f17dc97897e9)
+
+Platform publishing markers: android, web
+
+### Updates
+
+- Wire staged World assets into the Android debug preview
+- Build a self-contained World fixture for iOS preview testing
+- Deduplicate imported MRSM catalogue aliases by name and state
+- Test same-count drift in database reconciliation
+- Refresh notification settings on browser permission changes
+- Explain prerequisites and downstream work for a single backlog task
+- Store verified offline quiz checkpoints atomically in browser fixtures
+- Verify generated message cursors after synthetic data reconciliation
+- Stop the pairing camera when its browser context is hidden
+- Coalesce web session rechecks on focus and reconnect
+- Re-verify exact signed quiz versions on offline cache reads
+- Offer a local game fallback and retry when World graphics fail
+- Verify offline institution search across Chromium restarts
+- Explain excluded prerequisite chains in the backlog plan
+- Verify concurrent game points settlement against PostgreSQL
+- Keep imported UIAM catalogue entries searchable without a fallback duplicate
+- Revalidate web sessions restored from browser history
+- Test concurrent receipt replay and refund persistence in PostgreSQL
+- Keep keyboard focus through World practice transitions
+- Refresh notification onboarding when browser permission changes
+- Validate institution snapshot dates and preserve string IDs
+- Rehearse migration rollback and retry in disposable PostgreSQL
+- Explain automatic runner eligibility in backlog task reports
+- Check native and web navigation labels for source parity
+- Keep World progress when recovering from WebGL context loss
+- Verify web checkout authorization boundaries in PostgreSQL
+- Refresh displayed profile fields during web session validation
+- Keep selected registration institutions in capped search results
+- Release stalled web QR camera previews and allow retry
+- Validate shared backlog dependencies without traversing each path
+- Check synthetic account content in database reconciliation
+- Verify profile photo chooser permission and cancellation in Chromium
+- Check wallet ownership independently in database reconciliation fixtures
+- Reconcile imported school aliases against featured school references
+- Leave the active game running when its tab is selected again
+- Validate web recovery addresses before requesting a code
+
+### Features
+
+- Add an opt-out for the web World lab without changing local games
+- Add an internal manifest check for debug-only World preview wiring
+- Add an internal Android manifest check for broad media access
+
+### Fixes
+
+- Recover web QR scanning when camera access ends
+
+## schoolday-published/web/v0.0.461/73316d9e4ccfb52355ab3c77a06d4d1dba0285ab / v0.0.461
+
+Status: **published** · 8 commits · [Source](https://github.com/aidilazharo/schoolday/commit/73316d9e4ccfb52355ab3c77a06d4d1dba0285ab)
+
+Platform publishing markers: web
+
+### Updates
+
+- SD-029: Start - Cover cache audit timeout and late controller replacement.
+- SD-029: In Progress
+- SD-001: Start - Verify account recovery against delayed old-session responses.
+- SD-024: Start - Add an internal check for extracted iOS entitlements.
+- SD-024: In Progress
+- SD-001: In Progress
+- Test World package touch and checkpoint persistence
+- Stage offline World assets for internal mobile tests
+
+## schoolday-published/web/v0.0.460/fb11cdb084d398da426f0b49c785a59b591a8d13 / v0.0.460
+
+Status: **published** · 9 commits · [Source](https://github.com/aidilazharo/schoolday/commit/fb11cdb084d398da426f0b49c785a59b591a8d13)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record pending offline join preservation test [skip ci]
+
+### Updates
+
+- SD-024: Start - Expand internal native pilot scope regression checks.
+- SD-024: In Progress
+- SD-029: Start - Isolate the offline browser cache audit on a dedicated reply channel.
+- SD-029: In Progress
+- SD-090: Start - Extract an internal standalone World package builder.
+- SD-090: In Progress
+- SD-001: Start - Protect the current web account from stale restoration results.
+- SD-001: In Progress
+
+## schoolday-published/web/v0.0.459/74498a5645196306030b4b7487fb3cf52fc36bbc
+
+Status: **tagged** · 6 commits · [Source](https://github.com/aidilazharo/schoolday/commit/74498a5645196306030b4b7487fb3cf52fc36bbc)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): track group chat heading accessibility [skip ci]
+- docs(backlog): record exact chat accessibility CI results [skip ci]
+- docs(backlog): record notification lifecycle coverage for SD-025 [skip ci]
+
+### Build, testing and maintenance
+
+- test(notifications): cover opt-out, device handoff and logout in PostgreSQL
+- test(web): guard queued joins through browser storage settings
+
+### Fixes
+
+- fix(notifications): stop retrying malformed saved Web Push subscriptions
+
+## schoolday-published/android/v0.0.447/2118d272e31b0348cb68c85d4cccdf1a059ab8aa / schoolday-published/web/v0.0.458/2118d272e31b0348cb68c85d4cccdf1a059ab8aa
+
+Status: **tagged** · 11 commits · [Source](https://github.com/aidilazharo/schoolday/commit/2118d272e31b0348cb68c85d4cccdf1a059ab8aa)
+
+Platform publishing markers: android, web
+
+### Documentation
+
+- docs(backlog): record signed quiz restart verification [skip ci]
+- docs(backlog): record hosted signed quiz checkpoint pass [skip ci]
+- docs(backlog): record Live Activity simulator checks [skip ci]
+- docs(backlog): record disposable database cleanup checks [skip ci]
+- docs(backlog): record PostgreSQL shutdown race regression [skip ci]
+- docs(backlog): record passing SD-002 backup restore CI [skip ci]
+
+### Fixes
+
+- fix(ios): hide outdated Live Activity progress
+- docs(backlog): record iOS stale activity display fix [skip ci]
+- fix(accessibility): wrap long institution chat titles across platforms
+
+### Build, testing and maintenance
+
+- test(db): reliably remove disposable backup fixtures with lingering clients
+- test(db): wait for fixture pools to disconnect before forced cleanup
+
+## schoolday-published/web/v0.0.457/9059a528d5e4ed51e527f9d5d829df52c6afb10c
+
+Status: **tagged** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/9059a528d5e4ed51e527f9d5d829df52c6afb10c)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record World package and hosted offline results [skip ci]
+- docs(backlog): record full hosted offline browser pass [skip ci]
+
+### Build, testing and maintenance
+
+- test(quiz): verify signed offline checkpoint across Chromium restart
+
+## schoolday-published/web/v0.0.456/cf24d6151712d1e43ec95d5c7d36505b87dc8bda
+
+Status: **tagged** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/cf24d6151712d1e43ec95d5c7d36505b87dc8bda)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record worker message verification [skip ci]
+
+### Build, testing and maintenance
+
+- test(world): verify a standalone local asset package
+
+## schoolday-published/web/v0.0.455/19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7
+
+Status: **tagged** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record offline startup and World checkpoint checks [skip ci]
+- docs(backlog): record hosted offline audit results [skip ci]
+
+### Build, testing and maintenance
+
+- test(web): audit offline cache via verified service-worker messages
+
+## schoolday-published/web/v0.0.454/30169f38325a2a4aeddef9006cd03dfd5c075508
+
+Status: **tagged** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/30169f38325a2a4aeddef9006cd03dfd5c075508)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record offline worker audit verification [skip ci]
+- docs(backlog): record SD-029 hosted WebKit startup failure [skip ci]
+
+### Build, testing and maintenance
+
+- test(web): isolate offline app startup from shell navigation
+
+## schoolday-published/web/v0.0.453/c02c94e6259045b520f87fee19b4cdd1022a1764
+
+Status: **tagged** · 5 commits · [Source](https://github.com/aidilazharo/schoolday/commit/c02c94e6259045b520f87fee19b4cdd1022a1764)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record World benchmark regression coverage [skip ci]
+- docs(backlog): record exact World web development CI [skip ci]
+- docs(backlog): record planner filter and scheduler verification [skip ci]
+
+### Fixes
+
+- fix(backlog): reject ambiguous and ignored planner filters
+
+### Build, testing and maintenance
+
+- test(web): separate offline navigation from worker cache auditing
+
+## schoolday-published/web/v0.0.452/12157db6017c28bedb65cd65c70dac676a97ce5c
+
+Status: **tagged** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/12157db6017c28bedb65cd65c70dac676a97ce5c)
+
+Platform publishing markers: web
+
+### Documentation
+
+- docs(backlog): record exact-ID crest CI results [skip ci]
+
+### Fixes
+
+- fix(world): prevent starting a benchmark across hidden rendering
+
+## schoolday-published/android/v0.0.446/211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19 / schoolday-published/web/v0.0.451/211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19 / v0.0.451
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19)
+
+Platform publishing markers: android, web
+
+### Documentation
+
+- docs(backlog): record camera and offline CI verification [skip ci]
+
+### Fixes
+
+- fix(institutions): bind joined-chat crests to exact institution IDs
+
+## schoolday-published/web/v0.0.450/53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8 / v0.0.450
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8)
+
+Platform publishing markers: web
+
+### Fixes
+
+- fix(ios): handle camera permission in Schoolday chat
+
+### Build, testing and maintenance
+
+- test(web): audit the offline cache through the active worker
+
+## schoolday-published/android/v0.0.445/0e26dbd7dd6ac6202d9f2037e307b988a43425f1 / schoolday-published/web/v0.0.449/0e26dbd7dd6ac6202d9f2037e307b988a43425f1 / v0.0.449
+
+Status: **published** · 8 commits · [Source](https://github.com/aidilazharo/schoolday/commit/0e26dbd7dd6ac6202d9f2037e307b988a43425f1)
+
+Platform publishing markers: android, web
+
+### Documentation
+
+- docs(backlog): record passing native lint and browser checks [skip ci]
+- docs(backlog): record passing iOS notification permission CI [skip ci]
+- docs(backlog): record verified Android pilot APKs [skip ci]
+
+### Fixes
+
+- fix(ios): request notification permission only from Settings
+- fix(ios): ignore stale Schoolday session validation replies
+- fix: adapt Schoolday rankings to larger text
+
+### Build, testing and maintenance
+
+- test(android): audit packaged pilot launch and device-control scope
+- test(android): verify unsigned release APK pilot scope
+
+## schoolday-published/web/v0.0.448/7c80d7b6b9e6168a605a71adf45b52c429d3f4c1
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/7c80d7b6b9e6168a605a71adf45b52c429d3f4c1)
+
+Platform publishing markers: web
+
+### Updates
+
+- Verify offline shell cache in the active test worker
+
+## schoolday-published/android/v0.0.444/5dd5ad8012581e3107c868ec6d33551e47b5d38b
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/5dd5ad8012581e3107c868ec6d33551e47b5d38b)
+
+Platform publishing markers: android
+
+### Updates
+
+- Harden Schoolday Android session and permission handling and check release lint
+
+## schoolday-published/web/v0.0.447/1bc23c6c50dee297f41e9d11b2cafb0c687c7772 / v0.0.447
+
+Status: **published** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/1bc23c6c50dee297f41e9d11b2cafb0c687c7772)
+
+Platform publishing markers: web
+
+### Updates
+
+- Record verified offline-browser and biometric build checks [skip ci]
+- Report which related Schoolday tasks each prerequisite unlocks
+- Improve Schoolday institution displays and offline World checkpoint persistence
+
+## schoolday-published/web/v0.0.446/ee0516a80e3d097910e827e69256ad9a7aa57933
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/ee0516a80e3d097910e827e69256ad9a7aa57933)
+
+Platform publishing markers: web
+
+### Updates
+
+- Wait for exact offline shell cache visibility after navigation
+
+## schoolday-published/web/v0.0.445/7af9788249e00d9f5d45be2b2e0c740c7ab6601e
+
+Status: **tagged** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/7af9788249e00d9f5d45be2b2e0c740c7ab6601e)
+
+Platform publishing markers: web
+
+### Updates
+
+- Verify Schoolday schema and chat acceptance and harden regression coverage
+- Extend offline game and signed quiz checks with iOS revocation coverage
+- Normalize institution registration names across Schoolday clients
+
+## schoolday-published/web/v0.0.444/c1f9c1ffd6ccae26ea9a0817c442495a8597dd52
+
+Status: **tagged** · 7 commits · [Source](https://github.com/aidilazharo/schoolday/commit/c1f9c1ffd6ccae26ea9a0817c442495a8597dd52)
+
+Platform publishing markers: web
+
+### Updates
+
+- Expand read-only privacy impact inventory for SD-006
+- Bind room cache reconciliation to the expected account
+- Advance eight Schoolday backlog tasks with focused regression coverage
+- Advance five more Schoolday tasks and update the implementation tracker
+
+### Documentation
+
+- docs(backlog): reconcile Schoolday task statuses with verified evidence [skip ci]
+- docs(backlog): close SD-009 on automated acceptance [skip ci]
+
+### Features
+
+- Add opt-in native biometric app lock for SD-057
+
+## schoolday-published/web/v0.0.443/6e992eac29cdaf33d6657e04ba749068471c7997 / v0.0.443
+
+Status: **published** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/6e992eac29cdaf33d6657e04ba749068471c7997)
+
+Platform publishing markers: web
+
+### Updates
+
+- Schoolday: verify signed offline quiz integrity and rollback
+- Schoolday: stage default-off private class notice pin API
+- Show read-only notices only in eligible official class rooms
+
+## schoolday-published/web/v0.0.442/27872be86c625ae1765bab4390826af102675183
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/27872be86c625ae1765bab4390826af102675183)
+
+Platform publishing markers: web
+
+### Updates
+
+- Schoolday: retry queued group joins on foreground reconnect
+
+## schoolday-published/web/v0.0.441/e7955b6a399944233099f74aefb6afdab7bfcfac
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/e7955b6a399944233099f74aefb6afdab7bfcfac)
+
+Platform publishing markers: web
+
+### Updates
+
+- Schoolday: show browser storage estimates and persistence status
+
+## schoolday-published/web/v0.0.440/cf07811d27b5c4ed70e971e225981c1e1c223e61
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/cf07811d27b5c4ed70e971e225981c1e1c223e61)
+
+Platform publishing markers: web
+
+### Updates
+
+- Schoolday: verify offline recovery across browser engines
+
+## schoolday-published/android/v0.0.443/08506d97a2ea31603c59f43998380a508f3cd5a7 / schoolday-published/ios/v0.0.445/08506d97a2ea31603c59f43998380a508f3cd5a7 / schoolday-published/web/v0.0.439/08506d97a2ea31603c59f43998380a508f3cd5a7
+
+Status: **tagged** · 1 commits · [Source](https://github.com/aidilazharo/schoolday/commit/08506d97a2ea31603c59f43998380a508f3cd5a7)
+
+Platform publishing markers: android, ios, web
+
+### Updates
+
+- Schoolday: add consented private support diagnostics
+
+## schoolday-published/web/v0.0.438/863fd359a73cb39e70b70992c2ded160822741f7
+
+Status: **tagged** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/863fd359a73cb39e70b70992c2ded160822741f7)
+
+Platform publishing markers: web
+
+### Fixes
+
+- Schoolday: verify private profile copy and recover demo storage
+
+### Updates
+
+- Schoolday: refresh web notification consent and respect revocation
+
+## schoolday-published/android/v0.0.442/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2 / schoolday-published/ios/v0.0.444/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2 / schoolday-published/web/v0.0.437/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2 / v0.0.437
+
+Status: **published** · 3 commits · [Source](https://github.com/aidilazharo/schoolday/commit/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2)
+
+Platform publishing markers: android, ios, web
+
+### Updates
+
+- Schoolday: improve Study-to-Play preview and browser call fallbacks
+- Merge 786bbbe051deb1dd086ecb463d75a201f25c7884 into 19d2cf1ed842fd21354ede424bf3b18c27ebd1f7
+
+### Fixes
+
+- Fix React scenario readiness in the calling browser fixture
+
+## schoolday-published/android/v0.0.441/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 / schoolday-published/ios/v0.0.443/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 / schoolday-published/web/v0.0.436/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 / v0.0.436
+
+Status: **published** · 6 commits · [Source](https://github.com/aidilazharo/schoolday/commit/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7)
+
+Platform publishing markers: android, ios, web
+
+### Updates
+
+- SD-010: prevent lost Schoolday web updates across tabs
+- Only deliver queued group joins once the API confirms account binding
+- SD-050 groundwork: reconcile authorized offline chat history
+- SD-006 groundwork: authenticated privacy requests and retention controls
+- Validate Schoolday storage, privacy and history together
+- Merge pull request #280 from aidilazharo/codex-validation/sd010-multi-tab-storage-20261218
+
+## schoolday-published/ios/v0.0.442/94ed272dd33a3a06a437d19a271838ee24b07994
+
+Status: **tagged** · 5 commits · [Source](https://github.com/aidilazharo/schoolday/commit/94ed272dd33a3a06a437d19a271838ee24b07994)
+
+Platform publishing markers: ios
+
+### Updates
+
+- SD-005: approved moderation and appeal migrations with append-only runtime policy
+- Merge PR #274: approved Schoolday moderation and appeals migrations
+- Candidate: validate iOS cache protection and message delivery recovery
+- Merge pull request #273 from aidilazharo/codex-validation/critical-ios-20261218
+
+### Fixes
+
+- Fix iOS cache migration simulator fixtures without weakening device protection
+
+## schoolday-published/android/v0.0.440/75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9 / schoolday-published/web/v0.0.435/75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9 / v0.0.435
+
+Status: **published** · 2 commits · [Source](https://github.com/aidilazharo/schoolday/commit/75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9)
+
+Platform publishing markers: android, web
+
+### Updates
+
+- Candidate: validate Schoolday institution access, offline demo, and chat sync
+- Merge PR #272: tested Schoolday institution, offline, and messaging changes
 
 ## schoolday-published/android/v0.0.439/c986cfa9fd8c1ad2c6ab732694102596e1e75e9c
 

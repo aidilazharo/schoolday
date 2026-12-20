@@ -20,3 +20,14 @@ Checks use server time and re-read current facts for every guarded request. Auth
 ## Rollout limits
 
 An institution operator's verification procedure, a client consent screen with reviewed terms, acceptance on all three clients, and a migration review remain outstanding. The candidate does not switch existing chat, course content, calls, files, learning modules or public community groups to this contract. Before using an existing feature for restricted class activity, apply the same live authorization at every read, mutation, sync and media access. The new endpoint's result is neither a durable entitlement nor a replacement for a resource-level check. Do not promote either task to accepted just from adding these routes.
+
+## Standalone client preview
+
+Run `node scripts/check-guardian-consent-preview.mjs` from `apps/app`
+with Playwright Chromium for the local preview. It uses only fictional
+relationships and mock acknowledgements. It checks that the current scope is
+shown, each change requires an explicit choice, and the displayed grant
+changes only after a matching confirmation. The preview deliberately does
+not collect learner details, contact an institution, or use a Schoolday
+session. It is not wired into the app and does not approve production terms
+or substitute for real guardian, operator and device acceptance.

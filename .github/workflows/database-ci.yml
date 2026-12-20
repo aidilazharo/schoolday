@@ -86,6 +86,13 @@ jobs:
           node --test tests/postgres.integration.mjs
           node scripts/check-privacy-postgres.mjs
           node scripts/check-profile-copy-postgres.mjs
+          node scripts/check-support-diagnostic-postgres.mjs
+          node scripts/check-class-notice-postgres.mjs
+      - name: Reconcile independently seeded SQLite and PostgreSQL fixtures
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE schoolday_fixture_sqlite_parity'
+          DATABASE_URL=postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday_fixture_sqlite_parity?sslmode=disable \
+            node --test apps/api/tests/sqlite-postgres-reconciliation.integration.mjs
       - name: Restore a disposable PostgreSQL backup and verify constraints
         working-directory: apps/api
         env:

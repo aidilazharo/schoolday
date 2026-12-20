@@ -36,3 +36,12 @@ See [hourly publishing](hourly-publishing.md) for release timing and watchdog be
 For the schoolday.my hostname deployment, use [domain deployment](domain-deployment.md) instead of exposing a standalone public container.
 
 See [points and payments](points-payments.md) for the test-only wallet. No real-money or child purchases are enabled.
+
+### Web session recheck
+
+In addition to periodic checks, returning to a visible tab or reconnecting
+triggers a session check. Overlapping browser events are coalesced. An old
+response still cannot replace or clear a newer session, while a current
+revocation returns the user to sign-in. The local account-recovery browser
+fixture checks both routes using only a synthetic API. This does not verify
+live mail, native recovery or real identities.

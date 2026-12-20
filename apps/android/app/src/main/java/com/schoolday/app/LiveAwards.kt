@@ -4,7 +4,11 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.*
 import androidx.compose.runtime.*
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.semantics.heading
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.launch
@@ -107,13 +111,13 @@ private var rankingSnapshot:RankingSnapshot?=null
  androidx.activity.compose.BackHandler(enabled=profile!=null){selected=null}
  if(profile!=null){
   TextButton(onClick={selected=null}){Text("‹ Back to rankings")}
-  Text(if(profile.optBoolean("publicProfile"))"Public profile" else "Ranking details",style=MaterialTheme.typography.titleLarge)
+  Text(if(profile.optBoolean("publicProfile"))"Public profile" else "Ranking details",style=MaterialTheme.typography.titleLarge,modifier=Modifier.semantics { heading() })
   if(profile.optBoolean("publicProfile"))SchooldayPublicProfileContent(profile.getString("fullName"),profile.optInt("rank"),profile.optLong("points"),true)
   else{Text(profile.getString("fullName"));Text("Rank "+profile.optInt("rank")+" · "+profile.optLong("points")+" activity points")}
   return
  }
  TextButton(onClick=onBack){Text("‹ Awards")}
- Text("Top 10 rankings",style=MaterialTheme.typography.titleMedium)
+ Text("Top 10 rankings",style=MaterialTheme.typography.titleMedium,modifier=Modifier.semantics { heading() })
  if(error.isNotEmpty())Text(error,color=MaterialTheme.colorScheme.error)
  val ranking=data
  if(ranking==null)Text("Rankings will appear after the first sync.",style=MaterialTheme.typography.bodyMedium)
@@ -125,9 +129,33 @@ private var rankingSnapshot:RankingSnapshot?=null
    for(n in 0 until rows.length()){
     val r=rows.getJSONObject(n)
     TextButton(onClick={selected=r;scope.launch{try{val fresh=LiveTransport.request(root+"/leaderboard/profile/"+r.getString("id"),token=token).getJSONObject("profile");if(selected?.optString("id")==r.optString("id"))selected=fresh}catch(e:CancellationException){throw e}catch(e:Exception){if(e is LiveHttpError&&(e.status==401||e.status==403)){selected=null;data=null}}}},modifier=Modifier.fillMaxWidth()){
-     Row(Modifier.fillMaxWidth(),verticalAlignment=androidx.compose.ui.Alignment.CenterVertically){Text(r.getInt("rank").toString(),modifier=Modifier.width(24.dp));Text(r.getString("fullName"),modifier=Modifier.weight(1f));val school=r.optJSONObject("primaryInstitution");Box(Modifier.width(42.dp),contentAlignment=androidx.compose.ui.Alignment.Center){if(school!=null)GroupAvatar(liveInstitutionLogoChannel(school.optString("id")),school.optString("name"),36.dp)};Text(r.getInt("points").toString()+" pts",modifier=Modifier.width(76.dp),textAlign=androidx.compose.ui.text.style.TextAlign.End)}
+     RankingRow(r)
     }
    }
+  }
+ }
+}
+
+@Composable private fun RankingRow(member: JSONObject) {
+ val rank = member.getInt("rank")
+ val name = member.getString("fullName")
+ val points = member.getLong("points")
+ val school = member.optJSONObject("primaryInstitution")
+ if (LocalDensity.current.fontScale >= 1.30f) {
+  Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+   Text(name, style = MaterialTheme.typography.titleMedium)
+   Text("Rank $rank")
+   if (school != null) GroupAvatar(liveInstitutionLogoChannel(school.optString("id")), institutionDisplayName(school.optString("name")), 36.dp)
+   Text("$points points")
+  }
+ } else {
+  Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp), verticalAlignment = Alignment.CenterVertically) {
+   Text(rank.toString(), modifier = Modifier.widthIn(min = 24.dp))
+   Text(name, modifier = Modifier.weight(1f))
+   Box(Modifier.width(42.dp), contentAlignment = Alignment.Center) {
+    if (school != null) GroupAvatar(liveInstitutionLogoChannel(school.optString("id")), institutionDisplayName(school.optString("name")), 36.dp)
+   }
+   Text("$points pts", textAlign = androidx.compose.ui.text.style.TextAlign.End)
   }
  }
 }

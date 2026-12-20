@@ -2,12 +2,16 @@ import SwiftUI
 import UIKit
 import VisionKit
 import AVFoundation
+import Accessibility
 
 struct PairingScannerButton: View {
     let onCode: (String) -> Void
     @State private var scanning = false
     @State private var notice = ""
     @State private var requesting = false
+    private enum VoiceOverTarget: Hashable { case openScanner, scannerHeading }
+    @AccessibilityFocusState(for: .voiceOver) private var voiceOverTarget: VoiceOverTarget?
+
     var body: some View {
         Button("Scan private pairing QR") {
             requesting = true
@@ -23,16 +27,31 @@ struct PairingScannerButton: View {
                 notice = ""; scanning = true
             }
         }.disabled(requesting)
-        .sheet(isPresented: $scanning) {
-            VStack {
-                Button("Cancel") { scanning = false }
-                Text("Scan only a QR code shared privately by your contact.").font(.caption)
+        .accessibilityIdentifier("private-pairing-scan")
+        .accessibilityHint("Opens the camera. You can paste a pairing code instead.")
+        .accessibilityFocused($voiceOverTarget, equals: .openScanner)
+        .sheet(isPresented: $scanning, onDismiss: { voiceOverTarget = .openScanner }) {
+            VStack(alignment: .leading, spacing: 12) {
+                Text("Scan a private pairing code")
+                    .font(.title2.bold())
+                    .accessibilityAddTraits(.isHeader)
+                    .accessibilityFocused($voiceOverTarget, equals: .scannerHeading)
+                Text("Scan only a QR code shared privately by your contact.").font(.subheadline)
+                Button("Cancel and return to pairing") { scanning = false }
+                    .accessibilityIdentifier("private-pairing-scan-cancel")
+                    .accessibilityHint("Closes the camera so you can paste the code instead.")
                 PairingScanner { code in
                     scanning = false
                     if let code { onCode(code); notice = "Code scanned. Review it before joining." }
                     else { notice = "Scanner unavailable. Paste the code instead." }
                 }
             }.padding()
+            .onAppear { voiceOverTarget = .scannerHeading }
+        }
+        .onChange(of: notice) { _, message in
+            // Only fixed status copy is announced. Never announce the QR value or key.
+            guard !message.isEmpty else { return }
+            AccessibilityNotification.Announcement(message).post()
         }
         if !notice.isEmpty { Text(notice).font(.caption) }
     }

@@ -11,7 +11,6 @@ import javax.crypto.spec.SecretKeySpec
 import javax.net.ssl.HttpsURLConnection
 
 internal data class LiveSession(val token:String,val id:String,val name:String,val email:String)
-internal class LiveHttpError(val status:Int,message:String):IllegalStateException(message)
 internal fun parseLiveSession(v:JSONObject):LiveSession {
     val u=v.getJSONObject("user")
     return LiveSession(v.getString("token"),u.getString("id"),u.getString("fullName"),u.getString("email"))

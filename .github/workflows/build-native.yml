@@ -43,13 +43,30 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.11.1'
+      - name: Check Android notification accessibility source
+        run: python3 scripts/test-android-notification-accessibility.py
       - name: Android debug build and unit tests
         run: gradle -p apps/android :app:assembleDebug :app:testDebugUnitTest
+      - name: Check packaged Android debug pilot scope
+        run: bash scripts/check-android-pilot-apks.sh debug
       - uses: actions/upload-artifact@v4
         with:
           name: schoolday-android-debug
           path: apps/android/app/build/outputs/apk/debug/*.apk
           if-no-files-found: error
+      - name: Check Android release lint without signing
+        id: android_release_lint
+        run: gradle -p apps/android :app:lintRelease
+      - name: Report Android release lint errors
+        if: failure() && steps.android_release_lint.outcome == 'failure'
+        shell: bash
+        run: |
+          find apps/android/app/build -type f -name lint-results-release.txt -exec \
+            awk '/:[0-9]+: Error: .+ \[[[:alnum:]_]+\]$/ { gsub(/[[:cntrl:]]/, "", $0); print "Android lint: " $0 }' {} +
+      - name: Build and verify unsigned Android release pilot scope
+        run: |
+          gradle -p apps/android :app:assembleRelease
+          bash scripts/check-android-pilot-apks.sh release
   ios:
     if: github.ref == 'refs/heads/main'
     timeout-minutes: 40

@@ -5,29 +5,44 @@ import {chromium} from 'playwright';
 import {createServer} from 'vite';
 
 const fixture=await mkdtemp(join(process.cwd(),'.chat-fixture-'));
-const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0}, optimizeDeps:{include:['react','react-dom/client','react/jsx-runtime']}});
+const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0}, optimizeDeps:{include:['react','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime']}});
 let browser;
 try{
  await writeFile(join(fixture,'entry.mjs'),`
  import {createElement} from 'react';
  import {createRoot} from 'react-dom/client';
  import {PrivateChatWindow} from '../src/PrivateChatWindow.tsx';
- import {InstitutionRoomThread} from '../src/InstitutionRooms.tsx';
+ import {InstitutionRoomList,InstitutionRoomThread} from '../src/InstitutionRooms.tsx';
+ import {institutionLogos} from '../src/logoData.ts';
+ window.expectedCyberjayaCrest=institutionLogos.sk;
  const mount=createRoot(document.getElementById('root'));
  const current=Array.from({length:50},(_,i)=>({id:'message-'+i,own:false,text:'Current fixture '+i}));
- let requests=0;
+ const buffered=Array.from({length:500},(_,i)=>({id:'buffered-'+i,own:false,text:'Buffered fixture '+i}));
+ let requests=0, releaseEarlier;
+ window.releaseEarlier=()=>releaseEarlier();
  const earlier=async cursor=>{
-   if(cursor!=='fixture-cursor')throw Error('unexpected cursor');
    requests++;
+   if(cursor==='late-fixture-cursor')return new Promise(resolve=>{
+     releaseEarlier=()=>resolve({messages:[{id:'late-1',own:false,text:'Record from the previous account'}],nextBefore:null});
+   });
+   if(cursor!=='fixture-cursor')throw Error('unexpected cursor');
    return {messages:[{id:'older-1',own:false,text:'Kelas 中文 from an older page'}],nextBefore:null};
  };
  window.fixtureRequests=()=>requests;
  window.showScope=scope=>mount.render(scope===null?null:createElement(PrivateChatWindow,{
    key:scope,
-   messages:scope==='old-account:chat1'?current:[{id:'different',text:'Different active account and chat',own:true}],
-   initialCursor:scope==='old-account:chat1'?'fixture-cursor':null,loadEarlier:earlier,
+   messages:scope==='old-account:large-chat'?buffered:scope.startsWith('old-account:')?current:[{id:'different',text:'Different active account and chat',own:true}],
+   initialCursor:scope==='old-account:chat1'?'fixture-cursor':scope==='old-account:slow-chat'?'late-fixture-cursor':null,loadEarlier:earlier,
  }));
  window.showScope('old-account:chat1');
+ window.showNamedRooms=query=>mount.render(createElement(InstitutionRoomList,{
+  search:query,selected:'',onSelect:()=>{},
+  rooms:[
+   {id:'community-uia',name:'Universiti Islam Antarabangsa Malaysia (UIA / UIAM)',institutionId:'my-uia',institutionName:'Universiti Islam Antarabangsa Malaysia',institutionKind:'university',role:'member',canPost:true,logoKey:'um'},
+   {id:'community-sma',name:'SEKOLAH MENENGAH AGAMA MAJU',institutionId:'school',institutionName:'SEKOLAH MENENGAH AGAMA MAJU',institutionKind:'school',role:'member',canPost:true,logoKey:null},
+   {id:'class-1',name:'Year 1 Science',institutionId:'my-sk-cyberjaya',institutionName:'SEKOLAH KEBANGSAAN Cyberjaya',institutionKind:'school',role:'member',canPost:true,logoKey:'smk'},
+  ],
+ }));
  const roomRows=Array.from({length:100},(_,i)=>({id:'room-'+i,own:true,text:'Institution fixture '+i,senderName:'Fixture sender',created:1700000000000+i}));
  let moderated=false,revoked=false;
  window.moderateRoom=()=>{moderated=true};
@@ -67,6 +82,22 @@ try{
  const page=await context.newPage();
  await page.goto(origin);
  await page.getByText('Current fixture 49',{exact:true}).waitFor();
+ await page.evaluate(()=>window.showNamedRooms('IIUM'));
+ await page.getByText('UNIVERSITI ISLAM ANTARABANGSA MALAYSIA',{exact:true}).waitFor();
+ assert.equal(await page.locator('.live-chat-row').count(),1);
+ assert.equal(await page.locator('.group-avatar img').count(),0);
+ assert.equal(await page.locator('.group-avatar').textContent(),'U');
+ await page.evaluate(()=>window.showNamedRooms('SMA MAJU'));
+ await page.getByText('SMA MAJU',{exact:true}).waitFor();
+ assert.equal(await page.locator('.live-chat-row').count(),1);
+ assert.equal(await page.locator('.group-avatar img').count(),0);
+ assert.equal(await page.locator('.group-avatar').textContent(),'S');
+ await page.evaluate(()=>window.showNamedRooms('SK Cyberjaya'));
+ await page.getByText('Year 1 Science',{exact:true}).waitFor();
+ assert.equal(await page.locator('.group-avatar img').getAttribute('src'),await page.evaluate(()=>window.expectedCyberjayaCrest));
+ assert.equal(await page.locator('.live-chat-row').count(),1);
+ await page.evaluate(()=>window.showScope('old-account:chat1'));
+ await page.getByText('Current fixture 49',{exact:true}).waitFor();
  assert.equal(await page.locator('.live-chat-bubble').count(),50);
  const search=page.getByRole('searchbox',{name:'Search loaded messages'});
  await search.fill('kelas 中文');
@@ -86,6 +117,28 @@ try{
  await page.getByText('Different active account and chat',{exact:true}).waitFor();
  assert.equal(await search.inputValue(),'');
  assert.equal(await page.getByText('Kelas 中文 from an older page',{exact:true}).count(),0);
+ // Resolve an older-history request only after both account and conversation
+ // have switched. Its plaintext and cursor must stay out of the new window.
+ await page.evaluate(()=>window.showScope('old-account:slow-chat'));
+ await page.getByText('Current fixture 49',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Load older messages',exact:true}).click();
+ await page.getByRole('button',{name:'Loading older messages…',exact:true}).waitFor();
+ assert.equal(await page.evaluate(()=>window.fixtureRequests()),2);
+ await page.evaluate(()=>window.showScope('different-account:chat3'));
+ await page.getByText('Different active account and chat',{exact:true}).waitFor();
+ await page.evaluate(async()=>{window.releaseEarlier();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))});
+ assert.equal(await page.locator('.live-chat-bubble').count(),1);
+ assert.equal(await page.getByText('Record from the previous account',{exact:true}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Load older messages',exact:true}).count(),0);
+ // Measure the rendered DOM, not the fixture input: only 50 of 500
+ // buffered records are mounted on either page, without another fetch.
+ await page.evaluate(()=>window.showScope('old-account:large-chat'));
+ await page.getByText('Buffered fixture 499',{exact:true}).waitFor();
+ assert.equal(await page.locator('.live-chat-bubble').count(),50);
+ await page.getByRole('button',{name:'Older messages',exact:true}).click();
+ await page.getByText('Buffered fixture 449',{exact:true}).waitFor();
+ assert.equal(await page.locator('.live-chat-bubble').count(),50);
+ assert.equal(await page.evaluate(()=>window.fixtureRequests()),2);
  await page.evaluate(()=>window.showScope(null));
  await search.waitFor({state:'detached'});
  assert.equal(await page.locator('.live-chat-bubble').count(),0);
@@ -115,7 +168,7 @@ try{
  assert.equal(await page.locator('.schoolday-message-entry').count(),0);
  await page.clock.resume();
  assert.deepEqual(external,[]);
- console.log('Local Chromium: bounded history, deferred page fetch, local search, conversation/account switch, revoke, and room history bound passed.');
+ console.log('Local Chromium: 50 of 500 buffered chat records rendered; paging, local search, account-switch isolation, delayed results, room search and revocation passed.');
 }finally{
  await browser?.close();
  await server.close();

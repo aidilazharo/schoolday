@@ -1,13 +1,17 @@
+import {matchesRegistrationInstitution,registrationInstitutionName} from './registrationInstitutionNames';
 import {chatRenderWindow} from './chatRenderWindow';
 import {createChatTextSearch} from './chatTextSearch';
 import {useEffect,useState,useRef,useMemo,type ReactNode} from 'react';
 import {ChatComposerControls} from './ChatChrome';
+import {PinnedClassNotice} from './PinnedClassNotice';
 import {GroupAvatar,institutionLogoChannel} from './GroupAvatar';
-export type Room={id:string;name:string;kind:string;institutionId:string;institutionName:string;institutionKind:string;logoKey:string|null;role:string;canPost:boolean;lastMessage?:RoomMessage|null};
+export type Room={id:string;name:string;kind:string;institutionId:string;institutionName:string;institutionKind:string;logoKey:string|null;role:string;canPost:boolean;classNoticeCandidate?:true;lastMessage?:RoomMessage|null};
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 type SenderProfile={fullName:string;points?:number;rank?:number;publicProfile:boolean};
 type Voter={id:string;name:string};
 type Poll={id:string;question:string;options:string[];multiple:boolean;counts:number[];selected:number[];closed:boolean;kind?:'poll'|'quiz';anonymous?:boolean;totalVotes?:number;voters?:Voter[][];correctChoice?:number|null;explanation?:string|null};
+type PollSync={version:number;reading:boolean;writing:boolean};
+const savedPollUnavailable='Vote saved. Poll results are temporarily unavailable.';
 function PollVoterAvatar({voter,path,token,request,size=23}:{voter:Voter;path:string;token:string;request:Request;size?:number}){
  const [image,setImage]=useState<string|null>(null);
  useEffect(()=>{let active=true;setImage(null);request<{image?:string|null}>(path,undefined,token).then(r=>{if(active&&typeof r.image==='string'&&r.image.length<=350000)setImage(r.image)}).catch(()=>{});return()=>{active=false}},[path,token,request]);
@@ -20,20 +24,55 @@ type RoomMessage={id:string;senderName:string;own:boolean;text:string;created:nu
 const reactionEmojis=["👍","❤️","😂","😮","😢","🙏","🔥","🎉","😍","👏","😡","💯"];
 type RoomMediaItem={id:string;contentType:string};
 type RoomMediaList={testSendEnabled:boolean;videoSendEnabled:boolean;photos:RoomMediaItem[]};
+type DocumentLinkExpiry={monotonic:number;wall:number};
+const documentLinkTimeLeft=(expiry:DocumentLinkExpiry)=>Math.min(expiry.monotonic-performance.now(),expiry.wall-Date.now());
 function RoomMedia({path,token,request,type}:{path:string;token:string;request:Request;type:string}){
  const [url,setUrl]=useState(''),[notice,setNotice]=useState(''),[busy,setBusy]=useState(false);
- async function load(){setBusy(true);setNotice('');try{const r=await request<{url:string}>(path,undefined,token);const u=new URL(r.url);if(u.protocol!=='https:'||!u.hostname.endsWith('.digitaloceanspaces.com')||u.username||u.password)throw Error();setUrl(u.href)}catch{setNotice('Attachment unavailable. Retry.')}finally{setBusy(false)}}
- useEffect(()=>{setUrl('');setNotice('');if(type.startsWith('image/'))void load()},[path,token,type,request]);
- return <div>{url&&type.startsWith('image/')?<img src={url} alt="Shared photo" referrerPolicy="no-referrer" style={{display:'block',maxWidth:'100%',maxHeight:340,borderRadius:12,objectFit:'contain'}} onError={()=>{setUrl('');setNotice('Photo unavailable. Retry.')}}/>:url&&type==='video/mp4'?<video src={url} controls preload="metadata" style={{maxWidth:'100%',maxHeight:340}} onError={()=>{setUrl('');setNotice('Video unavailable. Retry.')}}/>:url&&type==='application/pdf'?<a href={url} target="_blank" rel="noreferrer noopener" onClick={()=>setTimeout(()=>setUrl(''),0)}>Download document</a>:<button type="button" disabled={busy} onClick={()=>void load()}>{busy?'Loading…':type==='application/pdf'?'Open document':type==='video/mp4'?'Play video':'Load photo'}</button>}{notice&&<small role="status">{notice}</small>}</div>
+ const [expiry,setExpiry]=useState<DocumentLinkExpiry|null>(null);
+ const generation=useRef(0);
+ function expireDocument(){setUrl('');setExpiry(null);setNotice('Document link expired. Open it again for a new link.')}
+ async function load(){
+  const version=++generation.current,started=performance.now(),wallStarted=Date.now();
+  setBusy(true);setNotice('');setExpiry(null);
+  try{
+   const r=await request<{url:string;expiresIn?:number}>(path,undefined,token);
+   if(generation.current!==version)return;
+   const u=new URL(r.url);
+   if(u.protocol!=='https:'||!u.hostname.endsWith('.digitaloceanspaces.com')||u.username||u.password)throw Error();
+   if(type==='application/pdf'){
+    if(typeof r.expiresIn!=='number'||!Number.isInteger(r.expiresIn)||r.expiresIn<=0||r.expiresIn>60)throw Error();
+    const lifetime=r.expiresIn*1000,next={monotonic:started+lifetime,wall:wallStarted+lifetime};
+    if(documentLinkTimeLeft(next)<=0){expireDocument();return}
+    setExpiry(next);
+   }
+   setUrl(u.href);
+  }catch{if(generation.current===version)setNotice('Attachment unavailable. Retry.')}
+  finally{if(generation.current===version)setBusy(false)}
+ }
+ useEffect(()=>{
+  setUrl('');setNotice('');setBusy(false);setExpiry(null);
+  if(type.startsWith('image/'))void load();
+  return()=>{generation.current++};
+ },[path,token,type,request]);
+ useEffect(()=>{
+  if(!url||!expiry)return;
+  const timer=window.setTimeout(expireDocument,Math.max(0,documentLinkTimeLeft(expiry)));
+  return()=>window.clearTimeout(timer);
+ },[url,expiry]);
+ return <div>{url&&type.startsWith('image/')?<img src={url} alt="Shared photo" referrerPolicy="no-referrer" style={{display:'block',maxWidth:'100%',maxHeight:340,borderRadius:12,objectFit:'contain'}} onError={()=>{setUrl('');setNotice('Photo unavailable. Retry.')}}/>:url&&type==='video/mp4'?<video src={url} controls preload="metadata" style={{maxWidth:'100%',maxHeight:340}} onError={()=>{setUrl('');setNotice('Video unavailable. Retry.')}}/>:url&&type==='application/pdf'?<a href={url} target="_blank" rel="noreferrer noopener" onClick={event=>{
+  // A suspended tab may resume before its expiry timer can run.
+  if(!expiry||documentLinkTimeLeft(expiry)<=0){event.preventDefault();expireDocument();return}
+  window.setTimeout(()=>setUrl(''),0);
+ }}>Download document</a>:<button type="button" disabled={busy} onClick={()=>void load()}>{busy?'Loading…':type==='application/pdf'?'Open document':type==='video/mp4'?'Play video':'Load photo'}</button>}{notice&&<small role="status">{notice}</small>}</div>
 }
 async function fetchRoomPolls(request:Request,path:string,token:string):Promise<Poll[]>{
  const response=await request<{polls?:Poll[]}>(path,undefined,token);
  if(!Array.isArray(response?.polls))throw Error('Invalid room polls response.');
  return response.polls;
 }
-const logoChannel=(key:string|null)=>key==='sk'?'school':key==='smk'?'secondary':key==='um'?'university':'';
 // Display-only: retain canonical directory names, IDs and searchable aliases.
-export function institutionDisplayName(name:string):string{
+export function institutionDisplayName(rawName:string):string{
+ const name=registrationInstitutionName(rawName);
  const suffix=name.match(/\s+\(([A-Za-z0-9]{2,12})\)\s*$/);
  if(!suffix)return name;
  const base=name.slice(0,suffix.index).trimEnd(),short=suffix[1].toUpperCase();
@@ -42,13 +81,14 @@ export function institutionDisplayName(name:string):string{
  return (short===initials||known.has(short))?base:name;
 }
 export function roomDisplayName(room:Room){return room.id.startsWith('community-')?institutionDisplayName(room.name).toUpperCase():room.name}
-export function InstitutionAvatar({room,size=44}:{room:Room;size?:number}){return <GroupAvatar channel={logoChannel(room.logoKey)||institutionLogoChannel(room.institutionId)} title={institutionDisplayName(room.institutionName)} size={size}/>}
+export function InstitutionAvatar({room,size=44}:{room:Room;size?:number}){return <GroupAvatar channel={institutionLogoChannel(room.institutionId)} title={institutionDisplayName(room.institutionName)} size={size}/>}
 export function InstitutionRoomList({rooms,selected,search,onSelect}:{rooms:Room[];selected:string;search:string;onSelect:(r:Room)=>void}){
- const visible=rooms.filter(r=>(r.name+' '+r.institutionName+' '+r.role).toLowerCase().includes(search.trim().toLowerCase())).sort((a,b)=>(b.lastMessage?.created??0)-(a.lastMessage?.created??0)||a.institutionName.localeCompare(b.institutionName)||a.name.localeCompare(b.name));
+ const visible=rooms.filter(r=>(r.name+' '+r.institutionName+' '+r.role).toLowerCase().includes(search.trim().toLowerCase())||matchesRegistrationInstitution({id:r.institutionId,name:r.institutionName},search)).sort((a,b)=>(b.lastMessage?.created??0)-(a.lastMessage?.created??0)||a.institutionName.localeCompare(b.institutionName)||a.name.localeCompare(b.name));
  return <>{visible.map(r=><button type="button" key={r.id} className={'live-chat-row'+(r.id===selected?' selected':'')} aria-pressed={r.id===selected} onClick={()=>onSelect(r)}><InstitutionAvatar room={r}/><span className="live-contact-label"><strong>{roomDisplayName(r)}</strong><small className="schoolday-room-preview">{!r.id.startsWith('community-')&&r.name!==r.institutionName?institutionDisplayName(r.institutionName)+' · ':''}{r.lastMessage?(r.lastMessage.own?'You':r.lastMessage.senderName)+': '+r.lastMessage.text:r.role+' · '+(r.canPost?'Group room':'Read only')}</small></span>{r.lastMessage&&Number.isFinite(r.lastMessage.created)?<time className="schoolday-room-preview-time" dateTime={new Date(r.lastMessage.created).toISOString()}>{new Date(r.lastMessage.created).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}</time>:<span aria-hidden="true">›</span>}</button>)}</>;
 }
 export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;token:string;request:Request;onChat:(id:string)=>Promise<void>}){
  const [messageSearch,setMessageSearch]=useState(''),[hidden,setHidden]=useState<string[]>([]),[actionMessage,setActionMessage]=useState<RoomMessage|null>(null);
+ const [removedNoticeIds,setRemovedNoticeIds]=useState<string[]>([]);
  const [roomBefore,setRoomBefore]=useState<string|null>(null);
  const [roomQuery,setRoomQuery]=useState<string|null>(null);
  const [roomHistory,setRoomHistory]=useState<string[]>([]);
@@ -72,7 +112,7 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
   if(lock.current||!loaded||!room.canPost)throw Error('Chat is not ready. Retry.');
   const caption=draft.trim();if(new TextEncoder().encode(caption).length>4000)throw Error('Caption exceeds 4000 UTF-8 bytes.');
   const old=mediaRetry.current;const row:{file:File;id:string;fileId?:string;caption:string}=old?.file===file?old:{file,id:crypto.randomUUID(),caption};mediaRetry.current=row;
-  lock.current=true;setBusy(true);
+  lock.current=true;roomReadVersion.current++;setBusy(true);
   try{const ready=await request<RoomMediaList>(mediaPath,undefined,token);if(!ready.testSendEnabled||file.type.startsWith('video/')&&!ready.videoSendEnabled)throw Error('Attachment delivery is not enabled for this group.');
    if(!row.fileId){const uploaded=await request<{id:string}>('/v1/storage/upload',file,token);row.fileId=uploaded.id}
    const scan=await request<{state:string;scanStatus:string}>('/v1/storage/files/'+row.fileId,undefined,token);
@@ -82,10 +122,60 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
    try{const m=await request<RoomMediaList>(mediaPath,undefined,token);setMedia(Array.isArray(m?.photos)?m.photos:[]);const v=await fetchRoomPage();applyRoomPage(v)}catch{setError('Attachment accepted. Refreshing conversation…')}
   }finally{lock.current=false;setBusy(false)}
  }
- async function readPolls(){setPolls(await fetchRoomPolls(request,pollsPath,token));setPollsReady(true)}
- async function publishPoll(payload:object){await request(pollsPath,payload,token);await readPolls().catch(()=>{});}
- async function vote(p:Poll,n:number){if(voting)return;setVoting(true);setPollError('');const choices=p.kind==='quiz'?[n]:p.selected.includes(n)?p.selected.filter(x=>x!==n):p.multiple?[...p.selected,n]:[n];try{await request(pollsPath+'/'+p.id+'/vote',{choices,quiz:p.kind==='quiz',visible:p.anonymous===false},token);await readPolls()}catch{setPollError('Vote not confirmed. Retry.')}finally{setVoting(false)}}
- useEffect(()=>{let active=true;const load=async()=>{try{const next=await fetchRoomPolls(request,pollsPath,token);if(active){setPolls(next);setPollsReady(true)}}catch{if(active){setPolls([]);setPollsReady(false)}}};void load();const t=window.setInterval(load,8000);return()=>{active=false;clearInterval(t)}},[pollsPath,token,request]);
+ const pollSync=useRef<PollSync|null>(null);
+ async function readPolls(scope:PollSync){
+  const version=++scope.version;
+  scope.reading=true;
+  const current=()=>pollSync.current===scope&&scope.version===version;
+  try{
+   const next=await fetchRoomPolls(request,pollsPath,token);
+   if(!current())return false;
+   setPolls(next);setPollsReady(true);
+   setPollError(previous=>previous===savedPollUnavailable?'':previous);
+   return true;
+  }catch{
+   if(current()){setPolls([]);setPollsReady(false)}
+   return false;
+  }finally{if(current())scope.reading=false}
+ }
+ function beginPollWrite(){
+  const scope=pollSync.current;
+  if(!scope||scope.writing)return null;
+  scope.version++;scope.reading=false;scope.writing=true;
+  setVoting(true);setPollError('');
+  return scope;
+ }
+ function endPollWrite(scope:PollSync){
+  scope.writing=false;
+  if(pollSync.current===scope)setVoting(false);
+ }
+ async function publishPoll(payload:object){
+  const scope=beginPollWrite();
+  if(!scope)throw Error('Another poll action is still saving. Try again.');
+  try{
+   await request(pollsPath,payload,token);
+   if(pollSync.current===scope)await readPolls(scope);
+  }finally{endPollWrite(scope)}
+ }
+ async function vote(p:Poll,n:number){
+  const scope=beginPollWrite();
+  if(!scope)return;
+  const choices=p.kind==='quiz'?[n]:p.selected.includes(n)?p.selected.filter(x=>x!==n):p.multiple?[...p.selected,n]:[n];
+  try{
+   await request(pollsPath+'/'+p.id+'/vote',{choices,quiz:p.kind==='quiz',visible:p.anonymous===false},token);
+   if(pollSync.current===scope&&!await readPolls(scope)&&pollSync.current===scope)setPollError(savedPollUnavailable);
+  }catch{if(pollSync.current===scope)setPollError('Vote not confirmed. Retry.')}
+  finally{endPollWrite(scope)}
+ }
+ useEffect(()=>{
+  const scope:PollSync={version:0,reading:false,writing:false};
+  pollSync.current=scope;
+  setPolls([]);setPollsReady(false);setVoting(false);setPollError('');
+  const load=()=>{if(!scope.writing&&!scope.reading)void readPolls(scope)};
+  load();
+  const timer=window.setInterval(load,8000);
+  return()=>{pollSync.current=null;window.clearInterval(timer)};
+ },[pollsPath,token,request]);
  const [profileMessage,setProfileMessage]=useState<string|null>(null),[profile,setProfile]=useState<SenderProfile|null>(null),[profileStatus,setProfileStatus]=useState('');
  useEffect(()=>{
   if(!profileMessage)return;
@@ -99,7 +189,7 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
  useEffect(()=>{let active=true;setFriend(null);setFriendError('');if(friendPath)request<{state:string;chatEnabled:boolean}>(friendPath,undefined,token).then(v=>{if(active)setFriend(v)}).catch(()=>{if(active)setFriendError('Friend status unavailable.')});return()=>{active=false}},[friendPath,token,request]);
  async function friendAction(action?:string){if(!friendPath||friendBusy)return;setFriendBusy(true);setFriendError('');try{const v=await request<{state:string;chatEnabled:boolean;conversationId?:string;reported?:boolean}>(friendPath,action?{action}:undefined,token);setFriend(v);if(v.reported)setFriendError('Safety report submitted.');if(v.conversationId)await onChat(v.conversationId)}catch(e){setFriendError(e instanceof Error?e.message:'Friend action unavailable.')}finally{setFriendBusy(false)}}
  const friendControls=<div style={{padding:'0 16px 12px',display:'flex',flexWrap:'wrap',gap:8,alignItems:'center'}}>{friend?.state==='none'&&<button disabled={friendBusy} onClick={()=>void friendAction('add')}>Add friend</button>}{friend?.state==='incoming'&&<><button disabled={friendBusy} onClick={()=>void friendAction('accept')}>Accept friend</button><button disabled={friendBusy} onClick={()=>void friendAction('decline')}>Decline</button></>}{friend?.state==='outgoing'&&<><span>Friend request sent</span><button disabled={friendBusy} onClick={()=>void friendAction('remove')}>Cancel</button></>}{friend?.state==='accepted'&&<><span>Friends</span><button disabled={friendBusy||!friend.chatEnabled} onClick={()=>void friendAction('chat')}>Message</button><button disabled={friendBusy} onClick={()=>void friendAction('remove')}>Remove friend</button><button disabled={friendBusy} onClick={()=>void friendAction('block')}>Block</button></>}{friend?.state==='unavailable'&&<span>Friend requests unavailable for this account.</span>}{friend&&<><button disabled={friendBusy} onClick={()=>void friendAction('report')}>Report</button>{friend.state!=='accepted'&&<button disabled={friendBusy} onClick={()=>void friendAction('block')}>Block</button>}</>}<button disabled={friendBusy} onClick={()=>void friendAction()}>Refresh friend status</button>{friendError&&<p role="status">{friendError}</p>}</div>;
- const generation=useRef(0),lock=useRef(false),retry=useRef<{id:string;text:string}|null>(null);
+ const generation=useRef(0),lock=useRef(false),roomReadVersion=useRef(0),retry=useRef<{id:string;text:string}|null>(null);
  function navigateRoomHistory(next:string[]){
   if(lock.current)return;
   generation.current++;
@@ -116,12 +206,17 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
  const thread=useRef<HTMLDivElement>(null),last=useRef<string|undefined>(undefined);
  useEffect(()=>{const el=thread.current,m=messages[messages.length-1];if(el&&m&&m.id!==last.current&&(!last.current||m.own||el.scrollHeight-el.scrollTop-el.clientHeight<160))el.scrollTop=el.scrollHeight;last.current=m?.id},[messages]);
  useEffect(()=>{let active=true,timer:number|undefined;const revision=generation.current;
-  const poll=async()=>{try{
+  const poll=async()=>{
+   // A write performs its own follow-up read. Do not apply an older
+   // background snapshot (including an error) after that write finishes.
+   const readVersion=roomReadVersion.current;
+   const current=()=>active&&revision===generation.current&&readVersion===roomReadVersion.current&&!lock.current;
+   try{
    if(lock.current)return;
    const v=await fetchRoomPage();
-   if(active&&revision===generation.current&&!lock.current)applyRoomPage(v);
+   if(current())applyRoomPage(v);
   }catch{
-   if(active&&revision===generation.current&&!lock.current){
+   if(current()){
     setMessages([]);setNextRoomBefore(null);if(roomQuery===null)setMessageSearch('');setRoomBefore(null);setActionMessage(null);setLoaded(false);setError('Room unavailable. Check access or connection.');
    }
   }finally{if(active)timer=window.setTimeout(poll,8000)}};
@@ -131,15 +226,18 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
   if(lock.current||!loaded||!room.canPost)return;
   const text=draft.trim();if(!text||new TextEncoder().encode(text).length>4096){setError('Enter up to 4096 UTF-8 bytes.');return}
   const row=retry.current?.text===text?retry.current:{id:crypto.randomUUID(),text};retry.current=row;
-  const revision=generation.current;lock.current=true;setBusy(true);
+  const revision=generation.current;lock.current=true;roomReadVersion.current++;setBusy(true);
   try{await request(path,row,token);if(generation.current!==revision)return;retry.current=null;setDraft('');try{const v=await fetchRoomPage();if(generation.current===revision)applyRoomPage(v)}catch{if(generation.current===revision)setError('Message accepted by server. Refreshing conversation…')}}catch{if(generation.current===revision)setError('Send not confirmed. Retry the same message.')}finally{lock.current=false;if(generation.current===revision)setBusy(false)}
  }
  async function messageAction(m:RoomMessage,action:string,emoji?:string|null){
   if(lock.current||!actionsReady)return;
   if(action==='deleteForEveryone'&&!window.confirm('Delete this message for everyone?'))return;
-  lock.current=true;setBusy(true);setActionMessage(null);setMoreReactions(false);
+  lock.current=true;roomReadVersion.current++;setBusy(true);setActionMessage(null);setMoreReactions(false);
   try{await request(path+'/'+encodeURIComponent(m.id)+'/actions',{action,...(action==='react'?{emoji}: {})},token);
-   if(action.startsWith('delete'))setMessages(old=>old.filter(x=>x.id!==m.id));
+   if(action.startsWith('delete')){
+    setMessages(old=>old.filter(x=>x.id!==m.id));
+    if(room.classNoticeCandidate===true)setRemovedNoticeIds(old=>old.includes(m.id)?old:[...old,m.id].slice(-500));
+   }
    const v=await fetchRoomPage();applyRoomPage(v);
   }catch(e){setError(e instanceof Error?e.message:'Message action not confirmed. Retry.')}finally{lock.current=false;setBusy(false)}
  }
@@ -158,12 +256,12 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
  }
  function reply(m:RoomMessage){setDraft(v=>'> '+m.senderName.slice(0,100)+': '+m.text.slice(0,350).replace(/\n/g,' ')+'\n\n'+v);setActionMessage(null)}
  if(profileMessage)return <section className="schoolday-public-profile-page"><button type="button" className="schoolday-profile-back" onClick={()=>{setProfileMessage(null);setProfile(null)}}>‹ Back to chat</button><h2>Public profile</h2>{profile?<PublicProfileContent name={profile.fullName} rank={profile.rank} points={profile.points} visible={profile.publicProfile} friendActions={friendControls}/>:<p role="status">{profileStatus}</p>}</section>;
- return <><div className="schoolday-thread-tools"><input type="search" aria-label="Search recent messages" placeholder="Search recent messages" value={messageSearch} maxLength={160} onChange={e=>changeRoomSearch(e.target.value)} aria-describedby="room-search-scope"/><button type="button" disabled={busy||!messageSearch.trim()||roomQuery===messageSearch.trim()} onClick={searchWholeRoom}>Search entire room</button><small id="room-search-scope">{roomQuery===null?'Matching loaded messages':'Searching room history'}</small>{hidden.length>0&&<button type="button" onClick={()=>setHidden([])}>Restore hidden</button>}</div><div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div><div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
- {error&&<p role="status">{error}</p>}
+ return <><div className="schoolday-thread-tools"><input type="search" aria-label="Search recent messages" placeholder="Search recent messages" value={messageSearch} maxLength={160} onChange={e=>changeRoomSearch(e.target.value)} aria-describedby="room-search-scope"/><button type="button" disabled={busy||!messageSearch.trim()||roomQuery===messageSearch.trim()} onClick={searchWholeRoom}>Search entire room</button><small id="room-search-scope">{roomQuery===null?'Matching loaded messages':'Searching room history'}</small>{hidden.length>0&&<button type="button" onClick={()=>setHidden([])}>Restore hidden</button>}</div><div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div>{room.classNoticeCandidate===true&&<PinnedClassNotice roomId={room.id} token={token} request={request} visible={loaded} suppressedIds={[...hidden,...removedNoticeIds]}/>}<div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
+ {error&&<p role="status">{error}</p>}{pollError&&<p role="status">{pollError}</p>}
  {loaded&&!messages.length&&<p className="live-thread-empty">No messages yet.</p>}
  {messageSearch&&loaded&&!visibleMessages.length&&<p className="live-thread-empty">{roomQuery===null?'No matching recent messages.':'No matching room messages.'}</p>}
  {roomWindow.olderBeforeId?<button type="button" onClick={()=>setRoomBefore(roomWindow.olderBeforeId)}>Older loaded messages</button>:nextRoomBefore&&<button type="button" disabled={busy} onClick={()=>navigateRoomHistory([...roomHistory,nextRoomBefore])}>Load older room messages</button>}
- {visibleMessages.map((m,i)=><div key={m.id} className="schoolday-message-entry">{(i===0||new Date(m.created).toDateString()!==new Date(visibleMessages[i-1].created).toDateString())&&<div className="schoolday-message-day">{new Date(m.created).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}</div>}<div className={"schoolday-message-row"+(m.own?" own":"")}>{!m.own&&<PollVoterAvatar voter={{id:m.id,name:m.senderName}} path={path+'/'+encodeURIComponent(m.id)+'/avatar'} token={token} request={request} size={30}/>} <div className={'live-chat-bubble'+(m.own?' own':'')} onContextMenu={e=>{e.preventDefault();setActionMessage(m)}}><button type="button" className="schoolday-message-options" aria-label="Message actions" onClick={()=>setActionMessage(m)}>⋯</button>{!m.own&&<small><button type="button" style={{background:'transparent',border:0,padding:0,color:'inherit',font:'inherit',textAlign:'left',cursor:'pointer'}} onClick={()=>setProfileMessage(m.id)} aria-label={'Open public profile of '+m.senderName}>{m.senderName}</button></small>}{(()=>{const item=media.find(x=>x.id===m.id);return item?<RoomMedia key={item.id} path={mediaPath+'/'+item.id} token={token} request={request} type={item.contentType}/>:null})()}{(()=>{const p=polls.find(x=>x.id===m.id);return p?<div><strong>{p.question}</strong><p>{p.kind==='quiz'?'Quiz · One answer':p.anonymous===false?'Poll · Voters visible':'Anonymous poll'}{p.closed?' · Closed':''}</p>{p.kind!=='quiz'&&p.anonymous===false&&<small>Your name and avatar are visible when you vote.</small>}{p.options.map((option,n)=><div key={n} style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap'}}><button type="button" aria-pressed={p.selected.includes(n)} disabled={voting||p.closed||!room.canPost||(p.kind==='quiz'&&p.selected.length>0)} onClick={()=>void vote(p,n)}>{p.selected.includes(n)?'✓ ':''}{option}{p.kind==='quiz'?(p.correctChoice===n?' · Correct answer':''):' · '+(p.counts[n]||0)}</button>{p.kind!=='quiz'&&p.anonymous===false&&p.voters?.[n]?.map(v=><PollVoterAvatar key={v.id} voter={v} path={pollsPath+'/'+p.id+'/avatar/'+encodeURIComponent(v.id)} token={token} request={request}/>)}{p.kind!=='quiz'&&p.anonymous===false&&(p.counts[n]||0)>(p.voters?.[n]?.length||0)&&<small>+{(p.counts[n]||0)-(p.voters?.[n]?.length||0)}</small>}</div>)}<small>{p.totalVotes??0} {p.kind==='quiz'?'participants':'total voters'}</small>{p.kind==='quiz'&&p.selected.length>0&&<p role="status">{p.correctChoice===p.selected[0]?'Correct!':'Incorrect.'} {p.explanation}</p>}{pollError&&<p role="status">{pollError}</p>}</div>:<p>{m.text}</p>})()}{!!m.reactions?.length&&<div style={{display:'flex',gap:5,flexWrap:'wrap'}}>{m.reactions.map(r=><button key={r.emoji} type="button" aria-pressed={r.mine} disabled={!actionsReady||busy||!room.canPost} onClick={()=>void messageAction(m,'react',r.mine?null:r.emoji)}>{r.emoji} {r.count}</button>)}</div>}{Number.isFinite(m.created)&&m.created>0&&<time dateTime={new Date(m.created).toISOString()}>{new Date(m.created).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</time>}</div></div></div>)}
+ {visibleMessages.map((m,i)=><div key={m.id} className="schoolday-message-entry">{(i===0||new Date(m.created).toDateString()!==new Date(visibleMessages[i-1].created).toDateString())&&<div className="schoolday-message-day">{new Date(m.created).toLocaleDateString(undefined,{day:"numeric",month:"short",year:"numeric"})}</div>}<div className={"schoolday-message-row"+(m.own?" own":"")}>{!m.own&&<PollVoterAvatar voter={{id:m.id,name:m.senderName}} path={path+'/'+encodeURIComponent(m.id)+'/avatar'} token={token} request={request} size={30}/>} <div className={'live-chat-bubble'+(m.own?' own':'')} onContextMenu={e=>{e.preventDefault();setActionMessage(m)}}><button type="button" className="schoolday-message-options" aria-label="Message actions" onClick={()=>setActionMessage(m)}>⋯</button>{!m.own&&<small><button type="button" style={{background:'transparent',border:0,padding:0,color:'inherit',font:'inherit',textAlign:'left',cursor:'pointer'}} onClick={()=>setProfileMessage(m.id)} aria-label={'Open public profile of '+m.senderName}>{m.senderName}</button></small>}{(()=>{const item=media.find(x=>x.id===m.id);return item?<RoomMedia key={item.id} path={mediaPath+'/'+item.id} token={token} request={request} type={item.contentType}/>:null})()}{(()=>{const p=polls.find(x=>x.id===m.id);return p?<div><strong>{p.question}</strong><p>{p.kind==='quiz'?'Quiz · One answer':p.anonymous===false?'Poll · Voters visible':'Anonymous poll'}{p.closed?' · Closed':''}</p>{p.kind!=='quiz'&&p.anonymous===false&&<small>Your name and avatar are visible when you vote.</small>}{p.options.map((option,n)=><div key={n} style={{display:'flex',alignItems:'center',gap:5,flexWrap:'wrap'}}><button type="button" aria-pressed={p.selected.includes(n)} disabled={voting||p.closed||!room.canPost||(p.kind==='quiz'&&p.selected.length>0)} onClick={()=>void vote(p,n)}>{p.selected.includes(n)?'✓ ':''}{option}{p.kind==='quiz'?(p.correctChoice===n?' · Correct answer':''):' · '+(p.counts[n]||0)}</button>{p.kind!=='quiz'&&p.anonymous===false&&p.voters?.[n]?.map(v=><PollVoterAvatar key={v.id} voter={v} path={pollsPath+'/'+p.id+'/avatar/'+encodeURIComponent(v.id)} token={token} request={request}/>)}{p.kind!=='quiz'&&p.anonymous===false&&(p.counts[n]||0)>(p.voters?.[n]?.length||0)&&<small>+{(p.counts[n]||0)-(p.voters?.[n]?.length||0)}</small>}</div>)}<small>{p.totalVotes??0} {p.kind==='quiz'?'participants':'total voters'}</small>{p.kind==='quiz'&&p.selected.length>0&&<p role="status">{p.correctChoice===p.selected[0]?'Correct!':'Incorrect.'} {p.explanation}</p>}</div>:<p>{m.text}</p>})()}{!!m.reactions?.length&&<div style={{display:'flex',gap:5,flexWrap:'wrap'}}>{m.reactions.map(r=><button key={r.emoji} type="button" aria-pressed={r.mine} disabled={!actionsReady||busy||!room.canPost} onClick={()=>void messageAction(m,'react',r.mine?null:r.emoji)}>{r.emoji} {r.count}</button>)}</div>}{Number.isFinite(m.created)&&m.created>0&&<time dateTime={new Date(m.created).toISOString()}>{new Date(m.created).toLocaleTimeString([], {hour:"numeric",minute:"2-digit"})}</time>}</div></div></div>)}
  {roomWindow.hasNewer?<button type="button" onClick={()=>setRoomBefore(roomWindow.newerBeforeId)}>Newer loaded messages</button>:roomHistory.length>0&&<button type="button" disabled={busy} onClick={()=>navigateRoomHistory(roomHistory.slice(0,-1))}>Newer room page</button>}
  </div>{actionMessage&&<div className="schoolday-message-overlay" onClick={()=>setActionMessage(null)}><section role="dialog" aria-modal="true" aria-label="Message actions" onClick={e=>e.stopPropagation()} className="schoolday-message-action-sheet"><p className="schoolday-action-excerpt">{actionMessage.text}</p>{actionsReady&&room.canPost&&<div style={{display:"flex",flexWrap:"wrap",gap:4}}>{reactionEmojis.slice(0,moreReactions?12:6).map(e=><button key={e} type="button" aria-label={"React "+e} style={{width:"auto",fontSize:22,padding:5}} disabled={busy} onClick={()=>void messageAction(actionMessage,"react",actionMessage.reactions?.some(r=>r.mine&&r.emoji===e)?null:e)}>{e}</button>)}<button type="button" onClick={()=>setMoreReactions(v=>!v)}>{moreReactions?"−":"+"}</button></div>}{room.canPost&&<button type="button" onClick={()=>reply(actionMessage)}>↩ Reply with quote</button>}<button type="button" onClick={()=>{void navigator.clipboard.writeText(actionMessage.text).catch(()=>setError("Clipboard unavailable."));setActionMessage(null)}}>Copy text</button>{typeof navigator.share==="function"&&!media.some(m=>m.id===actionMessage.id)&&!polls.some(p=>p.id===actionMessage.id)&&<button type="button" onClick={()=>{void navigator.share({text:actionMessage.text}).catch(()=>{});setActionMessage(null)}}>Share text</button>}{actionsReady?<><button type="button" disabled={busy} onClick={()=>void messageAction(actionMessage,"deleteForMe")}>Delete for me</button>{actionMessage.own&&<button type="button" style={{color:"#b91c1c"}} disabled={busy} onClick={()=>void messageAction(actionMessage,"deleteForEveryone")}>Delete for everyone</button>}</>:<button type="button" onClick={()=>{setHidden(v=>[...v,actionMessage.id]);setActionMessage(null)}}>Hide in this view</button>}<button type="button" onClick={()=>setActionMessage(null)}>Cancel</button></section></div>}{room.canPost?<form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void send()}}><ChatComposerControls onMedia={sendMedia} onPoll={pollsReady?publishPoll:undefined} loadQuizBank={pollsReady?async()=>{const r=await request<{questions:import('./ChatActivityCreator').RoomQuizQuestion[]}>(pollsPath+'/bank',undefined,token);return r.questions}:undefined} onDraft={text=>setDraft(previous=>previous.trim()?previous+'\n\n'+text:text)} hasText={!!draft.trim()} canSend={loaded&&!busy&&!!draft.trim()}><textarea aria-label="Room message" placeholder="Write a message…" rows={1} value={draft} onChange={e=>setDraft(e.target.value)} disabled={!loaded||busy}/></ChatComposerControls></form>:<p className="live-room-notice">You have read-only access to this room.</p>}</>;
 }
@@ -181,16 +279,34 @@ export function CommunityMembers({roomId,token,request}:{roomId:string;token:str
 
 export function InstitutionGroupsPage({roomId,token,request,onBack,onOpen}:{roomId:string;token:string;request:Request;onBack:()=>void;onOpen:(id:string)=>Promise<void>}){
  type Group={id:string;name:string;kind:string;joined:boolean;memberCount?:number;private?:boolean;session?:string;closed?:boolean;manage?:boolean;invited?:boolean};
- const [search,setSearch]=useState(''),[loading,setLoading]=useState(true),[groups,setGroups]=useState<Group[]>([]),[canCreate,setCanCreate]=useState(false),[canCreatePrivate,setCanCreatePrivate]=useState(false),[name,setName]=useState(''),[kind,setKind]=useState('class'),[session,setSession]=useState(''),[privateGroup,setPrivateGroup]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[manage,setManage]=useState<string|null>(null),[email,setEmail]=useState('');
+ const [search,setSearch]=useState(''),[loading,setLoading]=useState(true),[listFailed,setListFailed]=useState(false),[groups,setGroups]=useState<Group[]>([]),[canCreate,setCanCreate]=useState(false),[canCreatePrivate,setCanCreatePrivate]=useState(false),[name,setName]=useState(''),[kind,setKind]=useState('class'),[session,setSession]=useState(''),[privateGroup,setPrivateGroup]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[manage,setManage]=useState<string|null>(null),[email,setEmail]=useState('');
  const [activities,setActivities]=useState<{name:string;category:string}[]>([]),[activityCategory,setActivityCategory]=useState('Sports & games'),[activitySearch,setActivitySearch]=useState(''),[activity,setActivity]=useState('');
  const options=activities.filter(a=>a.category===activityCategory&&a.name.toLowerCase().includes(activitySearch.toLowerCase()));
  const path='/v1/rooms/'+roomId+'/subgroups';
- async function load(){setLoading(true);try{const v=await request<{groups:Group[];canCreate:boolean;canCreatePrivate?:boolean;availableActivities?:{name:string;category:string}[]}>(path,undefined,token);setGroups(v.groups);setActivities(v.availableActivities??[]);setCanCreate(v.canCreate);setCanCreatePrivate(v.canCreatePrivate===true);if(!v.canCreatePrivate)setPrivateGroup(false)}catch{setGroups([]);setCanCreate(false);setCanCreatePrivate(false);setStatus('Unable to load groups.');}finally{setLoading(false)}}
+ async function load(){
+  setLoading(true);setListFailed(false);
+  try{
+   const v=await request<{groups:Group[];canCreate:boolean;canCreatePrivate?:boolean;availableActivities?:{name:string;category:string}[]}>(path,undefined,token);
+   setGroups(v.groups);setActivities(v.availableActivities??[]);setCanCreate(v.canCreate);setCanCreatePrivate(v.canCreatePrivate===true);
+   if(!v.canCreatePrivate)setPrivateGroup(false);
+  }catch{
+   setGroups([]);setActivities([]);setManage(null);setCanCreate(false);setCanCreatePrivate(false);setListFailed(true);
+  }finally{setLoading(false)}
+ }
  useEffect(()=>{void load()},[roomId,token]);
- async function act(body:object){if(busy)return;setBusy(true);setStatus('');try{await request(path,body,token);setName('');setActivity('');setEmail('');await load();setStatus('Request saved. Refresh Connect to see joined groups. Invitations are available only to eligible members.')}catch(e){setStatus(e instanceof Error?e.message:'Action unavailable.')}finally{setBusy(false)}}
+ async function act(body:object){
+  if(busy||loading||listFailed)return;
+  setBusy(true);setStatus('');
+  try{
+   await request(path,body,token);
+   setName('');setActivity('');setEmail('');
+   setStatus('Request saved. Refresh Connect to see joined groups. Invitations are available only to eligible members.');
+   await load();
+  }catch(e){setStatus(e instanceof Error?e.message:'Action unavailable.')}finally{setBusy(false)}
+ }
  const ranked=[...groups].sort((a,b)=>(b.memberCount??0)-(a.memberCount??0)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
- const top=ranked.slice(0,5),query=search.trim().toLowerCase(),matches=ranked.filter(g=>!top.some(t=>t.id===g.id)&&[g.name,g.kind,g.session??''].join(' ').toLowerCase().includes(query));
- const renderGroup=(g:Group,rank?:number)=><div className="schoolday-group-row" key={g.id}>{rank!==undefined&&<span className="schoolday-group-rank">{rank}</span>}<div className="schoolday-group-info"><strong>{g.name}</strong><small>{g.memberCount??0} members · {g.kind}{g.session?' · '+g.session:''}{g.private?' · Private':''}</small></div>{g.closed?' · Closed':g.joined?<button type="button" onClick={()=>void onOpen(g.id).catch(()=>setStatus('Unable to open group.'))}>Open</button>:<button type="button" disabled={busy} onClick={()=>void act({action:'join',id:g.id})}>{g.invited?'Accept invitation':'Join'}</button>}{g.manage&&!g.closed&&<><button type="button" onClick={()=>{setManage(manage===g.id?null:g.id);setEmail('')}}>Manage session</button>{manage===g.id&&<div>{g.private&&<><label>Institution member email<input type="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label><button type="button" disabled={busy||!email.includes('@')} onClick={()=>void act({action:'invite',id:g.id,email})}>Invite</button><button type="button" disabled={busy||!email.includes('@')} onClick={()=>{if(window.confirm('Remove this member’s access?'))void act({action:'remove',id:g.id,email})}}>Remove access</button></>}<button type="button" disabled={busy} onClick={()=>{if(window.confirm('Close this session permanently and make its chat read-only?'))void act({action:'close',id:g.id})}}>Close academic session</button><small>New sessions do not inherit previous messages or members.</small></div>}</>}</div>; return <section className="schoolday-groups-page"><button type="button" onClick={onBack}>‹ Back to chat</button><p>Open and invitation-only institution groups. Membership does not verify enrollment.</p><input type="search" aria-label="Search groups" placeholder="Search groups" value={search} onChange={e=>setSearch(e.target.value)}/><h3>Top groups</h3><p>Top 5 groups in the institution by members.</p><div className="schoolday-group-list">{top.map((g,i)=>renderGroup(g,i+1))}{loading?<p>Loading groups…</p>:!top.length&&<p>No groups yet.</p>}</div>{query&&<><h3>Search results</h3><div className="schoolday-group-list">{ranked.filter(g=>top.some(t=>t.id===g.id)&&[g.name,g.kind,g.session??''].join(' ').toLowerCase().includes(query)).concat(matches).map(g=>renderGroup(g))}{!ranked.some(g=>[g.name,g.kind,g.session??''].join(' ').toLowerCase().includes(query))&&<p>No matching groups.</p>}</div></>}{canCreate&&<div className="schoolday-group-form"><h3>Add school activity</h3><label>Category<select value={activityCategory} onChange={e=>{setActivityCategory(e.target.value);setActivity('')}}>{['Sports & games','Uniformed units','Clubs & societies'].map(k=><option key={k}>{k}</option>)}</select></label><label>Search activities<input type="search" value={activitySearch} onChange={e=>{setActivitySearch(e.target.value);setActivity('')}}/></label><label>Activity<select value={activity} onChange={e=>setActivity(e.target.value)}><option value="">Select activity</option>{options.map(a=><option key={a.name}>{a.name}</option>)}</select></label><button type="button" disabled={busy||!options.some(a=>a.name===activity)} onClick={()=>void act({action:'create',activity})}>Add activity</button><h3>Create group</h3><label>Group name<input maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label><label>Category<select value={kind} onChange={e=>setKind(e.target.value)}>{['class','course','club','research','support'].map(k=><option key={k}>{k}</option>)}</select></label><label>Academic session<input maxLength={40} placeholder="2027 / Semester 1" value={session} onChange={e=>setSession(e.target.value)}/></label>{canCreatePrivate&&<label><input type="checkbox" checked={privateGroup} onChange={e=>setPrivateGroup(e.target.checked)}/> Private · invite only</label>}<button type="button" disabled={busy||name.trim().length<2} onClick={()=>void act({action:'create',name,kind,session,private:privateGroup})}>Create group</button></div>}{status&&<p role="status">{status}</p>}</section>
+ const top=ranked.slice(0,5),query=search.trim().toLowerCase(),matches=ranked.filter(g=>[g.name,g.kind,g.session??''].join(' ').toLowerCase().includes(query));
+ const renderGroup=(g:Group,rank?:number)=><div className="schoolday-group-row" key={g.id}>{rank!==undefined&&<span className="schoolday-group-rank">{rank}</span>}<div className="schoolday-group-info"><strong>{g.name}</strong><small>{g.memberCount??0} members · {g.kind}{g.session?' · '+g.session:''}{g.private?' · Private':''}</small></div>{g.closed?' · Closed':g.joined?<button type="button" onClick={()=>void onOpen(g.id).catch(()=>setStatus('Unable to open group.'))}>Open</button>:<button type="button" disabled={busy} onClick={()=>void act({action:'join',id:g.id})}>{g.invited?'Accept invitation':'Join'}</button>}{g.manage&&!g.closed&&<><button type="button" onClick={()=>{setManage(manage===g.id?null:g.id);setEmail('')}}>Manage session</button>{manage===g.id&&<div>{g.private&&<><label>Institution member email<input type="email" maxLength={254} value={email} onChange={e=>setEmail(e.target.value)}/></label><button type="button" disabled={busy||!email.includes('@')} onClick={()=>void act({action:'invite',id:g.id,email})}>Invite</button><button type="button" disabled={busy||!email.includes('@')} onClick={()=>{if(window.confirm('Remove this member’s access?'))void act({action:'remove',id:g.id,email})}}>Remove access</button></>}<button type="button" disabled={busy} onClick={()=>{if(window.confirm('Close this session permanently and make its chat read-only?'))void act({action:'close',id:g.id})}}>Close academic session</button><small>New sessions do not inherit previous messages or members.</small></div>}</>}</div>; return <section className="schoolday-groups-page"><button type="button" onClick={onBack}>‹ Back to chat</button><p>Open and invitation-only institution groups. Membership does not verify enrollment.</p><input type="search" aria-label="Search groups" placeholder="Search groups" value={search} onChange={e=>setSearch(e.target.value)}/><h3>Top groups</h3><p>Top 5 groups in the institution by members.</p><div className="schoolday-group-list">{top.map((g,i)=>renderGroup(g,i+1))}{loading?<p>Loading groups…</p>:listFailed?<><p role="alert">Unable to load groups.</p><button type="button" disabled={busy} onClick={()=>void load()}>Retry group list</button></>:!top.length&&<p>No groups yet.</p>}</div>{query&&!loading&&!listFailed&&<><h3>Search results</h3><div className="schoolday-group-list">{matches.map(g=>renderGroup(g))}{!matches.length&&<p>No matching groups.</p>}</div></>}{canCreate&&<div className="schoolday-group-form"><h3>Add school activity</h3><label>Category<select value={activityCategory} onChange={e=>{setActivityCategory(e.target.value);setActivity('')}}>{['Sports & games','Uniformed units','Clubs & societies'].map(k=><option key={k}>{k}</option>)}</select></label><label>Search activities<input type="search" value={activitySearch} onChange={e=>{setActivitySearch(e.target.value);setActivity('')}}/></label><label>Activity<select value={activity} onChange={e=>setActivity(e.target.value)}><option value="">Select activity</option>{options.map(a=><option key={a.name}>{a.name}</option>)}</select></label><button type="button" disabled={busy||!options.some(a=>a.name===activity)} onClick={()=>void act({action:'create',activity})}>Add activity</button><h3>Create group</h3><label>Group name<input maxLength={100} value={name} onChange={e=>setName(e.target.value)}/></label><label>Category<select value={kind} onChange={e=>setKind(e.target.value)}>{['class','course','club','research','support'].map(k=><option key={k}>{k}</option>)}</select></label><label>Academic session<input maxLength={40} placeholder="2027 / Semester 1" value={session} onChange={e=>setSession(e.target.value)}/></label>{canCreatePrivate&&<label><input type="checkbox" checked={privateGroup} onChange={e=>setPrivateGroup(e.target.checked)}/> Private · invite only</label>}<button type="button" disabled={busy||name.trim().length<2} onClick={()=>void act({action:'create',name,kind,session,private:privateGroup})}>Create group</button></div>}{status&&<p role="status">{status}</p>}</section>
 }
 
 export function PublicProfileContent({name,rank,points,visible,friendActions}:{name:string;rank?:number;points?:number;visible:boolean;friendActions?:ReactNode}){

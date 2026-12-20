@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import {createHmac} from 'node:crypto';
 import {readFile} from 'node:fs/promises';
 import {pathToFileURL} from 'node:url';
-import {parseChatHistoryCursor,readChatHistoryPage} from '../src/chat-history.mjs';
+import {chatDeltaCursor,parseChatHistoryCursor,readChatHistoryPage} from '../src/chat-history.mjs';
 
 const {PGlite}=await import(process.argv[2]?pathToFileURL(process.argv[2]).href:'@electric-sql/pglite');
 const db=new PGlite();
@@ -25,7 +25,11 @@ try{
  const head=await page('alice');
  assert.equal(head.messages.length,50);
  assert.equal(head.messages[0].created,54);
- assert.deepEqual(await page('stranger'),{messages:[],nextBefore:null});
+ assert.equal(head.nextAfter,chatDeltaCursor(digest,'chat-a','alice',head.messages.at(-1).id));
+ assert.equal(head.hasMore,false);
+ assert.deepEqual(await page('stranger'),{
+  messages:[],nextBefore:null,nextAfter:chatDeltaCursor(digest,'chat-a','stranger','start'),hasMore:false,
+ });
  const before=parseChatHistoryCursor(digest,'chat-a',head.nextBefore);
  assert.ok(before);
  assert.equal(parseChatHistoryCursor(digest,'chat-b',head.nextBefore),null);
@@ -33,6 +37,7 @@ try{
  const last=await page('bob',parseChatHistoryCursor(digest,'chat-a',second.nextBefore));
  assert.deepEqual([...last.messages,...second.messages,...head.messages].map(message=>message.created),Array.from({length:103},(_,n)=>n+1));
  assert.equal(last.nextBefore,null);
+ assert.ok(!('nextAfter' in second)&&!('nextAfter' in last));
  assert.ok(second.messages.every(message=>message.ciphertext==='fictional-ciphertext'&&!('seq' in message)));
  assert.deepEqual(await page('bob','41abaabc-de01-4781-a413-000000000001'),{messages:[],nextBefore:null});
  await db.exec("UPDATE conversations SET recipient=NULL WHERE id='chat-a'");

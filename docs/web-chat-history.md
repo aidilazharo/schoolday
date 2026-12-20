@@ -28,13 +28,28 @@ the visible page on failed revalidation, and remounts across accounts.
 “Search entire room” explicitly sends a bounded POST search to PostgreSQL.
 That search shares the history query’s membership and moderation filters;
 signed cursors are scoped to both room and query. The institution search
-does not touch end-to-end encrypted conversations.
+does not touch end-to-end encrypted conversations. The disposable PostgreSQL
+fixture exercises the actual HTTP route, including no-store response headers,
+per-member hides, globally hidden messages, room isolation, pagination, and
+membership withdrawal mid-search.
+
+Private search stays local to the active conversation, using only messages
+already authorized and decrypted into memory. Do not upload private terms,
+plaintext, or an index to make server-side search possible. A broader local
+search would require an independently reviewed encrypted on-device index,
+account/conversation scoping, and removal on logout, revocation, or deletion;
+it is not part of the room FTS route. The PostgreSQL implementation filters
+with bound terms and caps page size, not total rows scanned. Production-volume
+performance and any indexing strategy are separate from this synthetic check.
 
 Offline checks:
 - Web unit suite, production-mode build, and manifest game-chunk check.
 - `node scripts/check-private-chat-window.mjs` from the web package with
   Playwright Chromium installed, covering the actual chat controls, older
-  page loading, local search, account/conversation switch and revoke.
+  page loading, local search, in-flight results after an account/conversation
+  switch, and room revocation. Web development and non-publishing candidate
+  CI run the same fixture and a separate build-manifest assertion that the
+  game module and engine are absent from the initial chat graph.
 - API history fixtures and `apps/api/scripts/check-chat-history-postgres.mjs`
   with PGlite installed, using the project baseline schema to exercise the
   real PostgreSQL query shape, paging, cross-room cursor and membership checks.

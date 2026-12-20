@@ -8,6 +8,8 @@
   <array><dict><key>CFBundleURLName</key><string>my.schoolday.activity</string><key>CFBundleURLSchemes</key><array><string>schoolday</string></array></dict></array>
   <key>NSUserActivityTypes</key>
   <array><string>INSendMessageIntent</string></array>
+  <key>NSFaceIDUsageDescription</key>
+  <string>Use Face ID to unlock Schoolday on this device when you enable app lock.</string>
   <key>NSCameraUsageDescription</key>
   <string>Schoolday uses the camera to scan pairing QR codes and capture photos that you choose to preview or share.</string>
   <key>NSLocalNetworkUsageDescription</key>

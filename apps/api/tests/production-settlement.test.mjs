@@ -43,6 +43,32 @@ test('refund before settlement, receipt replay, event replay and account binding
  assert.equal(await hasVerifiedPurchaseAuthorization(db,p.userId),false);
 });
 
+test('receipt and event IDs shared by providers stay isolated',async()=>{
+ const db=fakeDB();
+ const apple={...p,provider:'apple'};
+ const google={...p,provider:'google'};
+ const receipts=await Promise.all([p,apple,google].map(order=>recordVerifiedPurchase(db,order)));
+ assert.equal(new Set(receipts.map(r=>r.orderId)).size,3);
+ assert.ok(receipts.every(r=>r.retainedCredits===100&&!r.duplicate));
+
+ const sameEvent='fixture-provider-scoped-event';
+ const stripeRefund=adj(sameEvent,100);
+ const appleRefund={...stripeRefund,provider:'apple',cumulativeRefundMinor:750};
+ assert.equal((await recordVerifiedAdjustment(db,appleRefund)).retainedCredits,25);
+ assert.equal((await recordVerifiedAdjustment(db,stripeRefund)).retainedCredits,90);
+ assert.deepEqual(
+  await recordVerifiedPurchase(db,google),
+  {...receipts[2],duplicate:true},
+  'unadjusted Google order must keep the same credit when other providers reuse receipt and event IDs',
+ );
+ assert.equal((await recordVerifiedPurchase(db,apple)).retainedCredits,25);
+ assert.equal((await recordVerifiedPurchase(db,p)).retainedCredits,90);
+ assert.equal((await recordVerifiedAdjustment(db,appleRefund)).duplicate,true);
+ assert.equal((await recordVerifiedAdjustment(db,stripeRefund)).duplicate,true);
+ assert.equal(db.orders.length,3);
+ assert.equal(db.adjustments.length,2);
+});
+
 test('native stores use age-neutral eligibility but keep explicit account restrictions; Stripe remains adult-authorized',async()=>{
  const now=1000;let calls=0;
  function db(adult=false,authorization=null,exists=true){return {query:async(sql,args)=>{

@@ -1,18 +1,14 @@
 import {createHmac} from 'node:crypto';
+import {activityPointEvents} from './activity-point-events.mjs';
 const root='/v1/auth/awards/leaderboard';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
-const query=`WITH participants AS (
- SELECT u.id,u.welcome_points FROM users u
-), quiz AS (
- SELECT q.user_id,sum(q.delta) AS points FROM startup_quiz_attempts q JOIN participants p ON p.id=q.user_id GROUP BY q.user_id
-), game AS (
- SELECT player,sum(delta) AS points FROM (
- SELECT player_x AS player,CASE result WHEN 'X' THEN 1 WHEN 'O' THEN -1 ELSE 0 END AS delta FROM tic_tac_toe_games WHERE result IS NOT NULL
- UNION ALL SELECT player_o,CASE result WHEN 'O' THEN 1 WHEN 'X' THEN -1 ELSE 0 END FROM tic_tac_toe_games WHERE result IS NOT NULL
- ) g JOIN participants p ON p.id=g.player GROUP BY player
+const query=`WITH totals AS (
+ SELECT user_id,SUM(delta) AS points
+ FROM (${activityPointEvents()}) AS activity(user_id,kind,id,delta,created)
+ GROUP BY user_id
 ), ranked AS (
- SELECT p.id,p.welcome_points+COALESCE(q.points,0)+COALESCE(g.points,0) AS points
- FROM participants p LEFT JOIN quiz q ON q.user_id=p.id LEFT JOIN game g ON g.player=p.id
+ SELECT u.id,COALESCE(t.points,0) AS points
+ FROM users u LEFT JOIN totals t ON t.user_id=u.id
 ), selected AS (
  SELECT *,row_number() OVER(ORDER BY points DESC,id) AS rank FROM ranked
 )

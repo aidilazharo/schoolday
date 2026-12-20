@@ -7,6 +7,10 @@ const account='synthetic-account';
 const scope={base:fixtureOrigin,account,token:'cookie'};
 const pack=(version,coverage='imported-snapshot')=>({schemaVersion:1,country:'MY',version,coverage,institutions:[
  {id:'fixture-school',name:'Fixture School',kind:'school',level:'primary',featured:true},
+ {id:'fixture-reconnect',name:'Recovery School',kind:'school',level:'primary',featured:true},
+ {id:'fixture-foreground',name:'Return School',kind:'school',level:'primary',featured:true},
+ {id:'fixture-sync',name:'Sync School',kind:'school',level:'primary',featured:true},
+ {id:'fixture-sync-denied',name:'Fallback School',kind:'school',level:'primary',featured:true},
 ]});
 const mostRecent=pack('3333333333333333');
 const fetchPack=pack('2222222222222222');
@@ -14,7 +18,7 @@ const first=pack('1111111111111111','featured-only');
 const currentSession={token:'cookie',expiresAt:Date.now()+600000,user:{id:account,fullName:'Synthetic User',email:'student@example.invalid'}};
 
 process.env.VITE_SCHOOLDAY_API_URL=fixtureOrigin;
-const server=await createServer({mode:'production-site',optimizeDeps:{include:['react','react-dom/client','react/jsx-dev-runtime']},server:{host:'127.0.0.1',port:0}});
+const server=await createServer({mode:'production-site',optimizeDeps:{include:['react','react-dom','react-dom/client','react/jsx-runtime','react/jsx-dev-runtime']},server:{host:'127.0.0.1',port:0,hmr:false}});
 let browser;
 try{
  await server.listen();
@@ -61,21 +65,77 @@ try{
   await save(b,first,1,null);
   const promotion=await save(c,fetchPack,2,null);
   assert.equal(promotion.pack.version,fetchPack.version,'A complete catalogue may replace featured-only');
-  const version={version:fetchPack.version,checkedAt:2};
-  assert.equal((await save(c,mostRecent,3,version)).pack.version,mostRecent.version);
+  const revision=(page,value)=>page.evaluate(async value=>(await import('/src/institutionCache.ts')).catalogueRevision(value),value);
+  const version=await revision(c,promotion);
+  const initial=await save(c,mostRecent,3,version);
+  const initialRevision=await revision(c,initial);
+  assert.equal(initial.pack.version,mostRecent.version);
   assert.equal((await save(b,fetchPack,4,version)).pack.version,mostRecent.version,'A late tab must not replace a newly committed full catalogue');
-  assert.equal((await save(c,first,5,{version:mostRecent.version,checkedAt:3})).pack.version,mostRecent.version,'A featured response must not replace the live full catalogue');
+  assert.equal((await save(c,first,5,initialRevision)).pack.version,mostRecent.version,'A featured response must not replace the live full catalogue');
+
+  // A corrected clock can repeat an earlier timestamp and the version hash
+  // can stay the same. The repeat must not allow an earlier tab to write.
+  const future=await save(c,mostRecent,1_000_000,initialRevision);
+  const corrected=await save(c,mostRecent,3,await revision(c,future));
+  assert.equal(corrected.checkedAt,3,'Successful revalidation on a corrected clock starts a new freshness interval');
+  assert.notDeepEqual(await revision(c,corrected),initialRevision);
+  assert.deepEqual(await save(b,fetchPack,10,initialRevision),corrected,'A read from the former clock state is still stale');
+  const unsupportedOldRequest={version:mostRecent.version,checkedAt:3};
+  assert.deepEqual(await save(b,fetchPack,10,unsupportedOldRequest),corrected,'A revision from before the commit ID existed cannot overwrite the upgraded record');
+  const restored=await save(c,fetchPack,10,await revision(c,corrected));
+  assert.equal(restored.pack.version,fetchPack.version,'A fresh tab can still install a complete update');
   await c.evaluate(async scope=>(await import('/src/groupJoinQueue.ts')).clearGroupJoinQueue(scope),scope);
   assert.deepEqual(await read(b,scope),[]);
   await context.close();
-  console.log('Live storage: concurrent requests, restart, account scope and stale catalogue passed ('+(fallback?'storage-event fallback':'BroadcastChannel')+')');
+  console.log('Live storage: concurrent requests, restart, account scope and clock-corrected catalogue passed ('+(fallback?'storage-event fallback':'BroadcastChannel')+')');
  }
 
  // Exercise the actual live UI with a synthetic HTTPS API, never production.
  const ui=await browser.newContext({serviceWorkers:'block'});
  await ui.addInitScript(()=>{
-  Object.defineProperty(navigator.storage,'persisted',{value:async()=>false});
-  Object.defineProperty(navigator.storage,'persist',{value:async()=>{window.persistenceRequested=true;return true}});
+  const trial={requests:0,outcome:'denied',granted:false,estimateFailure:false,holdEstimate:false};
+  let releaseEstimate;
+  window.releaseStorageEstimate=()=>{const release=releaseEstimate;releaseEstimate=null;release({usage:999,quota:1000})};
+  window.storageTrial=trial;
+  const fakeRequest=async()=>{
+   trial.requests++;
+   if(trial.outcome==='failed')throw Error('Synthetic browser failure');
+   trial.granted=trial.outcome==='granted';
+   return trial.granted;
+  };
+  window.setStorageTrialAvailable=value=>{
+   Object.defineProperty(navigator.storage,'persist',{configurable:true,value:value?fakeRequest:undefined});
+  };
+  Object.defineProperty(navigator.storage,'estimate',{value:async()=>{
+   if(trial.estimateFailure)throw Error('Synthetic estimate failure');
+   if(trial.holdEstimate)return new Promise(resolve=>{releaseEstimate=resolve;trial.estimateWaiting=true});
+   return {usage:262144,quota:4194304};
+  }});
+  Object.defineProperty(navigator.storage,'persisted',{value:async()=>trial.granted});
+  window.setStorageTrialAvailable(true);
+  // The Chromium fixture uses no OS sync permission or external traffic.
+  // Keep the real browser event target, but inject synthetic controller and
+  // registration handles so each feature/denial branch is deterministic.
+  const trialSync=window.fixtureSyncTrial={mode:'unavailable',requests:0,tags:[]};
+  const controls=navigator.serviceWorker;
+  const controller={scriptURL:new URL('/sw.js',location.origin).href};
+  Object.defineProperty(controls,'controller',{configurable:true,get:()=>controller});
+  Object.defineProperty(controls,'getRegistration',{configurable:true,value:async()=>{
+   if(trialSync.mode==='unavailable')return {active:controller};
+   return {active:controller,sync:{
+    getTags:async()=>[...trialSync.tags],
+    register:async tag=>{
+     trialSync.requests++;
+     if(trialSync.mode==='denied')throw Error('Synthetic sync denied');
+     trialSync.tags.push(tag);
+    },
+   }};
+  }});
+  window.fixtureWake=(source='controller',payload={type:'schoolday-reconnect-v1'})=>{
+   const event=new Event('message');
+   Object.defineProperties(event,{source:{value:source==='controller'?controller:{}},data:{value:payload}});
+   controls.dispatchEvent(event);
+  };
  });
  let online=false,accountBoundGroupJoin=false;
  const attempts=[];
@@ -121,6 +181,100 @@ try{
  const readQueue=()=>two.evaluate(async scope=>(await import('/src/groupJoinQueue.ts')).readGroupJoinQueue(scope),scope);
  assert.deepEqual(await readQueue(),['fixture-school'],'An older API must not cause queued requests to be sent or discarded');
  assert.deepEqual(attempts,[],'Never fall back to an unguarded request');
+ await one.getByRole('button',{name:'Profile',exact:true}).click();
+ // Keep the join pending in real IndexedDB while the user exercises all
+ // storage controls in a different tab, then prove it still delivers once.
+ const expectPending=async stage=>{
+  assert.deepEqual(await readQueue(),['fixture-school'],stage+' must preserve unsent group joins');
+  assert.deepEqual(attempts,[],stage+' must not bypass the account-binding capability');
+ };
+ await expectPending('Opening Profile');
+ const storage=one.getByRole('region',{name:'Browser storage'});
+ const keep=storage.getByRole('button',{name:'Keep offline data on this browser'});
+ const refreshStorage=storage.getByRole('button',{name:'Refresh browser storage'});
+ const requests=()=>one.evaluate(()=>window.storageTrial.requests);
+ await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
+ assert.equal(await requests(),0,'Viewing a quota estimate must not ask for persistence');
+ await keep.click();
+ await storage.getByRole('status').filter({hasText:'Persistent storage wasn’t granted.'}).waitFor();
+ assert.equal(await requests(),1);
+ await expectPending('Denied persistence');
+
+ await one.evaluate(()=>{window.storageTrial.outcome='failed';});
+ await keep.click();
+ await storage.getByRole('status').filter({hasText:'Could not request persistent storage.'}).waitFor();
+ assert.equal(await requests(),2);
+ await expectPending('Failed persistence');
+
+ await one.evaluate(()=>{window.storageTrial.estimateFailure=true;window.setStorageTrialAvailable(false);});
+ await refreshStorage.click();
+ await storage.getByText('Estimated usage: unavailable. Estimated quota: unavailable.',{exact:true}).waitFor();
+ await storage.getByText('This browser does not offer a persistent storage request here.',{exact:true}).waitFor();
+ assert.equal(await keep.isDisabled(),true);
+ assert.equal(await requests(),2,'Refreshing or an unavailable API must not ask for persistence');
+ await expectPending('Refreshing without persistence support');
+
+ await one.evaluate(()=>{window.storageTrial.estimateFailure=false;window.storageTrial.outcome='granted';window.setStorageTrialAvailable(true);});
+ await refreshStorage.click();
+ await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
+ await keep.click();
+ await storage.getByRole('status').filter({hasText:'Persistent storage is enabled.'}).waitFor();
+ assert.equal(await keep.isDisabled(),true);
+ assert.equal(await requests(),3);
+ await expectPending('Granted persistence');
+ await one.clock.install();
+ await one.evaluate(()=>{window.storageTrial.holdEstimate=true;});
+ await refreshStorage.click();
+ await one.waitForFunction(()=>window.storageTrial.estimateWaiting);
+ await one.clock.fastForward(2500);
+ const noEstimate=storage.getByText('Estimated usage: unavailable. Estimated quota: unavailable.',{exact:true});
+ await noEstimate.waitFor({timeout:4000});
+ assert.equal(await refreshStorage.isEnabled(),true);
+ assert.equal(await storage.getByRole('status').filter({hasText:'Persistent storage is enabled.'}).isVisible(),true);
+ await one.evaluate(async()=>{
+  window.releaseStorageEstimate();
+  await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)));
+ });
+ assert.equal(await noEstimate.isVisible(),true,'An estimate returned after the deadline must not replace the UI');
+ await expectPending('A stalled estimate');
+ assert.equal(await requests(),3,'A stalled read must not ask for storage permission');
+ await one.evaluate(()=>{window.storageTrial.holdEstimate=false});
+ await refreshStorage.click();
+ await storage.getByText('Estimated usage: 256 KiB. Estimated quota: 4 MiB.',{exact:true}).waitFor();
+
+ const owned=['schoolday-shell-%2F:schoolday-shell-vdev','schoolday-shell-%2F:schoolday-shell-0123456789abcdef0123'];
+ const retained=['schoolday-shell-%2Fschoolday%2F:schoolday-shell-vdev',owned[1]+'-private','unrelated-cache'];
+ const other={...scope,account:'synthetic-other-account'};
+ const envelope={id:'synthetic-unsent-envelope',account,conversation:'fictional-chat',ciphertext:'a'.repeat(58),created:123};
+ await one.evaluate(async({owned,retained,other,envelope})=>{
+  for(const key of [...owned,...retained])await (await caches.open(key)).put('/local-fixture-asset',new Response('fictional cache data'));
+  const {enqueueGroupJoin}=await import('/src/groupJoinQueue.ts');await enqueueGroupJoin(other,'other-pending');
+  const {queueEncryptedMessage}=await import('/src/encryptedOutbox.ts');await queueEncryptedMessage(envelope);
+  localStorage.setItem('sd026-fixture-sentinel','kept');
+ },{owned,retained,other,envelope});
+ const appCaches=()=>two.evaluate(()=>caches.keys());
+ const clear=storage.getByRole('button',{name:'Clear cached app files',exact:true});
+ const confirmClear=storage.getByRole('button',{name:'Confirm clear cached app files',exact:true});
+ await clear.click();
+ await storage.getByText('Your pending work stays on this browser. Reconnect and reload before relying on offline access.',{exact:true}).waitFor();
+ for(const key of owned)assert.ok((await appCaches()).includes(key),'Prompt must not clear a cache');
+ await storage.getByRole('button',{name:'Cancel cache clear',exact:true}).click();
+ assert.equal(await confirmClear.count(),0);
+ for(const key of owned)assert.ok((await appCaches()).includes(key),'Cancel must not clear a cache');
+ await clear.click();
+ await confirmClear.click();
+ await storage.getByText('Cached app files cleared.',{exact:true}).waitFor();
+ for(const key of owned)assert.equal((await appCaches()).includes(key),false);
+ for(const key of retained)assert.ok((await appCaches()).includes(key),'Unowned cache was removed: '+key);
+ await expectPending('Confirmed cache clear');
+ assert.deepEqual(await two.evaluate(async other=>(await import('/src/groupJoinQueue.ts')).readGroupJoinQueue(other),other),['other-pending']);
+ assert.deepEqual(await two.evaluate(async({account,conversation})=>
+  (await import('/src/encryptedOutbox.ts')).pendingEncryptedMessages(account,conversation),envelope),[envelope]);
+ assert.equal(await two.evaluate(()=>localStorage.getItem('sd026-fixture-sentinel')),'kept');
+ assert.equal(await requests(),3,'Cache clear must not change persistence');
+ await clear.click();
+ await confirmClear.click();
+ await storage.getByText('No cached app files to clear.',{exact:true}).waitFor();
  const delivered=two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/community/join'&&r.request().method()==='POST'&&r.status()===200,{timeout:10000});
  online=true;
  accountBoundGroupJoin=true;
@@ -136,11 +290,111 @@ try{
  assert.deepEqual(pending,[]);
  assert.deepEqual(submitted,[[account,'fixture-school']]);
  assert.deepEqual(attempts,[account]);
- await one.getByRole('button',{name:'Profile',exact:true}).click();
- await one.getByRole('button',{name:'Keep offline data on this browser'}).click();
- await one.getByText('Persistent storage is enabled.',{exact:false}).waitFor();
- assert.equal(await one.evaluate(()=>window.persistenceRequested),true);
- console.log('Live workspace UI: second tab sees offline join; older API preserves the queue; capability refresh sends the bound request; storage opt-in passed.');
+ console.log('Live workspace UI: account-bound offline joins, bounded read-only quota, exact cache clear with queue preservation, and browser storage outcomes passed.');
+
+ // Reset the existing polling timer so this proof can't pass by waiting for
+ // the periodic 20-second refresh. Only one foreground page can deliver.
+ await one.close();
+ await two.clock.install();
+ const loaded=two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/list'&&r.status()===200);
+ await two.reload();
+ await loaded;
+ await two.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
+ const dismiss=two.getByRole('button',{name:'Not now',exact:true});
+ if(await dismiss.isVisible())await dismiss.click();
+ const queueThroughUI=async name=>{
+  const input=two.getByRole('searchbox',{name:'Search groups or institutions'});
+  await input.fill(name);
+  await two.getByRole('button',{name:new RegExp(name,'i')}).click();
+  await two.getByRole('button',{name:new RegExp(name+'.*Requested','i')}).waitFor();
+ };
+ const joinResponse=id=>two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/community/join'&&r.request().method()==='POST'&&r.request().postDataJSON().institutionId===id&&r.status()===200,{timeout:6000});
+ async function expectEmptyQueue(){
+  for(let i=0;i<25;i++){
+   if((await readQueue()).length===0)return;
+   await new Promise(resolve=>setTimeout(resolve,40));
+  }
+  assert.deepEqual(await readQueue(),[]);
+ }
+ online=false;
+ await queueThroughUI('Recovery School');
+ assert.deepEqual(await readQueue(),['fixture-reconnect']);
+ online=true;
+ const reconnected=joinResponse('fixture-reconnect');
+ await two.evaluate(()=>{for(let i=0;i<6;i++)window.dispatchEvent(new Event('online'))});
+ await reconnected;
+ await expectEmptyQueue();
+ assert.deepEqual(submitted.filter(([,id])=>id==='fixture-reconnect'),[[account,'fixture-reconnect']]);
+
+ online=false;
+ await queueThroughUI('Return School');
+ await two.evaluate(()=>{
+  window.fixtureForeground=false;
+  Object.defineProperty(document,'visibilityState',{configurable:true,get:()=>window.fixtureForeground?'visible':'hidden'});
+ });
+ online=true;
+ await two.evaluate(()=>{window.dispatchEvent(new Event('online'));document.dispatchEvent(new Event('visibilitychange'))});
+ const hiddenPoll=two.waitForResponse(r=>r.url()===fixtureOrigin+'/v1/rooms/list'&&r.status()===200);
+ await two.clock.fastForward(21_000);
+ await hiddenPoll;
+ assert.deepEqual(await readQueue(),['fixture-foreground']);
+ assert.deepEqual(submitted.filter(([,id])=>id==='fixture-foreground'),[],'Hidden document must not drain on browser events');
+ const foregrounded=joinResponse('fixture-foreground');
+ await two.evaluate(()=>{
+  window.fixtureForeground=true;
+  document.dispatchEvent(new Event('visibilitychange'));
+ });
+ await foregrounded;
+ await expectEmptyQueue();
+ assert.deepEqual(submitted,[[account,'fixture-school'],[account,'fixture-reconnect'],[account,'fixture-foreground']]);
+ assert.deepEqual(await two.evaluate(()=>window.fixtureSyncTrial.tags),[],'Unsupported sync must not affect foreground retry');
+
+ online=false;
+ await two.evaluate(()=>{
+  window.fixtureSyncTrial.mode='supported';
+  window.fixtureNetwork=false;
+  Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>window.fixtureNetwork});
+ });
+ await queueThroughUI('Sync School');
+ await two.waitForFunction(()=>window.fixtureSyncTrial.tags.length===1,null,{timeout:8000});
+ assert.deepEqual(await two.evaluate(()=>window.fixtureSyncTrial.tags),['schoolday-reconnect-v1']);
+ assert.deepEqual(await readQueue(),['fixture-sync']);
+ online=true;
+ await two.evaluate(()=>{window.fixtureNetwork=true;});
+ const requestsBeforeIgnored=attempts.length;
+ await two.evaluate(()=>{
+  window.fixtureForeground=false;
+  window.fixtureWake();
+  window.fixtureForeground=true;
+  window.fixtureWake('other-worker');
+  window.fixtureWake('controller',{type:'schoolday-reconnect-v1',extra:true});
+ });
+ await new Promise(resolve=>setTimeout(resolve,125));
+ assert.equal(attempts.length,requestsBeforeIgnored,'Hidden, other-worker and non-exact signals must not try delivery');
+ assert.deepEqual(await readQueue(),['fixture-sync']);
+ const signaled=joinResponse('fixture-sync');
+ await two.evaluate(()=>{for(let i=0;i<6;i++)window.fixtureWake();});
+ await signaled;
+ await expectEmptyQueue();
+ assert.deepEqual(submitted.filter(([,id])=>id==='fixture-sync'),[[account,'fixture-sync']]);
+ assert.equal(await two.evaluate(()=>window.fixtureSyncTrial.requests),1,'One fixed tag registers for pending work');
+
+ online=false;
+ await two.evaluate(()=>{
+  window.fixtureNetwork=false;window.fixtureSyncTrial.mode='denied';window.fixtureSyncTrial.tags=[];
+ });
+ await queueThroughUI('Fallback School');
+ await two.waitForFunction(()=>window.fixtureSyncTrial.requests>1,null,{timeout:8000});
+ assert.deepEqual(await two.evaluate(()=>window.fixtureSyncTrial.tags),[]);
+ assert.deepEqual(await readQueue(),['fixture-sync-denied']);
+ online=true;
+ const deniedFallback=joinResponse('fixture-sync-denied');
+ await two.evaluate(()=>{window.fixtureNetwork=true;window.dispatchEvent(new Event('online'));});
+ await deniedFallback;
+ await expectEmptyQueue();
+ assert.deepEqual(submitted.filter(([,id])=>id==='fixture-sync-denied'),[[account,'fixture-sync-denied']]);
+ console.log('Live workspace UI: guarded optional sync, denial fallback, hidden queue, and foreground reconnect passed.');
+
 }finally{
  await browser?.close();
  await server.close();

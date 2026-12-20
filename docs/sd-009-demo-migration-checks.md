@@ -1,0 +1,10 @@
+# Demo SQLite snapshot migration verification (SD-009)
+
+The fictional web demo uses sql.js with IndexedDB as the source of truth. OPFS is an optional mirror, not the only copy, and is loaded only when its bytes match the exact committed IndexedDB snapshot. A mirror write failure does not reverse a successful IndexedDB commit. Current release and authenticated live-app storage are separate; this check does not enable a new migration in production.
+
+From `apps/app`, run `npm run generate:logos`, install Playwright's bundled Chromium, then run these synthetic tests:
+
+- `node scripts/check-demo-snapshot-migration.mjs` verifies staging, exact readback, concurrent staging, legacy preservation, repair of a corrupt file, fallback without Web Locks, cross-tab invalidation, and rejected stale writes. A simultaneous startup barrier holds two opens at the same initial commit: the losing initializer reopens from the winner once safe, while regular stale writes remain refused with no automatic replay.
+- `node scripts/check-demo-migration-ui.mjs` runs the retained demo through its real UI and database worker on a temporary browser profile. It seeds valid, different, equal-size sql.js snapshots in legacy IndexedDB and OPFS; only IndexedDB data is rendered. It injects a browser OPFS close failure, verifies the old mirror is unchanged and the new write is committed in IndexedDB, and then verifies reload repairs the mirror without losing the initial or new record. It also injects a failed canonical put: both stores are unchanged, no saved row is displayed, and an explicit subsequent retry does not replay the failed write. The fixtures use no actual user records, network services, or live app entry point.
+
+Do not use these checks to close SD-009 while its SD-008 worker dependency is incomplete or an independent browser/storage acceptance pass is outstanding. Common browser behavior, browser/OS storage quota and eviction, migration upgrades on signed deployment contexts, and physical devices are not established by this Chromium fixture.

@@ -11,6 +11,7 @@ test('institution abbreviations preserve suffixes and are idempotent',()=>{
  ['SEKOLAH MENENGAH KEBANGSAAN ABC','SMK ABC'],
  ['SEKOLAH MENENGAH AGAMA ABC','SMA ABC'],
  ['SEKOLAH BERASRAMA PENUH INTEGRASI ABC','SBPI ABC'],
+ ['MAKTAB RENDAH SAINS MARA DUNGUN','MRSM DUNGUN'],
  ['MRSM FELDA (TROLAK)','MRSM FELDA (TROLAK)']]){
  assert.equal(normalizeInstitutionName(original,'school'),expected);
  assert.equal(normalizeInstitutionName(expected,'school'),expected);

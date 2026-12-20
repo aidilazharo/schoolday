@@ -1,3 +1,6 @@
+import {createSessionResultGuard} from './session-result-guard';
+import {startSessionRechecks,startupStatusDelay} from './session-recheck';
+import {matchesRegistrationInstitution,registrationInstitutionName,registrationInstitutionOptions} from './registrationInstitutionNames';
 import {PrivateChatWindow,type ChatLine} from './PrivateChatWindow';
 import {useState,useEffect,useRef,lazy,Suspense} from 'react';
 import {LiveConnect} from './LiveConnect';
@@ -24,8 +27,11 @@ import {prepareLiveStore} from './liveStore';
 import {registrationLanguages,authText,nricYears,nricPreview,offlineInstitutions} from './registrationPresentation';
 import {readInstitutionCache,writeInstitutionCache,catalogueRevision,validInstitutionPack,INSTITUTION_REFRESH_MS,type InstitutionPack} from './institutionCache';
 import {clearGroupJoinQueue,enqueueGroupJoin,readGroupJoinQueue,removeGroupJoin,withGroupJoinDelivery,type JoinQueueScope} from './groupJoinQueue';
-import {requestLiveStoragePersistence,watchLiveStorage} from './liveStorageCoordination';
+import {watchLiveStorage} from './liveStorageCoordination';
+import {BrowserStorageSettings} from './BrowserStorageSettings';
 import {queueEncryptedMessage,pendingEncryptedMessages,removeEncryptedMessage} from './encryptedOutbox';
+import {foregroundChatPolling} from './foregroundChatPolling';
+import {listenForOptionalReconnect,requestOptionalReconnect} from './optionalReconnect';
 import {learnModules,meModules,awardModules,type LearnModule,type MeModule,type AwardModule} from './liveModuleIds';
 const LiveTicTacToe=lazy(()=>import('./LiveTicTacToe').then(m=>({default:m.LiveTicTacToe})));
 const LivePayments=lazy(()=>import('./LivePayments').then(m=>({default:m.LivePayments})));
@@ -37,6 +43,11 @@ function LiveIcon({name}:{name:string}){return <svg width="22" height="22" viewB
 type User={id:string;fullName:string;email:string};
 type Session={token:string;expiresAt:number;user:User;welcomePointsGranted?:number;recovered?:boolean};
 class ApiError extends Error{constructor(message:string,readonly status:number){super(message)}}
+function retryableReconnect(error:unknown){
+ return error instanceof ApiError?[408,425,429].includes(error.status)||error.status>=500:
+  error instanceof Error&&error.message.startsWith('Cannot connect to Schoolday.');
+}
+const reconnectForeground=()=>document.visibilityState==='visible'&&navigator.onLine!==false;
 type Envelope={id:string;sender:string;ciphertext:string;created:number};
 type Inbox={accepted:boolean;messages:Envelope[];nextBefore?:string|null;nextAfter?:string;hasMore?:boolean};
 type Conversation={id:string;peerEmail:string;accepted:boolean;incoming:boolean;updated:number};
@@ -71,9 +82,38 @@ async function open(key:CryptoKey,m:Envelope,conversation:string){try{const b=by
 export function LiveApp(){
  const [localStoreWarning,setLocalStoreWarning]=useState(false);
  const [service,setService]=useState<ServiceStatus|null>(null),[serviceError,setServiceError]=useState(false),[checking,setChecking]=useState(true);
- const statusLock=useRef(false);
- async function refreshService(){if(!base||statusLock.current)return;statusLock.current=true;setChecking(true);try{const v=await api<ServiceStatus>('/v1/auth/status');if(typeof v.capabilities?.accountAuthentication!=='boolean'||typeof v.capabilities?.accountRegistration!=='boolean')throw Error('Invalid service status');setService(v);setServiceError(false)}catch{setServiceError(true)}finally{statusLock.current=false;setChecking(false)}}
- useEffect(()=>{if(!base)return;void refreshService();const timer=window.setInterval(()=>{if(document.visibilityState==='visible')void refreshService()},60000);const visible=()=>{if(document.visibilityState==='visible')void refreshService()};document.addEventListener('visibilitychange',visible);return()=>{window.clearInterval(timer);document.removeEventListener('visibilitychange',visible)}},[]);
+ const statusWake=useRef<(()=>void)|null>(null);
+ const refreshService=()=>statusWake.current?.();
+ useEffect(()=>{
+  if(!base)return;
+  let active=true,failures=0;
+  const foreground=()=>document.visibilityState==='visible'&&navigator.onLine!==false;
+  const poll=startSessionRechecks(async()=>{
+   if(!foreground()){
+    if(active){setChecking(false);if(navigator.onLine===false)setServiceError(true)}
+    return;
+   }
+   setChecking(true);
+   try{
+    const next=await api<ServiceStatus>('/v1/auth/status');
+    if(typeof next.capabilities?.accountAuthentication!=='boolean'||typeof next.capabilities?.accountRegistration!=='boolean')throw Error('Invalid service status');
+    if(active){failures=0;setService(next);setServiceError(false)}
+   }catch{
+    if(active){failures=Math.min(5,failures+1);setServiceError(true)}
+   }finally{if(active)setChecking(false)}
+  },()=>foreground()?startupStatusDelay(failures):60000,{
+   set:(callback,delay)=>window.setTimeout(callback,delay),cancel:id=>window.clearTimeout(id),
+  });
+  statusWake.current=poll.wake;
+  const onReturn=()=>{if(foreground())poll.wake()};
+  window.addEventListener('online',onReturn);
+  document.addEventListener('visibilitychange',onReturn);
+  return()=>{
+   active=false;statusWake.current=null;poll.stop();
+   window.removeEventListener('online',onReturn);
+   document.removeEventListener('visibilitychange',onReturn);
+  };
+ },[]);
  const health=service?.serviceHealth;
  const authReady=service?.capabilities.accountAuthentication===true&&(!health||(health.authentication==='ready'&&health.database==='ready'&&health.email!=='not_configured'));
  const dot=!base||serviceError?'red':checking||!health||!authReady||health.email!=='configured'?'amber':'green';
@@ -106,16 +146,18 @@ export function LiveApp(){
   })();
   return()=>{active=false;stopWatch()};
  },[register]);
- const institutionOptions=(registrationDirectory?.institutions??offlineInstitutions).filter(i=>i.id===primaryInstitutionId||i.name.toLowerCase().includes(institutionQuery.trim().toLowerCase())).slice(0,100);
+ const institutionOptions=registrationInstitutionOptions(registrationDirectory?.institutions??offlineInstitutions,institutionQuery,primaryInstitutionId);
  const [registrationConsent,setRegistrationConsent]=useState(false);
  const nricError=registrationNricError(nric,birthYear);
  useEffect(()=>{setRegistrationConsent(false)},[register,fullName,nric,email,birthYear,primaryInstitutionId]);
  const [paidTheme,setPaidTheme]=useState<string|null>(null);
  const [challenge,setChallenge]=useState(''),[code,setCode]=useState(''),[session,setSession]=useState<Session|null>(null),[busy,setBusy]=useState(false),[status,setStatus]=useState('');
  const [recoveryChallenge,setRecoveryChallenge]=useState(false);
+ const recoveryEmailInput=useRef<HTMLInputElement>(null);
  const [resendSeconds,setResendSeconds]=useState(0);
  useEffect(()=>{if(resendSeconds<=0)return;const timer=window.setTimeout(()=>setResendSeconds(s=>Math.max(0,s-1)),1000);return()=>window.clearTimeout(timer)},[resendSeconds]);
  const [restoring,setRestoring]=useState(Boolean(base));
+ const [sessionResults]=useState(createSessionResultGuard);
  const [pendingCount,setPendingCount]=useState(0);
  const [learnModule,setLearnModule]=useState<LearnModule>('Quiz');
  const [awardModule,setAwardModule]=useState<AwardModule>('Rewards');
@@ -124,13 +166,66 @@ export function LiveApp(){
  const [rooms,setRooms]=useState<Room[]>([]),[roomId,setRoomId]=useState(''),[roomError,setRoomError]=useState(''),[roomsLoading,setRoomsLoading]=useState(false);
  const roomCapability=service?.capabilities.institutionRooms===true;
  const accountBoundGroupJoin=service?.capabilities.accountBoundGroupJoin===true;
+ const reconnectReady=authReady&&!!session&&session.expiresAt>Date.now();
+ const reconnectScope=useRef({ready:reconnectReady,session,roomCapability,accountBoundGroupJoin,privateSync:service?.capabilities.privateSync===true});
+ reconnectScope.current={ready:reconnectReady,session,roomCapability,accountBoundGroupJoin,privateSync:service?.capabilities.privateSync===true};
  const [roomRevision,setRoomRevision]=useState(0);
  const pullStart=useRef<{x:number;y:number;id:number}|null>(null);
  useEffect(()=>{
   if(!session||!roomCapability){setRooms([]);setRoomId('');return}
-  let active=true,timer:number|undefined;setRoomsLoading(true);
-  const poll=async()=>{try{if(accountBoundGroupJoin)await syncJoinQueue(session,()=>active);if(!active)return;const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);if(active){setRooms(v.rooms);setRoomError('')}}catch(e){if(active){if(e instanceof ApiError&&(e.status===401||e.status===403)){setRooms([]);setRoomId('')}setRoomError('')}}finally{if(active){setRoomsLoading(false);timer=window.setTimeout(poll,20000)}}};
-  void poll();return()=>{active=false;window.clearTimeout(timer)};
+  let active=true,running=false,wakeAgain=false,timer:number|undefined;
+  const foreground=reconnectForeground,scope=groupJoinScope(session);
+  const eligible=()=>active&&reconnectScope.current.ready&&reconnectScope.current.session===session&&
+   reconnectScope.current.roomCapability&&reconnectScope.current.accountBoundGroupJoin&&session.expiresAt>Date.now();
+  async function withPendingJoin(action:()=>void,visibleOnly=false){
+   if(!eligible()||(visibleOnly&&!foreground()))return;
+   try{
+    const ids=await readGroupJoinQueue(scope);
+    if(ids.length&&eligible()&&(!visibleOnly||foreground()))action();
+   }catch{/* Pending work stays in its own store. */}
+  }
+  const registerRetainedJoin=()=>{void withPendingJoin(()=>{void requestOptionalReconnect()})};
+  setRoomsLoading(true);
+  const poll=async()=>{
+   if(!active||running)return;
+   window.clearTimeout(timer);
+   running=true;
+   try{
+    if(accountBoundGroupJoin){
+     if(foreground())await syncJoinQueue(session,()=>active,foreground,registerRetainedJoin);
+     else registerRetainedJoin();
+    }
+    if(!active)return;
+    const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);
+    if(active){setRooms(v.rooms);setRoomError('')}
+   }catch(e){
+    if(active){if(e instanceof ApiError&&(e.status===401||e.status===403)){setRooms([]);setRoomId('')}setRoomError('')}
+   }finally{
+    running=false;
+    if(active){
+     setRoomsLoading(false);
+     const resumeNow=wakeAgain&&foreground();
+     wakeAgain=false;
+     timer=window.setTimeout(poll,resumeNow?0:20000);
+    }
+   }
+  };
+  const wake=()=>{
+   if(!active||!foreground())return;
+   if(running){wakeAgain=true;return}
+   void poll();
+  };
+  const stopReconnect=accountBoundGroupJoin?listenForOptionalReconnect(()=>{void withPendingJoin(wake,true)}):()=>{};
+  const stopJoinWatch=accountBoundGroupJoin?watchLiveStorage(kind=>{if(kind==='join-queue'&&!foreground())registerRetainedJoin()}):()=>{};
+  window.addEventListener('online',wake);
+  document.addEventListener('visibilitychange',wake);
+  void poll();
+  return()=>{
+   active=false;stopReconnect();stopJoinWatch();
+   window.clearTimeout(timer);
+   window.removeEventListener('online',wake);
+   document.removeEventListener('visibilitychange',wake);
+  };
  },[session,roomCapability,accountBoundGroupJoin,roomRevision]);
  const activeRoom=rooms.find(r=>r.id===roomId);
 
@@ -155,6 +250,8 @@ export function LiveApp(){
  const selected=conversations.find(c=>c.id===selectedId);
 
  const [target,setTarget]=useState(''),[pairing,setPairing]=useState(''),[chat,setChat]=useState<{id:string;key:CryptoKey}|null>(null),[accepted,setAccepted]=useState(false),[messages,setMessages]=useState<{id:string;own:boolean;text:string}[]>([]),[message,setMessage]=useState('');
+ const reconnectChat=useRef(chat);reconnectChat.current=chat;
+ const requestPrivateReconnect=useRef<((owner:Session,conversation:{id:string;key:CryptoKey})=>void)|null>(null);
  const [historyCursor,setHistoryCursor]=useState<string|null|undefined>(undefined);
  async function loadEarlierChat(activeChat:{id:string;key:CryptoKey},activeSession:Session,cursor:string){
   const path='/v1/chat/'+activeChat.id+'/messages?page=1&before='+encodeURIComponent(cursor);
@@ -164,35 +261,67 @@ export function LiveApp(){
   return {messages:rows,nextBefore:result.nextBefore};
  }
  async function act(fn:()=>Promise<void>){if(busy)return;setBusy(true);setStatus('');try{await fn()}catch(e){setStatus(e instanceof Error?e.message:'Request failed')}finally{setBusy(false)}}
- useEffect(()=>{if(!chat||!session)return;let stopped=false,timer:number|undefined;
+ useEffect(()=>{if(!chat||!session)return;let stopped=false,denied=false;
+  const currentChat=chat,currentSession=session;
+  const eligible=()=>!stopped&&!denied&&reconnectScope.current.ready&&reconnectScope.current.privateSync&&
+   reconnectScope.current.session===currentSession&&reconnectChat.current===currentChat&&currentSession.expiresAt>Date.now();
+  async function withPendingPrivate(action:()=>void,visibleOnly=false){
+   if(!eligible()||(visibleOnly&&!reconnectForeground()))return;
+   try{
+    const pending=await pendingEncryptedMessages(currentSession.user.id,currentChat.id);
+    if(pending.length&&eligible()&&(!visibleOnly||reconnectForeground()))action();
+   }catch{/* Existing foreground polling can recover once storage is readable. */}
+  }
+  const registerRetainedPrivate=()=>{void withPendingPrivate(()=>{void requestOptionalReconnect()})};
+  const afterPrivateEnqueue=(owner:Session,conversation:{id:string;key:CryptoKey})=>{
+   if(owner===currentSession&&conversation===currentChat&&!reconnectForeground()&&eligible())void requestOptionalReconnect();
+  };
+  requestPrivateReconnect.current=afterPrivateEnqueue;
   let after:string|undefined,burst=0;
-  const poll=async()=>{let catchUp=false;try{
+  const poll=async()=>{let catchUp=false,hasPending=false;try{
     const path='/v1/chat/'+chat.id+'/messages';
     const queued=await pendingEncryptedMessages(session.user.id,chat.id);
-    if(stopped)return;setPendingCount(queued.length);
+    if(stopped)return 3000;hasPending=queued.length>0;setPendingCount(queued.length);
+    if(hasPending&&!reconnectForeground()&&eligible())void requestOptionalReconnect();
     const local=await Promise.all(queued.map(async m=>({id:m.id,own:true,text:await open(chat.key,{id:m.id,sender:session.user.id,ciphertext:m.ciphertext,created:m.created},chat.id)})));
-    if(stopped)return;setMessages(previous=>Array.from(new Map([...previous,...local].map(m=>[m.id,m])).values()).slice(-500));
+    if(stopped)return 3000;setMessages(previous=>Array.from(new Map([...previous,...local].map(m=>[m.id,m])).values()).slice(-500));
     const v=await api<Inbox>(path+(after?'?after='+encodeURIComponent(after):'?page=1'),undefined,session.token);
-    if(stopped)return;
-    setAccepted(v.accepted);
-    if(!v.accepted){after=undefined;return}
+    if(stopped)return 3000;
+    denied=!v.accepted;setAccepted(v.accepted);
+    if(!v.accepted){after=undefined;burst=0;return 3000}
     if(!after&&v.messages.length)setHistoryCursor(last=>last==null?v.nextBefore:last);
     const decoded=await Promise.all(v.messages.map(async m=>({id:m.id,own:m.sender===session.user.id,text:await open(chat.key,m,chat.id)})));
-    if(stopped)return;
+    if(stopped)return 3000;
     setMessages(previous=>Array.from(new Map([...previous,...decoded].map(m=>[m.id,m])).values()).slice(-500));
     catchUp=v.hasMore===true&&!!v.nextAfter&&v.nextAfter!==after;
     after=v.nextAfter;
     for(const row of queued.slice(0,10)){
-      if(stopped)return;
+      if(stopped)return 3000;
       await api(path,{id:row.id,ciphertext:row.ciphertext},session.token);
       await removeEncryptedMessage(row);
     }
     const pending=await pendingEncryptedMessages(session.user.id,chat.id);
-    if(!stopped)setPendingCount(pending.length);
-  }catch(error){if(!stopped){setStatus('');if(error instanceof ApiError&&error.status===400&&after){after=undefined;catchUp=false}if(error instanceof ApiError&&[401,403,404].includes(error.status)){after=undefined;catchUp=false;setAccepted(false);setMessages([]);setHistoryCursor(undefined)}}}finally{
-    if(!stopped){burst=catchUp&&burst<3?burst+1:0;timer=window.setTimeout(poll,burst?250:3000)}
-  }};
-  void poll();return()=>{stopped=true;window.clearTimeout(timer)};
+    if(!stopped){setPendingCount(pending.length);if(pending.length&&eligible())void requestOptionalReconnect()}
+  }catch(error){if(!stopped){if(hasPending&&retryableReconnect(error))registerRetainedPrivate();setStatus('');if(error instanceof ApiError&&error.status===400&&after){after=undefined;catchUp=false}if(error instanceof ApiError&&[401,403,404].includes(error.status)){denied=true;after=undefined;catchUp=false;setAccepted(false);setMessages([]);setHistoryCursor(undefined)}}}
+  burst=catchUp&&burst<3?burst+1:0;
+  return burst?250:3000;
+  };
+  const polling=foregroundChatPolling(poll,{set:(callback,delay)=>window.setTimeout(callback,delay),clear:timer=>window.clearTimeout(timer)});
+  const onVisible=()=>{if(document.visibilityState==='visible')polling.wake()};
+  const onPageShow=(event:PageTransitionEvent)=>{if(event.persisted)onVisible()};
+  const stopReconnect=listenForOptionalReconnect(()=>{void withPendingPrivate(()=>polling.wake(),true)});
+  window.addEventListener('online',onVisible);
+  document.addEventListener('visibilitychange',onVisible);
+  window.addEventListener('pageshow',onPageShow);
+  polling.wake();
+  return()=>{
+   stopped=true;stopReconnect();
+   if(requestPrivateReconnect.current===afterPrivateEnqueue)requestPrivateReconnect.current=null;
+   polling.stop();
+   window.removeEventListener('online',onVisible);
+   document.removeEventListener('visibilitychange',onVisible);
+   window.removeEventListener('pageshow',onPageShow);
+  };
  },[chat,session]);
  function enter(id:string,key:CryptoKey,code:string){
   keys.current.set(id,{key,code});setPairing(code);setSelectedId(id);setPanel('chat');setMobileDetail(true);
@@ -211,39 +340,76 @@ export function LiveApp(){
 
  function requestRecovery(){
   if(busy||resendSeconds>0||!authReady||!email.trim())return;
+  // Recovery is a separate button, so it must invoke the same native
+  // email validation that normal form submission gets automatically.
+  if(recoveryEmailInput.current&&!recoveryEmailInput.current.reportValidity())return;
   void act(async()=>{const v=await api<{requestId:string}>('/v1/auth/recover',{email});
    setRecoveryChallenge(true);setChallenge(v.requestId);setCode('');setResendSeconds(60);
    setStatus('If eligible, a recovery code has been sent. Check your email.');
   });
  }
- function reset(){if(session)void clearGroupJoinQueue(groupJoinScope(session)).catch(()=>{});setSubmenuCategory(null);setRooms([]);setRoomId('');setRoomError('');keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');}
+ function reset(){sessionResults.invalidate();if(session)void clearGroupJoinQueue(groupJoinScope(session)).catch(()=>{});setSubmenuCategory(null);setRooms([]);setRoomId('');setRoomError('');keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');}
  useEffect(()=>{
   if(!base||(!restoring&&!session))return;
-  let active=true, timer:number|undefined;
-  const check=async()=>{try{
+  let active=true;
+  const validate=sessionResults.bind();
+  const check=()=>validate(async()=>{
     const restored=await api<Session>('/v1/auth/session');
     if(!restored?.user?.id||typeof restored.token!=='string'||!Number.isFinite(restored.expiresAt))throw Error('Invalid session response');
-    if(active){if(session&&session.user.id!==restored.user.id)reset();setSession(old=>old?.user.id===restored.user.id&&old.expiresAt===restored.expiresAt?old:restored);setRestoring(false)}
-  }catch(e){if(active){if(e instanceof ApiError&&e.status===401){reset();setRestoring(false)}else if(!session){setStatus('Connection unavailable. Retrying saved sign-in…')}}}
-  finally{if(active)timer=window.setTimeout(check,session?60000:5000)}};
-  void check();return()=>{active=false;window.clearTimeout(timer)};
- },[restoring,session?.user.id,session?.expiresAt]);
+    return restored;
+  },{
+    onSuccess(restored){
+     if(!active)return;
+     if(session&&session.user.id!==restored.user.id)reset();
+     // A profile correction can arrive without a new cookie or expiry.
+     setSession(old=>old?.user.id===restored.user.id&&old.expiresAt===restored.expiresAt&&old.token===restored.token&&
+       old.user.fullName===restored.user.fullName&&old.user.email===restored.user.email?old:restored);
+     setRestoring(false);
+    },
+    onFailure(e){if(active){if(e instanceof ApiError&&e.status===401){reset();setRestoring(false)}else if(!session){setStatus('Connection unavailable. Retrying saved sign-in…')}}},
+    onSettled(){},
+  });
+  const poll=startSessionRechecks(check,session?60000:5000,{
+    set:(callback,delay)=>window.setTimeout(callback,delay),
+    cancel:id=>window.clearTimeout(id),
+  });
+  const wake=()=>{if(document.visibilityState==='visible'&&navigator.onLine!==false)poll.wake()};
+  // A history-cache restore can revive this mounted tree without a new
+  // initial check. Ordinary page loads already validate on mount.
+  const restoreFromHistory=(event:PageTransitionEvent)=>{if(event.persisted)wake()};
+  window.addEventListener('focus',wake);window.addEventListener('online',wake);
+  window.addEventListener('pageshow',restoreFromHistory);
+  document.addEventListener('visibilitychange',wake);
+  return()=>{
+    active=false;poll.stop();
+    window.removeEventListener('focus',wake);window.removeEventListener('online',wake);
+    window.removeEventListener('pageshow',restoreFromHistory);
+    document.removeEventListener('visibilitychange',wake);
+  };
+ },[restoring,session?.user.id,session?.expiresAt,sessionResults]);
  return <main className={"live-shell"+(session?" live-workspace":"")}>
  <UpdateNotice installed={version.startsWith('v')?version.slice(1):''}/>
  {session&&<PushPermissionOnboarding key={session.user.id} token={session.token} account={session.user.id} request={api}/> }
  <StartupQuiz key={(session?.token||'guest')+':'+quizRevision} token={session?.token} request={api}/>
  {localStoreWarning&&<p role="status">Local storage unavailable. Online features remain available.</p>}
  {!base&&<p role="alert">Account service is not configured. Ask the Schoolday administrator.</p>}
- {base&&serviceError&&<section className="live-card"><p role="alert">Unable to check account service availability. Try again shortly.</p><button onClick={()=>void refreshService()}>Retry connection</button></section>}
+ {base&&serviceError&&<section className="live-card"><p role="alert">Unable to check account service availability. Try again shortly.</p><button disabled={checking} onClick={()=>void refreshService()}>Retry connection</button></section>}
  {service&&!authReady&&<section className="live-card"><p role="status">{service.capabilities.accountAuthentication?'Authentication dependencies are unavailable.':'Account authentication is temporarily unavailable.'}</p><button disabled={checking} onClick={()=>void refreshService()}>Retry connection</button></section>}
  {service?.capabilities.accountAuthentication&&!service.capabilities.accountRegistration&&<p role="status">New registrations are currently closed. Existing users can sign in.</p>}
- {restoring&&!session?<section className="live-card"><p role="status">Checking your saved sign-in…</p><button type="button" onClick={()=>{setRestoring(false)}}>Use another account</button></section>:!session?<section className="live-card"><div aria-label="Schoolday" style={{fontFamily:"Georgia,serif",fontStyle:"italic",fontWeight:900,fontSize:"2.5rem",letterSpacing:"-0.08em",textAlign:"center",color:"currentColor",margin:"12px 0"}}>Schoolday</div><h1>{tr(register?'Register':'Sign in')}</h1><label>{tr('Language')}<select value={authLanguage} onChange={e=>{setAuthLanguage(e.target.value);try{localStorage.setItem('schoolday.auth.language',e.target.value)}catch{}}}>{registrationLanguages.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
+ {restoring&&!session?<section className="live-card"><p role="status">Checking your saved sign-in…</p><button type="button" onClick={()=>{sessionResults.invalidate();setRestoring(false)}}>Use another account</button></section>:!session?<section className="live-card"><div aria-label="Schoolday" style={{fontFamily:"Georgia,serif",fontStyle:"italic",fontWeight:900,fontSize:"2.5rem",letterSpacing:"-0.08em",textAlign:"center",color:"currentColor",margin:"12px 0"}}>Schoolday</div><h1>{tr(register?'Register':'Sign in')}</h1><label>{tr('Language')}<select value={authLanguage} onChange={e=>{setAuthLanguage(e.target.value);try{localStorage.setItem('schoolday.auth.language',e.target.value)}catch{}}}>{registrationLanguages.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
  {!challenge?<><div className="live-actions"><button type="button" disabled={busy} onClick={()=>setRegister(false)} aria-pressed={!register}>{tr("Login")}</button><button type="button" disabled={busy||service?.capabilities.accountRegistration===false} onClick={()=>setRegister(true)} aria-pressed={register}>{tr("Register")}</button></div>
  <form onSubmit={e=>{e.preventDefault();if(busy||resendSeconds>0||(register&&(!registrationConsent||!!nricError)))return;void act(async()=>{const v=await api<{requestId:string}>(register?'/v1/auth/register':'/v1/auth/login',register?{fullName,nric,email,birthYear:Number(birthYear),primaryInstitutionId,consent:registrationConsent}:{email});setRecoveryChallenge(false);setChallenge(v.requestId);setNric('');setResendSeconds(60);setStatus('If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register.')})}}>
- {register&&<><label>{tr("Full name")}<input value={fullName} autoComplete="name" onChange={e=>setName(e.target.value.toUpperCase())} required maxLength={120}/></label><label>{tr("NRIC (12 digits)")}<input value={nric} type="text" inputMode="numeric" autoComplete="off" onChange={e=>changeNric(e.target.value)} required maxLength={14}/></label>{birthYears.length>1&&<label>{tr('Confirm birth year')}<select value={birthYear} onChange={e=>setBirthYear(e.target.value)} required><option value="">{tr('Not selected')}</option>{birthYears.map(year=><option key={year} value={year}>{year}</option>)}</select></label>}{!nricError&&<dl><dt>{tr('Birth date')}</dt><dd>{nricPreview(nric,birthYear).date}</dd><dt>{tr('Birth state')}</dt><dd>{tr(nricPreview(nric,birthYear).state)}</dd><dt>{tr('NRIC sex indicator (estimated)')}</dt><dd>{tr(nricPreview(nric,birthYear).sex)}</dd></dl>}{nric&&nricError&&<p role="alert">{tr(nricError)}</p>}<label>{tr("Search primary institution")}<input type="search" value={institutionQuery} onChange={e=>setInstitutionQuery(e.target.value)}/></label><label>{tr("Primary institution (optional)")}<select value={primaryInstitutionId} onChange={e=>setPrimaryInstitutionId(e.target.value)}><option value="">{tr("Not selected")}</option>{institutionOptions.map(i=><option key={i.id} value={i.id}>{i.name}</option>)}</select></label></>}
- <label>{tr("Email")}<input type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label>
+ {register&&<><label>{tr("Full name")}<input value={fullName} autoComplete="name" onChange={e=>setName(e.target.value.toUpperCase())} required maxLength={120}/></label><label>{tr("NRIC (12 digits)")}<input value={nric} type="text" inputMode="numeric" autoComplete="off" onChange={e=>changeNric(e.target.value)} required maxLength={14}/></label>{birthYears.length>1&&<label>{tr('Confirm birth year')}<select value={birthYear} onChange={e=>setBirthYear(e.target.value)} required><option value="">{tr('Not selected')}</option>{birthYears.map(year=><option key={year} value={year}>{year}</option>)}</select></label>}{!nricError&&<dl><dt>{tr('Birth date')}</dt><dd>{nricPreview(nric,birthYear).date}</dd><dt>{tr('Birth state')}</dt><dd>{tr(nricPreview(nric,birthYear).state)}</dd><dt>{tr('NRIC sex indicator (estimated)')}</dt><dd>{tr(nricPreview(nric,birthYear).sex)}</dd></dl>}{nric&&nricError&&<p role="alert">{tr(nricError)}</p>}<label>{tr("Search primary institution")}<input type="search" value={institutionQuery} onChange={e=>setInstitutionQuery(e.target.value)}/></label><label>{tr("Primary institution (optional)")}<select value={primaryInstitutionId} onChange={e=>setPrimaryInstitutionId(e.target.value)}><option value="">{tr("Not selected")}</option>{institutionOptions.map(i=><option key={i.id} value={i.id}>{registrationInstitutionName(i.name)}</option>)}</select></label></>}
+ <label>{tr("Email")}<input ref={recoveryEmailInput} type="email" autoComplete="email" value={email} onChange={e=>setEmail(e.target.value)} required/></label>
  {register&&<div className="live-session-note"><label><input type="checkbox" required checked={registrationConsent} onChange={e=>setRegistrationConsent(e.target.checked)} disabled={busy}/> {tr("I agree to registration data processing and the Terms of Service.")}</label><a href="https://schoolday.my/privacy/" target="_blank" rel="noopener noreferrer">{tr("Privacy policy")}</a> · <a href={authLanguage==="ms"?"https://schoolday.my/terms/#malay":"https://schoolday.my/terms"} target="_blank" rel="noopener noreferrer">{tr("Terms of Service")}</a></div>}
-  <button disabled={!base||busy||resendSeconds>0||!authReady||!email.trim()||(register&&(!registrationConsent||!!nricError||!service?.capabilities.accountRegistration||!fullName.trim()||!/^(?:\d{12}|\d{6}-\d{2}-\d{4})$/.test(nric.trim())))}>{resendSeconds>0?`Request code in ${resendSeconds}s`:tr('Send login code')}</button></form>{!register&&<button type="button" disabled={!base||busy||resendSeconds>0||!authReady||!email.trim()} onClick={requestRecovery}>Recover account</button>}</>:<form onSubmit={e=>{e.preventDefault();void act(async()=>{const verified=await api<Session>('/v1/auth/verify',{requestId:challenge,code});setSession(verified);if(verified.recovered)setStatus('Account recovered. Your previous sessions are signed out.');if(verified.welcomePointsGranted===100)setStatus('Welcome to Schoolday! You received 100 activity points.');setRecoveryChallenge(false);setChallenge('');setCode('');setName('');setEmail('');setNric('');setBirthYear('');setPrimaryInstitutionId('');setInstitutionQuery('')})}}>{recoveryChallenge&&<p>Verifying this one-time code signs out your previous sessions and cancels earlier sign-in codes.</p>}<label>{recoveryChallenge?'Recovery code':tr("Login code")}<input value={code} onChange={e=>setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6}/></label><button disabled={busy}>{tr("Verify code")}</button>{!register&&<button type="button" disabled={busy||resendSeconds>0} onClick={()=>{if(recoveryChallenge){requestRecovery();return;}void act(async()=>{const v=await api<{requestId:string}>('/v1/auth/login',{email});setChallenge(v.requestId);setCode('');setResendSeconds(60);setStatus('If eligible, your login code has been resent. Existing unused codes retain their original expiry.')})}}>{resendSeconds>0?`Resend in ${resendSeconds}s`:(recoveryChallenge?'Resend recovery code':tr('Resend same code'))}</button>}<button type="button" disabled={busy} onClick={()=>{setRecoveryChallenge(false);setChallenge('');setCode('');setStatus('')}} >{resendSeconds>0?`Change email · resend in ${resendSeconds}s`:'Use another email or request a new code'}</button></form>}
+  <button disabled={!base||busy||resendSeconds>0||!authReady||!email.trim()||(register&&(!registrationConsent||!!nricError||!service?.capabilities.accountRegistration||!fullName.trim()||!/^(?:\d{12}|\d{6}-\d{2}-\d{4})$/.test(nric.trim())))}>{resendSeconds>0?`Request code in ${resendSeconds}s`:tr('Send login code')}</button></form>{!register&&<button type="button" disabled={!base||busy||resendSeconds>0||!authReady||!email.trim()} onClick={requestRecovery}>Recover account</button>}</>:<form onSubmit={e=>{e.preventDefault();void act(async()=>{const verified=await api<Session>('/v1/auth/verify',{requestId:challenge,code});sessionResults.invalidate();setSession(verified);if(verified.recovered)setStatus('Account recovered. Your previous sessions are signed out.');if(verified.welcomePointsGranted===100)setStatus('Welcome to Schoolday! You received 100 activity points.');setRecoveryChallenge(false);setChallenge('');setCode('');setName('');setEmail('');setNric('');setBirthYear('');setPrimaryInstitutionId('');setInstitutionQuery('')})}}>{recoveryChallenge&&<p>Verifying this one-time code signs out your previous sessions and cancels earlier sign-in codes.</p>}<label>{recoveryChallenge?'Recovery code':tr("Login code")}<input value={code} onChange={e=>setCode(e.target.value)} required inputMode="numeric" autoComplete="one-time-code" pattern="[0-9]{6}" maxLength={6} onPaste={e=>{
+  e.preventDefault();
+  const pasted=e.clipboardData.getData('text/plain').trim();
+  if(pasted.length>64||!(/^[0-9](?:[ \t\u00a0]*[0-9]){5}$|^[0-9]{3}-[0-9]{3}$/.test(pasted))){
+   setStatus('Paste exactly six digits.');return;
+  }
+  setCode(pasted.replace(/[^0-9]/g,''));setStatus('');
+ }}/></label><button disabled={busy}>{tr("Verify code")}</button>{!register&&<button type="button" disabled={busy||resendSeconds>0} onClick={()=>{if(recoveryChallenge){requestRecovery();return;}void act(async()=>{const v=await api<{requestId:string}>('/v1/auth/login',{email});setChallenge(v.requestId);setCode('');setResendSeconds(60);setStatus('If eligible, your login code has been resent. Existing unused codes retain their original expiry.')})}}>{resendSeconds>0?`Resend in ${resendSeconds}s`:(recoveryChallenge?'Resend recovery code':tr('Resend same code'))}</button>}<button type="button" disabled={busy} onClick={()=>{setRecoveryChallenge(false);setChallenge('');setCode('');setStatus('')}} >{resendSeconds>0?`Change email · resend in ${resendSeconds}s`:'Use another email or request a new code'}</button></form>}
  </section>:<div className={"live-chat-workspace"+(mobileDetail?" detail-open":"")+(mobileDetail&&(panel==='room'||panel==='chat')?" conversation-open":"")}>
  <aside className="live-chat-sidebar" aria-label="Chats">
   <div className="live-sidebar-top"><span>{navLabel(menuCategory,'en')}</span><button type="button" className="live-account-shortcut" aria-label="Profile" disabled={busy} onClick={()=>{setMenuCategory('Me');showPanel('profile')}}>{session.user.fullName.slice(0,1).toUpperCase()}</button></div>
@@ -262,7 +428,7 @@ export function LiveApp(){
  </aside>
  <section className={"live-chat-detail"+(panel==='room'?" schoolday-room-detail":"")} aria-label="Chat workspace">
   <header className="live-detail-heading"><button type="button" className="live-mobile-back" aria-label="Back" disabled={busy} onClick={()=>{if(panel==='groups'){setPanel('room');return}setMobileDetail(false);clearChat();setPanel(null)}}>‹</button><div className="live-room-heading">{panel==='room'&&activeRoom&&<InstitutionAvatar room={activeRoom} size={36}/>}<div><h2>{panel==='groups'?'Groups':panel==='room'?(activeRoom?roomDisplayName(activeRoom):'Room'):panel==='community'?'Community':panel==='profile'?'Profile':panel==='new'?'New chat':panel==='modules'?navLabel(menuCategory,'en'):panel==='directory'?'Find a group':panel==='games'?'Games':panel==='awards'?'Awards':panel==='me'?'Me':panel==='learn'?'Learn':panel==='notifications'?'Notifications':panel==='credits'?'Credits':panel==='versionUpdates'?'Version updates':panel==='contacts'?'Contacts':panel==='meetings'?'Meetings':panel==='rankings'?'Rankings':selected?.peerEmail||''}</h2><small>{panel==='chat'?(chat?(accepted?'Encrypted conversation':'Awaiting acceptance'):'Pairing code required'):panel==='new'?'Invite or join a conversation':panel==='room'?'Group chat':''}</small></div></div>{(panel==='room'||panel==='chat')&&<ChatHeaderActions key={panel+roomId+selectedId} renderCall={panel==='room'&&activeRoom?(video,close)=><LiveRoomCalls roomId={activeRoom.id} token={session.token} request={api} video={video} onClose={close}/>:undefined}>{panel==='room'&&activeRoom?.id.startsWith('community-')&&<><button type="button" onClick={()=>setPanel('groups')}>Groups</button><CommunityMembers roomId={activeRoom.id} token={session.token} request={api}/></>}</ChatHeaderActions>}</header>
-  {panel==='contacts'||panel==='meetings'?<div className="live-detail-scroll"><LiveConnect key={session.user.id+panel} mode={panel} token={session.token} request={api} onBack={()=>showPanel('modules')}/></div>:panel==='versionUpdates'?<div className="live-detail-scroll"><section className="live-card"><button type="button" onClick={()=>showPanel('profile')}>‹ Profile</button><h2>Version updates</h2><h3>{version.startsWith('v')?'Version '+version.slice(1):version}</h3><h4>What's new</h4>{releaseNotes.length?<ul>{releaseNotes.map((note:string,i:number)=><li key={i}>{note}</li>)}</ul>:<p>Release notes are unavailable for this build.</p>}</section></div>:panel==='credits'?<div className="live-detail-scroll"><section className="live-card live-credits"><button type="button" onClick={()=>showPanel('profile')}>‹ Profile</button><h2>Credits</h2><h3>Schoolday</h3><button type="button" onClick={()=>showPanel('versionUpdates')}>{version.startsWith('v')?'Version '+version.slice(1):version}</button><p>Developed by the Schoolday project.</p><h3>Technology</h3><p>React, TypeScript and Vite (web); Swift and SwiftUI (iOS); Kotlin and Jetpack Compose (Android); Node.js and PostgreSQL (API).</p><p>Thank you to the educators, learners, families, testers and open-source communities supporting Schoolday.</p><a href="https://schoolday.my/" target="_blank" rel="noopener noreferrer">schoolday.my</a></section></div>:panel==='notifications'?<div className="live-detail-scroll"><button type="button" onClick={()=>showPanel('profile')}>‹ Profile</button><LiveNotifications key={session.user.id} token={session.token} account={session.user.id} request={api}/></div>:panel==='learn'?<div className="live-detail-scroll"><LivePanelBoundary key={session.user.id+':LiveLearn'}><Suspense fallback={<p role="status">Loading…</p>}><LiveLearn key={session.user.id+learnModule} module={learnModule} token={session.token} request={api} onBack={()=>showPanel('modules')} onQuiz={()=>setQuizRevision(n=>n+1)}/></Suspense></LivePanelBoundary></div>:panel==='me'?<div className="live-detail-scroll"><LivePanelBoundary key={session.user.id+':LiveMe'}><Suspense fallback={<p role="status">Loading…</p>}><LiveMe key={session.user.id+meModule} module={meModule} token={session.token} request={api} onBack={()=>showPanel('modules')}/></Suspense></LivePanelBoundary></div>:panel==='awards'?<div className="live-detail-scroll"><LivePanelBoundary key={session.user.id+':LiveAwards'}><Suspense fallback={<p role="status">Loading…</p>}><LiveAwards key={session.user.id+awardModule} module={awardModule} token={session.token} request={api} onBack={()=>showPanel('modules')}/></Suspense></LivePanelBoundary></div>:panel==='games'?<div className="live-detail-scroll"><LivePanelBoundary key={session.user.id+':LiveTicTacToe'}><Suspense fallback={<p role="status">Loading…</p>}><LiveTicTacToe token={session.token} request={api}/></Suspense></LivePanelBoundary></div>:panel==='directory'?<LiveInstitutionDirectory key={session.user.id} session={session} enabled={roomCapability} onJoined={async id=>{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);setRooms(v.rooms);clearChat();setRoomId(id);setPanel('room');setMobileDetail(true)}}/>:panel==='rankings'?<div className="live-detail-scroll"><section className="live-card live-module-menu"><LiveLeaderboard key={session.user.id} token={session.token} request={api}/></section></div>:panel==='groups'?(activeRoom?<div className="live-detail-scroll"><InstitutionGroupsPage key={activeRoom.id} roomId={activeRoom.id} token={session.token} request={api} onBack={()=>setPanel('room')} onOpen={async id=>{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);setRooms(v.rooms);if(!v.rooms.some(r=>r.id===id))throw Error('Room unavailable');setRoomId(id);setPanel('room')}}/></div>:<p>Institution unavailable.</p>):panel==='room'?(activeRoom?<InstitutionRoomThread key={session.user.id+":"+activeRoom.id} room={activeRoom} token={session.token} request={api} onChat={async id=>{const secret=hex(crypto.getRandomValues(new Uint8Array(32)));enter(id,await importKey(secret),id+'.'+secret);setListRevision(n=>n+1)}}/>:<p className="live-thread-empty">Room unavailable or membership removed.</p>):panel==='community'?<div className="live-detail-scroll"><section className="live-card live-pair-card"><h2>My groups</h2><p>Search for an institution in Connect to join a group.</p><InstitutionRoomList rooms={rooms} selected={roomId} search="" onSelect={r=>{clearChat();setRoomId(r.id);setPanel('room');setMobileDetail(true)}}/>{!rooms.length&&<p>No joined groups yet.</p>}</section></div>:panel==='profile'?<div className="live-detail-scroll"><section className="live-card live-profile-card" style={paidTheme===session.user.id?{border:"3px solid #9674c8",background:"#f6efff",color:"#302044"}:undefined}><div className="schoolday-profile-hero"><ProfileAvatar key={session.user.id} token={session.token} initial={session.user.fullName.slice(0,1).toUpperCase()}/><h1>{session.user.fullName.toUpperCase()}</h1><p>{session.user.email}</p><LiveActivityBalance token={session.token}/></div><div className="schoolday-profile-settings"><h3>Preferences</h3><PersistentBrowserStorage/><button type="button" onClick={()=>showPanel('notifications')}>Notifications &amp; permissions <span>›</span></button><button type="button" onClick={()=>{clearChat();setPanel(null);setMobileDetail(false);setMenuCategory('Connect')}}>Chats <span>›</span></button><button type="button" onClick={()=>{setMenuCategory('Achievements');showPanel('rankings')}}>Rankings <span>›</span></button></div><div className="schoolday-profile-settings"><h3>Privacy &amp; account</h3><PublicNameSetting token={session.token} request={api}/><PrivateIdentityPreview token={session.token} request={api}/></div><button disabled={busy} onClick={()=>void act(async()=>{try{await api('/v1/auth/logout',{},session.token)}catch(e){if(!(e instanceof ApiError&&e.status===401))throw e}reset()})}>Sign out</button></section><LivePanelBoundary key={session.user.id+':LivePayments'}><Suspense fallback={<p role="status">Loading…</p>}><LivePayments key={session.user.id} token={session.token} request={api} onTheme={enabled=>setPaidTheme(enabled?session.user.id:null)}/></Suspense></LivePanelBoundary><section className="live-card schoolday-profile-settings"><h3>About Schoolday</h3><button type="button" onClick={()=>showPanel('versionUpdates')}>Version <span>{version.replace(/^v/,'')} ›</span></button><button type="button" onClick={()=>showPanel('credits')}>Credits <span>›</span></button></section></div>:
+  {panel==='contacts'||panel==='meetings'?<div className="live-detail-scroll"><LiveConnect key={session.user.id+panel} mode={panel} token={session.token} request={api} onBack={()=>showPanel('modules')}/></div>:panel==='versionUpdates'?<div className="live-detail-scroll"><section className="live-card"><button type="button" onClick={()=>showPanel('profile')}>‹ Profile</button><h2>Version updates</h2><h3>{version.startsWith('v')?'Version '+version.slice(1):version}</h3><h4>What's new</h4>{releaseNotes.length?<ul>{releaseNotes.map((note:string,i:number)=><li key={i}>{note}</li>)}</ul>:<p>Release notes are unavailable for this build.</p>}</section></div>:panel==='credits'?<div className="live-detail-scroll"><section className="live-card live-credits"><button type="button" onClick={()=>showPanel('profile')}>‹ Profile</button><h2>Credits</h2><h3>Schoolday</h3><button type="button" onClick={()=>showPanel('versionUpdates')}>{version.startsWith('v')?'Version '+version.slice(1):version}</button><p>Developed by the Schoolday project.</p><h3>Technology</h3><p>React, TypeScript and Vite (web); Swift and SwiftUI (iOS); Kotlin and Jetpack Compose (Android); Node.js and PostgreSQL (API).</p><p>Thank you to the educators, learners, families, testers and open-source communities supporting Schoolday.</p><a href="https://schoolday.my/" target="_blank" rel="noopener noreferrer">schoolday.my</a></section></div>:panel==='notifications'?<div className="live-detail-scroll"><button type="button" onClick={()=>showPanel('profile')}>‹ Profile</button><LiveNotifications key={session.user.id} token={session.token} account={session.user.id} request={api}/></div>:panel==='learn'?<div className="live-detail-scroll"><LivePanelBoundary key={session.user.id+':LiveLearn'}><Suspense fallback={<p role="status">Loading…</p>}><LiveLearn key={session.user.id+learnModule} module={learnModule} token={session.token} account={session.user.id} request={api} onBack={()=>showPanel('modules')} onQuiz={()=>setQuizRevision(n=>n+1)}/></Suspense></LivePanelBoundary></div>:panel==='me'?<div className="live-detail-scroll"><LivePanelBoundary key={session.user.id+':LiveMe'}><Suspense fallback={<p role="status">Loading…</p>}><LiveMe key={session.user.id+meModule} module={meModule} token={session.token} request={api} onBack={()=>showPanel('modules')}/></Suspense></LivePanelBoundary></div>:panel==='awards'?<div className="live-detail-scroll"><LivePanelBoundary key={session.user.id+':LiveAwards'}><Suspense fallback={<p role="status">Loading…</p>}><LiveAwards key={session.user.id+awardModule} module={awardModule} token={session.token} request={api} onBack={()=>showPanel('modules')}/></Suspense></LivePanelBoundary></div>:panel==='games'?<div className="live-detail-scroll"><LivePanelBoundary key={session.user.id+':LiveTicTacToe'}><Suspense fallback={<p role="status">Loading…</p>}><LiveTicTacToe token={session.token} request={api}/></Suspense></LivePanelBoundary></div>:panel==='directory'?<LiveInstitutionDirectory key={session.user.id} session={session} enabled={roomCapability} onJoined={async id=>{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);setRooms(v.rooms);clearChat();setRoomId(id);setPanel('room');setMobileDetail(true)}}/>:panel==='rankings'?<div className="live-detail-scroll"><section className="live-card live-module-menu"><LiveLeaderboard key={session.user.id} token={session.token} request={api}/></section></div>:panel==='groups'?(activeRoom?<div className="live-detail-scroll"><InstitutionGroupsPage key={activeRoom.id} roomId={activeRoom.id} token={session.token} request={api} onBack={()=>setPanel('room')} onOpen={async id=>{const v=await api<{rooms:Room[]}>('/v1/rooms/list',undefined,session.token);setRooms(v.rooms);if(!v.rooms.some(r=>r.id===id))throw Error('Room unavailable');setRoomId(id);setPanel('room')}}/></div>:<p>Institution unavailable.</p>):panel==='room'?(activeRoom?<InstitutionRoomThread key={session.user.id+":"+activeRoom.id} room={activeRoom} token={session.token} request={api} onChat={async id=>{const secret=hex(crypto.getRandomValues(new Uint8Array(32)));enter(id,await importKey(secret),id+'.'+secret);setListRevision(n=>n+1)}}/>:<p className="live-thread-empty">Room unavailable or membership removed.</p>):panel==='community'?<div className="live-detail-scroll"><section className="live-card live-pair-card"><h2>My groups</h2><p>Search for an institution in Connect to join a group.</p><InstitutionRoomList rooms={rooms} selected={roomId} search="" onSelect={r=>{clearChat();setRoomId(r.id);setPanel('room');setMobileDetail(true)}}/>{!rooms.length&&<p>No joined groups yet.</p>}</section></div>:panel==='profile'?<div className="live-detail-scroll"><section className="live-card live-profile-card" style={paidTheme===session.user.id?{border:"3px solid #9674c8",background:"#f6efff",color:"#302044"}:undefined}><div className="schoolday-profile-hero"><ProfileAvatar key={session.user.id} token={session.token} initial={session.user.fullName.slice(0,1).toUpperCase()}/><h1>{session.user.fullName.toUpperCase()}</h1><p>{session.user.email}</p><LiveActivityBalance token={session.token}/></div><div className="schoolday-profile-settings"><h3>Preferences</h3><BrowserStorageSettings/><button type="button" onClick={()=>showPanel('notifications')}>Notifications &amp; permissions <span>›</span></button><button type="button" onClick={()=>{clearChat();setPanel(null);setMobileDetail(false);setMenuCategory('Connect')}}>Chats <span>›</span></button><button type="button" onClick={()=>{setMenuCategory('Achievements');showPanel('rankings')}}>Rankings <span>›</span></button></div><div className="schoolday-profile-settings"><h3>Privacy &amp; account</h3><PublicNameSetting token={session.token} request={api}/><PrivateIdentityPreview token={session.token} request={api}/></div><button disabled={busy} onClick={()=>void act(async()=>{try{await api('/v1/auth/logout',{},session.token)}catch(e){if(!(e instanceof ApiError&&e.status===401))throw e}reset()})}>Sign out</button></section><LivePanelBoundary key={session.user.id+':LivePayments'}><Suspense fallback={<p role="status">Loading…</p>}><LivePayments key={session.user.id} token={session.token} request={api} onTheme={enabled=>setPaidTheme(enabled?session.user.id:null)}/></Suspense></LivePanelBoundary><section className="live-card schoolday-profile-settings"><h3>About Schoolday</h3><button type="button" onClick={()=>showPanel('versionUpdates')}>Version <span>{version.replace(/^v/,'')} ›</span></button><button type="button" onClick={()=>showPanel('credits')}>Credits <span>›</span></button></section></div>:
   panel==='new'?<div className="live-detail-scroll"><section className="live-card live-pair-card"><h2>Invite a contact</h2><p>Only accepted friends can start private chats. Share the resulting private pairing code through a trusted channel.</p><label>Recipient email<input value={target} type="email" onChange={e=>setTarget(e.target.value)}/></label>
   <button disabled={busy||!target||!messagingAvailable} onClick={()=>void act(async()=>{const v=await api<{conversationId:string}>('/v1/chat/invite',{email:target},session.token);const secret=hex(crypto.getRandomValues(new Uint8Array(32)));const code=v.conversationId+'.'+secret;enter(v.conversationId,await importKey(secret),code);setConversations(old=>[{id:v.conversationId,peerEmail:target.trim().toLowerCase(),accepted:false,incoming:false,updated:Date.now()},...old]);setListRevision(n=>n+1)})}>Create invitation</button></section>
   <section className="live-card live-pair-card"><h2>Join a conversation</h2><label>Private pairing code<textarea value={pairing} onChange={e=>setPairing(e.target.value)}/></label><PairingQrScanner disabled={busy} onCode={setPairing}/><button disabled={busy||!pairing||!messagingAvailable} onClick={()=>void act(joinConversation)}>Join conversation</button></section></div>:
@@ -272,7 +438,7 @@ export function LiveApp(){
    {accepted&&!messages.length&&<p className="live-thread-empty">No messages yet. Start the conversation.</p>}
    {accepted&&<PrivateChatWindow key={session.user.id+":"+chat.id} messages={messages} initialCursor={historyCursor} loadEarlier={cursor=>loadEarlierChat(chat,session,cursor)}/>}
    {pendingCount>0&&<p className="live-thread-note" role="status">Pending encrypted messages: {pendingCount}</p>}
-  </div><form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void act(async()=>{const text=message.trim();if(!text||utf8.encode(text).length>4096)throw Error('Enter up to 4096 UTF-8 bytes.');const id=crypto.randomUUID();const ciphertext=await seal(chat.key,id,session.user.id,chat.id,text);await queueEncryptedMessage({id,account:session.user.id,conversation:chat.id,ciphertext,created:Date.now()});setMessages(previous=>[...previous,{id,own:true,text}].slice(-500));setPendingCount(n=>n+1);setMessage('');setStatus('Message queued for delivery.')})}}><ChatComposerControls onDraft={text=>setMessage(previous=>previous.trim()?previous+'\n\n'+text:text)} hasText={!!message.trim()} canSend={!busy&&accepted&&!!message.trim()}><textarea aria-label="Message" placeholder="Write a message…" rows={1} value={message} onChange={e=>setMessage(e.target.value)} disabled={!accepted}/></ChatComposerControls></form></>:
+  </div><form className="live-chat-composer" onSubmit={e=>{e.preventDefault();void act(async()=>{const text=message.trim();if(!text||utf8.encode(text).length>4096)throw Error('Enter up to 4096 UTF-8 bytes.');const id=crypto.randomUUID();const ciphertext=await seal(chat.key,id,session.user.id,chat.id,text);await queueEncryptedMessage({id,account:session.user.id,conversation:chat.id,ciphertext,created:Date.now()});requestPrivateReconnect.current?.(session,chat);setMessages(previous=>[...previous,{id,own:true,text}].slice(-500));setPendingCount(n=>n+1);setMessage('');setStatus('Message queued for delivery.')})}}><ChatComposerControls onDraft={text=>setMessage(previous=>previous.trim()?previous+'\n\n'+text:text)} hasText={!!message.trim()} canSend={!busy&&accepted&&!!message.trim()}><textarea aria-label="Message" placeholder="Write a message…" rows={1} value={message} onChange={e=>setMessage(e.target.value)} disabled={!accepted}/></ChatComposerControls></form></>:
   <div className="live-thread-empty"><h2>Your groups</h2><p>Choose a group or search for an institution to join.</p></div>}
  </section>
  {submenuCategory&&<LiveSubmenu category={submenuCategory} onClose={()=>setSubmenuCategory(null)} onCategory={setSubmenuCategory} busy={busy}>
@@ -286,13 +452,13 @@ export function LiveApp(){
 
 // Store only institution IDs in a session-scoped local outbox. Never store the bearer token.
 function groupJoinScope(session:Session):JoinQueueScope{return {base,account:session.user.id,token:session.token}}
-async function syncJoinQueue(session:Session,active:()=>boolean){
+async function syncJoinQueue(session:Session,active:()=>boolean,foreground:()=>boolean,onRetained:()=>void){
  const scope=groupJoinScope(session);
  await withGroupJoinDelivery(scope,async()=>{
   let ids:string[];
   try{ids=await readGroupJoinQueue(scope)}catch{return}
   for(const id of ids){
-   if(!active())return;
+   if(!active()||!foreground()){if(active())onRetained();return;}
    try{
     await api<{roomId:string}>('/v1/rooms/community/join',{institutionId:id},scope.token,scope.account);
     if(!active())return;
@@ -301,17 +467,11 @@ async function syncJoinQueue(session:Session,active:()=>boolean){
     // A cookie may now belong to another account; keep the scoped work
     // pending for the original account, never submit more with that cookie.
     if(e instanceof ApiError&&[400,403,404,422].includes(e.status))continue;
+    if(retryableReconnect(e)&&active())onRetained();
     return;
    }
   }
  });
-}
-function PersistentBrowserStorage(){
- const [status,setStatus]=useState('');
- const [busy,setBusy]=useState(false);
- return <><button type="button" disabled={busy} onClick={()=>{setBusy(true);void requestLiveStoragePersistence()
-  .then(granted=>setStatus(granted?'Persistent storage is enabled. You can clear local data in your browser settings.':'Persistent storage wasn’t granted. Offline data can still be saved, but the browser may clear it.'))
-  .finally(()=>setBusy(false))}}>Keep offline data on this browser</button>{status&&<p role="status">{status}</p>}</>;
 }
 function LiveInstitutionDirectory({session,enabled,onJoined,queryOverride,joinedIds=[],refreshRevision=0}:{session:Session;enabled:boolean;onJoined:(id:string)=>Promise<void>;queryOverride?:string;joinedIds?:string[];refreshRevision?:number}){
  const [pendingJoins,setPendingJoins]=useState<string[]>([]),[joinError,setJoinError]=useState('');
@@ -330,13 +490,17 @@ function LiveInstitutionDirectory({session,enabled,onJoined,queryOverride,joined
   try{setPendingJoins(await enqueueGroupJoin(scope,id));setJoinError('')}catch{setJoinError('Unable to save group request on this device.')}
  }
  const [pack,setPack]=useState<InstitutionPack|null>(null),[search,setSearch]=useState(''),[error,setError]=useState(''),[retry,setRetry]=useState(0);
+ const checkedRevision=useRef({retry:0,refresh:0});
  useEffect(()=>{let active=true;let timer:number;setError('');
+  let forceCheck=checkedRevision.current.retry!==retry||checkedRevision.current.refresh!==refreshRevision;
+  checkedRevision.current={retry,refresh:refreshRevision};
   const reload=()=>readInstitutionCache(base).catch(()=>null);
   const unwatch=watchLiveStorage(kind=>{if(kind==='catalogue')void reload().then(cached=>{if(active&&cached)setPack(cached.pack)})});
   async function load(){
    const cached=await reload();
    if(!active)return;if(cached)setPack(cached.pack);
-   if(cached&&retry===0&&refreshRevision===0&&Date.now()-cached.checkedAt>=0&&Date.now()-cached.checkedAt<INSTITUTION_REFRESH_MS)return;
+   const bypassCache=forceCheck;forceCheck=false;
+   if(cached&&!bypassCache&&Date.now()-cached.checkedAt>=0&&Date.now()-cached.checkedAt<INSTITUTION_REFRESH_MS)return;
    try{
     const path='/v1/institutions/MY'+(cached?'?version='+encodeURIComponent(cached.pack.version):'');
     const v=await api<unknown>(path);
@@ -356,8 +520,8 @@ function LiveInstitutionDirectory({session,enabled,onJoined,queryOverride,joined
   }
   const poll=async()=>{await load();if(active)timer=window.setTimeout(poll,30000)};void poll();return()=>{active=false;unwatch();window.clearTimeout(timer)}
  },[retry,refreshRevision]);
- const query=(queryOverride??search).trim().toLowerCase();const matching=query.length<2?[]:pack?.institutions.filter(x=>{const name=x.name.toLowerCase();const alias=name.replace(/^sekolah menengah kebangsaan /,'smk ').replace(/^sekolah kebangsaan /,'sk ').replace(/^sekolah jenis kebangsaan \(c\) /,'sjkc ').replace(/^sekolah jenis kebangsaan \(t\) /,'sjkt ');return !joinedIds.includes(x.id)&&[name,alias,name.replace(/\(([ct])\)/g,'$1'),x.canonicalName||'',x.state||'',x.code||''].join(' ').toLowerCase().includes(query)})??[];
- return <div className={queryOverride===undefined?"live-detail-scroll":"live-inline-directory"}><section className="live-card live-module-menu"><h2>Find a group</h2><p>Join a school or university community chat. Membership does not verify affiliation.</p>{!enabled&&<p role="status">Group joining is unavailable. The API must enable institution rooms.</p>}{joinError&&<p role="alert">{joinError}</p>}{queryOverride===undefined&&<label>Search schools and universities<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>}{!pack&&!error&&<p>Downloading directory…</p>}{error&&<p>{error}</p>}{pack&&<><p>{pack.coverage==='featured-only'?'Featured institutions only · Nationwide data pending':pack.institutions.length+' searchable groups · Local search'}</p>{matching.slice(0,250).map(i=><button type="button" className="live-directory-row" key={i.id} disabled={!enabled||pendingJoins.includes(i.id)} onClick={()=>void join(i.id)}><GroupAvatar channel={institutionLogoChannel(i.id)} title={institutionDisplayName(i.name)} size={40}/><strong>{institutionDisplayName(i.name).toUpperCase()}</strong><small>{i.kind} · {pendingJoins.includes(i.id)?'Requested':'Join'}</small></button>)}{matching.length>250&&<p>Refine your search to see more results.</p>}{query.length<2?<p>Enter at least 2 characters to find a group.</p>:!matching.length&&<p>No matching institutions.</p>}</>}</section></div>
+ const query=(queryOverride??search).trim().toLowerCase();const matching=query.length<2?[]:pack?.institutions.filter(x=>!joinedIds.includes(x.id)&&(matchesRegistrationInstitution(x,query)||[x.name,x.canonicalName??'',x.state??'',x.code??''].join(' ').toLowerCase().includes(query)))??[];
+ return <div className={queryOverride===undefined?"live-detail-scroll":"live-inline-directory"}><section className="live-card live-module-menu"><h2>Find a group</h2><p>Join a school or university community chat. Membership does not verify affiliation.</p>{!enabled&&<p role="status">Group joining is unavailable. The API must enable institution rooms.</p>}{joinError&&<p role="alert">{joinError}</p>}{queryOverride===undefined&&<label>Search schools and universities<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>}{!pack&&!error&&<p role="status">Downloading directory…</p>}{error&&<><p role="status">{error}</p>{!pack&&<button type="button" onClick={()=>setRetry(n=>n+1)}>Retry directory download</button>}</>}{pack&&<><p>{pack.coverage==='featured-only'?'Featured institutions only · Nationwide data pending':pack.institutions.length+' searchable groups · Local search'}</p>{matching.slice(0,250).map(i=><button type="button" className="live-directory-row" key={i.id} disabled={!enabled||pendingJoins.includes(i.id)} onClick={()=>void join(i.id)}><GroupAvatar channel={institutionLogoChannel(i.id)} title={institutionDisplayName(i.name)} size={40}/><strong>{institutionDisplayName(i.name).toUpperCase()}</strong><small>{i.kind} · {pendingJoins.includes(i.id)?'Requested':'Join'}</small></button>)}{matching.length>250&&<p>Refine your search to see more results.</p>}{query.length<2?<p>Enter at least 2 characters to find a group.</p>:!matching.length&&<p>No matching institutions.</p>}</>}</section></div>
 }
 
 function LiveActivityBalance({token}:{token:string}){const [balance,setBalance]=useState<number|null>(null);useEffect(()=>{let active=true;api<{balance:number}>('/v1/auth/activity-points',undefined,token).then(v=>{if(active)setBalance(v.balance)}).catch(()=>{if(active)setBalance(null)});return()=>{active=false}},[token]);return <p>Activity points: {balance??'—'}</p>}

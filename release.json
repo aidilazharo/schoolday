@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 775,
+  "total_commit_count": 1008,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -7483,13 +7483,2662 @@
           "Merge pull request #269: SD-002 PostgreSQL backup and restore rehearsal"
         ]
       }
+    },
+    {
+      "source_sha": "75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9",
+      "tags": [
+        "schoolday-published/android/v0.0.440/75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9",
+        "schoolday-published/web/v0.0.435/75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9",
+        "v0.0.435"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.435",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T01:07:00Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.435"
+        }
+      ],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "8b7abe3bf95666cff2ffa3452592d378763bfed2",
+          "date": "2026-12-18T08:43:16+08:00",
+          "subject": "Candidate: validate Schoolday institution access, offline demo, and chat sync"
+        },
+        {
+          "sha": "75bf3bc7b32d42b3888563ea8b71fb40fa2f86c9",
+          "date": "2026-12-18T08:54:44+08:00",
+          "subject": "Merge PR #272: tested Schoolday institution, offline, and messaging changes"
+        }
+      ],
+      "changes": [
+        "Candidate: validate Schoolday institution access, offline demo, and chat sync",
+        "Merge PR #272: tested Schoolday institution, offline, and messaging changes"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Candidate: validate Schoolday institution access, offline demo, and chat sync",
+          "Merge PR #272: tested Schoolday institution, offline, and messaging changes"
+        ]
+      }
+    },
+    {
+      "source_sha": "94ed272dd33a3a06a437d19a271838ee24b07994",
+      "tags": [
+        "schoolday-published/ios/v0.0.442/94ed272dd33a3a06a437d19a271838ee24b07994"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "ios"
+      ],
+      "github_releases": [],
+      "commit_count": 5,
+      "commits": [
+        {
+          "sha": "f2e94c93e7d1bb2cabe0da970482ce0da1aa756b",
+          "date": "2026-12-18T08:48:35+08:00",
+          "subject": "SD-005: approved moderation and appeal migrations with append-only runtime policy"
+        },
+        {
+          "sha": "7509394d147ccca462ddc592780a7d443242884c",
+          "date": "2026-12-18T09:40:09+08:00",
+          "subject": "Merge PR #274: approved Schoolday moderation and appeals migrations"
+        },
+        {
+          "sha": "a9e739916dcb952cf05cdd75190ca8795cd06f8e",
+          "date": "2026-12-18T08:43:51+08:00",
+          "subject": "Candidate: validate iOS cache protection and message delivery recovery"
+        },
+        {
+          "sha": "fe6b405449bce0efe669bbb586cdd5d5d8a188a7",
+          "date": "2026-12-18T10:41:06+08:00",
+          "subject": "Fix iOS cache migration simulator fixtures without weakening device protection"
+        },
+        {
+          "sha": "94ed272dd33a3a06a437d19a271838ee24b07994",
+          "date": "2026-12-18T12:32:01+08:00",
+          "subject": "Merge pull request #273 from aidilazharo/codex-validation/critical-ios-20261218"
+        }
+      ],
+      "changes": [
+        "SD-005: approved moderation and appeal migrations with append-only runtime policy",
+        "Merge PR #274: approved Schoolday moderation and appeals migrations",
+        "Candidate: validate iOS cache protection and message delivery recovery",
+        "Fix iOS cache migration simulator fixtures without weakening device protection",
+        "Merge pull request #273 from aidilazharo/codex-validation/critical-ios-20261218"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "SD-005: approved moderation and appeal migrations with append-only runtime policy",
+          "Merge PR #274: approved Schoolday moderation and appeals migrations",
+          "Candidate: validate iOS cache protection and message delivery recovery",
+          "Merge pull request #273 from aidilazharo/codex-validation/critical-ios-20261218"
+        ],
+        "Fixes": [
+          "Fix iOS cache migration simulator fixtures without weakening device protection"
+        ]
+      }
+    },
+    {
+      "source_sha": "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7",
+      "tags": [
+        "schoolday-published/android/v0.0.441/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7",
+        "schoolday-published/ios/v0.0.443/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7",
+        "schoolday-published/web/v0.0.436/19d2cf1ed842fd21354ede424bf3b18c27ebd1f7",
+        "v0.0.436"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.436",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T05:19:12Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.436"
+        }
+      ],
+      "commit_count": 6,
+      "commits": [
+        {
+          "sha": "b6c8d5d21fc19c96f59b50fd2b161a79b7a1a9b8",
+          "date": "2026-12-18T12:45:11+08:00",
+          "subject": "SD-010: prevent lost Schoolday web updates across tabs"
+        },
+        {
+          "sha": "9f48c43a61f0110a598628a25f129291afda68ec",
+          "date": "2026-12-18T12:47:55+08:00",
+          "subject": "Only deliver queued group joins once the API confirms account binding"
+        },
+        {
+          "sha": "26dd603512055ee6c11d274f7eace5ac9e568c65",
+          "date": "2026-12-18T12:41:52+08:00",
+          "subject": "SD-050 groundwork: reconcile authorized offline chat history"
+        },
+        {
+          "sha": "733ac53ea1b11918961aa6155c23e7e40527e4b6",
+          "date": "2026-12-18T12:42:57+08:00",
+          "subject": "SD-006 groundwork: authenticated privacy requests and retention controls"
+        },
+        {
+          "sha": "6b7a2c0040a756a20845545a65c6033149b6f61b",
+          "date": "2026-12-18T12:50:52+08:00",
+          "subject": "Validate Schoolday storage, privacy and history together"
+        },
+        {
+          "sha": "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7",
+          "date": "2026-12-18T13:08:37+08:00",
+          "subject": "Merge pull request #280 from aidilazharo/codex-validation/sd010-multi-tab-storage-20261218"
+        }
+      ],
+      "changes": [
+        "SD-010: prevent lost Schoolday web updates across tabs",
+        "Only deliver queued group joins once the API confirms account binding",
+        "SD-050 groundwork: reconcile authorized offline chat history",
+        "SD-006 groundwork: authenticated privacy requests and retention controls",
+        "Validate Schoolday storage, privacy and history together",
+        "Merge pull request #280 from aidilazharo/codex-validation/sd010-multi-tab-storage-20261218"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "SD-010: prevent lost Schoolday web updates across tabs",
+          "Only deliver queued group joins once the API confirms account binding",
+          "SD-050 groundwork: reconcile authorized offline chat history",
+          "SD-006 groundwork: authenticated privacy requests and retention controls",
+          "Validate Schoolday storage, privacy and history together",
+          "Merge pull request #280 from aidilazharo/codex-validation/sd010-multi-tab-storage-20261218"
+        ]
+      }
+    },
+    {
+      "source_sha": "8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2",
+      "tags": [
+        "schoolday-published/android/v0.0.442/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2",
+        "schoolday-published/ios/v0.0.444/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2",
+        "schoolday-published/web/v0.0.437/8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2",
+        "v0.0.437"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.437",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T05:45:02Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.437"
+        }
+      ],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "bfff700109a79c9640c6b0be262c7b8aded9bd43",
+          "date": "2026-12-18T13:13:05+08:00",
+          "subject": "Schoolday: improve Study-to-Play preview and browser call fallbacks"
+        },
+        {
+          "sha": "786bbbe051deb1dd086ecb463d75a201f25c7884",
+          "date": "2026-12-18T13:27:04+08:00",
+          "subject": "Fix React scenario readiness in the calling browser fixture"
+        },
+        {
+          "sha": "8cdddc8e0cc8c3c235ea9136e31a81df0f6073a2",
+          "date": "2026-12-18T05:27:08Z",
+          "subject": "Merge 786bbbe051deb1dd086ecb463d75a201f25c7884 into 19d2cf1ed842fd21354ede424bf3b18c27ebd1f7"
+        }
+      ],
+      "changes": [
+        "Schoolday: improve Study-to-Play preview and browser call fallbacks",
+        "Fix React scenario readiness in the calling browser fixture",
+        "Merge 786bbbe051deb1dd086ecb463d75a201f25c7884 into 19d2cf1ed842fd21354ede424bf3b18c27ebd1f7"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: improve Study-to-Play preview and browser call fallbacks",
+          "Merge 786bbbe051deb1dd086ecb463d75a201f25c7884 into 19d2cf1ed842fd21354ede424bf3b18c27ebd1f7"
+        ],
+        "Fixes": [
+          "Fix React scenario readiness in the calling browser fixture"
+        ]
+      }
+    },
+    {
+      "source_sha": "863fd359a73cb39e70b70992c2ded160822741f7",
+      "tags": [
+        "schoolday-published/web/v0.0.438/863fd359a73cb39e70b70992c2ded160822741f7"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "beaa618fd77c1512f1ff546a29149045c44fcf22",
+          "date": "2026-12-18T13:44:59+08:00",
+          "subject": "Schoolday: verify private profile copy and recover demo storage"
+        },
+        {
+          "sha": "863fd359a73cb39e70b70992c2ded160822741f7",
+          "date": "2026-12-18T13:45:23+08:00",
+          "subject": "Schoolday: refresh web notification consent and respect revocation"
+        }
+      ],
+      "changes": [
+        "Schoolday: verify private profile copy and recover demo storage",
+        "Schoolday: refresh web notification consent and respect revocation"
+      ],
+      "changes_by_category": {
+        "Fixes": [
+          "Schoolday: verify private profile copy and recover demo storage"
+        ],
+        "Updates": [
+          "Schoolday: refresh web notification consent and respect revocation"
+        ]
+      }
+    },
+    {
+      "source_sha": "08506d97a2ea31603c59f43998380a508f3cd5a7",
+      "tags": [
+        "schoolday-published/android/v0.0.443/08506d97a2ea31603c59f43998380a508f3cd5a7",
+        "schoolday-published/ios/v0.0.445/08506d97a2ea31603c59f43998380a508f3cd5a7",
+        "schoolday-published/web/v0.0.439/08506d97a2ea31603c59f43998380a508f3cd5a7"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android",
+        "ios",
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "08506d97a2ea31603c59f43998380a508f3cd5a7",
+          "date": "2026-12-18T13:50:37+08:00",
+          "subject": "Schoolday: add consented private support diagnostics"
+        }
+      ],
+      "changes": [
+        "Schoolday: add consented private support diagnostics"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: add consented private support diagnostics"
+        ]
+      }
+    },
+    {
+      "source_sha": "cf07811d27b5c4ed70e971e225981c1e1c223e61",
+      "tags": [
+        "schoolday-published/web/v0.0.440/cf07811d27b5c4ed70e971e225981c1e1c223e61"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "cf07811d27b5c4ed70e971e225981c1e1c223e61",
+          "date": "2026-12-18T13:57:04+08:00",
+          "subject": "Schoolday: verify offline recovery across browser engines"
+        }
+      ],
+      "changes": [
+        "Schoolday: verify offline recovery across browser engines"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: verify offline recovery across browser engines"
+        ]
+      }
+    },
+    {
+      "source_sha": "e7955b6a399944233099f74aefb6afdab7bfcfac",
+      "tags": [
+        "schoolday-published/web/v0.0.441/e7955b6a399944233099f74aefb6afdab7bfcfac"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "e7955b6a399944233099f74aefb6afdab7bfcfac",
+          "date": "2026-12-18T13:58:39+08:00",
+          "subject": "Schoolday: show browser storage estimates and persistence status"
+        }
+      ],
+      "changes": [
+        "Schoolday: show browser storage estimates and persistence status"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: show browser storage estimates and persistence status"
+        ]
+      }
+    },
+    {
+      "source_sha": "27872be86c625ae1765bab4390826af102675183",
+      "tags": [
+        "schoolday-published/web/v0.0.442/27872be86c625ae1765bab4390826af102675183"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "27872be86c625ae1765bab4390826af102675183",
+          "date": "2026-12-18T14:01:43+08:00",
+          "subject": "Schoolday: retry queued group joins on foreground reconnect"
+        }
+      ],
+      "changes": [
+        "Schoolday: retry queued group joins on foreground reconnect"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: retry queued group joins on foreground reconnect"
+        ]
+      }
+    },
+    {
+      "source_sha": "6e992eac29cdaf33d6657e04ba749068471c7997",
+      "tags": [
+        "schoolday-published/web/v0.0.443/6e992eac29cdaf33d6657e04ba749068471c7997",
+        "v0.0.443"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.443",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T06:32:49Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.443"
+        }
+      ],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "0a8a9a63e0b4f7d85e4ee71bff39886b2d4d51c0",
+          "date": "2026-12-18T14:03:54+08:00",
+          "subject": "Schoolday: verify signed offline quiz integrity and rollback"
+        },
+        {
+          "sha": "4b1990076e90b6b782d042be194d7b5b380116cc",
+          "date": "2026-12-18T14:08:40+08:00",
+          "subject": "Schoolday: stage default-off private class notice pin API"
+        },
+        {
+          "sha": "6e992eac29cdaf33d6657e04ba749068471c7997",
+          "date": "2026-12-18T14:22:35+08:00",
+          "subject": "Show read-only notices only in eligible official class rooms"
+        }
+      ],
+      "changes": [
+        "Schoolday: verify signed offline quiz integrity and rollback",
+        "Schoolday: stage default-off private class notice pin API",
+        "Show read-only notices only in eligible official class rooms"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Schoolday: verify signed offline quiz integrity and rollback",
+          "Schoolday: stage default-off private class notice pin API",
+          "Show read-only notices only in eligible official class rooms"
+        ]
+      }
+    },
+    {
+      "source_sha": "c1f9c1ffd6ccae26ea9a0817c442495a8597dd52",
+      "tags": [
+        "schoolday-published/web/v0.0.444/c1f9c1ffd6ccae26ea9a0817c442495a8597dd52"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 7,
+      "commits": [
+        {
+          "sha": "8273e961b90cffad9c11dd7ec0264417b0acfb7b",
+          "date": "2026-12-18T18:13:25+08:00",
+          "subject": "Expand read-only privacy impact inventory for SD-006"
+        },
+        {
+          "sha": "80d6994ce07cae0762318cdc2821f6a7e1d57083",
+          "date": "2026-12-18T18:31:42+08:00",
+          "subject": "Bind room cache reconciliation to the expected account"
+        },
+        {
+          "sha": "a442c392534273bf2dcadace23092269477388c6",
+          "date": "2026-12-18T21:38:13+08:00",
+          "subject": "docs(backlog): reconcile Schoolday task statuses with verified evidence [skip ci]"
+        },
+        {
+          "sha": "9c19221e4355f72a6245dc7b762bb48fd0c5ddda",
+          "date": "2026-12-18T21:38:45+08:00",
+          "subject": "docs(backlog): close SD-009 on automated acceptance [skip ci]"
+        },
+        {
+          "sha": "b2d7a7f6c5c9e1655e3632b175e2e17e26b561e1",
+          "date": "2026-12-18T21:44:11+08:00",
+          "subject": "Add opt-in native biometric app lock for SD-057"
+        },
+        {
+          "sha": "0e98dd74b82d80687075df0c2370d9568713801f",
+          "date": "2026-12-18T21:49:18+08:00",
+          "subject": "Advance eight Schoolday backlog tasks with focused regression coverage"
+        },
+        {
+          "sha": "c1f9c1ffd6ccae26ea9a0817c442495a8597dd52",
+          "date": "2026-12-18T21:51:26+08:00",
+          "subject": "Advance five more Schoolday tasks and update the implementation tracker"
+        }
+      ],
+      "changes": [
+        "Expand read-only privacy impact inventory for SD-006",
+        "Bind room cache reconciliation to the expected account",
+        "docs(backlog): reconcile Schoolday task statuses with verified evidence [skip ci]",
+        "docs(backlog): close SD-009 on automated acceptance [skip ci]",
+        "Add opt-in native biometric app lock for SD-057",
+        "Advance eight Schoolday backlog tasks with focused regression coverage",
+        "Advance five more Schoolday tasks and update the implementation tracker"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Expand read-only privacy impact inventory for SD-006",
+          "Bind room cache reconciliation to the expected account",
+          "Advance eight Schoolday backlog tasks with focused regression coverage",
+          "Advance five more Schoolday tasks and update the implementation tracker"
+        ],
+        "Documentation": [
+          "docs(backlog): reconcile Schoolday task statuses with verified evidence [skip ci]",
+          "docs(backlog): close SD-009 on automated acceptance [skip ci]"
+        ],
+        "Features": [
+          "Add opt-in native biometric app lock for SD-057"
+        ]
+      }
+    },
+    {
+      "source_sha": "7af9788249e00d9f5d45be2b2e0c740c7ab6601e",
+      "tags": [
+        "schoolday-published/web/v0.0.445/7af9788249e00d9f5d45be2b2e0c740c7ab6601e"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "770bda6f98d155b0d132953b17bd51e59a1b6919",
+          "date": "2026-12-18T21:52:34+08:00",
+          "subject": "Verify Schoolday schema and chat acceptance and harden regression coverage"
+        },
+        {
+          "sha": "5b8e259fec7c9dfcbe03865afd1c0d6cdfae3bc9",
+          "date": "2026-12-18T21:54:21+08:00",
+          "subject": "Extend offline game and signed quiz checks with iOS revocation coverage"
+        },
+        {
+          "sha": "7af9788249e00d9f5d45be2b2e0c740c7ab6601e",
+          "date": "2026-12-18T21:55:58+08:00",
+          "subject": "Normalize institution registration names across Schoolday clients"
+        }
+      ],
+      "changes": [
+        "Verify Schoolday schema and chat acceptance and harden regression coverage",
+        "Extend offline game and signed quiz checks with iOS revocation coverage",
+        "Normalize institution registration names across Schoolday clients"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Verify Schoolday schema and chat acceptance and harden regression coverage",
+          "Extend offline game and signed quiz checks with iOS revocation coverage",
+          "Normalize institution registration names across Schoolday clients"
+        ]
+      }
+    },
+    {
+      "source_sha": "ee0516a80e3d097910e827e69256ad9a7aa57933",
+      "tags": [
+        "schoolday-published/web/v0.0.446/ee0516a80e3d097910e827e69256ad9a7aa57933"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "ee0516a80e3d097910e827e69256ad9a7aa57933",
+          "date": "2026-12-18T21:57:34+08:00",
+          "subject": "Wait for exact offline shell cache visibility after navigation"
+        }
+      ],
+      "changes": [
+        "Wait for exact offline shell cache visibility after navigation"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Wait for exact offline shell cache visibility after navigation"
+        ]
+      }
+    },
+    {
+      "source_sha": "1bc23c6c50dee297f41e9d11b2cafb0c687c7772",
+      "tags": [
+        "schoolday-published/web/v0.0.447/1bc23c6c50dee297f41e9d11b2cafb0c687c7772",
+        "v0.0.447"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.447",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T14:18:36Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.447"
+        }
+      ],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "a6b84f7e2ffd2b1cbc96fc393569a655a244a20e",
+          "date": "2026-12-18T22:08:54+08:00",
+          "subject": "Record verified offline-browser and biometric build checks [skip ci]"
+        },
+        {
+          "sha": "f9cae4693a2abdf50cb3e83cf3e2c670f1b4d4c5",
+          "date": "2026-12-18T22:10:13+08:00",
+          "subject": "Report which related Schoolday tasks each prerequisite unlocks"
+        },
+        {
+          "sha": "1bc23c6c50dee297f41e9d11b2cafb0c687c7772",
+          "date": "2026-12-18T22:12:31+08:00",
+          "subject": "Improve Schoolday institution displays and offline World checkpoint persistence"
+        }
+      ],
+      "changes": [
+        "Record verified offline-browser and biometric build checks [skip ci]",
+        "Report which related Schoolday tasks each prerequisite unlocks",
+        "Improve Schoolday institution displays and offline World checkpoint persistence"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Record verified offline-browser and biometric build checks [skip ci]",
+          "Report which related Schoolday tasks each prerequisite unlocks",
+          "Improve Schoolday institution displays and offline World checkpoint persistence"
+        ]
+      }
+    },
+    {
+      "source_sha": "5dd5ad8012581e3107c868ec6d33551e47b5d38b",
+      "tags": [
+        "schoolday-published/android/v0.0.444/5dd5ad8012581e3107c868ec6d33551e47b5d38b"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "5dd5ad8012581e3107c868ec6d33551e47b5d38b",
+          "date": "2026-12-18T22:30:56+08:00",
+          "subject": "Harden Schoolday Android session and permission handling and check release lint"
+        }
+      ],
+      "changes": [
+        "Harden Schoolday Android session and permission handling and check release lint"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Harden Schoolday Android session and permission handling and check release lint"
+        ]
+      }
+    },
+    {
+      "source_sha": "7c80d7b6b9e6168a605a71adf45b52c429d3f4c1",
+      "tags": [
+        "schoolday-published/web/v0.0.448/7c80d7b6b9e6168a605a71adf45b52c429d3f4c1"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "7c80d7b6b9e6168a605a71adf45b52c429d3f4c1",
+          "date": "2026-12-18T22:33:32+08:00",
+          "subject": "Verify offline shell cache in the active test worker"
+        }
+      ],
+      "changes": [
+        "Verify offline shell cache in the active test worker"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Verify offline shell cache in the active test worker"
+        ]
+      }
+    },
+    {
+      "source_sha": "0e26dbd7dd6ac6202d9f2037e307b988a43425f1",
+      "tags": [
+        "schoolday-published/android/v0.0.445/0e26dbd7dd6ac6202d9f2037e307b988a43425f1",
+        "schoolday-published/web/v0.0.449/0e26dbd7dd6ac6202d9f2037e307b988a43425f1",
+        "v0.0.449"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.449",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T15:48:55Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.449"
+        }
+      ],
+      "commit_count": 8,
+      "commits": [
+        {
+          "sha": "36f03c7ab171a61bb148abb563748238260baacf",
+          "date": "2026-12-18T22:44:21+08:00",
+          "subject": "docs(backlog): record passing native lint and browser checks [skip ci]"
+        },
+        {
+          "sha": "7ea5f6d45e604c863cb6dfcb663a75736980d477",
+          "date": "2026-12-18T22:45:58+08:00",
+          "subject": "fix(ios): request notification permission only from Settings"
+        },
+        {
+          "sha": "a26994897fed9cd2a3190a8656b3b0aadca5c058",
+          "date": "2026-12-18T23:01:53+08:00",
+          "subject": "docs(backlog): record passing iOS notification permission CI [skip ci]"
+        },
+        {
+          "sha": "9ffef89f472bd6b3356676fa84f6d1a93918cf1a",
+          "date": "2026-12-18T23:03:21+08:00",
+          "subject": "test(android): audit packaged pilot launch and device-control scope"
+        },
+        {
+          "sha": "de952c0706caa5f2c5a853491a3cd9c69db79b3f",
+          "date": "2026-12-18T23:18:50+08:00",
+          "subject": "test(android): verify unsigned release APK pilot scope"
+        },
+        {
+          "sha": "b1038a944d84b5edc493dd54b8b5a72eaf2dffcf",
+          "date": "2026-12-18T23:32:52+08:00",
+          "subject": "docs(backlog): record verified Android pilot APKs [skip ci]"
+        },
+        {
+          "sha": "79d0978cf9f93325346c895a679f96cb753abb1a",
+          "date": "2026-12-18T23:34:46+08:00",
+          "subject": "fix(ios): ignore stale Schoolday session validation replies"
+        },
+        {
+          "sha": "0e26dbd7dd6ac6202d9f2037e307b988a43425f1",
+          "date": "2026-12-18T23:38:56+08:00",
+          "subject": "fix: adapt Schoolday rankings to larger text"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record passing native lint and browser checks [skip ci]",
+        "fix(ios): request notification permission only from Settings",
+        "docs(backlog): record passing iOS notification permission CI [skip ci]",
+        "test(android): audit packaged pilot launch and device-control scope",
+        "test(android): verify unsigned release APK pilot scope",
+        "docs(backlog): record verified Android pilot APKs [skip ci]",
+        "fix(ios): ignore stale Schoolday session validation replies",
+        "fix: adapt Schoolday rankings to larger text"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record passing native lint and browser checks [skip ci]",
+          "docs(backlog): record passing iOS notification permission CI [skip ci]",
+          "docs(backlog): record verified Android pilot APKs [skip ci]"
+        ],
+        "Fixes": [
+          "fix(ios): request notification permission only from Settings",
+          "fix(ios): ignore stale Schoolday session validation replies",
+          "fix: adapt Schoolday rankings to larger text"
+        ],
+        "Build, testing and maintenance": [
+          "test(android): audit packaged pilot launch and device-control scope",
+          "test(android): verify unsigned release APK pilot scope"
+        ]
+      }
+    },
+    {
+      "source_sha": "53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8",
+      "tags": [
+        "schoolday-published/web/v0.0.450/53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8",
+        "v0.0.450"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.450",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T16:31:16Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.450"
+        }
+      ],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "17fadfc8cc349a503a01342f3962dff8d551ac51",
+          "date": "2026-12-19T00:12:13+08:00",
+          "subject": "fix(ios): handle camera permission in Schoolday chat"
+        },
+        {
+          "sha": "53c5ea0d1fd1d9d7f4b0466a69eb27ec0ecd61c8",
+          "date": "2026-12-19T00:12:51+08:00",
+          "subject": "test(web): audit the offline cache through the active worker"
+        }
+      ],
+      "changes": [
+        "fix(ios): handle camera permission in Schoolday chat",
+        "test(web): audit the offline cache through the active worker"
+      ],
+      "changes_by_category": {
+        "Fixes": [
+          "fix(ios): handle camera permission in Schoolday chat"
+        ],
+        "Build, testing and maintenance": [
+          "test(web): audit the offline cache through the active worker"
+        ]
+      }
+    },
+    {
+      "source_sha": "211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19",
+      "tags": [
+        "schoolday-published/android/v0.0.446/211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19",
+        "schoolday-published/web/v0.0.451/211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19",
+        "v0.0.451"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.451",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-18T17:06:52Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.451"
+        }
+      ],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "53e4f2c4122feddd34c4b189f5d72ba14fe1cfad",
+          "date": "2026-12-19T00:53:40+08:00",
+          "subject": "docs(backlog): record camera and offline CI verification [skip ci]"
+        },
+        {
+          "sha": "211ab2bef0a8e88c6de9ff8aa4589dd5b6501c19",
+          "date": "2026-12-19T00:56:03+08:00",
+          "subject": "fix(institutions): bind joined-chat crests to exact institution IDs"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record camera and offline CI verification [skip ci]",
+        "fix(institutions): bind joined-chat crests to exact institution IDs"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record camera and offline CI verification [skip ci]"
+        ],
+        "Fixes": [
+          "fix(institutions): bind joined-chat crests to exact institution IDs"
+        ]
+      }
+    },
+    {
+      "source_sha": "12157db6017c28bedb65cd65c70dac676a97ce5c",
+      "tags": [
+        "schoolday-published/web/v0.0.452/12157db6017c28bedb65cd65c70dac676a97ce5c"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "2313b04194771adb244e86d60950b271db3581e3",
+          "date": "2026-12-19T01:41:04+08:00",
+          "subject": "docs(backlog): record exact-ID crest CI results [skip ci]"
+        },
+        {
+          "sha": "12157db6017c28bedb65cd65c70dac676a97ce5c",
+          "date": "2026-12-19T01:43:04+08:00",
+          "subject": "fix(world): prevent starting a benchmark across hidden rendering"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record exact-ID crest CI results [skip ci]",
+        "fix(world): prevent starting a benchmark across hidden rendering"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record exact-ID crest CI results [skip ci]"
+        ],
+        "Fixes": [
+          "fix(world): prevent starting a benchmark across hidden rendering"
+        ]
+      }
+    },
+    {
+      "source_sha": "c02c94e6259045b520f87fee19b4cdd1022a1764",
+      "tags": [
+        "schoolday-published/web/v0.0.453/c02c94e6259045b520f87fee19b4cdd1022a1764"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 5,
+      "commits": [
+        {
+          "sha": "4850e60dce675e17dc60f4223a2990c296d2c523",
+          "date": "2026-12-19T01:43:10+08:00",
+          "subject": "docs(backlog): record World benchmark regression coverage [skip ci]"
+        },
+        {
+          "sha": "414922a5f43d97b8d9e40551d768ceefb5b7a43a",
+          "date": "2026-12-19T02:13:58+08:00",
+          "subject": "docs(backlog): record exact World web development CI [skip ci]"
+        },
+        {
+          "sha": "6d9b225a48131c31b4381fe73b84aeba9afa95a9",
+          "date": "2026-12-19T02:15:15+08:00",
+          "subject": "fix(backlog): reject ambiguous and ignored planner filters"
+        },
+        {
+          "sha": "a1e24cae17228cf192d74c5bc414e1ee6f832c94",
+          "date": "2026-12-19T02:15:59+08:00",
+          "subject": "docs(backlog): record planner filter and scheduler verification [skip ci]"
+        },
+        {
+          "sha": "c02c94e6259045b520f87fee19b4cdd1022a1764",
+          "date": "2026-12-19T02:16:28+08:00",
+          "subject": "test(web): separate offline navigation from worker cache auditing"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record World benchmark regression coverage [skip ci]",
+        "docs(backlog): record exact World web development CI [skip ci]",
+        "fix(backlog): reject ambiguous and ignored planner filters",
+        "docs(backlog): record planner filter and scheduler verification [skip ci]",
+        "test(web): separate offline navigation from worker cache auditing"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record World benchmark regression coverage [skip ci]",
+          "docs(backlog): record exact World web development CI [skip ci]",
+          "docs(backlog): record planner filter and scheduler verification [skip ci]"
+        ],
+        "Fixes": [
+          "fix(backlog): reject ambiguous and ignored planner filters"
+        ],
+        "Build, testing and maintenance": [
+          "test(web): separate offline navigation from worker cache auditing"
+        ]
+      }
+    },
+    {
+      "source_sha": "30169f38325a2a4aeddef9006cd03dfd5c075508",
+      "tags": [
+        "schoolday-published/web/v0.0.454/30169f38325a2a4aeddef9006cd03dfd5c075508"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "74aec8c54f2529121f32ef0da00b2cd5d0301c64",
+          "date": "2026-12-19T02:16:35+08:00",
+          "subject": "docs(backlog): record offline worker audit verification [skip ci]"
+        },
+        {
+          "sha": "e1f94ff02d4f39be285391759187608c961d049b",
+          "date": "2026-12-19T03:22:08+08:00",
+          "subject": "docs(backlog): record SD-029 hosted WebKit startup failure [skip ci]"
+        },
+        {
+          "sha": "30169f38325a2a4aeddef9006cd03dfd5c075508",
+          "date": "2026-12-19T03:23:35+08:00",
+          "subject": "test(web): isolate offline app startup from shell navigation"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record offline worker audit verification [skip ci]",
+        "docs(backlog): record SD-029 hosted WebKit startup failure [skip ci]",
+        "test(web): isolate offline app startup from shell navigation"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record offline worker audit verification [skip ci]",
+          "docs(backlog): record SD-029 hosted WebKit startup failure [skip ci]"
+        ],
+        "Build, testing and maintenance": [
+          "test(web): isolate offline app startup from shell navigation"
+        ]
+      }
+    },
+    {
+      "source_sha": "19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7",
+      "tags": [
+        "schoolday-published/web/v0.0.455/19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "300bf8ee0a542b0f106faca84e76ae60fa804750",
+          "date": "2026-12-19T03:23:55+08:00",
+          "subject": "docs(backlog): record offline startup and World checkpoint checks [skip ci]"
+        },
+        {
+          "sha": "c27e65eb83ea3e905d7a1d9cdd4304db51541be1",
+          "date": "2026-12-19T03:49:42+08:00",
+          "subject": "docs(backlog): record hosted offline audit results [skip ci]"
+        },
+        {
+          "sha": "19bc9a9834e95f16f23d2a21b2d4c6a7db266bb7",
+          "date": "2026-12-19T03:50:50+08:00",
+          "subject": "test(web): audit offline cache via verified service-worker messages"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record offline startup and World checkpoint checks [skip ci]",
+        "docs(backlog): record hosted offline audit results [skip ci]",
+        "test(web): audit offline cache via verified service-worker messages"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record offline startup and World checkpoint checks [skip ci]",
+          "docs(backlog): record hosted offline audit results [skip ci]"
+        ],
+        "Build, testing and maintenance": [
+          "test(web): audit offline cache via verified service-worker messages"
+        ]
+      }
+    },
+    {
+      "source_sha": "cf24d6151712d1e43ec95d5c7d36505b87dc8bda",
+      "tags": [
+        "schoolday-published/web/v0.0.456/cf24d6151712d1e43ec95d5c7d36505b87dc8bda"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "dfe19cc88ba6d40c84a2bec644b1442a5ab4f33a",
+          "date": "2026-12-19T03:51:39+08:00",
+          "subject": "docs(backlog): record worker message verification [skip ci]"
+        },
+        {
+          "sha": "cf24d6151712d1e43ec95d5c7d36505b87dc8bda",
+          "date": "2026-12-19T03:52:34+08:00",
+          "subject": "test(world): verify a standalone local asset package"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record worker message verification [skip ci]",
+        "test(world): verify a standalone local asset package"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record worker message verification [skip ci]"
+        ],
+        "Build, testing and maintenance": [
+          "test(world): verify a standalone local asset package"
+        ]
+      }
+    },
+    {
+      "source_sha": "9059a528d5e4ed51e527f9d5d829df52c6afb10c",
+      "tags": [
+        "schoolday-published/web/v0.0.457/9059a528d5e4ed51e527f9d5d829df52c6afb10c"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 3,
+      "commits": [
+        {
+          "sha": "98028252fb20409ce5400a779d9e076f59119390",
+          "date": "2026-12-19T03:53:01+08:00",
+          "subject": "docs(backlog): record World package and hosted offline results [skip ci]"
+        },
+        {
+          "sha": "c9db1226e3572e05b843cf9faf2dd13da4f87228",
+          "date": "2026-12-19T04:49:22+08:00",
+          "subject": "docs(backlog): record full hosted offline browser pass [skip ci]"
+        },
+        {
+          "sha": "9059a528d5e4ed51e527f9d5d829df52c6afb10c",
+          "date": "2026-12-19T04:50:39+08:00",
+          "subject": "test(quiz): verify signed offline checkpoint across Chromium restart"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record World package and hosted offline results [skip ci]",
+        "docs(backlog): record full hosted offline browser pass [skip ci]",
+        "test(quiz): verify signed offline checkpoint across Chromium restart"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record World package and hosted offline results [skip ci]",
+          "docs(backlog): record full hosted offline browser pass [skip ci]"
+        ],
+        "Build, testing and maintenance": [
+          "test(quiz): verify signed offline checkpoint across Chromium restart"
+        ]
+      }
+    },
+    {
+      "source_sha": "2118d272e31b0348cb68c85d4cccdf1a059ab8aa",
+      "tags": [
+        "schoolday-published/android/v0.0.447/2118d272e31b0348cb68c85d4cccdf1a059ab8aa",
+        "schoolday-published/web/v0.0.458/2118d272e31b0348cb68c85d4cccdf1a059ab8aa"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 11,
+      "commits": [
+        {
+          "sha": "3d5203e6a96805f953cb9fe8a8da9833e1b6c2aa",
+          "date": "2026-12-19T04:50:45+08:00",
+          "subject": "docs(backlog): record signed quiz restart verification [skip ci]"
+        },
+        {
+          "sha": "15abff8f69a2588c17352599d4a4ca0ac9266e3e",
+          "date": "2026-12-19T05:07:04+08:00",
+          "subject": "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]"
+        },
+        {
+          "sha": "2c3bc68f22c01108457957522ffe26909fcaa1c2",
+          "date": "2026-12-19T05:08:10+08:00",
+          "subject": "fix(ios): hide outdated Live Activity progress"
+        },
+        {
+          "sha": "7be04c8ff925905a8a9869949781d9a0c6d9a83a",
+          "date": "2026-12-19T05:08:16+08:00",
+          "subject": "docs(backlog): record iOS stale activity display fix [skip ci]"
+        },
+        {
+          "sha": "1bb5cf4fb93e969e1612cf95fa276102e8f5bd6d",
+          "date": "2026-12-19T05:45:11+08:00",
+          "subject": "docs(backlog): record Live Activity simulator checks [skip ci]"
+        },
+        {
+          "sha": "9d2fe513e1baa0f6fed028c25fa8a185f2ad14be",
+          "date": "2026-12-19T05:47:08+08:00",
+          "subject": "test(db): reliably remove disposable backup fixtures with lingering clients"
+        },
+        {
+          "sha": "01092811343d6d976aba413ae389ef62e545911b",
+          "date": "2026-12-19T05:47:15+08:00",
+          "subject": "docs(backlog): record disposable database cleanup checks [skip ci]"
+        },
+        {
+          "sha": "9f5365428897f5190a2e9bff8407ccfb734f48f2",
+          "date": "2026-12-19T08:05:23+08:00",
+          "subject": "test(db): wait for fixture pools to disconnect before forced cleanup"
+        },
+        {
+          "sha": "89a89cbe4f314653e6c8eb5005ca1243e25848f1",
+          "date": "2026-12-19T08:05:30+08:00",
+          "subject": "docs(backlog): record PostgreSQL shutdown race regression [skip ci]"
+        },
+        {
+          "sha": "5fe8874b9325f6703d401a34efe06c29113676c4",
+          "date": "2026-12-19T09:17:49+08:00",
+          "subject": "docs(backlog): record passing SD-002 backup restore CI [skip ci]"
+        },
+        {
+          "sha": "2118d272e31b0348cb68c85d4cccdf1a059ab8aa",
+          "date": "2026-12-19T09:19:48+08:00",
+          "subject": "fix(accessibility): wrap long institution chat titles across platforms"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record signed quiz restart verification [skip ci]",
+        "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]",
+        "fix(ios): hide outdated Live Activity progress",
+        "docs(backlog): record iOS stale activity display fix [skip ci]",
+        "docs(backlog): record Live Activity simulator checks [skip ci]",
+        "test(db): reliably remove disposable backup fixtures with lingering clients",
+        "docs(backlog): record disposable database cleanup checks [skip ci]",
+        "test(db): wait for fixture pools to disconnect before forced cleanup",
+        "docs(backlog): record PostgreSQL shutdown race regression [skip ci]",
+        "docs(backlog): record passing SD-002 backup restore CI [skip ci]",
+        "fix(accessibility): wrap long institution chat titles across platforms"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record signed quiz restart verification [skip ci]",
+          "docs(backlog): record hosted signed quiz checkpoint pass [skip ci]",
+          "docs(backlog): record Live Activity simulator checks [skip ci]",
+          "docs(backlog): record disposable database cleanup checks [skip ci]",
+          "docs(backlog): record PostgreSQL shutdown race regression [skip ci]",
+          "docs(backlog): record passing SD-002 backup restore CI [skip ci]"
+        ],
+        "Fixes": [
+          "fix(ios): hide outdated Live Activity progress",
+          "docs(backlog): record iOS stale activity display fix [skip ci]",
+          "fix(accessibility): wrap long institution chat titles across platforms"
+        ],
+        "Build, testing and maintenance": [
+          "test(db): reliably remove disposable backup fixtures with lingering clients",
+          "test(db): wait for fixture pools to disconnect before forced cleanup"
+        ]
+      }
+    },
+    {
+      "source_sha": "74498a5645196306030b4b7487fb3cf52fc36bbc",
+      "tags": [
+        "schoolday-published/web/v0.0.459/74498a5645196306030b4b7487fb3cf52fc36bbc"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 6,
+      "commits": [
+        {
+          "sha": "7776217a234c33446ec9d647ce4c0957762316bc",
+          "date": "2026-12-19T09:19:54+08:00",
+          "subject": "docs(backlog): track group chat heading accessibility [skip ci]"
+        },
+        {
+          "sha": "1a1ef41371e4f778e10ba8c74624417542bc45e0",
+          "date": "2026-12-19T09:44:31+08:00",
+          "subject": "docs(backlog): record exact chat accessibility CI results [skip ci]"
+        },
+        {
+          "sha": "cfcf813bde1ff194beec17b33255e32755bfec8d",
+          "date": "2026-12-19T09:46:58+08:00",
+          "subject": "test(notifications): cover opt-out, device handoff and logout in PostgreSQL"
+        },
+        {
+          "sha": "2a4136aed571b251b93b06b08154cc18901f637d",
+          "date": "2026-12-19T09:47:04+08:00",
+          "subject": "docs(backlog): record notification lifecycle coverage for SD-025 [skip ci]"
+        },
+        {
+          "sha": "75cb64e7074c321d3ac9f76fcd5f70ef9dc447a2",
+          "date": "2026-12-19T09:52:35+08:00",
+          "subject": "fix(notifications): stop retrying malformed saved Web Push subscriptions"
+        },
+        {
+          "sha": "74498a5645196306030b4b7487fb3cf52fc36bbc",
+          "date": "2026-12-19T09:53:45+08:00",
+          "subject": "test(web): guard queued joins through browser storage settings"
+        }
+      ],
+      "changes": [
+        "docs(backlog): track group chat heading accessibility [skip ci]",
+        "docs(backlog): record exact chat accessibility CI results [skip ci]",
+        "test(notifications): cover opt-out, device handoff and logout in PostgreSQL",
+        "docs(backlog): record notification lifecycle coverage for SD-025 [skip ci]",
+        "fix(notifications): stop retrying malformed saved Web Push subscriptions",
+        "test(web): guard queued joins through browser storage settings"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): track group chat heading accessibility [skip ci]",
+          "docs(backlog): record exact chat accessibility CI results [skip ci]",
+          "docs(backlog): record notification lifecycle coverage for SD-025 [skip ci]"
+        ],
+        "Build, testing and maintenance": [
+          "test(notifications): cover opt-out, device handoff and logout in PostgreSQL",
+          "test(web): guard queued joins through browser storage settings"
+        ],
+        "Fixes": [
+          "fix(notifications): stop retrying malformed saved Web Push subscriptions"
+        ]
+      }
+    },
+    {
+      "source_sha": "fb11cdb084d398da426f0b49c785a59b591a8d13",
+      "tags": [
+        "schoolday-published/web/v0.0.460/fb11cdb084d398da426f0b49c785a59b591a8d13",
+        "v0.0.460"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.460",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-19T03:49:31Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.460"
+        }
+      ],
+      "commit_count": 9,
+      "commits": [
+        {
+          "sha": "b1d58bd7094436da69775a6230b81d933599aeb5",
+          "date": "2026-12-19T09:53:50+08:00",
+          "subject": "docs(backlog): record pending offline join preservation test [skip ci]"
+        },
+        {
+          "sha": "3e1d209be54f05c33e796923d87637a0662e3b4d",
+          "date": "2026-12-19T11:38:11+08:00",
+          "subject": "SD-024: Start - Expand internal native pilot scope regression checks."
+        },
+        {
+          "sha": "81b3742ecf06d89d0645ea98c58874627a7f10fa",
+          "date": "2026-12-19T11:38:20+08:00",
+          "subject": "SD-024: In Progress"
+        },
+        {
+          "sha": "44ca10efc1a36e232acc9dcc744236e4e89e1c0a",
+          "date": "2026-12-19T11:38:25+08:00",
+          "subject": "SD-029: Start - Isolate the offline browser cache audit on a dedicated reply channel."
+        },
+        {
+          "sha": "c23893456878e3527f9120adef83a511fc484e4a",
+          "date": "2026-12-19T11:38:30+08:00",
+          "subject": "SD-029: In Progress"
+        },
+        {
+          "sha": "898d1ff79bdde6786a6adb3425821ff73b37ee57",
+          "date": "2026-12-19T11:38:33+08:00",
+          "subject": "SD-090: Start - Extract an internal standalone World package builder."
+        },
+        {
+          "sha": "e7d2ae6deae4ba7bf014e5e20896902365595122",
+          "date": "2026-12-19T11:38:38+08:00",
+          "subject": "SD-090: In Progress"
+        },
+        {
+          "sha": "e33973e93bfeb27d8a60aba70176bdb6200bdcda",
+          "date": "2026-12-19T11:38:40+08:00",
+          "subject": "SD-001: Start - Protect the current web account from stale restoration results."
+        },
+        {
+          "sha": "fb11cdb084d398da426f0b49c785a59b591a8d13",
+          "date": "2026-12-19T11:38:44+08:00",
+          "subject": "SD-001: In Progress"
+        }
+      ],
+      "changes": [
+        "docs(backlog): record pending offline join preservation test [skip ci]",
+        "SD-024: Start - Expand internal native pilot scope regression checks.",
+        "SD-024: In Progress",
+        "SD-029: Start - Isolate the offline browser cache audit on a dedicated reply channel.",
+        "SD-029: In Progress",
+        "SD-090: Start - Extract an internal standalone World package builder.",
+        "SD-090: In Progress",
+        "SD-001: Start - Protect the current web account from stale restoration results.",
+        "SD-001: In Progress"
+      ],
+      "changes_by_category": {
+        "Documentation": [
+          "docs(backlog): record pending offline join preservation test [skip ci]"
+        ],
+        "Updates": [
+          "SD-024: Start - Expand internal native pilot scope regression checks.",
+          "SD-024: In Progress",
+          "SD-029: Start - Isolate the offline browser cache audit on a dedicated reply channel.",
+          "SD-029: In Progress",
+          "SD-090: Start - Extract an internal standalone World package builder.",
+          "SD-090: In Progress",
+          "SD-001: Start - Protect the current web account from stale restoration results.",
+          "SD-001: In Progress"
+        ]
+      }
+    },
+    {
+      "source_sha": "73316d9e4ccfb52355ab3c77a06d4d1dba0285ab",
+      "tags": [
+        "schoolday-published/web/v0.0.461/73316d9e4ccfb52355ab3c77a06d4d1dba0285ab",
+        "v0.0.461"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.461",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-19T04:10:15Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.461"
+        }
+      ],
+      "commit_count": 8,
+      "commits": [
+        {
+          "sha": "dd33846391024bc46be8513bafc802c0c9deb3e2",
+          "date": "2026-12-19T11:49:48+08:00",
+          "subject": "SD-029: Start - Cover cache audit timeout and late controller replacement."
+        },
+        {
+          "sha": "4ff1f96d609683e4466dfb4373aa4eafd175d10e",
+          "date": "2026-12-19T11:49:53+08:00",
+          "subject": "SD-029: In Progress"
+        },
+        {
+          "sha": "9169df2d6ed6203455331fa17a8953743b01403f",
+          "date": "2026-12-19T11:49:57+08:00",
+          "subject": "SD-001: Start - Verify account recovery against delayed old-session responses."
+        },
+        {
+          "sha": "296f86251662d29ee9bbcbcf694e6094d3d920b3",
+          "date": "2026-12-19T11:50:00+08:00",
+          "subject": "SD-024: Start - Add an internal check for extracted iOS entitlements."
+        },
+        {
+          "sha": "c97e493fc37903660a9cc4aacdcc4f972d9b1c3d",
+          "date": "2026-12-19T11:50:05+08:00",
+          "subject": "SD-024: In Progress"
+        },
+        {
+          "sha": "e864e6b6cf2be15737311902a7ae23c2b6071d8d",
+          "date": "2026-12-19T11:50:10+08:00",
+          "subject": "SD-001: In Progress"
+        },
+        {
+          "sha": "fc99dc3af2924e8a7bdf4eed38beae33ceda52a8",
+          "date": "2026-12-19T11:53:54+08:00",
+          "subject": "Test World package touch and checkpoint persistence"
+        },
+        {
+          "sha": "73316d9e4ccfb52355ab3c77a06d4d1dba0285ab",
+          "date": "2026-12-19T11:57:22+08:00",
+          "subject": "Stage offline World assets for internal mobile tests"
+        }
+      ],
+      "changes": [
+        "SD-029: Start - Cover cache audit timeout and late controller replacement.",
+        "SD-029: In Progress",
+        "SD-001: Start - Verify account recovery against delayed old-session responses.",
+        "SD-024: Start - Add an internal check for extracted iOS entitlements.",
+        "SD-024: In Progress",
+        "SD-001: In Progress",
+        "Test World package touch and checkpoint persistence",
+        "Stage offline World assets for internal mobile tests"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "SD-029: Start - Cover cache audit timeout and late controller replacement.",
+          "SD-029: In Progress",
+          "SD-001: Start - Verify account recovery against delayed old-session responses.",
+          "SD-024: Start - Add an internal check for extracted iOS entitlements.",
+          "SD-024: In Progress",
+          "SD-001: In Progress",
+          "Test World package touch and checkpoint persistence",
+          "Stage offline World assets for internal mobile tests"
+        ]
+      }
+    },
+    {
+      "source_sha": "b4fa6208775467e590d41d17fb25f17dc97897e9",
+      "tags": [
+        "schoolday-published/android/v0.0.448/b4fa6208775467e590d41d17fb25f17dc97897e9",
+        "schoolday-published/web/v0.0.462/b4fa6208775467e590d41d17fb25f17dc97897e9"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 40,
+      "commits": [
+        {
+          "sha": "e52cf5932c3d7b50a6618e5a7f3ab0a4b851a68d",
+          "date": "2026-12-19T13:36:00+08:00",
+          "subject": "Wire staged World assets into the Android debug preview"
+        },
+        {
+          "sha": "f1b42c2b313e8cfed55ed5097c9e6c48fd426a67",
+          "date": "2026-12-19T13:40:25+08:00",
+          "subject": "Build a self-contained World fixture for iOS preview testing"
+        },
+        {
+          "sha": "b2e4ecc0c40d42f123eb714cd563c82b6f905a99",
+          "date": "2026-12-19T13:43:33+08:00",
+          "subject": "Deduplicate imported MRSM catalogue aliases by name and state"
+        },
+        {
+          "sha": "9f77a61417a78c25afbce5a49f5901ff926da6de",
+          "date": "2026-12-19T13:50:44+08:00",
+          "subject": "Test same-count drift in database reconciliation"
+        },
+        {
+          "sha": "831ecfbb16c5a1d449ffc01a75465d8a1794b87c",
+          "date": "2026-12-19T13:59:22+08:00",
+          "subject": "Refresh notification settings on browser permission changes"
+        },
+        {
+          "sha": "d4185f8e789b944ddf3f93bf6f4d7a246bb081d7",
+          "date": "2026-12-19T14:08:15+08:00",
+          "subject": "Explain prerequisites and downstream work for a single backlog task"
+        },
+        {
+          "sha": "97c5cfa74c8e08f3cd67c75d5283c2fa919161b4",
+          "date": "2026-12-19T14:15:27+08:00",
+          "subject": "Store verified offline quiz checkpoints atomically in browser fixtures"
+        },
+        {
+          "sha": "d54889c883ed43d50c3e0bc72166dea8181997fc",
+          "date": "2026-12-19T14:18:18+08:00",
+          "subject": "Verify generated message cursors after synthetic data reconciliation"
+        },
+        {
+          "sha": "18b5d054dc246a68fc7a16b85c75f4894d308ceb",
+          "date": "2026-12-19T14:26:47+08:00",
+          "subject": "Stop the pairing camera when its browser context is hidden"
+        },
+        {
+          "sha": "8785fcdb53e3c1e78f438f4d08d8986f1d2b2683",
+          "date": "2026-12-19T14:30:44+08:00",
+          "subject": "Coalesce web session rechecks on focus and reconnect"
+        },
+        {
+          "sha": "7d3d6b40c92f4acab5dbaf597765164a35de5a9b",
+          "date": "2026-12-19T14:34:32+08:00",
+          "subject": "Re-verify exact signed quiz versions on offline cache reads"
+        },
+        {
+          "sha": "39677974526a2da2e2a50b55ec267f52a05443d5",
+          "date": "2026-12-19T14:41:39+08:00",
+          "subject": "Offer a local game fallback and retry when World graphics fail"
+        },
+        {
+          "sha": "5d8b64bc88202cfe628370d1b43df03f9fc3159b",
+          "date": "2026-12-19T14:46:00+08:00",
+          "subject": "Verify offline institution search across Chromium restarts"
+        },
+        {
+          "sha": "16944e26838b1c368ae43bdf88fda4ab14a45484",
+          "date": "2026-12-19T14:50:03+08:00",
+          "subject": "Add an opt-out for the web World lab without changing local games"
+        },
+        {
+          "sha": "cf54113d31d8aaa8ebc165ce4156d208d1cd17c3",
+          "date": "2026-12-19T14:55:30+08:00",
+          "subject": "Explain excluded prerequisite chains in the backlog plan"
+        },
+        {
+          "sha": "711d5a4a60234fbc0f7445e9e7ca076bac80645a",
+          "date": "2026-12-19T14:58:36+08:00",
+          "subject": "Recover web QR scanning when camera access ends"
+        },
+        {
+          "sha": "7a263dea0ed1763d2b6ac06a669e22c3ecdee975",
+          "date": "2026-12-19T15:07:40+08:00",
+          "subject": "Verify concurrent game points settlement against PostgreSQL"
+        },
+        {
+          "sha": "d1e50ff2c5c5823bf57b88aec963e3234a4865d2",
+          "date": "2026-12-19T15:11:50+08:00",
+          "subject": "Keep imported UIAM catalogue entries searchable without a fallback duplicate"
+        },
+        {
+          "sha": "a875632d43ab69eb4beaa74d8d125b1bc150c780",
+          "date": "2026-12-19T15:19:43+08:00",
+          "subject": "Revalidate web sessions restored from browser history"
+        },
+        {
+          "sha": "6780935382b5d05b00c775bb77fbf387ddadaa26",
+          "date": "2026-12-19T15:25:05+08:00",
+          "subject": "Test concurrent receipt replay and refund persistence in PostgreSQL"
+        },
+        {
+          "sha": "b0b193baf022311380437cc66b82f164734610f5",
+          "date": "2026-12-19T15:27:39+08:00",
+          "subject": "Add an internal manifest check for debug-only World preview wiring"
+        },
+        {
+          "sha": "64b777fd82ebd6f461d95d54eea5be5aac97e966",
+          "date": "2026-12-19T15:35:19+08:00",
+          "subject": "Keep keyboard focus through World practice transitions"
+        },
+        {
+          "sha": "ccbb65779a7d29876e01523cd2466e15c4b3ece5",
+          "date": "2026-12-19T15:41:37+08:00",
+          "subject": "Refresh notification onboarding when browser permission changes"
+        },
+        {
+          "sha": "94ef5bb1aa7fc61144cfab88c98a0ff7e6f5b4a7",
+          "date": "2026-12-19T15:44:24+08:00",
+          "subject": "Validate institution snapshot dates and preserve string IDs"
+        },
+        {
+          "sha": "5a657d06975b4992563592079c999466fb1f9379",
+          "date": "2026-12-19T15:51:06+08:00",
+          "subject": "Rehearse migration rollback and retry in disposable PostgreSQL"
+        },
+        {
+          "sha": "8ade1ee3fdcfaad82531650bd767a5935a27e306",
+          "date": "2026-12-19T15:54:20+08:00",
+          "subject": "Explain automatic runner eligibility in backlog task reports"
+        },
+        {
+          "sha": "bc918852d34da4340a47b327ca0f9e04d22f71f6",
+          "date": "2026-12-19T16:03:51+08:00",
+          "subject": "Check native and web navigation labels for source parity"
+        },
+        {
+          "sha": "6713d9b814decd129a59cc8e4f286dc9b90146ac",
+          "date": "2026-12-19T16:10:12+08:00",
+          "subject": "Keep World progress when recovering from WebGL context loss"
+        },
+        {
+          "sha": "9ac9794371c9c06f93f6f39c0b9b9be6b2355c3a",
+          "date": "2026-12-19T16:12:59+08:00",
+          "subject": "Verify web checkout authorization boundaries in PostgreSQL"
+        },
+        {
+          "sha": "3107be3572f5daef5761360deba43a22bf3f3ee2",
+          "date": "2026-12-19T16:20:48+08:00",
+          "subject": "Refresh displayed profile fields during web session validation"
+        },
+        {
+          "sha": "65fe74ad6fec56e97809bb4c8e711d69d08846ac",
+          "date": "2026-12-19T16:25:07+08:00",
+          "subject": "Keep selected registration institutions in capped search results"
+        },
+        {
+          "sha": "fb120423fd57f788852886a61bce95f5a021b1dc",
+          "date": "2026-12-19T16:31:45+08:00",
+          "subject": "Release stalled web QR camera previews and allow retry"
+        },
+        {
+          "sha": "4b4560deb3fc091b826e9dd035854edbf30a0575",
+          "date": "2026-12-19T16:34:48+08:00",
+          "subject": "Validate shared backlog dependencies without traversing each path"
+        },
+        {
+          "sha": "d578604af3ce213154b198c7c1f0f4d6088a5b32",
+          "date": "2026-12-19T16:39:13+08:00",
+          "subject": "Check synthetic account content in database reconciliation"
+        },
+        {
+          "sha": "22fb753e5fc92fa044e41238cf985f24c4a4803f",
+          "date": "2026-12-19T16:46:52+08:00",
+          "subject": "Verify profile photo chooser permission and cancellation in Chromium"
+        },
+        {
+          "sha": "e1698ede67ab3d65803e97033a308ada2bd74470",
+          "date": "2026-12-19T16:50:34+08:00",
+          "subject": "Check wallet ownership independently in database reconciliation fixtures"
+        },
+        {
+          "sha": "b70128e16dee03f881d5d4a2cb42ded5928a53c9",
+          "date": "2026-12-19T16:55:09+08:00",
+          "subject": "Reconcile imported school aliases against featured school references"
+        },
+        {
+          "sha": "625a25281a6ea0176927020a6d9c398ff61c4c7b",
+          "date": "2026-12-19T16:58:43+08:00",
+          "subject": "Leave the active game running when its tab is selected again"
+        },
+        {
+          "sha": "815dbf5513e7984dd1bee0b3b1518ffd6077971a",
+          "date": "2026-12-19T17:04:43+08:00",
+          "subject": "Add an internal Android manifest check for broad media access"
+        },
+        {
+          "sha": "b4fa6208775467e590d41d17fb25f17dc97897e9",
+          "date": "2026-12-19T17:09:54+08:00",
+          "subject": "Validate web recovery addresses before requesting a code"
+        }
+      ],
+      "changes": [
+        "Wire staged World assets into the Android debug preview",
+        "Build a self-contained World fixture for iOS preview testing",
+        "Deduplicate imported MRSM catalogue aliases by name and state",
+        "Test same-count drift in database reconciliation",
+        "Refresh notification settings on browser permission changes",
+        "Explain prerequisites and downstream work for a single backlog task",
+        "Store verified offline quiz checkpoints atomically in browser fixtures",
+        "Verify generated message cursors after synthetic data reconciliation",
+        "Stop the pairing camera when its browser context is hidden",
+        "Coalesce web session rechecks on focus and reconnect",
+        "Re-verify exact signed quiz versions on offline cache reads",
+        "Offer a local game fallback and retry when World graphics fail",
+        "Verify offline institution search across Chromium restarts",
+        "Add an opt-out for the web World lab without changing local games",
+        "Explain excluded prerequisite chains in the backlog plan",
+        "Recover web QR scanning when camera access ends",
+        "Verify concurrent game points settlement against PostgreSQL",
+        "Keep imported UIAM catalogue entries searchable without a fallback duplicate",
+        "Revalidate web sessions restored from browser history",
+        "Test concurrent receipt replay and refund persistence in PostgreSQL",
+        "Add an internal manifest check for debug-only World preview wiring",
+        "Keep keyboard focus through World practice transitions",
+        "Refresh notification onboarding when browser permission changes",
+        "Validate institution snapshot dates and preserve string IDs",
+        "Rehearse migration rollback and retry in disposable PostgreSQL",
+        "Explain automatic runner eligibility in backlog task reports",
+        "Check native and web navigation labels for source parity",
+        "Keep World progress when recovering from WebGL context loss",
+        "Verify web checkout authorization boundaries in PostgreSQL",
+        "Refresh displayed profile fields during web session validation",
+        "Keep selected registration institutions in capped search results",
+        "Release stalled web QR camera previews and allow retry",
+        "Validate shared backlog dependencies without traversing each path",
+        "Check synthetic account content in database reconciliation",
+        "Verify profile photo chooser permission and cancellation in Chromium",
+        "Check wallet ownership independently in database reconciliation fixtures",
+        "Reconcile imported school aliases against featured school references",
+        "Leave the active game running when its tab is selected again",
+        "Add an internal Android manifest check for broad media access",
+        "Validate web recovery addresses before requesting a code"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Wire staged World assets into the Android debug preview",
+          "Build a self-contained World fixture for iOS preview testing",
+          "Deduplicate imported MRSM catalogue aliases by name and state",
+          "Test same-count drift in database reconciliation",
+          "Refresh notification settings on browser permission changes",
+          "Explain prerequisites and downstream work for a single backlog task",
+          "Store verified offline quiz checkpoints atomically in browser fixtures",
+          "Verify generated message cursors after synthetic data reconciliation",
+          "Stop the pairing camera when its browser context is hidden",
+          "Coalesce web session rechecks on focus and reconnect",
+          "Re-verify exact signed quiz versions on offline cache reads",
+          "Offer a local game fallback and retry when World graphics fail",
+          "Verify offline institution search across Chromium restarts",
+          "Explain excluded prerequisite chains in the backlog plan",
+          "Verify concurrent game points settlement against PostgreSQL",
+          "Keep imported UIAM catalogue entries searchable without a fallback duplicate",
+          "Revalidate web sessions restored from browser history",
+          "Test concurrent receipt replay and refund persistence in PostgreSQL",
+          "Keep keyboard focus through World practice transitions",
+          "Refresh notification onboarding when browser permission changes",
+          "Validate institution snapshot dates and preserve string IDs",
+          "Rehearse migration rollback and retry in disposable PostgreSQL",
+          "Explain automatic runner eligibility in backlog task reports",
+          "Check native and web navigation labels for source parity",
+          "Keep World progress when recovering from WebGL context loss",
+          "Verify web checkout authorization boundaries in PostgreSQL",
+          "Refresh displayed profile fields during web session validation",
+          "Keep selected registration institutions in capped search results",
+          "Release stalled web QR camera previews and allow retry",
+          "Validate shared backlog dependencies without traversing each path",
+          "Check synthetic account content in database reconciliation",
+          "Verify profile photo chooser permission and cancellation in Chromium",
+          "Check wallet ownership independently in database reconciliation fixtures",
+          "Reconcile imported school aliases against featured school references",
+          "Leave the active game running when its tab is selected again",
+          "Validate web recovery addresses before requesting a code"
+        ],
+        "Features": [
+          "Add an opt-out for the web World lab without changing local games",
+          "Add an internal manifest check for debug-only World preview wiring",
+          "Add an internal Android manifest check for broad media access"
+        ],
+        "Fixes": [
+          "Recover web QR scanning when camera access ends"
+        ]
+      }
+    },
+    {
+      "source_sha": "24ce56fc75514916a1ff624c85223169bf22b29e",
+      "tags": [
+        "schoolday-published/web/v0.0.463/24ce56fc75514916a1ff624c85223169bf22b29e"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 12,
+      "commits": [
+        {
+          "sha": "073968d6a28af672cfd4add0265844e942752f2e",
+          "date": "2026-12-19T17:19:29+08:00",
+          "subject": "Release the QR camera when frame detection stalls"
+        },
+        {
+          "sha": "e91c6b3fdee3110b6d75dc9e35e009ad653881d6",
+          "date": "2026-12-19T17:23:24+08:00",
+          "subject": "Retain the saved school in web ranking settings"
+        },
+        {
+          "sha": "32ba566d76f989c1d7158c3d90071db928576015",
+          "date": "2026-12-19T17:27:46+08:00",
+          "subject": "Move keyboard focus to restart when World practice finishes"
+        },
+        {
+          "sha": "f923bce77824747eb8e7306eebc3c246392bcd9e",
+          "date": "2026-12-19T17:35:26+08:00",
+          "subject": "Check legacy SQLite fixture rows for missing primary keys"
+        },
+        {
+          "sha": "062551be132a709329e0fa08567f988d7c1de9d6",
+          "date": "2026-12-19T17:38:21+08:00",
+          "subject": "Only select supported platforms for automatic backlog work"
+        },
+        {
+          "sha": "93cf4d3702697449277013466a51f6189635c0b2",
+          "date": "2026-12-19T17:45:41+08:00",
+          "subject": "Read current browser notification permission after the prompt"
+        },
+        {
+          "sha": "4fc11bf5e50bc5446cab79995f5be7e521657871",
+          "date": "2026-12-19T17:49:07+08:00",
+          "subject": "Discard delayed web checkout redirects after leaving the wallet"
+        },
+        {
+          "sha": "562c8ac09e36a13d14889a0dfa394d10ac2e0573",
+          "date": "2026-12-19T17:56:41+08:00",
+          "subject": "Ignore old ranking details after profile navigation"
+        },
+        {
+          "sha": "fc95ea5f1a57c5c8c08de9e99c45276cdfe23782",
+          "date": "2026-12-19T18:00:49+08:00",
+          "subject": "Accept formatted six-digit codes in web authentication"
+        },
+        {
+          "sha": "cfec103b31244219b33b88f72a49c9162eb79a45",
+          "date": "2026-12-19T18:03:54+08:00",
+          "subject": "Apply variant checks to Android pilot package manifests"
+        },
+        {
+          "sha": "9557980c17ba51898e3919c3efda2ac20d0b5df7",
+          "date": "2026-12-19T18:07:26+08:00",
+          "subject": "Cover iOS Live Activity packaging with synthetic signing fixtures"
+        },
+        {
+          "sha": "24ce56fc75514916a1ff624c85223169bf22b29e",
+          "date": "2026-12-19T18:14:28+08:00",
+          "subject": "Support holding touch directions in offline World practice"
+        }
+      ],
+      "changes": [
+        "Release the QR camera when frame detection stalls",
+        "Retain the saved school in web ranking settings",
+        "Move keyboard focus to restart when World practice finishes",
+        "Check legacy SQLite fixture rows for missing primary keys",
+        "Only select supported platforms for automatic backlog work",
+        "Read current browser notification permission after the prompt",
+        "Discard delayed web checkout redirects after leaving the wallet",
+        "Ignore old ranking details after profile navigation",
+        "Accept formatted six-digit codes in web authentication",
+        "Apply variant checks to Android pilot package manifests",
+        "Cover iOS Live Activity packaging with synthetic signing fixtures",
+        "Support holding touch directions in offline World practice"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Release the QR camera when frame detection stalls",
+          "Retain the saved school in web ranking settings",
+          "Move keyboard focus to restart when World practice finishes",
+          "Check legacy SQLite fixture rows for missing primary keys",
+          "Only select supported platforms for automatic backlog work",
+          "Read current browser notification permission after the prompt",
+          "Discard delayed web checkout redirects after leaving the wallet",
+          "Ignore old ranking details after profile navigation",
+          "Accept formatted six-digit codes in web authentication",
+          "Apply variant checks to Android pilot package manifests",
+          "Cover iOS Live Activity packaging with synthetic signing fixtures",
+          "Support holding touch directions in offline World practice"
+        ]
+      }
+    },
+    {
+      "source_sha": "f77a14aefa61e6e45f1527eb9f04379db799d78d",
+      "tags": [
+        "schoolday-published/android/v0.0.449/f77a14aefa61e6e45f1527eb9f04379db799d78d",
+        "schoolday-published/web/v0.0.464/f77a14aefa61e6e45f1527eb9f04379db799d78d"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "android",
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 13,
+      "commits": [
+        {
+          "sha": "9aeb9a1f4249d55e88b806234582d6f46453360a",
+          "date": "2026-12-19T18:23:20+08:00",
+          "subject": "Let web group search retry its first directory download"
+        },
+        {
+          "sha": "fba84a5af15f778bc7ef8e0f2360f0cb0fb714d2",
+          "date": "2026-12-19T18:28:05+08:00",
+          "subject": "Verify conversation membership in the synthetic migration fixture"
+        },
+        {
+          "sha": "127b9541ec3fb44466ad42fe06daf429fd1a5c01",
+          "date": "2026-12-19T18:33:05+08:00",
+          "subject": "Enforce authenticated expiry for the offline quiz cache candidate"
+        },
+        {
+          "sha": "ee0cc0c12a8e4281186c73c520da83ec0b5c21b4",
+          "date": "2026-12-19T18:37:15+08:00",
+          "subject": "Distinguish web checkout availability from purchase authorization"
+        },
+        {
+          "sha": "26a50dd1d517b00cb9aee1f636a096c5c53c7c34",
+          "date": "2026-12-19T18:43:34+08:00",
+          "subject": "Verify recovery preserves existing sessions when replacement fails"
+        },
+        {
+          "sha": "78fc859264421bbf542c57b15b30b8b8f21cbd37",
+          "date": "2026-12-19T18:47:13+08:00",
+          "subject": "Show browser camera permission without requesting access"
+        },
+        {
+          "sha": "4e86813e271e6e1ee6388d0e1a909c8e405e91ed",
+          "date": "2026-12-19T18:50:39+08:00",
+          "subject": "Enlarge accessible iOS chat search controls"
+        },
+        {
+          "sha": "274cd45985d8bfa1bdd889590b38cb11b9ba3cd1",
+          "date": "2026-12-19T18:54:15+08:00",
+          "subject": "Make Android chat search controls accessible"
+        },
+        {
+          "sha": "e77710d1f6418cefeba7dd6406677100fe0af273",
+          "date": "2026-12-19T19:01:23+08:00",
+          "subject": "Build expiring signed quiz manifests for local integration fixtures"
+        },
+        {
+          "sha": "7c44130309fa3f89fc92ae1f48e2b0a965bdb10a",
+          "date": "2026-12-19T19:04:39+08:00",
+          "subject": "Check legacy credit and reversal amounts in reconciliation fixtures"
+        },
+        {
+          "sha": "d8be314d6b495d99dfa2eeb6636907396247b20c",
+          "date": "2026-12-19T19:09:50+08:00",
+          "subject": "Keep delayed World benchmark results tied to their run"
+        },
+        {
+          "sha": "af70d11ff8cf52e26fc62dce3d65f23b2f567039",
+          "date": "2026-12-19T19:14:55+08:00",
+          "subject": "Clear temporary purchase wallet errors after a successful refresh"
+        },
+        {
+          "sha": "f77a14aefa61e6e45f1527eb9f04379db799d78d",
+          "date": "2026-12-19T19:19:55+08:00",
+          "subject": "Refresh pinned class notices when the tab becomes visible"
+        }
+      ],
+      "changes": [
+        "Let web group search retry its first directory download",
+        "Verify conversation membership in the synthetic migration fixture",
+        "Enforce authenticated expiry for the offline quiz cache candidate",
+        "Distinguish web checkout availability from purchase authorization",
+        "Verify recovery preserves existing sessions when replacement fails",
+        "Show browser camera permission without requesting access",
+        "Enlarge accessible iOS chat search controls",
+        "Make Android chat search controls accessible",
+        "Build expiring signed quiz manifests for local integration fixtures",
+        "Check legacy credit and reversal amounts in reconciliation fixtures",
+        "Keep delayed World benchmark results tied to their run",
+        "Clear temporary purchase wallet errors after a successful refresh",
+        "Refresh pinned class notices when the tab becomes visible"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Let web group search retry its first directory download",
+          "Verify conversation membership in the synthetic migration fixture",
+          "Enforce authenticated expiry for the offline quiz cache candidate",
+          "Distinguish web checkout availability from purchase authorization",
+          "Verify recovery preserves existing sessions when replacement fails",
+          "Show browser camera permission without requesting access",
+          "Enlarge accessible iOS chat search controls",
+          "Make Android chat search controls accessible",
+          "Build expiring signed quiz manifests for local integration fixtures",
+          "Check legacy credit and reversal amounts in reconciliation fixtures",
+          "Keep delayed World benchmark results tied to their run",
+          "Clear temporary purchase wallet errors after a successful refresh",
+          "Refresh pinned class notices when the tab becomes visible"
+        ]
+      }
+    },
+    {
+      "source_sha": "9103cc7e326311982d76a43f9391049af9588d6a",
+      "tags": [
+        "schoolday-published/web/v0.0.465/9103cc7e326311982d76a43f9391049af9588d6a"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 26,
+      "commits": [
+        {
+          "sha": "22c19cd1172855794754c3c5be6ea018a28463f3",
+          "date": "2026-12-19T19:29:24+08:00",
+          "subject": "Share the activity points ledger across wallets and rankings"
+        },
+        {
+          "sha": "be01ca92b83cc4217bff4a5e3013827b57d6bf77",
+          "date": "2026-12-19T19:36:43+08:00",
+          "subject": "Show ranking outages and expire stale snapshots"
+        },
+        {
+          "sha": "1dc94a52f8d41f81fa9ebdc57275c6f818dd7b03",
+          "date": "2026-12-19T19:41:12+08:00",
+          "subject": "Keep support retries bound to the original request content"
+        },
+        {
+          "sha": "5874b87b1a376fdfbca353c3ad86e0d07eb8a4ed",
+          "date": "2026-12-19T19:48:10+08:00",
+          "subject": "Retry the web startup service check promptly after outages"
+        },
+        {
+          "sha": "fa690747960e936ec585ac03484bff1bfcbe23e8",
+          "date": "2026-12-19T19:53:39+08:00",
+          "subject": "Recover the institution group list without repeating a saved action"
+        },
+        {
+          "sha": "b8dd8fe6e24cd5211ca87bdc6ae0e604416d61df",
+          "date": "2026-12-19T19:57:30+08:00",
+          "subject": "Require a confirmed quiz score before updating activity points"
+        },
+        {
+          "sha": "ec2aeb2d4d4eb325706bcb666b9ce2d3c6bdee73",
+          "date": "2026-12-19T20:04:06+08:00",
+          "subject": "Reconcile legacy wallet order status against recorded ledger entries"
+        },
+        {
+          "sha": "005342a59527f7de5674770ce0e2b23b34fa6746",
+          "date": "2026-12-19T20:09:25+08:00",
+          "subject": "Keep older poll reads from overwriting a confirmed vote"
+        },
+        {
+          "sha": "f5ac306e35c190370a33a272890a4f097e9bf06d",
+          "date": "2026-12-19T20:13:52+08:00",
+          "subject": "Keep event draft times exact across local clock changes"
+        },
+        {
+          "sha": "74e2507c5f6a90450bc3fb130c00c07e6d0399c3",
+          "date": "2026-12-19T20:17:55+08:00",
+          "subject": "Ignore pending browser notification setup after sign-out"
+        },
+        {
+          "sha": "aa596f24dc007aafc29128b155a2af374c6535cb",
+          "date": "2026-12-19T20:21:23+08:00",
+          "subject": "Preserve acknowledged group messages across delayed refreshes"
+        },
+        {
+          "sha": "eecc2107708893f3eaa70ff2e678799a9c4d8aa5",
+          "date": "2026-12-19T20:24:42+08:00",
+          "subject": "Hide private profile copies before navigation caches the page"
+        },
+        {
+          "sha": "304162f2b003e3a5b2f981d33540835b4532b096",
+          "date": "2026-12-19T20:28:11+08:00",
+          "subject": "Bound stalled browser storage status checks"
+        },
+        {
+          "sha": "158e444081a0975b8078ee0f9a83e50e7dc13d52",
+          "date": "2026-12-19T20:32:07+08:00",
+          "subject": "Preserve confirmed contact preferences when refreshing the list"
+        },
+        {
+          "sha": "1d9fe03888a85242e02d0683710288b7420d405c",
+          "date": "2026-12-19T20:35:43+08:00",
+          "subject": "Verify independent teaching and student roles across institutions"
+        },
+        {
+          "sha": "37ff9640f7423c2d6467e4cee56438393a070f77",
+          "date": "2026-12-19T20:40:33+08:00",
+          "subject": "Reset catalogue freshness after device clock corrections"
+        },
+        {
+          "sha": "997ce0007841658231a20e4a86eddd89202b7b9b",
+          "date": "2026-12-19T20:45:42+08:00",
+          "subject": "Stop local call media before requesting a remote hangup"
+        },
+        {
+          "sha": "633d7ef7eca1cb70a253db08daf1d663b41e8802",
+          "date": "2026-12-19T20:49:39+08:00",
+          "subject": "Scope local practice results to the signed-in account"
+        },
+        {
+          "sha": "d0e63969be0782d88f9c0072b644cd495266a12e",
+          "date": "2026-12-19T20:52:59+08:00",
+          "subject": "Keep rankings in the active signed-in view only"
+        },
+        {
+          "sha": "f087395ec2d9823c20c5c6468c4c0140ce7ac117",
+          "date": "2026-12-19T21:01:22+08:00",
+          "subject": "Expire private document download links in the web room"
+        },
+        {
+          "sha": "28b86329f9c2be325ae7a36994e965faa77d39c5",
+          "date": "2026-12-19T21:09:57+08:00",
+          "subject": "Keep World benchmarks independent of optional battery readings"
+        },
+        {
+          "sha": "95fc28cf07859a6ae47926b5b152bd3efd722a23",
+          "date": "2026-12-19T21:13:27+08:00",
+          "subject": "Bound Android push authentication and leave retries to the queue"
+        },
+        {
+          "sha": "7ab2c43cf4f77686c8fa017895caec642f4904c5",
+          "date": "2026-12-19T21:16:24+08:00",
+          "subject": "Record owner-closed items separately from verified completion"
+        },
+        {
+          "sha": "a37e385560995bfd8159f994ee0c38cdf9f9c63a",
+          "date": "2026-12-19T21:21:35+08:00",
+          "subject": "Bound the QR scanner camera request wait"
+        },
+        {
+          "sha": "9a1208fffd90d71be37058a8343ae3b5d72c4f83",
+          "date": "2026-12-19T21:24:43+08:00",
+          "subject": "Plan internal task development with deferred verification"
+        },
+        {
+          "sha": "9103cc7e326311982d76a43f9391049af9588d6a",
+          "date": "2026-12-19T21:32:15+08:00",
+          "subject": "Refresh private chat on reconnect and validate poll deadlines"
+        }
+      ],
+      "changes": [
+        "Share the activity points ledger across wallets and rankings",
+        "Show ranking outages and expire stale snapshots",
+        "Keep support retries bound to the original request content",
+        "Retry the web startup service check promptly after outages",
+        "Recover the institution group list without repeating a saved action",
+        "Require a confirmed quiz score before updating activity points",
+        "Reconcile legacy wallet order status against recorded ledger entries",
+        "Keep older poll reads from overwriting a confirmed vote",
+        "Keep event draft times exact across local clock changes",
+        "Ignore pending browser notification setup after sign-out",
+        "Preserve acknowledged group messages across delayed refreshes",
+        "Hide private profile copies before navigation caches the page",
+        "Bound stalled browser storage status checks",
+        "Preserve confirmed contact preferences when refreshing the list",
+        "Verify independent teaching and student roles across institutions",
+        "Reset catalogue freshness after device clock corrections",
+        "Stop local call media before requesting a remote hangup",
+        "Scope local practice results to the signed-in account",
+        "Keep rankings in the active signed-in view only",
+        "Expire private document download links in the web room",
+        "Keep World benchmarks independent of optional battery readings",
+        "Bound Android push authentication and leave retries to the queue",
+        "Record owner-closed items separately from verified completion",
+        "Bound the QR scanner camera request wait",
+        "Plan internal task development with deferred verification",
+        "Refresh private chat on reconnect and validate poll deadlines"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Share the activity points ledger across wallets and rankings",
+          "Show ranking outages and expire stale snapshots",
+          "Keep support retries bound to the original request content",
+          "Retry the web startup service check promptly after outages",
+          "Require a confirmed quiz score before updating activity points",
+          "Reconcile legacy wallet order status against recorded ledger entries",
+          "Keep older poll reads from overwriting a confirmed vote",
+          "Keep event draft times exact across local clock changes",
+          "Ignore pending browser notification setup after sign-out",
+          "Preserve acknowledged group messages across delayed refreshes",
+          "Hide private profile copies before navigation caches the page",
+          "Bound stalled browser storage status checks",
+          "Preserve confirmed contact preferences when refreshing the list",
+          "Verify independent teaching and student roles across institutions",
+          "Reset catalogue freshness after device clock corrections",
+          "Stop local call media before requesting a remote hangup",
+          "Scope local practice results to the signed-in account",
+          "Keep rankings in the active signed-in view only",
+          "Expire private document download links in the web room",
+          "Keep World benchmarks independent of optional battery readings",
+          "Bound Android push authentication and leave retries to the queue",
+          "Record owner-closed items separately from verified completion",
+          "Bound the QR scanner camera request wait",
+          "Plan internal task development with deferred verification",
+          "Refresh private chat on reconnect and validate poll deadlines"
+        ],
+        "Fixes": [
+          "Recover the institution group list without repeating a saved action"
+        ]
+      }
+    },
+    {
+      "source_sha": "29d262c6db17ad8b109d917992037a7652499040",
+      "tags": [
+        "schoolday-published/web/v0.0.466/29d262c6db17ad8b109d917992037a7652499040"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 4,
+      "commits": [
+        {
+          "sha": "1448cc7675ce7eaaf158f5381bdbaf13e96ea66b",
+          "date": "2026-12-19T21:42:14+08:00",
+          "subject": "Cover independent school roles and improve event draft time defaults"
+        },
+        {
+          "sha": "3e538995725677d9d1c43c24b7df6ef732d197d1",
+          "date": "2026-12-19T21:48:31+08:00",
+          "subject": "Add local avatar presets to the offline World fixture"
+        },
+        {
+          "sha": "0787a3adc5df166f2f7bbb536d162de21faf6744",
+          "date": "2026-12-19T21:52:42+08:00",
+          "subject": "Export web event drafts as local calendar files"
+        },
+        {
+          "sha": "29d262c6db17ad8b109d917992037a7652499040",
+          "date": "2026-12-19T21:56:43+08:00",
+          "subject": "Describe collision-safe directions in offline campus practice"
+        }
+      ],
+      "changes": [
+        "Cover independent school roles and improve event draft time defaults",
+        "Add local avatar presets to the offline World fixture",
+        "Export web event drafts as local calendar files",
+        "Describe collision-safe directions in offline campus practice"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Cover independent school roles and improve event draft time defaults",
+          "Export web event drafts as local calendar files",
+          "Describe collision-safe directions in offline campus practice"
+        ],
+        "Features": [
+          "Add local avatar presets to the offline World fixture"
+        ]
+      }
+    },
+    {
+      "source_sha": "cbd80fc5ea09b273d7d3367323bdb3ebfa653a8a",
+      "tags": [
+        "schoolday-published/web/v0.0.467/cbd80fc5ea09b273d7d3367323bdb3ebfa653a8a"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 7,
+      "commits": [
+        {
+          "sha": "65f65dc7d1eb1299630aed7de871bb1e328cde26",
+          "date": "2026-12-19T22:07:41+08:00",
+          "subject": "Exercise standard browser passkeys in a local fixture"
+        },
+        {
+          "sha": "18037253513d0dc76d69cc7790339cd34db7b1b1",
+          "date": "2026-12-19T22:15:50+08:00",
+          "subject": "Confirm saved poll creation retries after the deadline"
+        },
+        {
+          "sha": "d46e8cbaf016629bf2063bd9e0ee122694bc1d86",
+          "date": "2026-12-19T22:26:56+08:00",
+          "subject": "Retry unconfirmed polls and report microphone permission separately"
+        },
+        {
+          "sha": "129de51f8770a61e2d15fd386db329187651262f",
+          "date": "2026-12-19T22:31:56+08:00",
+          "subject": "Verify synthetic passkeys with an isolated server fixture"
+        },
+        {
+          "sha": "7fe44fde30d7398d388d2f8fb350f4e79130085f",
+          "date": "2026-12-19T22:36:52+08:00",
+          "subject": "Return the games demo to local play when eligibility ends"
+        },
+        {
+          "sha": "d53cd5d2ff3ad45106789550f0dea95419d19a2e",
+          "date": "2026-12-19T22:46:09+08:00",
+          "subject": "Test worker-backed outbox persistence across browser restarts"
+        },
+        {
+          "sha": "cbd80fc5ea09b273d7d3367323bdb3ebfa653a8a",
+          "date": "2026-12-19T22:51:34+08:00",
+          "subject": "Expand the opt-in native pilot source audit"
+        }
+      ],
+      "changes": [
+        "Exercise standard browser passkeys in a local fixture",
+        "Confirm saved poll creation retries after the deadline",
+        "Retry unconfirmed polls and report microphone permission separately",
+        "Verify synthetic passkeys with an isolated server fixture",
+        "Return the games demo to local play when eligibility ends",
+        "Test worker-backed outbox persistence across browser restarts",
+        "Expand the opt-in native pilot source audit"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Exercise standard browser passkeys in a local fixture",
+          "Confirm saved poll creation retries after the deadline",
+          "Retry unconfirmed polls and report microphone permission separately",
+          "Verify synthetic passkeys with an isolated server fixture",
+          "Return the games demo to local play when eligibility ends",
+          "Test worker-backed outbox persistence across browser restarts",
+          "Expand the opt-in native pilot source audit"
+        ]
+      }
+    },
+    {
+      "source_sha": "540656b19b8a5fd10613f604c75929a8f3b846aa",
+      "tags": [
+        "schoolday-published/web/v0.0.468/540656b19b8a5fd10613f604c75929a8f3b846aa"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 5,
+      "commits": [
+        {
+          "sha": "2be9b64b9669f3ab0cc8ccb75d64659802cae3e1",
+          "date": "2026-12-19T23:02:24+08:00",
+          "subject": "Add text-only practice to the standalone campus demo"
+        },
+        {
+          "sha": "f7a8e783083923d6ab37c36ffd79d7bbf7a290b4",
+          "date": "2026-12-19T23:08:54+08:00",
+          "subject": "Verify queued institution joins on browser reconnect"
+        },
+        {
+          "sha": "b25513db5233338f02868528e7174986e565ac1e",
+          "date": "2026-12-19T23:14:32+08:00",
+          "subject": "Test independent guardian consent and exact relationship expiry"
+        },
+        {
+          "sha": "ebb184be56f32ec6581f53e03d58577044be04c9",
+          "date": "2026-12-19T23:20:11+08:00",
+          "subject": "Prove atomic optional redemption in a disposable database"
+        },
+        {
+          "sha": "540656b19b8a5fd10613f604c75929a8f3b846aa",
+          "date": "2026-12-19T23:25:39+08:00",
+          "subject": "Prototype class-activity guardian consent with fictional data"
+        }
+      ],
+      "changes": [
+        "Add text-only practice to the standalone campus demo",
+        "Verify queued institution joins on browser reconnect",
+        "Test independent guardian consent and exact relationship expiry",
+        "Prove atomic optional redemption in a disposable database",
+        "Prototype class-activity guardian consent with fictional data"
+      ],
+      "changes_by_category": {
+        "Features": [
+          "Add text-only practice to the standalone campus demo"
+        ],
+        "Updates": [
+          "Verify queued institution joins on browser reconnect",
+          "Test independent guardian consent and exact relationship expiry",
+          "Prove atomic optional redemption in a disposable database",
+          "Prototype class-activity guardian consent with fictional data"
+        ]
+      }
+    },
+    {
+      "source_sha": "dda6bab5138f169ff182e0fa36840e12288baeb4",
+      "tags": [
+        "schoolday-published/web/v0.0.469/dda6bab5138f169ff182e0fa36840e12288baeb4"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "3252243b303ba82783240b164a0161b8ecd4bc45",
+          "date": "2026-12-19T23:35:53+08:00",
+          "subject": "Prototype local voice drafts with generated audio"
+        },
+        {
+          "sha": "dda6bab5138f169ff182e0fa36840e12288baeb4",
+          "date": "2026-12-19T23:39:38+08:00",
+          "subject": "Exercise local chat attachment selection and retry"
+        }
+      ],
+      "changes": [
+        "Prototype local voice drafts with generated audio",
+        "Exercise local chat attachment selection and retry"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Prototype local voice drafts with generated audio",
+          "Exercise local chat attachment selection and retry"
+        ]
+      }
+    },
+    {
+      "source_sha": "cd05b3b5a513a9ac0b2c41ba50d1f0f78984a240",
+      "tags": [
+        "schoolday-published/web/v0.0.470/cd05b3b5a513a9ac0b2c41ba50d1f0f78984a240",
+        "v0.0.470"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.470",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-19T16:18:43Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.470"
+        }
+      ],
+      "commit_count": 4,
+      "commits": [
+        {
+          "sha": "43be5f4851045d806fa126e7370287dd66b67fea",
+          "date": "2026-12-19T23:47:11+08:00",
+          "subject": "Prototype guardian decisions without spending points"
+        },
+        {
+          "sha": "ceb4b56393b3568430cbc2e6446fa45f2636038c",
+          "date": "2026-12-19T23:52:53+08:00",
+          "subject": "Prototype one-time sharing of fictional places"
+        },
+        {
+          "sha": "81bc4cdb918c132f6a7af654ab49c32b38b1eceb",
+          "date": "2026-12-20T00:01:18+08:00",
+          "subject": "Add a deterministic offline block challenge fixture"
+        },
+        {
+          "sha": "cd05b3b5a513a9ac0b2c41ba50d1f0f78984a240",
+          "date": "2026-12-20T00:06:03+08:00",
+          "subject": "Prototype alias-only institution rankings"
+        }
+      ],
+      "changes": [
+        "Prototype guardian decisions without spending points",
+        "Prototype one-time sharing of fictional places",
+        "Add a deterministic offline block challenge fixture",
+        "Prototype alias-only institution rankings"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Prototype guardian decisions without spending points",
+          "Prototype one-time sharing of fictional places",
+          "Prototype alias-only institution rankings"
+        ],
+        "Features": [
+          "Add a deterministic offline block challenge fixture"
+        ]
+      }
+    },
+    {
+      "source_sha": "00a6d350a94a8d6d725121a540c51893a1d6afa3",
+      "tags": [
+        "schoolday-published/web/v0.0.471/00a6d350a94a8d6d725121a540c51893a1d6afa3",
+        "v0.0.471"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.471",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-19T16:35:26Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.471"
+        }
+      ],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "00a6d350a94a8d6d725121a540c51893a1d6afa3",
+          "date": "2026-12-20T00:23:39+08:00",
+          "subject": "Complete safe browser shell cache clearing"
+        }
+      ],
+      "changes": [
+        "Complete safe browser shell cache clearing"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Complete safe browser shell cache clearing"
+        ]
+      }
+    },
+    {
+      "source_sha": "7374c649a26dc38b9595e0791ca754211be05d6d",
+      "tags": [
+        "schoolday-published/web/v0.0.472/7374c649a26dc38b9595e0791ca754211be05d6d",
+        "v0.0.472"
+      ],
+      "status": "published",
+      "platform_publications": [
+        "web"
+      ],
+      "github_releases": [
+        {
+          "tag": "v0.0.472",
+          "draft": false,
+          "prerelease": true,
+          "published_at": "2026-12-19T16:56:19Z",
+          "url": "https://github.com/aidilazharo/schoolday/releases/tag/v0.0.472"
+        }
+      ],
+      "commit_count": 2,
+      "commits": [
+        {
+          "sha": "b0f100226552276043c230353b0a07915199fd1b",
+          "date": "2026-12-20T00:36:53+08:00",
+          "subject": "Complete browser reconnect with optional sync signals"
+        },
+        {
+          "sha": "7374c649a26dc38b9595e0791ca754211be05d6d",
+          "date": "2026-12-20T00:45:10+08:00",
+          "subject": "Complete local browser calling diagnostics"
+        }
+      ],
+      "changes": [
+        "Complete browser reconnect with optional sync signals",
+        "Complete local browser calling diagnostics"
+      ],
+      "changes_by_category": {
+        "Updates": [
+          "Complete browser reconnect with optional sync signals",
+          "Complete local browser calling diagnostics"
+        ]
+      }
+    },
+    {
+      "source_sha": "aa4d6879ac75256d1ddec5fc1dd946c6eb356eae",
+      "tags": [
+        "schoolday-published/ios/v0.0.446/aa4d6879ac75256d1ddec5fc1dd946c6eb356eae"
+      ],
+      "status": "tagged",
+      "platform_publications": [
+        "ios"
+      ],
+      "github_releases": [],
+      "commit_count": 1,
+      "commits": [
+        {
+          "sha": "aa4d6879ac75256d1ddec5fc1dd946c6eb356eae",
+          "date": "2026-12-20T05:19:25+08:00",
+          "subject": "fix: allocate fresh iOS builds and correct Play review parameters"
+        }
+      ],
+      "changes": [
+        "fix: allocate fresh iOS builds and correct Play review parameters"
+      ],
+      "changes_by_category": {
+        "Fixes": [
+          "fix: allocate fresh iOS builds and correct Play review parameters"
+        ]
+      }
     }
   ],
   "unreleased": {
-    "commit_count": 0,
-    "commits": [],
-    "changes": [],
-    "changes_by_category": {}
+    "commit_count": 11,
+    "commits": [
+      {
+        "sha": "5cd52566f6ff87d9744d9fc7d3869f240f540100",
+        "date": "2026-12-20T10:25:54+08:00",
+        "subject": "Replace fixed automation task IDs with tracker-based eligibility"
+      },
+      {
+        "sha": "9630e9917dec0f8b1a5af4d9e33aa1f13f923fa4",
+        "date": "2026-12-20T10:30:52+08:00",
+        "subject": "Enable tracker-wide Schoolday assessment and platform-sliced development"
+      },
+      {
+        "sha": "994fc3d330618c94b97887aa0226ded49074e929",
+        "date": "2026-12-20T10:31:18+08:00",
+        "subject": "Enable tracker-wide Schoolday assessment and platform-sliced development"
+      },
+      {
+        "sha": "48eacf77c2ae318f3cab9af051c021e14b6dcc41",
+        "date": "2026-12-20T10:43:07+08:00",
+        "subject": "Automatically schedule Schoolday work without task opt-in"
+      },
+      {
+        "sha": "522d4cb795259ab61b6ce0872b3d08a7aca781cc",
+        "date": "2026-12-20T10:43:11+08:00",
+        "subject": "Automatically schedule Schoolday work without task opt-in"
+      },
+      {
+        "sha": "855bad057af1a68ba5340e9a0d4e91c757f87946",
+        "date": "2026-12-20T10:57:23+08:00",
+        "subject": "Schedule unfinished Schoolday tasks across legacy statuses"
+      },
+      {
+        "sha": "4a15c12db26bba564b0018b5e40e5ac00897d274",
+        "date": "2026-12-20T10:57:26+08:00",
+        "subject": "Schedule unfinished Schoolday tasks across legacy statuses"
+      },
+      {
+        "sha": "4c25d4fe218e6d4f056a9370f3bb4b497727aee5",
+        "date": "2026-12-20T11:20:46+08:00",
+        "subject": "Add per-task execution metadata fields to implementation backlog"
+      },
+      {
+        "sha": "6454d3521ca11f1855f7cea9491b07686f30f8fb",
+        "date": "2026-12-20T11:32:54+08:00",
+        "subject": "Fix Google Play review mode diagnostics and safe retry"
+      },
+      {
+        "sha": "397357d88b0e9ee87026efc6b012893d192cc766",
+        "date": "2026-12-20T11:39:22+08:00",
+        "subject": "Enable approved automatic Google Play listing review"
+      },
+      {
+        "sha": "b149b6544332a4839f766ea5ae3d8bd128b4d48b",
+        "date": "2026-12-20T12:14:57+08:00",
+        "subject": "Add model commit and task context fields to backlog"
+      }
+    ],
+    "changes": [
+      "Replace fixed automation task IDs with tracker-based eligibility",
+      "Enable tracker-wide Schoolday assessment and platform-sliced development",
+      "Automatically schedule Schoolday work without task opt-in",
+      "Schedule unfinished Schoolday tasks across legacy statuses",
+      "Add per-task execution metadata fields to implementation backlog",
+      "Fix Google Play review mode diagnostics and safe retry",
+      "Enable approved automatic Google Play listing review",
+      "Add model commit and task context fields to backlog"
+    ],
+    "changes_by_category": {
+      "Updates": [
+        "Replace fixed automation task IDs with tracker-based eligibility",
+        "Automatically schedule Schoolday work without task opt-in",
+        "Schedule unfinished Schoolday tasks across legacy statuses"
+      ],
+      "Features": [
+        "Enable tracker-wide Schoolday assessment and platform-sliced development",
+        "Add per-task execution metadata fields to implementation backlog",
+        "Enable approved automatic Google Play listing review",
+        "Add model commit and task context fields to backlog"
+      ],
+      "Fixes": [
+        "Fix Google Play review mode diagnostics and safe retry"
+      ]
+    }
   },
   "draft_releases": [],
   "unresolved_releases": [],

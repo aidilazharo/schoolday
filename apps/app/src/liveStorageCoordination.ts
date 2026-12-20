@@ -52,10 +52,3 @@ export function watchLiveStorage(listener: (kind: LiveStorageChange) => void): (
   }
  };
 }
-
-export async function requestLiveStoragePersistence(): Promise<boolean> {
- try {
-  if (await navigator.storage?.persisted?.()) return true;
-  return (await navigator.storage?.persist?.()) === true;
- } catch { return false; }
-}

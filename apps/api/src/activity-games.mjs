@@ -1,3 +1,4 @@
+import {activityPointEvents} from './activity-point-events.mjs';
 const uuid=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/;
 const wins=[[0,1,2],[3,4,5],[6,7,8],[0,3,6],[1,4,7],[2,5,8],[0,4,8],[2,4,6]];
 export function ticMove(board,turn,index){
@@ -7,10 +8,9 @@ export function ticMove(board,turn,index){
 }
 export async function activityBalance(db,id){
  const {rows:[available]}=await db.query("SELECT to_regclass('tic_tac_toe_games') IS NOT NULL AS games,to_regclass('startup_quiz_attempts') IS NOT NULL AS quiz");
- const quiz=available.quiz?'(SELECT COALESCE(SUM(delta),0) FROM startup_quiz_attempts WHERE user_id=$1)':'0';
- const game=available.games?"(SELECT COALESCE(SUM(CASE WHEN result='draw' THEN 0 WHEN (result='X' AND player_x=$1) OR (result='O' AND player_o=$1) THEN 1 ELSE -1 END),0) FROM tic_tac_toe_games WHERE result IS NOT NULL AND (player_x=$1 OR player_o=$1))":"0";
- const welcome=available.games?"(SELECT welcome_points FROM users WHERE id=$1)":"0";
- const {rows:[r]}=await db.query('SELECT '+welcome+' + '+quiz+' + '+game+' AS total',available.games||available.quiz?[id]:[]);
+ const events=activityPointEvents({...available,forUser:true});
+ if(!events)return 0;
+ const {rows:[r]}=await db.query(`SELECT COALESCE(SUM(delta),0) AS total FROM (${events}) AS activity(user_id,kind,id,delta,created)`,[id]);
  return Number(r.total);
 }
 const view=(r,id)=>({id:r.id,board:r.board.split('').map(c=>c==='-'?'':c),turn:r.turn,result:r.result,revision:r.revision,ready:!!r.player_o,mark:r.player_x===id?'X':'O'});

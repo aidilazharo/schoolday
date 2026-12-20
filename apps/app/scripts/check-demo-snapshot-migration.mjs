@@ -10,7 +10,7 @@ db.run("CREATE TABLE demo (id INTEGER PRIMARY KEY); INSERT INTO demo VALUES (42)
 const snapshot = Array.from(db.export());
 db.close();
 
-const server = await createServer({mode: 'pilot', server: {host: '127.0.0.1', port: 0}});
+const server = await createServer({mode: 'pilot', server: {host: '127.0.0.1', port: 0, hmr: false}, optimizeDeps: {include: ['sql.js']}});
 let browser;
 try {
  await server.listen();
@@ -117,6 +117,62 @@ try {
   } finally { older.close(); newer.close(); }
  }), {conflict: true, rolledBack: true});
  console.log('Local Chromium: demo writes, restart, corrupt-copy repair, IndexedDB fallback, and stale-write rollback passed');
+
+ // Force independent tabs to read the same commit, then allow a third
+ // tab to save while they are paused. Neither startup may replay or
+ // replace this intervening user write.
+ const concurrentDemo=await lifecycle.newPage(), lateWriter=await lifecycle.newPage();
+ const moduleUrl=new URL('src/database.ts',origin).href;
+ await Promise.all([concurrentDemo.goto(moduleUrl),lateWriter.goto(moduleUrl)]);
+ const lateText='Late user write during concurrent open';
+ let arrived=0,release,reject;
+ const pause=new Promise((resolve,fail)=>{release=resolve;reject=fail;});
+ let deadline;
+ const barrier=async()=>{
+  if(++arrived===2){
+   try{await lateWriter.evaluate(writeDraft,lateText);
+    assert.equal((await lateWriter.evaluate(readDrafts)).filter(text=>text===lateText).length,1);
+    release();}
+   catch(error){reject(error);}
+  }
+  await pause;
+ };
+ try{
+  const startupTabs=[demo,concurrentDemo];
+  await lifecycle.exposeFunction('demoStartupBarrier',barrier);
+  await Promise.all(startupTabs.map(tab=>tab.reload()));
+  await Promise.all(startupTabs.map(tab=>tab.waitForFunction(()=>typeof window.demoStartupBarrier==='function')));
+  deadline=setTimeout(()=>reject(Error('Concurrent startup tabs did not both arrive')),5000);
+  const openFromSameRevision=async wanted=>{
+   const mod=await import('/src/database.ts');
+   const descriptor=Object.getOwnPropertyDescriptor(navigator.locks,'request');
+   const request=navigator.locks.request.bind(navigator.locks);
+   let first=true;
+   const waitForNextCommit=window.demoStartupBarrier;
+   if(typeof waitForNextCommit!=='function')throw Error('Missing browser fixture barrier');
+   Object.defineProperty(navigator.locks,'request',{configurable:true,value:async (name,options,callback)=>{
+    if(name==='schoolday-demo-active-v1'&&options?.ifAvailable&&first){
+     first=false;
+     await waitForNextCommit();
+    }
+    return request(name,options,callback);
+   }});
+   let db;
+   try{
+    db=await mod.openDatabase();
+    const list=mod.drafts(db,mod.accountById(db,'student'),'open');
+    return {late:list.filter(row=>row.text===wanted).length,newer:list.some(row=>row.text==='Newer writer'),stale:list.some(row=>row.text==='Stale writer')};
+   }finally{
+    db?.close();
+    if(descriptor)Object.defineProperty(navigator.locks,'request',descriptor);
+    else delete navigator.locks.request;
+   }
+  };
+  const results=await Promise.all(startupTabs.map(tab=>tab.evaluate(openFromSameRevision,lateText)));
+  assert.equal(arrived,2);
+  assert.deepEqual(results,[{late:1,newer:true,stale:false},{late:1,newer:true,stale:false}]);
+ }finally{clearTimeout(deadline);await concurrentDemo.close();await lateWriter.close();}
+ console.log('Local Chromium: independent simultaneous tabs recovered after an intervening write, without loss or replay');
  const observe = async () => {
   const {watchDemoSnapshotCommit} = await import('/src/demoStorageCoordination.ts');
   window.demoStorageChanged = new Promise((resolve,reject) => {

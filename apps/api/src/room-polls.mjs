@@ -7,7 +7,7 @@ const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
 const access=' FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active';
 const bank=[...practiceBank,...subjectBank].filter(q=>q.prompt.length<=200&&q.options.every(o=>o.text.length<=100));
 export function roomQuizBank(){return bank.map(q=>({id:q.id,subject:q.subject,question:q.prompt,options:q.options.map(o=>o.text)}))}
-export function normalizePoll(b,now){
+function normalizePollPayload(b){
  if(b?.kind!==undefined&&!['poll','quiz'].includes(b.kind))return null;
  const quiz=b?.kind==='quiz';
  const source=quiz&&typeof b.bankId==='string'?bank.find(q=>q.id===b.bankId):null;
@@ -17,8 +17,15 @@ export function normalizePoll(b,now){
  const ends=b?.ends??null;
  const correct=quiz?(source?source.options.findIndex(o=>o.id===source.correctAnswer):b.correctChoice):null;
  const explanation=quiz?(source?.explanation??(typeof b.explanation==='string'?b.explanation.trim():'')):null;
- if(!uuid.test(b?.id||'')||!question||question.length>200||options.length<2||options.length>12||options.some(x=>!x||x.length>100)||new Set(options.map(x=>x.toLowerCase())).size!==options.length||(!quiz&&typeof b.multiple!=='boolean')||(b.anonymous!==undefined&&typeof b.anonymous!=='boolean')||(ends!==null&&(!Number.isSafeInteger(ends)||ends<=now||ends>now+366*86400000))||(quiz&&(!Number.isInteger(correct)||correct<0||correct>=options.length||explanation.length>1000)))return null;
+ if(!uuid.test(b?.id||'')||!question||question.length>200||options.length<2||options.length>12||options.some(x=>!x||x.length>100)||new Set(options.map(x=>x.toLowerCase())).size!==options.length||(!quiz&&typeof b.multiple!=='boolean')||(b.anonymous!==undefined&&typeof b.anonymous!=='boolean')||(ends!==null&&!Number.isSafeInteger(ends))||(quiz&&(!Number.isInteger(correct)||correct<0||correct>=options.length||explanation.length>1000)))return null;
  return {id:b.id,question,options,multiple:quiz?false:b.multiple,ends,anonymous:quiz||b.anonymous!==false,correct,explanation};
+}
+function canCreatePoll(p,now){
+ return p.ends===null||!(p.ends<=now||p.ends>now+366*86400000);
+}
+export function normalizePoll(input,now){
+ const p=normalizePollPayload(input);
+ return p&&canCreatePoll(p,now)?p:null;
 }
 export function validChoices(choices,p){
  return Array.isArray(choices)&&choices.length<=(p.multiple?p.options.length:1)&&new Set(choices).size===choices.length&&choices.every(x=>Number.isInteger(x)&&x>=0&&x<p.options.length);
@@ -93,14 +100,18 @@ export async function roomPollRoute({req,res,path,user,pool,transaction,rate,one
    await db.query('DELETE FROM room_poll_votes WHERE message_id=$1 AND user_id=$2',[id,uid]);
    for(const choice of b.choices)await db.query('INSERT INTO room_poll_votes(message_id,user_id,choice) VALUES($1,$2,$3)',[id,uid,choice]);
   }else{
-   const p=normalizePoll(b,now);if(!p)fail(400,'Invalid poll or quiz');
+   const p=normalizePollPayload(b);if(!p)fail(400,'Invalid poll or quiz');
    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['poll:'+p.id]);
    const old=await one(db,'SELECT x.room_id,x.sender_id,p.question,p.options,p.multiple,p.ends,p.anonymous,p.correct_choice,p.explanation FROM institution_room_messages x LEFT JOIN room_polls p ON p.message_id=x.id WHERE x.id=$1',[p.id]);
    if(old){if(old.room_id!==room||old.sender_id!==uid||old.question!==p.question||JSON.stringify(old.options)!==JSON.stringify(p.options)||old.multiple!==p.multiple||(old.ends===null?null:Number(old.ends))!==p.ends||old.anonymous!==p.anonymous||old.correct_choice!==p.correct||old.explanation!==p.explanation)fail(409,'Poll ID conflict');return;}
-   const inserted=await db.query('INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) SELECT $1,$2,$3,$4,$5 FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$2 AND m.user_id=$3 AND m.active AND m.can_post AND r.active AND i.active ON CONFLICT(id) DO NOTHING',[p.id,room,uid,(p.correct===null?'Poll: ':'Quiz: ')+p.question,now]);
+   // Existing, matching writes can be acknowledged after their deadline.
+   // New writes must still be timely after waiting for the per-poll lock.
+   const created=clock();
+   if(!canCreatePoll(p,created))fail(400,'Invalid poll or quiz');
+   const inserted=await db.query('INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) SELECT $1,$2,$3,$4,$5 FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$2 AND m.user_id=$3 AND m.active AND m.can_post AND r.active AND i.active ON CONFLICT(id) DO NOTHING',[p.id,room,uid,(p.correct===null?'Poll: ':'Quiz: ')+p.question,created]);
    if(!inserted.rowCount)fail(409,'Room unavailable');
    await db.query('INSERT INTO room_polls(message_id,question,options,multiple,ends,anonymous,correct_choice,explanation) VALUES($1,$2,$3::jsonb,$4,$5,$6,$7,$8)',[p.id,p.question,JSON.stringify(p.options),p.multiple,p.ends,p.anonymous,p.correct,p.explanation]);
-   await enqueueMessage(db,'group',p.id,uid,room,now);
+   await enqueueMessage(db,'group',p.id,uid,room,created);
   }
  });
  send(res,200,{ok:true});return true;

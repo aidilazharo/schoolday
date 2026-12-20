@@ -38,9 +38,6 @@ import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import org.json.JSONObject
 import java.util.UUID
-
-internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberjaya"->"school";"my-smk-cyberjaya"->"secondary";"my-um"->"university";else->id}
-
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable fun LiveSchoolday(){
     val context=LocalContext.current
@@ -111,6 +108,61 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     var code by remember{mutableStateOf("")}
     var session by remember{mutableStateOf<LiveSession?>(null)}
     var restoring by remember{mutableStateOf(true)}
+    val lockActivity = generateSequence(context) { current ->
+        (current as? android.content.ContextWrapper)?.baseContext?.takeIf { it !== current }
+    }.filterIsInstance<MainActivity>().firstOrNull()
+    val lockState = remember { BiometricAccessState() }
+    var lockRevision by remember { mutableIntStateOf(0) }
+    var lockMessage by remember { mutableStateOf<String?>(null) }
+    var lockPrompt by remember { mutableStateOf<android.os.CancellationSignal?>(null) }
+    val lockScope = session?.token?.let(LiveBiometricLock::scope)
+    val lockEnabled = lockRevision.let { lockScope?.let { LiveBiometricLock.enabled(context, it) } == true }
+    val isAppLocked = lockRevision.let { lockScope?.let { lockState.locked(it, lockEnabled) } == true }
+    SideEffect {
+        val window = lockActivity?.window
+        if (LiveBiometricLock.hasLock(context)) window?.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+        else window?.clearFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
+    }
+    DisposableEffect(lockActivity) {
+        val observer = androidx.lifecycle.LifecycleEventObserver { _, event ->
+            when(event) {
+                androidx.lifecycle.Lifecycle.Event.ON_START -> { lockState.enterForeground(); lockRevision++ }
+                androidx.lifecycle.Lifecycle.Event.ON_STOP -> {
+                    lockState.enterBackground()
+                    val prompt = lockPrompt
+                    lockPrompt = null
+                    prompt?.cancel()
+                    lockRevision++
+                }
+                else -> Unit
+            }
+        }
+        lockActivity?.lifecycle?.addObserver(observer)
+        onDispose {
+            lockActivity?.lifecycle?.removeObserver(observer)
+            lockState.invalidate()
+            lockPrompt?.cancel()
+        }
+    }
+    fun verifyBiometrics(activate: Boolean = false, deactivate: Boolean = false) {
+        val activity = lockActivity ?: return
+        val expected = lockScope ?: return
+        val attempt = lockState.begin(expected) ?: return
+        val signal = android.os.CancellationSignal()
+        lockMessage = null
+        lockPrompt = signal
+        LiveBiometricLock.authenticate(activity, expected, activate, signal) { ok, reason ->
+            if (lockPrompt === signal) {
+                lockPrompt = null
+                val current = session?.token?.let(LiveBiometricLock::scope)
+                val accepted = lockState.finish(attempt, current, ok)
+                if (accepted && activate && !LiveBiometricLock.enable(context, expected)) lockMessage = "Could not save app lock."
+                else if (accepted && deactivate && !LiveBiometricLock.disable(context, expected)) lockMessage = "Could not turn off app lock."
+                else if (!accepted && current == expected) lockMessage = reason
+                lockRevision++
+            }
+        }
+    }
     var page by remember(session?.id){mutableStateOf("Chats")}
     var joinedRoomId by remember(session?.id){mutableStateOf("")}
     var groupThreadOpen by remember(session?.id){mutableStateOf(false)}
@@ -177,25 +229,31 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
         recoveryChallenge=recovery;challenge=v.getString("requestId");code="";nric="";resendSeconds=60;status=if(recovery)"If eligible, a recovery code has been sent. Check your email." else "If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
-    fun reset(){session?.token?.let{LiveJoinQueue.clear(context,it)};clearSchooldayPush(context);if(!LiveSessionStore.clear(context))localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
+    fun reset(){lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;session?.token?.let{LiveJoinQueue.clear(context,it)};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
     LaunchedEffect(Unit){
         val token=LiveSessionStore.load(context)
         if(token==null)restoring=false
         else while(restoring){
-            try{val restored=parseLiveSession(LiveTransport.request("/v1/auth/session",token=token));if(restoring){session=restored;restoring=false}}
-            catch(e:CancellationException){throw e}
-            catch(e:LiveHttpError){if(e.status==401){if(restoring){reset();restoring=false}}else delay(5000)}
-            catch(_:Exception){delay(5000)}
+            val result=validateLiveSession(
+                isCurrent={restoring},
+                request={parseLiveSession(LiveTransport.request("/v1/auth/session",token=token))},
+                onAuthorized={session=it;restoring=false},
+                onRetired={reset();restoring=false},
+            )
+            if(result!=LiveSessionCheck.Retry)break
+            delay(5000)
         }
     }
     LaunchedEffect(session?.token){
         val s=session ?: return@LaunchedEffect
         while(true){
             delay(60000)
-            try{LiveTransport.request("/v1/auth/session",token=s.token)}
-            catch(e:CancellationException){throw e}
-            catch(e:LiveHttpError){if(e.status==401&&session===s){reset();break}}
-            catch(_:Exception){}
+            val result=validateLiveSession(
+                isCurrent={session===s},
+                request={LiveTransport.request("/v1/auth/session",token=s.token)},
+                onRetired={reset()},
+            )
+            if(result==LiveSessionCheck.Retired || result==LiveSessionCheck.Obsolete)break
         }
     }
     suspend fun refresh(c:LiveChat,s:LiveSession){
@@ -223,6 +281,18 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
     }
     LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&accepted)))while(true){refresh(c,s);delay(3000)}}
     Surface(Modifier.fillMaxSize()){
+      if (isAppLocked) {
+          androidx.activity.compose.BackHandler { /* Do not reveal the signed-in workspace. */ }
+          Box(Modifier.fillMaxSize().safeDrawingPadding().padding(24.dp), contentAlignment = Alignment.Center) {
+              Column(horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                  Text("Schoolday is locked", style=MaterialTheme.typography.headlineSmall)
+                  Button(onClick={verifyBiometrics()},enabled=lockPrompt==null){Text("Unlock with biometrics")}
+                  lockMessage?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+                  OutlinedButton(onClick={reset()}){Text("Sign out on this device")}
+              }
+          }
+          return@Surface
+      }
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
         LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){try{refreshSchooldayPush(context,token)}catch(e:CancellationException){throw e}catch(_:Exception){};delay(300000)}}
         LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){
@@ -310,7 +380,7 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
                     if(birthYears.size>1)Box{OutlinedButton(onClick={birthYearMenu=true},modifier=Modifier.fillMaxWidth()){Text(tr("Confirm birth year")+" · "+birthYear.ifEmpty{tr("Not selected")})};DropdownMenu(expanded=birthYearMenu,onDismissRequest={birthYearMenu=false}){birthYears.forEach{year->DropdownMenuItem(text={Text(year)},onClick={birthYear=year;birthYearMenu=false})}}}
                     if(nricError==null){val (date,state,sex)=RegistrationPresentation.preview(nric,birthYear);Text(tr("Birth date")+": "+date);Text(tr("Birth state")+": "+tr(state));Text(tr("NRIC sex indicator (estimated)")+": "+tr(sex))}
                     OutlinedTextField(primaryInstitutionSearch,{primaryInstitutionSearch=it},label={Text(tr("Search primary institution"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    Box{OutlinedButton(onClick={primaryInstitutionMenu=true},modifier=Modifier.fillMaxWidth()){Text(primaryInstitutions.firstOrNull{it.optString("id")==primaryInstitutionId}?.optString("name")?:tr("Primary institution (optional)"))};DropdownMenu(expanded=primaryInstitutionMenu,onDismissRequest={primaryInstitutionMenu=false}){DropdownMenuItem(text={Text(tr("Not selected"))},onClick={primaryInstitutionId="";primaryInstitutionMenu=false});primaryInstitutions.filter{it.optString("name").contains(primaryInstitutionSearch,ignoreCase=true)}.take(100).forEach{school->DropdownMenuItem(text={Text(school.optString("name"))},onClick={primaryInstitutionId=school.optString("id");primaryInstitutionMenu=false})}}}
+                    Box{OutlinedButton(onClick={primaryInstitutionMenu=true},modifier=Modifier.fillMaxWidth()){Text(primaryInstitutions.firstOrNull{it.optString("id")==primaryInstitutionId}?.optString("name")?.let(RegistrationInstitutionNames::display)?:tr("Primary institution (optional)"))};DropdownMenu(expanded=primaryInstitutionMenu,onDismissRequest={primaryInstitutionMenu=false}){DropdownMenuItem(text={Text(tr("Not selected"))},onClick={primaryInstitutionId="";primaryInstitutionMenu=false});primaryInstitutions.filter{it.optString("id")==primaryInstitutionId || RegistrationInstitutionNames.matches(it.optString("id"),it.optString("name"),it.optString("canonicalName"),primaryInstitutionSearch)}.take(100).forEach{school->DropdownMenuItem(text={Text(RegistrationInstitutionNames.display(school.optString("name")))},onClick={primaryInstitutionId=school.optString("id");primaryInstitutionMenu=false})}}}
                     if(nric.isNotEmpty()&&nricError!=null)Text(tr(nricError),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 }
                 OutlinedTextField(email,{email=it},label={Text(tr("Email"))},singleLine=true,modifier=Modifier.fillMaxWidth())
@@ -340,7 +410,14 @@ internal fun liveInstitutionLogoChannel(id:String):String=when(id){"my-sk-cyberj
             if(page=="Profile"){
             Column(Modifier.fillMaxWidth().padding(vertical=16.dp),horizontalAlignment=Alignment.CenterHorizontally){ProfileAvatar(s.token,s.name.take(1).uppercase());Text(s.name.uppercase(java.util.Locale.ROOT),style=MaterialTheme.typography.headlineSmall,textAlign=androidx.compose.ui.text.style.TextAlign.Center,fontWeight=FontWeight.Bold);Text(s.email,style=MaterialTheme.typography.bodyMedium)}
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Preferences",style=MaterialTheme.typography.titleMedium);NotificationEntry(s.token){page="Notifications"};HorizontalDivider();TextButton(onClick={menuCategory="Connect";joinedRoomId="";page="Chats"},modifier=Modifier.fillMaxWidth()){Text("Chats",Modifier.weight(1f));Text("›")};HorizontalDivider();TextButton(onClick={menuCategory="Achievements";page="Rankings"},modifier=Modifier.fillMaxWidth()){Text("Rankings",Modifier.weight(1f));Text("›")}}}
-            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Privacy & account",style=MaterialTheme.typography.titleMedium);PrivateProfileControls(s.token)}}
+            Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){
+                Text("Privacy & account",style=MaterialTheme.typography.titleMedium);PrivateProfileControls(s.token)
+                OutlinedButton(onClick={verifyBiometrics(activate=!lockEnabled,deactivate=lockEnabled)},enabled=lockPrompt==null && (lockEnabled || LiveBiometricLock.available(context))){
+                    Text(if(lockEnabled) "Turn off biometric app lock" else "Enable biometric app lock")
+                }
+                if(!LiveBiometricLock.available(context)&&!lockEnabled) Text("Requires enrolled strong biometrics on Android 11 or later.",style=MaterialTheme.typography.bodySmall)
+                lockMessage?.let{Text(it,style=MaterialTheme.typography.bodySmall)}
+            }}
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){PrimaryInstitutionSetting(s.token)}}
             var activityPoints by remember(s.token){mutableStateOf<Int?>(null)}
             LaunchedEffect(s.token){try{activityPoints=LiveTransport.request("/v1/auth/activity-points",token=s.token).getInt("balance")}catch(e:CancellationException){throw e}catch(_:Exception){activityPoints=null}}
@@ -616,7 +693,14 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
     }}
     LaunchedEffect(token,enabled,retry){while(true){pendingJoins=LiveJoinQueue.pending(context,token);membershipError="";if(enabled){try{val rows=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms");joinedGroups=(0 until rows.length()).map{rows.getJSONObject(it)}}catch(e:CancellationException){throw e}catch(_:Exception){}}else{joinedGroups=emptyList();membershipError="Group service unavailable."};delay(10000)}}
     val data=pack
-    val institutions=remember(data,search){val rows=data?.optJSONArray("institutions");if(rows==null||search.trim().length<2)emptyList() else (0 until rows.length()).asSequence().map{rows.getJSONObject(it)}.filter{val name=it.optString("name");val alias=name.lowercase().replace("sekolah menengah kebangsaan ","smk ").replace("sekolah kebangsaan ","sk ");(name+" "+alias+" "+it.optString("state")+" "+it.optString("code")).contains(search.trim(),ignoreCase=true)}.take(250).toList()}
+    val institutions=remember(data,search){
+        val rows=data?.optJSONArray("institutions")
+        val query=search.trim()
+        if(rows==null||query.length<2)emptyList() else (0 until rows.length()).asSequence().map{rows.getJSONObject(it)}.filter{
+            RegistrationInstitutionNames.matches(it.optString("id"),it.optString("name"),it.optString("canonicalName"),query) ||
+                listOf("name","canonicalName","state","code").joinToString(" "){key->it.optString(key)}.contains(query,ignoreCase=true)
+        }.take(250).toList()
+    }
     Column(modifier.fillMaxWidth().padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
         Text("Community",style=MaterialTheme.typography.titleLarge)
         if(search.trim().length<2)Text("Enter at least 2 characters to find a group.",style=MaterialTheme.typography.bodySmall)
@@ -627,7 +711,7 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
         if(data==null&&error.isEmpty())CircularProgressIndicator()
         if(error.isNotEmpty())Text(error)
         if(data!=null)Text(if(data.optString("coverage")=="featured-only")"Featured institutions only · Nationwide data pending" else "Imported directory · "+data.getJSONArray("institutions").length()+" institutions",style=MaterialTheme.typography.bodySmall)
-        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){item{Text("My groups",style=MaterialTheme.typography.titleMedium);if(membershipError.isNotEmpty()){Text(membershipError);TextButton(onClick={retry++}){Text("Retry")}}else if(joinedGroups.isEmpty())Text("No joined groups yet.")};items(joinedGroups.size){i->val room=joinedGroups[i];TextButton(onClick={onJoined(room.getString("id"))}){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){GroupAvatar(liveInstitutionLogoChannel(room.optString("institutionId")),room.optString("institutionName"),36.dp);Text((if(room.getString("id").startsWith("community-"))room.getString("name").uppercase() else room.getString("name"))+" · Open")}}};item{Text("Find a group",style=MaterialTheme.typography.titleMedium)};items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){GroupAvatar(liveInstitutionLogoChannel(item.getString("id")),item.getString("name"),40.dp);Column(Modifier.weight(1f)){Text(item.getString("name").uppercase(),style=MaterialTheme.typography.titleMedium);Text(item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall)}};TextButton(enabled=enabled&&item.getString("id") !in pendingJoins,onClick={try{LiveJoinQueue.add(context,token,item.getString("id"));pendingJoins=LiveJoinQueue.pending(context,token);joinError=""}catch(_:Exception){joinError="Unable to save group request on this device."}}){Text(if(item.getString("id") in pendingJoins)"Requested" else "Join")}};HorizontalDivider()}}
+        androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){item{Text("My groups",style=MaterialTheme.typography.titleMedium);if(membershipError.isNotEmpty()){Text(membershipError);TextButton(onClick={retry++}){Text("Retry")}}else if(joinedGroups.isEmpty())Text("No joined groups yet.")};items(joinedGroups.size){i->val room=joinedGroups[i];TextButton(onClick={onJoined(room.getString("id"))}){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){GroupAvatar(liveInstitutionLogoChannel(room.optString("institutionId")),institutionDisplayName(room.optString("institutionName")),36.dp);Text((if(room.getString("id").startsWith("community-"))institutionDisplayName(room.getString("name")).uppercase() else room.getString("name"))+" · Open")}}};item{Text("Find a group",style=MaterialTheme.typography.titleMedium)};items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){GroupAvatar(liveInstitutionLogoChannel(item.getString("id")),institutionDisplayName(item.getString("name")),40.dp);Column(Modifier.weight(1f)){Text(institutionDisplayName(item.getString("name")).uppercase(),style=MaterialTheme.typography.titleMedium);Text(item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall)}};TextButton(enabled=enabled&&item.getString("id") !in pendingJoins,onClick={try{LiveJoinQueue.add(context,token,item.getString("id"));pendingJoins=LiveJoinQueue.pending(context,token);joinError=""}catch(_:Exception){joinError="Unable to save group request on this device."}}){Text(if(item.getString("id") in pendingJoins)"Requested" else "Join")}};HorizontalDivider()}}
     }
 }
 

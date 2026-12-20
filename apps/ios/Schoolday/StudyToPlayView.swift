@@ -34,7 +34,9 @@ struct StudyToPlayView: View {
             } else if let active = round, let q = active.current {
                 Text("Correct answers: \(active.correct)/\(active.required)").font(.caption)
                 ProgressView(value: Double(active.correct), total: Double(active.required))
-                Text(q.prompt).font(.title2)
+                    .accessibilityLabel("Correct answers")
+                    .accessibilityValue("\(active.correct) of \(active.required)")
+                Text(q.prompt).font(.title2).accessibilityAddTraits(.isHeader)
                 ForEach(options, id: \.self) { value in
                     Button(String(value)) { submit(value) }.buttonStyle(.bordered)
                 }

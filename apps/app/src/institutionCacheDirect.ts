@@ -15,6 +15,7 @@ export async function readInstitutionCache(base:string):Promise<Cached|null>{
 }
 export async function writeInstitutionCache(base:string,value:Cached,observed:CatalogueRevision|null):Promise<CatalogueCommit>{
  if(!validInstitutionPack(value.pack)||!Number.isSafeInteger(value.checkedAt))throw Error('Invalid directory cache');
+ const commitId=crypto.randomUUID();
  const connection=await open();
  try{return await new Promise((resolve,reject)=>{
   const tx=connection.transaction('public_content_cache','readwrite');
@@ -26,10 +27,12 @@ export async function writeInstitutionCache(base:string,value:Cached,observed:Ca
   read.onsuccess=()=>{
    const row=read.result as Cached|undefined;
    const current=row&&validInstitutionPack(row.pack)&&Number.isSafeInteger(row.checkedAt)
-    ?{pack:row.pack,checkedAt:row.checkedAt}:null;
+    ?{pack:row.pack,checkedAt:row.checkedAt,commitId:row.commitId}:null;
    // The server versions are opaque hashes, not orderable numbers. Compare
    // the exact revision observed before the request in this write transaction.
-   const stale=current?(observed?.version!==current.pack.version||observed.checkedAt!==current.checkedAt):observed!==null;
+   // Older records have no commit ID; the first verified write upgrades them.
+   const stale=current?(observed?.version!==current.pack.version||observed.checkedAt!==current.checkedAt||
+    observed.commitId!==current.commitId):observed!==null;
    const downgrade=current&&current.pack.coverage!=='featured-only'&&value.pack.coverage==='featured-only';
    const promotion=current?.pack.coverage==='featured-only'&&value.pack.coverage!=='featured-only';
    if(current&&(downgrade||(stale&&!promotion))){
@@ -37,7 +40,9 @@ export async function writeInstitutionCache(base:string,value:Cached,observed:Ca
     return;
    }
    if(!current&&stale){tx.abort();return}
-   const accepted={...value,checkedAt:Math.max(value.checkedAt,(current?.checkedAt??0)+1)};
+   // Freshness tracks the current device clock, even after correction. The
+   // commit ID distinguishes two writes with the same version and timestamp.
+   const accepted={...value,commitId};
    result={value:accepted,committed:current?.pack.version!==accepted.pack.version};
    store.put({key,...accepted});
   };

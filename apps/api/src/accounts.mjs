@@ -7,6 +7,7 @@ import {subgroupRoute} from './subgroups.mjs';
 import {roomCallRoute} from './room-calls.mjs';
 import {messageActionRoute,messageActionsReady,visibleToMember,reactionSelect} from './room-message-actions.mjs';
 import {roomModerationRoute} from './room-moderation.mjs';
+import {classNoticeOfficialRoom,classNoticeReadiness,classNoticeRoute} from './class-notice.mjs';
 import {roomPollRoute} from './room-polls.mjs';
 import {groupPhotoRoute} from './group-photos.mjs';
 import {communityRoute} from './community-groups.mjs';
@@ -46,7 +47,7 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,profileCopyEnabled=false}){
+export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,profileCopyEnabled=false,supportDiagnosticsEnabled=false,classNoticeEnabled=false}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
@@ -104,9 +105,13 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(path==='/v1/rooms/list'&&req.method==='GET'){
           await rate('rooms:list:'+u.id,300);
           const actionsReady=await messageActionsReady(pool);
+          // Hint only, not authorization. Without schema/grants the unchanged
+          // ordinary authenticated room list remains available.
+          const noticeCandidate=classNoticeEnabled===true&&await classNoticeReadiness(pool,one).catch(()=>false)
+            ?`(${classNoticeOfficialRoom} AND m.role IN ('student','teacher')) AS class_notice_candidate,`:'';
           const rows=(await pool.query(
-            `SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post,last.id AS last_id,last.body AS last_body,last.sender_id AS last_sender,last.name AS last_name,last.created AS last_created FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,left(x.body,160) AS body,x.sender_id,s.name,x.created FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden${actionsReady?visibleToMember:''} ORDER BY x.seq DESC LIMIT 1) last ON true WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY last.created DESC NULLS LAST,i.name,r.kind,r.name,r.id LIMIT 500`,[u.id])).rows;
-          return send(res,200,{rooms:rows.map(r=>({id:r.id,name:r.name,kind:r.kind,institutionId:r.institution_id,institutionName:r.institution_name,institutionKind:r.institution_kind,logoKey:r.logo_key,role:r.role,canPost:r.can_post,lastMessage:r.last_id?{id:r.last_id,text:r.last_body,senderName:r.last_name,own:r.last_sender===u.id,created:Number(r.last_created)}:null}))});
+            `SELECT r.id,r.name,r.kind,i.id AS institution_id,i.name AS institution_name,i.kind AS institution_kind,i.logo_key,m.role,m.can_post,${noticeCandidate}last.id AS last_id,last.body AS last_body,last.sender_id AS last_sender,last.name AS last_name,last.created AS last_created FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,left(x.body,160) AS body,x.sender_id,s.name,x.created FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden${actionsReady?visibleToMember:''} ORDER BY x.seq DESC LIMIT 1) last ON true WHERE m.user_id=$1 AND m.active AND r.active AND i.active ORDER BY last.created DESC NULLS LAST,i.name,r.kind,r.name,r.id LIMIT 500`,[u.id])).rows;
+          return send(res,200,{rooms:rows.map(r=>({id:r.id,name:r.name,kind:r.kind,institutionId:r.institution_id,institutionName:r.institution_name,institutionKind:r.institution_kind,logoKey:r.logo_key,role:r.role,canPost:r.can_post,...(r.class_notice_candidate===true?{classNoticeCandidate:true}:{}),lastMessage:r.last_id?{id:r.last_id,text:r.last_body,senderName:r.last_name,own:r.last_sender===u.id,created:Number(r.last_created)}:null}))});
         }
         if(await roomFriendRoute({path,req,res,user:u,pool,one,body,transaction,rate,send,fail,clock,messagingEnabled}))return;
         const senderAvatar=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/messages\/([0-9a-f-]{36})\/avatar$/.exec(path);
@@ -129,12 +134,18 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         if(await roomCallRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,currentDigest:digest('session',match[1])}))return;
         if(await subgroupRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock}))return;
         if(await roomModerationRoute({path,req,res,user:u,pool,one,body,rate,send,fail,clock}))return;
+        if(await classNoticeRoute({path,req,res,user:u,pool,one,body,rate,send,fail,clock,currentDigest:digest('session',match[1]),classNoticeEnabled}))return;
         if(await roomPollRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await groupPhotoRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,storage}))return;
         if(await communityRoute({req,res,path,u,pool,transaction,rate,one,send,fail,body,clock,directory,stage}))return;
         const roomCache=/^\/v1\/rooms\/([a-zA-Z0-9_-]{1,100})\/history-cache-reconcile$/.exec(path);
         if(roomCache){
           if(req.method!=='POST')fail(405,'Method not allowed');
+          // A cookie may now authenticate another member of this same room.
+          // Bind decisions to the owner of the candidate cache before reading IDs.
+          const expectedAccount=req.headers['x-schoolday-expected-account'];
+          if(typeof expectedAccount!=='string'||!expectedAccount)fail(400,'Expected account is required for room cache reconciliation');
+          if(expectedAccount!==u.id)fail(409,'Account changed; reopen Schoolday before reconciling room history.');
           const ids=parseRoomHistoryCacheIds(await body(req));
           if(!ids)fail(400,'Invalid room cache reconciliation request');
           await rate('rooms:history-cache-reconcile:'+u.id,120);
@@ -337,7 +348,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
         if(path===profileCopyRoot||path.startsWith(profileCopyRoot+'/'))return await profileCopyRoute({path,req,res,user,one,body,transaction,rate,send,fail,clock,lockAccount,currentDigest:digest('session',match[1]),digest,sendCode,profileCopyEnabled});
-        return await (path.startsWith('/v1/auth/payments')?paymentRoute:path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage,directory,lockAccount,currentDigest:digest('session',match[1])});
+        return await (path.startsWith('/v1/auth/payments')?paymentRoute:path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage,directory,lockAccount,supportDiagnosticsEnabled,currentDigest:digest('session',match[1])});
       }
       if(req.method!=='POST')fail(405,'Method not allowed');
       if(path==='/v1/auth/register'||path==='/v1/auth/login'||path==='/v1/auth/recover'){

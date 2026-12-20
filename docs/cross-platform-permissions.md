@@ -2,9 +2,27 @@
 
 Notification permission is now requested independently of APNs, FCM and Web Push provider configuration. In Notifications & permissions, first allow OS/browser notifications, then register push when the service is ready. Denying access does not prevent login or chat. Android and iOS provide links to system settings. Web users manage permission in site settings. Existing generic lock-screen notification content is unchanged.
 
+On web, the Notifications & permissions screen requests authorization only when the browser status is undecided and the user presses **Allow notifications**. A denial requires browser site settings. Settings now refreshes the accessible status when the browser reports a notification-permission change, with focus and visibility as fallbacks. None of these refreshes prompts again or registers push. **Register / refresh push** requires a granted browser permission and a configured provider and checks permission before publishing a subscription. A provider failure never blocks the separate browser permission control. Run `node scripts/check-notification-permission.mjs` in `apps/app` for synthetic checks (no real permission, worker, subscription, provider, or login). See the [WHATWG Notifications standard](https://notifications.spec.whatwg.org/).
+
+This web Settings change does not alter notification onboarding, existing server subscriptions, native prompt/Settings routes, or push delivery. Aligning native manual registration with the separate authorization control, lifecycle status refresh, and validating physical devices remain SD-053 follow-ups.
+
 Private conversation pairing QR input is opt-in. iOS uses VisionKit's live QR scanner and requests camera access; Android delegates to the system camera or scoped image picker and decodes locally with ZXing; compatible web browsers use BarcodeDetector and a camera stream, stopped on successful scan, cancellation, timeout or unmount. Unsupported devices can paste the code. Only UUID plus 64 hexadecimal characters are accepted; users still explicitly join the conversation. QR contents contain the private conversation key: share only through a trusted channel. No camera frames or QR contents are uploaded by the scanners. This is not one-time account/device linking.
 
+On web, switching away from a visible scan, leaving the page, or disabling the
+scanner now stops every acquired camera track and ignores late scans or camera
+requests. Returning does not restart the camera. Users can explicitly retry
+or paste a code. If the browser has not completed a camera request after
+30 seconds, the scanner stops waiting and discards any late camera stream.
+The browser controls whether its permission prompt stays open. Run `node scripts/check-pairing-camera-lifecycle.mjs` from
+`apps/app` for a synthetic browser test; it does not access a real camera or
+perform a join.
+
 Nearby Wi-Fi still requires accepted private conversations with both devices active. Bluetooth, audio/video calling, media transfer, location/contact sharing and biometric app lock are not completed by this change. Do not declare unused sensitive permissions.
+
+For an internal source or extracted APK manifest review, run
+`python3 scripts/test-native-pilot-scope.py --android-manifest /path/to/manifest.xml --android-scoped-media`.
+The optional check flags broad gallery/storage declarations and legacy storage mode.
+It does not request permissions, run a device, or change publishing rules.
 
 ## Acceptance checklist (not yet executed)
 - iOS: clean install; allow/deny camera and notifications, verify Settings entries, scan valid/invalid QR, cancel and reopen, verify no camera remains active.

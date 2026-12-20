@@ -32,6 +32,7 @@ jobs:
     timeout-minutes: 45
     outputs:
       version: ${{ steps.version.outputs.version }}
+      build_number: ${{ steps.version.outputs.build_number }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -44,8 +45,15 @@ jobs:
         run: |
           set -euo pipefail
           version=$(bash scripts/release-version.sh ios)
+          # App Store Connect requires a fresh build number even when the
+          # previous upload succeeded but its Git publication marker failed.
+          [[ "$GITHUB_RUN_NUMBER" =~ ^[1-9][0-9]{0,3}$ && "$GITHUB_RUN_ATTEMPT" =~ ^[1-9][0-9]?$ ]]
+          major=$((1000 + GITHUB_RUN_NUMBER))
+          (( major <= 9999 )) || { echo "::error::iOS build number range exhausted"; exit 1; }
+          build_number="$major.$GITHUB_RUN_ATTEMPT"
           printf 'version=%s\n' "$version" >> "$GITHUB_OUTPUT"
-          printf 'SCHOOLDAY_VERSION=%s\nSCHOOLDAY_BUILD_NUMBER=%s\n' "$version" "${version##*.}" >> "$GITHUB_ENV"
+          printf 'build_number=%s\n' "$build_number" >> "$GITHUB_OUTPUT"
+          printf 'SCHOOLDAY_VERSION=%s\nSCHOOLDAY_BUILD_NUMBER=%s\n' "$version" "$build_number" >> "$GITHUB_ENV"
       - name: Test iOS SDK validation rules
         run: |
           python3 scripts/test-ios-sdk.py
@@ -108,10 +116,11 @@ jobs:
       - name: Verify uploaded artifact uses iOS SDK 27 or later
         env:
           VERSION_NAME: ${{ needs.build.outputs.version }}
+          BUILD_NUMBER: ${{ needs.build.outputs.build_number }}
         run: |
           set -euo pipefail
           version=$VERSION_NAME
-          export SCHOOLDAY_VERSION="$version" SCHOOLDAY_BUILD_NUMBER="${version##*.}"
+          export SCHOOLDAY_VERSION="$version" SCHOOLDAY_BUILD_NUMBER="$BUILD_NUMBER"
           shopt -s nullglob
           ipas=(release-assets/*.ipa)
           [[ ${#ipas[@]} == 1 ]]
@@ -202,3 +211,4 @@ jobs:
           else
             gh issue create --repo "$GITHUB_REPOSITORY" --title "$title" --body "$body"
           fi
+

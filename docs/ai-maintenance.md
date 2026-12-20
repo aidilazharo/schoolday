@@ -2,6 +2,10 @@
 
 The canonical backlog is `.memory/implementation-backlog.json`. Run `node scripts/backlog.mjs` to validate and count tasks; use `--next --platform=web`, `--next --platform=android` or `--next --platform=ios` to inspect each platform queue. A partial implementation is not acceptance or release evidence.
 
+Automatic selection requires exactly one supported platform: `web`, `android`,
+or `ios`. Cross-platform and unknown platform labels remain visible in manual
+dependency plans and report `platform_out_of_scope` in the task explanation.
+
 ## Central Codex runner
 
 The owner-controlled `aidilazharo/run` launcher prioritizes ATGV VSIX and retained errors, then Schoolday current-main CI repairs and dependency-ready, explicitly opted-in backlog work. Web, Android and iOS source permissions are separately scoped. Native tasks SD-048 and SD-049 cover presentation and accessibility only. Identity, safeguarding, financial, migrations, signing and device-control changes remain gated.

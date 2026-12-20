@@ -1,5 +1,8 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import webpush from 'web-push';
+import {GoogleAuth} from 'google-auth-library';
+import {makeSender} from '../src/push-worker.mjs';
 import {fcmCredentials} from '../src/fcm-credentials.mjs';
 import {validDevice,pushConfig,enqueueMessage,deviceBrandingInsert,notificationDeviceUpsert} from '../src/notifications.mjs';
 import {notificationPresentation,notificationBrandJoin,apnsNotificationPayload} from '../src/notification-presentation.mjs';
@@ -95,4 +98,55 @@ test('APNs sends mutable group logo metadata only for opted-in branded group not
   const p=apnsNotificationPayload({...row,...patch});
   assert.equal(p.logoKey,undefined);assert.equal(p.conversationId,undefined);assert.equal(p.aps['mutable-content'],undefined);
  }
+});
+
+
+test('saved Web Push subscriptions distinguish permanent local errors from provider retries',async t=>{
+ const env={SCHOOLDAY_VAPID_PUBLIC_KEY:'fixture-public',SCHOOLDAY_VAPID_PRIVATE_KEY:'fixture-private',SCHOOLDAY_VAPID_SUBJECT:'mailto:fixture@example.invalid'};
+ const send=makeSender(env);
+ const fixture={endpoint:'https://fcm.googleapis.com/fcm/send/test-only',keys:{p256dh:'A'.repeat(87),auth:'A'.repeat(22)}};
+ const row={platform:'web',kind:'test'};
+ let providerStatus=200;
+ const mock=t.mock.method(webpush,'sendNotification',async()=>{
+  if(providerStatus!==200)throw Object.assign(new Error('Synthetic provider response'),{statusCode:providerStatus});
+ });
+ for(const subscription of ['{damaged',null,'null','{}']){
+  await assert.rejects(send({...row,subscription}),{message:'Push device invalid',permanent:true});
+ }
+ assert.equal(mock.mock.callCount(),0);
+ await send({...row,subscription:JSON.stringify(fixture)});
+ assert.equal(mock.mock.callCount(),1);
+ for(const status of [404,410,429,503]){
+  providerStatus=status;
+  await assert.rejects(send({...row,subscription:JSON.stringify(fixture)}),{message:'Push device invalid',permanent:[404,410].includes(status)});
+ }
+ assert.equal(mock.mock.callCount(),5);
+});
+
+
+test('stalled Android push authentication times out without sending a notification',async t=>{
+ const project='synthetic-project';
+ const credentials={type:'service_account',project_id:project,client_email:'fixture@synthetic-project.iam.gserviceaccount.com',private_key:'-----BEGIN PRIVATE KEY-----\nTEST-ONLY\n-----END PRIVATE KEY-----\n',token_uri:'https://oauth2.googleapis.com/token'};
+ const env={SCHOOLDAY_FCM_PROJECT_ID:project,SCHOOLDAY_FCM_SERVICE_ACCOUNT_JSON:JSON.stringify(credentials)};
+ const row={platform:'android',subscription:'fixture-device-only-token',kind:'test'};
+ const send=makeSender(env,{androidAuthTimeoutMs:15});
+ const provider=t.mock.method(globalThis,'fetch',async()=>({ok:true}));
+ let offline=true,authConfig;
+ const auth=t.mock.method(GoogleAuth.prototype,'getAccessToken',async function(){
+  authConfig=(await this.getClient()).transporter.defaults;
+  return offline?new Promise(()=>{}):'only-a-synthetic-access-token';
+ });
+ let timer;
+ try{
+  const settling=assert.rejects(send(row),{message:'Android push authentication unavailable'});
+  await Promise.race([settling,new Promise((_,reject)=>{timer=setTimeout(()=>reject(Error('Synthetic authentication held the push queue')),250)})]);
+ }finally{clearTimeout(timer)}
+ assert.equal(auth.mock.callCount(),1);
+ assert.equal(authConfig.timeout,15);
+ assert.equal(authConfig.retry,false);
+ assert.equal(provider.mock.callCount(),0,'A failed token lookup cannot send a push');
+ offline=false;
+ await send(row);
+ assert.equal(provider.mock.callCount(),1);
+ assert.equal(provider.mock.calls[0].arguments[1].headers.Authorization,'Bearer only-a-synthetic-access-token');
 });

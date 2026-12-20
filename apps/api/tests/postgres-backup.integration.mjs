@@ -1,7 +1,12 @@
 import assert from 'node:assert/strict';
 import {spawnSync} from 'node:child_process';
 import {randomBytes} from 'node:crypto';
+import {mkdtemp,readFile,rm,writeFile} from 'node:fs/promises';
+import {tmpdir} from 'node:os';
+import {join,sep} from 'node:path';
+import {pathToFileURL} from 'node:url';
 import {test} from 'node:test';
+import {setTimeout as delay} from 'node:timers/promises';
 import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
 import {migrate} from '../scripts/migrate-postgres.mjs';
@@ -40,12 +45,68 @@ async function snapshot(db){
  return Promise.all(statements.map(sql=>db.query(sql).then(result=>result.rows)));
 }
 
+async function verifyRestoredMigrationIntegrity(restored,expected){
+ const scratch=await mkdtemp(join(tmpdir(),'schoolday-fixture-restore-migrations-'));
+ const directory=pathToFileURL(scratch+sep);
+ const migrationDir=new URL('../migrations/',import.meta.url);
+ const next='999-fixture-post-restore.sql';
+ const statements='CREATE TABLE fixture_post_restore (id integer PRIMARY KEY); INSERT INTO fixture_post_restore VALUES (1);';
+ try{
+  // Deliberately change an applied file in the scratch copy, never in the source tree.
+  const id=expected[0][0].id;
+  const original=await readFile(new URL(id,migrationDir),'utf8');
+  await writeFile(new URL(id,directory),original+'\n-- synthetic checksum mismatch\n');
+  await assert.rejects(migrate(restored,{directory}),new RegExp('Migration checksum mismatch: '+id));
+  assert.deepEqual(await snapshot(restored),expected,'checksum mismatch leaves restored data and ledger unchanged');
+  await rm(new URL(id,directory));
+
+  // A failed statement must roll back previous statements in this migration.
+  const candidate=new URL(next,directory);
+  await writeFile(candidate,statements+' INSERT INTO fixture_post_restore VALUES (1);');
+  await assert.rejects(migrate(restored,{directory}),{code:'23505'});
+  const {rows:[rolledBack]}=await restored.query("SELECT to_regclass('public.fixture_post_restore') AS relation");
+  assert.equal(rolledBack.relation,null,'failed forward migration cannot leave a partial table');
+  assert.deepEqual(await snapshot(restored),expected,'failed forward migration must not record an applied checksum');
+
+  await writeFile(candidate,statements);
+  await migrate(restored,{directory});
+  await migrate(restored,{directory});
+  const {rows:rowsAfter}=await restored.query('SELECT id FROM fixture_post_restore');
+  assert.deepEqual(rowsAfter,[{id:1}],'corrected migration applies once');
+  const after=await snapshot(restored);
+  assert.equal(after[0].at(-1).id,next);
+  assert.deepEqual(after[0].slice(0,-1),expected[0],'prior ledger entries are unchanged');
+  assert.deepEqual(after.slice(1),expected.slice(1),'prior data survives the forward migration');
+ }finally{await rm(scratch,{recursive:true,force:true});}
+}
+
+async function waitForFixturePoolsToDisconnect(admin,names,lingeringPID){
+ // pg.Pool.end() can resolve while its sockets are still closing. Let
+ // PostgreSQL retire those backends before sending any forced termination.
+ const deadline=performance.now()+5000;
+ do {
+  const {rows:[row]}=await admin.query(
+   "SELECT count(*)::int AS count FROM pg_stat_activity WHERE datname=ANY($1::text[]) AND ($2::int IS NULL OR pid<>$2)",
+   [names,lingeringPID??null]);
+  if(row.count===0)return;
+  await delay(25);
+ }while(performance.now()<deadline);
+ throw Error('Fixture pool sessions did not disconnect');
+}
+
 test('PostgreSQL restores a synthetic backup independently and rejects a truncated archive',async()=>{
  const cfg=fixtureConnection();
- const admin=new pg.Client(cfg);
+ const admin=new pg.Client({...cfg,query_timeout:5000});
  const suffix=randomBytes(6).toString('hex');
  const created=[];
  const open=[];
+ let lingering, lingeringPID, testError;
+ let terminatingLingering=false;
+ const cleanupErrors=[];
+ const noteCleanup=(step,error)=>{
+  const code=/^[0-9A-Z]{5}$/.test(error?.code??'')?error.code:'unknown';
+  cleanupErrors.push(`${step} (SQLSTATE ${code})`);
+ };
  try {
   await admin.connect();
   const {rows:[id]}=await admin.query("SELECT current_database() AS name, to_regclass('public.users') IS NULL AS empty");
@@ -92,6 +153,7 @@ test('PostgreSQL restores a synthetic backup independently and rejects a truncat
   assert.deepEqual(await snapshot(restored),expected);
   await migrate(restored);
   assert.deepEqual(await snapshot(restored),expected,'migrations remain idempotent after restoring');
+  await verifyRestoredMigrationIntegrity(restored,expected);
   await assert.rejects(restored.query("INSERT INTO point_ledger(id,user_id,order_id,kind,delta,created) VALUES('duplicate','fixture-user-a','fixture-order-a','credit',100,1)"),{code:'23505'});
   await assert.rejects(restored.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES('fixture-room-missing','fixture-user-a','student')"),{code:'23503'});
   await assert.rejects(restored.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES('fixture-room-b','fixture-user-a','invalid')"),{code:'23514'});
@@ -102,16 +164,58 @@ test('PostgreSQL restores a synthetic backup independently and rejects a truncat
   const {rows:[empty]}=await corrupt.query("SELECT count(*)::int AS remaining FROM pg_class c JOIN pg_namespace n ON n.oid=c.relnamespace WHERE n.nspname='public'");
   assert.equal(empty.remaining,0,'failed restore must not leave schema objects behind');
   assert.deepEqual(await snapshot(source),expected,'backup leaves its source unchanged');
+  // Regression: a client can still be connected when fixture teardown starts.
+  lingering=new pg.Client(destination(created[2]));
+  lingering.on('error',error=>{
+   // pg can emit the server's shutdown error and a separate socket-close
+   // error for this intentionally terminated client.
+   const expected=terminatingLingering&&(error.code==='57P01'||
+    (error.code==null&&error.message==='Connection terminated unexpectedly'));
+   if(!expected)noteCleanup('fixture client error',error);
+  });
+  await lingering.connect();
+  const {rows:[session]}=await lingering.query('SELECT current_database() AS name, pg_backend_pid() AS pid');
+  assert.equal(session.name,created[2]);
+  lingeringPID=session.pid;
+ }catch(error){
+  testError=error;
  }finally{
-  await Promise.allSettled(open.map(pool=>pool.end()));
+  const pools=await Promise.allSettled(open.map(pool=>pool.end()));
+  pools.forEach((result,index)=>{
+   if(result.status==='rejected')noteCleanup(`pool ${index+1} close`,result.reason);
+  });
+  let poolsDisconnected=false;
   try {
-   const errors=[];
-   for(const name of created.reverse()){
-    try { await admin.query('DROP DATABASE '+name); }
-    catch(error){errors.push(error);}
-   }
-   if(errors.length)throw new AggregateError(errors,'Failed to clean up one or more disposable fixture databases');
+   if(created.length)await waitForFixturePoolsToDisconnect(admin,created,lingeringPID);
+   poolsDisconnected=true;
+  }catch(error){noteCleanup('verify fixture pools disconnected',error);}
+  if(!poolsDisconnected||lingeringPID==null){
+   try {await lingering?.end();lingering=null;}catch(error){noteCleanup('fixture client close',error);}
   }
-  finally { await admin.end(); }
+  for(const name of [...created].reverse()){
+   try {
+    // Only drop exact names successfully created above, in the checked loopback fixture.
+    assert.ok(/^schoolday_fixture_(source|restore|corrupt)_[a-f0-9]{12}$/.test(name));
+    // Force is exclusively for the explicitly observed synthetic client;
+    // ordinary test pools must never be force-terminated while closing.
+    const force=poolsDisconnected&&lingeringPID!=null&&name===created[2];
+    if(force)terminatingLingering=true;
+    await admin.query('DROP DATABASE '+name+(force?' WITH (FORCE)':''));
+   }catch(error){noteCleanup('fixture database drop',error);}
+  }
+  try {
+   if(created.length){
+    const {rows:[remaining]}=await admin.query(
+     'SELECT count(*)::int AS count FROM pg_database WHERE datname=ANY($1::text[])',[created]);
+    assert.equal(remaining.count,0,'fixture databases must be removed');
+   }
+  }catch(error){noteCleanup('fixture database absence check',error);}
+  try {await lingering?.end();}catch(error){noteCleanup('fixture client close',error);}
+  try {await admin.end();}catch(error){noteCleanup('fixture admin close',error);}
  }
+ if(testError&&cleanupErrors.length){
+  console.error('Independent fixture cleanup failure: '+cleanupErrors.join('; '));
+ }
+ if(testError)throw testError;
+ assert.equal(cleanupErrors.length,0,'Fixture cleanup failure: '+cleanupErrors.join('; '));
 });

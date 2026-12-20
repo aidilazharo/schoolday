@@ -5,7 +5,8 @@ const schoolPrefixes=[
  [/^SEKOLAH\s+MENENGAH\s+KEBANGSAAN(?=\s|$)/i,"SMK"],
  [/^SEKOLAH\s+MENENGAH\s+AGAMA(?=\s|$)/i,"SMA"],
  [/^SEKOLAH\s+BERASRAMA\s+PENUH\s+INTEGRASI(?=\s|$)/i,"SBPI"],
- [/^SEKOLAH\s+KEBANGSAAN(?=\s|$)/i,"SK"]
+ [/^SEKOLAH\s+KEBANGSAAN(?=\s|$)/i,"SK"],
+ [/^MAKTAB\s+RENDAH\s+SAINS\s+MARA(?=\s|$)/i,"MRSM"]
 ];
 export function normalizeInstitutionName(name,kind){
  const trimmed=name.trim();

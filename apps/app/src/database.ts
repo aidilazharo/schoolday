@@ -24,6 +24,9 @@ async function bytes():Promise<Uint8Array|undefined>{
     tx.onabort=()=>{storage.close();reject(tx.error)};
   });
 }
+class DemoSnapshotConflict extends Error {
+  constructor(){super('Demo storage changed in another tab. Reopen before retrying.')}
+}
 const openedSnapshots=new WeakMap<Database,Uint8Array|undefined>();
 const commitNotifiers=new WeakMap<Database,()=>void>();
 async function persist(db:Database, announce=true){
@@ -39,7 +42,7 @@ async function persist(db:Database, announce=true){
     let conflict:unknown;
     previous.onsuccess=()=>{
       try{
-        if(!sameSnapshot(expected,snapshotBytes(previous.result)))throw Error('Demo storage changed in another tab. Reopen before retrying.');
+        if(!sameSnapshot(expected,snapshotBytes(previous.result)))throw new DemoSnapshotConflict();
         if(changed)store.put(data,'main');
       }catch(error){conflict=error;tx.abort()}
     };
@@ -63,19 +66,28 @@ function rows<T>(db:Database,sql:string,params:SqlValue[]=[]):T[]{
 const userQuery="SELECT u.id,u.name,u.email,u.sample,(SELECT group_concat(role, ' + ') FROM (SELECT role FROM roles WHERE user_id=u.id ORDER BY role)) AS roles FROM users u";
 export async function openDatabase(onCommit?:()=>void){
   const SQL=await initSqlJs({locateFile:()=>wasmUrl});
-  const committed=await bytes();
-  // Use the OPFS copy only when it represents precisely the committed snapshot.
-  // Do not repair before validation; persist() rejects a concurrent writer.
-  const opfs=committed?await syncDemoOpfs(async()=>committed,{repair:false}):undefined;
-  const db=new SQL.Database(verifiedDemoSnapshot(committed,opfs));
-  try{
-    if(committed)validateLegacyDemoDatabase(db);
-    db.run(schema);
-    openedSnapshots.set(db,committed);
-    await persist(db,false);
-    if(onCommit)commitNotifiers.set(db,onCommit);
-    return db;
-  }catch(error){db.close();throw error}
+  // Another tab can finish opening/migrating after this open took its
+  // snapshot. Re-read the winning commit for this idempotent startup only;
+  // regular writes still surface a conflict and are never silently replayed.
+  const attempts=3;
+  for(let attempt=1;;attempt++){
+    const committed=await bytes();
+    // Use the OPFS copy only when it represents precisely the committed snapshot.
+    // Do not repair before validation; persist() rejects a concurrent writer.
+    const opfs=committed?await syncDemoOpfs(async()=>committed,{repair:false}):undefined;
+    const db=new SQL.Database(verifiedDemoSnapshot(committed,opfs));
+    try{
+      if(committed)validateLegacyDemoDatabase(db);
+      db.run(schema);
+      openedSnapshots.set(db,committed);
+      await persist(db,false);
+      if(onCommit)commitNotifiers.set(db,onCommit);
+      return db;
+    }catch(error){
+      db.close();
+      if(!(error instanceof DemoSnapshotConflict)||attempt>=attempts)throw error;
+    }
+  }
 }
 export function accountById(db:Database,id:string){return rows<User>(db,userQuery+" WHERE id=?",[id])[0]}
 export function samples(db:Database){return rows<User>(db,userQuery+" WHERE sample=1 ORDER BY rowid")}

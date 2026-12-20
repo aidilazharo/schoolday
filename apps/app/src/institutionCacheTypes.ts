@@ -1,11 +1,11 @@
 export const INSTITUTION_REFRESH_MS=24*60*60*1000;
 export type PublicInstitution={id:string;name:string;kind:string;level:string;featured:boolean;state?:string;code?:string;canonicalName?:string};
 export type InstitutionPack={schemaVersion:1;country:'MY';version:string;coverage:string;institutions:PublicInstitution[]};
-export type Cached={pack:InstitutionPack;checkedAt:number};
-export type CatalogueRevision={version:string;checkedAt:number};
+export type Cached={pack:InstitutionPack;checkedAt:number;commitId?:string};
+export type CatalogueRevision={version:string;checkedAt:number;commitId?:string};
 export type CatalogueCommit={value:Cached;committed:boolean};
 export function catalogueRevision(value:Cached|null):CatalogueRevision|null{
- return value?{version:value.pack.version,checkedAt:value.checkedAt}:null;
+ return value?{version:value.pack.version,checkedAt:value.checkedAt,commitId:value.commitId}:null;
 }
 export function validInstitutionPack(v:unknown):v is InstitutionPack{
  if(!v||typeof v!=='object')return false;
