@@ -103,12 +103,13 @@
         "apps/ios/SchooldayTests/LiveMigrationTests.swift",
         "apps/android/app/src/test/java/com/schoolday/app/LiveSessionValidationTest.kt",
         "5dd5ad8012581e3107c868ec6d33551e47b5d38b: Native CI 50316082658 passed Android debug build and unit tests, unsigned Android release lint, and iOS simulator build and unit tests.",
-        "79d0978cf9f93325346c895a679f96cb753abb1a: iOS restore and periodic validation now ignore stale or cancelled results, including a replaced stored credential; three focused XCTest cases added. Native CI 50328061962 passed iOS simulator build and tests."
+        "79d0978cf9f93325346c895a679f96cb753abb1a: iOS restore and periodic validation now ignore stale or cancelled results, including a replaced stored credential; three focused XCTest cases added. Native CI 50328061962 passed iOS simulator build and tests.",
+        "2026-12-21: audited source at 1adfc627b208c115c4a5e8b18ee4aca7e4c5df14 (subsequent 36b017092dd5012a6766dccb372160fa74c33884 changes release metadata only). Database CI 50663828628 logs confirm mock-mail registration, login, duplicate identity, atomic recovery revocation and native bearer recovery. Web development CI 50663828714 logs explicitly report the synthetic recovery browser fixture passed (stale-result isolation, formatted code paste, current revocation on focus/reconnect/history restore). Native CI 50663828647 passed Android debug build/unit tests and unsigned pilot checks; iOS simulator LiveSessionValidationTests passed all three cases. Exact current login-code.mjs and login-code.test.mjs blobs ran six offline tests including staging-only demo credential. Native clients connect the real registration/login/recovery/verify/session/logout paths; physical-device and real email end-to-end acceptance remain. No new local AI execution receipt or live acceptance claimed."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationReview": "Migration-backed browser recovery and expiry passed. Android restore/revalidation coordinator passed isolated Kotlin tests for current and stale revocation and cancellation; native build CI passed; production mail and end-to-end native revocation are not verified.",
+      "implementationStatus": "acceptance_pending",
+      "implementationReview": "Registration, login, recovery and session revocation are implemented on API, web, Android and iOS. Exact-source disposable database, synthetic browser, Android unit and iOS simulator/unit tests passed; six local login-code unit tests confirmed the fixed demo credential is disabled in production. Live email/identity proofing and physical-device end-to-end authentication/revocation are deferred acceptance. No production authentication or physical device was tested.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
