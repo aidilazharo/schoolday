@@ -4570,12 +4570,13 @@
         "apps/ios/SchooldayTests/LiveActivityTests.swift",
         "apps/ios/LiveActivityShared/SchooldayActivityAttributes.swift",
         "2c3bc68f22c01108457957522ffe26909fcaa1c2: Shared iOS Live Activity presentation prevents stale progress bars and expiry countdowns on the Lock Screen and Dynamic Island; generic copy and deep links preserved, screen reader gets a single readable progress value. Swift syntax and source wiring verified locally. Two regression XCTest methods added; exact Xcode CI pending. No equivalent WidgetKit surface on Android or web; no client changes there.",
-        "Exact 2c3bc68 Native build checks 50388713114 passed Android and the iOS simulator suite, including both expired-timer and stale-progress regressions."
+        "Exact 2c3bc68 Native build checks 50388713114 passed Android and the iOS simulator suite, including both expired-timer and stale-progress regressions.",
+        "2026-12-21: audited source at 360aa91b8b63c2de2c1ee8558d30aadbdeb1d4a3. LiveSchooldayView wires prepare, account reset/endAll, foreground reconcile, quiz finish, upload phases and assessment finish; SchooldayLiveActivities implements focus expiry and optional ActivityKit state. Shared attributes enforce generic public status/progress, and widget uses the stale/expiry presentation and accessible progress label. Exact-main Native build checks 50714053035 iOS job 156490953285 passed all eight LiveActivityTests, including privacy on decoded payloads, progress bounds, phase round-trip, expiry, stale display and navigation. Prior mock packaging matrix retained. Development complete under owner-approved non-live criteria; no signed widget, physical-device lifecycle, live service or store acceptance claimed. No local AI execution receipt claimed."
       ],
       "source": "User requested Dynamic Island support",
       "autoEligible": true,
-      "implementationStatus": "acceptance_pending",
-      "implementationReview": "Native CI passed stale and expired presentation tests. Signed widget rendering, background lifecycle, and physical-device behavior were not verified.",
+      "implementationStatus": "completed",
+      "implementationReview": "Local study focus, assessment, quiz and media activity phases, expiry/reconciliation, public-only widget content and accessibility presentation are implemented. Eight task-specific iOS simulator XCTest cases passed on exact current main; physical-device lifecycle/rendering and signed widget/store release verification remain separate and are not claimed.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
