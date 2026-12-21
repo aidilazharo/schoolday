@@ -4,7 +4,7 @@
   "branch": "main",
   "history_complete": true,
   "scope": "All commits reachable from main or commit tags; self-generated ledger commits excluded; unmerged untagged branches excluded.",
-  "total_commit_count": 1019,
+  "total_commit_count": 1020,
   "releases": [
     {
       "source_sha": "3e697f28ca7a04c31ef9e2105c3aaccd22e3f5f7",
@@ -10234,7 +10234,7 @@
     }
   ],
   "unreleased": {
-    "commit_count": 4,
+    "commit_count": 5,
     "commits": [
       {
         "sha": "8ff7fed327742b7d18648c319a44fe9b04015126",
@@ -10255,20 +10255,27 @@
         "sha": "dc012b8e6e1aaf1c7f5827a612c64bc30f36370e",
         "date": "2026-12-21T09:33:07+08:00",
         "subject": "Record evidence-backed non-live development completion for five tasks"
+      },
+      {
+        "sha": "c79c57dd34a7b1c2a6f4789fc46714471c9c4bd6",
+        "date": "2026-12-21T13:37:22+08:00",
+        "subject": "Record SD-100 non-live development completion"
       }
     ],
     "changes": [
       "Record independently validated SD-080 implementation",
       "Run SD-001 account recovery UI regression in non-live web CI",
       "Record SD-001 non-live development and regression evidence",
-      "Record evidence-backed non-live development completion for five tasks"
+      "Record evidence-backed non-live development completion for five tasks",
+      "Record SD-100 non-live development completion"
     ],
     "changes_by_category": {
       "Updates": [
         "Record independently validated SD-080 implementation",
         "Run SD-001 account recovery UI regression in non-live web CI",
         "Record SD-001 non-live development and regression evidence",
-        "Record evidence-backed non-live development completion for five tasks"
+        "Record evidence-backed non-live development completion for five tasks",
+        "Record SD-100 non-live development completion"
       ]
     }
   },
