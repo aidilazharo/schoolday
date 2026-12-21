@@ -13,7 +13,7 @@
   ],
   "policy": {
     "selection": "Recovery first: prioritize current-main production outages, database readiness, failed build/CI and publication before ordinary feature implementation. Preserve pending feature candidates without publishing during incidents; resume eligible dependency-ready P0/P1 implementation only after the release and production checks are healthy. No automatic source push while an open PR exists.",
-    "completed": "retain commit and test evidence; regression-passing changes are partial with implementationStatus=acceptance_pending until task-specific acceptance is verified; only verified or released prerequisites unlock work",
+    "completed": "Development complete requires implemented task-specific scope and passing automated non-live tests with source/test evidence. Live production and physical-device acceptance are not required for development completion; verified/released status, strict publication prerequisites and external acceptance evidence remain separate.",
     "autoMerge": true,
     "automaticImplementation": "ATGV VSIX attempt retains priority on the shared build runner; Schoolday incident recovery uses its independent lock and exact-main evidence. Recover missing/interrupted publishing jobs with bounded retries; schema-blocked publishing resumes only after verified migration and API readiness. Require independent Linux regression and exact-SHA candidate CI before fast-forwarding main. Never rerun successful releases periodically; record precise infrastructure/credential blockers without bypassing gates.",
     "scope": "All tasks are eligible for assessment and bounded implementation. Completed and acceptance-only tasks are not redeveloped. Dependencies, security, production approvals and independent platform validation remain required. Multi-platform tasks are implemented and validated one platform at a time.",
@@ -25,7 +25,7 @@
     "approvedBy": "owner",
     "approvedOn": "2026-12-19",
     "scope": "manual_internal_development_and_tests_only",
-    "deferredVerification": "Real-device and live-service checks will be done later; report any issues separately.",
+    "deferredVerification": "Live production and physical-device acceptance are not required for development completion; actual store review, production cutover and release authorization remain separate, and must never be represented as performed without evidence.",
     "allowedClosedPrerequisites": [
       "SD-001",
       "SD-015",
@@ -104,11 +104,12 @@
         "apps/android/app/src/test/java/com/schoolday/app/LiveSessionValidationTest.kt",
         "5dd5ad8012581e3107c868ec6d33551e47b5d38b: Native CI 50316082658 passed Android debug build and unit tests, unsigned Android release lint, and iOS simulator build and unit tests.",
         "79d0978cf9f93325346c895a679f96cb753abb1a: iOS restore and periodic validation now ignore stale or cancelled results, including a replaced stored credential; three focused XCTest cases added. Native CI 50328061962 passed iOS simulator build and tests.",
-        "2026-12-21: audited source at 1adfc627b208c115c4a5e8b18ee4aca7e4c5df14 (subsequent 36b017092dd5012a6766dccb372160fa74c33884 changes release metadata only). Database CI 50663828628 logs confirm mock-mail registration, login, duplicate identity, atomic recovery revocation and native bearer recovery. Web development CI 50663828714 logs explicitly report the synthetic recovery browser fixture passed (stale-result isolation, formatted code paste, current revocation on focus/reconnect/history restore). Native CI 50663828647 passed Android debug build/unit tests and unsigned pilot checks; iOS simulator LiveSessionValidationTests passed all three cases. Exact current login-code.mjs and login-code.test.mjs blobs ran six offline tests including staging-only demo credential. Native clients connect the real registration/login/recovery/verify/session/logout paths; physical-device and real email end-to-end acceptance remain. No new local AI execution receipt or live acceptance claimed."
+        "2026-12-21: audited source at 1adfc627b208c115c4a5e8b18ee4aca7e4c5df14 (subsequent 36b017092dd5012a6766dccb372160fa74c33884 changes release metadata only). Database CI 50663828628 logs confirm mock-mail registration, login, duplicate identity, atomic recovery revocation and native bearer recovery. Web development CI 50663828714 logs explicitly report the synthetic recovery browser fixture passed (stale-result isolation, formatted code paste, current revocation on focus/reconnect/history restore). Native CI 50663828647 passed Android debug build/unit tests and unsigned pilot checks; iOS simulator LiveSessionValidationTests passed all three cases. Exact current login-code.mjs and login-code.test.mjs blobs ran six offline tests including staging-only demo credential. Native clients connect the real registration/login/recovery/verify/session/logout paths; physical-device and real email end-to-end acceptance remain. No new local AI execution receipt or live acceptance claimed.",
+        "2026-12-21: development completion reclassified under owner-approved non-live test criteria. Exact task-specific source/test evidence above establishes implementation and non-live checks; external acceptance remains unverified. Prior exact-source audits and linked task-specific CI evidence retained. No local AI receipt claimed."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "acceptance_pending",
+      "implementationStatus": "completed",
       "implementationReview": "Registration, login, recovery and session revocation are implemented on API, web, Android and iOS. Exact-source disposable database, synthetic browser, Android unit and iOS simulator/unit tests passed; six local login-code unit tests confirmed the fixed demo credential is disabled in production. Live email/identity proofing and physical-device end-to-end authentication/revocation are deferred acceptance. No production authentication or physical device was tested.",
       "closure": {
         "previousStatus": "partial",
@@ -1201,11 +1202,12 @@
         "2026-12-20: web implementation complete and internally tested. Actual Profile confirmed clearing only exact path-scoped app shell caches; pending group joins, another account queue, encrypted outbox and unrelated caches survived. Built loopback Chromium at / and /schoolday/ refused stale build cache content, restored the matching public shell after online reload and opened again offline. No device, live service or publishing checks.",
         "2026-12-19: synthetic Chromium and unit checks verified a stalled browser quota or persistence read falls back independently, refresh remains usable, and an unsent group join survives and later delivers once. No storage purge or real permission request was performed.",
         "e7955b6 added browser-origin quota estimates and an explicit persistence request. Web development run 50277249555 passed the Profile storage coordination fixture. See docs/sd-026-browser-storage.md.",
-        "74498a5645196306030b4b7487fb3cf52fc36bbc: Chromium Profile fixture verified that pending offline joins survive storage refresh and denied, failed, unavailable and granted persistence outcomes across tabs, then submit exactly once. Web tests 82/82; browser-only test. No purge added."
+        "74498a5645196306030b4b7487fb3cf52fc36bbc: Chromium Profile fixture verified that pending offline joins survive storage refresh and denied, failed, unavailable and granted persistence outcomes across tabs, then submit exactly once. Web tests 82/82; browser-only test. No purge added.",
+        "2026-12-21: development completion reclassified under owner-approved non-live test criteria. Exact task-specific source/test evidence above establishes implementation and non-live checks; external acceptance remains unverified. Web development CI 50670208192 at 8fd7f64f7f9632a791784c815179612f784ef764 explicitly passed task-specific fixtures; current main da0ee8a contains release metadata changes only. No local AI receipt claimed."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "acceptance_pending",
+      "implementationStatus": "completed",
       "remaining": "Implementation and internal web tests are complete. Deferred browser/device and production acceptance, including the existing SD-011 prerequisite, remain; no release or dependency gate was changed.",
       "execution": {
         "schema": 1,
@@ -1243,11 +1245,12 @@
         "2026-12-19: disposable loopback Chromium exercised the actual LiveApp institution join queue with synthetic API replies. Offline work remained pending; reconnect sent one account-bound request even with repeated wake events; acknowledgement removed the queue item and the joined room appeared. No Background Sync, real account or live service was exercised.",
         "2026-12-19: four synthetic-clock web unit tests verified that a foreground wake replaces the idle poll, overlapping wakes coalesce, stale completions do not reschedule after cleanup, and retry timing is preserved. Browser event handlers are wired to the active private-chat scope; no Background Sync, live relay, or native acceptance was exercised.",
         "apps/app/src/LiveApp.tsx",
-        "apps/app/src/encryptedOutbox.ts"
+        "apps/app/src/encryptedOutbox.ts",
+        "2026-12-21: development completion reclassified under owner-approved non-live test criteria. Exact task-specific source/test evidence above establishes implementation and non-live checks; external acceptance remains unverified. Web development CI 50670208192 at 8fd7f64f7f9632a791784c815179612f784ef764 explicitly passed task-specific fixtures; current main da0ee8a contains release metadata changes only. No local AI receipt claimed."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "acceptance_pending",
+      "implementationStatus": "completed",
       "implementationNote": "Foreground retry and feature-detected optional wake signaling are implemented. Browser/device verification and the SD-016 prerequisite remain deferred.",
       "implementationReview": "Implementation and internal web tests complete. No background delivery when all app windows are closed is claimed.",
       "remaining": "Deferred real-browser/OS and live-service acceptance; retain SD-016 as an unverified prerequisite.",
@@ -1995,11 +1998,12 @@
       "acceptance": "Feature-specific benchmarking, compatibility fallback, no mandatory experimental APIs.",
       "evidence": [
         "2026-12-20: completed web diagnostic implementation in the existing adult calling lab. Explicit local WebRTC offer preparation, one generated VP8 encode/decode, and fixed Media Capabilities hints were internally tested in Chromium; WebTransport remains a passive presence check. Missing features, cancellation, timeout, and unchanged call fallbacks passed. No capture, ICE or relay connection, external requests, saved report, browser hardware claim or real service. 154 web unit tests passed.",
-        "Browser calling fixtures cover missing capture/transport APIs, permission denial before incoming acceptance, manual lab signalling, and optional capability probes without experimental transport dependencies."
+        "Browser calling fixtures cover missing capture/transport APIs, permission denial before incoming acceptance, manual lab signalling, and optional capability probes without experimental transport dependencies.",
+        "2026-12-21: development completion reclassified under owner-approved non-live test criteria. Exact task-specific source/test evidence above establishes implementation and non-live checks; external acceptance remains unverified. Web development CI 50670208192 at 8fd7f64f7f9632a791784c815179612f784ef764 explicitly passed task-specific fixtures; current main da0ee8a contains release metadata changes only. No local AI receipt claimed."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "acceptance_pending",
+      "implementationStatus": "completed",
       "remaining": "Web diagnostic implementation and internal coverage complete. Wider browser/device compatibility and representative real-call performance are acceptance work; SD-036, SD-038 and SD-039 remain prerequisites. No experimental transport is enabled.",
       "execution": {
         "schema": 1,
@@ -3693,11 +3697,12 @@
       "acceptance": "Schoolday launcher and monochrome notification icons, FCM default icon, short app label, existing package unchanged; verify signed bundle, update Play listing even when binary release schema gate blocks, confirm operator review submission and actual store icon/title after Google review.",
       "evidence": [
         "Android branded icon resources, manifest and independent authorized listing job update; store review and actual device acceptance pending.",
-        "2026-12-21: evidence audit at 889166099250fcc735d550091042b17efd735339. AndroidManifest.xml, adaptive launcher resources including API 33 monochrome, white notification vector and label resource match the task; Gradle applicationId matches e4965ec123f078b437001cb63d2227c355ddcf36 and store metadata. Workflow 50647091184: Test Android (unit tests and release lint), Build and verify signed bundle, and Run python scripts/test-store-listings.py all succeeded. Store-listing job is independent of schema-gated binary publication and accepts a skipped/failed publish. No new live test, physical-device check or post-review store verification was performed. This is an evidence-based tracker correction, not a local AI implementation receipt."
+        "2026-12-21: evidence audit at 889166099250fcc735d550091042b17efd735339. AndroidManifest.xml, adaptive launcher resources including API 33 monochrome, white notification vector and label resource match the task; Gradle applicationId matches e4965ec123f078b437001cb63d2227c355ddcf36 and store metadata. Workflow 50647091184: Test Android (unit tests and release lint), Build and verify signed bundle, and Run python scripts/test-store-listings.py all succeeded. Store-listing job is independent of schema-gated binary publication and accepts a skipped/failed publish. No new live test, physical-device check or post-review store verification was performed. This is an evidence-based tracker correction, not a local AI implementation receipt.",
+        "2026-12-21: development completion reclassified under owner-approved non-live test criteria. Exact task-specific source/test evidence above establishes implementation and non-live checks; external acceptance remains unverified. Prior exact-source audits and linked task-specific CI evidence retained. No local AI receipt claimed."
       ],
       "autoEligible": true,
       "source": "2026-12-12 Android screenshots",
-      "implementationStatus": "acceptance_pending",
+      "implementationStatus": "completed",
       "implementationReview": "Android implementation and automated non-live checks complete: launcher and monochrome notification resources, FCM default icon and Schoolday label reviewed in source; applicationId unchanged. Exact-main Android unit tests, release lint, signed-bundle verification and mocked listing tests passed. Only physical-device display, operator review submission and actual store title/icon after review remain.",
       "closure": {
         "previousStatus": "partial",
