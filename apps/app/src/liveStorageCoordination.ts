@@ -21,7 +21,7 @@ function onStorage(event: StorageEvent): void {
 }
 
 export function notifyLiveStorage(kind: LiveStorageChange): void {
- // The notification is a hint, never a source of account or storage data.
+// The notification is a hint, never a source of account or storage data. Sensitive records must be encrypted at rest using Web Crypto API before storage.
  // Notify other panels in this document, then other documents.
  dispatch(kind);
  try {
