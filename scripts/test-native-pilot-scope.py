@@ -351,6 +351,31 @@ class NativePilotScope(unittest.TestCase):
             self.assertEqual(result.returncode,1)
             self.assertIn('Cannot read iOS entitlements',result.stderr)
 
+    def test_native_pilot_submenus_match_web_and_guard_navigation(self):
+        web=(ROOT/'apps/app/src/LiveApp.tsx').read_text()
+        modules=(ROOT/'apps/app/src/liveModuleIds.ts').read_text()
+        ready=re.search(r"const ready=\[([^\]]+)\]\.includes\(m\.id\)",web)
+        self.assertIsNotNone(ready)
+        expected=set(re.findall(r"'([^']+)'",ready.group(1)))|{'Rankings'}
+        for name in ('awardModules','meModules','learnModules'):
+            match=re.search(r"export const "+name+r"=\[([^\]]+)\] as const",modules)
+            self.assertIsNotNone(match)
+            expected.update(re.findall(r"'([^']+)'",match.group(1)))
+        android=(ANDROID/'LivePilotNavigation.kt').read_text()
+        ios=(IOS/'LivePilotNavigation.swift').read_text()
+        for policy,pattern in ((android,r'destinations = setOf\(([^)]+)\)'),(ios,r'destinations: Set<String> = \[([^\]]+)\]')):
+            route_set=re.search(pattern,policy)
+            self.assertIsNotNone(route_set)
+            self.assertEqual(set(re.findall(r'"([^"]+)"',route_set.group(1))),expected)
+        self.assertIn('destination in destinations',android)
+        self.assertIn('destinations.contains(destination)',ios)
+        android_ui=(ANDROID/'LiveSchoolday.kt').read_text()
+        ios_ui=(IOS/'LiveSchooldayView.swift').read_text()
+        self.assertIn('fun choose(destination:String){if(!LivePilotNavigation.allows(destination))return;',android_ui)
+        self.assertIn('val available=LivePilotNavigation.allows(m.id)',android_ui)
+        self.assertIn('private func selectSubmenu(_ destination:String){guard LivePilotNavigation.allows(destination) else{return};',ios_ui)
+        self.assertIn('let available=LivePilotNavigation.allows(m.id)',ios_ui)
+
     def test_device_enforcement_remains_disabled(self):
         self.assertRegex((ANDROID/'StudyDeviceControlReadiness.kt').read_text(),r'const val enforcementEnabled\s*=\s*false\b')
         self.assertRegex((IOS/'StudyDeviceControlReadiness.swift').read_text(),r'static let enforcementEnabled\s*=\s*false\b')

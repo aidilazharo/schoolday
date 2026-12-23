@@ -157,7 +157,7 @@ struct LiveSchooldayView: View {
     @State private var menuCategory = "Connect"
     @State private var submenuCategory = "Connect"
     @State private var showSubmenu = false
-    private func selectSubmenu(_ destination:String){menuCategory=submenuCategory;joinedRoomID=nil;page=destination;nearbyEnabled=false;showSubmenu=false}
+    private func selectSubmenu(_ destination:String){guard LivePilotNavigation.allows(destination) else{return};menuCategory=submenuCategory;joinedRoomID=nil;page=destination;nearbyEnabled=false;showSubmenu=false}
     private func returnToSubmenu(){submenuCategory=menuCategory;joinedRoomID=nil;page="Chats";nearbyEnabled=false;showSubmenu=true}
     @State private var menuOpen = false
     @State private var target = ""
@@ -497,7 +497,7 @@ struct LiveSchooldayView: View {
                                     VStack(alignment:.leading,spacing:4){
                                         if submenuCategory=="Achievements"{Button{selectSubmenu("Rankings")}label:{HStack{Label("Top 10 rankings",systemImage:"trophy");Spacer()}.frame(minHeight:44)};Divider()}
                                         ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18).filter{!["Institutions","Private"].contains($0.id) || submenuCategory != "Connect"}){m in
-                                            let available=m.id=="Chats" || m.id=="Institutions" || m.id=="Profile" || m.id=="Quiz" || m.id=="Games" || m.id=="Calls" || m.id=="Friends" || liveAwardModules.contains(m.id) || liveMeModules.contains(m.id) || liveLearnModules.contains(m.id)
+                                            let available=LivePilotNavigation.allows(m.id)
                                             Button{selectSubmenu(m.id)}label:{HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text(available ? (["Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"][m.id] ?? "Open"): "In development").font(.caption).foregroundStyle(Color.black.opacity(0.55))}.frame(minHeight:44).contentShape(Rectangle())}.disabled(!available)
                                             Divider()
                                         }
