@@ -1,0 +1,58 @@
+// Render the signed-in Games entry with a local match service, no credentials.
+import assert from 'node:assert/strict';
+import {build} from 'esbuild';
+import {chromium} from 'playwright';
+
+const browser=await chromium.launch({executablePath:process.env.SCHOOLDAY_TEST_CHROMIUM,
+ args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
+try {
+ for(const enabled of [false,true]){
+  const {outputFiles}=await build({
+   stdin:{contents:`
+    import {createRoot} from 'react-dom/client';
+    import {LiveTicTacToe} from './src/LiveTicTacToe';
+    window.calls=[];
+    async function request(path){
+     window.calls.push(path);
+     return {balance:17,games:[{id:'12345678',result:'X',board:Array(9).fill('')}]};
+    }
+    createRoot(document.body).render(<LiveTicTacToe token="fixture" request={request}/>);
+   `,resolveDir:process.cwd(),loader:'tsx'},
+   define:{'import.meta.env.VITE_SCHOOLDAY_OFFLINE_WORLD':JSON.stringify(String(enabled))},
+   bundle:true,write:false,outfile:'entry.js',jsx:'automatic',minify:true,
+  });
+  const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
+  page.setDefaultTimeout(15000);
+  const errors=[];
+  page.on('pageerror',error=>errors.push(error.message));
+  await page.route('**/*',route=>route.request().url()==='https://schoolday.test/'
+   ?route.fulfill({contentType:'text/html',body:'<!doctype html><body></body>'})
+   :route.abort());
+  await page.goto('https://schoolday.test/');
+  await page.context().setOffline(true);
+  for(const file of outputFiles){
+   if(file.path.endsWith('.css'))await page.addStyleTag({content:file.text});
+   else await page.addScriptTag({content:file.text});
+  }
+  const history=page.getByLabel('My games');
+  await history.waitFor();
+  const play=page.getByRole('button',{name:'Play Schoolday World offline'});
+  assert.equal(await play.count(),Number(enabled));
+  if(enabled){
+   await play.tap();
+   await page.getByText(/^WebGL [12]$/).waitFor();
+   await page.getByRole('button',{name:'Practice obstacle course'}).tap();
+   await page.getByRole('group',{name:'World movement controls'}).waitFor();
+   await page.setViewportSize({width:1180,height:820});
+   assert.equal(await history.count(),0);
+   await page.getByRole('button',{name:'Back to Tic-tac-toe'}).tap();
+   await history.waitFor();
+  }
+  assert.match(await history.textContent(),/Completed/);
+  assert.match(await page.locator('strong').first().textContent(),/17/);
+  assert.ok(await page.evaluate(()=>window.calls.every(path=>path==='/v1/auth/games/tic/list')));
+  assert.deepEqual(errors,[]);
+  await page.close();
+ }
+ console.log('Live Games World launcher, local practice, history, balance and rollback passed.');
+} finally { await browser.close(); }

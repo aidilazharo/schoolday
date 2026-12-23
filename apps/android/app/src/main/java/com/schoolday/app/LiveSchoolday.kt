@@ -320,6 +320,11 @@ import java.util.UUID
         }else if(activeSession!=null&&(page=="Calls"||page=="Friends")){
             key(activeSession.id,page){LiveConnect(page,activeSession.token,Modifier.weight(1f),onPrivate={page="Private"}){returnToSubmenu()}}
         }else if(activeSession!=null&&page=="Games"){
+            if(BuildConfig.DEBUG && BuildConfig.OFFLINE_WORLD_STAGED){
+                Button(onClick={
+                    context.startActivity(android.content.Intent().setClassName(context,"com.schoolday.app.WorldLabActivity"))
+                }) { Text("Play Schoolday World offline") }
+            }
             LiveTicTacToe(activeSession.token,Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Notifications"){
             key(activeSession.id){LiveNotifications(activeSession.token,Modifier.weight(1f)){page="Profile"}}

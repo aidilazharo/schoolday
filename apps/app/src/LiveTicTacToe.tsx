@@ -1,8 +1,22 @@
-import {useEffect,useRef,useState} from 'react';
+import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 type Game={id:string;board:string[];turn:string;result:string|null;revision:number;ready:boolean;mark:string};
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 const root='/v1/auth/games/tic';
-export function LiveTicTacToe({token,request}:{token:string;request:Request}){
+const OfflineWorld=import.meta.env.VITE_SCHOOLDAY_OFFLINE_WORLD==='true'
+ ? lazy(()=>import('./OfflineWorld')) : null;
+
+export function LiveTicTacToe(props:{token:string;request:Request}){
+ const [playing,setPlaying]=useState(false);
+ if(!OfflineWorld)return <Matches {...props}/>;
+ return <>
+  <button type="button" onClick={()=>setPlaying(value=>!value)}>
+   {playing?'Back to Tic-tac-toe':'Play Schoolday World offline'}
+  </button>
+  {playing?<Suspense fallback={<p>Opening Schoolday World…</p>}><OfflineWorld/></Suspense>:<Matches {...props}/>}
+ </>;
+}
+
+function Matches({token,request}:{token:string;request:Request}){
  const [games,setGames]=useState<Game[]>([]),[selected,setSelected]=useState(''),[code,setCode]=useState(''),[balance,setBalance]=useState<number|null>(null),[error,setError]=useState(''),[busy,setBusy]=useState(false);
  const lock=useRef(false),pendingCreate=useRef(''),refreshVersion=useRef(0);
  const game=games.find(g=>g.id===selected);

@@ -296,7 +296,16 @@ struct LiveSchooldayView: View {
             } else if let session, page == "Calls" || page == "Friends" {
                 LiveConnectView(mode:page,token:session.token,onBack:{returnToSubmenu()},onPrivate:{page="Private"}).id(session.user.id+page)
             } else if let session, page == "Games" {
-                LiveTicTacToeView(token:session.token,balance:$learningBalance)
+                VStack {
+                    #if DEBUG
+                    if let document = Bundle.main.url(forResource:"OfflineWorld",withExtension:"html") {
+                        NavigationLink("Play Schoolday World offline") {
+                            OfflineWorldView(document:document).navigationTitle("Schoolday World")
+                        }
+                    }
+                    #endif
+                    LiveTicTacToeView(token:session.token,balance:$learningBalance)
+                }
             } else if let session, page=="Notifications" {
                 LiveNotificationsView(token:session.token,onBack:{page="Profile"},isCurrentSession:{self.session?.token==session.token}).id(session.user.id)
             } else if let session, liveLearnModules.contains(page) {

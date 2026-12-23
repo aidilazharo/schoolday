@@ -21,7 +21,7 @@ export function createWorldIOSDocument(files){
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'sha256-${hash}'; style-src 'unsafe-inline'; connect-src 'none'; object-src 'none'; base-uri 'none'; form-action 'none'">
-<title>Schoolday World iOS packaging fixture</title>
+<title>Schoolday World</title>
 <style>${css}</style>
 </head>
 <body>

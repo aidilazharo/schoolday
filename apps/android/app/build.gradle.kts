@@ -21,6 +21,7 @@ android {
     namespace = "com.schoolday.app"
     compileSdk = 36
     defaultConfig {
+        buildConfigField("boolean", "OFFLINE_WORLD_STAGED", (worldLabAssets != null).toString())
         if (worldLabAssets != null) testInstrumentationRunner = "com.schoolday.app.WorldLabInstrumentation"
         buildConfigField("boolean", "SCHOOLDAY_BILLING_SANDBOX", (providers.environmentVariable("SCHOOLDAY_BILLING_SANDBOX").orNull == "true").toString())
         applicationId = "com.schoolday.aidilazhar"

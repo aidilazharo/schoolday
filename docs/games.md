@@ -43,7 +43,7 @@ previous explicit save. **Forget saved checkpoint** removes that save without
 changing current play. An invalid or unavailable save never changes current
 practice and does not fall back to any network service.
 
-The private web lab starts a renderer benchmark only while the canvas is visible. If the page or canvas leaves view while an initial battery sample is pending, the run is rejected without resetting the quest. Android and iOS do not bundle the World renderer or its benchmark yet; their existing game launchers are unchanged.
+The private web lab starts a renderer benchmark only while the canvas is visible. If the page or canvas leaves view while an initial battery sample is pending, the run is rejected without resetting the quest. Internal native builds can bundle this renderer. The signed-in Games screen retains Tic-Tac-Toe.
 
 ## Internal Android and iOS asset handoff
 
@@ -53,8 +53,7 @@ It builds the local fixture once and stages byte-identical copies under
 `layout.json` names the local entry points. The command refuses to overwrite an
 existing destination. `node scripts/check-world-package.mjs` serves the staged
 copies in local Chromium and checks touch controls and checkpoint restore at
-phone and tablet sizes. Neither app project imports the directories yet; this
-does not produce an APK, an iOS app or a shipping game launcher.
+phone and tablet sizes. The Android debug build consumes the Android copy. The simulator uses the single-file variant below.
 
 ### Android emulator preview (debug only)
 
@@ -69,7 +68,7 @@ does not produce an APK, an iOS app or a shipping game launcher.
    `INSTRUMENTATION_CODE: -1` together.
 3. Run `bash scripts/test-android-world-lab.sh` with JDK 17 or newer for the
    standalone route tests. The preview serves only the three staged assets at
-   an Android-local HTTPS origin. It does not add a launcher, JavaScript bridge,
+   an Android-local HTTPS origin. It adds no JavaScript bridge,
    external connection, account lookup or release assets.
 
 The iOS staging copy is unchanged and is not yet wired to an iOS app target.
@@ -81,7 +80,7 @@ From `apps/app`, run
 destination that does not already exist. This creates one offline HTML file
 with inlined styles and JavaScript, no module downloads, and a content policy
 that allows only its bundled script. It is separate from the multi-file Android
-test package and does not add a source or resource to the iOS app target.
+test package.
 
 `node scripts/check-world-ios-document.mjs` runs the fixture offline from a
 local file in Playwright Chromium and checks touch movement and explicit
@@ -107,3 +106,17 @@ and web-only, and does not change permissions, the relay, or native launchers.
 From `apps/app`, run `SCHOOLDAY_TEST_WORLD_DISABLED=true node scripts/check-world-keyboard.mjs`
 with Playwright Chromium to check the opt-out; omit the variable for ordinary
 World/Fallback coverage. This does not require changing any publishing setting.
+
+## Signed-in Games preview
+
+Choose **Play Schoolday World offline** from Games, then **Practice obstacle course**.
+The preview uses device-local practice data. It receives no login token and awards no points.
+Use Back to return to Tic-Tac-Toe. There is no match cutover.
+
+* Web builds opt in with `VITE_SCHOOLDAY_OFFLINE_WORLD=true`. Omit it to roll back.
+  Run `node scripts/check-live-world.mjs` from `apps/app` with Playwright Chromium.
+* Android debug builds opt in with the staging variable above. Unset it and rebuild to roll back.
+* In a clean simulator checkout, generate the single-file document at
+  `apps/ios/Schoolday/OfflineWorld.html` before XcodeGen. The Debug view loads
+  that file in WKWebView with read access limited to the document. Omit the file
+  and regenerate to roll back. Keep the generated file out of release checkouts.
