@@ -69,13 +69,14 @@ internal object LiveTransport {
         return s.chunked(2).map{it.toInt(16).toByte()}.toByteArray()
     }
     fun newKey()=ByteArray(32).also{SecureRandom().nextBytes(it)}
-    suspend fun request(path:String,body:JSONObject?=null,token:String?=null):JSONObject=withContext(Dispatchers.IO){
+    suspend fun request(path:String,body:JSONObject?=null,token:String?=null,expectedAccount:String?=null):JSONObject=withContext(Dispatchers.IO){
         require(configured()){"Account service is not configured."}
         val con=URL(base+path).openConnection() as HttpsURLConnection
         try {
             con.connectTimeout=20000;con.readTimeout=20000;con.instanceFollowRedirects=false;con.useCaches=false
             con.requestMethod=if(body==null)"GET" else "POST"
             if(token!=null)con.setRequestProperty("Authorization","Bearer "+token)
+            if(expectedAccount!=null)con.setRequestProperty("X-Schoolday-Expected-Account",expectedAccount)
             if(body!=null){con.doOutput=true;con.setRequestProperty("Content-Type","application/json");con.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))}}
             val status=con.responseCode
             val stream=if(status in 200..299)con.inputStream else con.errorStream

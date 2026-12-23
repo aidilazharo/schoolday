@@ -21,6 +21,7 @@ private struct LiveCapabilities: Decodable {
     let privateSync: Bool
     let institutionRooms: Bool?
     let walletSettlement: Bool
+    let deviceLink: Bool?
 }
 private struct LiveServiceHealth: Decodable { let database: String; let authentication: String; let email: String }
 private struct LiveServiceStatus: Decodable { let mode: String; let capabilities: LiveCapabilities; let serviceHealth: LiveServiceHealth? }
@@ -62,12 +63,13 @@ private final class LiveNoRedirect: NSObject, URLSessionTaskDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, willPerformHTTPRedirection response: HTTPURLResponse, newRequest request: URLRequest, completionHandler: @escaping (URLRequest?) -> Void) { completionHandler(nil) }
 }
 private let liveNetwork = URLSession(configuration: .ephemeral, delegate: LiveNoRedirect(), delegateQueue: nil)
-private func liveRequest<T: Decodable>(_ path: String, _ body: [String: Any]? = nil, token: String? = nil) async throws -> T {
+private func liveRequest<T: Decodable>(_ path: String, _ body: [String: Any]? = nil, token: String? = nil, expectedAccount:String? = nil) async throws -> T {
     guard let base = liveURL, let url = URL(string: base.absoluteString.trimmingCharacters(in: CharacterSet(charactersIn: "/")) + path) else { throw LiveError(text: "Account service is not configured.") }
     var req = URLRequest(url: url); req.timeoutInterval = 20
     req.httpMethod = body == nil ? "GET" : "POST"
     if let body { req.httpBody = try JSONSerialization.data(withJSONObject: body); req.setValue("application/json", forHTTPHeaderField: "Content-Type") }
     if let token { req.setValue("Bearer " + token, forHTTPHeaderField: "Authorization") }
+    if let expectedAccount { req.setValue(expectedAccount, forHTTPHeaderField:"X-Schoolday-Expected-Account") }
     let (data, response) = try await liveNetwork.data(for: req)
     guard let response = response as? HTTPURLResponse else { throw LiveError(text: "Service unavailable.") }
     guard (200..<300).contains(response.statusCode) else { throw LiveError(text: (try? JSONDecoder().decode(LiveFailure.self, from: data).error) ?? "Request failed.",status:response.statusCode) }
@@ -331,6 +333,7 @@ struct LiveSchooldayView: View {
                     }
                     Section("Privacy & account"){
                         PrivateProfileControls(token:session.token)
+                        if service?.capabilities.deviceLink == true { NativeDeviceLinks(session:session).id([session.user.id,session.token]) }
                         Button(biometricEnabled ? "Turn off biometric app lock" : "Enable biometric app lock") {
                             verifyAppBiometrics(activate: !biometricEnabled, deactivate: biometricEnabled)
                         }.disabled(biometricContext != nil || (!biometricEnabled && !LiveBiometricLock.available()))
@@ -3648,6 +3651,116 @@ private struct RoomSafetyView: View {
                 Alert(title:Text(action.title),message:Text("This action will be recorded."),
                       primaryButton:.default(Text("Confirm")){ submit(action) },secondaryButton:.cancel())
             }
+        }
+    }
+}
+
+private struct NativeLinkedDevice:Decodable,Identifiable {
+    let id:String
+    let expiresAt:Int64
+    let state:String
+}
+private struct NativeDeviceList:Decodable {
+    let devices:[NativeLinkedDevice]
+    var valid:Bool { devices.count<=200 && Set(devices.map(\.id)).count==devices.count && devices.allSatisfy{NativeDeviceLinkCode.valid($0.id) && $0.expiresAt>0 && ["approved","linked"].contains($0.state)} }
+}
+private struct NativeDeviceApproval:Decodable { let approved:Bool }
+private struct NativeDeviceRevocation:Decodable { let revoked:Bool }
+
+private struct NativeDeviceLinks:View {
+    let session:LiveSession
+    @Environment(\.scenePhase) private var phase
+    @State private var active=true
+    @State private var available=true
+    @State private var generation=UUID()
+    @State private var challenge=""
+    @State private var devices:[NativeLinkedDevice]=[]
+    @State private var notice=""
+    @State private var approving=false
+    @State private var revokeId:String?
+    @State private var confirmRevocation=false
+    @State private var busy=false
+    @State private var operation:Task<Void,Never>?
+    private var ready:Bool{active && available && !busy && phase == .active}
+    var body:some View {
+        if available {
+            VStack(alignment:.leading,spacing:10){
+            Text("Device linking").font(.headline)
+            Text("Use the code on your own signed-out browser. Approval grants access to your signed-in account.").font(.caption)
+            NativeDeviceLinkScanButton(enabled:active && available && !busy,onStart:{challenge="";approving=false;notice=""}){code in
+                guard ready else{return}
+                challenge=code;approving=false;notice="Code scanned. Review and confirm your own device."
+            }
+            SecureField("One-time device-link code",text:$challenge)
+                .textInputAutocapitalization(.never).autocorrectionDisabled().disabled(!ready)
+                .onChange(of:challenge){_,value in if value.count>64{challenge=String(value.prefix(64))};approving=false}
+            Button("Clear code"){challenge="";approving=false}.disabled(!ready || challenge.isEmpty)
+            Button("Review device approval"){approving=true}.disabled(!ready || !NativeDeviceLinkCode.valid(challenge))
+                .alert("Approve own browser?",isPresented:$approving){
+                    Button("Approve my device"){request("approve")}
+                    Button("Cancel",role:.cancel){challenge=""}
+                }message:{Text("You are signed in as "+session.user.email+". Approve only a browser you control.")}
+            Button("Refresh linked devices"){request("list")}.disabled(!ready)
+            ForEach(devices){device in
+                VStack(alignment:.leading){
+                    Text(device.state=="linked" ? "Linked browser":"Pending approved browser")
+                    Text(Date(timeIntervalSince1970:Double(device.expiresAt)/1000).formatted()).font(.caption)
+                    Button("Revoke",role:.destructive){revokeId=device.id;confirmRevocation=true}.disabled(!ready)
+                }
+            }
+            if busy {ProgressView().accessibilityLabel("Working")}
+            if !notice.isEmpty {Text(notice).font(.caption)}
+            // This view owns only its exact account + session; no challenge or device state is stored.
+            }
+                .alert("Revoke this browser?",isPresented:$confirmRevocation){
+                    Button("Confirm revoke",role:.destructive){if let id=revokeId{request("revoke-device",id:id)}}
+                    Button("Cancel",role:.cancel){revokeId=nil}
+                }message:{Text("Only this pending approval or linked browser will be revoked.")}
+                .onAppear{active=true}
+                .onDisappear{active=false;invalidate()}
+                .onChange(of:phase){_,next in if next == .background{invalidate()}}
+        }
+    }
+    private func invalidate(){
+        generation=UUID();operation?.cancel();operation=nil;busy=false;challenge="";approving=false;revokeId=nil;confirmRevocation=false;devices=[];notice=""
+    }
+    @MainActor private func request(_ action:String,id:String=""){
+        guard ready else{return}
+        let body:[String:Any]
+        switch action {
+        case "approve":
+            guard NativeDeviceLinkCode.valid(challenge) else{return}
+            body=["challenge":challenge,"confirm":true]
+        case "revoke-device":
+            guard NativeDeviceLinkCode.valid(id),devices.contains(where:{$0.id==id}) else{return}
+            body=["id":id,"confirm":true]
+        case "list":body=[:]
+        default:return
+        }
+        approving=false;revokeId=nil;confirmRevocation=false;challenge="";busy=true;notice=""
+        let ticket=generation
+        operation=Task { @MainActor in
+            func valid()->Bool{!Task.isCancelled && active && available && generation==ticket}
+            defer{if generation==ticket{busy=false;operation=nil}}
+            do{
+                let service:LiveServiceStatus=try await liveRequest("/v1/auth/status")
+                guard valid() else{return}
+                guard service.capabilities.deviceLink==true else{available=false;devices=[];challenge="";return}
+                if action=="approve"{
+                    let result:NativeDeviceApproval=try await liveRequest("/v1/auth/device-link/approve",body,token:session.token,expectedAccount:session.user.id)
+                    guard result.approved else{throw LiveError(text:"Approval unavailable.")}
+                    guard valid() else{return}
+                    notice="Approval recorded. Complete sign-in on your other browser."
+                }else if action=="revoke-device"{
+                    let result:NativeDeviceRevocation=try await liveRequest("/v1/auth/device-link/revoke-device",body,token:session.token,expectedAccount:session.user.id)
+                    guard result.revoked else{throw LiveError(text:"Revocation unavailable.")}
+                    guard valid() else{return}
+                    notice="Linked browser or pending approval revoked."
+                }
+                let result:NativeDeviceList=try await liveRequest("/v1/auth/device-link/list",[:],token:session.token,expectedAccount:session.user.id)
+                guard result.valid else{throw LiveError(text:"Device list unavailable.")}
+                if valid(){devices=result.devices}
+            }catch{if valid(){devices=[];notice=notice.isEmpty ? "Unable to complete device linking. Refresh and try again.":notice+" Unable to refresh list."}}
         }
     }
 }

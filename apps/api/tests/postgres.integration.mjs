@@ -1241,7 +1241,7 @@ test('device linking requires matching approval and browser, survives no replay 
   const registration=await call('register',{email,fullName:'Link Tester',nric:'900101010087',adult:true,consent:true});
   const login=await call('verify',{requestId:registration.data.requestId,code});
   assert.equal(login.status,200);
-  const auth={authorization:'Bearer '+login.data.token};
+  const auth={authorization:'Bearer '+login.data.token,'x-schoolday-expected-account':login.data.user.id};
   const approve=(link,headers=auth,confirm=true)=>call('device-link/approve',{challenge:link.data.challenge,confirm},headers);
   const redeem=(link,browser=link)=>call('device-link/redeem',{challenge:link.data.challenge},{...web,cookie:browser.cookie.split(';')[0]});
   const link=await start(),other=await start('other@example.invalid');
@@ -1250,6 +1250,7 @@ test('device linking requires matching approval and browser, survives no replay 
   assert.equal((await approve(other)).status,400);
   assert.equal((await approve(link,{})).status,401);
   assert.equal((await approve(link,auth,false)).status,400);
+  assert.equal((await approve(link,{...auth,'x-schoolday-expected-account':'wrong-account'})).status,400);
   assert.equal((await redeem(link)).status,400);
   const browserFor=browser=>({...web,cookie:browser.cookie.split(';')[0]});
   const status=(link,browser=link)=>call('device-link/status',{challenge:link.data.challenge},browserFor(browser));
@@ -1286,6 +1287,7 @@ test('device linking requires matching approval and browser, survives no replay 
   const deviceId=approvedDevices[0].id;
   assert.equal((await call('device-link/revoke-device',{id:deviceId,confirm:true},{...web,cookie:winner.cookie.split(';')[0]})).status,400);
   assert.equal((await call('device-link/revoke-device',{id:deviceId,confirm:false},auth)).status,400);
+  assert.equal((await call('device-link/revoke-device',{id:deviceId,confirm:true},{...auth,'x-schoolday-expected-account':'wrong-account'})).status,400);
   assert.equal((await redeem(link)).status,400);
   const expired=await start(),pending=await start();
   assert.equal((await approve(expired)).status,200);

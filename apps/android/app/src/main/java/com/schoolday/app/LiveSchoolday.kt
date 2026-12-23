@@ -414,6 +414,7 @@ import java.util.UUID
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("Preferences",style=MaterialTheme.typography.titleMedium);NotificationEntry(s.token){page="Notifications"};HorizontalDivider();TextButton(onClick={menuCategory="Connect";joinedRoomId="";page="Chats"},modifier=Modifier.fillMaxWidth()){Text("Chats",Modifier.weight(1f));Text("›")};HorizontalDivider();TextButton(onClick={menuCategory="Achievements";page="Rankings"},modifier=Modifier.fillMaxWidth()){Text("Rankings",Modifier.weight(1f));Text("›")}}}
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){
                 Text("Privacy & account",style=MaterialTheme.typography.titleMedium);PrivateProfileControls(s.token)
+                if(capabilities?.opt("deviceLink")==true)key(s.id,s.token){NativeDeviceLinks(s)}
                 OutlinedButton(onClick={verifyBiometrics(activate=!lockEnabled,deactivate=lockEnabled)},enabled=lockPrompt==null && (lockEnabled || LiveBiometricLock.available(context))){
                     Text(if(lockEnabled) "Turn off biometric app lock" else "Enable biometric app lock")
                 }
