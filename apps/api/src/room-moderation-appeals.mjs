@@ -8,18 +8,18 @@ const activeMember=`FROM institution_rooms r
   JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$1 AND m.active`;
 const restrictedRoom='r.id=$2 AND r.active AND NOT r.community_group';
 const moderator=`${restrictedRoom} AND m.role='administrator' AND NOT m.community_admin_retired`;
-const readySql=`SELECT count(*)=4 AND COALESCE(bool_and(
+// Check both table and column grants on every request, including after a role change.
+export const moderationReadySql=`SELECT COALESCE(bool_and(
   COALESCE(has_table_privilege(current_user,relation,'SELECT'),false)
-  AND (NOT new_table OR (
-    COALESCE(has_table_privilege(current_user,relation,'INSERT'),false)
-    AND NOT COALESCE(has_table_privilege(current_user,relation,'UPDATE,DELETE,TRUNCATE'),false)
-  ))),false) AS ready
-  FROM (VALUES
-    (to_regclass('public.institution_message_reports'),false),
-    (to_regclass('public.institution_moderator_decisions'),false),
-    (to_regclass('public.institution_moderation_appeals'),true),
-    (to_regclass('public.institution_appeal_decisions'),true)
-  ) tables(relation,new_table)`;
+  AND COALESCE(has_table_privilege(current_user,relation,'INSERT'),false)
+  AND NOT has_any_column_privilege(current_user,relation,'UPDATE,REFERENCES')
+  AND NOT has_table_privilege(current_user,relation,'DELETE,TRUNCATE,TRIGGER')
+),false) AS ready
+FROM (
+  SELECT to_regclass(name) AS relation FROM unnest($1::text[]) AS names(name)
+) tables`;
+export const reportTables=['public.institution_message_reports','public.institution_moderator_decisions'];
+const appealTables=[...reportTables,'public.institution_moderation_appeals','public.institution_appeal_decisions'];
 const reviewerScope='q.reporter_id<>m.user_id AND x.sender_id<>m.user_id AND d.moderator_id<>m.user_id';
 
 export async function roomAppealsRoute({path,req,res,user,pool,one,body,rate,send,fail,clock}){
@@ -28,7 +28,7 @@ export async function roomAppealsRoute({path,req,res,user,pool,one,body,rate,sen
   const [,room,id]=own||review,uid=user.id;
   if(req.method!==(id?'POST':'GET'))fail(405,'Method not allowed');
   await rate('rooms:moderation-appeals:'+uid,120);
-  if(!(await one(pool,readySql,[]))?.ready)fail(503,'Institution moderation appeals unavailable');
+  if(!(await one(pool,moderationReadySql,[appealTables]))?.ready)fail(503,'Institution moderation appeals unavailable');
 
   if(own&&id){
     const {reason}=await body(req);

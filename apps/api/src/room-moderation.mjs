@@ -1,6 +1,6 @@
 import {randomUUID} from 'node:crypto';
 import {visibleToMember} from './room-message-actions.mjs';
-import {roomAppealsRoute} from './room-moderation-appeals.mjs';
+import {roomAppealsRoute,moderationReadySql,reportTables} from './room-moderation-appeals.mjs';
 
 const uuid='[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const submitPath=new RegExp('^/v1/rooms/([a-zA-Z0-9_-]{1,100})/messages/('+uuid+')/report$');
@@ -16,24 +16,13 @@ const moderatorCases=`${activeMember}
   JOIN institution_room_messages x ON x.room_id=r.id AND x.sender_id<>m.user_id
   JOIN institution_message_reports q ON q.message_id=x.id AND q.reporter_id<>m.user_id`;
 
-async function schemaReady(pool){
-  const {rows:[row]}=await pool.query(`SELECT
-    COALESCE(has_table_privilege(current_user,to_regclass('public.institution_message_reports'),'SELECT'),false)
-    AND COALESCE(has_table_privilege(current_user,to_regclass('public.institution_message_reports'),'INSERT'),false)
-    AND COALESCE(has_table_privilege(current_user,to_regclass('public.institution_moderator_decisions'),'SELECT'),false)
-    AND COALESCE(has_table_privilege(current_user,to_regclass('public.institution_moderator_decisions'),'INSERT'),false)
-    AND NOT COALESCE(has_table_privilege(current_user,to_regclass('public.institution_moderator_decisions'),'UPDATE,DELETE,TRUNCATE'),false)
-    AS ready`);
-  return row?.ready===true;
-}
-
 export async function roomModerationRoute({path,req,res,user,pool,one,body,rate,send,fail,clock}){
   const submit=submitPath.exec(path), queue=queuePath.exec(path);
   if(!submit&&!queue)return roomAppealsRoute({path,req,res,user,pool,one,body,rate,send,fail,clock});
   const room=(submit||queue)[1], reportId=queue?.[2], uid=user.id;
   if(req.method!==(submit||reportId?'POST':'GET'))fail(405,'Method not allowed');
   await rate('rooms:moderation:'+(submit?'submit':reportId?'decision':'list')+':'+uid,submit?12:120);
-  if(!await schemaReady(pool))fail(503,'Institution moderation unavailable');
+  if(!(await one(pool,moderationReadySql,[reportTables]))?.ready)fail(503,'Institution moderation unavailable');
 
   if(submit){
     const {reason}=await body(req);
