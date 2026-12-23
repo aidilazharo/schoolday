@@ -1,3 +1,4 @@
+import {deviceLink} from './device-links.mjs';
 import {parseRoomHistoryCacheIds,parseRoomHistoryCursor,readInstitutionHistoryPage,reconcileRoomHistoryCache} from './institution-history.mjs';
 import {parseChatDeltaCursor,parseChatHistoryCursor,readChatDelta,readChatHistoryPage} from './chat-history.mjs';
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
@@ -47,7 +48,7 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,profileCopyEnabled=false,supportDiagnosticsEnabled=false,classNoticeEnabled=false}){
+export function createAccountRoutes({deviceLinkEnabled=false,pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,profileCopyEnabled=false,supportDiagnosticsEnabled=false,classNoticeEnabled=false}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
@@ -351,6 +352,7 @@ export function createAccountRoutes({pool,secret,sendCode,allowedEmails=[],origi
         return await (path.startsWith('/v1/auth/payments')?paymentRoute:path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage,directory,lockAccount,supportDiagnosticsEnabled,currentDigest:digest('session',match[1])});
       }
       if(req.method!=='POST')fail(405,'Method not allowed');
+      if(deviceLinkEnabled===true&&path.startsWith('/v1/auth/device-link/'))return await deviceLink({path,req,res,body,fail,send,webClient,sessionMatch,emailOf,rate,transaction,one,clock,digest,eligible,lockAccount,cookie,sessionAge:SESSION_AGE});
       if(path==='/v1/auth/register'||path==='/v1/auth/login'||path==='/v1/auth/recover'){
         const b=await body(req),email=emailOf(b.email),kind=path.slice('/v1/auth/'.length);
         if(kind==='register'&&!registrationEnabled)fail(403,'New account registration is currently closed.');
