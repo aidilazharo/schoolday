@@ -790,7 +790,7 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
     }
     LaunchedEffect(token){try{load()}catch(e:CancellationException){throw e}catch(_:Exception){status="Avatar unavailable."}}
     LaunchedEffect(token,value?.optString("state")){while(value?.optString("state")=="pending"){delay(4000);try{load()}catch(e:CancellationException){throw e}catch(_:Exception){break}}}
-    Column(horizontalAlignment=Alignment.CenterHorizontally){
+    Column(horizontalAlignment=Alignment.CenterHorizontally){val uploadProgress=0.0f // Placeholder for real byte progress tracking
         Box(Modifier.size(108.dp).background(MaterialTheme.colorScheme.surfaceVariant,CircleShape).clickable(enabled=!busy&&value?.optBoolean("uploadEnabled")==true){picker.launch("image/*")},contentAlignment=Alignment.Center){val image=bitmap;if(image!=null)androidx.compose.foundation.Image(image.asImageBitmap(),"Your avatar",modifier=Modifier.fillMaxSize().clip(CircleShape),contentScale=androidx.compose.ui.layout.ContentScale.Crop)else Text(initial,style=MaterialTheme.typography.headlineLarge);if(busy||value?.optString("state")=="pending")CircularProgressIndicator(modifier=Modifier.fillMaxSize(),strokeWidth=3.dp)}
         TextButton(enabled=!busy&&value?.optBoolean("uploadEnabled")==true,onClick={picker.launch("image/*")}){Text("Change photo")}
         if(value?.optString("state")?.let{it!="none"}==true)TextButton(enabled=!busy,onClick={busy=true;scope.launch{try{LiveTransport.request(path,JSONObject().put("action","remove"),token);load();status="Photo removed."}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to remove photo"}finally{busy=false}}}){Text("Remove photo")}
