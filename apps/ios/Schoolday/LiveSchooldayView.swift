@@ -159,6 +159,20 @@ struct LiveSchooldayView: View {
     @State private var menuCategory = "Connect"
     @State private var submenuCategory = "Connect"
     @State private var showSubmenu = false
+    private func submenuLabel(_ m:SchoolModule,available:Bool) -> some View {
+        HStack(alignment:.top) {
+            Image(systemName:ModuleNavigation.icon(m.id)).accessibilityHidden(true)
+            VStack(alignment:.leading,spacing:2) {
+                Text(ModuleNavigation.label(m.id,"en"))
+                Text(available ? (["Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"][m.id] ?? "Open"): "In development")
+                    .font(.caption).foregroundStyle(Color.black.opacity(0.7))
+            }
+            .multilineTextAlignment(.leading)
+            .fixedSize(horizontal:false,vertical:true)
+        }
+        .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
+        .contentShape(Rectangle())
+    }
     private func selectSubmenu(_ destination:String){guard LivePilotNavigation.allows(destination) else{return};menuCategory=submenuCategory;joinedRoomID=nil;page=destination;nearbyEnabled=false;showSubmenu=false}
     private func returnToSubmenu(){submenuCategory=menuCategory;joinedRoomID=nil;page="Chats";nearbyEnabled=false;showSubmenu=true}
     @State private var menuOpen = false
@@ -494,18 +508,21 @@ struct LiveSchooldayView: View {
                                 HStack {
                                     Text(ModuleNavigation.label(submenuCategory,"en")).font(.title3.bold()).accessibilityAddTraits(.isHeader)
                                     Spacer()
-                                    Button("Close"){showSubmenu=false}.frame(minHeight:44)
+                                    Button { showSubmenu=false } label: {
+                                        Text("Close").frame(minWidth:44,minHeight:44).contentShape(Rectangle())
+                                    }
                                 }
                                 ScrollView{
                                     VStack(alignment:.leading,spacing:4){
                                         if submenuCategory=="Achievements"{Button{selectSubmenu("Rankings")}label:{HStack{Label("Top 10 rankings",systemImage:"trophy");Spacer()}.frame(minHeight:44)};Divider()}
                                         ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18).filter{!["Institutions","Private"].contains($0.id) || submenuCategory != "Connect"}){m in
                                             let available=LivePilotNavigation.allows(m.id)
-                                            Button{selectSubmenu(m.id)}label:{HStack{Label(ModuleNavigation.label(m.id,"en"),systemImage:ModuleNavigation.icon(m.id));Spacer();Text(available ? (["Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"][m.id] ?? "Open"): "In development").font(.caption).foregroundStyle(Color.black.opacity(0.55))}.frame(minHeight:44).contentShape(Rectangle())}.disabled(!available)
+                                            Button{selectSubmenu(m.id)}label:{submenuLabel(m,available:available)}.disabled(!available)
                                             Divider()
                                         }
                                     }.buttonStyle(.borderless)
                                 }
+                                .id(submenuCategory)
                             }
                             .padding(.horizontal,20).padding(.top,10).padding(.bottom,8)
                             .frame(maxWidth:.infinity)
