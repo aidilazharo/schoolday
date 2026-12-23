@@ -146,7 +146,7 @@ console.log('Backlog planner rejects ignored and ambiguous filters');
 // The per-task view must agree with the tracker and leave runner eligibility untouched.
 const explain=id=>JSON.parse(execFileSync(process.execPath,[planArgs[0],'--explain='+id],{encoding:'utf8'}));
 const complete=t=>['verified','released'].includes(t.status);
-for(const id of ['SD-001','SD-002','SD-025','SD-048']){
+for(const id of ['SD-001','SD-002','SD-025','SD-048','SD-049']){
  const task=byId.get(id),view=explain(id);
  assert.equal(view.id,id);
  assert.equal(view.acceptance,task.acceptance);
@@ -173,9 +173,9 @@ for(const id of ['SD-001','SD-002','SD-025','SD-048']){
  else if(output.ready.includes(id))assert.equal(view.action,'runner_eligible');
  else if(isClosed(task)){assert.equal(view.action,'closed_unverified');assert.deepEqual(view.closure,task.closure)}
  else if(task.dependsOn.some(d=>!complete(byId.get(d))))assert.equal(view.action,'prerequisites');
- else if(task.implementationStatus==='acceptance_pending')assert.equal(view.action,'acceptance_review');
  else if(task.status==='in_progress')assert.equal(view.action,'already_in_progress');
  else if(task.status==='blocked')assert.equal(view.action,'blocked');
+ else if(['acceptance_pending','completed'].includes(task.implementationStatus))assert.equal(view.action,'acceptance_review');
  else assert.equal(view.action,'operator_review');
 }
 for(const [args,error] of [
