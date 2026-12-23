@@ -61,6 +61,53 @@ try{
   await a.close();
   const c=await open();
   assert.deepEqual((await read(c,scope)).sort(),['school-b','school-c','school-d']);
+  // Upgrade real v2 plaintext in place. A copied or damaged envelope must
+  // never become another account's request or be replaced by an empty queue.
+  const migration={...scope,account:'migration'};
+  const record=(target,operation)=>c.evaluate(async({target,operation})=>{
+   const db=await new Promise((resolve,reject)=>{
+    const req=indexedDB.open('schoolday-live');
+    req.onsuccess=()=>resolve(req.result);
+    req.onerror=()=>reject(req.error);
+   });
+   try{
+    const key='group-joins-v2:'+JSON.stringify([target.base,target.account]);
+    const tx=db.transaction('local_metadata','readwrite');
+    const records=tx.objectStore('local_metadata');
+    return await new Promise((resolve,reject)=>{
+     const req=records.get(key);
+     req.onsuccess=()=>{
+      if(operation==='seed')records.put({key,ids:['school-old','school-old','bad id']});
+      if(operation==='copy')records.put({...req.result,key:'group-joins-v2:'+JSON.stringify([target.base,'copy'])});
+     };
+     tx.onabort=()=>reject(tx.error);
+     tx.oncomplete=()=>{
+      const row=req.result;
+      resolve([row?.ids===undefined,row?.secret?.extractable,row?.ciphertext instanceof ArrayBuffer]);
+     };
+    });
+   }finally{db.close()}
+  },{target,operation});
+  await record(migration,'seed');
+  assert.deepEqual(await read(b,migration),['school-old']);
+  assert.deepEqual(await record(migration,'copy'),[true,false,true]);
+  await assert.rejects(read(b,{...scope,account:'copy'}));
+  await b.evaluate(async target=>{
+   const queue=await import('/src/groupJoinQueue.ts');
+   const original=crypto.subtle.encrypt.bind(crypto.subtle);
+   await new Promise(started=>{
+    crypto.subtle.encrypt=async (...args)=>{
+     await new Promise(resume=>{window.resumeEncryption=resume;started()});
+     return original(...args);
+    };
+    window.pendingWrite=queue.enqueueGroupJoin(target,'school-late').then(()=>false,error=>error.message==='Group requests reset');
+   });
+  },migration);
+  await c.evaluate(async target=>(await import('/src/groupJoinQueue.ts')).clearGroupJoinQueue(target),migration);
+  assert.equal(await b.evaluate(()=>{delete crypto.subtle.encrypt;window.resumeEncryption();return window.pendingWrite}),true);
+  assert.deepEqual(await record(migration,'inspect'),[true,undefined,false]);
+  assert.deepEqual(await read(b,migration),[]);
+  assert.deepEqual((await read(c,scope)).sort(),['school-b','school-c','school-d']);
   const save=(page,pack,checkedAt,seen)=>page.evaluate(async ({base,pack,checkedAt,seen})=>(await import('/src/institutionCache.ts')).writeInstitutionCache(base,{pack,checkedAt},seen),{base:fixtureOrigin,pack,checkedAt,seen});
   await save(b,first,1,null);
   const promotion=await save(c,fetchPack,2,null);

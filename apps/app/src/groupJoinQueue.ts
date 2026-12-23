@@ -33,36 +33,78 @@ async function open():Promise<IDBDatabase>{
 }
 
 type Edit=(ids:string[])=>string[];
+type Snapshot={key:string;revision?:string;reset?:string;ids?:unknown;secret?:CryptoKey;iv?:Uint8Array<ArrayBuffer>;ciphertext?:ArrayBuffer};
+
+function snapshot(db:IDBDatabase,key:string):Promise<Snapshot|undefined>{
+ return new Promise((resolve,reject)=>{
+  const request=db.transaction('local_metadata').objectStore('local_metadata').get(key);
+  request.onsuccess=()=>resolve(request.result);
+  request.onerror=()=>reject(request.error);
+ });
+}
+
+// Web Crypto awaits can close an IndexedDB transaction. Compare the revision
+// and replace atomically after encryption, including on browsers without locks.
+function commit(db:IDBDatabase,before:Snapshot|undefined,next:Snapshot):Promise<boolean>{
+ return new Promise((resolve,reject)=>{
+  const tx=db.transaction('local_metadata','readwrite');
+  const store=tx.objectStore('local_metadata');
+  const request=store.get(next.key);
+  let matched=false;
+  request.onsuccess=()=>{
+   const current:Snapshot|undefined=request.result;
+   matched=current?.revision===before?.revision && (!!current===!!before)
+    && (current?.revision!==undefined || JSON.stringify(current?.ids)===JSON.stringify(before?.ids));
+   if(matched)store.put(next);
+  };
+  tx.oncomplete=()=>resolve(matched);
+  tx.onabort=()=>reject(tx.error??Error('Group requests unavailable'));
+ });
+}
+
+async function decode(saved:Snapshot):Promise<string[]>{
+ if(saved.revision===undefined)return validIds(saved.ids);
+ if(!saved.secret&&!saved.iv&&!saved.ciphertext)return [];
+ if(!saved.secret||!saved.iv||!saved.ciphertext)throw Error('Incomplete group request record');
+ const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:saved.iv,
+  additionalData:new TextEncoder().encode(saved.key)},saved.secret,saved.ciphertext);
+ return validIds(JSON.parse(new TextDecoder().decode(bytes)));
+}
+
 async function change(scope:JoinQueueScope,edit?:Edit,clear=false):Promise<string[]>{
  if(!scope.base||!scope.account)throw Error('Sign in to save group requests.');
  const key='group-joins-v2:'+JSON.stringify([scope.base,scope.account]);
- const legacy=await legacyQueue(scope);
  const db=await open();
  try{
-  const result=await new Promise<{ids:string[];changed:boolean}>((resolve,reject)=>{
-   // IndexedDB serializes reads and updates of this store across tabs. Never
-   // use an array read outside the transaction as the basis for a replacement.
-   const tx=db.transaction('local_metadata',edit||clear||legacy?'readwrite':'readonly');
-   const store=tx.objectStore('local_metadata');
-   let ids:string[]=[];let changed=false;let failure:unknown;
-   tx.oncomplete=()=>resolve({ids,changed});
-   tx.onabort=tx.onerror=()=>reject(failure??tx.error??Error('Group requests unavailable'));
-   const request=store.get(key);
-   request.onsuccess=()=>{
-    try{
-     const saved=request.result as {ids?:unknown}|undefined;
-     const current=saved?validIds(saved.ids):legacy?.ids??[];
-     ids=clear?[]:edit?edit(current):current;
-     changed=clear||ids!==current||(!saved&&!!legacy);
-     if(changed)store.put({key,ids});
-    }catch(error){failure=error;tx.abort();}
-   };
-  });
-  // Remove a proven legacy entry only after the transaction commits and only
-  // if the exact source value is still present.
-  if(legacy)try{if(localStorage.getItem(legacy.key)===legacy.raw)localStorage.removeItem(legacy.key)}catch{}
-  if(result.changed)notifyLiveStorage('join-queue');
-  return result.ids;
+  let saved=await snapshot(db,key);
+  const reset=saved?.reset;
+  const legacy=await legacyQueue(scope);
+  for(let attempt=0;attempt<32;attempt++){
+   const current=clear?[]:saved?await decode(saved):legacy?.ids??[];
+   const ids=edit?edit(current):current;
+   const changed=clear||ids!==current||(saved?saved.revision===undefined:!!legacy);
+   if(changed){
+    const revision=crypto.randomUUID();
+    // A reset marker prevents a delayed writer from restoring retired work.
+    const next:Snapshot={key,revision,reset:clear?revision:reset};
+    if(ids.length){
+     const secret=saved?.secret??await crypto.subtle.generateKey({name:'AES-GCM',length:256},false,['encrypt','decrypt']);
+     const iv=crypto.getRandomValues(new Uint8Array(12));
+     const ciphertext=await crypto.subtle.encrypt({name:'AES-GCM',iv,
+      additionalData:new TextEncoder().encode(key)},secret,new TextEncoder().encode(JSON.stringify(ids)));
+     Object.assign(next,{secret,iv,ciphertext});
+    }
+    if(!await commit(db,saved,next)){
+     saved=await snapshot(db,key);
+     if(saved?.reset!==reset)throw Error('Group requests reset');
+     continue;
+    }
+   }
+   if(legacy)try{if(localStorage.getItem(legacy.key)===legacy.raw)localStorage.removeItem(legacy.key)}catch{}
+   if(changed)notifyLiveStorage('join-queue');
+   return ids;
+  }
+  throw Error('Group requests busy. Try again.');
  }finally{db.close();}
 }
 
