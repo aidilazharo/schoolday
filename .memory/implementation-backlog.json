@@ -4391,6 +4391,7 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Institution header Groups action, scoped searchable classes, standards/forms, subjects, faculties, departments, programmes, courses, clubs, teachers, parents, alumni and research; main Chats search; hide restricted groups and membership metadata from unauthorized users. Local-first scoped sub-group catalogue: cache authorized metadata per account and institution/session, refresh via versioned API snapshot/delta only, local filtering, revocation/tombstone reconciliation, no private discovery from global catalogue; offline read only within verified authorization policy.",
       "evidence": [
+        "2026-12-23T17:01:22.000Z 7c02908db55c43c4ffbd4e922b5a7e0773c7f61e (dot) POST sync returns scoped revisions, ordered upserts and obsolete revision tombstones from the authorized subgroup query. Legacy GET retained for all three clients. 190 API unit tests, API build and 22 migrated loopback PostgreSQL integration tests passed. Authenticated synthetic HTTP covered initial sync, unchanged rows, parent denial, private removal and closure replacement. Exact-source API, database, web development, Android, iOS and release scheduler checks passed. No live, device or release acceptance.",
         "2026-12-23T11:08:13.809Z a6a0f49871a99487b60de3956a28009af3495287 (dot) Private subgroup actions now return the same 404 for hidden and absent groups before closure or management checks. Existing API response format retained for web, Android and iOS. 186 API tests and API build passed. Disposable migrated PostgreSQL with authenticated HTTP verified hidden list exclusion, four action denials and authorized closed join (409). Exact-main API, database, web development, Android, iOS and release scheduler checks passed. No live or device acceptance.",
         "2026-12-19: synthetic Chromium verified that an initial or post-action web group-list failure can be retried without clearing search, showing a false empty state, or repeating a completed join. No real group membership or discovery policy was changed.",
         "Implemented open institution sub-group discovery, administrator creation, member self-join, and screens on all platforms using existing room membership. Private cohorts, academic lifecycle, membership management and new-release acceptance remain pending.",
@@ -4404,30 +4405,32 @@
         "schema": 1,
         "taskId": "SD-069",
         "startedAt": "2026-12-23T10:56:51.000Z",
-        "endedAt": "2026-12-23T11:08:13.809Z",
-        "attemptCount": 1,
+        "endedAt": "2026-12-23T17:01:22.000Z",
+        "attemptCount": 2,
         "attemptCountSince": "2026-12-23T10:56:51.000Z",
-        "lastAttemptStartedAt": "2026-12-23T10:56:51.000Z",
-        "lastAttemptEndedAt": "2026-12-23T11:08:13.809Z",
+        "lastAttemptStartedAt": "2026-12-23T16:50:46.000Z",
+        "lastAttemptEndedAt": "2026-12-23T17:01:22.000Z",
         "attemptStatus": "partial",
         "developmentPlan": {
-          "summary": "Prevent private session disclosure through subgroup actions.",
+          "summary": "Reconcile subgroup catalogues without probing hidden IDs.",
           "steps": [
-            "Apply catalogue visibility before closure and management responses",
-            "Preserve invitation and inactive membership checks"
+            "Reuse authorized list and permissions",
+            "Scope revisions by caller, parent and row content",
+            "Return ordered manifest, changed rows and removals"
           ]
         },
         "testPlan": {
           "platform": "API and PostgreSQL",
           "independentRegression": true,
           "requiredChecks": [
-            "Compare hidden and missing group actions",
-            "Check re-invitation and authorized closure",
-            "Run migrated HTTP fixture, API tests, build and exact-source CI"
+            "Validate bounds and account and parent separation",
+            "Verify revocation, closure and denial with authenticated synthetic HTTP",
+            "Run unit tests, build, PostgreSQL and exact-main development CI"
           ]
         },
         "testErrorLogs": [
-          "Local PostgreSQL Unix socket unavailable. Loopback TCP passed. Versioned authorization-scoped catalogue and revocation reconciliation, full category coverage and main Chats discovery across clients still require implementation and verification."
+          "Local Unix sockets unavailable. Disposable PostgreSQL passed using loopback TCP.",
+          "Connect web, Android and iOS to sync with account, institution and session isolation, revoke cached access on denial, verify offline policy, cover all requested categories and main Chats search. Current snapshot covers the existing 200-row window."
         ],
         "modelsUsed": [
           {
@@ -4450,14 +4453,30 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 2,
+            "sourceCommit": "7c02908db55c43c4ffbd4e922b5a7e0773c7f61e",
+            "recordedAt": "2026-12-23T17:01:22.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "a6a0f49871a99487b60de3956a28009af3495287",
+        "latestTaskCommit": "7c02908db55c43c4ffbd4e922b5a7e0773c7f61e",
         "appArea": "Community",
-        "taskSummary": "Institution sub-group discovery and search"
+        "taskSummary": "Institution sub-group discovery and search",
+        "testResults": [
+          "190 API unit tests, API build and 22 migrated loopback PostgreSQL integration tests passed. Authenticated synthetic HTTP covered initial sync, unchanged rows, parent denial, private removal and closure replacement. Exact-source API, database, web development, Android, iOS and release scheduler checks passed."
+        ]
       },
       "implementationStatus": "code_pending",
-      "remaining": "Versioned authorization-scoped catalogue and revocation reconciliation, full category coverage and main Chats discovery across clients still require implementation and verification."
+      "remaining": "Connect web, Android and iOS to sync with account, institution and session isolation, revoke cached access on denial, verify offline policy, cover all requested categories and main Chats search. Current snapshot covers the existing 200-row window."
     },
     {
       "id": "SD-070",
