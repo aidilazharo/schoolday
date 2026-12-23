@@ -180,6 +180,7 @@ try{
    // The membership button is itself the .live-chat-row element.
    const member=sidebar.locator('button.live-chat-row').filter({hasText:'FIXTURE COMMUNITY'});
    await member.waitFor({timeout:45000});
+   await sidebar.getByRole("button",{name:/Search groups in Fixture Community/i}).waitFor();
    assert.deepEqual(joinRequests,[fixtureUser]);
    assert.deepEqual(await storedJoinQueue(),{own:[],other:[]});
    await search.fill('');

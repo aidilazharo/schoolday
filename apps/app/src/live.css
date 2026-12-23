@@ -309,3 +309,14 @@
  .live-module-menu .live-rank-row{grid-template-columns:max-content minmax(0,1fr) 42px}
  .live-rank-row .live-rank-points{grid-column:2/-1;text-align:left;white-space:normal;overflow-wrap:anywhere}
 }
+
+.live-chat-sidebar button.live-group-discovery {
+  width: 100%;
+  min-height: 48px;
+  padding: 12px 16px;
+  text-align: left;
+  overflow-wrap: anywhere;
+  background: white;
+  color: #14548b;
+  border-bottom: 1px solid #eee;
+}

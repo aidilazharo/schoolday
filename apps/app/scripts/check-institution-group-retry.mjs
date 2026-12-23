@@ -58,7 +58,7 @@ try{
  assert.equal(await page.evaluate(()=>window.groupFixture.loads()),0);
  const search=page.getByRole('searchbox',{name:'Search groups',exact:true});
  await page.evaluate(()=>window.showChats(true));
- const chat=page.locator('aside .live-chat-row[aria-pressed]');
+ const chat=page.locator('aside .live-chat-row');
  await chat.filter({hasText:'Orbit Lab'}).click({timeout:4000});
  assert.equal(await chat.count(),1);
  assert.equal(await page.evaluate(()=>window.selectedChat),'subgroup-a');
