@@ -476,6 +476,7 @@
       "platform": "all",
       "acceptance": "Account deletion/export, retention policy, no real child data in diagnostics.",
       "evidence": [
+        "2026-12-23T10:54:03.478Z 603d0bd4c60e1ad32a9ada0aa98fc070cf6e8ec9 dot GPT-6: Added restricted counts of contact discovery and leaderboard preferences for export and deletion previews. API build, 184/184 tests and local disposable PostgreSQL migrations and privacy HTTP integration passed. Both typed requests count only owner rows and operator cannot read preference values. Exact-main API 51312731592, database 51312731756, web 51312731489, Android and iOS 51312731522, release scheduler 51312731737 passed. Operator-only, no client contract changes. No live data, delivery, erasure or release authorization.",
         "2026-12-19: synthetic Chromium exercised page-hide and cached-page restore events for the web basic profile copy. The copy clears and a delayed verification cannot redisplay it; a new explicit verification still succeeds. No real account information, email or erasure was used.",
         "19d2cf1ed842fd21354ede424bf3b18c27ebd1f7 (PR #280); authenticated request intake and status, operator preview, and dry-run-first expired-auth cleanup. Disposable PostgreSQL and API CI passed.",
         "Read-only operator inventory now counts device subscriptions, notifications, avatar references, both ends of recorded family/friend links and private conversation involvement. Two API unit tests plus synthetic PGlite checks over all 32 PostgreSQL migrations validated ownership, deduplication, restricted grants and fail-closed behavior."
@@ -487,19 +488,57 @@
       "execution": {
         "schema": 1,
         "taskId": "SD-006",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T10:42:08.000Z",
+        "endedAt": "2026-12-23T10:54:03.478Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T10:42:08.000Z",
+        "lastAttemptStartedAt": "2026-12-23T10:42:08.000Z",
+        "lastAttemptEndedAt": "2026-12-23T10:54:03.478Z",
+        "attemptStatus": "partial",
+        "developmentPlan": {
+          "summary": "Include account visibility preferences in the operator inventory.",
+          "steps": [
+            "Check ownership columns and privileges",
+            "Count only the authenticated owner rows without disclosing values",
+            "Keep full export and erasure pending"
+          ]
+        },
+        "testPlan": {
+          "platform": "API and PostgreSQL",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Exercise export and deletion through synthetic authenticated HTTP requests and restricted operator preview",
+            "Check unrelated rows and denial of raw settings",
+            "Build API, run API tests and verify six exact-main CI checks"
+          ]
+        },
+        "testErrorLogs": [
+          "Missing passkey dependency resolved by installing current API dependencies. Disposable PostgreSQL Unix socket unavailable, loopback TCP passed. Secure export fulfillment, protected account erasure and retention sign-off. The merged code does not perform erasure or enable production cleanup."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "603d0bd4c60e1ad32a9ada0aa98fc070cf6e8ec9",
+            "recordedAt": "2026-12-23T10:54:03.478Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "603d0bd4c60e1ad32a9ada0aa98fc070cf6e8ec9",
         "appArea": "Security",
         "taskSummary": "Production privacy, retention, deletion and export"
       }
