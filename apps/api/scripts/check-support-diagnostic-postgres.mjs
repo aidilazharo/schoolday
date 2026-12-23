@@ -82,6 +82,26 @@ try{
  assert.equal(ownerResponse.headers.get('cache-control'),'no-store');
  const history=await ownerResponse.json();
  assert.deepEqual(history.requests,[{id,category:'technical',subject:'Consented technical diagnostic',details:'Platform: Web; Area: Notifications; Symptom: Does not load.',status:'in_review',created:now}]);
+ // The native clients use bearer sessions, not the web cookie, and the same exact allowlisted payload.
+ now+=day+1;
+ for(const [platform,label] of [['android','Android'],['ios','iOS']]){
+  now+=day+1; // Preserve the existing five-write daily limit for each fixture platform.
+  const native={id:randomUUID(),diagnostic:{platform,area:'navigation',symptom:'unexpected',consent:true}};
+  assert.equal((await post(inactive,native,token(owner))).status,404);
+  assert.equal((await post(active,native,token(expired))).status,401);
+  assert.equal((await post(active,{...native,diagnostic:{...native.diagnostic,consent:false}},token(owner))).status,400);
+  for(const response of [await post(active,native,token(owner)),await post(active,native,token(owner))]){
+   assert.equal(response.status,200);
+   assert.deepEqual(await response.json(),{ok:true,reference:native.id});
+  }
+  assert.equal((await post(active,{...native,diagnostic:{...native.diagnostic,symptom:'slow'}},token(owner))).status,409);
+  assert.equal((await post(active,native,token(other))).status,409);
+  assert.deepEqual((await (await get(active,token(other))).json()).requests,[]);
+  const row=(await admin.query('SELECT * FROM support_requests WHERE id=$1',[native.id])).rows;
+  assert.deepEqual(row,[{id:native.id,user_id:'sd-support-owner',category:'technical',subject:'Consented technical diagnostic',details:'Platform: '+label+'; Area: Navigation; Symptom: Unexpected behaviour.',status:'submitted',created:String(now)}]);
+  const own=(await (await get(active,token(owner))).json()).requests;
+  assert.ok(own.some(x=>x.id===native.id&&x.status==='submitted'));
+ }
  now+=day+1;
  const general={id:randomUUID(),category:'account',subject:'Synthetic original',details:'Original description'};
  const created=await post(active,general);

@@ -22,6 +22,8 @@ private const val privacyPath=root+"/privacy/requests"
 private fun privacyLabel(kind:String)=if(kind=="delete")"Request account deletion" else "Request data export"
 private fun privacyExplanation(kind:String)=if(kind=="delete")"Schoolday will review the request. This does not immediately delete your account." else "Schoolday will review the request and contact you to arrange secure delivery."
 private fun privacyStatus(status:String)=when(status){"submitted"->"Submitted";"in_review"->"In review";"closed"->"Closed";else->"Unknown status"}
+private val diagnosticAreas=linkedMapOf("startup" to "Startup","sign_in" to "Sign-in","navigation" to "Navigation","notifications" to "Notifications","other" to "Other")
+private val diagnosticSymptoms=linkedMapOf("not_loading" to "Does not load","slow" to "Slow or unresponsive","unexpected" to "Unexpected behaviour","unavailable" to "Unavailable")
 private val categories=listOf("technical","safety","account","privacy","feedback")
 @Composable internal fun LiveMe(module:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit){
  val scope=rememberCoroutineScope()
@@ -32,6 +34,12 @@ private val categories=listOf("technical","safety","account","privacy","feedback
  var subject by remember{mutableStateOf("")}
  var details by remember{mutableStateOf("")}
  var ticketId by remember{mutableStateOf("")}
+ var diagnosticArea by remember(token,module){mutableStateOf("")}
+ var diagnosticSymptom by remember(token,module){mutableStateOf("")}
+ var diagnosticConsent by remember(token,module){mutableStateOf(false)}
+ var diagnosticId by remember(token,module){mutableStateOf("")}
+ fun resetDiagnosticSelection(){diagnosticConsent=false;diagnosticId=""}
+ fun clearDiagnostic(){diagnosticArea="";diagnosticSymptom="";resetDiagnosticSelection()}
  var loading by remember{mutableStateOf(true)}
  var busy by remember{mutableStateOf(false)}
  var error by remember{mutableStateOf("")}
@@ -46,10 +54,11 @@ private val categories=listOf("technical","safety","account","privacy","feedback
   loading=true;error="";data=null;privacy=null
   try{
    data=LiveTransport.request(root+when(module){"FamilyControls"->"/family";"Security"->"/settings";else->"/support"},token=token)
+   if(module=="Support"&&data?.opt("diagnosticsAvailable")!=true)clearDiagnostic()
    if(module=="Security")try{privacy=LiveTransport.request(privacyPath,token=token)}
    catch(e:CancellationException){throw e}catch(_:Exception){/* Keep policy and contact fallback for older servers. */}
   }
-  catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to load account settings"}finally{loading=false}
+  catch(e:CancellationException){throw e}catch(e:Exception){clearDiagnostic();error=e.message?:"Unable to load account settings"}finally{loading=false}
  }
  fun run(action:suspend ()->Unit){if(busy)return;busy=true;error="";notice="";scope.launch{try{action();revision++}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Request failed"}finally{busy=false}}}
  fun respond(id:String,action:String){run{LiveTransport.request(root+"/family/respond",JSONObject().put("id",id).put("action",action),token);if(action=="accept")notice="Sharing enabled for 30 days."}}
@@ -103,6 +112,24 @@ private val categories=listOf("technical","safety","account","privacy","feedback
    Text("For immediate danger, contact local emergency services. Do not include passwords, login codes, NRIC or private messages.")
    TextButton(onClick={open("mailto:cs@schoolday.my")}){Text("Contact cs@schoolday.my")}
    Text("Requests are stored privately for review; this is not a live emergency or moderation service.")
+   if(!loading&&data?.opt("diagnosticsAvailable")==true){
+    Text("Private technical diagnostic",style=MaterialTheme.typography.titleMedium)
+    Text("Choose labels yourself. No logs, messages, device identifiers or attachments are collected.")
+    Text("Area")
+    diagnosticAreas.forEach{(value,label)->Row{RadioButton(selected=diagnosticArea==value,onClick={diagnosticArea=value;resetDiagnosticSelection()},enabled=!busy);Text(label,modifier=Modifier.padding(top=12.dp))}}
+    Text("Symptom")
+    diagnosticSymptoms.forEach{(value,label)->Row{RadioButton(selected=diagnosticSymptom==value,onClick={diagnosticSymptom=value;resetDiagnosticSelection()},enabled=!busy);Text(label,modifier=Modifier.padding(top=12.dp))}}
+    val complete=diagnosticArea in diagnosticAreas&&diagnosticSymptom in diagnosticSymptoms
+    Text("Preview: Platform: Android; Area: "+(diagnosticAreas[diagnosticArea]?:"Not selected")+"; Symptom: "+(diagnosticSymptoms[diagnosticSymptom]?:"Not selected")+".")
+    Row{Checkbox(checked=diagnosticConsent,onCheckedChange={diagnosticConsent=it},enabled=!busy&&complete);Text("Send these diagnostic labels to Schoolday support",modifier=Modifier.padding(top=12.dp))}
+    Button(onClick={
+     if(!busy&&!loading&&data?.opt("diagnosticsAvailable")==true&&complete&&diagnosticConsent){
+      if(diagnosticId.isEmpty())diagnosticId=UUID.randomUUID().toString()
+      val request=JSONObject().put("id",diagnosticId).put("diagnostic",JSONObject().put("platform","android").put("area",diagnosticArea).put("symptom",diagnosticSymptom).put("consent",true))
+      run{val r=LiveTransport.request(root+"/support/create",request,token);clearDiagnostic();notice="Private diagnostic submitted. Reference: "+r.getString("reference")}
+     }
+    },enabled=!busy&&complete&&diagnosticConsent){Text("Submit private diagnostic")}
+   }
    Text("Category")
    categories.forEach{c->Row{RadioButton(selected=category==c,onClick={category=c},enabled=!busy);Text(c,modifier=Modifier.padding(top=12.dp))}}
    OutlinedTextField(subject,{subject=it.take(160)},label={Text("Subject")},modifier=Modifier.fillMaxWidth(),enabled=!busy)

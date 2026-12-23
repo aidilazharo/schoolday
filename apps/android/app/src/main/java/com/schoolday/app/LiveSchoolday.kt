@@ -326,7 +326,7 @@ import java.util.UUID
         }else if(activeSession!=null&&page in liveLearnModules){
             key(activeSession.id,page){LiveLearning(page,activeSession.token,Modifier.weight(1f),{returnToSubmenu()},{quizRevision++})}
         }else if(activeSession!=null&&page in liveMeModules){
-            key(activeSession.id,page){LiveMe(page,activeSession.token,Modifier.weight(1f)){returnToSubmenu()}}
+            key(activeSession.id,activeSession.token,page){LiveMe(page,activeSession.token,Modifier.weight(1f)){returnToSubmenu()}}
         }else if(activeSession!=null&&page in liveAwardModules){
             key(activeSession.id,page){LiveAwards(page,activeSession.token,Modifier.weight(1f)){returnToSubmenu()}}
         }else if(activeSession!=null&&page=="VersionUpdates"){

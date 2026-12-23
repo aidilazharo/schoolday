@@ -301,7 +301,7 @@ struct LiveSchooldayView: View {
             } else if let session, liveLearnModules.contains(page) {
                 LiveLearningView(module:page,token:session.token,onBack:{returnToSubmenu()},onQuiz:{showStartupQuiz=true}).id(session.user.id+page)
             } else if let session, liveMeModules.contains(page) {
-                LiveMeView(module:page,token:session.token,onBack:{returnToSubmenu()}).id(session.user.id+page)
+                LiveMeView(module:page,token:session.token,onBack:{returnToSubmenu()}).id(session.user.id+page+session.token)
             } else if let session, liveAwardModules.contains(page) {
                 LiveAwardsView(module:page,token:session.token,onBack:{returnToSubmenu()}).id(session.user.id+page)
             } else if session != nil, page == "VersionUpdates" {
@@ -2019,7 +2019,7 @@ private struct LiveSecurityState:Decodable {
     let sessions:[Session];let sessionDays:Int
 }
 private struct LiveSupportTicket:Decodable,Identifiable {let id:String;let category:String;let subject:String;let details:String;let status:String;let created:Int64}
-private struct LiveSupportList:Decodable {let requests:[LiveSupportTicket]}
+private struct LiveSupportList:Decodable {let requests:[LiveSupportTicket];let diagnosticsAvailable:Bool?}
 private struct LiveSupportCreated:Decodable {let reference:String}
 private enum LivePrivacyKind:String, Decodable {
     case export, delete
@@ -2050,6 +2050,11 @@ private struct LiveMeView:View {
     @State private var subject=""
     @State private var details=""
     @State private var ticketId=""
+    @State private var diagnosticsAvailable=false
+    @State private var diagnosticArea=""
+    @State private var diagnosticSymptom=""
+    @State private var diagnosticConsent=false
+    @State private var diagnosticId=""
     @State private var loading=true
     @State private var busy=false
     @State private var error=""
@@ -2060,6 +2065,11 @@ private struct LiveMeView:View {
     @State private var confirmPrivacy=false
     private let root="/v1/auth/me"
     private let categories=["technical","safety","account","privacy","feedback"]
+    private let diagnosticAreas=[("startup","Startup"),("sign_in","Sign-in"),("navigation","Navigation"),("notifications","Notifications"),("other","Other")]
+    private let diagnosticSymptoms=[("not_loading","Does not load"),("slow","Slow or unresponsive"),("unexpected","Unexpected behaviour"),("unavailable","Unavailable")]
+    private var diagnosticComplete:Bool {diagnosticAreas.contains{$0.0==diagnosticArea} && diagnosticSymptoms.contains{$0.0==diagnosticSymptom}}
+    private func resetDiagnosticSelection(){diagnosticConsent=false;diagnosticId=""}
+    private func clearDiagnostic(){diagnosticArea="";diagnosticSymptom="";resetDiagnosticSelection()}
     private var title:String {module=="FamilyControls" ? "Family":module=="Security" ? "Settings":"Help & safety"}
     private func date(_ n:Int64)->String{Date(timeIntervalSince1970:Double(n)/1000).formatted()}
     var body:some View {
@@ -2128,6 +2138,27 @@ private struct LiveMeView:View {
                     Link("Contact cs@schoolday.my",destination:URL(string:"mailto:cs@schoolday.my")!)
                     Text("For immediate danger, contact local emergency services. Do not include passwords, login codes, NRIC or private messages. Requests are stored privately for review; this is not a live emergency or moderation service.").font(.caption)
                 }
+                if diagnosticsAvailable && !loading {
+                    Section("Private technical diagnostic"){
+                        Text("Choose labels yourself. No logs, messages, device identifiers or attachments are collected.").font(.caption)
+                        Picker("Area",selection:Binding(get:{diagnosticArea},set:{diagnosticArea=$0;resetDiagnosticSelection()})){
+                            Text("Choose an area").tag("")
+                            ForEach(Array(diagnosticAreas.enumerated()),id:\.offset){entry in Text(entry.element.1).tag(entry.element.0)}
+                        }.disabled(busy)
+                        Picker("Symptom",selection:Binding(get:{diagnosticSymptom},set:{diagnosticSymptom=$0;resetDiagnosticSelection()})){
+                            Text("Choose a symptom").tag("")
+                            ForEach(Array(diagnosticSymptoms.enumerated()),id:\.offset){entry in Text(entry.element.1).tag(entry.element.0)}
+                        }.disabled(busy)
+                        Text("Preview: Platform: iOS; Area: "+(diagnosticAreas.first{$0.0==diagnosticArea}?.1 ?? "Not selected")+"; Symptom: "+(diagnosticSymptoms.first{$0.0==diagnosticSymptom}?.1 ?? "Not selected")+".")
+                        Toggle("Send these diagnostic labels to Schoolday support",isOn:$diagnosticConsent).disabled(busy || !diagnosticComplete)
+                        Button("Submit private diagnostic"){
+                            guard !busy, !loading, diagnosticsAvailable, diagnosticComplete, diagnosticConsent else{return}
+                            if diagnosticId.isEmpty{diagnosticId=UUID().uuidString.lowercased()}
+                            let request:[String:Any]=["id":diagnosticId,"diagnostic":["platform":"ios","area":diagnosticArea,"symptom":diagnosticSymptom,"consent":true]]
+                            perform{let r:LiveSupportCreated=try await liveRequest(root+"/support/create",request,token:token);clearDiagnostic();notice="Private diagnostic submitted. Reference: "+r.reference}
+                        }.disabled(busy || !diagnosticComplete || !diagnosticConsent)
+                    }
+                }
                 Section("New request"){
                     Picker("Category",selection:$category){ForEach(categories,id:\.self){c in Text(c).tag(c)}}
                     TextField("Subject",text:$subject)
@@ -2156,8 +2187,14 @@ private struct LiveMeView:View {
                 security=try await liveRequest(root+"/settings",token:token)
                 privacy=try? await liveRequest(root+"/privacy/requests",token:token)
             }
-            else{let r:LiveSupportList=try await liveRequest(root+"/support",token:token);tickets=r.requests}
-        }catch{if !Task.isCancelled{self.error=error.localizedDescription}}
+            else{
+                diagnosticsAvailable=false
+                let r:LiveSupportList=try await liveRequest(root+"/support",token:token)
+                guard !Task.isCancelled else{return}
+                tickets=r.requests;diagnosticsAvailable=r.diagnosticsAvailable==true
+                if !diagnosticsAvailable{clearDiagnostic()}
+            }
+        }catch{if !Task.isCancelled{diagnosticsAvailable=false;clearDiagnostic();self.error=error.localizedDescription}}
     }
     @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){
         guard !busy else{return};busy=true;error="";notice=""
