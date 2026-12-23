@@ -1,3 +1,4 @@
+import {normalizeInstitutionName} from './institution-names.mjs';
 const base='/v1/auth/institution-access';
 const institutionId=/^[A-Za-z0-9_-]{1,100}$/;
 const uuid=/^[a-f0-9]{8}(?:-[a-f0-9]{4}){3}-[a-f0-9]{12}$/;
@@ -52,12 +53,12 @@ export async function institutionAccessRoute({path,req,res,user,pool,one,body,tr
 
   const now=clock(),{version,maximumAgeMs}=institutionConsentPolicy;
   if(suffix==='/enrollments'){
-    const {rows}=await pool.query(`SELECT e.institution_id,i.name,e.role
+    const {rows}=await pool.query(`SELECT e.institution_id,i.name,i.kind,e.role
       FROM institution_enrollments e JOIN institutions i ON i.id=e.institution_id
       WHERE e.user_id=$1 AND e.revoked_at IS NULL AND e.verified_at<=$2 AND i.active
         AND EXISTS (SELECT 1 FROM sessions ses WHERE ses.user_id=$1 AND ses.digest=$3 AND ses.expires>$2)
       ORDER BY e.institution_id,e.role LIMIT 200`,[user.id,now,currentDigest]);
-    return send(res,200,{enrollments:rows.map(r=>({institutionId:r.institution_id,institutionName:r.name,role:r.role}))});
+    return send(res,200,{enrollments:rows.map(r=>({institutionId:r.institution_id,institutionName:normalizeInstitutionName(r.name,r.kind),role:r.role}))});
   }
   if(suffix==='/guardianships'){
     const {rows}=await pool.query(`SELECT g.id,g.institution_id,

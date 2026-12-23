@@ -302,6 +302,12 @@ test('self-join community groups serialize first five admins and require four un
   const admins=accounts.filter((_,i)=>joined[i]?.data.role==='administrator');
   const member=accounts.find((_,i)=>joined[i]?.data.role==='member');
   assert.equal((await call(join,{institutionId:'synthetic-community'},member.token)).data.role,'member');
+  await pool.query("UPDATE institutions SET name='Maktab Rendah Sains MARA Example' WHERE id='synthetic-community'");
+  await pool.query("UPDATE institution_rooms SET name='Maktab Rendah Sains MARA Example' WHERE id=$1",[id]);
+  const room=(await call('/v1/rooms/list',undefined,member.token)).data.rooms.find(r=>r.id===id);
+  assert.equal(room.institutionId,'synthetic-community');
+  assert.equal(room.institutionName,'MRSM Example');
+  assert.equal(room.name,'MRSM Example');
   const groups='/v1/rooms/'+id+'/subgroups';
   const create=session=>({action:'create',name:'History',kind:'course',session});
   const admin=admins[0].token;
@@ -866,6 +872,11 @@ test('verified institution roles and guardian decisions are scoped and revocable
   await pool.query(`INSERT INTO institution_enrollments(id,institution_id,user_id,role,age_band,verified_at)
     VALUES($1,$2,$3,'student','adult',$4)`,[studyEnrollment,b,teacher.id,studyVerifiedAt]);
   await pool.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES($1,$2,'student')",[roomB,teacher.id]);
+  await pool.query("UPDATE institutions SET name='Sekolah Kebangsaan Example' WHERE id=$1",[a]);
+  assert.deepEqual((await call(teacher,'/enrollments')).data.enrollments,[
+    {institutionId:a,institutionName:'SK Example',role:'teacher'},
+  ]);
+  await pool.query("UPDATE institutions SET name='Fixture A' WHERE id=$1",[a]);
   currentTime=studyVerifiedAt-1;
   assert.equal((await call(teacher,list(b))).status,404);
   assert.deepEqual((await call(teacher,'/enrollments')).data.enrollments,[
@@ -1394,4 +1405,30 @@ test('subgroup upgrade preserves historical rooms and isolates identical purpose
   await db.query('ROLLBACK');
   await db.end();
  }
+});
+
+test('migration 013 preserves IDs and custom rooms and seeds the bundled MRSM catalogue once',async()=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const db=new pg.Client(databaseConfig(process.env,{allowLocalTest:true}));
+  const {readFile}=await import('node:fs/promises');
+  const sql=await readFile(new URL('../migrations/013-institution-names-mrsm.sql',import.meta.url),'utf8');
+  const catalogue=await readFile(new URL('../src/malaysia-mrsm.json',import.meta.url),'utf8');
+  assert.deepEqual(JSON.parse(catalogue),JSON.parse(await readFile(new URL('../../app/src/data/malaysia-mrsm.json',import.meta.url),'utf8')));
+  await db.connect();
+  try{
+    await db.query(`CREATE TEMP TABLE institutions(id text PRIMARY KEY,name text,kind text);
+      CREATE TEMP TABLE institution_rooms(id text PRIMARY KEY,institution_id text,name text,community_group boolean);
+      INSERT INTO institutions VALUES ('legacy','SEKOLAH KEBANGSAAN SAMPLE','school'),
+        ('legacy-u','Universiti Islam Antarabangsa Malaysia (UIA / UIAM)','university');
+      INSERT INTO institution_rooms VALUES ('a','legacy','old',true),('b','legacy','Class A',false),('c','legacy-u','old',true)`);
+    await db.query(sql);
+    await db.query(sql);
+    assert.deepEqual((await db.query('SELECT institution_id,name FROM institution_rooms ORDER BY id')).rows,[
+      {institution_id:'legacy',name:'SK SAMPLE'},
+      {institution_id:'legacy',name:'Class A'},
+      {institution_id:'legacy-u',name:'UNIVERSITI ISLAM ANTARABANGSA MALAYSIA'},
+    ]);
+    const rows=(await db.query("SELECT id,name FROM institutions WHERE kind='school' AND id<>'legacy'")).rows;
+    assert.deepEqual(new Map(rows.map(r=>[r.id,r.name])),new Map(JSON.parse(catalogue).schools));
+  }finally{await db.end()}
 });
