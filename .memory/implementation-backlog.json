@@ -273,35 +273,77 @@
       "area": "Safety",
       "title": "Guardian consent and age-appropriate access",
       "priority": "P0",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-003"
       ],
       "platform": "all",
       "acceptance": "Verified consent, revocation, age restrictions and denied-access tests.",
       "evidence": [
-        "2026-12-19: standalone Chromium preview used only synthetic guardian relationships and matching mock acknowledgements for class-activity consent. An explicit Allow or Withdraw choice was required; unconfirmed updates left the previous state unchanged and successful acknowledgements updated only the selected relationship. No learner details, real consent, deployed UI, authorization changes or client acceptance."
+        "2026-12-19: standalone Chromium preview used only synthetic guardian relationships and matching mock acknowledgements for class-activity consent. An explicit Allow or Withdraw choice was required; unconfirmed updates left the previous state unchanged and successful acknowledgements updated only the selected relationship. No learner details, real consent, deployed UI, authorization changes or client acceptance.",
+        "2026-12-23T05:28:30.773Z 7b803dab65c3e379856a4bdaafb7b4ce77bcec2b dot: Reproduced HTTP 200 exactly at the 365-day cutoff. Loopback regression confirms access one millisecond before expiry, denial and inactive guardian status at expiry, and restored access after a new grant. API build, 175 unit tests, 18 fresh PostgreSQL integration tests and 3 web consent tests passed. Headless Chromium standalone guardian preview passed synthetic held, failed and mismatched writes, retry and row-specific acknowledgement. Six unrelated tests failed on the previously populated database before a clean rerun. Exact-main CI passed: API 51255469860, database 51255469876, web 51255469871, Android and iOS 51255469827, scheduler 51255469805."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "implementationStatus": "completed",
+      "implementationReview": "The server enforces verified adult guardianship, current policy consent, age and institution restrictions, withdrawal and expiration. The synthetic consent preview is separate from live consent UI integration and operator or release acceptance.",
       "execution": {
         "schema": 1,
         "taskId": "SD-004",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T05:19:32.000Z",
+        "endedAt": "2026-12-23T05:28:30.773Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T05:19:32.000Z",
+        "lastAttemptStartedAt": "2026-12-23T05:19:32.000Z",
+        "lastAttemptEndedAt": "2026-12-23T05:28:30.773Z",
+        "attemptStatus": "completed",
+        "developmentPlan": {
+          "summary": "Make guardian consent expiration consistent.",
+          "steps": [
+            "Review existing enrollment, guardian and multi-role predicates",
+            "Use the same exclusive expiry check for guardian and restricted class reads"
+          ],
+          "reviewedPaths": [
+            "apps/api/src/accounts.mjs",
+            "apps/api/src/institution-access.mjs",
+            "apps/api/tests/postgres.integration.mjs"
+          ]
+        },
+        "testPlan": {
+          "platform": "api",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Check final valid millisecond, expiry, and fresh approval with current guardian and learner sessions",
+            "Verify role and school isolation via loopback HTTP and PostgreSQL",
+            "API build and unit tests",
+            "Exact main API, database, web, Android, iOS and release scheduler"
+          ]
+        },
+        "testErrorLogs": [],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "7b803dab65c3e379856a4bdaafb7b4ce77bcec2b",
+            "recordedAt": "2026-12-23T05:28:30.773Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "7b803dab65c3e379856a4bdaafb7b4ce77bcec2b",
         "appArea": "Safety",
         "taskSummary": "Guardian consent and age-appropriate access"
       }
