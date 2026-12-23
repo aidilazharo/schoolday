@@ -1101,7 +1101,12 @@ private struct LiveInstitutionThread:View {
     @State private var cameraRequest:Task<Void,Never>?
     @State private var showPhotos=false
     @State private var photoItem:PhotosPickerItem?
+    @State private var attachmentRevision=UUID()
+    @State private var photoLoading=false
     @State private var showDocuments=false
+    @State private var cameraPickerRevision:UUID?
+    @State private var documentPickerRevision:UUID?
+    @State private var photosPickerRevision:UUID?
     @State private var previewImage:UIImage?
     @State private var previewVideo:Data?
     @State private var previewVideoType="video/mp4"
@@ -1122,14 +1127,15 @@ private struct LiveInstitutionThread:View {
     private var pollsPath:String{"/v1/rooms/"+room.id+"/polls"}
     private var photosPath:String{"/v1/rooms/"+room.id+"/photos"}
     private func chooseAttachment(_ feature:String){
-        guard !busy else{return}
+        guard !busy,!accessDenied,room.canPost,cameraRequest==nil,!showCamera,!showPhotos,!showDocuments else{return}
+        if ["Camera","Photos","Videos","Documents"].contains(feature){invalidatePhotoSelection()}
         attachmentError=""
         cameraSettingsSuggested=false
         switch feature {
         case "Camera":
             openChatCamera()
-        case "Photos","Videos":showPhotos=true
-        case "Documents":showDocuments=true
+        case "Photos","Videos":photosPickerRevision=attachmentRevision;showPhotos=true
+        case "Documents":documentPickerRevision=attachmentRevision;showDocuments=true
         case "Poll":if pollsReady{activityCreator = .poll}else{attachmentError="Live polls require the updated service. Refresh this chat to retry."}
         case "Location":draft += (draft.isEmpty ? "":"\n\n")+"Location: ";attachmentError="Enter a place or map link, then send. Share only what you intend to disclose."
         case "Contact":draft += (draft.isEmpty ? "":"\n\n")+"Contact\nName: \nEmail or phone: ";attachmentError="Enter contact details with permission, then send."
@@ -1144,16 +1150,17 @@ private struct LiveInstitutionThread:View {
                                      authorization: AVCaptureDevice.authorizationStatus(for: .video))
         switch state {
         case .present:
-            showCamera = true
+            cameraPickerRevision=attachmentRevision;showCamera = true
         case .ask:
+            let revision=attachmentRevision
             cameraRequest = Task { @MainActor in
                 _ = await AVCaptureDevice.requestAccess(for: .video)
-                guard !Task.isCancelled else { return }
+                guard !Task.isCancelled,attachmentRevision==revision else { return }
                 cameraRequest = nil
                 guard !busy, !accessDenied, room.canPost else { return }
                 let resolved = ChatCameraAccess(available: UIImagePickerController.isSourceTypeAvailable(.camera),
                                                 authorization: AVCaptureDevice.authorizationStatus(for: .video))
-                if resolved == .present { showCamera = true }
+                if resolved == .present { cameraPickerRevision=revision;showCamera = true }
                 else { showCameraNotice(resolved) }
             }
         default:
@@ -1323,7 +1330,7 @@ private struct LiveInstitutionThread:View {
                     Button{chooseAttachment("Camera")}label:{Image(systemName:"camera").font(.title3).frame(width:44,height:44)}.accessibilityLabel("Camera").disabled(busy || accessDenied || cameraRequest != nil)
                     if hasText || hasMedia{
                         Button{if hasMedia{enqueueMedia()}else{Task{await send()}}}label:{Image(systemName:"paperplane.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}
-                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(accessDenied || busy || (!hasMedia && (!online || !attachmentLabel.isEmpty))).opacity(accessDenied || busy || (!hasMedia && (!online || !attachmentLabel.isEmpty)) ? 0.45 : 1)
+                            .buttonStyle(.plain).accessibilityLabel("Send").disabled(accessDenied || busy || photoLoading || (!hasMedia && (!online || !attachmentLabel.isEmpty))).opacity(accessDenied || busy || (!hasMedia && (!online || !attachmentLabel.isEmpty)) ? 0.45 : 1)
                     }else{
                         Button{placeholder("Voice messages")}label:{Image(systemName:"mic.fill").font(.headline).foregroundStyle(.white).frame(width:46,height:46).background(Color(red:0.07,green:0.61,blue:0.38),in:Circle())}.buttonStyle(.plain).accessibilityLabel("Voice message")
                     }
@@ -1348,55 +1355,80 @@ private struct LiveInstitutionThread:View {
         }
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
-        .onChange(of: token){ _, _ in showSafety=false }
-        .onChange(of: room.id){ _, _ in showSafety=false }
+        .onChange(of: token){ _, _ in showSafety=false; cancelAttachmentPickers() }
+        .onChange(of: room.id){ _, _ in showSafety=false; cancelAttachmentPickers() }
         .sheet(isPresented:$showSafety){RoomSafetyView(room:room,token:token,messages:visibleMessages).id(room.id+room.role)}
-        .onDisappear { cameraRequest?.cancel(); cameraRequest=nil }
+        .onDisappear { cancelAttachmentPickers() }
+        .onChange(of: room.canPost) { _, allowed in if !allowed { cancelAttachmentPickers() } }
         .onChange(of: accessDenied) { _, denied in
-            if denied { cameraRequest?.cancel(); cameraRequest=nil; showCamera=false; cameraSettingsSuggested=false }
+            if denied { cancelAttachmentPickers() }
         }
-        .sheet(isPresented:$showCamera){SchooldayChatCamera{image in
-            showCamera=false
-            if let image, !accessDenied, room.canPost {
+        .sheet(isPresented:$showCamera){
+            let revision=cameraPickerRevision
+            SchooldayChatCamera{image in
+            guard let revision, cameraPickerRevision==revision,attachmentRevision==revision else{return}
+            cameraPickerRevision=nil;showCamera=false
+            if let image, !busy, !accessDenied, room.canPost {
                 let ratio=min(1,1024/max(image.size.width,image.size.height,1))
                 let size=CGSize(width:image.size.width*ratio,height:image.size.height*ratio)
                 let format=UIGraphicsImageRendererFormat();format.scale=1
-                previewImage=UIGraphicsImageRenderer(size:size,format:format).image{_ in image.draw(in:CGRect(origin:.zero,size:size))}
-                previewVideo=nil;attachmentLabel="Camera photo";attachmentError=""
+                let rendered=UIGraphicsImageRenderer(size:size,format:format).image{_ in image.draw(in:CGRect(origin:.zero,size:size))}
+                guard let bytes=rendered.jpegData(compressionQuality:0.8), !bytes.isEmpty, bytes.count<=10*1024*1024 else{attachmentError="Unable to preview camera photo.";return}
+                previewImage=rendered;previewVideo=nil;attachmentLabel="Camera photo";attachmentError=""
             }
         }.ignoresSafeArea()}
-        .photosPicker(isPresented:$showPhotos,selection:$photoItem,matching:.any(of:[.images,.videos]))
+        .photosPicker(isPresented:$showPhotos,selection:photoSelectionBinding,matching:.any(of:[.images,.videos]))
         .task(id:photoItem){
-            guard let item=photoItem else{return}
+            guard let item=photoItem,!busy,!accessDenied,room.canPost else{return}
+            let revision=attachmentRevision
+            photoLoading=true
+            defer{if attachmentRevision==revision{photoLoading=false}}
             do{
                 if item.supportedContentTypes.contains(where:{$0.conforms(to:.movie)}){
                     guard let bytes=try await item.loadTransferable(type:Data.self),!bytes.isEmpty,bytes.count<=10*1024*1024 else{throw LiveError(text:"Select a video up to 10 MB.")}
-                    guard !Task.isCancelled else{return}
-                    previewImage=nil;previewVideo=bytes;previewVideoType=item.supportedContentTypes.contains(.mpeg4Movie) ? "video/mp4":"video/quicktime";attachmentLabel="Video · "+String((bytes.count+1023)/1024)+" KB";attachmentError="";return
+                    guard !Task.isCancelled,attachmentRevision==revision,!busy,!accessDenied,room.canPost else{return}
+                    let type=item.supportedContentTypes.contains(.mpeg4Movie) ? "video/mp4":"video/quicktime"
+                    guard item.supportedContentTypes.contains(.mpeg4Movie)||item.supportedContentTypes.contains(.quickTimeMovie), RoomAttachmentValidation.valid(bytes,type:type) else{throw LiveError(text:"Choose an MP4 or MOV video.")}
+                    previewImage=nil;previewVideo=bytes;previewVideoType=type;attachmentLabel="Video · "+String((bytes.count+1023)/1024)+" KB";attachmentError="";return
                 }
                 guard let data=try await item.loadTransferable(type:Data.self),data.count<=10*1024*1024,
                       let source=CGImageSourceCreateWithData(data as CFData,nil),
                       let thumbnail=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary)
                 else{throw LiveError(text:"Select a supported photo up to 10 MB.")}
-                guard !Task.isCancelled else{return}
-                previewVideo=nil;previewImage=UIImage(cgImage:thumbnail);attachmentLabel="Photo · "+String((data.count+1023)/1024)+" KB";attachmentError=""
-            }catch{if !Task.isCancelled{attachmentError="Unable to preview media. Select a photo or video up to 10 MB."}}
+                guard !Task.isCancelled,attachmentRevision==revision,!busy,!accessDenied,room.canPost else{return}
+                let image=UIImage(cgImage:thumbnail)
+                guard let bytes=image.jpegData(compressionQuality:0.8),!bytes.isEmpty,bytes.count<=10*1024*1024 else{throw LiveError(text:"Photo is too large.")}
+                previewVideo=nil;previewImage=image;attachmentLabel="Photo · "+String((data.count+1023)/1024)+" KB";attachmentError=""
+            }catch{if !Task.isCancelled,attachmentRevision==revision,!accessDenied,room.canPost{attachmentError="Unable to preview media. Select a photo or video up to 10 MB."}}
         }
-        .fileImporter(isPresented:$showDocuments,allowedContentTypes:[.pdf,.movie]){result in
+        .fileImporter(isPresented:$showDocuments,allowedContentTypes:[.pdf,.movie]){[revision=documentPickerRevision] result in
+            guard let revision,documentPickerRevision==revision,attachmentRevision==revision else{return}
+            documentPickerRevision=nil
+            guard !busy,!accessDenied,room.canPost else{return}
             do{
                 let url=try result.get()
                 let scoped=url.startAccessingSecurityScopedResource()
                 defer{if scoped{url.stopAccessingSecurityScopedResource()}}
                 let values=try url.resourceValues(forKeys:[.fileSizeKey,.contentTypeKey,.isRegularFileKey])
                 guard values.isRegularFile==true,let size=values.fileSize,size>0,size<=10*1024*1024,let type=values.contentType,type.conforms(to:.pdf)||type.conforms(to:.movie) else{throw LiveError(text:"Unsupported file or size.")}
-                previewImage=nil;previewVideo=nil
+                let mime:String
                 if type.conforms(to:.movie){
                     guard ["mp4","mov"].contains(url.pathExtension.lowercased()) else{throw LiveError(text:"Choose an MP4 or MOV video.")}
-                    let bytes=try Data(contentsOf:url);guard bytes.count<=10*1024*1024 else{throw LiveError(text:"Video is too large.")}
-                    previewVideo=bytes;previewVideoType=url.pathExtension.lowercased()=="mov" ? "video/quicktime":"video/mp4"
-                }else{let bytes=try Data(contentsOf:url);guard bytes.count<=10*1024*1024 else{throw LiveError(text:"Document is too large.")};previewVideo=bytes;previewVideoType="application/pdf"}
-                attachmentLabel=(type.conforms(to:.pdf) ? "PDF document":"Video")+" · "+String((size+1023)/1024)+" KB";attachmentError=""
-            }catch{attachmentError="Unable to select file. Choose a PDF or video up to 10 MB."}
+                    mime=url.pathExtension.lowercased()=="mov" ? "video/quicktime":"video/mp4"
+                }else{mime="application/pdf"}
+                let handle=try FileHandle(forReadingFrom:url)
+                defer{try? handle.close()}
+                var bytes=Data()
+                while let chunk=try handle.read(upToCount:16*1024),!chunk.isEmpty {
+                    guard bytes.count+chunk.count<=10*1024*1024 else{throw LiveError(text:"File is too large.")}
+                    bytes.append(chunk)
+                }
+                guard RoomAttachmentValidation.valid(bytes,type:mime) else{throw LiveError(text:"Unsupported file content.")}
+                // Commit the replacement only after all validation and reading succeeds.
+                previewImage=nil;previewVideo=bytes;previewVideoType=mime
+                attachmentLabel=(mime=="application/pdf" ? "PDF document":"Video")+" · "+String((bytes.count+1023)/1024)+" KB";attachmentError=""
+            }catch{if (error as NSError).code != NSUserCancelledError {attachmentError="Unable to select file. Choose a PDF or video up to 10 MB."}}
+
         }
         .confirmationDialog("Delete this message for everyone?",isPresented:$confirmMessageDelete,titleVisibility:.visible){
             Button("Delete for everyone",role:.destructive){if let m=deleteTarget{messageAction(m,"deleteForEveryone")};deleteTarget=nil}
@@ -1474,9 +1506,19 @@ private struct LiveInstitutionThread:View {
         let _:LiveOK=try await liveRequest(pollsPath+"/"+poll.id+"/vote",["choices":choices,"quiz":poll.isQuiz,"visible":poll.anonymous == false],token:token)
         try await refresh()
     }
-    private func clearAttachment(){previewImage=nil;previewVideo=nil;attachmentLabel="";photoItem=nil;attachmentError=""}
+    private func cancelAttachmentPickers(){cameraRequest?.cancel();cameraRequest=nil;showCamera=false;showPhotos=false;showDocuments=false;cameraSettingsSuggested=false;clearAttachment()}
+    private var photoSelectionBinding:Binding<PhotosPickerItem?>{
+        let revision=photosPickerRevision
+        return Binding(get:{photoItem},set:{item in
+            guard let revision,photosPickerRevision==revision,attachmentRevision==revision,!busy,!accessDenied,room.canPost else{return}
+            photosPickerRevision=nil;photoItem=item
+        })
+    }
+    private func invalidatePhotoSelection(){attachmentRevision=UUID();cameraPickerRevision=nil;documentPickerRevision=nil;photosPickerRevision=nil;photoItem=nil;photoLoading=false}
+    private func clearAttachment(){invalidatePhotoSelection();previewImage=nil;previewVideo=nil;attachmentLabel="";attachmentError=""}
+
     @MainActor private func enqueueMedia(){
-        guard !busy,!accessDenied,room.canPost else{return}
+        guard !busy,!photoLoading,!accessDenied,room.canPost else{return}
         let caption=draft.trimmingCharacters(in:.whitespacesAndNewlines)
         guard caption.utf8.count<=4000 else{attachmentError="Caption is too long.";return}
         guard let bytes=previewVideo ?? previewImage?.jpegData(compressionQuality:0.8) else{return}

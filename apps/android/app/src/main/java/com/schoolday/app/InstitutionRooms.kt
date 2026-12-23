@@ -219,13 +219,23 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var attachmentId by remember(room.id,token){mutableStateOf("")}
     var uploadId by remember(room.id,token){mutableStateOf("")}
     var attachmentCaption by remember(room.id,token){mutableStateOf("")}
+    var attachmentRevision by remember(room.id,token){mutableStateOf(UUID.randomUUID())}
+    var attachmentReading by remember(room.id,token){mutableStateOf(false)}
+    var pickerOpen by remember(room.id,token){mutableStateOf(false)}
+    var pickerRevision by remember(room.id,token){mutableStateOf<UUID?>(null)}
+    var attachmentScopeActive by remember(room.id,token){mutableStateOf(true)}
+    DisposableEffect(room.id,token){onDispose{attachmentScopeActive=false;attachmentRevision=UUID.randomUUID();pickerRevision=null}}
+    val postingAllowed by rememberUpdatedState(room.canPost)
     val mediaPath="/v1/rooms/"+room.id+"/photos"
     var media by remember(room.id,token){mutableStateOf<Map<String,String>>(emptyMap())}
     suspend fun loadMedia(){try{val a=LiveTransport.request(mediaPath,token=token).getJSONArray("photos");media=(0 until a.length()).associate{val item=a.getJSONObject(it);item.getString("id") to item.getString("contentType")}}catch(e:CancellationException){throw e}catch(_:Exception){media=emptyMap()}}
-    fun resetAttachment(){attachmentPreview=null;attachmentBytes=null;attachmentType="";attachmentId="";uploadId="";attachmentCaption="";attachmentLabel="";attachmentError=""}
+    fun resetAttachment(){attachmentRevision=UUID.randomUUID();attachmentReading=false;attachmentPreview=null;attachmentBytes=null;attachmentType="";attachmentId="";uploadId="";attachmentCaption="";attachmentLabel="";attachmentError=""}
+    LaunchedEffect(room.canPost){if(!room.canPost){resetAttachment();pickerRevision=null}}
     fun jpeg(bitmap:Bitmap):ByteArray=java.io.ByteArrayOutputStream().use{out->require(bitmap.compress(Bitmap.CompressFormat.JPEG,85,out));out.toByteArray()}
     fun pick(uri:Uri?){
-        if(uri==null||busy)return
+        val expected=pickerOpen&&pickerRevision==attachmentRevision;pickerOpen=false;pickerRevision=null
+        if(!expected||uri==null||busy||!postingAllowed||!attachmentScopeActive)return
+        val revision=UUID.randomUUID();attachmentRevision=revision;attachmentReading=true
         scope.launch{
             try{
                 val result=withContext(Dispatchers.IO){
@@ -238,6 +248,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                         out.toByteArray()
                     }?:throw IllegalArgumentException()
                     require(bytes.isNotEmpty())
+                    if(!type.startsWith("image/"))require(RoomAttachmentValidation.valid(bytes,type))
                     val image=if(type.startsWith("image/")){
                         val bounds=BitmapFactory.Options().apply{inJustDecodeBounds=true}
                         BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
@@ -245,32 +256,40 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                         var sample=1;while(maxOf(bounds.outWidth,bounds.outHeight)/sample>1024)sample*=2
                         BitmapFactory.decodeByteArray(bytes,0,bytes.size,BitmapFactory.Options().apply{inSampleSize=sample})?:throw IllegalArgumentException()
                     }else null
-                    Triple(image,if(image!=null)"image/jpeg" else type,if(image!=null)jpeg(image) else bytes)
+                    val payload=if(image!=null)jpeg(image) else bytes
+                    require(payload.isNotEmpty()&&payload.size<=10*1024*1024)
+                    Triple(image,if(image!=null)"image/jpeg" else type,payload)
                 }
+                if(revision!=attachmentRevision||busy||!postingAllowed||!attachmentScopeActive)return@launch
                 resetAttachment();attachmentPreview=result.first;attachmentType=result.second;attachmentBytes=result.third;attachmentLabel=(if(result.second.startsWith("image/"))"Photo" else if(result.second.startsWith("video/"))"Video" else "PDF document")+" · "+((result.third.size+1023)/1024)+" KB"
-            }catch(e:CancellationException){throw e}catch(_:Exception){attachmentError="Unable to preview this file. Select a supported file up to 10 MB."}
+            }catch(e:CancellationException){throw e}catch(_:Exception){if(revision==attachmentRevision&&postingAllowed)attachmentError="Unable to preview this file. Select a supported file up to 10 MB."}finally{if(revision==attachmentRevision)attachmentReading=false}
         }
     }
     val galleryPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->pick(uri)}
     val documentPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->pick(uri)}
     val cameraPicker=rememberLauncherForActivityResult(ActivityResultContracts.TakePicturePreview()){bitmap->
-        if(bitmap!=null&&!busy){resetAttachment();attachmentPreview=bitmap;attachmentBytes=jpeg(bitmap);attachmentType="image/jpeg";attachmentLabel="Camera photo"}
+        val expected=pickerOpen&&pickerRevision==attachmentRevision;pickerOpen=false;pickerRevision=null
+        if(expected&&bitmap!=null&&!busy&&postingAllowed&&attachmentScopeActive){
+            try{val bytes=jpeg(bitmap);require(bytes.isNotEmpty()&&bytes.size<=10*1024*1024)
+                resetAttachment();attachmentPreview=bitmap;attachmentBytes=bytes;attachmentType="image/jpeg";attachmentLabel="Camera photo"
+            }catch(_:Exception){attachmentError="Unable to preview camera photo."}
+        }
     }
     fun chooseAttachment(feature:String){
-        if(busy)return
+        if(busy||attachmentReading||pickerOpen||!postingAllowed||!attachmentScopeActive)return
         attachments=false
         try{when(feature){
-            "Photos"->galleryPicker.launch("image/*")
-            "Videos"->galleryPicker.launch("video/*")
-            "Documents"->documentPicker.launch("application/pdf")
-            "Camera"->cameraPicker.launch(null)
+            "Photos"->{pickerOpen=true;pickerRevision=attachmentRevision;galleryPicker.launch("image/*")}
+            "Videos"->{pickerOpen=true;pickerRevision=attachmentRevision;galleryPicker.launch("video/*")}
+            "Documents"->{pickerOpen=true;pickerRevision=attachmentRevision;documentPicker.launch("application/pdf")}
+            "Camera"->{pickerOpen=true;pickerRevision=attachmentRevision;cameraPicker.launch(null)}
             "Poll"->if(pollsReady)activityCreator=feature else attachmentError="Live polls unavailable. Refresh after service update."
             "Location"->{draft+=(if(draft.isBlank())"" else "\n\n")+"Location: ";attachmentError="Enter a place or map link, then send."}
             "Contact"->{draft+=(if(draft.isBlank())"" else "\n\n")+"Contact\nName: \nEmail or phone: ";attachmentError="Enter contact details with permission, then send."}
             "Event"->activityCreator=feature
             "Quiz"->if(pollsReady)activityCreator=feature else attachmentError="Live quizzes unavailable. Refresh after service update."
             else->unavailable=feature
-        }}catch(_:Exception){attachmentError="No compatible picker or camera is available."}
+        }}catch(_:Exception){pickerOpen=false;pickerRevision=null;attachmentError="No compatible picker or camera is available."}
     }
 
     unavailable?.let{feature->AlertDialog(onDismissRequest={unavailable=null},title={Text(feature)},text={Text("This feature is not available yet.")},confirmButton={TextButton(onClick={unavailable=null}){Text("OK")}})}
@@ -416,7 +435,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 
                 attachmentPreview?.let{Image(bitmap=it.asImageBitmap(),contentDescription="Selected photo",modifier=Modifier.heightIn(max=160.dp).fillMaxWidth())}
                 if(attachmentPreview==null)Text(if(attachmentType=="application/pdf")"PDF" else "Video")
-                Button(enabled=loaded&&!busy&&attachmentBytes!=null,onClick={
+                Button(enabled=loaded&&!busy&&!attachmentReading&&!pickerOpen&&attachmentBytes!=null,onClick={
+                    if(attachmentReading||pickerOpen||!postingAllowed)return@Button
                     val bytes=attachmentBytes?:return@Button;val type=attachmentType;val caption=draft.trim()
                     if(caption.toByteArray(Charsets.UTF_8).size>4000){attachmentError="Caption is too long.";return@Button}
                     if(attachmentId.isEmpty()){attachmentId=UUID.randomUUID().toString();attachmentCaption=caption}
@@ -441,7 +461,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             OutlinedTextField(draft,{draft=it},placeholder={Text("Write a message…")},enabled=loaded&&!busy,modifier=Modifier.weight(1f).semantics{contentDescription="Room message"},maxLines=4,shape=RoundedCornerShape(24.dp),trailingIcon={ChatTool("sticker","Stickers",onClick={unavailable="Stickers"})},colors=OutlinedTextFieldDefaults.colors(focusedContainerColor=Color.White,unfocusedContainerColor=Color.White))
             ChatTool("camera","Camera",onClick={chooseAttachment("Camera")})
             if(draft.isBlank())ChatTool("mic","Voice message",primary=true,onClick={unavailable="Voice messages"})
-            else Button(enabled=loaded&&!busy&&draft.isNotBlank(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087A54)),shape=CircleShape,modifier=Modifier.size(48.dp).semantics{contentDescription="Send"},contentPadding=PaddingValues(0.dp),onClick={
+            else Button(enabled=loaded&&!busy&&!attachmentReading&&!pickerOpen&&draft.isNotBlank(),colors=ButtonDefaults.buttonColors(containerColor=Color(0xFF087A54)),shape=CircleShape,modifier=Modifier.size(48.dp).semantics{contentDescription="Send"},contentPadding=PaddingValues(0.dp),onClick={
                 val text=draft.trim()
                 if(text.toByteArray(Charsets.UTF_8).size>4096){status="Enter up to 4096 UTF-8 bytes.";return@Button}
                 if(retryText!=text||retryId.isEmpty()){retryId=UUID.randomUUID().toString();retryText=text}

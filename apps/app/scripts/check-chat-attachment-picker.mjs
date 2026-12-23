@@ -31,6 +31,10 @@ const fixture = [
  "window.settlePicker=(ok)=>{if(!pending)throw Error('No pending synthetic delivery');const reply=pending;pending=undefined;",
  " if(ok)reply.resolve();else reply.reject(new Error('Synthetic delivery not confirmed.'));",
  "};",
+ "const read=Blob.prototype.arrayBuffer;let pauseNext=false,heldRead;",
+ "window.holdNextPickerRead=()=>{pauseNext=true;};window.pickerReadHeld=()=>!!heldRead;",
+ "Blob.prototype.arrayBuffer=function(){if(!pauseNext)return read.call(this);pauseNext=false;const blob=this;return new Promise(resolve=>{heldRead=()=>{heldRead=undefined;resolve(read.call(blob));};});};",
+ "window.releasePickerRead=()=>heldRead();",
  "const root=createRoot(document.getElementById('root'));window.unmountPicker=()=>root.unmount();",
  "const onMedia=new URLSearchParams(location.search).get('mode')==='mock-delivery'?delivery:undefined;",
  "root.render(createElement('main',null,createElement('h1',null,'Synthetic attachment selection'),",
@@ -113,6 +117,9 @@ try{
  await usePicker(/^Photos/,{name:'unsupported.txt',mimeType:'text/plain',buffer:Buffer.from('synthetic')});
  await status('Unsupported file type.').waitFor();
  assert.equal(await photo.getAttribute('src'),previous);
+ await usePicker(/^Document/,{name:'fake.pdf',mimeType:'application/pdf',buffer:Buffer.from('not a PDF')});
+ await status('Unsupported file content.').waitFor();
+ assert.equal(await photo.getAttribute('src'),previous);
  assert.deepEqual((await snapshot()).revoked,[first]);
  await usePicker(/^Document/,pdf);
  await preview.getByText('Document',{exact:true}).waitFor();
@@ -125,6 +132,7 @@ try{
  await open('mock-delivery');
  for(const [input,notice] of [
   [{name:'invalid.txt',mimeType:'text/plain',buffer:Buffer.from('synthetic')},'Unsupported file type.'],
+  [{name:'fake.png',mimeType:'image/png',buffer:Buffer.from('not a PNG')},'Unsupported file content.'],
   [{name:'empty.png',mimeType:'image/png',buffer:Buffer.alloc(0)},'Select a file up to 10 MB.'],
   [{name:'large.pdf',mimeType:'application/pdf',buffer:Buffer.alloc(10*1024*1024+1)},'Select a file up to 10 MB.'],
  ]){
@@ -136,6 +144,17 @@ try{
  await usePicker(/^Photos/,png);
  await photo.waitFor();
  const heldUrl=(await snapshot()).created[0];
+ // A slow read cannot overwrite a newer selection or revive a canceled preview.
+ await page.evaluate(()=>window.holdNextPickerRead());
+ await usePicker(/^Document/,pdf);
+ await page.waitForFunction(()=>window.pickerReadHeld());
+ await button('Cancel attachment').click();
+ await page.evaluate(()=>window.releasePickerRead());
+ await page.waitForFunction(()=>!window.pickerReadHeld());
+ assert.equal(await preview.count(),0);
+ await usePicker(/^Photos/,png);
+ await photo.waitFor();
+ const activeUrl=(await snapshot()).created.at(-1);
  assert.deepEqual((await snapshot()).calls,[]);
  await button('Send attachment').click();
  const sending=button('Sending…');
@@ -148,7 +167,7 @@ try{
  assert.equal(await status('Attachment sent.').count(),0);
  await page.evaluate(()=>window.settlePicker(false));
  await status('Synthetic delivery not confirmed.').waitFor();
- assert.equal(await photo.getAttribute('src'),heldUrl);
+ assert.equal(await photo.getAttribute('src'),activeUrl);
  assert.equal((await snapshot()).pending,false);
  assert.equal((await snapshot()).calls.length,1);
  assert.equal(await status('Attachment sent.').count(),0);
@@ -159,14 +178,14 @@ try{
  await page.evaluate(()=>window.settlePicker(true));
  await status('Attachment sent.').waitFor();
  await preview.waitFor({state:'detached'});
- await page.waitForFunction(url=>window.pickerAudit().revoked.includes(url),heldUrl);
+ await page.waitForFunction(url=>window.pickerAudit().revoked.includes(url),activeUrl);
 
  await usePicker(/^Photos/,png);
  await photo.waitFor();
  const unmountUrl=(await snapshot()).created.at(-1);
  assert.notEqual(unmountUrl,heldUrl);
  await page.evaluate(()=>window.unmountPicker());
- assert.deepEqual((await snapshot()).revoked,[heldUrl,unmountUrl]);
+ assert.deepEqual((await snapshot()).revoked,[heldUrl,activeUrl,unmountUrl]);
  assert.equal((await snapshot()).calls.length,2,'Selecting and abandoning a second draft does not send');
  assert.deepEqual(external,[]);
  assert.deepEqual(errors,[]);
