@@ -4132,6 +4132,7 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Institution header Groups action, scoped searchable classes, standards/forms, subjects, faculties, departments, programmes, courses, clubs, teachers, parents, alumni and research; main Chats search; hide restricted groups and membership metadata from unauthorized users. Local-first scoped sub-group catalogue: cache authorized metadata per account and institution/session, refresh via versioned API snapshot/delta only, local filtering, revocation/tombstone reconciliation, no private discovery from global catalogue; offline read only within verified authorization policy.",
       "evidence": [
+        "2026-12-23T11:08:13.809Z a6a0f49871a99487b60de3956a28009af3495287 (dot) Private subgroup actions now return the same 404 for hidden and absent groups before closure or management checks. Existing API response format retained for web, Android and iOS. 186 API tests and API build passed. Disposable migrated PostgreSQL with authenticated HTTP verified hidden list exclusion, four action denials and authorized closed join (409). Exact-main API, database, web development, Android, iOS and release scheduler checks passed. No live or device acceptance.",
         "2026-12-19: synthetic Chromium verified that an initial or post-action web group-list failure can be retried without clearing search, showing a false empty state, or repeating a completed join. No real group membership or discovery policy was changed.",
         "Implemented open institution sub-group discovery, administrator creation, member self-join, and screens on all platforms using existing room membership. Private cohorts, academic lifecycle, membership management and new-release acceptance remain pending.",
         "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending.",
@@ -4143,22 +4144,61 @@
       "execution": {
         "schema": 1,
         "taskId": "SD-069",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T10:56:51.000Z",
+        "endedAt": "2026-12-23T11:08:13.809Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T10:56:51.000Z",
+        "lastAttemptStartedAt": "2026-12-23T10:56:51.000Z",
+        "lastAttemptEndedAt": "2026-12-23T11:08:13.809Z",
+        "attemptStatus": "partial",
+        "developmentPlan": {
+          "summary": "Prevent private session disclosure through subgroup actions.",
+          "steps": [
+            "Apply catalogue visibility before closure and management responses",
+            "Preserve invitation and inactive membership checks"
+          ]
+        },
+        "testPlan": {
+          "platform": "API and PostgreSQL",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Compare hidden and missing group actions",
+            "Check re-invitation and authorized closure",
+            "Run migrated HTTP fixture, API tests, build and exact-source CI"
+          ]
+        },
+        "testErrorLogs": [
+          "Local PostgreSQL Unix socket unavailable. Loopback TCP passed. Versioned authorization-scoped catalogue and revocation reconciliation, full category coverage and main Chats discovery across clients still require implementation and verification."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "a6a0f49871a99487b60de3956a28009af3495287",
+            "recordedAt": "2026-12-23T11:08:13.809Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "a6a0f49871a99487b60de3956a28009af3495287",
         "appArea": "Community",
         "taskSummary": "Institution sub-group discovery and search"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "remaining": "Versioned authorization-scoped catalogue and revocation reconciliation, full category coverage and main Chats discovery across clients still require implementation and verification."
     },
     {
       "id": "SD-070",
