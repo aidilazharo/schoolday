@@ -28,7 +28,8 @@ const server=await createServer({
    let loads=0,joined=false;
    const writes=[],opened=[];
    window.groupFixture={loads:()=>loads,writes,opened};
-   async function request(path,body,token){
+   async function request(path,body,token,account){
+    if(account!=='synthetic-account')throw Error('Unexpected account');
     if(path!=='/v1/rooms/community-a/subgroups'||token!=='synthetic-session')throw Error('Unexpected fixture request');
     if(body?.action!=='sync'){writes.push(body);joined=true;return {ok:true}}
     if([1,3].includes(++loads))throw Error('Synthetic list failure');
@@ -40,7 +41,7 @@ const server=await createServer({
    }
    const groupsRoot=createRoot(document.getElementById('root'));
    function showGroups(roomId,initialSearch){groupsRoot.render(createElement(InstitutionGroupsPage,{
-    roomId,initialSearch,request,token:'synthetic-session',onBack:()=>{},onOpen:async id=>opened.push(id)
+    roomId,initialSearch,request,account:'synthetic-account',token:'synthetic-session',onBack:()=>{},onOpen:async id=>opened.push(id)
    }));}
   `;}
  }]

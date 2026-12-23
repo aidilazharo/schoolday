@@ -392,6 +392,13 @@ test('self-join community groups serialize first five admins and require four un
   }
   assert.deepEqual(await list(),rows);
   const sync=async(known,token=member.token)=>call(groups,{action:'sync',known},token);
+  for(const action of ['sync','join']){
+    const mismatch=await fetch(base+groups,{method:'POST',headers:{Authorization:'Bearer '+member.token,
+      'Content-Type':'application/json','X-Schoolday-Expected-Account':admins[0].user.id},
+      body:JSON.stringify({action,known:[],id:current.id})});
+    assert.equal(mismatch.status,409);
+    assert.equal((await mismatch.text()).includes(current.name),false);
+  }
   const snapshot=await sync([]);
   assert.equal(snapshot.status,200);
   assert.equal(snapshot.data.schema,1);

@@ -10,6 +10,8 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
  const match=/^\/v1\/rooms\/(community-[a-f0-9]{64})\/subgroups$/.exec(path);
  if(!match)return false;
  const parent=match[1],uid=user.id;
+ const expected=req.headers?.['x-schoolday-expected-account'];
+ if(expected!==undefined && expected!==uid)fail(409,'Account changed; reopen Schoolday.');
  const member=async (db,lock=false)=>one(db,"SELECT m.role,r.institution_id FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$1 AND m.user_id=$2 AND m.active AND r.active AND r.community_group AND i.active"+(lock?' FOR SHARE OF m':''),[parent,uid]);
  if(!await member(pool))fail(404,'Group unavailable');
  const ready=await one(pool,`SELECT to_regclass('public.subgroup_details') IS NOT NULL AND to_regclass('public.subgroup_invites') IS NOT NULL AS ready,

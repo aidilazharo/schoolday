@@ -6,7 +6,7 @@ import {ChatComposerControls} from './ChatChrome';
 import {PinnedClassNotice} from './PinnedClassNotice';
 import {GroupAvatar,institutionLogoChannel} from './GroupAvatar';
 export type Room={id:string;name:string;kind:string;institutionId:string;institutionName:string;institutionKind:string;logoKey:string|null;role:string;canPost:boolean;classNoticeCandidate?:true;lastMessage?:RoomMessage|null};
-type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
+type Request=<T>(path:string,body?:object,token?:string,expectedAccount?:string)=>Promise<T>;
 type SenderProfile={fullName:string;points?:number;rank?:number;publicProfile:boolean};
 type Voter={id:string;name:string};
 type Poll={id:string;question:string;options:string[];multiple:boolean;counts:number[];selected:number[];closed:boolean;kind?:'poll'|'quiz';anonymous?:boolean;totalVotes?:number;voters?:Voter[][];correctChoice?:number|null;explanation?:string|null};
@@ -280,9 +280,9 @@ export function CommunityMembers({roomId,token,request}:{roomId:string;token:str
 }
 
 export function InstitutionGroupsPage(props:Parameters<typeof ScopedGroups>[0]){
- return <ScopedGroups key={JSON.stringify([props.roomId,props.token])} {...props}/>;
+ return <ScopedGroups key={JSON.stringify([props.roomId,props.token,props.account])} {...props}/>;
 }
-function ScopedGroups({roomId,token,request,onBack,onOpen,initialSearch=''}:{initialSearch?:string;roomId:string;token:string;request:Request;onBack:()=>void;onOpen:(id:string)=>Promise<void>}){
+function ScopedGroups({roomId,token,account,request,onBack,onOpen,initialSearch=''}:{account:string;initialSearch?:string;roomId:string;token:string;request:Request;onBack:()=>void;onOpen:(id:string)=>Promise<void>}){
  type Group={id:string;name:string;kind:string;joined:boolean;memberCount?:number|null;private?:boolean;session?:string;closed?:boolean;manage?:boolean;invited?:boolean};
  const [search,setSearch]=useState(initialSearch),[loading,setLoading]=useState(true),[listFailed,setListFailed]=useState(false),[groups,setGroups]=useState<Group[]>([]),[canCreate,setCanCreate]=useState(false),[canCreatePrivate,setCanCreatePrivate]=useState(false),[name,setName]=useState(''),[kind,setKind]=useState('class'),[session,setSession]=useState(''),[privateGroup,setPrivateGroup]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[manage,setManage]=useState<string|null>(null),[email,setEmail]=useState('');
  const [activities,setActivities]=useState<{name:string;category:string}[]>([]),[activityCategory,setActivityCategory]=useState('Sports & games'),[activitySearch,setActivitySearch]=useState(''),[activity,setActivity]=useState('');
@@ -309,7 +309,7 @@ function ScopedGroups({roomId,token,request,onBack,onOpen,initialSearch=''}:{ini
   const current=++generation.current;
   if(!background){setLoading(true);setListFailed(false);setManage(null);setGroups([])}
   try{
-   const v=await request<{schema:number;sessionRemainingMs:number;order:string[];upserts:{revision:string;group:Group}[];tombstones:string[];canCreate:boolean;canCreatePrivate?:boolean;availableActivities?:{name:string;category:string}[]}>(path,{action:'sync',known:[...cache.current.keys()]},token);
+   const v=await request<{schema:number;sessionRemainingMs:number;order:string[];upserts:{revision:string;group:Group}[];tombstones:string[];canCreate:boolean;canCreatePrivate?:boolean;availableActivities?:{name:string;category:string}[]}>(path,{action:'sync',known:[...cache.current.keys()]},token,account);
    if(current!==generation.current)return;
    if(v.schema!==1||v.order.length>200||new Set(v.order).size!==v.order.length)throw Error();
    const pool=new Map(cache.current);
@@ -358,7 +358,7 @@ function ScopedGroups({roomId,token,request,onBack,onOpen,initialSearch=''}:{ini
   if(busy||loading||listFailed)return;
   setBusy(true);setStatus('');
   try{
-   await request(path,body,token);
+   await request(path,body,token,account);
    setName('');setActivity('');setEmail('');
    setStatus('Request saved. Refresh Connect to see joined groups. Invitations are available only to eligible members.');
    await load();
