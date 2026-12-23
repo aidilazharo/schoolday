@@ -21,6 +21,7 @@ print(next((v for v in history if v in marks),""))
 if [[ -f "$dest/current/release-sha" && "$(cat "$dest/current/release-sha")" == "$sha" ]]; then
     echo "Schoolday domains already serving $sha"; exit 0
 fi
+python3 "$root/scripts/check-main-ci.py" --source "$sha"
 runs=$(gh run list --repo "$repo" --workflow deploy-web.yml --branch main --commit "$sha" --status success --limit 50 --json databaseId --jq '.[].databaseId')
 [[ -n "$runs" ]] || { echo 'No successful web workflow for publication marker yet'; exit 0; }
 temp=$(mktemp -d "$dest/releases/.incoming.XXXXXXXX")

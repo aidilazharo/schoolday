@@ -13,12 +13,15 @@ db_manager() {
   node "$ROOT/apps/api/scripts/production-db.mjs" "$1"
 }
 # Run the same fail-closed checks from cron and from an operator's shell.
+main_ci_ready() {
+  python3 "$ROOT/scripts/check-main-ci.py" --source "$(git -C "$ROOT" rev-parse HEAD)"
+}
 db_self_check() {
   local gate_output gate_rc=0 db_rc=0 configured=no
   if [[ -n "${SCHOOLDAY_MIGRATION_DATABASE_URL:-}" || -e /etc/schoolday/migration.env ]]; then
     configured=yes
     # Auto mode derives plan approval from exact-main CI and a fresh verified backup.
-    (db_manager auto) || db_rc=$?
+    if main_ci_ready; then (db_manager auto) || db_rc=$?; else db_rc=1; fi
   else
     echo 'Schoolday DB self-check: administrator configuration unavailable; checking public schema only'
   fi
@@ -75,9 +78,9 @@ case "$MODE" in
   db-migrate) db_manager migrate; exit $? ;;
   db-permissions) db_manager permissions; exit $? ;;
   db-verify) db_manager verify; exit $? ;;
-  db-auto) db_manager auto; exit $? ;;
+  db-auto) main_ci_ready && db_manager auto; exit $? ;;
   db-release) exec python3 "$ROOT/scripts/deploy-migrated.py" ;;
-  db-rollout) db_manager auto; exec python3 "$ROOT/scripts/deploy-migrated.py" ;;
+  db-rollout) main_ci_ready; db_manager auto; exec python3 "$ROOT/scripts/deploy-migrated.py" ;;
   api-check) exec python3 "$ROOT/scripts/check-digitalocean.py" --api-only ;;
   auth-check) exec python3 "$ROOT/scripts/check-auth-health.py" ;;
   email-smoke) cd "$ROOT/apps/api"; exec npm run email:smoke ;;
@@ -91,6 +94,7 @@ case "$MODE" in
     exec python3 "$ROOT/scripts/check-production-schema.py" ;;
   release-recover)
     # The manager approves the exact reviewed plan only after CI and a fresh backup.
+    main_ci_ready
     db_manager auto
     python3 "$ROOT/scripts/deploy-migrated.py"
     if python3 "$ROOT/scripts/check-production-schema.py"; then

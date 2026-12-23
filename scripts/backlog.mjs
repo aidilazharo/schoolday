@@ -20,6 +20,9 @@ function visit(id){
 }
 for(const id of ids)visit(id);
 const done=t=>['verified','released'].includes(t.status);
+const developmentDone=t=>done(t)||(b.policy.mainIntegrationBeforeRelease===true&&
+ ['closed_unverified','partial','implemented'].includes(t.status)&&t.implementationStatus==='completed'&&
+ t.evidence.some(v=>typeof v==='string'&&v.trim()));
 const closed=t=>t.status==='closed_unverified';
 const openTask=t=>!done(t)&&!closed(t);
 const closedWithoutVerification=b.tasks.filter(closed).map(t=>t.id);
@@ -37,7 +40,7 @@ const runnerBlockers=t=>[
  ...(nextPlatform(t)?[]:['platform_out_of_scope']),
  ...(t.implementationStatus==='completed'?['implementation_completed']:[]),
  ...(['not_started','partial','in_progress','closed_unverified'].includes(t.status)?[]:['status_not_queued']),
- ...(t.dependsOn.every(d=>done(byId.get(d)))?[]:['prerequisites_unverified']),
+ ...(t.dependsOn.every(d=>developmentDone(byId.get(d)))?[]:['prerequisites_unverified']),
 ];
 const ready=b.tasks.filter(t=>!runnerBlockers(t).length).sort((a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id));
 const queues=Object.fromEntries([...supportedPlatforms].map(p=>[p,ready.filter(t=>nextPlatform(t)===p).map(t=>t.id)]));
@@ -128,7 +131,7 @@ if(mode==='--parallel-plan'||mode==='--internal-plan'){
 else if(mode==='--implementation-plan'){
  const tasks=b.tasks.filter(t=>t.status==='partial'||t.status==='in_progress'||t.status==='not_started');
  const code=tasks.filter(t=>t.implementationStatus!=='acceptance_pending'&&t.implementationStatus!=='completed');
- const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,platform:t.platform,unmetDependencies:t.dependsOn.filter(d=>!done(byId.get(d))),remaining:t.remaining??t.acceptance});
+ const summarize=t=>({id:t.id,title:t.title,status:t.status,priority:t.priority,platform:t.platform,unmetDependencies:t.dependsOn.filter(d=>!developmentDone(byId.get(d))),remaining:t.remaining??t.acceptance});
  const sort=(a,b)=>Number(b.status==='partial')-Number(a.status==='partial')||a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id);
  console.log(JSON.stringify({implementation:code.sort(sort).map(summarize),acceptanceLater:tasks.filter(t=>t.implementationStatus==='acceptance_pending'||t.implementationStatus==='completed').sort(sort).map(summarize),authorizedNow:selected.map(summarize)},null,2));
 }
@@ -175,6 +178,7 @@ else if(mode==='--explain'){
  const directDependants=b.tasks.filter(t=>openTask(t)&&t.dependsOn.includes(id)).sort(order);
  console.log(JSON.stringify({
   ...summarize(task),action:action(task),runnerBlockers:runnerBlockers(task),acceptance:task.acceptance,remaining:task.remaining??null,...(closed(task)?{closure:task.closure}:{}),
+  developmentPrerequisitesRemaining:task.dependsOn.filter(d=>!developmentDone(byId.get(d))),
   directPrerequisites:task.dependsOn.map(d=>summarize(byId.get(d))),
   unfinishedPrerequisites,
   directDependants:directDependants.map(t=>({...summarize(t),otherUnmetDependencies:unmet(t).filter(d=>d!==id)})),

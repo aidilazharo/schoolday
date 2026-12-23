@@ -23,6 +23,10 @@ def autodeploy_disabled(component):
     github = component.get("github") if isinstance(component, dict) else None
     return isinstance(github, dict) and github.get("deploy_on_push", False) is False
 
+def ci_ready(head):
+    return subprocess.run([sys.executable, str(ROOT / "scripts/check-main-ci.py"), "--source", head],
+                          timeout=240).returncode == 0
+
 def main():
     head = do.git("rev-parse", "HEAD")
     def current():
@@ -32,6 +36,8 @@ def main():
                     and do.git("status", "--porcelain") == "")
     if not current():
         print("Schoolday release: clean synchronized main required")
+        return 1
+    if not ci_ready(head):
         return 1
     # Verify database first, then inspect and deploy API before even requiring web inventory.
     result = subprocess.run(["node", str(ROOT / "apps/api/scripts/production-db.mjs"), "verify"], timeout=60)
@@ -73,7 +79,7 @@ def main():
                 return 1
             continue
         # doctl pulls current main; verify the actual deployment hash on the next run.
-        if not current():
+        if not ci_ready(head) or not current():
             return 1
         response = do.watch.request_release_deployment(app_id)
         if not response:

@@ -108,6 +108,7 @@ cat > "$runner_fixture/bin/python3" <<'MOCK'
 #!/usr/bin/env bash
 set -eu
 case "${1##*/}" in
+ check-main-ci.py) exit "${MOCK_MAIN_CI_RC:-0}" ;;
  check-production-schema.py)
    echo gate >> "$RUNNER_TRACE"
    if [[ "$MOCK_GATE" == PASS ]] || { [[ "${MOCK_RECOVER:-no}" == yes ]] && grep -qx deploy "$RUNNER_TRACE"; }; then
@@ -128,6 +129,8 @@ runner_case(){
  PATH="$runner_fixture/bin:$PATH" SCHOOLDAY_MIGRATION_DATABASE_URL=synthetic MOCK_GATE="$gate" MOCK_AUTO_RC="$auto" MOCK_VERIFY_RC="$verify" MOCK_RECOVER="$recover" bash "$runner_fixture/scripts/server-runner.sh" "$mode" || result=$?
  [[ "$result" == "$expected" ]]
 }
+MOCK_MAIN_CI_RC=1 runner_case 1 PASS 0 0 no db-self-check
+! grep -Eq "^db:|^deploy$|^retry$" "$RUNNER_TRACE"
 runner_case 0 PASS 0 0 no db-self-check
 [[ "$(cat "$RUNNER_TRACE")" == $'db:auto\ngate\ndeploy\nretry' ]]
 MOCK_DEPLOY_RC=1 runner_case 1 PASS 0 0 no db-self-check

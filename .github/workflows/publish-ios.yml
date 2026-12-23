@@ -99,9 +99,10 @@ jobs:
     needs: build
     if: vars.IOS_TESTFLIGHT_ENABLED == 'true' && vars.SCHOOLDAY_API_URL != ''
     runs-on: xcode-27
-    timeout-minutes: 30
+    timeout-minutes: 60
     permissions:
       contents: write
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -128,6 +129,10 @@ jobs:
           python3 scripts/ios-sdk.py validate "${ipas[0]}"
       - name: Verify live production schema before release
         run: python3 scripts/check-production-schema.py --wait-seconds 600
+      - name: Verify full exact-main CI before release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check-main-ci.py --source "$GITHUB_SHA" --wait-seconds 1800
       - name: Upload to App Store Connect for TestFlight
         env:
           APP_STORE_CONNECT_KEY_ID: ${{ secrets.APP_STORE_CONNECT_KEY_ID }}

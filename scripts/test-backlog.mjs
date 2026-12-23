@@ -20,7 +20,12 @@ for(const id of output.ready){
  const t=byId.get(id);
  assert.ok(['not_started','partial','in_progress','closed_unverified'].includes(t.status));
  assert.notEqual(t.implementationStatus,'completed');
- assert.ok(t.dependsOn.every(d=>['verified','released'].includes(byId.get(d).status)));
+ assert.ok(t.dependsOn.every(d=>{
+  const dep=byId.get(d);
+  return ['verified','released'].includes(dep.status)||(b.policy.mainIntegrationBeforeRelease===true&&
+   ['closed_unverified','partial','implemented'].includes(dep.status)&&dep.implementationStatus==='completed'&&
+   dep.evidence.some(v=>typeof v==='string'&&v.trim()));
+ }));
 }
 assert.deepEqual(output.acceptancePending,b.tasks.filter(t=>t.implementationStatus==='acceptance_pending').map(t=>t.id));
 for(const [platform,id] of [['android','SD-048'],['ios','SD-049']]){

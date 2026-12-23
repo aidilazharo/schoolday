@@ -155,6 +155,16 @@ def inspect(kind, app_id, repair, target):
         return fail("service-config")
     # doctl accepts JSON via stdin. The complete spec stays in memory and
     # stdout/stderr are never printed; unrelated secret values are unchanged.
+    if not isinstance(component.get("github"), dict) or component["github"].get("deploy_on_push", False) is not False:
+        return fail("service-config")
+    try:
+        if subprocess.run([sys.executable, str(ROOT / "scripts/check-main-ci.py"), "--source", target],
+                          timeout=240).returncode:
+            return fail("service-config")
+        if git("ls-remote", "origin", "refs/heads/main").split()[0] != target:
+            return fail("service-config")
+    except (OSError, AttributeError, IndexError, subprocess.SubprocessError):
+        return fail("service-config")
     context, env = watch.doctl_auth()
     try:
         result = subprocess.run(["doctl", "--context", context, "apps", "update", app_id, "--spec", "-", "--output", "json"], input=json.dumps(updated), capture_output=True, text=True, env=env, timeout=20)

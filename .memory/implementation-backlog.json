@@ -12,14 +12,15 @@
     "closed_unverified"
   ],
   "policy": {
-    "selection": "Recovery first: prioritize current-main production outages, database readiness, failed build/CI and publication before ordinary feature implementation. Preserve pending feature candidates without publishing during incidents; resume eligible dependency-ready P0/P1 implementation only after the release and production checks are healthy. No automatic source push while an open PR exists.",
+    "selection": "Development integration uses independent exact-main CI and verified dependencies, not production release availability. Prioritize failing development CI, preserve pending candidates, and recover production separately. No automatic source push while an open PR exists.",
     "completed": "Development complete requires implemented task-specific scope and passing automated non-live tests with source/test evidence. Live production and physical-device acceptance are not required for development completion; verified/released status, strict publication prerequisites and external acceptance evidence remain separate.",
     "autoMerge": true,
     "automaticImplementation": "ATGV VSIX attempt retains priority on the shared build runner; Schoolday incident recovery uses its independent lock and exact-main evidence. Recover missing/interrupted publishing jobs with bounded retries; schema-blocked publishing resumes only after verified migration and API readiness. Require independent Linux regression and exact-SHA candidate CI before fast-forwarding main. Never rerun successful releases periodically; record precise infrastructure/credential blockers without bypassing gates.",
     "scope": "All tasks are eligible for assessment and bounded implementation. Completed and acceptance-only tasks are not redeveloped. Dependencies, security, production approvals and independent platform validation remain required. Multi-platform tasks are implemented and validated one platform at a time.",
     "platformCiRepair": true,
     "platformCandidateValidation": true,
-    "implementationFirst": "Implementation before task-specific acceptance remains the feature workflow only after production, required CI and publishing recovery are healthy. Track code_pending separately from acceptance_pending and verified/released; retain all authorization, dependency and publication gates."
+    "mainIntegrationBeforeRelease": true,
+    "implementationFirst": "Develop and validate each eligible platform, fast-forward main only after independent local and exact-candidate CI, then require full exact-main API, database, web, native and scheduler CI before release. Development completion and release verification are separate."
   },
   "internalDevelopment": {
     "approvedBy": "owner",
