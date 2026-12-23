@@ -78,3 +78,23 @@ The disposable fixture also checks account rows for unchanged names, email
 addresses, and opaque stored identity values. Only fabricated fixture
 accounts are compared, not PostgreSQL-only accounts created by migrations. Matching rows do not establish that production identity records can
 be transferred or that authentication will remain compatible.
+
+## Offline file preflight
+
+`apps/api/src/legacy-sqlite-preflight.mjs` provides a separate, read-only
+source-side inspection of an explicitly supplied, checkpointed offline SQLite copy in rollback-journal format. WAL-mode or sidecar-bearing files are refused before opening; the review never changes journal mode. It
+checks relation and column inventory, declared types, the exact legacy
+migration checksums, SQLite integrity, value type/null anomalies, foreign
+keys, message membership and ledger ownership. Checks read one database
+snapshot; results contain only static labels and aggregate counts (not
+identifiers, credentials, ciphertext, provider references or row values).
+Authentication transients and engine metadata are excluded from data counts;
+historical ledger rows remain held for review.
+
+`node --test apps/api/tests/legacy-sqlite-preflight.test.mjs` exercises the
+real legacy migrations with disposable fictional SQLite files, verifies
+byte-for-byte preservation, detects invalid keys, references and schema
+drift, and verifies that a clean report never grants import eligibility.
+No target PostgreSQL connection, data copy, approved identity mapping,
+cutover or rollback from a real migration is provided by this preflight.
+The independently seeded PostgreSQL reconciliation fixture remains required.
