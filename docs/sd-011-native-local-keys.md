@@ -17,3 +17,19 @@ browser restart, and verifies that acknowledging one envelope leaves the
 other accounts' and conversations' work intact after a second restart.
 It never signs in or uses a live messaging service. It does not test key
 management, encryption strength, real-device storage or sign-out purge.
+
+## Android pending group joins
+
+The Android Join button and retry loop now share a per-session AES-GCM queue.
+The Android Keystore alias is separate from login, biometric and chat keys.
+The encrypted file name is authenticated as associated data. The legacy JSON
+file is validated and replaced on access. Failed migration or decryption
+suppresses replay and blocks additions instead of replacing unreadable data.
+Session reset retires only that queue and rejects late writes in this process.
+Server membership authorization still applies. Legacy plaintext is not
+authenticated and remains on disk until successful migration or sign-out.
+
+SessionJoinsTest exercises the queue with real JVM AES-GCM and synthetic
+storage and keys. It does not exercise Android Keystore hardware or Compose.
+iOS already encrypts these intents in LiveRoomCache. Web groupJoinQueue
+uses account-scoped persistence and needs a separate key lifecycle review.

@@ -229,7 +229,7 @@ import java.util.UUID
         recoveryChallenge=recovery;challenge=v.getString("requestId");code="";nric="";resendSeconds=60;status=if(recovery)"If eligible, a recovery code has been sent. Check your email." else "If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
-    fun reset(){lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;session?.token?.let{LiveJoinQueue.clear(context,it)};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
+    fun reset(){lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;session?.token?.let{if(!LiveJoinQueue.clear(context,it))localStoreWarning=true};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
     LaunchedEffect(Unit){
         val token=LiveSessionStore.load(context)
         if(token==null)restoring=false

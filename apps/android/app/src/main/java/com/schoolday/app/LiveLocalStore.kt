@@ -15,20 +15,3 @@ internal class LiveLocalStore(context:Context):SQLiteOpenHelper(context,"schoold
         for(index in old until new) LiveSchema.migrations[index].forEach{db.execSQL(it)}
     }
 }
-
-internal object LiveJoinQueue {
-    private fun file(context:Context,token:String):android.util.AtomicFile {
-        val hash=java.security.MessageDigest.getInstance("SHA-256").digest(token.toByteArray()).joinToString(""){"%02x".format(it.toInt() and 255)}
-        return android.util.AtomicFile(java.io.File(context.noBackupFilesDir,"group-joins-"+hash+".json"))
-    }
-    @Synchronized fun pending(context:Context,token:String):List<String>{
-        return try{val a=org.json.JSONArray(file(context,token).readFully().toString(Charsets.UTF_8));(0 until a.length()).map{a.getString(it)}}catch(_:Exception){emptyList()}
-    }
-    @Synchronized private fun save(context:Context,token:String,items:List<String>){
-        val f=file(context,token);val out=f.startWrite()
-        try{out.write(org.json.JSONArray(items).toString().toByteArray());f.finishWrite(out)}catch(e:Exception){f.failWrite(out);throw e}
-    }
-    @Synchronized fun add(context:Context,token:String,id:String){val items=pending(context,token);if(id !in items){require(items.size<100);save(context,token,items+id)}}
-    @Synchronized fun remove(context:Context,token:String,id:String){save(context,token,pending(context,token).filter{it!=id})}
-    @Synchronized fun clear(context:Context,token:String){file(context,token).delete()}
-}
