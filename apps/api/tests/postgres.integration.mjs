@@ -395,6 +395,7 @@ test('self-join community groups serialize first five admins and require four un
   const snapshot=await sync([]);
   assert.equal(snapshot.status,200);
   assert.equal(snapshot.data.schema,1);
+  assert.ok(Number.isSafeInteger(snapshot.data.sessionRemainingMs)&&snapshot.data.sessionRemainingMs>0);
   assert.deepEqual(snapshot.data.upserts.map(x=>x.group),rows);
   const known=snapshot.data.order;
   assert.deepEqual(known,snapshot.data.upserts.map(x=>x.revision));

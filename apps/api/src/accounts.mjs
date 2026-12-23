@@ -104,7 +104,7 @@ export function createAccountRoutes({passkeyFixture=false,deviceLinkEnabled=fals
           },7000);
           joinTimer.unref();
         }
-        const u=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
+        const u=await one(pool,'SELECT u.id,u.email,s.expires FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
         if(path==='/v1/rooms/list'&&req.method==='GET'){
           await rate('rooms:list:'+u.id,300);

@@ -4,6 +4,25 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SubgroupSearchTest {
+    @Test fun chatsQueryThroughInvitationJoinAndRevocation() {
+        val query=" ReSea "
+        val id="subgroup-a"
+        val snapshot=reconcileSubgroups(emptyMap(),listOf("invite"),emptyList(),listOf("invite" to id))
+        val group=snapshot.values.single{ subgroupMatch("Lab","research","2027",query) && canDiscoverGroup(false,false,true,true) }
+        val request=subgroupJoin(group)
+        assertEquals(mapOf("action" to "join","id" to id),request)
+        val joined=reconcileSubgroups(snapshot,listOf("member"),listOf("invite"),listOf("member" to request.getValue("id")))
+        assertTrue(matchesSubgroupKind(joined.values.single(),"research",query))
+        assertTrue(reconcileSubgroups(joined,emptyList(),listOf("member"),emptyList()).isEmpty())
+    }
+
+    @Test fun sessionBoundsIncludeTransportAndRejectStaleResponses() {
+        assertEquals(1L,subgroupLifetime(101,100))
+        assertEquals(75000L,subgroupLifetime(90000,1))
+        assertTrue(runCatching{subgroupLifetime(100,100)}.isFailure)
+        assertTrue(runCatching{subgroupLifetime(0,1)}.isFailure)
+    }
+
     @Test fun discoveryRequiresOpenPublicGroupOrInvitation() {
         assertTrue(canDiscoverGroup(false,false,false,false))
         assertTrue(canDiscoverGroup(false,false,true,true))

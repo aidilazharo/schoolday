@@ -290,14 +290,26 @@ function ScopedGroups({roomId,token,request,onBack,onOpen,initialSearch=''}:{ini
  const path='/v1/rooms/'+roomId+'/subgroups';
  const cache=useRef(new Map<string,Group>());
  const generation=useRef(0);
+ const expiry=useRef<number|undefined>(undefined);
+ const refresh=useRef<number|undefined>(undefined);
+ function cancelTimers(){
+  window.clearTimeout(expiry.current);window.clearTimeout(refresh.current);
+ }
+ function invalidate(){
+  generation.current++;clearCatalogue();setLoading(false);
+ }
  function clearCatalogue(){
+  cancelTimers();
   cache.current.clear();setGroups([]);setActivities([]);setManage(null);setCanCreate(false);setCanCreatePrivate(false);setListFailed(true);
  }
- async function load(){
+ async function load(background=false){
+  if(document.hidden||!navigator.onLine){invalidate();return}
+  window.clearTimeout(refresh.current);
+  const started=performance.now();
   const current=++generation.current;
-  setLoading(true);setListFailed(false);setManage(null);setGroups([]);
+  if(!background){setLoading(true);setListFailed(false);setManage(null);setGroups([])}
   try{
-   const v=await request<{schema:number;order:string[];upserts:{revision:string;group:Group}[];tombstones:string[];canCreate:boolean;canCreatePrivate?:boolean;availableActivities?:{name:string;category:string}[]}>(path,{action:'sync',known:[...cache.current.keys()]},token);
+   const v=await request<{schema:number;sessionRemainingMs:number;order:string[];upserts:{revision:string;group:Group}[];tombstones:string[];canCreate:boolean;canCreatePrivate?:boolean;availableActivities?:{name:string;category:string}[]}>(path,{action:'sync',known:[...cache.current.keys()]},token);
    if(current!==generation.current)return;
    if(v.schema!==1||v.order.length>200||new Set(v.order).size!==v.order.length)throw Error();
    const pool=new Map(cache.current);
@@ -316,6 +328,12 @@ function ScopedGroups({roomId,token,request,onBack,onOpen,initialSearch=''}:{ini
     if(!group||v.tombstones.includes(revision))throw Error();
     next.set(revision,group);
    }
+   const remaining=v.sessionRemainingMs-(performance.now()-started);
+   if(!Number.isSafeInteger(v.sessionRemainingMs)||remaining<=0||document.hidden||!navigator.onLine)throw Error();
+   cancelTimers();
+   expiry.current=window.setTimeout(invalidate,Math.min(remaining,75000));
+   refresh.current=window.setTimeout(()=>void load(true),60000);
+   setManage(id=>[...next.values()].some(g=>g.id===id&&g.manage&&!g.closed)?id:null);
    cache.current=next;
    setGroups([...next.values()]);setActivities(v.availableActivities??[]);setCanCreate(v.canCreate);setCanCreatePrivate(v.canCreatePrivate===true);
    if(!v.canCreatePrivate)setPrivateGroup(false);
@@ -324,11 +342,17 @@ function ScopedGroups({roomId,token,request,onBack,onOpen,initialSearch=''}:{ini
   }finally{if(current===generation.current)setLoading(false)}
  }
  useEffect(()=>{
-  function offline(){generation.current++;clearCatalogue();setLoading(false)}
-  window.addEventListener('offline',offline);
-  window.addEventListener('online',load);
-  void load();
-  return ()=>{generation.current++;window.removeEventListener('offline',offline);window.removeEventListener('online',load)};
+  function reload(){void load()}
+  window.addEventListener('offline',invalidate);
+  window.addEventListener('online',reload);
+  document.addEventListener('visibilitychange',reload);
+  reload();
+  return ()=>{
+   generation.current++;cancelTimers();cache.current.clear();
+   window.removeEventListener('offline',invalidate);
+   window.removeEventListener('online',reload);
+   document.removeEventListener('visibilitychange',reload);
+  };
  },[roomId,token]);
  async function act(body:object){
   if(busy||loading||listFailed)return;
@@ -338,7 +362,7 @@ function ScopedGroups({roomId,token,request,onBack,onOpen,initialSearch=''}:{ini
    setName('');setActivity('');setEmail('');
    setStatus('Request saved. Refresh Connect to see joined groups. Invitations are available only to eligible members.');
    await load();
-  }catch(e){clearCatalogue();setStatus(e instanceof Error?e.message:'Action unavailable.')}finally{setBusy(false)}
+  }catch(e){invalidate();setStatus(e instanceof Error?e.message:'Action unavailable.')}finally{setBusy(false)}
  }
  const ranked=[...groups].sort((a,b)=>(b.memberCount??0)-(a.memberCount??0)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
  const discover=ranked.filter(g=>!g.joined&&!g.closed&&(!g.private||g.invited)),top=ranked.filter(g=>g.joined).slice(0,5),query=search.trim().toLowerCase(),matches=ranked.filter(g=>[g.name,g.kind,g.session??''].join(' ').toLowerCase().includes(query));

@@ -1,4 +1,5 @@
 import SwiftUI
+import Network
 import ContactsUI
 import Contacts
 import AVKit
@@ -923,6 +924,12 @@ func reconcileSubgroups<T>(known:[String:T], order:[String], removed:[String], c
 func canDiscoverGroup(joined:Bool, closed:Bool, restricted:Bool, invited:Bool) -> Bool {
     !joined && !closed && (!restricted || invited)
 }
+
+func subgroupMatch(_ name:String,_ kind:String,_ session:String,_ query:String) -> Bool {
+    (name+" "+kind+" "+session).localizedCaseInsensitiveContains(query.trimmingCharacters(in:.whitespacesAndNewlines))
+}
+
+func subgroupJoin(_ id:String) -> [String:String] { ["action":"join","id":id] }
 
 func matchesSubgroupKind(id:String, kind:String, query:String) -> Bool {
     let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
@@ -3236,12 +3243,22 @@ private struct SubjectAssessmentPage:View {
     }
 }
 
+func subgroupLifetime(remaining:Int64,elapsed:Int64) throws -> UInt64 {
+    guard elapsed >= 0, remaining > elapsed else { throw URLError(.userAuthenticationRequired) }
+    return UInt64(min(75000,remaining-elapsed))
+}
+
 private struct LiveSubgroupsView:View{
+    @Environment(\.scenePhase) private var phase
+    @State private var connected=false
+    @State private var monitor:NWPathMonitor?
+    @State private var expiry:Task<Void,Never>?
+
     struct Item:Decodable,Identifiable{let id:String;let name:String;let kind:String;let joined:Bool;let `private`:Bool?;let session:String?;let closed:Bool?;let manage:Bool?;let invited:Bool?;let memberCount:Int?}
     struct Activity:Decodable,Identifiable{let name:String;let category:String;var id:String{name}}
     struct Change:Decodable{let revision:String;let group:Item}
     struct Manifest:Decodable{
-        let schema:Int;let order:[String];let upserts:[Change];let tombstones:[String]
+        let schema:Int;let sessionRemainingMs:Int64;let order:[String];let upserts:[Change];let tombstones:[String]
         let canCreate:Bool;let canCreatePrivate:Bool?;let availableActivities:[Activity]?
     }
     @State private var catalogue:[String:Item]=[:]
@@ -3276,14 +3293,14 @@ private struct LiveSubgroupsView:View{
             return a.id < b.id
         }
     }
-    private var matching:[Item]{let q=search.trimmingCharacters(in:.whitespacesAndNewlines);return q.isEmpty ? ranked.filter{canDiscoverGroup(joined:$0.joined, closed:$0.closed == true, restricted:$0.private == true, invited:$0.invited == true)} : ranked.filter{($0.name+" "+$0.kind+" "+($0.session ?? "")).localizedCaseInsensitiveContains(q)}}
+    private var matching:[Item]{let q=search.trimmingCharacters(in:.whitespacesAndNewlines);return q.isEmpty ? ranked.filter{canDiscoverGroup(joined:$0.joined, closed:$0.closed == true, restricted:$0.private == true, invited:$0.invited == true)} : ranked.filter{subgroupMatch($0.name,$0.kind,$0.session ?? "",q)}}
     @ViewBuilder private func groupRow(_ g:Item,rank:Int?=nil)->some View{
         VStack(alignment:.leading){
             HStack{
                 if let rank{Text(String(rank)).font(.caption.bold()).frame(width:28,height:28).background(Color.secondary.opacity(0.12)).clipShape(Circle())}
                 VStack(alignment:.leading){Text(g.name).font(.headline);Text((g.joined ? (g.memberCount.map{String($0)+" members · "} ?? "") : "")+g.kind+(g.session.map{$0.isEmpty ? "" : " · "+$0} ?? "")+(g.private==true ? " · Private":"")).font(.caption).foregroundStyle(.secondary)}
                 Spacer()
-                if g.closed==true{Text("Closed").font(.caption)}else if g.joined{Text("Joined").font(.caption).foregroundStyle(.secondary)}else{Button(g.invited==true ? "Accept invite":"Join"){act(["action":"join","id":g.id])}.disabled(busy).buttonStyle(.borderless)}
+                if g.closed==true{Text("Closed").font(.caption)}else if g.joined{Text("Joined").font(.caption).foregroundStyle(.secondary)}else{Button(g.invited==true ? "Accept invite":"Join"){act(subgroupJoin(g.id))}.disabled(busy).buttonStyle(.borderless)}
             }
             if g.manage==true && g.closed != true{Button("Manage session"){selectedGroup=g;memberEmail=""}.buttonStyle(.borderless)}
         }
@@ -3329,19 +3346,45 @@ private struct LiveSubgroupsView:View{
                 }
                 if !status.isEmpty{Text(status)}
             }.refreshable{await load()}
-        }.task{await load()}.confirmationDialog(confirmAction=="close" ? "Close this session permanently?" : "Remove this member’s access?",isPresented:Binding(get:{!confirmAction.isEmpty},set:{if !$0{confirmAction=""}})){
+        }
+        .onAppear{
+            let watcher=NWPathMonitor()
+            monitor=watcher
+            watcher.pathUpdateHandler={ [weak watcher] path in
+                let available=path.status == .satisfied
+                Task { @MainActor in
+                    guard let watcher, monitor === watcher else{return}
+                    connected=available
+                    if !available{clearGroups()}
+                }
+            }
+            watcher.start(queue:.main)
+        }
+        .onDisappear{monitor?.cancel();monitor=nil;connected=false;clearGroups()}
+        .onChange(of:phase){_,value in if value != .active{clearGroups()}}
+        .task(id:connected && phase == .active){
+            guard connected,phase == .active else{return}
+            await load()
+            while !Task.isCancelled{
+                do{try await Task.sleep(nanoseconds:60_000_000_000)}catch{return}
+                if !busy{await load(background:true)}
+            }
+        }.confirmationDialog(confirmAction=="close" ? "Close this session permanently?" : "Remove this member’s access?",isPresented:Binding(get:{!confirmAction.isEmpty},set:{if !$0{confirmAction=""}})){
             Button("Confirm",role:.destructive){if let g=selectedGroup{let action=confirmAction;confirmAction="";var payload:[String:Any]=["action":action,"id":g.id];if action=="remove"{payload["email"]=memberEmail};act(payload);selectedGroup=nil}}
             Button("Cancel",role:.cancel){confirmAction=""}
         }
     }
     @MainActor private func clearGroups(){
         generation += 1
+        expiry?.cancel();expiry=nil
         catalogue.removeAll();result=nil;selectedGroup=nil;confirmAction="";privateGroup=false
     }
-    @MainActor private func load() async{
+    @MainActor private func load(background:Bool=false) async{
+        guard connected,phase == .active else{clearGroups();return}
+        let start=ProcessInfo.processInfo.systemUptime
         generation += 1
         let current=generation
-        result=nil;selectedGroup=nil;confirmAction=""
+        if !background{result=nil;selectedGroup=nil;confirmAction=""}
         do{
             let delta:Manifest=try await liveRequest(path,["action":"sync","known":Array(catalogue.keys)],token:token)
             guard current==generation else{return}
@@ -3349,6 +3392,20 @@ private struct LiveSubgroupsView:View{
             let next = try reconcileSubgroups(known:catalogue, order:delta.order,
                 removed:delta.tombstones, changes:delta.upserts.map { ($0.revision,$0.group) })
             let groups = delta.order.compactMap { next[$0] }
+            guard connected,phase == .active,!Task.isCancelled else{clearGroups();return}
+            let ttl=try subgroupLifetime(remaining:delta.sessionRemainingMs,
+                elapsed:Int64(ceil((ProcessInfo.processInfo.systemUptime-start)*1000)))
+            expiry?.cancel()
+            expiry=Task { @MainActor in
+                do{try await Task.sleep(nanoseconds:ttl*1_000_000)}catch{return}
+                guard !Task.isCancelled else{return}
+                clearGroups();status="Groups unavailable."
+            }
+            if let selected=selectedGroup{
+                selectedGroup=groups.first{$0.id==selected.id && $0.manage==true && $0.closed != true}
+                confirmAction=""
+            }
+            if status=="Groups unavailable."{status=""}
             catalogue=next
             if delta.canCreatePrivate != true{privateGroup=false}
             result=Result(groups:groups,canCreate:delta.canCreate,canCreatePrivate:delta.canCreatePrivate,availableActivities:delta.availableActivities)

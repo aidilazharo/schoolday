@@ -44,11 +44,11 @@ test('authorized readers see closure and rejoining requires a fresh private invi
 });
 
 test('catalogue revisions are account and parent scoped, bounded and unique',async()=>{
- const sync=async(known,user='one',parent='a')=>{
+ const sync=async(known,user='one',parent='a',expires='1100')=>{
   let result;
   await subgroupRoute({
    req:{method:'POST'},res:{},path:'/v1/rooms/community-'+parent.repeat(64)+'/subgroups',
-   user:{id:user},rate:async()=>{},body:async()=>({action:'sync',known}),
+   user:{id:user,expires},clock:()=>100,rate:async()=>{},body:async()=>({action:'sync',known}),
    one:async(_,sql)=>sql.startsWith('SELECT m.role')?{role:'member',institution_id:'school'}:{ready:true},
    transaction:fn=>fn({query:async()=>({rows:[{id,name:'Class A',session:'2026'}]})}),
    send:(_,status,data)=>{assert.equal(status,200);result=data},
@@ -56,7 +56,9 @@ test('catalogue revisions are account and parent scoped, bounded and unique',asy
   });
   return result;
  };
- const {order}=await sync();
+ const {order,sessionRemainingMs}=await sync();
+ assert.equal(sessionRemainingMs,1000);
+ for(const expires of [100,99,'invalid'])await assert.rejects(sync([],'one','a',expires),{status:401});
  assert.equal(order.length,1);
  for(const result of [await sync(order,'two'),await sync(order,'one','b')]){
   assert.deepEqual(result.tombstones,order);

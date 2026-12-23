@@ -35,8 +35,8 @@ const server=await createServer({
     const groups=[{id:'synthetic-chemistry',name:'Chemistry Lab',kind:'faculty',session:'2027 Term A',joined,memberCount:3},{id:'other',name:'Art Studio',kind:'club',joined:false}];
     const order=[(joined?'c':'a').repeat(64),'b'.repeat(64)];
     if(loads===5)order.pop();
-    if(loads===6)return {schema:1,order:[order[0]],upserts:[{revision:order[0],group:groups[1]}],tombstones:[],canCreate:false};
-    return {schema:1,order,upserts:order.flatMap((revision,i)=>body.known.includes(revision)?[]:[{revision,group:groups[i]}]),tombstones:body.known.filter(r=>!order.includes(r)),canCreate:false};
+    if(loads===6)return {schema:1,sessionRemainingMs:90000,order:[order[0]],upserts:[{revision:order[0],group:groups[1]}],tombstones:[],canCreate:false};
+    return {schema:1,sessionRemainingMs:loads===8?700:90000,order,upserts:order.flatMap((revision,i)=>body.known.includes(revision)?[]:[{revision,group:groups[i]}]),tombstones:body.known.filter(r=>!order.includes(r)),canCreate:false};
    }
    const groupsRoot=createRoot(document.getElementById('root'));
    function showGroups(roomId,initialSearch){groupsRoot.render(createElement(InstitutionGroupsPage,{
@@ -52,6 +52,7 @@ try{
  browser=await chromium.launch(process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE?{executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE}:{});
  const page=await browser.newPage({serviceWorkers:'block'});
  await page.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());
+ await page.clock.install();
  await page.goto(url.href);
  const retry=page.getByRole('button',{name:'Retry group list',exact:true});
  const error=page.getByRole('alert').filter({hasText:'Unable to load groups.'});
@@ -97,7 +98,7 @@ try{
  assert.equal(await page.evaluate(()=>window.groupFixture.writes.length),1);
  await search.fill('Art Studio');
  await row.getByText('Art Studio').waitFor();
- await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await page.clock.fastForward(60000);
  await page.getByText('No matching groups.',{exact:true}).waitFor();
  assert.equal(await page.getByText('Art Studio',{exact:true}).count(),0);
  await search.fill('Chemistry');
@@ -111,6 +112,11 @@ try{
  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
  await error.waitFor();
  assert.equal(await page.getByText('Chemistry Lab',{exact:true}).count(),0);
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await row.getByText('Chemistry Lab').waitFor();
+ await error.waitFor({timeout:3000});
+ assert.equal(await row.count(),0);
+ assert.equal(await page.evaluate(()=>window.groupFixture.writes.length),1);
  console.log('Institution group retry: initial failure and failed post-action refresh recover without duplicate writes or losing search.');
 }finally{
  await browser?.close();

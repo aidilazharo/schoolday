@@ -2,6 +2,25 @@ import XCTest
 @testable import Schoolday
 
 final class SubgroupSearchTests: XCTestCase {
+    func testChatsQueryThroughInvitationJoinAndRevocation() throws {
+        let query=" ReSea ", id="subgroup-a"
+        let snapshot=try reconcileSubgroups(known:[:],order:["invite"],removed:[],changes:[("invite",id)])
+        let group=try XCTUnwrap(snapshot.values.first{_ in subgroupMatch("Lab","research","2027",query) &&
+            canDiscoverGroup(joined:false,closed:false,restricted:true,invited:true)})
+        let request=subgroupJoin(group)
+        XCTAssertEqual(request,["action":"join","id":id])
+        let joined=try reconcileSubgroups(known:snapshot,order:["member"],removed:["invite"],changes:[("member",try XCTUnwrap(request["id"]))])
+        XCTAssertTrue(matchesSubgroupKind(id:try XCTUnwrap(joined.values.first),kind:"research",query:query))
+        XCTAssertTrue(try reconcileSubgroups(known:joined,order:[],removed:["member"],changes:[]).isEmpty)
+    }
+
+    func testSessionBoundsIncludeTransportAndRejectStaleResponses() throws {
+        XCTAssertEqual(try subgroupLifetime(remaining:101,elapsed:100),1)
+        XCTAssertEqual(try subgroupLifetime(remaining:90000,elapsed:1),75000)
+        XCTAssertThrowsError(try subgroupLifetime(remaining:100,elapsed:100))
+        XCTAssertThrowsError(try subgroupLifetime(remaining:0,elapsed:1))
+    }
+
     func testDiscoveryRequiresOpenPublicGroupOrInvitation() {
         XCTAssertTrue(canDiscoverGroup(joined:false, closed:false, restricted:false, invited:false))
         XCTAssertTrue(canDiscoverGroup(joined:false, closed:false, restricted:true, invited:true))

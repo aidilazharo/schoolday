@@ -44,7 +44,9 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
    if(!obsolete.delete(revision))upserts.push({revision,group});
   }
   // Apply tombstones before replacements and use order as the complete manifest.
-  send(res,200,{schema:1,order,upserts,tombstones:[...obsolete],...permissions});
+  const sessionRemainingMs=Number(user.expires)-clock();
+  if(!Number.isSafeInteger(sessionRemainingMs)||sessionRemainingMs<=0)fail(401,'Please sign in again');
+  send(res,200,{schema:1,sessionRemainingMs,order,upserts,tombstones:[...obsolete],...permissions});
   return true;
  }
  const result=await transaction(async db=>{
