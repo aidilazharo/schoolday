@@ -40,6 +40,10 @@ try{
  INSERT INTO notifications(id,user_id,kind,source_id,created) VALUES
  ('privacy-owner-notification','privacy-fixture-owner','test','sensitive-notice-owner',1),
  ('privacy-other-notification','privacy-fixture-other','test','sensitive-notice-other',1);
+ INSERT INTO connect_preferences(user_id,discoverable) VALUES
+ ('privacy-fixture-owner',false),('privacy-fixture-other',true);
+ INSERT INTO leaderboard_members(user_id,enabled,updated) VALUES
+ ('privacy-fixture-owner',true,1),('privacy-fixture-other',false,1);
  INSERT INTO family_links(id,requester_id,target_email,recipient_id,status,expires,created,updated) VALUES
  ('privacy-family-in','privacy-fixture-other','privacy-owner@example.invalid','privacy-fixture-owner','accepted',2,1,1),
  ('privacy-family-out','privacy-fixture-owner','privacy-third@example.invalid','privacy-third','accepted',2,1,1),
@@ -63,7 +67,7 @@ try{
  GRANT SELECT (id,user_id,category,subject,details,status) ON support_requests TO sd_privacy_fixture_operator;
  GRANT SELECT (user_id) ON sessions,institution_room_members,learning_records,award_records,production_payment_orders TO sd_privacy_fixture_operator;
  GRANT SELECT (id) ON users TO sd_privacy_fixture_operator;
- GRANT SELECT (user_id) ON notification_devices,notifications,account_avatars TO sd_privacy_fixture_operator;
+ GRANT SELECT (user_id) ON connect_preferences,leaderboard_members,notification_devices,notifications,account_avatars TO sd_privacy_fixture_operator;
  GRANT SELECT (requester_id,recipient_id) ON family_links,connect_contacts TO sd_privacy_fixture_operator;
  GRANT SELECT (creator,recipient) ON conversations TO sd_privacy_fixture_operator;
  GRANT SELECT (sender) ON messages TO sd_privacy_fixture_operator;
@@ -116,6 +120,13 @@ try{
  assert.deepEqual({reference:operator.reference,kind:operator.kind,status:operator.status,complete:operator.complete},{reference:initial.request.reference,kind:'delete',status:'in_review',complete:false});
  assert.equal(operator.inventory.support,2);
  assert.equal(operator.inventory.auth,2);
+ for(const request of [operator,await previewPrivacyRequest(db,exported[0].request.reference)]){
+  assert.equal(request.inventory.discoveryPreferences,1);
+  assert.equal(request.inventory.leaderboardPreferences,1);
+  assert.equal(request.complete,false);
+ }
+ await assert.rejects(db.query('SELECT discoverable FROM connect_preferences'),{code:'42501'});
+ await assert.rejects(db.query('SELECT enabled FROM leaderboard_members'),{code:'42501'});
  assert.deepEqual(Object.fromEntries(['profile','deviceSubscriptions','notificationInbox','familyLinks','friendLinks','linkedConversations','profileAvatar'].map(key=>[key,operator.inventory[key]])),{
   profile:1,deviceSubscriptions:1,notificationInbox:1,familyLinks:2,friendLinks:2,linkedConversations:3,profileAvatar:0
  });

@@ -22,6 +22,11 @@ test('privacy preview uses a single read-only snapshot and counts shared relatio
  }
  assert.ok(calls.some(({sql})=>sql==='SELECT COUNT(*) AS n FROM public.conversations WHERE creator=$1 OR recipient=$1'));
  assert.equal(result.inventory.linkedConversations,1);
+ assert.equal(result.inventory.discoveryPreferences,1);
+ assert.equal(result.inventory.leaderboardPreferences,1);
+ for(const table of ['connect_preferences','leaderboard_members']){
+  assert.ok(calls.some(({sql})=>sql===`SELECT COUNT(*) AS n FROM public.${table} WHERE user_id=$1`));
+ }
  assert.equal(result.complete,false);
  assert.doesNotMatch(JSON.stringify(result),/synthetic-owner/);
 });

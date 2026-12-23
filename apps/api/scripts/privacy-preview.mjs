@@ -7,6 +7,8 @@ import {authenticatedPrivacyKind} from '../src/privacy-requests.mjs';
 const referencePattern=/^[a-f\d]{8}-[a-f\d]{4}-4[a-f\d]{3}-[89ab][a-f\d]{3}-[a-f\d]{12}$/;
 const inventory=Object.freeze([
  ['profile','users','id'],
+ ['discoveryPreferences','connect_preferences','user_id'],
+ ['leaderboardPreferences','leaderboard_members','user_id'],
  ['auth','sessions','user_id'],
  ['deviceSubscriptions','notification_devices','user_id'],
  ['notificationInbox','notifications','user_id'],
