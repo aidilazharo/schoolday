@@ -5705,7 +5705,7 @@
       "area": "Schoolday World",
       "title": "Game engine and Tic-Tac-Toe replacement",
       "priority": "P0",
-      "status": "closed_unverified",
+      "status": "partial",
       "dependsOn": [],
       "platform": "Web + Android + iOS + API as applicable",
       "acceptance": "Implement shared Babylon.js TypeScript offline playable original 3D obstacle course MVP, avatar movement/camera/touch/keyboard, local assets and save/checkpoint; integrate in web, Android and iOS via bundled local content, respect phone portrait and tablet landscape. Replace Tic-Tac-Toe launchers only after playable fallback tested; preserve historical results and points, retain Chess; no new legacy matches after cutover. Feature flag and rollback; automated tests and device acceptance.",
@@ -5733,12 +5733,13 @@
         "12157db6017c28bedb65cd65c70dac676a97ce5c: WebGL Chromium fixture verifies a delayed battery read cannot start the benchmark across a hidden interval and does not reset progress; a visible run starts and stops normally. Web suite 82/82 and TypeScript passed locally. Native launchers are unchanged.",
         "12157db6017c28bedb65cd65c70dac676a97ce5c: exact Web development CI 50352446856 passed build, unit tests, responsive, chat, synthetic account and offline smoke checks. The World WebGL benchmark regression was verified locally, not by that hosted workflow.",
         "Main 8231957: 12/12 World unit tests passed, including scoped/versioned checkpoint storage and invalid/denied handling. Existing browser fixture covers explicit save, reload, resume and forget. Native asset bundle, platform packaging and cutover remain open.",
-        "cf24d6151712d1e43ec95d5c7d36505b87dc8bda: Standalone test-only World bundle passed Chromium WebGL and obstacle practice under both simulated Android/iOS asset path prefixes with zero external or missing requests; 12 World units passed. Production entry, native apps, release settings and Tic-Tac-Toe unchanged."
+        "cf24d6151712d1e43ec95d5c7d36505b87dc8bda: Standalone test-only World bundle passed Chromium WebGL and obstacle practice under both simulated Android/iOS asset path prefixes with zero external or missing requests; 12 World units passed. Production entry, native apps, release settings and Tic-Tac-Toe unchanged.",
+        "2026-12-23T22:31:19.738Z 31c316364750f177526c0e1c1a3f18abca3a3155 Shared OfflineWorld, opt-in signed-in Games launchers, Android debug asset host and iOS Debug WKWebView added. 158 web tests and default and enabled builds passed. Local Chromium verified the signed-in Games component with a synthetic match service, practice and rollback with historic matches and balance, keyboard/touch, graphics recovery, file-origin checkpoint resume and staged phone/tablet paths. 8 Android route assertions and 15 pilot-scope tests passed. Exact-main API 51452325253, database 51452325261, web 51452325300, scheduler 51452325227 and native 51452325145 (Android 158996620708 and iOS 158996620748) passed including byte comparisons in debug APK and simulator app. Separate WebKit root cache audit timed out on both attempts. Verify native Games entry, offline play and checkpoint persistence in emulator WebView and simulator WKWebView before replacement. Tic-Tac-Toe launchers and new-match creation remain enabled pending cross-platform fallback and cutover. No production change or physical acceptance claimed."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Local World bundle proven in two synthetic native paths; actual APK/.app assets, embedded origin, runtime integration and cutover remain open.",
+      "implementationReview": "Verify native Games entry, offline play and checkpoint persistence in emulator WebView and simulator WKWebView before replacement. Tic-Tac-Toe launchers and new-match creation remain enabled pending cross-platform fallback and cutover. No production change or physical acceptance claimed.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -5751,21 +5752,63 @@
       "execution": {
         "schema": 1,
         "taskId": "SD-090",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T22:16:02.000Z",
+        "endedAt": "2026-12-23T22:31:19.738Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T22:16:02.000Z",
+        "lastAttemptStartedAt": "2026-12-23T22:16:02.000Z",
+        "lastAttemptEndedAt": "2026-12-23T22:31:19.738Z",
+        "attemptStatus": "partial",
+        "developmentPlan": {
+          "summary": "Integrate shared offline World into signed-in Games without removing existing matches.",
+          "steps": [
+            "Share the local Babylon course between opt-in web and native builds.",
+            "Open bundled assets in Android debug and iOS simulator with no account bridge.",
+            "Preserve legacy points, Chess, Tic-Tac-Toe and release controls."
+          ]
+        },
+        "testPlan": {
+          "platform": "Web, Android debug and iOS simulator",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Exercise signed-in Games with fake match service, offline practice and rollback.",
+            "Check touch, keyboard, checkpoint restore, denied graphics and local asset routes.",
+            "Build both web modes and compare assets in debug APK and simulator app. Verify exact-main CI."
+          ]
+        },
+        "testErrorLogs": [
+          "Separate offline browser workflow 51452325241: WebKit root cache audit timed out twice in check-offline-shell.mjs:172 (jobs 158996619930 and 158999800573). Chromium and Firefox passed."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "31c316364750f177526c0e1c1a3f18abca3a3155",
+            "recordedAt": "2026-12-23T22:31:19.738Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "31c316364750f177526c0e1c1a3f18abca3a3155",
         "appArea": "Schoolday World",
-        "taskSummary": "Game engine and Tic-Tac-Toe replacement"
+        "taskSummary": "Game engine and Tic-Tac-Toe replacement",
+        "testResults": [
+          "Shared OfflineWorld, opt-in signed-in Games launchers, Android debug asset host and iOS Debug WKWebView added. 158 web tests and default and enabled builds passed. Local Chromium verified the signed-in Games component with a synthetic match service, practice and rollback with historic matches and balance, keyboard/touch, graphics recovery, file-origin checkpoint resume and staged phone/tablet paths. 8 Android route assertions and 15 pilot-scope tests passed. Exact-main API 51452325253, database 51452325261, web 51452325300, scheduler 51452325227 and native 51452325145 (Android 158996620708 and iOS 158996620748) passed including byte comparisons in debug APK and simulator app. Separate WebKit root cache audit timed out on both attempts."
+        ],
+        "sourceCommit": "31c316364750f177526c0e1c1a3f18abca3a3155"
       }
     },
     {
