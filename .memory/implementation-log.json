@@ -1013,7 +1013,8 @@
       },
       "acceptanceStatus": "not_verified",
       "outstanding": [
-        "Task-specific or real-device acceptance and publication are not established by candidate CI."
+        "Task-specific or real-device acceptance and publication are not established by candidate CI.",
+        "Independent source review: 52b9602 added only an unused zero-valued uploadProgress variable explicitly labelled a placeholder. Android candidate CI 51405612832 did pass, but no real byte progress or other SD-102 functionality was implemented. Android remains pending; preserve the historical attempt and test results, not platform completion."
       ]
     },
     {
