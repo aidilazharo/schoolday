@@ -21,7 +21,12 @@ With Playwright Chromium installed, run `node scripts/check-world-keyboard.mjs`
 browser fixture blocks external requests and verifies the same local marker is
 reachable through both on-screen buttons and keyboard controls.
 
-**Obstacle practice** is a separate, explicitly selected local World mode.
+**Obstacle practice** is a separate, explicitly selected local World mode. In the web Games lab, choose a
+**Practice avatar** color (saved on this browser), or choose **Use text-only
+practice** to run the course without a 3D renderer. **Describe next step**
+announces one direction from the current position without moving the avatar.
+These controls are local-only and do not change connected games or native launchers.
+
 Guide the avatar around two fixed barriers to the visible checkpoint, then the
 next marker. Return to the most recent checkpoint or start this course again.
 Practice changes no collection quest progress, benchmark results, points, or

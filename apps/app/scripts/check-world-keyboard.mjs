@@ -94,6 +94,10 @@ try{
  await world.click();
  const movement=page.getByRole('group',{name:'World movement controls'});
  await page.getByText(/^WebGL [12]$/).waitFor();
+ const avatar=page.getByLabel('Practice avatar');
+ assert.equal(await avatar.inputValue(),'blue');
+ await avatar.selectOption('teal');
+ assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('schoolday.world.lab.avatar.v1'))),{version:1,preset:'teal'});
  const outside=page.getByRole('textbox',{name:'Outside World'});
  await outside.press('a');
  assert.equal(await outside.inputValue(),'a');
@@ -243,6 +247,7 @@ try{
  await world.click();
  await page.getByText(/^WebGL [12]$/).waitFor();
  assert.equal(await page.getByText('Checkpoints: 1 / 3.',{exact:true}).count(),0);
+ assert.equal(await avatar.inputValue(),'teal');
  const resume=page.getByRole('button',{name:'Resume saved checkpoint'});
  await resume.press('Enter');
  await page.getByText('Checkpoints: 1 / 3.',{exact:true}).waitFor();
@@ -279,6 +284,9 @@ try{
  await page.getByLabel('Mode').selectOption('online');
  await page.getByText('Off',{exact:true}).waitFor();
  assert.equal(await movement.getAttribute('tabindex'),null);
+ assert.equal(await avatar.count(),0);
+ assert.equal(await page.getByRole('button',{name:'Use text-only practice'}).count(),0);
+ assert.equal(await page.getByRole('button',{name:'Describe next step'}).count(),0);
  assert.equal(await practice.count(),0);
  assert.equal(await resume.count(),0);
  assert.equal(await page.getByRole('button',{name:'Return to checkpoint'}).count(),0);
@@ -303,6 +311,26 @@ try{
  const graphics=recovery.getByRole('group',{name:'World graphics recovery'});
  await graphics.waitFor();
  assert.equal(await recovery.getByRole('button',{name:'Practice obstacle course'}).isDisabled(),true);
+ await recovery.getByRole('button',{name:'Use text-only practice'}).click();
+ await recovery.getByText('Text-only practice. 3D graphics off.',{exact:true}).waitFor();
+ assert.equal(await recovery.locator('canvas.world-canvas').count(),0);
+ await recovery.getByRole('button',{name:'Resume saved checkpoint'}).click();
+ await recovery.getByText('Checkpoints: 1 / 3.',{exact:true}).waitFor();
+ const cue=recovery.getByRole('status',{name:'Course directions'});
+ const next=recovery.getByRole('button',{name:'Describe next step'});
+ const arrow={Up:'ArrowUp',Right:'ArrowRight',Down:'ArrowDown',Left:'ArrowLeft'};
+ const controls=recovery.getByRole('group',{name:'World movement controls'});
+ for(let steps=0;steps<50;steps++){
+  if(await recovery.getByText('Course complete.',{exact:true}).count())break;
+  await next.click();
+  const direction=(await cue.textContent()).match(/Next step: (Up|Right|Down|Left)/)?.[1];
+  assert.ok(direction,'cue must give a valid move without moving the avatar');
+  await controls.press(arrow[direction]);
+  await recovery.waitForFunction(()=>document.querySelector('[aria-label="Course directions"]')?.textContent==='',{},{timeout:5000});
+ }
+ await recovery.getByText('Course complete.',{exact:true}).waitFor();
+ await recovery.getByRole('button',{name:'Return to 3D practice'}).click();
+ await graphics.waitFor();
  await graphics.getByRole('button',{name:'Open local Chess'}).click();
  assert.equal(await recovery.getByRole('button',{name:'Chess',exact:true}).getAttribute('aria-pressed'),'true');
  assert.deepEqual(await recovery.evaluate(()=>JSON.parse(localStorage.getItem('schoolday.world.lab.practice.v1'))),{version:1,reached:1});
