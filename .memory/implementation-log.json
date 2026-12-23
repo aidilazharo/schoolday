@@ -1015,6 +1015,41 @@
       "outstanding": [
         "Task-specific or real-device acceptance and publication are not established by candidate CI."
       ]
+    },
+    {
+      "id": "ai-bd9083387504df95f078b3bb5d82e844c3b8db68",
+      "kind": "source_change",
+      "recordedAt": "2026-12-23T18:38:36.200030+00:00",
+      "sourceCommit": "bd9083387504df95f078b3bb5d82e844c3b8db68",
+      "baseCommit": "c4b81783e7650af2d3782d507970365d610ae125",
+      "summary": "local web SD-011",
+      "actor": "local",
+      "platform": "web",
+      "taskId": "SD-011",
+      "featureIds": [
+        "Security"
+      ],
+      "changedPaths": [
+        "apps/app/src/liveStorageCoordination.ts"
+      ],
+      "testRuns": [
+        {
+          "workflow": "AI candidate checks",
+          "runId": 51408083750,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/51408083750"
+        }
+      ],
+      "serverRegression": "passed",
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Task-specific or real-device acceptance and publication are not established by candidate CI."
+      ]
     }
   ]
 }

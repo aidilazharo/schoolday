@@ -49,8 +49,8 @@
     "primaryDestinations": 23,
     "menuEnabledModules": 4,
     "moduleStatuses": {
-      "partial": 7,
-      "not_assessed": 33
+      "partial": 8,
+      "not_assessed": 32
     },
     "groupStatuses": {
       "not_assessed": 24
@@ -1699,9 +1699,9 @@
       "demoStatus": "preview",
       "role": "all",
       "productionMenuEnabled": false,
-      "status": "not_assessed",
+      "status": "partial",
       "platforms": {
-        "web": "not_assessed",
+        "web": "partial",
         "android": "not_assessed",
         "ios": "not_assessed",
         "api": "not_assessed",
@@ -1738,6 +1738,25 @@
         "commit": null,
         "tests": [],
         "deployment": null
+      },
+      "taskImplementationEvidence": {
+        "SD-011-web": {
+          "sourceCommit": "bd9083387504df95f078b3bb5d82e844c3b8db68",
+          "platform": "web",
+          "platformCI": {
+            "platform": "web",
+            "candidate": "bd9083387504df95f078b3bb5d82e844c3b8db68",
+            "base": "c4b81783e7650af2d3782d507970365d610ae125",
+            "transport": "main-pack-v1",
+            "runId": 51408083750,
+            "workflow": "AI candidate checks",
+            "url": "https://github.com/aidilazharo/schoolday/actions/runs/51408083750",
+            "conclusion": "success"
+          },
+          "recordedAt": "2026-12-23T18:38:36.200030+00:00",
+          "actor": "local",
+          "acceptanceStatus": "not_verified"
+        }
       }
     },
     {
@@ -2735,15 +2754,17 @@
   ],
   "platformAutomation": {
     "web": {
-      "taskId": "CI-WEB-REPAIR",
-      "sourceCommit": "7895dcaade959fc03aaec73ef8ff1bd773267700",
-      "recordedAt": "2026-12-13T10:51:03.352629+00:00",
+      "taskId": "SD-011",
+      "sourceCommit": "bd9083387504df95f078b3bb5d82e844c3b8db68",
+      "recordedAt": "2026-12-23T18:38:36.200030+00:00",
       "platformCI": {
         "platform": "web",
-        "candidate": "7895dcaade959fc03aaec73ef8ff1bd773267700",
-        "runId": 49097662207,
-        "workflow": "Codex candidate checks",
-        "url": "https://github.com/aidilazharo/schoolday/actions/runs/49097662207",
+        "candidate": "bd9083387504df95f078b3bb5d82e844c3b8db68",
+        "base": "c4b81783e7650af2d3782d507970365d610ae125",
+        "transport": "main-pack-v1",
+        "runId": 51408083750,
+        "workflow": "AI candidate checks",
+        "url": "https://github.com/aidilazharo/schoolday/actions/runs/51408083750",
         "conclusion": "success"
       },
       "acceptanceStatus": "not_verified"
