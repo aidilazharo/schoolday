@@ -3131,7 +3131,7 @@
       "area": "UI/UX",
       "title": "Android production navigation and accessibility parity",
       "priority": "P1",
-      "status": "closed_unverified",
+      "status": "implemented",
       "dependsOn": [],
       "platform": "android",
       "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately.",
@@ -3143,38 +3143,65 @@
         "a33766b3a9cab87b40438d8ed021f42943144b0e: Native build checks run 49012918683, Android job 150756235709, debug build and unit tests passed. Physical TalkBack and large-text acceptance pending.",
         "scripts/test-android-notification-accessibility.py",
         "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt",
-        "2118d272e31b0348cb68c85d4cccdf1a059ab8aa: Institution group chat headers wrap long titles while retaining call, menu and navigation controls on web, Android and iOS. Chromium production-mode UI check passed at 320px with 100% and 200% root text size and fails on old styling; 82 web tests and production build passed. Exact-commit Web development CI 50424464266 passed Browser responsive checks; Native build CI 50424464007 passed Android and iOS simulator checks. Native enlarged-text presentation and broader accessibility acceptance remain open."
+        "2118d272e31b0348cb68c85d4cccdf1a059ab8aa: Institution group chat headers wrap long titles while retaining call, menu and navigation controls on web, Android and iOS. Chromium production-mode UI check passed at 320px with 100% and 200% root text size and fails on old styling; 82 web tests and production build passed. Exact-commit Web development CI 50424464266 passed Browser responsive checks; Native build CI 50424464007 passed Android and iOS simulator checks. Native enlarged-text presentation and broader accessibility acceptance remain open.",
+        "2026-12-23T11:20:55.000Z d95d5fcbebdb022ca400e63114d0cc8af549d192 dot: scripts/test-android-submenu.py failed all three checks before repair and passed after. 31 Android and native source checks and 155 web tests passed, production web build passed. Exact-main API 51318115585, database 51318115498, web 51318115577, Android debug build/unit and iOS simulator build/unit 51318115703, scheduler 51318115741 passed. Native builds on CI only. No interactive Android, live or physical-device checks."
       ],
       "source": "Platform-specific production UI parity and accessibility audit; remaining-work phase 3",
       "autoEligible": true,
-      "implementationStatus": "acceptance_pending",
-      "remaining": "Physical Android TalkBack and large text layout verification.",
-      "implementationReview": "Android notification accessibility source checks pass; broader accessibility and native CI remain.",
-      "closure": {
-        "previousStatus": "partial",
-        "date": "2026-12-19",
-        "requestedBy": "owner",
-        "verification": "not_performed",
-        "outstandingChecks": [
-          "real_device"
-        ]
-      },
+      "implementationStatus": "completed",
+      "implementationReview": "Reviewed MainActivity → LiveSchoolday production routing, allowed screens and disabled destinations against web and iOS. The Compose submenu now exposes a heading like its peers, resets category scroll and stacks status under the label within a 48 dp minimum target. Existing gates are unchanged. Physical TalkBack and enlarged-text acceptance remain separate. No release authorization.",
       "execution": {
         "schema": 1,
         "taskId": "SD-048",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T11:10:15.000Z",
+        "endedAt": "2026-12-23T11:20:55.000Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T11:10:15.000Z",
+        "lastAttemptStartedAt": "2026-12-23T11:10:15.000Z",
+        "lastAttemptEndedAt": "2026-12-23T11:20:55.000Z",
+        "attemptStatus": "completed",
+        "developmentPlan": {
+          "summary": "Repair Android production submenu accessibility and adaptive layout.",
+          "steps": [
+            "Compare routes and headings against LiveApp and LiveSchooldayView",
+            "Preserve existing gates and improve category switching and label space"
+          ]
+        },
+        "testPlan": {
+          "platform": "Android",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Red/green production submenu source contracts",
+            "Native pilot scope and accessibility checks",
+            "Web tests and production build",
+            "Exact-main CI including Android debug build and unit tests"
+          ]
+        },
+        "testErrorLogs": [],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "d95d5fcbebdb022ca400e63114d0cc8af549d192",
+            "recordedAt": "2026-12-23T11:20:55.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "d95d5fcbebdb022ca400e63114d0cc8af549d192",
         "appArea": "UI/UX",
         "taskSummary": "Android production navigation and accessibility parity"
       }
