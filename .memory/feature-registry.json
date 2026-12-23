@@ -2761,6 +2761,22 @@
         "conclusion": "success"
       },
       "acceptanceStatus": "not_verified"
+    },
+    "android": {
+      "taskId": "SD-024",
+      "sourceCommit": "7a2b34cf3a849b9954c62eec4947e70176ad9b4b",
+      "recordedAt": "2026-12-23T04:36:41.828917+00:00",
+      "platformCI": {
+        "platform": "android",
+        "candidate": "7a2b34cf3a849b9954c62eec4947e70176ad9b4b",
+        "base": "140add9fa9b114ccc82c60efe9e7b4f612fefddd",
+        "transport": "main-pack-v1",
+        "runId": 51247349091,
+        "workflow": "AI candidate checks",
+        "url": "https://github.com/aidilazharo/schoolday/actions/runs/51247349091",
+        "conclusion": "success"
+      },
+      "acceptanceStatus": "not_verified"
     }
   }
 }

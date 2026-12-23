@@ -949,6 +949,39 @@
       "outstanding": [
         "Task-specific or real-device acceptance and publication are not established by candidate CI."
       ]
+    },
+    {
+      "id": "ai-7a2b34cf3a849b9954c62eec4947e70176ad9b4b",
+      "kind": "source_change",
+      "recordedAt": "2026-12-23T04:36:41.828917+00:00",
+      "sourceCommit": "7a2b34cf3a849b9954c62eec4947e70176ad9b4b",
+      "baseCommit": "140add9fa9b114ccc82c60efe9e7b4f612fefddd",
+      "summary": "local android SD-024",
+      "actor": "local",
+      "platform": "android",
+      "taskId": "SD-024",
+      "featureIds": [],
+      "changedPaths": [
+        "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt"
+      ],
+      "testRuns": [
+        {
+          "workflow": "AI candidate checks",
+          "runId": 51247349091,
+          "status": "completed",
+          "conclusion": "success",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/51247349091"
+        }
+      ],
+      "serverRegression": "passed",
+      "deployment": {
+        "status": "not_verified",
+        "evidence": []
+      },
+      "acceptanceStatus": "not_verified",
+      "outstanding": [
+        "Task-specific or real-device acceptance and publication are not established by candidate CI."
+      ]
     }
   ]
 }

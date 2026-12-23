@@ -1099,7 +1099,8 @@
         "a33766b3a9cab87b40438d8ed021f42943144b0e: Release scheduler run 49012918674, job 150756235169, native pilot source-scope checks passed; full native UI acceptance remains pending.",
         "scripts/test-native-pilot-scope.py",
         "9ffef89f472bd6b3356676fa84f6d1a93918cf1a: Native CI 50322034588 passed the installed SDK APK analyzer check against the built Android debug package, plus release lint and iOS simulator tests.",
-        "de952c0706caa5f2c5a853491a3cd9c69db79b3f: Native CI 50325004881 passed built Android debug and unsigned release APK scope checks, unsigned release lint, and iOS simulator build and unit tests."
+        "de952c0706caa5f2c5a853491a3cd9c69db79b3f: Native CI 50325004881 passed built Android debug and unsigned release APK scope checks, unsigned release lint, and iOS simulator build and unit tests.",
+        "local source commit 7a2b34cf3a849b9954c62eec4947e70176ad9b4b; independent server regression and android candidate CI passed: https://github.com/aidilazharo/schoolday/actions/runs/51247349091; code_pending."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
@@ -1109,21 +1110,539 @@
       "execution": {
         "schema": 1,
         "taskId": "SD-024",
-        "startedAt": null,
+        "startedAt": "2026-12-20T11:58:39.566649+00:00",
         "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "attemptCount": 43,
+        "attemptCountSince": "2026-12-20T11:58:39.566649+00:00",
+        "lastAttemptStartedAt": "2026-12-23T04:18:31.511103+00:00",
+        "lastAttemptEndedAt": "2026-12-23T04:36:41.828917+00:00",
+        "attemptStatus": "published",
+        "developmentPlan": {
+          "summary": "Android LiveSchoolday UI currently renders module buttons with 'In development' text for non-available modules (via LivePilotNavigation.allows), but lacks explicit logic to disable voting, escrow, and experimental controls in the release UI as required by the acceptance criteria. The task requires matching the web pilot scope where these controls are prevented in release mode. Existing code shows availability checks but does not confirm the removal of risky experiment controls or manifest checks for release navigation.",
+          "steps": [
+            "Implement logic in LiveSchoolday.kt to disable voting, escrow, and experimental controls for modules when running in release mode, ensuring parity with the web pilot scope. Add manifest checks to prevent navigation to experimental modules in release builds. Update ModuleCatalog.kt if necessary to re",
+            "testPlan"
+          ],
+          "reviewedPaths": [
+            "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt",
+            "apps/android/app/src/main/java/com/schoolday/app/ModuleCatalog.kt"
+          ],
+          "sourceCommit": "140add9fa9b114ccc82c60efe9e7b4f612fefddd",
+          "source": "ai_study",
+          "modelsUsed": [
+            {
+              "provider": "local AI",
+              "requestedId": "Qwen3.5-9B-Q4_K_M",
+              "reportedId": "Qwen3.5-9B-Q4_K_M"
+            }
+          ],
+          "attemptStartedAt": "2026-12-23T04:18:31.511103+00:00"
+        },
+        "testPlan": {
+          "platform": "android",
+          "independentRegression": true,
+          "workflow": "codex-validation.yml",
+          "requiredChecks": [
+            "Android debug build and unit tests",
+            "Verify exact candidate"
+          ],
+          "suggestedChecks": [
+            "Verify that in release mode, buttons for risky/experimental modules show 'In development' and are non-interactive (disabled). Confirm that voting, escrow, and experimental control UI elements are absent or disabled for these modules. Ensure standard iOS tests and Android manifest checks correctly pr"
+          ]
+        },
+        "testErrorLogs": [
+          {
+            "timestamp": "2026-12-21T02:02:37.999881+00:00",
+            "stage": "candidate",
+            "outcome": "infrastructure",
+            "baseCommit": "dc012b8e6e1aaf1c7f5827a612c64bc30f36370e",
+            "testedCommit": "d3acf0f9e500d2fa9662ef65ee855d50dd3f4273",
+            "runId": null,
+            "log": "schoolday-test-failures.jsonl"
+          },
+          {
+            "timestamp": "2026-12-21T03:04:34.480299+00:00",
+            "stage": "candidate",
+            "outcome": "infrastructure",
+            "baseCommit": "360aa91b8b63c2de2c1ee8558d30aadbdeb1d4a3",
+            "testedCommit": "556a09b49ea53c9c123da71c105bb73bc74e6c6a",
+            "runId": null,
+            "log": "schoolday-test-failures.jsonl"
+          },
+          {
+            "timestamp": "2026-12-21T04:40:28.566555+00:00",
+            "stage": "candidate",
+            "outcome": "failed",
+            "baseCommit": "360aa91b8b63c2de2c1ee8558d30aadbdeb1d4a3",
+            "testedCommit": "556a09b49ea53c9c123da71c105bb73bc74e6c6a",
+            "runId": null,
+            "log": "schoolday-test-failures.jsonl"
+          },
+          {
+            "timestamp": "2026-12-21T05:50:43.885057+00:00",
+            "stage": "platform_ci",
+            "outcome": "failed",
+            "baseCommit": "c79c57dd34a7b1c2a6f4789fc46714471c9c4bd6",
+            "testedCommit": "91057522daaccc2455dd40c0e218f95d9d13f490",
+            "runId": 50737793485,
+            "log": "schoolday-test-failures.jsonl"
+          },
+          {
+            "timestamp": "2026-12-23T03:02:30.546993+00:00",
+            "stage": "platform_ci",
+            "outcome": "failed",
+            "baseCommit": "4b8f796219dcd7fa16b3d5411a46ab80c6c3bd8c",
+            "testedCommit": "61c7830889b1ef01f0adb23f513284f360f6699c",
+            "runId": 51233047426,
+            "log": "schoolday-test-failures.jsonl"
+          }
+        ],
+        "modelsUsed": [
+          {
+            "provider": "local AI",
+            "requestedId": "Qwen3.5-9B-Q4_K_M",
+            "reportedId": "Qwen3.5-9B-Q4_K_M"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 4,
+            "sourceCommit": "da0ee8a860441e3fafdc148ecbcf8a7ff3034593",
+            "recordedAt": "2026-12-20T22:57:40.019925+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 5,
+            "sourceCommit": "da0ee8a860441e3fafdc148ecbcf8a7ff3034593",
+            "recordedAt": "2026-12-20T23:54:49.745561+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 6,
+            "sourceCommit": "da0ee8a860441e3fafdc148ecbcf8a7ff3034593",
+            "recordedAt": "2026-12-21T00:56:48.373244+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 7,
+            "sourceCommit": "dc012b8e6e1aaf1c7f5827a612c64bc30f36370e",
+            "recordedAt": "2026-12-21T02:01:04.011612+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 8,
+            "sourceCommit": "360aa91b8b63c2de2c1ee8558d30aadbdeb1d4a3",
+            "recordedAt": "2026-12-21T03:02:51.729703+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 9,
+            "sourceCommit": "c79c57dd34a7b1c2a6f4789fc46714471c9c4bd6",
+            "recordedAt": "2026-12-21T05:42:16.850015+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 12,
+            "sourceCommit": "c79c57dd34a7b1c2a6f4789fc46714471c9c4bd6",
+            "recordedAt": "2026-12-21T09:00:57.213480+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 18,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-21T15:21:49.290701+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 19,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-21T16:25:00.885173+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 20,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-21T17:28:07.153849+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 21,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-21T18:30:49.376995+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 22,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-21T19:32:55.373999+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 23,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-21T20:33:36.752680+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 24,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-21T21:35:02.253548+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 25,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-21T22:36:50.930281+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 26,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-21T23:39:37.074572+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 27,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T00:41:05.449897+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 28,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T01:42:47.776498+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 29,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T02:45:04.401684+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 30,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T03:49:04.709102+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 31,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T04:52:48.357110+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 32,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T05:55:00.252067+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 33,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T06:54:52.193851+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 34,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T07:56:57.833094+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 35,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T08:58:55.163460+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 36,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T09:58:55.400885+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 37,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T11:06:49.767016+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 38,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T12:06:51.115677+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 39,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T13:08:51.439683+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M",
+                "reportedId": "Qwen/Qwen2.5-Coder-0.5B-Instruct-GGUF:Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 40,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T22:38:45.622722+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen3.5-9B-Q4_K_M",
+                "reportedId": "Qwen3.5-9B-Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 41,
+            "sourceCommit": "040f00a3806ecb6f27ebe27030e7c8859ef59747",
+            "recordedAt": "2026-12-22T23:44:59.187793+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen3.5-9B-Q4_K_M",
+                "reportedId": "Qwen3.5-9B-Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 42,
+            "sourceCommit": "4b8f796219dcd7fa16b3d5411a46ab80c6c3bd8c",
+            "recordedAt": "2026-12-23T02:54:19.916033+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen3.5-9B-Q4_K_M",
+                "reportedId": "Qwen3.5-9B-Q4_K_M"
+              }
+            ]
+          },
+          {
+            "attempt": 43,
+            "sourceCommit": "140add9fa9b114ccc82c60efe9e7b4f612fefddd",
+            "recordedAt": "2026-12-23T04:23:53.975803+00:00",
+            "models": [
+              {
+                "provider": "local AI",
+                "requestedId": "Qwen3.5-9B-Q4_K_M",
+                "reportedId": "Qwen3.5-9B-Q4_K_M"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "7a2b34cf3a849b9954c62eec4947e70176ad9b4b",
         "appArea": "Safety",
-        "taskSummary": "Disable deferred risky experiments in native pilot"
+        "taskSummary": "Disable deferred risky experiments in native pilot",
+        "sourceCommit": "140add9fa9b114ccc82c60efe9e7b4f612fefddd",
+        "experienceLessonsUsed": 2
+      },
+      "autoImplementation": {
+        "platforms": {
+          "android": {
+            "source": "140add9fa9b114ccc82c60efe9e7b4f612fefddd",
+            "candidate": "7a2b34cf3a849b9954c62eec4947e70176ad9b4b",
+            "regression": "passed",
+            "platformCI": {
+              "platform": "android",
+              "candidate": "7a2b34cf3a849b9954c62eec4947e70176ad9b4b",
+              "base": "140add9fa9b114ccc82c60efe9e7b4f612fefddd",
+              "transport": "main-pack-v1",
+              "runId": 51247349091,
+              "workflow": "AI candidate checks",
+              "url": "https://github.com/aidilazharo/schoolday/actions/runs/51247349091",
+              "conclusion": "success"
+            },
+            "recordedAt": "2026-12-23T04:36:41.828917+00:00"
+          }
+        },
+        "source": "140add9fa9b114ccc82c60efe9e7b4f612fefddd",
+        "candidate": "7a2b34cf3a849b9954c62eec4947e70176ad9b4b",
+        "platform": "android",
+        "state": "code_pending",
+        "regression": "passed",
+        "platformCI": {
+          "platform": "android",
+          "candidate": "7a2b34cf3a849b9954c62eec4947e70176ad9b4b",
+          "base": "140add9fa9b114ccc82c60efe9e7b4f612fefddd",
+          "transport": "main-pack-v1",
+          "runId": 51247349091,
+          "workflow": "AI candidate checks",
+          "url": "https://github.com/aidilazharo/schoolday/actions/runs/51247349091",
+          "conclusion": "success"
+        },
+        "recordedAt": "2026-12-23T04:36:41.828917+00:00"
       }
     },
     {
@@ -1832,12 +2351,12 @@
         "SD-028"
       ],
       "platform": "all",
-      "acceptance": "Superseded 3D scope by SD-090–SD-099; replace all visible Tic-Tac-Toe game entry points with Schoolday World once a playable offline MVP passes cross-platform acceptance; preserve historic game results and point ledger; retain Chess and other unrelated games. Reject new legacy Tic-Tac-Toe sessions after cutover while allowing safe completion of existing matches.",
+      "acceptance": "Superseded 3D scope by SD-090\u2013SD-099; replace all visible Tic-Tac-Toe game entry points with Schoolday World once a playable offline MVP passes cross-platform acceptance; preserve historic game results and point ledger; retain Chess and other unrelated games. Reject new legacy Tic-Tac-Toe sessions after cutover while allowing safe completion of existing matches.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "User requested replacement on 2026-12-16. Track new implementation under SD-090–SD-099; do not claim legacy replacement until acceptance passes.",
+      "implementationReview": "User requested replacement on 2026-12-16. Track new implementation under SD-090\u2013SD-099; do not claim legacy replacement until acceptance passes.",
       "execution": {
         "schema": 1,
         "taskId": "SD-039",
