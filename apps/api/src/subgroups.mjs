@@ -11,7 +11,7 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
  if(!match)return false;
  const parent=match[1],uid=user.id;
  const member=async (db,lock=false)=>one(db,"SELECT m.role,r.institution_id FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$1 AND m.user_id=$2 AND m.active AND r.active AND r.community_group AND i.active"+(lock?' FOR SHARE OF m':''),[parent,uid]);
- const me=await member(pool);if(!me)fail(404,'Group unavailable');
+ if(!await member(pool))fail(404,'Group unavailable');
  const ready=await one(pool,`SELECT to_regclass('public.subgroup_details') IS NOT NULL AND to_regclass('public.subgroup_invites') IS NOT NULL AS ready,
  to_regclass('public.subgroup_cohorts') IS NOT NULL AS cohorts`,[]);if(!ready?.ready)fail(503,'Groups require migration 019');
  const verified=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
@@ -27,7 +27,14 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
   if(!Array.isArray(known)||known.length>200||known.some(v=>typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v))||new Set(known).size!==known.length)fail(400,'Invalid catalogue revisions');
   const ids=ready.cohorts?'c.id AS "cohortId",c.template_id AS "templateId",c.session_id AS "sessionId",':'';
   const cohorts=ready.cohorts?'LEFT JOIN subgroup_cohorts c ON c.room_id=r.id AND c.institution_id=r.institution_id':'';
-  const {rows}=await pool.query(`SELECT r.id,r.name,r.kind,${ids}COALESCE(m.active,false) AS joined,(SELECT count(*)::int FROM institution_room_members active_member WHERE active_member.room_id=r.id AND active_member.active) AS "memberCount",COALESCE(d.private,false) AS private,COALESCE(d.session,'') AS session,COALESCE(d.closed,false) AS closed,COALESCE(m.active AND m.role='administrator' AND $3,false) AS manage,EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2) AS invited FROM institution_rooms r JOIN institutions i ON i.id=r.institution_id AND i.active LEFT JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$2 LEFT JOIN subgroup_details d ON d.room_id=r.id ${cohorts} WHERE r.institution_id=$1 AND r.active AND NOT r.community_group AND r.id LIKE 'subgroup-%' AND (NOT COALESCE(d.private,false) OR m.active OR EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2)) ORDER BY "memberCount" DESC,lower(r.name),r.id LIMIT 200`,[me.institution_id,uid,adult]);
+  // Admission precedes rate limiting and body parsing. Recheck and hold the
+  // parent membership through the snapshot, including its current role.
+  const {me,rows}=await transaction(async db=>{
+   const me=await member(db,true);
+   if(!me)fail(404,'Group unavailable');
+   const {rows}=await db.query(`SELECT r.id,r.name,r.kind,${ids}COALESCE(m.active,false) AS joined,(SELECT count(*)::int FROM institution_room_members active_member WHERE active_member.room_id=r.id AND active_member.active) AS "memberCount",COALESCE(d.private,false) AS private,COALESCE(d.session,'') AS session,COALESCE(d.closed,false) AS closed,COALESCE(m.active AND m.role='administrator' AND $3,false) AS manage,EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2) AS invited FROM institution_rooms r JOIN institutions i ON i.id=r.institution_id AND i.active LEFT JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$2 LEFT JOIN subgroup_details d ON d.room_id=r.id ${cohorts} WHERE r.institution_id=$1 AND r.active AND NOT r.community_group AND r.id LIKE 'subgroup-%' AND (NOT COALESCE(d.private,false) OR m.active OR EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2)) ORDER BY "memberCount" DESC,lower(r.name),r.id LIMIT 200`,[me.institution_id,uid,adult]);
+   return {me,rows};
+  });
   const permissions={canCreate:me.role==='administrator',canCreatePrivate:me.role==='administrator'&&adult,availableActivities:me.role==='administrator'?availableSchoolActivities(rows):[]};
   if(!sync){send(res,200,{groups:rows,...permissions});return true}
   const obsolete=new Set(known),order=[],upserts=[];

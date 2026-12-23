@@ -50,7 +50,7 @@ test('catalogue revisions are account and parent scoped, bounded and unique',asy
    req:{method:'POST'},res:{},path:'/v1/rooms/community-'+parent.repeat(64)+'/subgroups',
    user:{id:user},rate:async()=>{},body:async()=>({action:'sync',known}),
    one:async(_,sql)=>sql.startsWith('SELECT m.role')?{role:'member',institution_id:'school'}:{ready:true},
-   pool:{query:async()=>({rows:[{id,name:'Class A',session:'2026'}]})},
+   transaction:fn=>fn({query:async()=>({rows:[{id,name:'Class A',session:'2026'}]})}),
    send:(_,status,data)=>{assert.equal(status,200);result=data},
    fail:status=>{throw Object.assign(Error(),{status})}
   });
@@ -65,5 +65,25 @@ test('catalogue revisions are account and parent scoped, bounded and unique',asy
  }
  for(const bad of [null,{},[id],[...order,...order],Array.from({length:201},(_,i)=>i.toString(16).padStart(64,'0'))]){
   await assert.rejects(sync(bad),{status:400});
+ }
+});
+
+test('catalogue reads reject parent revocation between initial admission and snapshot',async()=>{
+ for(const method of ['GET','POST']){
+  const db={query:async()=>assert.fail('must not load revoked groups')};
+  let locked=false;
+  await assert.rejects(subgroupRoute({
+   req:{method},path:'/v1/rooms/community-'+'a'.repeat(64)+'/subgroups',
+   user:{id:'member'},pool:db,transaction:fn=>fn(db),rate:async()=>{},
+   body:async()=>({action:'sync',known:['b'.repeat(64)]}),
+   one:async(_,sql)=>{
+    if(sql.includes('to_regclass'))return {ready:true};
+    if(sql.includes('FOR SHARE')){locked=true;return null}
+    return {role:'administrator',institution_id:'school'};
+   },
+   send:()=>assert.fail('no catalogue or permissions after revocation'),
+   fail:(status,message)=>{throw Object.assign(Error(message),{status})}
+  }),{status:404,message:'Group unavailable'});
+  assert.ok(locked);
  }
 });
