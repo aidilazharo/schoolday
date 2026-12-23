@@ -500,14 +500,19 @@ import java.util.UUID
             ModalBottomSheet(onDismissRequest={submenuCategory=null},containerColor=Color.White,contentColor=Color.Black,contentWindowInsets={WindowInsets.safeDrawing}){
                 val menuButtonColors=ButtonDefaults.textButtonColors(contentColor=Color.Black,disabledContentColor=Color.Black.copy(alpha=.38f))
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f),style=MaterialTheme.typography.titleLarge,color=Color.Black);TextButton(onClick={submenuCategory=null},colors=menuButtonColors){Text("Close")}}
+                    Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge,color=Color.Black);TextButton(onClick={submenuCategory=null},colors=menuButtonColors){Text("Close")}}
                     fun choose(destination:String){if(!LivePilotNavigation.allows(destination))return;menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false}
-                    Column(Modifier.weight(1f,fill=false).heightIn(max=440.dp).verticalScroll(rememberScrollState()).padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){ModuleIcon("Achievements",Color.Black);Spacer(Modifier.width(12.dp));Text("Top 10 rankings",modifier=Modifier.weight(1f))}
+                    val menuScroll = key(category) { rememberScrollState() }
+                    Column(Modifier.weight(1f,fill=false).heightIn(max=440.dp).verticalScroll(menuScroll).padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=menuButtonColors){ModuleIcon("Achievements",Color.Black);Spacer(Modifier.width(12.dp));Text("Top 10 rankings",modifier=Modifier.weight(1f))}
                         SchoolModules.destinations(category,"",false,age=18).filter{category!="Connect"||it.id !in listOf("Institutions","Private")}.forEach{m->
                             val available=LivePilotNavigation.allows(m.id)
-                            TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){
-                                ModuleIcon(m.id,Color.Black.copy(alpha=if(available)1f else .38f));Spacer(Modifier.width(12.dp));Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)
+                            TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=menuButtonColors){
+                                ModuleIcon(m.id,Color.Black.copy(alpha=if(available)1f else .38f));Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(ModuleNavigation.label(m.id,"en"))
+                                    Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)
+                                }
                             }
                         }
                     }
