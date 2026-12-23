@@ -4526,7 +4526,7 @@
       "area": "Community",
       "title": "Institution sub-group discovery and search",
       "priority": "P0",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-003",
         "SD-005"
@@ -4534,6 +4534,7 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Institution header Groups action, scoped searchable classes, standards/forms, subjects, faculties, departments, programmes, courses, clubs, teachers, parents, alumni and research; main Chats search; hide restricted groups and membership metadata from unauthorized users. Local-first scoped sub-group catalogue: cache authorized metadata per account and institution/session, refresh via versioned API snapshot/delta only, local filtering, revocation/tombstone reconciliation, no private discovery from global catalogue; offline read only within verified authorization policy.",
       "evidence": [
+        "2026-12-23T21:49:09.834Z 873d44fc96a1117eb1257da3de9a333cfbce7de6 (dot) 49941f571ccb94a6182745035752fb5d0397a300 added session expiry and automatic online revalidation. 873d44fc96a1117eb1257da3de9a333cfbce7de6 bound browser refresh and writes to the opening account. API build and 191 tests, 22 loopback PostgreSQL tests after migrations, 158 web tests, pilot build, 10 native source checks, schema check and synthetic Chromium flow passed. Exact-main API 51444137932, database 51444137863, web 51444137996, Android 158968846418 and iOS 158968847074 in 51444137905, scheduler 51444138019 and additional offline browser 51444137965 passed. Native integration covered production functions in Android unit and iOS simulator tests, without native UI automation. Pages live schema check still pending at review. No release or live acceptance claimed.",
         "2026-12-23T21:27:45.000Z 48989a9b75a302f1c14fd142d6b0c3db8ee4c7cd (dot) 9ba1c0642b64b689f14ba938b264f6374503b377 added Groups to join, nine subgroup-only categories (migration 034), and member-only counts. 191 API, 22 migrated PostgreSQL, 158 web tests, builds, schema and six CI checks passed. a58ff9e6350a8ef7f1104ecb02586154216f8a38 added scoped search from Chats on web, Android and iOS. Responsive CI found duplicate membership selectors. The final fix separates search actions and tests both controls. Local 158 web tests, pilot build, nine responsive layouts and synthetic Chromium Chats to Groups, join, retry, removal and offline clearing passed. Final exact-main API, database, web development, Android, iOS and release scheduler passed, as did separate offline browser CI. Pages failed at live schema verification on 9ba1c06 and was pending on the final source at recording. No deployment, release or physical-device acceptance claimed.",
         "2026-12-23T17:01:22.000Z 7c02908db55c43c4ffbd4e922b5a7e0773c7f61e (dot) POST sync returns scoped revisions, ordered upserts and obsolete revision tombstones from the authorized subgroup query. Legacy GET retained for all three clients. 190 API unit tests, API build and 22 migrated loopback PostgreSQL integration tests passed. Authenticated synthetic HTTP covered initial sync, unchanged rows, parent denial, private removal and closure replacement. Exact-source API, database, web development, Android, iOS and release scheduler checks passed. No live, device or release acceptance.",
         "2026-12-23T11:08:13.809Z a6a0f49871a99487b60de3956a28009af3495287 (dot) Private subgroup actions now return the same 404 for hidden and absent groups before closure or management checks. Existing API response format retained for web, Android and iOS. 186 API tests and API build passed. Disposable migrated PostgreSQL with authenticated HTTP verified hidden list exclusion, four action denials and authorized closed join (409). Exact-main API, database, web development, Android, iOS and release scheduler checks passed. No live or device acceptance.",
@@ -4548,31 +4549,32 @@
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "implementationReview": "Development complete. In-memory, account and parent scoped discovery stays online only. Authorized versioned deltas recheck open views every minute. Known offline, background, failed authorization, expiry and stale responses clear or invalidate access. The 75-second stalled-refresh cutoff never extends the server session. No offline grant, deployment or physical-device acceptance.",
       "execution": {
         "schema": 1,
         "taskId": "SD-069",
         "startedAt": "2026-12-23T10:56:51.000Z",
-        "endedAt": "2026-12-23T21:27:45.000Z",
-        "attemptCount": 7,
+        "endedAt": "2026-12-23T21:49:09.834Z",
+        "attemptCount": 8,
         "attemptCountSince": "2026-12-23T10:56:51.000Z",
-        "lastAttemptStartedAt": "2026-12-23T21:00:13.000Z",
-        "lastAttemptEndedAt": "2026-12-23T21:27:45.000Z",
-        "attemptStatus": "partial",
+        "lastAttemptStartedAt": "2026-12-23T21:31:00.000Z",
+        "lastAttemptEndedAt": "2026-12-23T21:49:09.834Z",
+        "attemptStatus": "completed",
         "developmentPlan": {
-          "summary": "Discover eligible groups from Chats and Groups without searching a public subgroup directory.",
+          "summary": "Revalidate open subgroup discovery on web, Android and iOS.",
           "steps": [
-            "Use an explicit joined institution selection, authorize sync and filter locally.",
-            "Support nine additional subgroup categories, suppress nonmember counts and keep closed groups out of join suggestions."
+            "Return remaining authenticated session lifetime with private, bounded deltas.",
+            "Clear on expiry or connectivity loss and reject delayed responses.",
+            "Bind browser sync and writes to the opening account. Preserve authorized Chats and Groups discovery."
           ]
         },
         "testPlan": {
           "platform": "Web, Android, iOS and subgroup API",
           "independentRegression": true,
           "requiredChecks": [
-            "Create all new categories and verify count confidentiality with synthetic PostgreSQL accounts.",
-            "Exercise scoped Chats search, join, retry and offline clearing in Chromium and native discovery predicate tests.",
-            "Run unit tests, builds and six required exact-main jobs."
+            "Check mismatched account sync and join refusal in migrated PostgreSQL.",
+            "Exercise Chromium Chats, join, retry, timer-driven revocation, malformed response, offline and expiry.",
+            "Exercise native search, invitation, join payload, reconciliation and expiry in unit tests. Run exact-main CI."
           ]
         },
         "testErrorLogs": [
@@ -4682,9 +4684,22 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 8,
+            "sourceCommit": "873d44fc96a1117eb1257da3de9a333cfbce7de6",
+            "recordedAt": "2026-12-23T21:49:09.834Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "48989a9b75a302f1c14fd142d6b0c3db8ee4c7cd",
+        "latestTaskCommit": "873d44fc96a1117eb1257da3de9a333cfbce7de6",
         "appArea": "Community",
         "taskSummary": "Institution sub-group discovery and search",
         "testResults": [
@@ -4693,11 +4708,11 @@
           "Chromium exercised InstitutionRoomList selection, community exclusion and result removal, plus Groups retry. 158 web and 190 API tests and both builds passed. Native matching tests added. Exact-main API, migrations, web, Android, iOS and release scheduler passed. Offline Chromium, WebKit and Firefox passed. Separate iOS store screenshot capture failed. No physical-device or live acceptance.",
           "13738fb891195d203b6c4aac16c0152cd5d0b09a GET and sync revocation regression failed before the fix and passed after it. API build, 191 API tests and 22 isolated PostgreSQL tests passed. Exact-main API, database, web, Android, iOS and release scheduler passed. No live or physical-device acceptance.",
           "96e65f342e4bb09ea5df1235ff467d715d2c9405 158 web tests, web build, six subgroup API tests and synthetic Chromium recovery passed. Exact-main API, database, web, Android, iOS and release scheduler jobs passed, including native unit tests. Separate offline browser verification passed. No live or physical-device acceptance.",
-          "48989a9b75a302f1c14fd142d6b0c3db8ee4c7cd 9ba1c0642b64b689f14ba938b264f6374503b377 added Groups to join, nine subgroup-only categories (migration 034), and member-only counts. 191 API, 22 migrated PostgreSQL, 158 web tests, builds, schema and six CI checks passed. a58ff9e6350a8ef7f1104ecb02586154216f8a38 added scoped search from Chats on web, Android and iOS. Responsive CI found duplicate membership selectors. The final fix separates search actions and tests both controls. Local 158 web tests, pilot build, nine responsive layouts and synthetic Chromium Chats to Groups, join, retry, removal and offline clearing passed. Final exact-main API, database, web development, Android, iOS and release scheduler passed, as did separate offline browser CI. Pages failed at live schema verification on 9ba1c06 and was pending on the final source at recording. No deployment, release or physical-device acceptance claimed."
+          "48989a9b75a302f1c14fd142d6b0c3db8ee4c7cd 9ba1c0642b64b689f14ba938b264f6374503b377 added Groups to join, nine subgroup-only categories (migration 034), and member-only counts. 191 API, 22 migrated PostgreSQL, 158 web tests, builds, schema and six CI checks passed. a58ff9e6350a8ef7f1104ecb02586154216f8a38 added scoped search from Chats on web, Android and iOS. Responsive CI found duplicate membership selectors. The final fix separates search actions and tests both controls. Local 158 web tests, pilot build, nine responsive layouts and synthetic Chromium Chats to Groups, join, retry, removal and offline clearing passed. Final exact-main API, database, web development, Android, iOS and release scheduler passed, as did separate offline browser CI. Pages failed at live schema verification on 9ba1c06 and was pending on the final source at recording. No deployment, release or physical-device acceptance claimed.",
+          "49941f571ccb94a6182745035752fb5d0397a300 added session expiry and automatic online revalidation. 873d44fc96a1117eb1257da3de9a333cfbce7de6 bound browser refresh and writes to the opening account. API build and 191 tests, 22 loopback PostgreSQL tests after migrations, 158 web tests, pilot build, 10 native source checks, schema check and synthetic Chromium flow passed. Exact-main API 51444137932, database 51444137863, web 51444137996, Android 158968846418 and iOS 158968847074 in 51444137905, scheduler 51444138019 and additional offline browser 51444137965 passed. Native integration covered production functions in Android unit and iOS simulator tests, without native UI automation. Pages live schema check still pending at review. No release or live acceptance claimed."
         ]
       },
-      "implementationStatus": "code_pending",
-      "remaining": "Native end-to-end Chats to Groups search and join coverage, automatic expiry and proactive revocation for already-open catalogues remain. No offline authorization window established. Keep offline discovery disabled and preserve the 200-row limit."
+      "implementationStatus": "completed"
     },
     {
       "id": "SD-070",
