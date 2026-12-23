@@ -52,7 +52,8 @@ export async function institutionAccessRoute({path,req,res,user,pool,one,body,tr
     const {rows}=await pool.query(`SELECT e.institution_id,i.name,e.role
       FROM institution_enrollments e JOIN institutions i ON i.id=e.institution_id
       WHERE e.user_id=$1 AND e.revoked_at IS NULL AND e.verified_at<=$2 AND i.active
-      ORDER BY e.institution_id,e.role LIMIT 200`,[user.id,now]);
+        AND EXISTS (SELECT 1 FROM sessions ses WHERE ses.user_id=$1 AND ses.digest=$3 AND ses.expires>$2)
+      ORDER BY e.institution_id,e.role LIMIT 200`,[user.id,now,currentDigest]);
     return send(res,200,{enrollments:rows.map(r=>({institutionId:r.institution_id,institutionName:r.name,role:r.role}))});
   }
   if(suffix==='/guardianships'){
@@ -85,6 +86,7 @@ export async function institutionAccessRoute({path,req,res,user,pool,one,body,tr
   const {rows}=await pool.query(`WITH eligible AS MATERIALIZED (
     SELECT e.user_id,e.role FROM institution_enrollments e JOIN institutions i ON i.id=e.institution_id
     WHERE e.user_id=$1 AND e.institution_id=$2 AND i.active AND ${currentClassActivityEnrollment}
+      AND EXISTS (SELECT 1 FROM sessions ses WHERE ses.user_id=$1 AND ses.digest=$6 AND ses.expires>$3)
   )
   SELECT r.id,r.name,r.kind
   FROM eligible e
@@ -95,7 +97,7 @@ export async function institutionAccessRoute({path,req,res,user,pool,one,body,tr
       AND rooms.institution_id=$2 AND NOT rooms.community_group AND rooms.kind IN ('class','course')
     ORDER BY rooms.id LIMIT 200
   ) r ON true
-  ORDER BY r.id NULLS LAST LIMIT 200`,[user.id,roomAccess[1],now,version,now-maximumAgeMs]);
+  ORDER BY r.id NULLS LAST LIMIT 200`,[user.id,roomAccess[1],now,version,now-maximumAgeMs,currentDigest]);
   if(!rows.length)fail(404,'Institution access unavailable');
   const rooms=rows.filter(r=>r.id!==null).map(r=>({id:r.id,name:r.name,kind:r.kind}));
   return send(res,200,{institutionId:roomAccess[1],rooms});

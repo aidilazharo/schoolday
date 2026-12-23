@@ -834,6 +834,34 @@ test('verified institution roles and guardian decisions are scoped and revocable
     {institutionId:a,institutionName:'Fixture A',role:'teacher'},
     {institutionId:b,institutionName:'Fixture B',role:'student'},
   ]);
+  // Revoke the requesting session after authentication but before the guarded
+  // read. Another valid login for the same account must not authorize this one.
+  const query=pool.query.bind(pool);
+  const login=async token=>{
+    const digest=createHmac('sha256',Buffer.from(secret,'hex')).update('session\0'+token).digest('hex');
+    await query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest,teacher.id,now+86400000]);
+    return digest;
+  };
+  for(const path of ['/enrollments',list(b)]){
+    const device={...teacher,token:randomBytes(32).toString('hex')};
+    const digest=await login(device.token);
+    let revoked=false;
+    pool.query=async(sql,...args)=>{
+      const result=await query(sql,...args);
+      if(!revoked&&sql.includes("to_regclass('public.institution_enrollments')")){
+        await query('DELETE FROM sessions WHERE digest=$1',[digest]);
+        revoked=true;
+      }
+      return result;
+    };
+    try{
+      const response=await call(device,path);
+      assert.ok(revoked);
+      if(path==='/enrollments')assert.deepEqual(response.data.enrollments,[]);
+      else assert.equal(response.status,404);
+    }finally{pool.query=query}
+    assert.equal((await call(teacher,path)).status,200);
+  }
   // A teacher can also study at the same institution. Revoke the teacher
   // enrollment without changing the separately verified student assignment.
   await pool.query(`INSERT INTO institution_enrollments(id,institution_id,user_id,role,age_band,verified_at)
