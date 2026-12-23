@@ -735,7 +735,8 @@
         "apps/app/src/encryptedOutbox.ts",
         "apps/android/app/src/main/java/com/schoolday/app/EncryptedOutbox.kt",
         "apps/ios/Schoolday/EncryptedOutbox.swift",
-        "2026-12-23: Dot added canonical encrypted-envelope shape checks at enqueue and replay on web/Android/iOS; malformed previous rows fail closed for their account/conversation. Actual web direct adapter mocked IndexedDB regression failed before and passed after, pure envelope unit passed; native unit tests and disposable Chromium worker replay test added to CI. See docs/sd-011-outbox-envelope-validation.md. Exact native and browser CI pending. Device key lifecycle, cache encryption/purge acceptance remain incomplete."
+        "2026-12-23: Dot added canonical encrypted-envelope shape checks at enqueue and replay on web/Android/iOS; malformed previous rows fail closed for their account/conversation. Actual web direct adapter mocked IndexedDB regression failed before and passed after, pure envelope unit passed; native unit tests and disposable Chromium worker replay test added to CI. See docs/sd-011-outbox-envelope-validation.md. Exact native and browser CI pending. Device key lifecycle, cache encryption/purge acceptance remain incomplete.",
+        "2026-12-23: Dot db0de0d90cdef5347ab92a90c019cb1d3498062d guarded chat key installation after session reset on web, Android and iOS. Synthetic Chromium room profile Message regression failed before and passed after, including successful new-account pairing. Exact-main API, migrations, web, Android, iOS and release scheduler checks passed. Native account-switch behavior was not exercised on devices. Persistent key recovery, sensitive cache encryption, retention, broader purge tests and security review remain open."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
@@ -745,19 +746,56 @@
       "execution": {
         "schema": 1,
         "taskId": "SD-011",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T15:42:24.000Z",
+        "endedAt": "2026-12-23T15:55:08.000Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T15:42:24.000Z",
+        "lastAttemptStartedAt": "2026-12-23T15:42:24.000Z",
+        "lastAttemptEndedAt": "2026-12-23T15:55:08.000Z",
+        "attemptStatus": "partial",
+        "developmentPlan": {
+          "summary": "Keep delayed private chat pairing callbacks from restoring secrets after account turnover.",
+          "steps": [
+            "Guard invite, join and room callbacks against the original session on all three clients",
+            "Preserve pending ciphertext and current-session pairing"
+          ]
+        },
+        "testPlan": {
+          "platform": "Web, Android and iOS",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Run pilot scripts/check-chat-session-ui.mjs with synthetic accounts through room sender profile and Message, switch accounts before response, then initiate a fresh chat",
+            "Verify session snapshot invalidation, web tests and pilot build",
+            "Check API, migrations, web, Android, iOS and release scheduler on exact main"
+          ]
+        },
+        "testErrorLogs": [
+          "Before fix, delayed reply displayed one pairing panel after account switch. After fix, Chromium regression passed, including fresh chat. Web tests 158/158 and pilot build passed. Four native accessibility checks passed locally. Exact-main API, migrations, web, Android, iOS and release scheduler checks passed."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "db0de0d90cdef5347ab92a90c019cb1d3498062d",
+            "recordedAt": "2026-12-23T15:55:08.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "db0de0d90cdef5347ab92a90c019cb1d3498062d",
         "appArea": "Security",
         "taskSummary": "Encrypted local storage and key management"
       }
