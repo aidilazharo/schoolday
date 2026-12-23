@@ -907,44 +907,83 @@
       "area": "Identity",
       "title": "Android and iOS QR scanner and approval",
       "priority": "P0",
-      "status": "closed_unverified",
+      "status": "partial",
       "dependsOn": [
         "SD-013"
       ],
       "platform": "native",
       "acceptance": "Native camera, device authentication, explicit browser approval and revocation.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-23T08:20:17.343Z 2e44f7afe11195c82c8cab6946f10f97e65822ca — Disabled-by-default device-link/revoke handles both pending approvals and redeemed sessions. Requires the original approving session, challenge and explicit confirmation. No production flag, migration, permission or release change. API build, 175 API tests and 19 loopback PostgreSQL tests passed. HTTP regression covers cancellation, post-redemption revocation after challenge expiry, invalid session, missing confirmation, browser self-revocation denial, replay denial and preservation of approving session. Exact-main API, database, web, Android, iOS and release scheduler CI passed. Existing native pairing scanners handle private chats only. No live or device acceptance."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "remaining": "Private conversation QR input is separate from one-time device linking. Device linking backend, approval flow and physical-device tests remain unimplemented.",
-      "closure": {
-        "previousStatus": "not_started",
-        "date": "2026-12-19",
-        "requestedBy": "owner",
-        "verification": "not_performed",
-        "outstandingChecks": [
-          "real_device"
-        ]
-      },
+      "remaining": "Connect Android and iOS QR capture to account-bound review, device authentication, explicit approval and targeted revocation. Exercise both native flows with simulated camera and authentication; native SDKs unavailable on this Linux worker.",
       "execution": {
         "schema": 1,
         "taskId": "SD-015",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T08:07:36.000Z",
+        "endedAt": "2026-12-23T08:20:17.343Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T08:07:36.000Z",
+        "lastAttemptStartedAt": "2026-12-23T08:07:36.000Z",
+        "lastAttemptEndedAt": "2026-12-23T08:20:17.343Z",
+        "attemptStatus": "partial",
+        "developmentPlan": {
+          "summary": "Support revocable browser approvals from an authenticated native device.",
+          "steps": [
+            "Review existing private pairing scanners and browser redemption",
+            "Bind the linked session to its approval and serialize revocation with redemption",
+            "Integrate native device authentication and confirmation in a following attempt"
+          ],
+          "reviewedPaths": [
+            "apps/api/src/device-links.mjs",
+            "apps/api/experimental/sd013-device-links.sql",
+            "apps/android/app/src/main/java/com/schoolday/app/PairingQrImport.kt",
+            "apps/ios/Schoolday/PairingScanner.swift"
+          ]
+        },
+        "testPlan": {
+          "platform": "API and PostgreSQL",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Exercise revoke through HTTP before and after redemption with valid and invalid sessions",
+            "API build and tests, isolated database integration",
+            "Exact-main API, database, web, Android, iOS and release scheduler"
+          ]
+        },
+        "testErrorLogs": [
+          "Local PostgreSQL Unix socket creation denied. Loopback TCP-only rerun passed. Native UI integration remains untested."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "2e44f7afe11195c82c8cab6946f10f97e65822ca",
+            "recordedAt": "2026-12-23T08:20:17.343Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "2e44f7afe11195c82c8cab6946f10f97e65822ca",
         "appArea": "Identity",
         "taskSummary": "Android and iOS QR scanner and approval"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Disabled-by-default device-link/revoke handles both pending approvals and redeemed sessions. Requires the original approving session, challenge and explicit confirmation. No production flag, migration, permission or release change."
     },
     {
       "id": "SD-016",
