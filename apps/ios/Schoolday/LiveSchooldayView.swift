@@ -996,9 +996,9 @@ private struct LiveInstitutionRooms:View {
     @FocusState private var searchFocused:Bool
     private var matches:[PublicInstitution] {
         let q=search.trimmingCharacters(in:.whitespacesAndNewlines)
-        guard q.count>=2,let directory else{return []}
+        guard q.count>=2 else{return []}
         let joined=Set(rooms.filter{$0.id.hasPrefix("community-")}.map(\.institutionId))
-        return Array(directory.institutions.lazy.filter{item in
+        return Array(InstitutionDirectoryCache.searchable(directory).lazy.filter{item in
             let searchableText = [item.name,item.canonicalName ?? "",item.state ?? "",item.code ?? ""].joined(separator:" ")
             return !joined.contains(item.id) && (RegistrationInstitutionNames.matches(id:item.id,name:item.name,canonicalName:item.canonicalName,search:q) || searchableText.localizedCaseInsensitiveContains(q))
         }.prefix(250))
@@ -1133,7 +1133,7 @@ private struct LiveInstitutionRooms:View {
         if let cached{directory=cached.pack}
         if !force && InstitutionDirectoryCache.fresh(cached){return}
         do{let (p,saved)=try await InstitutionDirectoryCache.refresh(cached);if !Task.isCancelled{directory=p;if !saved{directoryError="Catalogue available for this session; local save failed."}}}
-        catch{if !Task.isCancelled{directoryError=cached == nil ? "Institutions will appear after the first sync." : ""}}
+        catch{if !Task.isCancelled{directoryError=cached == nil ? "Directory update unavailable. Searching saved institutions." : ""}}
     }
     @MainActor private func join(_ item:PublicInstitution) async {
         guard enabled,!pendingJoins.contains(item.id) else{return}
@@ -1676,6 +1676,12 @@ private struct PublicInstitutionPack:Codable {
 private struct InstitutionDirectorySnapshot:Codable {let pack:PublicInstitutionPack;let checkedAt:Date}
 private struct InstitutionDirectoryUnchanged:Decodable {let unchanged:Bool;let version:String}
 private enum InstitutionDirectoryCache {
+    // Search only. No synthetic server version or freshness timestamp.
+    private static let bundled = RegistrationPresentation.bundledInstitutions()
+    static func searchable(_ pack:PublicInstitutionPack?) -> [PublicInstitution] {
+        guard let pack, pack.coverage != "featured-only" else { return bundled }
+        return pack.institutions
+    }
     static func location() throws -> URL {
         let folder=try FileManager.default.url(for:.cachesDirectory,in:.userDomainMask,appropriateFor:nil,create:true)
         let scope=SHA256.hash(data:Data(liveBase.utf8)).prefix(8).map{String(format:"%02x",$0)}.joined()
@@ -1735,19 +1741,17 @@ private struct LiveInstitutionDirectory: View {
     @State private var retry = 0
 
     private var filteredInstitutions: [PublicInstitution] {
-        guard let pack else { return [] }
         let query=search.trimmingCharacters(in:.whitespacesAndNewlines)
         guard query.count>=2 else {return []}
-        return pack.institutions.filter { item in
+        return InstitutionDirectoryCache.searchable(pack).filter { item in
             let searchableText = [item.name,item.canonicalName ?? "",item.state ?? "",item.code ?? ""].joined(separator:" ")
             return RegistrationInstitutionNames.matches(id:item.id,name:item.name,canonicalName:item.canonicalName,search:query) || searchableText.localizedCaseInsensitiveContains(query)
         }
     }
 
     private var coverageText: String? {
-        guard let pack else { return nil }
-        if pack.coverage == "featured-only" {
-            return "Featured institutions only · Nationwide data pending"
+        guard let pack, pack.coverage != "featured-only" else {
+            return "Bundled directory"
         }
         return "Imported directory · \(pack.institutions.count) institutions"
     }
@@ -1808,7 +1812,7 @@ private struct LiveInstitutionDirectory: View {
         if let cached{pack=cached.pack}
         if !force && InstitutionDirectoryCache.fresh(cached){return}
         do{let (p,saved)=try await InstitutionDirectoryCache.refresh(cached);if !Task.isCancelled{pack=p;if !saved{loadError="Catalogue available for this session; local save failed."}}}
-        catch{if !Task.isCancelled{loadError=cached == nil ? "Institutions will appear after the first sync." : ""}}
+        catch{if !Task.isCancelled{loadError=cached == nil ? "Directory update unavailable. Searching saved institutions." : ""}}
     }
 }
 

@@ -113,7 +113,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
       while(true){
         directoryError=""
         val cache=withContext(Dispatchers.IO){InstitutionDirectoryCache.read(context)}
-        if(cache!=null)directory=cache.pack
+        if(directory==null || (cache!=null && cache.pack.optString("coverage")!="featured-only"))
+            directory=withContext(Dispatchers.IO){InstitutionDirectoryCache.forSearch(context,cache?.pack)}
         val age=System.currentTimeMillis()-(cache?.checkedAt?:0)
         if(cache==null||directoryRefreshing||age<0||age>=InstitutionDirectoryCache.refreshMs){
             try{
@@ -121,10 +122,10 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 val next=if(cache!=null&&response.optBoolean("unchanged")&&response.optString("version")==cache.pack.getString("version"))cache.pack else response
                 require(InstitutionDirectoryCache.valid(next))
                 require(cache==null||cache.pack.optString("coverage")=="featured-only"||next.optString("coverage")!="featured-only")
-                directory=next
+                if(next.optString("coverage")!="featured-only")directory=next
                 val saved=withContext(Dispatchers.IO){InstitutionDirectoryCache.write(context,next)}
                 if(!saved)directoryError="Catalogue available for this session; local save failed."
-            }catch(e:CancellationException){throw e}catch(_:Exception){directoryError=if(cache!=null)"" else "Institutions will appear after the first sync."}
+            }catch(e:CancellationException){throw e}catch(_:Exception){directoryError=if(cache!=null)"" else "Directory update unavailable."}
         }
         directoryRefreshing=false;delay(30000)
       }

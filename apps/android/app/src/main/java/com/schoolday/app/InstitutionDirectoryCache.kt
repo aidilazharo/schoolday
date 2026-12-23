@@ -7,6 +7,11 @@ import java.security.MessageDigest
 
 // Public catalogue only. Never store membership, chat content or credentials here.
 internal object InstitutionDirectoryCache {
+    // Display only. Never use the bundle as a negotiated version or a cache write.
+    fun forSearch(context:Context, pack:JSONObject?):JSONObject =
+        if(pack != null && pack.optString("coverage") != "featured-only") pack
+        else JSONObject().put("coverage","local").put("institutions",org.json.JSONArray(RegistrationPresentation.bundled(context)))
+
     const val refreshMs=86400000L
     private const val maxBytes=20*1024*1024
     data class Snapshot(val pack:JSONObject,val checkedAt:Long)

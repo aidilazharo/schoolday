@@ -700,10 +700,20 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
     var error by remember{mutableStateOf("")}
     LaunchedEffect(retry){while(true){
         val cached=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.read(context)}
-        if(cached!=null)pack=cached.pack
-        if(cached==null||System.currentTimeMillis()-cached.checkedAt>=InstitutionDirectoryCache.refreshMs){
-            try{val next=LiveTransport.request("/v1/institutions/MY");if(InstitutionDirectoryCache.valid(next)){pack=next;kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.write(context,next)};error=""}}
-            catch(e:CancellationException){throw e}catch(_:Exception){error=if(pack==null)"Institutions will appear after the first sync." else ""}
+        if(pack==null || (cached!=null && cached.pack.optString("coverage")!="featured-only"))
+            pack=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.forSearch(context,cached?.pack)}
+        val age=System.currentTimeMillis()-(cached?.checkedAt?:0)
+        if(cached==null||age<0||age>=InstitutionDirectoryCache.refreshMs){
+            try{
+                val response=LiveTransport.request("/v1/institutions/MY"+(cached?.let{"?version="+it.pack.getString("version")}?:""))
+                val next=if(cached!=null&&response.optBoolean("unchanged")&&response.optString("version")==cached.pack.getString("version"))cached.pack else response
+                require(InstitutionDirectoryCache.valid(next))
+                require(cached==null||cached.pack.optString("coverage")=="featured-only"||next.optString("coverage")!="featured-only")
+                if(next.optString("coverage")!="featured-only")pack=next
+                val saved=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.write(context,next)}
+                error=if(saved)"" else "Catalogue available for this session; local save failed."
+            }
+            catch(e:CancellationException){throw e}catch(_:Exception){error=if(pack==null)"Directory update unavailable." else ""}
         };delay(30000)
     }}
     LaunchedEffect(token,enabled,retry){while(true){pendingJoins=LiveJoinQueue.pending(context,token);membershipError="";if(enabled){try{val rows=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms");joinedGroups=(0 until rows.length()).map{rows.getJSONObject(it)}}catch(e:CancellationException){throw e}catch(_:Exception){}}else{joinedGroups=emptyList();membershipError="Group service unavailable."};delay(10000)}}
@@ -725,7 +735,7 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
         OutlinedTextField(search,{search=it},label={Text("Search schools and universities")},singleLine=true,modifier=Modifier.fillMaxWidth())
         if(data==null&&error.isEmpty())CircularProgressIndicator()
         if(error.isNotEmpty())Text(error)
-        if(data!=null)Text(if(data.optString("coverage")=="featured-only")"Featured institutions only · Nationwide data pending" else "Imported directory · "+data.getJSONArray("institutions").length()+" institutions",style=MaterialTheme.typography.bodySmall)
+        if(data!=null)Text(if(data.optString("coverage")=="local")"Bundled directory" else "Imported directory · "+data.getJSONArray("institutions").length()+" institutions",style=MaterialTheme.typography.bodySmall)
         androidx.compose.foundation.lazy.LazyColumn(Modifier.weight(1f)){item{Text("My groups",style=MaterialTheme.typography.titleMedium);if(membershipError.isNotEmpty()){Text(membershipError);TextButton(onClick={retry++}){Text("Retry")}}else if(joinedGroups.isEmpty())Text("No joined groups yet.")};items(joinedGroups.size){i->val room=joinedGroups[i];TextButton(onClick={onJoined(room.getString("id"))}){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(10.dp)){GroupAvatar(liveInstitutionLogoChannel(room.optString("institutionId")),institutionDisplayName(room.optString("institutionName")),36.dp);Text((if(room.getString("id").startsWith("community-"))institutionDisplayName(room.getString("name")).uppercase() else room.getString("name"))+" · Open")}}};item{Text("Find a group",style=MaterialTheme.typography.titleMedium)};items(institutions.size){i->val item=institutions[i];Column(Modifier.fillMaxWidth().padding(vertical=12.dp)){Row(verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(12.dp)){GroupAvatar(liveInstitutionLogoChannel(item.getString("id")),institutionDisplayName(item.getString("name")),40.dp);Column(Modifier.weight(1f)){Text(institutionDisplayName(item.getString("name")).uppercase(),style=MaterialTheme.typography.titleMedium);Text(item.getString("kind")+" "+item.optString("state"),style=MaterialTheme.typography.bodySmall)}};TextButton(enabled=enabled&&item.getString("id") !in pendingJoins,onClick={try{LiveJoinQueue.add(context,token,item.getString("id"));pendingJoins=LiveJoinQueue.pending(context,token);joinError=""}catch(_:Exception){joinError="Unable to save group request on this device."}}){Text(if(item.getString("id") in pendingJoins)"Requested" else "Join")}};HorizontalDivider()}}
     }
 }
