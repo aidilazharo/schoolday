@@ -190,7 +190,7 @@
       "area": "Identity",
       "title": "Institution enrollment and multi-role relationship authorization",
       "priority": "P0",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-001",
         "SD-002"
@@ -200,28 +200,70 @@
       "evidence": [
         "2026-12-19: a disposable PostgreSQL/loopback test of restricted class-activity access used two separately verified synthetic guardian links. One guardian withdrew consent without cancelling the other grant. Student access was still allowed immediately before the final relationship expired and ended exactly at expiration. Existing school and operator checks passed; no real institution, live data or client acceptance was exercised.",
         "2026-12-19: disposable PostgreSQL verified a synthetic account can be an adult student and teacher in the same school. Revoking the teacher enrollment removed only teacher-room access; student access remained at both schools. Inactivating a course membership removed that course without revoking enrollment. No authorization code or live school data changed.",
-        "2026-12-19: disposable PostgreSQL verified one synthetic account acting as a teacher at one institution and an adult student at another. The student role begins at the recorded verification time; revoking the teacher role does not affect the separate student role, and inactive rooms stay hidden. No live school or identity records were used."
+        "2026-12-19: disposable PostgreSQL verified one synthetic account acting as a teacher at one institution and an adult student at another. The student role begins at the recorded verification time; revoking the teacher role does not affect the separate student role, and inactive rooms stay hidden. No live school or identity records were used.",
+        "2026-12-23T05:18:05.060Z a577318412a7bcfae5d0865b06d10f70bdd3b231 dot: Reproduced disclosure of both enrollments after mid-request session deletion. Rechecked the requesting session in enrollment and room queries. Loopback HTTP regression confirms no enrollments and room denial while a separate login remains authorized. API build, 175 unit tests and 18 PostgreSQL integration tests passed. Exact-main GitHub Actions passed: API 51253574471, database 51253574210, web 51253574285, Android and iOS 51253574275, release scheduler 51253574286."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "implementationStatus": "completed",
+      "implementationReview": "Server scope covered by PostgreSQL API tests for verified parent, teacher and student roles, cross-institution isolation, concurrent roles and revocation. All clients share the server authorization contract. No client API change. Operator provisioning, client consent UI, production acceptance and release authorization remain separate.",
       "execution": {
         "schema": 1,
         "taskId": "SD-003",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T05:07:18.000Z",
+        "endedAt": "2026-12-23T05:18:05.060Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T05:07:18.000Z",
+        "lastAttemptStartedAt": "2026-12-23T05:07:18.000Z",
+        "lastAttemptEndedAt": "2026-12-23T05:18:05.060Z",
+        "attemptStatus": "completed",
+        "developmentPlan": {
+          "summary": "Close the gap between authentication and scoped reads.",
+          "steps": [
+            "Review existing enrollment, guardian and multi-role predicates",
+            "Recheck the exact login in the same SQL snapshot as each read"
+          ],
+          "reviewedPaths": [
+            "apps/api/src/accounts.mjs",
+            "apps/api/src/institution-access.mjs",
+            "apps/api/tests/postgres.integration.mjs"
+          ]
+        },
+        "testPlan": {
+          "platform": "api",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Revoke a session between authentication and resource access with a second valid login",
+            "Verify role and school isolation via loopback HTTP and PostgreSQL",
+            "API build and unit tests",
+            "Exact main API, database, web, Android, iOS and release scheduler"
+          ]
+        },
+        "testErrorLogs": [],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "a577318412a7bcfae5d0865b06d10f70bdd3b231",
+            "recordedAt": "2026-12-23T05:18:05.060Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "a577318412a7bcfae5d0865b06d10f70bdd3b231",
         "appArea": "Identity",
         "taskSummary": "Institution enrollment and multi-role relationship authorization"
       }
@@ -2351,12 +2393,12 @@
         "SD-028"
       ],
       "platform": "all",
-      "acceptance": "Superseded 3D scope by SD-090\u2013SD-099; replace all visible Tic-Tac-Toe game entry points with Schoolday World once a playable offline MVP passes cross-platform acceptance; preserve historic game results and point ledger; retain Chess and other unrelated games. Reject new legacy Tic-Tac-Toe sessions after cutover while allowing safe completion of existing matches.",
+      "acceptance": "Superseded 3D scope by SD-090–SD-099; replace all visible Tic-Tac-Toe game entry points with Schoolday World once a playable offline MVP passes cross-platform acceptance; preserve historic game results and point ledger; retain Chess and other unrelated games. Reject new legacy Tic-Tac-Toe sessions after cutover while allowing safe completion of existing matches.",
       "evidence": [],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "User requested replacement on 2026-12-16. Track new implementation under SD-090\u2013SD-099; do not claim legacy replacement until acceptance passes.",
+      "implementationReview": "User requested replacement on 2026-12-16. Track new implementation under SD-090–SD-099; do not claim legacy replacement until acceptance passes.",
       "execution": {
         "schema": 1,
         "taskId": "SD-039",
