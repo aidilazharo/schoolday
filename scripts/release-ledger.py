@@ -144,7 +144,7 @@ def main():
                 start, end = "<!-- release-ledger:start -->", "<!-- release-ledger:end -->"
                 body = target.get("body") or ""
                 generated = "\n".join([start, "## Release changes", *notes(group), "",
-                    f"Full commit history: [release.json](https://github.com/{repo}/blob/{args.branch}/release.json).", end])
+                    f"Current generated history: [Release ledger workflow](https://github.com/{repo}/actions/workflows/release-ledger.yml) (download the latest schoolday-release-history artifact).", end])
                 revised = re.sub(re.escape(start) + r".*?" + re.escape(end), lambda _: generated, body, flags=re.S) if start in body and end in body else body.rstrip() + "\n\n" + generated
                 if revised != body:
                     if len(revised.encode("utf-8")) > 120000:

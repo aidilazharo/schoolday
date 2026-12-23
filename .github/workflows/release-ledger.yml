@@ -25,28 +25,21 @@ jobs:
         with:
           ref: main
           fetch-depth: 0
-      - name: Reconcile release history
+      - name: Generate release history without changing main
         env:
           GH_TOKEN: ${{ github.token }}
           RELEASE_TAG: ${{ github.event.release.tag_name }}
         run: |
           set -euo pipefail
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for attempt in 1 2 3; do
-            git fetch origin main --tags
-            git reset --hard origin/main
-            python3 scripts/release-ledger.py
-            git add release.json RELEASE_NOTES.md
-            if git diff --cached --quiet; then
-              break
-            fi
-            git commit -m "chore(release-ledger): refresh release history [skip ci]"
-            if git push origin HEAD:main; then
-              break
-            fi
-            if [ "$attempt" = 3 ]; then
-              exit 1
-            fi
-          done
+          git fetch origin main --tags
+          git merge --ff-only origin/main
           python3 scripts/release-ledger.py --sync-release "${RELEASE_TAG:-latest}"
+      - name: Save current release history
+        uses: actions/upload-artifact@v4
+        with:
+          name: schoolday-release-history
+          path: |
+            release.json
+            RELEASE_NOTES.md
+          if-no-files-found: error
+          retention-days: 30
