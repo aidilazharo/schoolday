@@ -4,7 +4,7 @@ The production-style Node build signs the exact manifest bytes with the existing
 
 `apps/api/tests/signed-offline-quiz.test.mjs` runs the actual content builder and Node HTTP service on localhost with disposable fictional JSON and ephemeral test keys. It checks the signed-content gate, cache headers, known-pin success, unknown key rejection, changed manifest, changed or truncated bytes, a signed payload with invalid schema or identity, valid-but-older replay, same-version substitution and retention of the previous complete build after a validation failure. The test-only reference reader is not used by any app or production route. Run `npm test` from `apps/api` or `node --test tests/signed-offline-quiz.test.mjs` there.
 
-**Still open:** authoritative client pins and rotation on web/Android/iOS, authoritative expiry and clock policy for deployed manifests (the production builder still emits v1 without expiry), durable per-catalog high-water marks, offline transactional migration under SD-009, and cross-platform acceptance. HTTP TTL is not signed expiry. The separate non-rewarded quick/subject practice endpoints are not inputs to this signed-content contract. The legacy Cloudflare development/static Worker is a different deployment path and is not validated by the localhost Node fixture; its signed capability/asset behavior should be reviewed separately before production trust. This test does not change any signer, deployment, key, runtime capability, client cache, or points policy.
+**Still open:** authoritative client pins and rotation on web/Android/iOS, authoritative expiry and clock policy for deployed manifests (the default remains v1 without expiry), durable per-catalog high-water marks, offline transactional migration under SD-009, and cross-platform acceptance. HTTP TTL is not signed expiry. The separate non-rewarded quick/subject practice endpoints are not inputs to this signed-content contract. The legacy Cloudflare development/static Worker is a different deployment path and is not validated by the localhost Node fixture; its signed capability/asset behavior should be reviewed separately before production trust. This test does not change any signer, deployment, key, runtime capability, client cache, or points policy.
 
 An isolated web candidate, `apps/app/src/signedQuizVerification.ts`, verifies
 exact downloaded bytes with Web Crypto and an explicit independently supplied
@@ -65,3 +65,18 @@ manifest and quiz bytes on loopback and checks acceptance immediately before
 expiry and rejection at the deadline. The mode requires a fixture signing
 key and is rejected in production mode. The existing CLI and production
 startup still use v1.
+
+## Optional signed deadline
+
+The Node runtime and production content CLI accept SCHOOLDAY_MANIFEST_EXPIRES_AT_MS
+as an absolute future Unix timestamp in decimal milliseconds. With an Ed25519
+key this signs a v2 manifest with expiresAt. Invalid or past deadlines fail the
+build. Restarting with the same setting cannot extend the deadline. Running
+servers can still serve expired bytes, so consumers must enforce expiry on
+download and offline reads. Rebuild with an authorized new deadline before
+expiry. No deployment setting or trust pin is supplied by this change.
+
+Leave this unset for v1 compatibility until web, Android and iOS have approved
+pins, clock handling and migration support. Neither native client currently
+consumes this signed manifest. Web verification supports v2 with explicit pins,
+but production downloads remain unwired.

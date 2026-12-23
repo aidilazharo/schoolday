@@ -234,12 +234,14 @@ async function main({checkOnly=false}={}) {
     const signedContent=Boolean(key);
     stage='content-build';
     let contentRoot=publicDir;
+    const manifestDeadline=process.env.SCHOOLDAY_MANIFEST_EXPIRES_AT_MS;
+    if(manifestDeadline!==undefined&&!signedContent)throw Error("Manifest deadline requires signed content");
     if(signedContent){
       // App Platform's deployed source may be read-only. Sign only at runtime,
       // in a private temporary directory; no private key is written to disk.
       contentWorkspace=await mkdtemp(join(tmpdir(),'schoolday-content-'));
       contentRoot=join(contentWorkspace,'public');
-      await build({output:contentRoot,privateKey:key.export({type:'pkcs8',format:'pem'}),production:true});
+      await build({manifestDeadline,output:contentRoot,privateKey:key.export({type:'pkcs8',format:'pem'}),production:true});
     }
     stage='institution-directory';
     const institutionDirectory=safeInstitutionDirectory();

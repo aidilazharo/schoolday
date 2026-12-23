@@ -162,11 +162,17 @@ test('expiring quiz fixtures interoperate from the content builder through the l
  const keys=generateKeyPairSync('ed25519');
  const privateKey=keys.privateKey.export({type:'pkcs8',format:'pem'});
  const pin=Uint8Array.from(keys.publicKey.export({type:'spki',format:'der'})).buffer;
- const expiresAt=1_900_000_000_000;
+ const expiresAt=Date.now()+3600000;
  const config={source,output,privateKey,fixtureExpiresAt:expiresAt};
  const manifest=await build(config);
  assert.equal(manifest.schemaVersion,2);
  assert.equal(manifest.expiresAt,expiresAt);
+ const production={source,output,privateKey,production:true,manifestDeadline:String(expiresAt)};
+ assert.deepEqual(await build(production),manifest);
+ for(const manifestDeadline of ['',String(Date.now()-1),'1e15','  '+expiresAt,'8640000000000001']){
+  await assert.rejects(build({...production,manifestDeadline}),/Invalid manifest deadline/);
+ }
+ await assert.rejects(build({...production,production:false}),/requires signed production/);
  const base=await loopback(t,{signedContent:true,contentRoot:output});
  const delivered=await fetchFixture(base,1);
  const evidence={
