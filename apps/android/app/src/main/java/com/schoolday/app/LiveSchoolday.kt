@@ -504,7 +504,7 @@ import java.util.UUID
                     Column(Modifier.weight(1f,fill=false).heightIn(max=440.dp).verticalScroll(rememberScrollState()).padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
                         if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){ModuleIcon("Achievements",Color.Black);Spacer(Modifier.width(12.dp));Text("Top 10 rankings",modifier=Modifier.weight(1f))}
                         SchoolModules.destinations(category,"",false,age=18).filter{category!="Connect"||it.id !in listOf("Institutions","Private")}.forEach{m->
-                            val available=LivePilotNavigation.allows(m.id)
+                            val available=LivePilotNavigation.allows(m.id) && BuildConfig.DEBUG
                             TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth(),colors=menuButtonColors){
                                 ModuleIcon(m.id,Color.Black.copy(alpha=if(available)1f else .38f));Spacer(Modifier.width(12.dp));Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f));Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)
                             }
