@@ -299,8 +299,15 @@ function ScopedGroups({roomId,token,request,onBack,onOpen}:{roomId:string;token:
    if(current!==generation.current)return;
    if(v.schema!==1||v.order.length>200||new Set(v.order).size!==v.order.length)throw Error();
    const pool=new Map(cache.current);
-   for(const revision of v.tombstones)pool.delete(revision);
-   for(const {revision,group} of v.upserts)pool.set(revision,group);
+   const wanted=new Set(v.order);
+   for(const revision of v.tombstones){
+    if(wanted.has(revision)||!pool.delete(revision))throw Error();
+   }
+   for(const {revision,group} of v.upserts){
+    if(!wanted.has(revision)||pool.has(revision))throw Error();
+    pool.set(revision,group);
+   }
+   if(pool.size!==wanted.size)throw Error();
    const next=new Map<string,Group>();
    for(const revision of v.order){
     const group=pool.get(revision);

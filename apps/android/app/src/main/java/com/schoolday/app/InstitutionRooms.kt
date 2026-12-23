@@ -62,6 +62,18 @@ internal fun institutionDisplayName(rawName:String):String {
     val known=setOf("UITM","UTEM","UNIMAP","UNISZA","UNIMAS","UMK","UPNM","UPSI","USIM","UUM","UMS","UTHM","UMT","UTAR","IIUM","UIAM","MMU")
     return if(short==initials||short in known)base else name
 }
+// Each known revision must be retained or explicitly removed. Each new one needs exactly one row.
+internal fun <T:Any> reconcileSubgroups(
+    known:Map<String,T>, order:List<String>, removed:List<String>, changes:List<Pair<String,T>>
+):Map<String,T> {
+    val wanted=order.toSet()
+    require(order.size<=200 && wanted.size==order.size)
+    require(removed.size==removed.toSet().size && removed.toSet()==known.keys-wanted)
+    val updates=changes.toMap()
+    require(updates.size==changes.size && updates.keys==wanted-known.keys)
+    return order.associateWith { known[it] ?: updates.getValue(it) }
+}
+
 internal fun matchesSubgroupKind(id:String, kind:String, query:String):Boolean =
     id.startsWith("subgroup-") && query.isNotBlank() && kind.contains(query.trim(), ignoreCase=true)
 
@@ -619,20 +631,15 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         val result=LiveTransport.request(path,payload,token)
         val order=result.getJSONArray("order")
         require(result.getInt("schema")==1 && order.length()<=200)
-        val removed=result.getJSONArray("tombstones").let{a->(0 until a.length()).map{a.getString(it)}.toSet()}
-        val pool=catalogue.toMutableMap()
-        result.getJSONArray("upserts").let{a->
-            for(i in 0 until a.length()){
-                val item=a.getJSONObject(i)
-                pool[item.getString("revision")]=item.getJSONObject("group")
-            }
-        }
+        val removed=result.getJSONArray("tombstones")
+        val changes=result.getJSONArray("upserts")
+        val next=reconcileSubgroups(catalogue,List(order.length()){order.getString(it)},
+            List(removed.length()){removed.getString(it)},List(changes.length()){
+                val item=changes.getJSONObject(it)
+                item.getString("revision") to item.getJSONObject("group")
+            })
         catalogue.clear()
-        for(i in 0 until order.length()){
-            val revision=order.getString(i)
-            require(revision !in removed && revision !in catalogue)
-            catalogue[revision]=pool.getValue(revision)
-        }
+        catalogue.putAll(next)
         rows=catalogue.values.toList()
         val list=result.optJSONArray("availableActivities");activities=(0 until (list?.length()?:0)).mapNotNull{list?.optJSONObject(it)};canCreate=result.getBoolean("canCreate");canCreatePrivate=result.optBoolean("canCreatePrivate");if(!canCreatePrivate)privateGroup=false}catch(e:CancellationException){throw e}catch(_:Exception){clearGroups();status="Groups unavailable."}}
     fun act(payload:JSONObject){if(busy)return;busy=true;scope.launch{try{LiveTransport.request(path,payload,token);name="";activity="";email="";status="Request saved. Refresh Connect to see joined groups.";load()}catch(e:CancellationException){throw e}catch(e:Exception){clearGroups();status=e.message?:"Action unavailable."}finally{busy=false}}}

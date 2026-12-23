@@ -8,4 +8,24 @@ final class SubgroupSearchTests: XCTestCase {
         XCTAssertFalse(matchesSubgroupKind(id:"subgroup-b", kind:"class", query:"research"))
         XCTAssertFalse(matchesSubgroupKind(id:"subgroup-a", kind:"research", query:" "))
     }
+
+    func testDeltaRetainsAndRevokesRows() throws {
+        let next = try reconcileSubgroups(known:["a":"old","b":"kept"], order:["c","b"],
+                                          removed:["a"], changes:[("c","new")])
+        XCTAssertEqual(next, ["c":"new","b":"kept"])
+        XCTAssertTrue(try reconcileSubgroups(known:next, order:[], removed:["b","c"], changes:[]).isEmpty)
+    }
+
+    func testContradictoryDeltasFailClosed() {
+        func rejects(_ order:[String], _ removed:[String], _ changes:[(String,String)]) {
+            XCTAssertThrowsError(try reconcileSubgroups(known:["a":"old"], order:order,
+                                                        removed:removed, changes:changes))
+        }
+        rejects(["a"], [], [("a","changed")])
+        rejects(["a"], ["a"], [])
+        rejects(["a","b"], [], [])
+        rejects([], [], [])
+        rejects(["a","a"], [], [])
+        rejects(["b"], ["a"], [("b","first"),("b","second")])
+    }
 }

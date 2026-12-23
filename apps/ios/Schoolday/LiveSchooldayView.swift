@@ -906,6 +906,20 @@ private struct StartupQuizSheet: View {
     }
 }
 
+// Require a complete partition of known and new revisions before replacing any rows.
+func reconcileSubgroups<T>(known:[String:T], order:[String], removed:[String], changes:[(String,T)]) throws -> [String:T] {
+    let wanted = Set(order)
+    let previous = Set(known.keys)
+    let revisions = Set(changes.map { $0.0 })
+    guard order.count <= 200, wanted.count == order.count,
+          Set(removed).count == removed.count, Set(removed) == previous.subtracting(wanted),
+          revisions.count == changes.count, revisions == wanted.subtracting(previous)
+    else { throw URLError(.cannotParseResponse) }
+    var next = known.filter { wanted.contains($0.key) }
+    for (revision, group) in changes { next[revision] = group }
+    return next
+}
+
 func matchesSubgroupKind(id:String, kind:String, query:String) -> Bool {
     let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
     return id.hasPrefix("subgroup-") && !term.isEmpty && kind.localizedCaseInsensitiveContains(term)
@@ -3311,15 +3325,9 @@ private struct LiveSubgroupsView:View{
             let delta:Manifest=try await liveRequest(path,["action":"sync","known":Array(catalogue.keys)],token:token)
             guard current==generation else{return}
             guard delta.schema==1,delta.order.count<=200 else{throw URLError(.cannotParseResponse)}
-            var pool=catalogue
-            for change in delta.upserts{pool[change.revision]=change.group}
-            let removed=Set(delta.tombstones)
-            var next:[String:Item]=[:]
-            var groups:[Item]=[]
-            for revision in delta.order{
-                guard !removed.contains(revision),next[revision]==nil,let group=pool[revision] else{throw URLError(.cannotParseResponse)}
-                next[revision]=group;groups.append(group)
-            }
+            let next = try reconcileSubgroups(known:catalogue, order:delta.order,
+                removed:delta.tombstones, changes:delta.upserts.map { ($0.revision,$0.group) })
+            let groups = delta.order.compactMap { next[$0] }
             catalogue=next
             if delta.canCreatePrivate != true{privateGroup=false}
             result=Result(groups:groups,canCreate:delta.canCreate,canCreatePrivate:delta.canCreatePrivate,availableActivities:delta.availableActivities)

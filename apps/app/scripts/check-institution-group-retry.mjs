@@ -35,6 +35,7 @@ const server=await createServer({
     const groups=[{id:'synthetic-chemistry',name:'Chemistry Lab',kind:'course',session:'2027 Term A',joined,memberCount:3},{id:'other',name:'Art Studio',kind:'club',joined:false}];
     const order=[(joined?'c':'a').repeat(64),'b'.repeat(64)];
     if(loads===5)order.pop();
+    if(loads===6)return {schema:1,order:[order[0]],upserts:[{revision:order[0],group:groups[1]}],tombstones:[],canCreate:false};
     return {schema:1,order,upserts:order.flatMap((revision,i)=>body.known.includes(revision)?[]:[{revision,group:groups[i]}]),tombstones:body.known.filter(r=>!order.includes(r)),canCreate:false};
    }
    createRoot(document.getElementById('root')).render(createElement(InstitutionGroupsPage,{
@@ -88,6 +89,12 @@ try{
  await page.getByText('No matching groups.',{exact:true}).waitFor();
  assert.equal(await page.getByText('Art Studio',{exact:true}).count(),0);
  await search.fill('Chemistry');
+ await row.getByText('Chemistry Lab').waitFor();
+ // A contradictory replacement for a retained revision invalidates the entire catalogue.
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await error.waitFor({timeout:4000});
+ assert.equal(await row.count(),0);
+ await retry.click();
  await row.getByText('Chemistry Lab').waitFor();
  await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
  await error.waitFor();
