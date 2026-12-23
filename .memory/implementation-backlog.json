@@ -4497,13 +4497,14 @@
       "area": "Community",
       "title": "Institution names and logo coverage across all views",
       "priority": "P1",
-      "status": "closed_unverified",
+      "status": "partial",
       "dependsOn": [
         "SD-002"
       ],
       "platform": "Android + iOS + web + API",
       "acceptance": "Normalize requested abbreviations and UIAM name in directory, joined chats, rankings where authorized and all native views; migration 013 production verification; confirm MRSM catalogue and official logos, import permitted exact-ID assets, initials fallback, no third-party client image calls. Local public catalogue search on all platforms, version checks and offline restart tests.",
       "evidence": [
+        "2026-12-23 c5e4675347d17f753650e0183e2c783d902ee74e dot: Normalized legacy community room and enrollment names at shared API boundaries without changing IDs or membership. API and web builds passed, 188 API, 21 local PostgreSQL and 155 web tests passed. Synthetic HTTP rooms/list and enrollments, migration 013 twice with custom rooms and MRSM catalogue parity, Chromium group retry and offline restart with both aliases passed. Exact-main checks passed API 51329593176, Release 51329593224, Database 51329593189, Web 51329593243, Native 51329593328 (Android and iOS individually successful). No external logo requests, production migration or release action.",
         "2026-12-19: synthetic Chromium verified web group search can immediately retry a failed first directory download without clearing the query. A successful retry persists the full pack and restores the normal cache freshness interval, while registration alias and offline restart checks still pass. No live directory, join or native runtime was used.",
         "2026-12-19: synthetic Chromium verified web ranking details returned by an older request cannot reopen a closed profile, replace a different selected profile, or overwrite a later opening of the same profile. Newest details for the active row still load. No change to public profile access, directory, or native runtime.",
         "2026-12-19: synthetic Chromium verified web ranking settings retain a saved school absent from the directory response, normalize display names and find MRSM by abbreviation; search does not write changes, and explicit replacement and clearing use the existing IDs and null respectively. No production directory or native runtime was used.",
@@ -4523,7 +4524,7 @@
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Joined chats choose bundled crests by institution ID only. Aliases remain searchable, and missing artwork shows initials. Expanded authorised artwork and production migration verification remain open.",
+      "implementationReview": "IIUM and UPM are listed as source URLs only, with no local approved files found. UniKL approval is pending. Native offline restart still needs automated coverage. Live migration verification is deferred acceptance.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -4536,19 +4537,59 @@
       "execution": {
         "schema": 1,
         "taskId": "SD-074",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T12:09:36.000Z",
+        "endedAt": "2026-12-23T12:24:00.005Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T12:09:36.000Z",
+        "lastAttemptStartedAt": "2026-12-23T12:09:36.000Z",
+        "lastAttemptEndedAt": "2026-12-23T12:24:00.005Z",
+        "attemptStatus": "partial",
+        "developmentPlan": {
+          "summary": "Align legacy institution labels across clients.",
+          "steps": [
+            "Check approved assets and existing alias and exact-ID coverage.",
+            "Normalize only community and institution labels in the shared API.",
+            "Preserve custom room names and canonical IDs."
+          ]
+        },
+        "testPlan": {
+          "platform": "Android + iOS + web + API",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Authenticated room and enrollment responses",
+            "Migration 013 fixture and MRSM parity",
+            "API and web builds and suites",
+            "Browser retry and offline restart",
+            "Exact-main API, database, web, Android, iOS and scheduler"
+          ]
+        },
+        "testErrorLogs": [
+          "IIUM and UPM are listed as source URLs only, with no local approved files found. UniKL approval is pending. Native offline restart still needs automated coverage. Live migration verification is deferred acceptance."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "c5e4675347d17f753650e0183e2c783d902ee74e",
+            "recordedAt": "2026-12-23T12:24:00.005Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "c5e4675347d17f753650e0183e2c783d902ee74e",
         "appArea": "Community",
         "taskSummary": "Institution names and logo coverage across all views"
       }
