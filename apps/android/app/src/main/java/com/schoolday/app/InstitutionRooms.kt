@@ -88,6 +88,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onMore:()->Unit={},onThreadChanged:(Boolean)->Unit={},onChat:(String)->Unit={}){
     var rooms by remember(token){mutableStateOf(emptyList<InstitutionRoom>())}
+    var groupQuery by remember(token,initialRoomId){mutableStateOf<String?>(null)}
     var selected by remember(token,initialRoomId){mutableStateOf(initialRoomId)}
     var search by remember(token){mutableStateOf("")}
     var error by remember(token){mutableStateOf("")}
@@ -167,13 +168,20 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                         items(visible,key={it.id}){r->
                                 val isSelected=r.id==selected
                                 Surface(color=if(r.id==selected)Color(0xFFEAEAEA) else Color.White,modifier=Modifier.fillMaxWidth().padding(horizontal=8.dp,vertical=2.dp),shape=RoundedCornerShape(12.dp)){
-                                    TextButton(onClick={selected=r.id},modifier=Modifier.fillMaxWidth().heightIn(min=68.dp).semantics{this.selected=isSelected}){
+                                    TextButton(onClick={groupQuery=null;selected=r.id},modifier=Modifier.fillMaxWidth().heightIn(min=68.dp).semantics{this.selected=isSelected}){
                                         GroupAvatar(r.logoChannel,institutionDisplayName(r.institutionName),48.dp)
                                         Column(Modifier.weight(1f).padding(horizontal=10.dp)){Text(if(r.id.startsWith("community-"))institutionDisplayName(r.name).uppercase() else r.name,fontWeight=FontWeight.Bold,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis);Text((if(!r.id.startsWith("community-")&&r.name!=r.institutionName)institutionDisplayName(r.institutionName)+" · " else "")+(r.lastMessage?.let{(if(it.own)"You" else it.sender)+": "+it.text} ?: (r.role+" · "+if(r.canPost)"Group room" else "Read only")),style=MaterialTheme.typography.labelSmall,maxLines=1,overflow=androidx.compose.ui.text.style.TextOverflow.Ellipsis)}
                                         r.lastMessage?.let{Text(java.text.DateFormat.getDateTimeInstance(java.text.DateFormat.SHORT,java.text.DateFormat.SHORT).format(java.util.Date(it.created)),style=MaterialTheme.typography.labelSmall,maxLines=2)}
                                     }
                                 }
                             HorizontalDivider(modifier=Modifier.padding(start=70.dp))
+                        }
+                        if(enabled && search.isNotBlank()){
+                            items(rooms.filter{it.id.startsWith("community-")},key={"discover-"+it.id}){room->
+                                TextButton(onClick={groupQuery=search.trim();selected=room.id}){
+                                    Text("Search groups in "+room.institutionName)
+                                }
+                            }
                         }
                         if(search.trim().length>=2){
                             item{
@@ -201,7 +209,9 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 }
             }
             if(wide)VerticalDivider()
-            if(current!=null)key(current.id,token){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),{selected=""},onChat)}
+            if(current!=null && current.id.startsWith("community-") && groupQuery!=null)key(current.id,token,groupQuery){
+                InstitutionGroupsScreen(current.id,token,Modifier.weight(1f).fillMaxHeight(),groupQuery.orEmpty()){groupQuery=null;selected=""}
+            } else if(current!=null)key(current.id,token){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),{selected=""},onChat)}
             else if(wide)Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center){Text("Select a school or university room")}
         }
     }
@@ -617,9 +627,9 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     Row(Modifier.fillMaxWidth().padding(vertical=4.dp),verticalAlignment=Alignment.CenterVertically){Text(label,Modifier.weight(1f));Switch(checked=value,onCheckedChange=onChange)}
 }
 
-@Composable private fun InstitutionGroupsScreen(roomId:String,token:String,modifier:Modifier=Modifier,onBack:()->Unit){
+@Composable private fun InstitutionGroupsScreen(roomId:String,token:String,modifier:Modifier=Modifier,initialSearch:String="",onBack:()->Unit){
     val scope=rememberCoroutineScope();val path="/v1/rooms/"+roomId+"/subgroups"
-    var search by remember{mutableStateOf("")};var rows by remember{mutableStateOf(emptyList<JSONObject>())};var canCreate by remember{mutableStateOf(false)};var canCreatePrivate by remember{mutableStateOf(false)}
+    var search by remember{mutableStateOf(initialSearch)};var rows by remember{mutableStateOf(emptyList<JSONObject>())};var canCreate by remember{mutableStateOf(false)};var canCreatePrivate by remember{mutableStateOf(false)}
     var activities by remember{mutableStateOf(emptyList<JSONObject>())};var activityCategory by remember{mutableStateOf("Sports & games")};var activitySearch by remember{mutableStateOf("")};var activity by remember{mutableStateOf("")};var activityMenu by remember{mutableStateOf(false)}
     var name by remember{mutableStateOf("")};var kind by remember{mutableStateOf("class")};var session by remember{mutableStateOf("")};var privateGroup by remember{mutableStateOf(false)}
     var status by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var manage by remember{mutableStateOf<String?>(null)};var email by remember{mutableStateOf("")};var confirm by remember{mutableStateOf<JSONObject?>(null)}

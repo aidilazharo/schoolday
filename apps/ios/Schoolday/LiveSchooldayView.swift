@@ -966,6 +966,7 @@ private struct LiveInstitutionRooms:View {
     let onChat:(String)->Void
     @State private var rooms:[InstitutionRoomRecord]=[]
     @State private var selected:String?
+    @State private var groupQuery:String?
     @State private var search=""
     @State private var loading=true
     @State private var error=""
@@ -1000,7 +1001,9 @@ private struct LiveInstitutionRooms:View {
             HStack(spacing:0){
                 if wide || current==nil { sidebar.frame(width:wide ? min(max(geo.size.width*0.30,250),390):geo.size.width) }
                 if wide { Divider() }
-                if let current { LiveInstitutionThread(room:current,token:token,back:{selected=nil},onChat:onChat).id([current.id,token]) }
+                if let current, let groupQuery, current.id.hasPrefix("community-") {
+                    LiveSubgroupsView(roomID:current.id,token:token,initialSearch:groupQuery,onBack:{self.groupQuery=nil;selected=nil}).id([current.id,token,groupQuery])
+                } else if let current { LiveInstitutionThread(room:current,token:token,back:{selected=nil},onChat:onChat).id([current.id,token]) }
                 else if wide { Text("Select a school or university room").foregroundStyle(.secondary).frame(maxWidth:.infinity,maxHeight:.infinity) }
             }
         }.onChange(of:current?.id,initial:true){_,value in onThreadChanged(value != nil)}
@@ -1065,7 +1068,7 @@ private struct LiveInstitutionRooms:View {
                         if a.name != b.name{return a.name<b.name}
                         return a.id<b.id
                     }){r in
-                        Button {selected=r.id} label:{
+                        Button {groupQuery=nil;selected=r.id} label:{
                             HStack(spacing:12){
                                 GroupAvatar(channel:r.logoChannel,title:liveInstitutionDisplayName(r.institutionName),size:48)
                                 VStack(alignment:.leading,spacing:4){
@@ -1078,6 +1081,14 @@ private struct LiveInstitutionRooms:View {
                             }.padding(10).frame(minHeight:68).background(selected==r.id ? Color.primary.opacity(0.10):Color.clear,in:RoundedRectangle(cornerRadius:12))
                         }.buttonStyle(.plain).accessibilityAddTraits(selected==r.id ? .isSelected:[])
                         Divider().padding(.leading,70)
+                    }
+                    if !search.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && enabled {
+                            ForEach(rooms.filter{$0.id.hasPrefix("community-")}){room in
+                                Button("Search groups in "+room.institutionName){
+                                    groupQuery=search.trimmingCharacters(in:.whitespacesAndNewlines)
+                                    selected=room.id
+                                }.padding(10)
+                            }
                     }
                     if search.trimmingCharacters(in:.whitespacesAndNewlines).count>=2 {
                         Text("Find a group").font(.caption.bold()).foregroundStyle(.secondary).padding(10).accessibilityAddTraits(.isHeader)
@@ -3237,7 +3248,13 @@ private struct LiveSubgroupsView:View{
     @State private var generation=0
     struct Result:Decodable{let groups:[Item];let canCreate:Bool;let canCreatePrivate:Bool?;let availableActivities:[Activity]?}
     let roomID:String;let token:String;let onBack:()->Void
-    @State private var search=""
+    @State private var search:String
+    init(roomID:String,token:String,initialSearch:String="",onBack:@escaping ()->Void){
+        self.roomID=roomID
+        self.token=token
+        self.onBack=onBack
+        _search=State(initialValue:initialSearch)
+    }
     @State private var result:Result?
     @State private var name=""
     @State private var kind="class"

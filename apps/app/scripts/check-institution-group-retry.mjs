@@ -23,13 +23,13 @@ const server=await createServer({
    const common={institutionName:'Sample School',institutionId:'sample',role:'member',kind:'research'};
    window.showChats=joined=>chats.render(createElement(InstitutionRoomList,{
     rooms:[{...common,id:'community-a',name:'Front Desk'},...(joined?[{...common,id:'subgroup-a',name:'Orbit Lab'}]:[])],
-    search:' ReSea ',selected:'',onSelect:r=>window.selectedChat=r.id
+    search:' ReSea ',selected:'',onDiscover:(r,q)=>{window.discovery=[r.id,q];showGroups(r.id,q)},onSelect:r=>window.selectedChat=r.id
    }));
    let loads=0,joined=false;
    const writes=[],opened=[];
    window.groupFixture={loads:()=>loads,writes,opened};
    async function request(path,body,token){
-    if(path!=='/v1/rooms/fictional-room/subgroups'||token!=='synthetic-session')throw Error('Unexpected fixture request');
+    if(path!=='/v1/rooms/community-a/subgroups'||token!=='synthetic-session')throw Error('Unexpected fixture request');
     if(body?.action!=='sync'){writes.push(body);joined=true;return {ok:true}}
     if([1,3].includes(++loads))throw Error('Synthetic list failure');
     const groups=[{id:'synthetic-chemistry',name:'Chemistry Lab',kind:'faculty',session:'2027 Term A',joined,memberCount:3},{id:'other',name:'Art Studio',kind:'club',joined:false}];
@@ -38,9 +38,10 @@ const server=await createServer({
     if(loads===6)return {schema:1,order:[order[0]],upserts:[{revision:order[0],group:groups[1]}],tombstones:[],canCreate:false};
     return {schema:1,order,upserts:order.flatMap((revision,i)=>body.known.includes(revision)?[]:[{revision,group:groups[i]}]),tombstones:body.known.filter(r=>!order.includes(r)),canCreate:false};
    }
-   createRoot(document.getElementById('root')).render(createElement(InstitutionGroupsPage,{
-    roomId:'fictional-room',request,token:'synthetic-session',onBack:()=>{},onOpen:async id=>opened.push(id)
-   }));
+   const groupsRoot=createRoot(document.getElementById('root'));
+   function showGroups(roomId,initialSearch){groupsRoot.render(createElement(InstitutionGroupsPage,{
+    roomId,initialSearch,request,token:'synthetic-session',onBack:()=>{},onOpen:async id=>opened.push(id)
+   }));}
   `;}
  }]
 });
@@ -54,16 +55,19 @@ try{
  await page.goto(url.href);
  const retry=page.getByRole('button',{name:'Retry group list',exact:true});
  const error=page.getByRole('alert').filter({hasText:'Unable to load groups.'});
- await error.waitFor({timeout:4000});
- assert.equal(await page.getByText('No groups yet.',{exact:true}).count(),0);
+ assert.equal(await page.evaluate(()=>window.groupFixture.loads()),0);
  const search=page.getByRole('searchbox',{name:'Search groups',exact:true});
  await page.evaluate(()=>window.showChats(true));
- const chat=page.locator('aside .live-chat-row');
+ const chat=page.locator('aside .live-chat-row[aria-pressed]');
  await chat.filter({hasText:'Orbit Lab'}).click({timeout:4000});
  assert.equal(await chat.count(),1);
  assert.equal(await page.evaluate(()=>window.selectedChat),'subgroup-a');
  await page.evaluate(()=>window.showChats(false));
  await chat.waitFor({state:'detached',timeout:4000});
+ await page.getByRole('button',{name:'Search groups in Sample School'}).click();
+ assert.deepEqual(await page.evaluate(()=>window.discovery),['community-a','ReSea']);
+ await error.waitFor({timeout:4000});
+ assert.equal(await search.inputValue(),'ReSea');
  await search.fill('2027 Term A');
  await retry.click();
  const row=page.locator('.schoolday-group-list').last().locator('.schoolday-group-row');
