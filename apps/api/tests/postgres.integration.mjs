@@ -383,6 +383,27 @@ test('self-join community groups serialize first five admins and require four un
   assert.equal(old.joined,true);
   assert.equal(current.joined,false);
   assert.deepEqual(await list(),rows);
+  const sync=async(known,token=member.token)=>call(groups,{action:'sync',known},token);
+  const snapshot=await sync([]);
+  assert.equal(snapshot.status,200);
+  assert.equal(snapshot.data.schema,1);
+  assert.deepEqual(snapshot.data.upserts.map(x=>x.group),rows);
+  const known=snapshot.data.order;
+  assert.deepEqual(known,snapshot.data.upserts.map(x=>x.revision));
+  assert.deepEqual((await sync(known)).data.upserts,[]);
+  assert.equal((await sync(known,accounts[6].token)).status,404);
+  const hiddenRevision=known[rows.indexOf(current)];
+  await pool.query('UPDATE subgroup_details SET private=true WHERE room_id=$1',[current.id]);
+  try{
+    const delta=(await sync(known)).data;
+    assert.deepEqual(delta.tombstones,[hiddenRevision]);
+    assert.deepEqual(delta.upserts,[]);
+    assert.deepEqual(delta.order,known.filter(v=>v!==hiddenRevision));
+    assert.ok(!JSON.stringify(delta).includes(current.id));
+    assert.deepEqual((await sync(delta.order)).data.tombstones,[]);
+  }finally{
+    await pool.query('UPDATE subgroup_details SET private=false WHERE room_id=$1',[current.id]);
+  }
   const events=await pool.query('SELECT action FROM subgroup_events WHERE room_id=$1 ORDER BY action',[old.id]);
   assert.deepEqual(events.rows,[{action:'create'},{action:'join'}]);
   await assert.rejects(pool.query('INSERT INTO subgroup_templates(institution_id,kind,purpose) VALUES($1,$2,$3)',['synthetic-community','course','history']),{code:'23505'});
@@ -399,6 +420,10 @@ test('self-join community groups serialize first five admins and require four un
     process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS='community-'+accounts.indexOf(admins[0])+'@example.invalid';
     assert.equal((await call(groups,{action:'close',id:old.id},admin)).status,200);
     assert.equal((await call(groups,{action:'join',id:old.id},admins[1].token)).status,409);
+    const changed=(await sync(known)).data;
+    assert.deepEqual(changed.tombstones,[known[rows.indexOf(old)]]);
+    assert.equal(changed.upserts.length,1);
+    assert.equal(changed.upserts[0].group.closed,true);
     const history=await list();
     assert.equal(history.find(g=>g.id===old.id).closed,true);
     assert.equal(history.find(g=>g.id===current.id).closed,false);

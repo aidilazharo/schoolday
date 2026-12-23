@@ -42,3 +42,28 @@ test('authorized readers see closure and rejoining requires a fresh private invi
  assert.match(writes[0],/^UPDATE institution_room_members SET active=true/);
  assert.match(writes[1],/^DELETE FROM subgroup_invites/);
 });
+
+test('catalogue revisions are account and parent scoped, bounded and unique',async()=>{
+ const sync=async(known,user='one',parent='a')=>{
+  let result;
+  await subgroupRoute({
+   req:{method:'POST'},res:{},path:'/v1/rooms/community-'+parent.repeat(64)+'/subgroups',
+   user:{id:user},rate:async()=>{},body:async()=>({action:'sync',known}),
+   one:async(_,sql)=>sql.startsWith('SELECT m.role')?{role:'member',institution_id:'school'}:{ready:true},
+   pool:{query:async()=>({rows:[{id,name:'Class A',session:'2026'}]})},
+   send:(_,status,data)=>{assert.equal(status,200);result=data},
+   fail:status=>{throw Object.assign(Error(),{status})}
+  });
+  return result;
+ };
+ const {order}=await sync();
+ assert.equal(order.length,1);
+ for(const result of [await sync(order,'two'),await sync(order,'one','b')]){
+  assert.deepEqual(result.tombstones,order);
+  assert.notDeepEqual(result.order,order);
+  assert.equal(result.upserts.length,1);
+ }
+ for(const bad of [null,{},[id],[...order,...order],Array.from({length:201},(_,i)=>i.toString(16).padStart(64,'0'))]){
+  await assert.rejects(sync(bad),{status:400});
+ }
+});

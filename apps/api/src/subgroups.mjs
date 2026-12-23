@@ -1,5 +1,5 @@
 // Institution-scoped groups. Private invitations and academic sessions are isolated by room ID.
-import {randomUUID} from 'node:crypto';
+import {createHash,randomUUID} from 'node:crypto';
 import {schoolActivities,availableSchoolActivities} from './school-activities.mjs';
 const kinds=new Set(['class','course','club','research','support']);
 export function subgroupInput(b){
@@ -17,14 +17,29 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
  const verified=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
  const adult=verified.has(user.email?.toLowerCase());
  await rate('subgroups:'+uid,120);
- if(req.method==='GET'){
+ if(!['GET','POST'].includes(req.method))fail(405,'Method not allowed');
+ const b=req.method==='POST'?await body(req):null;
+ const sync=b?.action==='sync';
+ if(sync||req.method==='GET'){
+  // Only compare opaque revisions against the caller's current authorized window.
+  // Never look up a client-supplied subgroup, even when reconciling removals.
+  const known=sync?(b.known===undefined?[]:b.known):[];
+  if(!Array.isArray(known)||known.length>200||known.some(v=>typeof v!=='string'||!/^[a-f0-9]{64}$/.test(v))||new Set(known).size!==known.length)fail(400,'Invalid catalogue revisions');
   const ids=ready.cohorts?'c.id AS "cohortId",c.template_id AS "templateId",c.session_id AS "sessionId",':'';
   const cohorts=ready.cohorts?'LEFT JOIN subgroup_cohorts c ON c.room_id=r.id AND c.institution_id=r.institution_id':'';
   const {rows}=await pool.query(`SELECT r.id,r.name,r.kind,${ids}COALESCE(m.active,false) AS joined,(SELECT count(*)::int FROM institution_room_members active_member WHERE active_member.room_id=r.id AND active_member.active) AS "memberCount",COALESCE(d.private,false) AS private,COALESCE(d.session,'') AS session,COALESCE(d.closed,false) AS closed,COALESCE(m.active AND m.role='administrator' AND $3,false) AS manage,EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2) AS invited FROM institution_rooms r JOIN institutions i ON i.id=r.institution_id AND i.active LEFT JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$2 LEFT JOIN subgroup_details d ON d.room_id=r.id ${cohorts} WHERE r.institution_id=$1 AND r.active AND NOT r.community_group AND r.id LIKE 'subgroup-%' AND (NOT COALESCE(d.private,false) OR m.active OR EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2)) ORDER BY "memberCount" DESC,lower(r.name),r.id LIMIT 200`,[me.institution_id,uid,adult]);
-  send(res,200,{groups:rows,canCreate:me.role==='administrator',canCreatePrivate:me.role==='administrator'&&adult,availableActivities:me.role==='administrator'?availableSchoolActivities(rows):[]});return true;
+  const permissions={canCreate:me.role==='administrator',canCreatePrivate:me.role==='administrator'&&adult,availableActivities:me.role==='administrator'?availableSchoolActivities(rows):[]};
+  if(!sync){send(res,200,{groups:rows,...permissions});return true}
+  const obsolete=new Set(known),order=[],upserts=[];
+  for(const group of rows){
+   const revision=createHash('sha256').update(JSON.stringify([1,uid,parent,group])).digest('hex');
+   order.push(revision);
+   if(!obsolete.delete(revision))upserts.push({revision,group});
+  }
+  // Apply tombstones before replacements and use order as the complete manifest.
+  send(res,200,{schema:1,order,upserts,tombstones:[...obsolete],...permissions});
+  return true;
  }
- if(req.method!=='POST')fail(405,'Method not allowed');
- const b=await body(req);
  const result=await transaction(async db=>{
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[parent]);
   const m=await member(db,true);if(!m)fail(404,'Group unavailable');
