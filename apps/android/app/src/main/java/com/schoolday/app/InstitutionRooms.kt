@@ -62,7 +62,10 @@ internal fun institutionDisplayName(rawName:String):String {
     val known=setOf("UITM","UTEM","UNIMAP","UNISZA","UNIMAS","UMK","UPNM","UPSI","USIM","UUM","UMS","UTHM","UMT","UTAR","IIUM","UIAM","MMU")
     return if(short==initials||short in known)base else name
 }
-private data class InstitutionRoom(val id:String,val name:String,val institutionId:String,val institutionName:String,val role:String,val canPost:Boolean,val lastMessage:RoomLine?=null){
+internal fun matchesSubgroupKind(id:String, kind:String, query:String):Boolean =
+    id.startsWith("subgroup-") && query.isNotBlank() && kind.contains(query.trim(), ignoreCase=true)
+
+private data class InstitutionRoom(val id:String,val name:String,val kind:String,val institutionId:String,val institutionName:String,val role:String,val canPost:Boolean,val lastMessage:RoomLine?=null){
     val logoChannel:String get()=liveInstitutionLogoChannel(institutionId)
 }
 private data class RoomReaction(val emoji:String,val count:Int,val mine:Boolean)
@@ -121,7 +124,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             pendingJoins=LiveJoinQueue.pending(context,token)
             try{
                 val a=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms")
-                rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
+                rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.optString("kind"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
                 if(rooms.none{it.id==selected})selected=""
                 error=""
             }catch(e:CancellationException){throw e}catch(e:Exception){if(e is LiveHttpError&&(e.status==401||e.status==403)){rooms=emptyList();selected=""};error=""}
@@ -131,7 +134,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     val current=rooms.firstOrNull{it.id==selected}
     LaunchedEffect(current?.id){onThreadChanged(current!=null)}
     DisposableEffect(Unit){onDispose{onThreadChanged(false)}}
-    val visible=rooms.filter{(it.name+" "+it.institutionName+" "+it.role).contains(search.trim(),ignoreCase=true)||RegistrationInstitutionNames.matches(it.institutionId,it.institutionName,"",search)}.sortedWith(compareByDescending<InstitutionRoom>{it.lastMessage?.created?:0L}.thenBy{it.institutionName}.thenBy{it.name}.thenBy{it.id})
+    val visible=rooms.filter{(it.name+" "+it.institutionName+" "+it.role).contains(search.trim(),ignoreCase=true)||matchesSubgroupKind(it.id,it.kind,search)||RegistrationInstitutionNames.matches(it.institutionId,it.institutionName,"",search)}.sortedWith(compareByDescending<InstitutionRoom>{it.lastMessage?.created?:0L}.thenBy{it.institutionName}.thenBy{it.name}.thenBy{it.id})
     BoxWithConstraints(modifier.fillMaxWidth()){
         val wide=maxWidth>=768.dp
         val sidebarWidth=(maxWidth*0.32f).coerceIn(250.dp,390.dp)

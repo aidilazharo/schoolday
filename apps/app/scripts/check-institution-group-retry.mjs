@@ -18,7 +18,13 @@ const server=await createServer({
   load(id){if(id===virtual)return `
    import {createElement} from 'react';
    import {createRoot} from 'react-dom/client';
-   import {InstitutionGroupsPage} from '/src/InstitutionRooms.tsx';
+   import {InstitutionGroupsPage,InstitutionRoomList} from '/src/InstitutionRooms.tsx';
+   const chats=createRoot(document.body.appendChild(document.createElement('aside')));
+   const common={institutionName:'Sample School',institutionId:'sample',role:'member',kind:'research'};
+   window.showChats=joined=>chats.render(createElement(InstitutionRoomList,{
+    rooms:[{...common,id:'community-a',name:'Front Desk'},...(joined?[{...common,id:'subgroup-a',name:'Orbit Lab'}]:[])],
+    search:' ReSea ',selected:'',onSelect:r=>window.selectedChat=r.id
+   }));
    let loads=0,joined=false;
    const writes=[],opened=[];
    window.groupFixture={loads:()=>loads,writes,opened};
@@ -50,6 +56,13 @@ try{
  await error.waitFor({timeout:4000});
  assert.equal(await page.getByText('No groups yet.',{exact:true}).count(),0);
  const search=page.getByRole('searchbox',{name:'Search groups',exact:true});
+ await page.evaluate(()=>window.showChats(true));
+ const chat=page.locator('aside .live-chat-row');
+ await chat.filter({hasText:'Orbit Lab'}).click({timeout:4000});
+ assert.equal(await chat.count(),1);
+ assert.equal(await page.evaluate(()=>window.selectedChat),'subgroup-a');
+ await page.evaluate(()=>window.showChats(false));
+ await chat.waitFor({state:'detached',timeout:4000});
  await search.fill('2027 Term A');
  await retry.click();
  const row=page.locator('.schoolday-group-list').last().locator('.schoolday-group-row');

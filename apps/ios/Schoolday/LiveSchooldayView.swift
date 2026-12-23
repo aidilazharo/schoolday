@@ -906,6 +906,11 @@ private struct StartupQuizSheet: View {
     }
 }
 
+func matchesSubgroupKind(id:String, kind:String, query:String) -> Bool {
+    let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
+    return id.hasPrefix("subgroup-") && !term.isEmpty && kind.localizedCaseInsensitiveContains(term)
+}
+
 private struct InstitutionRoomRecord: Codable, Identifiable {
     let id:String; let name:String; let kind:String; let institutionId:String; let institutionName:String
     let institutionKind:String; let logoKey:String?; let role:String; let canPost:Bool
@@ -966,6 +971,7 @@ private struct LiveInstitutionRooms:View {
     private var visible:[InstitutionRoomRecord] {
         rooms.filter { r in
             (r.name+" "+r.institutionName+" "+r.role).localizedCaseInsensitiveContains(search.trimmingCharacters(in:.whitespacesAndNewlines)) ||
+                matchesSubgroupKind(id:r.id,kind:r.kind,query:search) ||
                 RegistrationInstitutionNames.matches(id:r.institutionId,name:r.institutionName,canonicalName:nil,search:search)
         }
     }
