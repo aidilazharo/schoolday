@@ -883,6 +883,20 @@ test('verified institution roles and guardian decisions are scoped and revocable
   assert.ok((await call(teacher,'/enrollments')).data.enrollments.some(e=>e.institutionId===a&&e.role==='student'));
   await pool.query('UPDATE institution_rooms SET active=false WHERE id=$1',[roomB]);
   assert.deepEqual((await call(teacher,list(b))).data.rooms,[],'A closed class must not remain visible through an active enrollment');
+  // Keep both sessions and the relationship valid beyond the consent window.
+  const renewal=randomUUID(),expiry=currentTime+365*24*60*60*1000;
+  await pool.query('UPDATE sessions SET expires=$1 WHERE user_id IN ($2,$3)',[expiry+60000,parent.id,student.id]);
+  await pool.query(link,[renewal,a,parent.enrollment,student.enrollment,currentTime,expiry+60000]);
+  const renew={...choice('grant'),guardianshipId:renewal};
+  assert.equal((await call(parent,'/consent',renew)).status,200);
+  currentTime=expiry-1;
+  assert.deepEqual((await call(student,list(a))).data.rooms.map(r=>r.id),[roomA]);
+  assert.deepEqual((await call(parent,'/guardianships')).data.guardianships,[{id:renewal,institutionId:a,granted:true}]);
+  currentTime=expiry;
+  assert.equal((await call(student,list(a))).status,404);
+  assert.deepEqual((await call(parent,'/guardianships')).data.guardianships,[{id:renewal,institutionId:a,granted:false}]);
+  assert.equal((await call(parent,'/consent',renew)).status,200);
+  assert.deepEqual((await call(student,list(a))).data.rooms.map(r=>r.id),[roomA]);
 });
 
 test('push opt-out, logout and device reassignment clear only the affected delivery queue across transports',async t=>{

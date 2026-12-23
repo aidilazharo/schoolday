@@ -23,14 +23,17 @@ const latestDecision=`LEFT JOIN LATERAL (
   ORDER BY d.seq DESC LIMIT 1
 ) consent ON true`;
 
+// Grants are valid from verification until (but excluding) the age limit.
+const currentGrant=`consent.decision='grant' AND consent.recorded_at BETWEEN g.verified_at AND $3
+  AND consent.recorded_at>$5`;
+
 // Shared class-activities eligibility across authorized class surfaces. The caller supplies
-// an enrollment alias e, $3 = now, $4 = policy version and $5 = earliest consent time.
+// an enrollment alias e, $3 = now, $4 = policy version and $5 = exclusive consent cutoff.
 export const currentClassActivityEnrollment=`e.revoked_at IS NULL AND e.verified_at<=$3 AND (
   (e.role IN ('student','teacher') AND e.age_band='adult') OR
   (e.role='student' AND e.age_band='minor' AND EXISTS (
     SELECT 1 ${guardianRows} ${latestDecision}
-    WHERE g.student_enrollment_id=e.id AND ${activeGuardianship} AND consent.decision='grant'
-      AND consent.recorded_at BETWEEN GREATEST(g.verified_at,$5) AND $3
+    WHERE g.student_enrollment_id=e.id AND ${activeGuardianship} AND ${currentGrant}
   ))
 )`;
 
@@ -58,7 +61,7 @@ export async function institutionAccessRoute({path,req,res,user,pool,one,body,tr
   }
   if(suffix==='/guardianships'){
     const {rows}=await pool.query(`SELECT g.id,g.institution_id,
-      COALESCE(consent.decision='grant' AND consent.recorded_at BETWEEN GREATEST(g.verified_at,$5) AND $3,false) AS granted
+      COALESCE(${currentGrant},false) AS granted
       ${guardianRows} ${latestDecision}
       WHERE p.user_id=$1 AND EXISTS (SELECT 1 FROM sessions ses WHERE ses.user_id=$1 AND ses.digest=$2 AND ses.expires>$3) AND ${activeGuardianship} AND s.age_band='minor'
       ORDER BY g.institution_id,g.id LIMIT 200`,[user.id,currentDigest,now,version,now-maximumAgeMs]);
