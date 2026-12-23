@@ -145,7 +145,20 @@ try{
      const store=tx.objectStore('local_metadata');
      const own=store.get('group-joins-v2:'+JSON.stringify([base,fixtureUser]));
      const other=store.get('group-joins-v2:'+JSON.stringify([base,'different-account']));
-     tx.oncomplete=()=>{db.close();resolve({own:own.result?.ids??[],other:other.result?.ids??[]})};
+     const decode=async (request,account)=>{
+      const row=request.result;
+      if(!row)return [];
+      if('ids' in row)throw Error('Plaintext group requests');
+      if(!row.ciphertext&&!row.secret&&!row.iv)return [];
+      if(row.secret?.extractable!==false)throw Error('Missing or exportable queue key');
+      const bytes=await crypto.subtle.decrypt({name:'AES-GCM',iv:row.iv,
+       additionalData:new TextEncoder().encode('group-joins-v2:'+JSON.stringify([base,account]))},row.secret,row.ciphertext);
+      return JSON.parse(new TextDecoder().decode(bytes));
+     };
+     tx.oncomplete=()=>{
+      db.close();
+      Promise.all([decode(own,fixtureUser),decode(other,'different-account')]).then(([own,other])=>resolve({own,other}),reject);
+     };
      tx.onabort=tx.onerror=()=>{db.close();reject(tx.error)};
     };
    }),{base,fixtureUser});
