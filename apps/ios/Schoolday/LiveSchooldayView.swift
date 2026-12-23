@@ -289,7 +289,7 @@ struct LiveSchooldayView: View {
         NavigationStack {
             Group {
             if let session, page == "Chats" {
-                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms ?? true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0},onChat:{id in let k=SymmetricKey(size:.bits256);pairing=id+"."+k.withUnsafeBytes{Data($0).liveHex};open(id,k);page="Private"}).id(session.user.id)
+                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms ?? true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0},onChat:{id in guard self.session?.token == session.token, self.session?.user.id == session.user.id else { return };let k=SymmetricKey(size:.bits256);pairing=id+"."+k.withUnsafeBytes{Data($0).liveHex};open(id,k);page="Private"}).id(session.user.id)
             } else if let session, page == "Institutions" {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Calls" || page == "Friends" {
@@ -373,6 +373,7 @@ struct LiveSchooldayView: View {
                         TextField("Recipient email", text: $target).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                         Button("Create invitation") { perform {
                             let c: LiveConversation = try await liveRequest("/v1/chat/invite", ["email":target], token:session.token)
+                            guard self.session?.token == session.token, self.session?.user.id == session.user.id else { return }
                             let k = SymmetricKey(size: .bits256)
                             let secret = k.withUnsafeBytes { Data($0).liveHex }
                             pairing = c.conversationId + "." + secret
@@ -385,6 +386,7 @@ struct LiveSchooldayView: View {
                             let parts = pairing.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ".", omittingEmptySubsequences: false)
                             guard parts.count == 2, let id = UUID(uuidString:String(parts[0]))?.uuidString.lowercased(), let bytes = Data(liveHex:String(parts[1])), bytes.count == 32 else { throw LiveError(text:"Invalid pairing code.") }
                             let _: LiveConversation = try await liveRequest("/v1/chat/join", ["conversationId":id], token:session.token)
+                            guard self.session?.token == session.token, self.session?.user.id == session.user.id else { return }
                             open(id, SymmetricKey(data:bytes))
                         } }.disabled(busy || pairing.isEmpty)
                     }

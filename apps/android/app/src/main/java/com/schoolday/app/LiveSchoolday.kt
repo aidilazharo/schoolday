@@ -314,7 +314,7 @@ import java.util.UUID
         }
         if(activeSession!=null)PushPermissionOnboarding(activeSession.token)
         if(activeSession!=null&&page=="Chats"){
-            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{submenuCategory="Connect"},{groupThreadOpen=it},onChat={id->val key=LiveTransport.newKey();pairing=id+"."+LiveTransport.hex(key);enter(LiveChat(id,key));page="Private"})}
+            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{submenuCategory="Connect"},{groupThreadOpen=it},onChat={id->if(session===activeSession){val key=LiveTransport.newKey();pairing=id+"."+LiveTransport.hex(key);enter(LiveChat(id,key));page="Private"}})}
         }else if(activeSession!=null&&page=="Institutions"){
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&(page=="Calls"||page=="Friends")){
@@ -437,6 +437,7 @@ import java.util.UUID
             OutlinedTextField(target,{target=it},label={Text("Recipient email")},singleLine=true,modifier=Modifier.fillMaxWidth())
             Button(onClick={act{
                 val v=LiveTransport.request("/v1/chat/invite",JSONObject().put("email",target),s.token)
+                if(session!==s)return@act
                 val id=v.getString("conversationId");val key=LiveTransport.newKey()
                 pairing=id+"."+LiveTransport.hex(key);enter(LiveChat(id,key))
             }},enabled=!busy&&target.isNotBlank()){Text("Create invitation")}
@@ -446,7 +447,8 @@ import java.util.UUID
             Button(onClick={act{
                 val p=pairing.trim().split(".");require(p.size==2){"Invalid pairing code"}
                 val id=UUID.fromString(p[0]).toString();val key=LiveTransport.bytes(p[1]);require(key.size==32){"Invalid pairing key"}
-                LiveTransport.request("/v1/chat/join",JSONObject().put("conversationId",id),s.token);enter(LiveChat(id,key))
+                LiveTransport.request("/v1/chat/join",JSONObject().put("conversationId",id),s.token)
+                if(session===s)enter(LiveChat(id,key))
             }},enabled=!busy&&pairing.isNotBlank()){Text("Join or reopen conversation")}
             val c=chat
             if(c!=null){

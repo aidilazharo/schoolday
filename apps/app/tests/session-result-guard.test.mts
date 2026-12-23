@@ -38,3 +38,16 @@ test('does not schedule or start an obsolete retry after account replacement',as
  await check(async()=>{events.push('request');return 'obsolete'},callbacks(events));
  assert.deepEqual(events,['replacement']);
 });
+
+test('a pairing callback captured before logout cannot install a key after re-login',()=>{
+ const guard=createSessionResultGuard();
+ const first=guard.snapshot();
+ assert.equal(first(),true);
+ guard.invalidate();
+ const second=guard.snapshot();
+ assert.equal(first(),false);
+ assert.equal(second(),true);
+ guard.invalidate();
+ assert.equal(second(),false);
+ assert.equal(first(),false);
+});

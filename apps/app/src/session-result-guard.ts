@@ -8,6 +8,10 @@ export function createSessionResultGuard() {
  let generation=0;
  return {
   invalidate(){generation+=1},
+  snapshot(){
+   const started=generation;
+   return ()=>started===generation;
+  },
   bind(){
    const started=generation;
    return async <T>(request:()=>Promise<T>,handlers:SessionHandlers<T>)=>{
