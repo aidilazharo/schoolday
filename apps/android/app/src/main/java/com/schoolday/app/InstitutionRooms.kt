@@ -363,7 +363,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         RoomPublicProfileScreen(path+"/"+viewedMessage+"/profile",token,modifier,onBack={profileMessage=null},onChat=onChat)
         return
     }
-    if(showSubgroups){androidx.activity.compose.BackHandler{showSubgroups=false};InstitutionGroupsScreen(room.id,token,modifier){showSubgroups=false};return}
+    if(showSubgroups){androidx.activity.compose.BackHandler{showSubgroups=false};androidx.compose.runtime.key(room.id,token){InstitutionGroupsScreen(room.id,token,modifier){showSubgroups=false}};return}
     Column(modifier.background(Color(0xFFF0EBE3))){
         Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=4.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
             if(onBack!=null)TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription="Back to chats"}){Text("‹",color=Color(0xFF087A54),style=MaterialTheme.typography.headlineMedium)}
@@ -605,8 +605,34 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var activities by remember{mutableStateOf(emptyList<JSONObject>())};var activityCategory by remember{mutableStateOf("Sports & games")};var activitySearch by remember{mutableStateOf("")};var activity by remember{mutableStateOf("")};var activityMenu by remember{mutableStateOf(false)}
     var name by remember{mutableStateOf("")};var kind by remember{mutableStateOf("class")};var session by remember{mutableStateOf("")};var privateGroup by remember{mutableStateOf(false)}
     var status by remember{mutableStateOf("")};var busy by remember{mutableStateOf(false)};var manage by remember{mutableStateOf<String?>(null)};var email by remember{mutableStateOf("")};var confirm by remember{mutableStateOf<JSONObject?>(null)}
-    suspend fun load(){try{val result=LiveTransport.request(path,token=token);val a=result.getJSONArray("groups");rows=(0 until a.length()).map{a.getJSONObject(it)};val list=result.optJSONArray("availableActivities");activities=(0 until (list?.length()?:0)).mapNotNull{list?.optJSONObject(it)};canCreate=result.getBoolean("canCreate");canCreatePrivate=result.optBoolean("canCreatePrivate");if(!canCreatePrivate)privateGroup=false}catch(e:CancellationException){throw e}catch(_:Exception){rows=emptyList();canCreate=false;canCreatePrivate=false;status="Groups unavailable."}}
-    fun act(payload:JSONObject){if(busy)return;busy=true;scope.launch{try{LiveTransport.request(path,payload,token);name="";activity="";email="";load();status="Request saved. Refresh Connect to see joined groups."}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Action unavailable."}finally{busy=false}}}
+    val catalogue=remember{linkedMapOf<String,JSONObject>()}
+    fun clearGroups(){
+        catalogue.clear();rows=emptyList();activities=emptyList();manage=null;confirm=null
+        canCreate=false;canCreatePrivate=false;privateGroup=false
+    }
+    suspend fun load(){try{
+        manage=null;confirm=null;rows=emptyList()
+        val payload=JSONObject().put("action","sync").put("known",org.json.JSONArray(catalogue.keys.toList()))
+        val result=LiveTransport.request(path,payload,token)
+        val order=result.getJSONArray("order")
+        require(result.getInt("schema")==1 && order.length()<=200)
+        val removed=result.getJSONArray("tombstones").let{a->(0 until a.length()).map{a.getString(it)}.toSet()}
+        val pool=catalogue.toMutableMap()
+        result.getJSONArray("upserts").let{a->
+            for(i in 0 until a.length()){
+                val item=a.getJSONObject(i)
+                pool[item.getString("revision")]=item.getJSONObject("group")
+            }
+        }
+        catalogue.clear()
+        for(i in 0 until order.length()){
+            val revision=order.getString(i)
+            require(revision !in removed && revision !in catalogue)
+            catalogue[revision]=pool.getValue(revision)
+        }
+        rows=catalogue.values.toList()
+        val list=result.optJSONArray("availableActivities");activities=(0 until (list?.length()?:0)).mapNotNull{list?.optJSONObject(it)};canCreate=result.getBoolean("canCreate");canCreatePrivate=result.optBoolean("canCreatePrivate");if(!canCreatePrivate)privateGroup=false}catch(e:CancellationException){throw e}catch(_:Exception){clearGroups();status="Groups unavailable."}}
+    fun act(payload:JSONObject){if(busy)return;busy=true;scope.launch{try{LiveTransport.request(path,payload,token);name="";activity="";email="";status="Request saved. Refresh Connect to see joined groups.";load()}catch(e:CancellationException){throw e}catch(e:Exception){clearGroups();status=e.message?:"Action unavailable."}finally{busy=false}}}
     LaunchedEffect(roomId,token){load()}
     val ranked=rows.sortedWith(compareByDescending<JSONObject>{it.optInt("memberCount")}.thenBy{it.optString("name").lowercase()}.thenBy{it.optString("id")})
     val top=ranked.take(5)

@@ -1210,7 +1210,7 @@ private struct LiveInstitutionThread:View {
     var body:some View {
         if let message=profileMessage{
             RoomSenderProfileView(path:path+"/"+message.id+"/profile",token:token,onBack:{profileMessage=nil},onChat:onChat).id(message.id)
-        }else if showSubgroups{LiveSubgroupsView(roomID:room.id,token:token,onBack:{showSubgroups=false})}
+        }else if showSubgroups{LiveSubgroupsView(roomID:room.id,token:token,onBack:{showSubgroups=false}).id([room.id,token])}
         else{chatBody}
     }
     private var chatBody:some View {
@@ -3204,6 +3204,13 @@ private struct SubjectAssessmentPage:View {
 private struct LiveSubgroupsView:View{
     struct Item:Decodable,Identifiable{let id:String;let name:String;let kind:String;let joined:Bool;let `private`:Bool?;let session:String?;let closed:Bool?;let manage:Bool?;let invited:Bool?;let memberCount:Int?}
     struct Activity:Decodable,Identifiable{let name:String;let category:String;var id:String{name}}
+    struct Change:Decodable{let revision:String;let group:Item}
+    struct Manifest:Decodable{
+        let schema:Int;let order:[String];let upserts:[Change];let tombstones:[String]
+        let canCreate:Bool;let canCreatePrivate:Bool?;let availableActivities:[Activity]?
+    }
+    @State private var catalogue:[String:Item]=[:]
+    @State private var generation=0
     struct Result:Decodable{let groups:[Item];let canCreate:Bool;let canCreatePrivate:Bool?;let availableActivities:[Activity]?}
     let roomID:String;let token:String;let onBack:()->Void
     @State private var search=""
@@ -3286,8 +3293,33 @@ private struct LiveSubgroupsView:View{
             Button("Cancel",role:.cancel){confirmAction=""}
         }
     }
-    @MainActor private func load() async{do{result=try await liveRequest(path,token:token)}catch{result=nil;status="Groups unavailable."}}
-    @MainActor private func act(_ payload:[String:Any]){guard !busy else{return};busy=true;Task{defer{busy=false};do{struct Saved:Decodable{let roomId:String};let _:Saved=try await liveRequest(path,payload,token:token);name="";selectedActivity="";await load();status="Saved. Refresh Connect to open the group."}catch{status=error.localizedDescription}}}
+    @MainActor private func clearGroups(){
+        generation += 1
+        catalogue.removeAll();result=nil;selectedGroup=nil;confirmAction="";privateGroup=false
+    }
+    @MainActor private func load() async{
+        generation += 1
+        let current=generation
+        result=nil;selectedGroup=nil;confirmAction=""
+        do{
+            let delta:Manifest=try await liveRequest(path,["action":"sync","known":Array(catalogue.keys)],token:token)
+            guard current==generation else{return}
+            guard delta.schema==1,delta.order.count<=200 else{throw URLError(.cannotParseResponse)}
+            var pool=catalogue
+            for change in delta.upserts{pool[change.revision]=change.group}
+            let removed=Set(delta.tombstones)
+            var next:[String:Item]=[:]
+            var groups:[Item]=[]
+            for revision in delta.order{
+                guard !removed.contains(revision),next[revision]==nil,let group=pool[revision] else{throw URLError(.cannotParseResponse)}
+                next[revision]=group;groups.append(group)
+            }
+            catalogue=next
+            if delta.canCreatePrivate != true{privateGroup=false}
+            result=Result(groups:groups,canCreate:delta.canCreate,canCreatePrivate:delta.canCreatePrivate,availableActivities:delta.availableActivities)
+        }catch{if current==generation{clearGroups();status="Groups unavailable."}}
+    }
+    @MainActor private func act(_ payload:[String:Any]){guard !busy else{return};busy=true;Task{defer{busy=false};do{struct Saved:Decodable{let roomId:String};let _:Saved=try await liveRequest(path,payload,token:token);name="";selectedActivity="";status="Saved. Refresh Connect to open the group.";await load()}catch{clearGroups();status=error.localizedDescription}}}
 }
 
 private struct ProfileAvatarView:View{

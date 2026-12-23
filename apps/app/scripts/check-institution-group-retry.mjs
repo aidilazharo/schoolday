@@ -24,9 +24,12 @@ const server=await createServer({
    window.groupFixture={loads:()=>loads,writes,opened};
    async function request(path,body,token){
     if(path!=='/v1/rooms/fictional-room/subgroups'||token!=='synthetic-session')throw Error('Unexpected fixture request');
-    if(body){writes.push(body);joined=true;return {ok:true}}
+    if(body?.action!=='sync'){writes.push(body);joined=true;return {ok:true}}
     if([1,3].includes(++loads))throw Error('Synthetic list failure');
-    return {groups:[{id:'synthetic-chemistry',name:'Chemistry Lab',kind:'course',session:'2027 Term A',joined,memberCount:3},{id:'other',name:'Art Studio',kind:'club',joined:false}],canCreate:false};
+    const groups=[{id:'synthetic-chemistry',name:'Chemistry Lab',kind:'course',session:'2027 Term A',joined,memberCount:3},{id:'other',name:'Art Studio',kind:'club',joined:false}];
+    const order=[(joined?'c':'a').repeat(64),'b'.repeat(64)];
+    if(loads===5)order.pop();
+    return {schema:1,order,upserts:order.flatMap((revision,i)=>body.known.includes(revision)?[]:[{revision,group:groups[i]}]),tombstones:body.known.filter(r=>!order.includes(r)),canCreate:false};
    }
    createRoot(document.getElementById('root')).render(createElement(InstitutionGroupsPage,{
     roomId:'fictional-room',request,token:'synthetic-session',onBack:()=>{},onOpen:async id=>opened.push(id)
@@ -66,6 +69,16 @@ try{
  assert.deepEqual(await page.evaluate(()=>window.groupFixture.opened),['synthetic-chemistry']);
  assert.equal(await page.evaluate(()=>window.groupFixture.loads()),4);
  assert.equal(await page.evaluate(()=>window.groupFixture.writes.length),1);
+ await search.fill('Art Studio');
+ await row.getByText('Art Studio').waitFor();
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await page.getByText('No matching groups.',{exact:true}).waitFor();
+ assert.equal(await page.getByText('Art Studio',{exact:true}).count(),0);
+ await search.fill('Chemistry');
+ await row.getByText('Chemistry Lab').waitFor();
+ await page.evaluate(()=>window.dispatchEvent(new Event('offline')));
+ await error.waitFor();
+ assert.equal(await page.getByText('Chemistry Lab',{exact:true}).count(),0);
  console.log('Institution group retry: initial failure and failed post-action refresh recover without duplicate writes or losing search.');
 }finally{
  await browser?.close();

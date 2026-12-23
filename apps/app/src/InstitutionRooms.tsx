@@ -277,23 +277,50 @@ export function CommunityMembers({roomId,token,request}:{roomId:string;token:str
  return <div className="live-room-notice"><button type="button" aria-expanded={open} onClick={()=>{setOpen(!open);if(!open){setStatus('');void refresh()}else setRoster(null)}}>Members &amp; admins</button>{open&&<><button type="button" disabled={busy} onClick={()=>void refresh()}>Refresh</button>{status&&<p role="status">{status}</p>}{roster&&<div style={{maxHeight:240,overflowY:'auto'}}>{roster.members.map(m=><div key={m.id} className="live-chat-row"><span className="live-contact-label"><strong>{m.name}</strong><small>{m.role==='administrator'?'Admin':'Member'}{m.id===roster.ownId?' · You':''}</small></span>{admin&&m.role==='administrator'&&<button type="button" disabled={busy} onClick={()=>{if(window.confirm(m.id===roster.ownId?'Resign as administrator?':'Vote to remove this administrator?'))void action(m.id===roster.ownId?'resign':'removeVote',m.id)}}>{m.id===roster.ownId?'Resign':'Vote to remove'}</button>}</div>)}</div>}</>}</div>
 }
 
-export function InstitutionGroupsPage({roomId,token,request,onBack,onOpen}:{roomId:string;token:string;request:Request;onBack:()=>void;onOpen:(id:string)=>Promise<void>}){
+export function InstitutionGroupsPage(props:Parameters<typeof ScopedGroups>[0]){
+ return <ScopedGroups key={JSON.stringify([props.roomId,props.token])} {...props}/>;
+}
+function ScopedGroups({roomId,token,request,onBack,onOpen}:{roomId:string;token:string;request:Request;onBack:()=>void;onOpen:(id:string)=>Promise<void>}){
  type Group={id:string;name:string;kind:string;joined:boolean;memberCount?:number;private?:boolean;session?:string;closed?:boolean;manage?:boolean;invited?:boolean};
  const [search,setSearch]=useState(''),[loading,setLoading]=useState(true),[listFailed,setListFailed]=useState(false),[groups,setGroups]=useState<Group[]>([]),[canCreate,setCanCreate]=useState(false),[canCreatePrivate,setCanCreatePrivate]=useState(false),[name,setName]=useState(''),[kind,setKind]=useState('class'),[session,setSession]=useState(''),[privateGroup,setPrivateGroup]=useState(false),[busy,setBusy]=useState(false),[status,setStatus]=useState(''),[manage,setManage]=useState<string|null>(null),[email,setEmail]=useState('');
  const [activities,setActivities]=useState<{name:string;category:string}[]>([]),[activityCategory,setActivityCategory]=useState('Sports & games'),[activitySearch,setActivitySearch]=useState(''),[activity,setActivity]=useState('');
  const options=activities.filter(a=>a.category===activityCategory&&a.name.toLowerCase().includes(activitySearch.toLowerCase()));
  const path='/v1/rooms/'+roomId+'/subgroups';
+ const cache=useRef(new Map<string,Group>());
+ const generation=useRef(0);
+ function clearCatalogue(){
+  cache.current.clear();setGroups([]);setActivities([]);setManage(null);setCanCreate(false);setCanCreatePrivate(false);setListFailed(true);
+ }
  async function load(){
-  setLoading(true);setListFailed(false);
+  const current=++generation.current;
+  setLoading(true);setListFailed(false);setManage(null);setGroups([]);
   try{
-   const v=await request<{groups:Group[];canCreate:boolean;canCreatePrivate?:boolean;availableActivities?:{name:string;category:string}[]}>(path,undefined,token);
-   setGroups(v.groups);setActivities(v.availableActivities??[]);setCanCreate(v.canCreate);setCanCreatePrivate(v.canCreatePrivate===true);
+   const v=await request<{schema:number;order:string[];upserts:{revision:string;group:Group}[];tombstones:string[];canCreate:boolean;canCreatePrivate?:boolean;availableActivities?:{name:string;category:string}[]}>(path,{action:'sync',known:[...cache.current.keys()]},token);
+   if(current!==generation.current)return;
+   if(v.schema!==1||v.order.length>200||new Set(v.order).size!==v.order.length)throw Error();
+   const pool=new Map(cache.current);
+   for(const revision of v.tombstones)pool.delete(revision);
+   for(const {revision,group} of v.upserts)pool.set(revision,group);
+   const next=new Map<string,Group>();
+   for(const revision of v.order){
+    const group=pool.get(revision);
+    if(!group||v.tombstones.includes(revision))throw Error();
+    next.set(revision,group);
+   }
+   cache.current=next;
+   setGroups([...next.values()]);setActivities(v.availableActivities??[]);setCanCreate(v.canCreate);setCanCreatePrivate(v.canCreatePrivate===true);
    if(!v.canCreatePrivate)setPrivateGroup(false);
   }catch{
-   setGroups([]);setActivities([]);setManage(null);setCanCreate(false);setCanCreatePrivate(false);setListFailed(true);
-  }finally{setLoading(false)}
+   if(current===generation.current)clearCatalogue();
+  }finally{if(current===generation.current)setLoading(false)}
  }
- useEffect(()=>{void load()},[roomId,token]);
+ useEffect(()=>{
+  function offline(){generation.current++;clearCatalogue();setLoading(false)}
+  window.addEventListener('offline',offline);
+  window.addEventListener('online',load);
+  void load();
+  return ()=>{generation.current++;window.removeEventListener('offline',offline);window.removeEventListener('online',load)};
+ },[roomId,token]);
  async function act(body:object){
   if(busy||loading||listFailed)return;
   setBusy(true);setStatus('');
@@ -302,7 +329,7 @@ export function InstitutionGroupsPage({roomId,token,request,onBack,onOpen}:{room
    setName('');setActivity('');setEmail('');
    setStatus('Request saved. Refresh Connect to see joined groups. Invitations are available only to eligible members.');
    await load();
-  }catch(e){setStatus(e instanceof Error?e.message:'Action unavailable.')}finally{setBusy(false)}
+  }catch(e){clearCatalogue();setStatus(e instanceof Error?e.message:'Action unavailable.')}finally{setBusy(false)}
  }
  const ranked=[...groups].sort((a,b)=>(b.memberCount??0)-(a.memberCount??0)||a.name.localeCompare(b.name)||a.id.localeCompare(b.id));
  const top=ranked.slice(0,5),query=search.trim().toLowerCase(),matches=ranked.filter(g=>[g.name,g.kind,g.session??''].join(' ').toLowerCase().includes(query));
