@@ -3511,7 +3511,7 @@
       "area": "Messaging",
       "title": "Photo, video and document picker integration",
       "priority": "P0",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-019",
         "SD-053"
@@ -3520,11 +3520,12 @@
       "acceptance": "Scoped system pickers/browser file selection, no broad library access; validate content and size, preview and confirm, authorized attachment flow, cancellation and unsupported-type tests.",
       "evidence": [
         "Independent ClamAV scan worker and production group photo gate implemented; dedicated role, scheduling, scanner verification and native/web client integration pending.",
-        "2026-12-19: real web composer controls exercised locally with generated PNG/PDF and a mock delivery callback. Tested size/type checks, no-file and invalid replacement, preview URL cleanup, no send control without a callback, and explicit retry after rejection before a confirmed success. No live attachments, OS picker, camera, backend, or service was tested."
+        "2026-12-19: real web composer controls exercised locally with generated PNG/PDF and a mock delivery callback. Tested size/type checks, no-file and invalid replacement, preview URL cleanup, no send control without a callback, and explicit retry after rejection before a confirmed success. No live attachments, OS picker, camera, backend, or service was tested.",
+        "2026-12-23 a7a4722d6281d46deb0370dd51ea25e7ee1d3975: actual Android/iOS/web picker replacement, bounded file/content checks, canceled/stale callback guards, explicit send and existing scan/authorization flow retained. 154 web unit tests, TypeScript, local production build, Chromium picker cancellation/invalid replacement/ack regressions, 23 native source checks passed. Exact-main native CI 51300123125 passed Android build/unit/lint/pilot package scope and iOS simulator build, 31 unit tests including RoomAttachmentValidationTests. Web development CI 51300123170 passed. Separate WebKit offline cache-audit timeout also existed before this commit; no live service, physical device or scanner acceptance claimed."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": true,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete. Source review identified that the iOS room document importer clears its current preview before replacement validation and read finish; fix and exercise on an appropriate iOS test environment.",
+      "implementationReview": "Actual cross-platform picker integration and local/internal CI verified. Preserve scan and authorization gates; real OS picker/device and live upload acceptance deferred.",
       "execution": {
         "schema": 1,
         "taskId": "SD-056",
@@ -3543,7 +3544,9 @@
         "latestTaskCommit": null,
         "appArea": "Messaging",
         "taskSummary": "Photo, video and document picker integration"
-      }
+      },
+      "implementationStatus": "completed",
+      "remaining": "Physical-device picker/cancellation/navigation and live scanner/upload acceptance. No production gate or release verification claimed."
     },
     {
       "id": "SD-057",
@@ -5095,7 +5098,8 @@
       "evidence": [
         "2026-12-19: the standalone offline practice offers an opt-in text-only mode with no 3D canvas, renderer or benchmark controls while active. Synthetic Chromium verified voluntary switching preserves course state and simulated WebGL failure still allows keyboard checkpoint completion without another context attempt. No live app, online, native performance or assistive-technology acceptance was exercised.",
         "2026-12-19: the standalone offline obstacle course now offers on-demand keyboard route cues for the next checkpoint using the existing collision rules. Unit tests followed cues through all checkpoints; synthetic Chromium verified cues neither move the player nor persist after moving or leaving the course. No shipped app opt-in, online or native-device acceptance.",
-        "2026-12-19: local Chromium verified keyboard avatar preset selection, reload persistence and safe defaults for invalid storage in the standalone offline World fixture. Unit tests covered bounded storage records and denied storage. Shipped app entry points do not opt in; no online, native-device or publication acceptance was performed."
+        "2026-12-19: local Chromium verified keyboard avatar preset selection, reload persistence and safe defaults for invalid storage in the standalone offline World fixture. Unit tests covered bounded storage records and denied storage. Shipped app entry points do not opt in; no online, native-device or publication acceptance was performed.",
+        "2026-12-23 aa2a488a15845f00fe701652f6ad073ec96ed45a: integrated offline avatar presets, route cues and accessible text-only World practice into actual existing web Games lab, preserving existing visibility and eligibility controls. 154 web units, TypeScript, local production build and loopback Chromium enabled/opt-out scenarios passed with zero external requests. Native World launch/runtime, approval and physical acceptance remain open; no status change."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
