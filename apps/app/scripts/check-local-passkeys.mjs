@@ -50,15 +50,30 @@ try{
  assert.equal(await page.evaluate(()=>window.syntheticPasskeyBrowser.supported),true);
  // Only in-memory Playwright transport connects the browser to this local
  // verifier. The Vite server exposes no sign-in or verification endpoint.
- const fixture=createLocalPasskeyFixture(url.origin);
- const registration=await page.evaluate(options=>window.syntheticPasskeyBrowser.register(options),await fixture.registrationOptions());
- assert.equal(registration.verified,false,'Browser data alone is not verification');
- assert.equal(await fixture.verifyRegistration(registration.response),true,'Node fixture did not verify registration');
- const authentication=await page.evaluate(options=>window.syntheticPasskeyBrowser.authenticate(options),await fixture.authenticationOptions());
- assert.equal(authentication.verified,false,'Browser data alone is not verification');
- assert.equal(await fixture.verifyAuthentication(authentication.response),true,'Node fixture did not verify authentication');
- assert.equal(typeof registration.response.rawId==='string'&&registration.response.rawId.length>0&&
-  registration.response.rawId===authentication.response.rawId,true,'Synthetic ceremonies should use one opaque credential');
+ for(const scenario of ['valid','expired registration','expired assertion','wrong account','wrong credential']){
+  console.log(scenario);
+  await cdp.send('WebAuthn.clearCredentials',{authenticatorId});
+  let now=0;
+  const fixture=createLocalPasskeyFixture(url.origin,()=>now);
+  const registration=await page.evaluate(options=>window.syntheticPasskeyBrowser.register(options),await fixture.registrationOptions());
+  assert.equal(registration.verified,false,'Browser data alone is not verification');
+  if(scenario==='expired registration'){
+   now=60_000;
+   assert.equal(await fixture.verifyRegistration(registration.response),false);
+   continue;
+  }
+  assert.equal(await fixture.verifyRegistration(registration.response),true,'Node fixture did not verify registration');
+  const authentication=await page.evaluate(options=>window.syntheticPasskeyBrowser.authenticate(options),await fixture.authenticationOptions());
+  assert.equal(authentication.verified,false,'Browser data alone is not verification');
+  const candidate=structuredClone(authentication.response);
+  if(scenario==='expired assertion')now=60_000;
+  if(scenario==='wrong account')candidate.response.userHandle='YWxpY2U';
+  if(scenario==='wrong credential')candidate.id=candidate.rawId='Ym9i';
+  assert.equal(await fixture.verifyAuthentication(candidate),scenario==='valid',scenario);
+  assert.equal(await fixture.verifyAuthentication(authentication.response),false,'Challenge already consumed');
+  assert.equal(typeof registration.response.rawId==='string'&&registration.response.rawId.length>0&&
+   registration.response.rawId===authentication.response.rawId,true,'Synthetic ceremonies should use one opaque credential');
+ }
  assert.equal(egress,0,'Local fixture must not attempt external requests');
  console.log('Loopback WebAuthn registration and authentication passed Node fixture verification; no external requests.');
 }finally{

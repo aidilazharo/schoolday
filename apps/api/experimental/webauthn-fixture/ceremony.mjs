@@ -7,13 +7,13 @@ import {
 } from '@simplewebauthn/server';
 
 // Standalone fixture only. Never imported by the API or used to sign in.
-export function createLocalPasskeyFixture(origin) {
+export function createLocalPasskeyFixture(origin,clock=Date.now) {
   if(typeof origin!=='string'||!/^http:\/\/localhost:[1-9][0-9]{0,4}$/.test(origin)||
      !URL.canParse(origin)||new URL(origin).origin!==origin) {
     throw new Error('Expected a normalized HTTP localhost fixture origin with a port.');
   }
   const rpID='localhost';
-  let phase='new',challenge,credential;
+  let phase='new',challenge,credential,userHandle,expiresAt;
 
   function consume(expected) {
     if(phase!==expected) throw new Error('Passkey fixture ceremony is unavailable.');
@@ -32,6 +32,8 @@ export function createLocalPasskeyFixture(origin) {
           authenticatorSelection:{residentKey:'required',userVerification:'required'},
         });
         challenge=options.challenge;
+        expiresAt=clock()+60_000;
+        userHandle=options.user.id;
         phase='registration';
         return options;
       } catch {
@@ -43,12 +45,13 @@ export function createLocalPasskeyFixture(origin) {
       consume('registration');
       const expectedChallenge=challenge;
       challenge=undefined;
+      if(clock()>=expiresAt) return false;
       try {
         const result=await verifyRegistrationResponse({
           response,expectedChallenge,expectedOrigin:origin,expectedRPID:rpID,
           requireUserVerification:true,
         });
-        if(!result.verified||!result.registrationInfo?.credential) return false;
+        if(clock()>=expiresAt||!result.verified||!result.registrationInfo?.credential) return false;
         credential=result.registrationInfo.credential;
         phase='registered';
         return true;
@@ -63,6 +66,7 @@ export function createLocalPasskeyFixture(origin) {
           rpID,userVerification:'required',allowCredentials:[{id:credential.id}],
         });
         challenge=options.challenge;
+        expiresAt=clock()+60_000;
         phase='authentication';
         return options;
       } catch {
@@ -76,12 +80,14 @@ export function createLocalPasskeyFixture(origin) {
       const expectedChallenge=challenge,registered=credential;
       challenge=undefined;
       credential=undefined;
+      if(clock()>=expiresAt||response?.id!==registered.id||response.rawId!==registered.id||
+         response.response?.userHandle!==userHandle) return false;
       try {
         const result=await verifyAuthenticationResponse({
           response,expectedChallenge,expectedOrigin:origin,expectedRPID:rpID,
           requireUserVerification:true,credential:registered,
         });
-        return result.verified===true;
+        return clock()<expiresAt&&result.verified===true;
       } catch {
         return false;
       }
