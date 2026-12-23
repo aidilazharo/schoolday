@@ -4,6 +4,7 @@ CREATE TABLE device_links (
   browser text NOT NULL,
   account text NOT NULL,
   expires bigint NOT NULL,
+  linked_session text UNIQUE REFERENCES sessions(digest) ON DELETE CASCADE,
   approver text REFERENCES sessions(digest) ON DELETE CASCADE
 );
 CREATE INDEX device_links_expiry ON device_links(expires);
