@@ -333,6 +333,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         delay(8000)
     }}
     val visibleMessages=messages.filter{it.id !in hidden && (messageSearch.isBlank()||(it.sender+" "+it.text).contains(messageSearch.trim(),ignoreCase=true))}
+    var safetyOpen by remember(room.id,token,room.role,loaded){mutableStateOf(false)}
+    if(safetyOpen)RoomSafety(room,token,visibleMessages){safetyOpen=false}
     val listState=rememberLazyListState()
     var initialScroll by remember{mutableStateOf(true)}
     LaunchedEffect(messages.lastOrNull()?.id,profileMessage,showSubgroups){if(profileMessage==null&&!showSubgroups&&visibleMessages.isNotEmpty()&&messageSearch.isBlank()&&(initialScroll||visibleMessages.last().own)){listState.scrollToItem(visibleMessages.lastIndex+1);initialScroll=false}}
@@ -362,6 +364,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 DropdownMenu(expanded=chatMenu,onDismissRequest={chatMenu=false}){
                     if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Groups")},onClick={chatMenu=false;showSubgroups=true})
                     if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Members & admins")},onClick={chatMenu=false;showMembers=true})
+                    if(loaded&&!room.id.startsWith("community-"))DropdownMenuItem(text={Text("Room safety")},onClick={chatMenu=false;safetyOpen=true})
                     DropdownMenuItem(text={Text("Search messages")},onClick={chatMenu=false;showMessageSearch=!showMessageSearch;if(!showMessageSearch)messageSearch=""})
                     DropdownMenuItem(text={Text("Mute notifications")},onClick={chatMenu=false;unavailable="Mute notifications"})
                 }
@@ -719,4 +722,94 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
  LaunchedEffect(path,token,type){if(type.startsWith("image/"))load()}
  val photo=bitmap;if(photo!=null){Image(bitmap=photo.asImageBitmap(),contentDescription="Shared photo",modifier=Modifier.widthIn(max=300.dp).heightIn(max=300.dp).aspectRatio(photo.width.toFloat()/photo.height.coerceAtLeast(1),matchHeightConstraintsFirst=true).clip(RoundedCornerShape(10.dp)),contentScale=androidx.compose.ui.layout.ContentScale.Fit)}else{TextButton(enabled=!busy,onClick={scope.launch{load()}}){Text(if(busy)"Loading…" else if(type=="application/pdf")"Open document" else if(type=="video/mp4")"Play video" else "Load photo")}}
  if(notice.isNotEmpty())Text(notice,style=MaterialTheme.typography.labelSmall)
+}
+
+private data class SafetyAction(val path:String,val body:JSONObject,val ack:String,val title:String)
+
+@Composable private fun RoomSafety(room:InstitutionRoom,token:String,messages:List<RoomLine>,close:()->Unit){
+    val scope=rememberCoroutineScope()
+    val root="/v1/rooms/"+room.id
+    var queue by remember{mutableStateOf("")}
+    var rows by remember{mutableStateOf(emptyList<JSONObject>())}
+    var busy by remember{mutableStateOf(false)}
+    var notice by remember{mutableStateOf("")}
+    var reason by remember{mutableStateOf("safety")}
+    var appeal by remember{mutableStateOf("incorrect_disposition")}
+    var pending by remember{mutableStateOf<SafetyAction?>(null)}
+    fun load(name:String){
+        if(busy)return
+        queue=name;rows=emptyList();notice=""
+        if(name.isEmpty())return
+        busy=true
+        scope.launch{
+            try{
+                val result=LiveTransport.request("$root/moderation/$name",token=token)
+                val items=result.getJSONArray(if(name=="appeals")"appeals" else "reports")
+                rows=(0 until items.length()).map{items.getJSONObject(it)}
+                if(rows.isEmpty())notice="No records."
+            }catch(e:CancellationException){throw e}
+            catch(_:Exception){notice="Queue unavailable. Check access and retry."}
+            finally{busy=false}
+        }
+    }
+    fun submit(action:SafetyAction){
+        if(busy)return
+        busy=true;pending=null;rows=emptyList()
+        scope.launch{
+            try{
+                check(LiveTransport.request(root+action.path,action.body,token).optBoolean(action.ack))
+                notice="Recorded. Open the queue to refresh."
+            }catch(e:CancellationException){throw e}
+            catch(_:Exception){notice="Could not confirm. Refresh before retrying."}
+            finally{busy=false}
+        }
+    }
+    AlertDialog(onDismissRequest=close,title={Text("Room safety")},confirmButton={TextButton(onClick=close){Text("Close")}},text={
+        Column(Modifier.verticalScroll(rememberScrollState())){
+            Text("Reports are private. Decisions do not remove messages. To block a contact, open their profile.")
+            TextButton(enabled=!busy,onClick={load("")}){Text("Report a message")}
+            TextButton(enabled=!busy,onClick={load("my-reports")}){Text("My reports")}
+            if(room.role=="administrator"){
+                TextButton(enabled=!busy,onClick={load("reports")}){Text("Review reports")}
+                TextButton(enabled=!busy,onClick={load("appeals")}){Text("Review appeals")}
+            }
+            Text(if(busy)"Working…" else notice)
+            if(queue.isEmpty()||queue=="my-reports"){
+                val reporting=queue.isEmpty()
+                Text(if(reporting)"Report reason" else "Appeal reason")
+                val choices=if(reporting)listOf("safety","harassment","spam","other") else listOf("incorrect_disposition","safety_context","other")
+                choices.forEach{choice->
+                    FilterChip(selected=(if(reporting)reason else appeal)==choice,
+                        onClick={if(reporting)reason=choice else appeal=choice},label={Text(choice.replace('_',' '))})
+                }
+            }
+            if(queue.isEmpty()){
+                Text("Other members’ messages in the current view")
+                messages.filterNot{it.own}.forEach{m->
+                    Text(m.sender+" · "+m.text)
+                    TextButton(enabled=!busy,onClick={pending=SafetyAction("/messages/"+m.id+"/report",JSONObject().put("reason",reason),"reported","Report this message for "+reason+"?")}){Text("Report message")}
+                }
+            }
+            rows.forEach{row->
+                val id=row.getString(if(queue=="appeals")"reportId" else "id")
+                val path="/moderation/$queue/$id"
+                val outcome=if(row.isNull("outcome"))"pending" else row.getString("outcome")
+                Text(java.util.Date(row.getLong("created")).toString()+" · "+row.optString("reportReason")+" "+row.getString("reason").replace('_',' ')+" · "+outcome)
+                if(!row.isNull("text"))Text(row.getString("text"))
+                if(queue=="my-reports"){
+                    if(row.optBoolean("appealed"))Text("Appeal: "+if(row.isNull("appealOutcome"))"pending" else row.getString("appealOutcome"))
+                    else if(outcome=="dismissed")TextButton(enabled=!busy,onClick={pending=SafetyAction(path+"/appeal",JSONObject().put("reason",appeal),"appealed","Appeal this decision?")}){Text("Appeal decision")}
+                }else if(outcome=="pending"){
+                    listOf("upheld","dismissed").forEach{decision->
+                        TextButton(enabled=!busy,onClick={pending=SafetyAction(path+"/decision",JSONObject().put("outcome",decision),"recorded","Record "+decision+"?")}){Text(if(decision=="upheld")"Uphold" else "Dismiss")}
+                    }
+                }
+            }
+        }
+    })
+    pending?.let{action->
+        AlertDialog(onDismissRequest={pending=null},title={Text(action.title)},text={Text("This action will be recorded.")},
+            confirmButton={TextButton(onClick={submit(action)}){Text("Confirm")}},
+            dismissButton={TextButton(onClick={pending=null}){Text("Cancel")}})
+    }
 }

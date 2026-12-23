@@ -1092,6 +1092,7 @@ private struct LiveInstitutionThread:View {
     @State private var retryText=""
     @State private var showSubgroups=false
     @State private var showMembers=false
+    @State private var showSafety=false
     @State private var unavailable=""
     @State private var showUnavailable=false
     @Environment(\.openURL) private var openCameraSettings
@@ -1200,6 +1201,7 @@ private struct LiveInstitutionThread:View {
                 Menu{
                     if room.id.hasPrefix("community-"){Button("Groups",systemImage:"person.3"){showSubgroups=true}}
                     if room.id.hasPrefix("community-"){Button("Members & admins",systemImage:"person.2"){showMembers=true}}
+                    if loaded && !room.id.hasPrefix("community-"){Button("Room safety",systemImage:"shield"){showSafety=true}}
                     Button("Search messages",systemImage:"magnifyingglass"){showMessageSearch.toggle();if !showMessageSearch{messageSearch=""}}
                     Button("Mute notifications",systemImage:"bell.slash"){placeholder("Mute notifications")}
                 }label:{Image(systemName:"ellipsis").rotationEffect(.degrees(90)).frame(width:44,height:44)}.accessibilityLabel("Chat menu")
@@ -1346,6 +1348,9 @@ private struct LiveInstitutionThread:View {
         }
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
+        .onChange(of: token){ _, _ in showSafety=false }
+        .onChange(of: room.id){ _, _ in showSafety=false }
+        .sheet(isPresented:$showSafety){RoomSafetyView(room:room,token:token,messages:visibleMessages).id(room.id+room.role)}
         .onDisappear { cameraRequest?.cancel(); cameraRequest=nil }
         .onChange(of: accessDenied) { _, denied in
             if denied { cameraRequest?.cancel(); cameraRequest=nil; showCamera=false; cameraSettingsSuggested=false }
@@ -1405,7 +1410,7 @@ private struct LiveInstitutionThread:View {
                     if Task.isCancelled{return}
                     online=false;photoTestEnabled=false;videoSendEnabled=false;pollsReady=false
                     if let e=error as? LiveError,[401,403,404].contains(e.status ?? 0){
-                        messages=[];loaded=false;accessDenied=true;polls=[:];photoIDs=[];photoTypes=[:];mediaQueue=[];LiveMediaOutbox.clearRoom(token,room.id)
+                        showSafety=false;messages=[];loaded=false;accessDenied=true;polls=[:];photoIDs=[];photoTypes=[:];mediaQueue=[];LiveMediaOutbox.clearRoom(token,room.id)
                         LiveRoomCache.remove(token:token,key:"messages/"+room.id)
                         status="Chat access unavailable. Check your membership or sign in again."
                     }else{
@@ -3472,4 +3477,135 @@ private struct PrimaryInstitutionSettingView:View{
   }catch{if !Task.isCancelled{status="Primary institution unavailable. Retry to load the directory."}}
  }
  @MainActor private func save() async{busy=true;defer{busy=false};do{let v:Selection=try await liveRequest(path,["primaryInstitutionId":selected],token:token);saved=v.primaryInstitution;status="Primary institution saved."}catch{status="Unable to save institution."}}
+}
+
+private struct RoomSafetyView: View {
+    let room: InstitutionRoomRecord
+    let token: String
+    let messages: [InstitutionRoomMessage]
+    @Environment(\.dismiss) private var dismiss
+    private struct Record: Decodable {
+        let id: String?
+        let reportId: String?
+        let created: Int64
+        let reason: String
+        let reportReason, text, outcome, appealOutcome: String?
+        let appealed: Bool?
+        var key: String { id ?? reportId ?? "" }
+    }
+    private struct Response: Decodable {
+        let reports, appeals: [Record]?
+        let reported, appealed, recorded: Bool?
+    }
+    private struct Action: Identifiable {
+        let id = UUID()
+        let title, path, key, value: String
+    }
+    @State private var pending: Action?
+    @State private var rows: [Record] = []
+    @State private var queue = ""
+    @State private var reason = "safety"
+    @State private var appeal = "incorrect_disposition"
+    @State private var notice = ""
+    @State private var busy = false
+    private var root: String { "/v1/rooms/"+room.id }
+
+    @MainActor private func load(_ name: String) {
+        guard !busy else { return }
+        queue = name
+        rows = []
+        notice = ""
+        guard !name.isEmpty else { return }
+        busy = true
+        Task {
+            defer { busy = false }
+            do {
+                let result: Response = try await liveRequest(root+"/moderation/"+name,token:token)
+                guard let list = name == "appeals" ? result.appeals : result.reports else { throw URLError(.badServerResponse) }
+                rows = list.filter { !$0.key.isEmpty }
+                if rows.isEmpty { notice = "No records." }
+            } catch { notice = "Queue unavailable. Check access and retry." }
+        }
+    }
+    @MainActor private func submit(_ action: Action) {
+        guard !busy else { return }
+        busy = true
+        rows = []
+        Task {
+            defer { busy = false }
+            do {
+                let result: Response = try await liveRequest(root+action.path,[action.key:action.value],token:token)
+                let ack = action.key == "outcome" ? result.recorded : (action.path.hasSuffix("/appeal") ? result.appealed : result.reported)
+                guard ack == true else { throw URLError(.badServerResponse) }
+                notice = "Recorded. Open the queue to refresh."
+            } catch { notice = "Could not confirm. Refresh before retrying." }
+        }
+    }
+
+    @ViewBuilder private func record(_ row: Record) -> some View {
+        let path = "/moderation/"+queue+"/"+row.key
+        Section {
+            Text(Date(timeIntervalSince1970:Double(row.created)/1000).formatted())
+            Text([row.reportReason, row.reason, row.outcome ?? "pending"].compactMap{$0}.joined(separator:" · ").replacingOccurrences(of:"_",with:" "))
+            if let text=row.text { Text(text) }
+            if queue == "my-reports" {
+                if row.appealed == true { Text("Appeal: "+(row.appealOutcome ?? "pending")) }
+                else if row.outcome == "dismissed" {
+                    Button("Appeal decision") { pending = Action(title:"Appeal this decision?",path:path+"/appeal",key:"reason",value:appeal) }
+                }
+            } else if row.outcome == nil {
+                ForEach(["upheld","dismissed"],id:\.self) { value in
+                    Button(value == "upheld" ? "Uphold" : "Dismiss") {
+                        pending = Action(title:"Record "+value+"?",path:path+"/decision",key:"outcome",value:value)
+                    }
+                }
+            }
+        }
+    }
+
+    var body: some View {
+        NavigationStack {
+            List {
+                Text("Reports are private. Decisions do not remove messages. To block a contact, open their profile.")
+                Button("Report a message") { load("") }
+                Button("My reports") { load("my-reports") }
+                if room.role == "administrator" {
+                    Button("Review reports") { load("reports") }
+                    Button("Review appeals") { load("appeals") }
+                }
+                if busy { ProgressView() } else if !notice.isEmpty { Text(notice) }
+                if queue.isEmpty {
+                    Picker("Report reason",selection:$reason) {
+                        ForEach(["safety","harassment","spam","other"],id:\.self) { Text($0) }
+                    }
+                    Section("Other members’ messages in the current view") {
+                        ForEach(messages.filter{!$0.own}) { message in
+                            VStack(alignment:.leading) {
+                                Text(message.senderName+" · "+message.text)
+                                Button("Report message") {
+                                    pending = Action(title:"Report this message for "+reason+"?",path:"/messages/"+message.id+"/report",key:"reason",value:reason)
+                                }.buttonStyle(.bordered)
+                            }
+                        }
+                    }
+                } else {
+                    if queue == "my-reports" {
+                        Picker("Appeal reason",selection:$appeal) {
+                            Text("Incorrect decision").tag("incorrect_disposition")
+                            Text("Safety context").tag("safety_context")
+                            Text("Other").tag("other")
+                        }
+                    }
+                    ForEach(rows,id:\.key) { row in record(row) }
+                }
+            }
+            .disabled(busy)
+            .navigationTitle("Room safety")
+            .toolbar { ToolbarItem(placement:.cancellationAction) { Button("Close"){ dismiss() } } }
+            .alert(item:$pending) { action in
+                Alert(title:Text(action.title),message:Text("This action will be recorded."),
+                      primaryButton:.default(Text("Confirm")){ submit(action) },secondaryButton:.cancel())
+            }
+        }
+    }
 }

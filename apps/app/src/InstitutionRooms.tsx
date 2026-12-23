@@ -256,7 +256,7 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
  }
  function reply(m:RoomMessage){setDraft(v=>'> '+m.senderName.slice(0,100)+': '+m.text.slice(0,350).replace(/\n/g,' ')+'\n\n'+v);setActionMessage(null)}
  if(profileMessage)return <section className="schoolday-public-profile-page"><button type="button" className="schoolday-profile-back" onClick={()=>{setProfileMessage(null);setProfile(null)}}>‹ Back to chat</button><h2>Public profile</h2>{profile?<PublicProfileContent name={profile.fullName} rank={profile.rank} points={profile.points} visible={profile.publicProfile} friendActions={friendControls}/>:<p role="status">{profileStatus}</p>}</section>;
- return <><div className="schoolday-thread-tools"><input type="search" aria-label="Search recent messages" placeholder="Search recent messages" value={messageSearch} maxLength={160} onChange={e=>changeRoomSearch(e.target.value)} aria-describedby="room-search-scope"/><button type="button" disabled={busy||!messageSearch.trim()||roomQuery===messageSearch.trim()} onClick={searchWholeRoom}>Search entire room</button><small id="room-search-scope">{roomQuery===null?'Matching loaded messages':'Searching room history'}</small>{hidden.length>0&&<button type="button" onClick={()=>setHidden([])}>Restore hidden</button>}</div><div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div>{room.classNoticeCandidate===true&&<PinnedClassNotice roomId={room.id} token={token} request={request} visible={loaded} suppressedIds={[...hidden,...removedNoticeIds]}/>}<div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
+ return <><div className="schoolday-thread-tools">{loaded&&!room.id.startsWith("community-")&&<RoomSafety key={JSON.stringify([room.id,room.role])} room={room} messages={visibleMessages} request={request} token={token}/>}<input type="search" aria-label="Search recent messages" placeholder="Search recent messages" value={messageSearch} maxLength={160} onChange={e=>changeRoomSearch(e.target.value)} aria-describedby="room-search-scope"/><button type="button" disabled={busy||!messageSearch.trim()||roomQuery===messageSearch.trim()} onClick={searchWholeRoom}>Search entire room</button><small id="room-search-scope">{roomQuery===null?'Matching loaded messages':'Searching room history'}</small>{hidden.length>0&&<button type="button" onClick={()=>setHidden([])}>Restore hidden</button>}</div><div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div>{room.classNoticeCandidate===true&&<PinnedClassNotice roomId={room.id} token={token} request={request} visible={loaded} suppressedIds={[...hidden,...removedNoticeIds]}/>}<div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
  {error&&<p role="status">{error}</p>}{pollError&&<p role="status">{pollError}</p>}
  {loaded&&!messages.length&&<p className="live-thread-empty">No messages yet.</p>}
  {messageSearch&&loaded&&!visibleMessages.length&&<p className="live-thread-empty">{roomQuery===null?'No matching recent messages.':'No matching room messages.'}</p>}
@@ -312,4 +312,75 @@ export function InstitutionGroupsPage({roomId,token,request,onBack,onOpen}:{room
 export function PublicProfileContent({name,rank,points,visible,friendActions}:{name:string;rank?:number;points?:number;visible:boolean;friendActions?:ReactNode}){
  const initials=name.trim().split(/\s+/).slice(0,2).map(s=>s.slice(0,1)).join('').toUpperCase();
  return <div className="schoolday-public-profile-content"><div className="schoolday-profile-cover" aria-hidden="true"/><div className="schoolday-profile-avatar" aria-hidden="true">{initials}</div><div className="schoolday-profile-identity"><h2>{name}</h2><p>Schoolday member</p></div>{friendActions}<section className="schoolday-profile-details"><h3>Details</h3>{visible&&rank!==undefined&&points!==undefined?<><p>Rank {rank}</p><p>{points.toLocaleString()} activity points</p></>:<p>Other profile details are private.</p>}</section></div>
+}
+
+type SafetyRow={id?:string;reportId?:string;text?:string;reason:string;reportReason?:string;outcome?:string;appealed?:boolean;appealOutcome?:string;created:number};
+type SafetyQueue='my-reports'|'reports'|'appeals';
+function RoomSafety({room,messages,request,token}:{room:Room;messages:readonly RoomMessage[];request:Request;token:string}){
+ const dialog=useRef<HTMLDialogElement>(null);
+ const [open,setOpen]=useState(false);
+ useEffect(()=>{dialog.current?.close();reset();setOpen(false)},[token]);
+ const [queue,setQueue]=useState<SafetyQueue|null>(null);
+ const [rows,setRows]=useState<SafetyRow[]>([]);
+ const [busy,setBusy]=useState(false),[notice,setNotice]=useState('');
+ const [reason,setReason]=useState('safety'),[appeal,setAppeal]=useState('incorrect_disposition');
+ const root='/v1/rooms/'+encodeURIComponent(room.id);
+ const generation=useRef(0);
+ function reset(){
+  generation.current++;setBusy(false);setRows([]);setQueue(null);setNotice('');
+ }
+ async function load(q:SafetyQueue){
+  const id=++generation.current;
+  setQueue(q);setRows([]);setBusy(true);setNotice('');
+  try{
+   const result=await request<{reports?:SafetyRow[];appeals?:SafetyRow[]}>(root+'/moderation/'+q,undefined,token);
+   if(id!==generation.current)return;
+   const items=q==='appeals'?result.appeals:result.reports;
+   if(!items)throw Error();
+   setRows(items);if(!items.length)setNotice('No records.');
+  }catch{if(id===generation.current)setNotice('Queue unavailable. Check access and retry.')}
+  finally{if(id===generation.current)setBusy(false)}
+ }
+ async function submit(path:string,body:object,ack:string,label:string){
+  if(busy||!window.confirm(label+'? This action will be recorded.'))return;
+  const id=++generation.current;
+  setBusy(true);setNotice('');
+  try{
+   const result=await request<Record<string,boolean>>(root+path,body,token);
+   if(result[ack]!==true)throw Error();
+   if(id===generation.current){setRows([]);setQueue(null);setNotice('Recorded. Open the queue to refresh.')}
+  }catch{if(id===generation.current){setRows([]);setNotice('Could not confirm. Refresh before retrying.')}}
+  finally{if(id===generation.current)setBusy(false)}
+ }
+ return <><button type="button" onClick={()=>{setOpen(true);dialog.current?.showModal()}}>Room safety</button>
+ <dialog ref={dialog} aria-label="Room safety" onClose={()=>{reset();setOpen(false)}} style={{maxWidth:'min(92vw, 38rem)',maxHeight:'80vh',overflow:'auto',overflowWrap:'anywhere'}}>
+  <button type="button" onClick={()=>dialog.current?.close()}>Close</button>
+  <h2>Room safety</h2><p>Reports are private. Decisions do not remove messages. To block a contact, open their profile.</p>
+  {open&&<fieldset disabled={busy} style={{minWidth:0}}>
+   <button type="button" onClick={reset}>Report a message</button>
+   <button type="button" onClick={()=>void load('my-reports')}>My reports</button>
+   {room.role==='administrator'&&<><button type="button" onClick={()=>void load('reports')}>Review reports</button>
+    <button type="button" onClick={()=>void load('appeals')}>Review appeals</button></>}
+   <p role="status">{busy?'Working…':notice}</p>
+   {!queue?<><label>Report reason <select value={reason} onChange={e=>setReason(e.target.value)}>
+    {['safety','harassment','spam','other'].map(r=><option key={r}>{r}</option>)}</select></label>
+    <p>Other members’ messages in the current view</p>
+    {messages.filter(m=>!m.own).map(m=><article key={m.id}><p>{m.senderName} · {m.text}</p>
+     <button type="button" onClick={()=>void submit('/messages/'+encodeURIComponent(m.id)+'/report',{reason},'reported','Report this message for '+reason)}>Report message</button></article>)}
+   </>:<>
+    {queue==='my-reports'&&<label>Appeal reason <select value={appeal} onChange={e=>setAppeal(e.target.value)}>
+     <option value="incorrect_disposition">Incorrect decision</option><option value="safety_context">Safety context</option><option value="other">Other</option></select></label>}
+    {rows.map(r=>{
+     const id=r.id||r.reportId;if(!id)return null;
+     const path='/moderation/'+queue+'/'+encodeURIComponent(id);
+     return <article key={id}><p>{new Date(r.created).toLocaleString()} · {r.reportReason} {r.reason.replaceAll('_',' ')} · {r.outcome||'pending'}</p>
+      {r.text&&<p>{r.text}</p>}
+      {queue==='my-reports'?(r.appealed?<p>Appeal: {r.appealOutcome||'pending'}</p>:r.outcome==='dismissed'&&
+       <button type="button" onClick={()=>void submit(path+'/appeal',{reason:appeal},'appealed','Appeal this decision')}>Appeal decision</button>):
+       !r.outcome&&['upheld','dismissed'].map(outcome=><button key={outcome} type="button" onClick={()=>void submit(path+'/decision',{outcome},'recorded','Record '+outcome)}>{outcome==='upheld'?'Uphold':'Dismiss'}</button>)}
+     </article>
+    })}
+   </>}
+  </fieldset>}
+ </dialog></>
 }
