@@ -4300,7 +4300,7 @@
       "area": "Community",
       "title": "Group templates, cohorts and academic sessions",
       "priority": "P0",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-002",
         "SD-003",
@@ -4310,30 +4310,70 @@
       "acceptance": "Add additive migrations and stable institution-scoped template, cohort and session IDs; unique purpose keys; session isolation, audit and transactional authorization, preserve existing community rooms. Provide canonical parent institution identity and subgroup/session display name for authorized notification delivery; isolate historical cohorts and membership.",
       "evidence": [
         "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending.",
-        "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
+        "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished.",
+        "dd0a7194d5ffd15cb1afa28b3ffbc955695f3ed3 adds migration 033, institution-scoped template purpose uniqueness, stable session and cohort IDs, transactional membership checks and audit events. Preserves legacy rooms and attaches session labels only to authorized subgroup notifications with parent branding.",
+        "Local API 188/188, PostgreSQL 20/20 and web 155/155 passed. API and web builds, migration mirror and schema generation check passed. HTTP tests covered concurrent creation, separate membership, close and read-only history, inbox privacy and audit. Upgrade fixture checked cross-institution constraints. Exact-main API 51326660089, database 51326660203, web 51326660068, Android and iOS 51326660128, scheduler 51326660270 passed. No release authorization."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "implementationReview": "Development checks passed. Existing web, Android and iOS create and display sessions using room IDs. Extra catalogue IDs are additive and notification titles are composed server-side. Live migration and physical-device acceptance unverified. Progression tracked separately under SD-073.",
       "execution": {
         "schema": 1,
         "taskId": "SD-070",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T11:52:37.000Z",
+        "endedAt": "2026-12-23T12:07:18.381Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T11:52:37.000Z",
+        "lastAttemptStartedAt": "2026-12-23T11:52:37.000Z",
+        "lastAttemptEndedAt": "2026-12-23T12:07:18.381Z",
+        "attemptStatus": "completed",
+        "developmentPlan": {
+          "summary": "Keep room-based clients compatible and isolate historical cohorts.",
+          "steps": [
+            "Backfill stable institution-scoped records without moving members.",
+            "Serialize creation and audit group mutations in the same transaction.",
+            "Use authorized room session labels in shared notification presentation."
+          ]
+        },
+        "testPlan": {
+          "platform": "Android + iOS + web + API",
+          "independentRegression": true,
+          "requiredChecks": [
+            "PostgreSQL upgrade and cross-institution rejection",
+            "HTTP create, join, close and inbox checks",
+            "API and web tests and builds",
+            "Exact main API, database, web, Android, iOS and scheduler"
+          ]
+        },
+        "testErrorLogs": [],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "dd0a7194d5ffd15cb1afa28b3ffbc955695f3ed3",
+            "recordedAt": "2026-12-23T12:07:18.381Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "dd0a7194d5ffd15cb1afa28b3ffbc955695f3ed3",
         "appArea": "Community",
         "taskSummary": "Group templates, cohorts and academic sessions"
-      }
+      },
+      "implementationStatus": "completed"
     },
     {
       "id": "SD-071",
