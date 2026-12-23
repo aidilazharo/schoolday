@@ -38,7 +38,7 @@ export async function connectRoute({path,req,res,user,pool,one,body,transaction,
    const pref=await one(pool,'SELECT discoverable FROM connect_preferences WHERE user_id=$1',[id]);
    const {rows}=await pool.query("SELECT c.id,c.requester_id=$1 AS outgoing,c.status,u.name,u.id AS peer_id,u.email AS peer_email FROM connect_contacts c JOIN users u ON u.id=CASE WHEN c.requester_id=$1 THEN c.recipient_id ELSE c.requester_id END WHERE (c.requester_id=$1 OR c.recipient_id=$1) AND (c.status='accepted' OR (c.status='pending' AND c.created>$2)) ORDER BY c.created DESC LIMIT 200",[id,now-30*DAY]);
    const contacts=[];for(const r of rows){if(await friendPairAllowed(pool,one,user,{id:r.peer_id,email:r.peer_email},policy))contacts.push({id:r.id,outgoing:r.outgoing,status:r.status,name:r.name});}
-   return send(res,200,{discoverable:adult&&pref?.discoverable===true,contacts});
+   return send(res,200,{canInvite:adult,discoverable:adult&&pref?.discoverable===true,contacts});
   }
   if(op==='meetings'){
    const {rows}=await pool.query("SELECT m.id,m.contact_id AS contact,m.title,m.starts,m.duration,m.status,m.organizer_id=$1 AS outgoing,u.name,CASE WHEN m.status='accepted' THEN m.url ELSE NULL END AS url FROM connect_meetings m JOIN connect_contacts c ON c.id=m.contact_id AND c.status='accepted' JOIN users u ON u.id=CASE WHEN c.requester_id=$1 THEN c.recipient_id ELSE c.requester_id END WHERE (c.requester_id=$1 OR c.recipient_id=$1) AND lower(u.email)=ANY($2::text[]) AND m.starts+m.duration*60000>$3 ORDER BY m.starts LIMIT 100",[id,verified,now-7*DAY]);

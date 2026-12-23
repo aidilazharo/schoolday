@@ -22,7 +22,7 @@ const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hm
     if(token!=='fixture-contact-session')throw Error('Unexpected session');
     if(path==='/v1/auth/me/connect/contacts'&&!body){
      const read=++reads;
-     const current={discoverable,contacts:[{id:'fixture-contact',outgoing:true,status:'accepted',name:'Fictional Friend'}]};
+     const current={canInvite:true,discoverable,contacts:[{id:'fixture-contact',outgoing:true,status:'accepted',name:'Fictional Friend'}]};
      if(read===2)await new Promise(resolve=>{hold=()=>{hold=null;resolve()}});
      if(failNext){failNext=false;throw Error('Contacts temporarily unavailable.')}
      return current;
@@ -30,6 +30,7 @@ const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hm
     if(path==='/v1/auth/me/connect/preferences'&&typeof body?.discoverable==='boolean'){
      writes.push(body);discoverable=body.discoverable;return {ok:true};
     }
+    if(path==='/v1/auth/me/connect/invite'){writes.push(body);return {ok:true}}
     throw Error('Unexpected request '+path);
    }
    createRoot(document.getElementById('root')).render(createElement(LiveConnect,{mode:'contacts',token:'fixture-contact-session',request,onBack:()=>{}}));
@@ -44,6 +45,12 @@ try{
  const page=await browser.newPage({serviceWorkers:'block'});
  await page.route('**/*',route=>new URL(route.request().url()).origin===url.origin?route.continue():route.abort());
  await page.clock.install();
+ await page.addInitScript(()=>Object.defineProperty(navigator,'contacts',{value:{
+  select:async(fields,options)=>{
+   window.selection={fields,options};
+   return window.fixtureSelection;
+  }
+ }}));
  await page.goto(url.href);
  const option=page.getByRole('checkbox',{name:'Allow contact invitations by email'});
  await option.waitFor();
@@ -72,6 +79,20 @@ try{
  assert.equal(await page.getByLabel('Member email',{exact:true}).inputValue(),'draft-only@example.invalid');
  assert.equal(await page.getByLabel('Search contacts',{exact:true}).inputValue(),'Fictional');
  assert.deepEqual(await page.evaluate(()=>window.fixtureContacts.writes),[{discoverable:true},{discoverable:false}]);
+ const choose=page.getByRole('button',{name:'Choose one email'});
+ const email=page.getByLabel('Member email',{exact:true});
+ await page.evaluate(()=>{window.fixtureSelection=[{email:['first@example.invalid','second@example.invalid']}]});
+ await choose.click();
+ await page.getByText('Enter one member email manually.').waitFor();
+ assert.equal(await email.inputValue(),'draft-only@example.invalid');
+ await page.evaluate(()=>{window.fixtureSelection=[{email:['selected@example.invalid'],name:['Private'],tel:['123']}]});
+ await choose.click();
+ await page.waitForFunction(()=>document.querySelector('input[type=email]').value==='selected@example.invalid');
+ assert.deepEqual(await page.evaluate(()=>window.selection),{fields:['email'],options:{multiple:false}});
+ assert.equal(await page.evaluate(()=>window.fixtureContacts.writes.length),2);
+ await page.getByRole('button',{name:'Send request'}).click();
+ await page.getByText(/Request submitted/).waitFor();
+ assert.deepEqual(await page.evaluate(()=>window.fixtureContacts.writes.slice(2)),[{email:'selected@example.invalid'}]);
  console.log('Contact settings: delayed lists cannot revert saved discoverability and failed refresh does not resend an opt-out.');
 }finally{
  await browser?.close();

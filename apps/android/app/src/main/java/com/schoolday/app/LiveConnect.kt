@@ -1,4 +1,12 @@
 package com.schoolday.app
+import android.app.Activity
+import android.content.Intent
+import android.provider.ContactsContract
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.ui.platform.LocalContext
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
@@ -19,9 +27,30 @@ private const val root="/v1/auth/me/connect/"
  val scope=rememberCoroutineScope();val uri=LocalUriHandler.current
  var contacts by remember(token){mutableStateOf(emptyList<JSONObject>())};var meetings by remember(token){mutableStateOf(emptyList<JSONObject>())};var discover by remember(token){mutableStateOf(false)}
  var ready by remember(token){mutableStateOf(false)};var busy by remember(token){mutableStateOf(false)};var status by remember(token){mutableStateOf("")}
- var email by remember{mutableStateOf("")};var search by remember{mutableStateOf("")};var contact by remember{mutableStateOf("")};var title by remember{mutableStateOf("")};var start by remember{mutableStateOf("")};var duration by remember{mutableStateOf("60")};var link by remember{mutableStateOf("")};var meetingId by remember{mutableStateOf(UUID.randomUUID().toString())}
+ var email by remember(token){mutableStateOf("")};var search by remember{mutableStateOf("")};var contact by remember{mutableStateOf("")};var title by remember{mutableStateOf("")};var start by remember{mutableStateOf("")};var duration by remember{mutableStateOf("60")};var link by remember{mutableStateOf("")};var meetingId by remember{mutableStateOf(UUID.randomUUID().toString())}
+ var canInvite by remember(token){mutableStateOf(false)}
+ val resolver=LocalContext.current.contentResolver
+ val fallback="Enter one member email manually."
+ val picker=rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()){result->
+  val selected=result.data?.data
+  if(result.resultCode==Activity.RESULT_OK && canInvite && selected!=null){
+   scope.launch{
+    val address=try{
+     withContext(Dispatchers.IO){
+      if(selected.scheme!="content" || selected.authority!=ContactsContract.AUTHORITY) null
+      else resolver.query(selected,arrayOf(ContactsContract.CommonDataKinds.Email.ADDRESS),null,null,null)?.use{cursor->
+       if(cursor.count==1 && cursor.moveToFirst()) cursor.getString(0) else null
+      }
+     }
+    }catch(e:CancellationException){throw e}catch(_:Exception){null}
+    if(canInvite && !busy){
+     if(address!=null && address.length<=254 && address.contains("@")) email=address else status=fallback
+    }
+   }
+  }
+ }
  val fmt=DateTimeFormatter.ofPattern("uuuu-MM-dd HH:mm").withResolverStyle(java.time.format.ResolverStyle.STRICT)
- suspend fun load(){val a=LiveTransport.request(root+"contacts",token=token);val arr=a.getJSONArray("contacts");contacts=(0 until arr.length()).map{arr.getJSONObject(it)};discover=a.optBoolean("discoverable");if(mode=="Calls"){val m=LiveTransport.request(root+"meetings",token=token).getJSONArray("meetings");meetings=(0 until m.length()).map{m.getJSONObject(it)}};ready=true}
+ suspend fun load(){val a=LiveTransport.request(root+"contacts",token=token);val arr=a.getJSONArray("contacts");contacts=(0 until arr.length()).map{arr.getJSONObject(it)};canInvite=a.optBoolean("canInvite");if(!canInvite)email="";discover=a.optBoolean("discoverable");if(mode=="Calls"){val m=LiveTransport.request(root+"meetings",token=token).getJSONArray("meetings");meetings=(0 until m.length()).map{m.getJSONObject(it)}};ready=true}
  fun act(op:String,b:JSONObject,after:()->Unit={}){if(busy||!ready)return;busy=true;scope.launch{try{LiveTransport.request(root+op,b,token);after();load();status=if(op=="invite")"Request submitted for eligible discoverable members." else "Saved."}catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Action unavailable"}finally{busy=false}}}
  LaunchedEffect(token,mode){while(true){try{if(!busy)load()}catch(e:CancellationException){throw e}catch(e:Exception){ready=false;contacts=emptyList();meetings=emptyList();status=e.message?:"Connect unavailable"};kotlinx.coroutines.delay(30000)}}
  Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(8.dp)){
@@ -31,8 +60,16 @@ private const val root="/v1/auth/me/connect/"
   if(status.isNotBlank())Text(status)
   if(ready){
    if(mode=="Friends"){
+    if(canInvite){
+    Text("Review one email before sending. Send request submits that email for matching and shares your display name with the eligible recipient.")
+    TextButton(enabled=!busy,onClick={
+     try{picker.launch(Intent(Intent.ACTION_PICK).setType(ContactsContract.CommonDataKinds.Email.CONTENT_TYPE))}
+     catch(_:android.content.ActivityNotFoundException){status=fallback}
+     catch(_:SecurityException){status=fallback}
+    }){Text("Choose one email")}
     Row{Switch(discover,{act("preferences",JSONObject().put("discoverable",it))},enabled=!busy);Text("Allow invitations by email")}
     OutlinedTextField(email,{email=it.take(254)},label={Text("Member email")});Button(enabled=!busy&&email.contains("@"),onClick={act("invite",JSONObject().put("email",email)){email=""}}){Text("Send request")}
+    }
     OutlinedTextField(search,{search=it},label={Text("Search contacts")})
     contacts.filter{it.optString("name").contains(search,true)}.forEach{c->val id=c.getString("id");Card(Modifier.fillMaxWidth()){Column(Modifier.padding(8.dp)){Text(c.getString("name"));Text(if(c.getString("status")=="accepted")"Connected" else if(c.optBoolean("outgoing"))"Request sent" else "Incoming request")
       if(c.getString("status")=="pending"&&!c.optBoolean("outgoing")){TextButton(enabled=!busy,onClick={act("contact",JSONObject().put("id",id).put("action","accept"))}){Text("Accept")};TextButton(enabled=!busy,onClick={act("contact",JSONObject().put("id",id).put("action","decline"))}){Text("Decline")}}

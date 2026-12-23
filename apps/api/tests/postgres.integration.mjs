@@ -166,6 +166,7 @@ test('PostgreSQL contact discovery requires unambiguous adults, opt-in and an un
   process.env[adults]=[a.user.email,b.user.email].join(',');
   process.env[students]='{}';
   const connect=(actor,op,data)=>call('/v1/auth/me/connect/'+op,data,actor.token);
+  assert.equal((await connect(a,'contacts')).data.canInvite,true);
   const invite=()=>connect(a,'invite',{email:b.user.email});
   const list=async actor=>(await connect(actor,'contacts')).data.contacts;
   const receipt={status:200,data:{ok:true}};

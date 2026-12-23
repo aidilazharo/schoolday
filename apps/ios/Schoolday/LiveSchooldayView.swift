@@ -1,4 +1,6 @@
 import SwiftUI
+import ContactsUI
+import Contacts
 import AVKit
 import AVFoundation
 import StoreKit
@@ -3287,9 +3289,34 @@ private struct ProfileAvatarView:View{
     @MainActor private func remove() async{busy=true;defer{busy=false};do{let _:LiveOK=try await liveRequest(path,["action":"remove"],token:token);await load();status="Photo removed."}catch{status="Unable to remove photo."}}
 }
 
+private struct SingleEmailPicker: UIViewControllerRepresentable {
+ let selected: (String?) -> Void
+ func makeCoordinator() -> Coordinator { Coordinator(selected) }
+ func makeUIViewController(context: Context) -> CNContactPickerViewController {
+  let picker = CNContactPickerViewController()
+  picker.delegate = context.coordinator
+  picker.displayedPropertyKeys = [CNContactEmailAddressesKey]
+  picker.predicateForEnablingContact = NSPredicate(format: "emailAddresses.@count > 0")
+  picker.predicateForSelectionOfContact = NSPredicate(value: false)
+  picker.predicateForSelectionOfProperty = NSPredicate(format: "key == %@", CNContactEmailAddressesKey)
+  return picker
+ }
+ func updateUIViewController(_ controller: CNContactPickerViewController, context: Context) {}
+ final class Coordinator: NSObject, CNContactPickerDelegate {
+  let selected: (String?) -> Void
+  init(_ selected: @escaping (String?) -> Void) { self.selected = selected }
+  func contactPickerDidCancel(_ picker: CNContactPickerViewController) { selected(nil) }
+  func contactPicker(_ picker: CNContactPickerViewController, didSelect property: CNContactProperty) {
+   selected(property.key == CNContactEmailAddressesKey ? property.value as? String : nil)
+  }
+ }
+}
+
 private struct LiveConnectView:View{
+ @State private var canInvite=false
+ @State private var choosingEmail=false
  struct Contact:Decodable,Identifiable{let id:String;let outgoing:Bool;let status:String;let name:String}
- struct Contacts:Decodable{let contacts:[Contact];let discoverable:Bool}
+ struct Contacts:Decodable{let contacts:[Contact];let discoverable:Bool;let canInvite:Bool?}
  struct Meeting:Decodable,Identifiable{let id:String;let title:String;let starts:Int64;let duration:Int;let status:String;let outgoing:Bool;let name:String;let url:URL?}
  struct Meetings:Decodable{let meetings:[Meeting]}
  let mode:String;let token:String;let onBack:()->Void;let onPrivate:()->Void
@@ -3302,10 +3329,22 @@ private struct LiveConnectView:View{
    if mode=="Friends"{Section{Button("Private chat",systemImage:"lock.bubble",action:onPrivate)}}
    if ready{
     if mode=="Friends"{
+     if canInvite {
      Section("Add contact"){
+      Text("Review one email before sending. Send request submits that email for matching and shares your display name with the eligible recipient.")
+      Button("Choose one email"){choosingEmail=true}.disabled(busy)
+       .sheet(isPresented:$choosingEmail){
+        SingleEmailPicker { address in
+         choosingEmail=false
+         guard canInvite, !busy, let address else{return}
+         guard address.count<=254, address.contains("@") else{status="Enter one member email manually.";return}
+         email=address
+        }
+       }
       Toggle("Allow invitations by email",isOn:Binding(get:{discover},set:{act("preferences",["discoverable":$0])})).disabled(busy)
       TextField("Member email",text:$email).keyboardType(.emailAddress).textInputAutocapitalization(.never)
       Button("Send request"){act("invite",["email":email],after:{email=""})}.disabled(busy || !email.contains("@"))
+     }
      }
      Section("Contacts"){
       TextField("Search contacts",text:$search)
@@ -3335,7 +3374,7 @@ private struct LiveConnectView:View{
    Button("Refresh"){Task{await load()}}.disabled(busy)
   }.task(id:token+mode){while !Task.isCancelled{if !busy{await load()};do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}}}
  }
- @MainActor private func load() async{do{let a:Contacts=try await liveRequest(root+"contacts",token:token);let m:Meetings=mode=="Calls" ? try await liveRequest(root+"meetings",token:token):Meetings(meetings:[]);contacts=a.contacts;discover=a.discoverable;meetings=m.meetings;ready=true}catch{if !Task.isCancelled{contacts=[];meetings=[];ready=false;status=error.localizedDescription}}}
+ @MainActor private func load() async{do{let a:Contacts=try await liveRequest(root+"contacts",token:token);let m:Meetings=mode=="Calls" ? try await liveRequest(root+"meetings",token:token):Meetings(meetings:[]);contacts=a.contacts;canInvite=a.canInvite==true;if !canInvite{email="";choosingEmail=false};discover=a.discoverable;meetings=m.meetings;ready=true}catch{if !Task.isCancelled{contacts=[];meetings=[];ready=false;status=error.localizedDescription}}}
  @MainActor private func act(_ op:String,_ b:[String:Any],after:@escaping ()->Void={}){guard !busy,ready else{return};busy=true;Task{defer{busy=false};do{let _:LiveOK=try await liveRequest(root+op,b,token:token);after();status=op=="invite" ? "Request submitted for eligible discoverable members.":"Saved.";await load()}catch{status=error.localizedDescription}}}
 }
 
