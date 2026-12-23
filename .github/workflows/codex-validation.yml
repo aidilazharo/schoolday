@@ -99,6 +99,8 @@ jobs:
         with:
           persist-credentials: false
           fetch-depth: 0
+      - name: Install API video test dependency
+        run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
       - name: Verify exact candidate
         env:
           CANDIDATE_BASE: ${{ inputs.baseSha }}
