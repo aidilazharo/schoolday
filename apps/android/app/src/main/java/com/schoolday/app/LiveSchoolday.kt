@@ -709,7 +709,7 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
                 val next=if(cached!=null&&response.optBoolean("unchanged")&&response.optString("version")==cached.pack.getString("version"))cached.pack else response
                 require(InstitutionDirectoryCache.valid(next))
                 require(cached==null||cached.pack.optString("coverage")=="featured-only"||next.optString("coverage")!="featured-only")
-                if(next.optString("coverage")!="featured-only")pack=next
+                pack=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.forSearch(context,next)}
                 val saved=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.write(context,next)}
                 error=if(saved)"" else "Catalogue available for this session; local save failed."
             }

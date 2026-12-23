@@ -133,6 +133,10 @@ try{
    await search.fill('Fixture Community');
    const groupResult=sidebar.locator('.live-inline-directory').getByRole('button',{name:/FIXTURE COMMUNITY/});
    assert.ok(!(await groupResult.textContent()).includes('(FC)'));
+   // The partial response augments the local snapshot without hiding either source.
+   await search.fill('JBA0001');
+   await sidebar.locator('.live-inline-directory').getByRole('button',{name:/LUBOK/}).waitFor();
+   await search.fill('Fixture Community');
    await groupResult.click();
    // Joining is offline-first on web, Android and iOS: persist locally, then sync.
    await groupResult.getByText('school · Requested',{exact:true}).waitFor();

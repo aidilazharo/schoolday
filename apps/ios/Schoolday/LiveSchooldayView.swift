@@ -1679,8 +1679,10 @@ private enum InstitutionDirectoryCache {
     // Search only. No synthetic server version or freshness timestamp.
     private static let bundled = RegistrationPresentation.bundledInstitutions()
     static func searchable(_ pack:PublicInstitutionPack?) -> [PublicInstitution] {
-        guard let pack, pack.coverage != "featured-only" else { return bundled }
-        return pack.institutions
+        guard let pack else { return bundled }
+        if pack.coverage != "featured-only" { return pack.institutions }
+        let ids = Set(pack.institutions.map(\.id))
+        return pack.institutions + bundled.filter { !ids.contains($0.id) }
     }
     static func location() throws -> URL {
         let folder=try FileManager.default.url(for:.cachesDirectory,in:.userDomainMask,appropriateFor:nil,create:true)

@@ -8,9 +8,18 @@ import java.security.MessageDigest
 // Public catalogue only. Never store membership, chat content or credentials here.
 internal object InstitutionDirectoryCache {
     // Display only. Never use the bundle as a negotiated version or a cache write.
-    fun forSearch(context:Context, pack:JSONObject?):JSONObject =
-        if(pack != null && pack.optString("coverage") != "featured-only") pack
-        else JSONObject().put("coverage","local").put("institutions",org.json.JSONArray(RegistrationPresentation.bundled(context)))
+    fun forSearch(context:Context, pack:JSONObject?):JSONObject {
+        if(pack != null && pack.optString("coverage") != "featured-only") return pack
+        val rows=linkedMapOf<String,JSONObject>()
+        pack?.getJSONArray("institutions")?.let { featured ->
+            for(i in 0 until featured.length()){
+                val item=featured.getJSONObject(i)
+                rows[item.getString("id")]=item
+            }
+        }
+        for(item in RegistrationPresentation.bundled(context)) rows.getOrPut(item.getString("id")){item}
+        return JSONObject().put("coverage","local").put("institutions",org.json.JSONArray(rows.values))
+    }
 
     const val refreshMs=86400000L
     private const val maxBytes=20*1024*1024
