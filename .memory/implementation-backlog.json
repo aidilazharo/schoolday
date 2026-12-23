@@ -4396,7 +4396,8 @@
         "2026-12-19: synthetic Chromium verified that an initial or post-action web group-list failure can be retried without clearing search, showing a false empty state, or repeating a completed join. No real group membership or discovery policy was changed.",
         "Implemented open institution sub-group discovery, administrator creation, member self-join, and screens on all platforms using existing room membership. Private cohorts, academic lifecycle, membership management and new-release acceptance remain pending.",
         "Private subgroup invitations, member revocation, academic-session labels and read-only close implemented on API + iOS. Migration 019 and web/Android management screens, automated progression and verification pending.",
-        "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished."
+        "Added web/Android private group and session management alongside iOS, explicit re-invite after revocation, close/remove confirmation. Migration 019 and verification pending; automated progression and inactivity review remain unfinished.",
+        "6f2a0a3d056d04bc7441e1290a5930be47091dcb Groups clients use session-scoped, in-memory sync manifests. Browser regression covers removal and clearing on offline events."
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
@@ -4405,32 +4406,33 @@
         "schema": 1,
         "taskId": "SD-069",
         "startedAt": "2026-12-23T10:56:51.000Z",
-        "endedAt": "2026-12-23T17:01:22.000Z",
-        "attemptCount": 2,
+        "endedAt": "2026-12-23T17:13:49.000Z",
+        "attemptCount": 3,
         "attemptCountSince": "2026-12-23T10:56:51.000Z",
-        "lastAttemptStartedAt": "2026-12-23T16:50:46.000Z",
-        "lastAttemptEndedAt": "2026-12-23T17:01:22.000Z",
+        "lastAttemptStartedAt": "2026-12-23T17:04:09.000Z",
+        "lastAttemptEndedAt": "2026-12-23T17:13:49.000Z",
         "attemptStatus": "partial",
         "developmentPlan": {
-          "summary": "Reconcile subgroup catalogues without probing hidden IDs.",
+          "summary": "Use versioned subgroup discovery in each Groups screen.",
           "steps": [
-            "Reuse authorized list and permissions",
-            "Scope revisions by caller, parent and row content",
-            "Return ordered manifest, changed rows and removals"
+            "Scope memory to the active token and parent room",
+            "Apply the server manifest and remove revoked rows",
+            "Discard rows on refresh failure without durable storage"
           ]
         },
         "testPlan": {
-          "platform": "API and PostgreSQL",
+          "platform": "Web, Android, iOS and API",
           "independentRegression": true,
           "requiredChecks": [
-            "Validate bounds and account and parent separation",
-            "Verify revocation, closure and denial with authenticated synthetic HTTP",
-            "Run unit tests, build, PostgreSQL and exact-main development CI"
+            "Exercise Groups with synthetic sync responses and failed refresh",
+            "Check removal, unchanged rows, offline clearing and retry",
+            "Run builds, unit checks and exact-main CI"
           ]
         },
         "testErrorLogs": [
           "Local Unix sockets unavailable. Disposable PostgreSQL passed using loopback TCP.",
-          "Connect web, Android and iOS to sync with account, institution and session isolation, revoke cached access on denial, verify offline policy, cover all requested categories and main Chats search. Current snapshot covers the existing 200-row window."
+          "Connect web, Android and iOS to sync with account, institution and session isolation, revoke cached access on denial, verify offline policy, cover all requested categories and main Chats search. Current snapshot covers the existing 200-row window.",
+          "Main Chats search, full category coverage, native behavioral tests and offline authorization lifecycle including expiry and proactive revocation remain. Scope currently limited to the 200-row server window."
         ],
         "modelsUsed": [
           {
@@ -4466,17 +4468,31 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 3,
+            "sourceCommit": "6f2a0a3d056d04bc7441e1290a5930be47091dcb",
+            "recordedAt": "2026-12-23T17:13:49.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "7c02908db55c43c4ffbd4e922b5a7e0773c7f61e",
+        "latestTaskCommit": "6f2a0a3d056d04bc7441e1290a5930be47091dcb",
         "appArea": "Community",
         "taskSummary": "Institution sub-group discovery and search",
         "testResults": [
-          "190 API unit tests, API build and 22 migrated loopback PostgreSQL integration tests passed. Authenticated synthetic HTTP covered initial sync, unchanged rows, parent denial, private removal and closure replacement. Exact-source API, database, web development, Android, iOS and release scheduler checks passed."
+          "190 API unit tests, API build and 22 migrated loopback PostgreSQL integration tests passed. Authenticated synthetic HTTP covered initial sync, unchanged rows, parent denial, private removal and closure replacement. Exact-source API, database, web development, Android, iOS and release scheduler checks passed.",
+          "158 web and 190 API tests, web/API builds and 10 native source checks passed. Loopback Chromium exercised the real web Groups entry with synthetic retries, join, unchanged row, removal and offline clearing. Exact-main API, database, web, Android, iOS and both release scheduler jobs passed. No native runtime acceptance claimed."
         ]
       },
       "implementationStatus": "code_pending",
-      "remaining": "Connect web, Android and iOS to sync with account, institution and session isolation, revoke cached access on denial, verify offline policy, cover all requested categories and main Chats search. Current snapshot covers the existing 200-row window."
+      "remaining": "Main Chats search, full category coverage, native behavioral tests and offline authorization lifecycle including expiry and proactive revocation remain. Scope currently limited to the 200-row server window."
     },
     {
       "id": "SD-070",
