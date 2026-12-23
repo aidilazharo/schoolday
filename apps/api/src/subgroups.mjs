@@ -10,21 +10,28 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
  const match=/^\/v1\/rooms\/(community-[a-f0-9]{64})\/subgroups$/.exec(path);
  if(!match)return false;
  const parent=match[1],uid=user.id;
- const member=async db=>one(db,"SELECT m.role,r.institution_id FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$1 AND m.user_id=$2 AND m.active AND r.active AND r.community_group AND i.active",[parent,uid]);
+ const member=async (db,lock=false)=>one(db,"SELECT m.role,r.institution_id FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$1 AND m.user_id=$2 AND m.active AND r.active AND r.community_group AND i.active"+(lock?' FOR SHARE OF m':''),[parent,uid]);
  const me=await member(pool);if(!me)fail(404,'Group unavailable');
- const ready=await one(pool,"SELECT to_regclass('public.subgroup_details') IS NOT NULL AND to_regclass('public.subgroup_invites') IS NOT NULL AS ready",[]);if(!ready?.ready)fail(503,'Groups require migration 019');
+ const ready=await one(pool,`SELECT to_regclass('public.subgroup_details') IS NOT NULL AND to_regclass('public.subgroup_invites') IS NOT NULL AS ready,
+ to_regclass('public.subgroup_cohorts') IS NOT NULL AS cohorts`,[]);if(!ready?.ready)fail(503,'Groups require migration 019');
  const verified=new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean));
  const adult=verified.has(user.email?.toLowerCase());
  await rate('subgroups:'+uid,120);
  if(req.method==='GET'){
-  const {rows}=await pool.query("SELECT r.id,r.name,r.kind,COALESCE(m.active,false) AS joined,(SELECT count(*)::int FROM institution_room_members active_member WHERE active_member.room_id=r.id AND active_member.active) AS \"memberCount\",COALESCE(d.private,false) AS private,COALESCE(d.session,'') AS session,COALESCE(d.closed,false) AS closed,COALESCE(m.active AND m.role='administrator' AND $3,false) AS manage,EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2) AS invited FROM institution_rooms r JOIN institutions i ON i.id=r.institution_id AND i.active LEFT JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$2 LEFT JOIN subgroup_details d ON d.room_id=r.id WHERE r.institution_id=$1 AND r.active AND NOT r.community_group AND r.id LIKE 'subgroup-%' AND (NOT COALESCE(d.private,false) OR m.active OR EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2)) ORDER BY \"memberCount\" DESC,lower(r.name),r.id LIMIT 200",[me.institution_id,uid,adult]);
+  const ids=ready.cohorts?'c.id AS "cohortId",c.template_id AS "templateId",c.session_id AS "sessionId",':'';
+  const cohorts=ready.cohorts?'LEFT JOIN subgroup_cohorts c ON c.room_id=r.id AND c.institution_id=r.institution_id':'';
+  const {rows}=await pool.query(`SELECT r.id,r.name,r.kind,${ids}COALESCE(m.active,false) AS joined,(SELECT count(*)::int FROM institution_room_members active_member WHERE active_member.room_id=r.id AND active_member.active) AS "memberCount",COALESCE(d.private,false) AS private,COALESCE(d.session,'') AS session,COALESCE(d.closed,false) AS closed,COALESCE(m.active AND m.role='administrator' AND $3,false) AS manage,EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2) AS invited FROM institution_rooms r JOIN institutions i ON i.id=r.institution_id AND i.active LEFT JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$2 LEFT JOIN subgroup_details d ON d.room_id=r.id ${cohorts} WHERE r.institution_id=$1 AND r.active AND NOT r.community_group AND r.id LIKE 'subgroup-%' AND (NOT COALESCE(d.private,false) OR m.active OR EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2)) ORDER BY "memberCount" DESC,lower(r.name),r.id LIMIT 200`,[me.institution_id,uid,adult]);
   send(res,200,{groups:rows,canCreate:me.role==='administrator',canCreatePrivate:me.role==='administrator'&&adult,availableActivities:me.role==='administrator'?availableSchoolActivities(rows):[]});return true;
  }
  if(req.method!=='POST')fail(405,'Method not allowed');
  const b=await body(req);
  const result=await transaction(async db=>{
   await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',[parent]);
-  const m=await member(db);if(!m)fail(404,'Group unavailable');
+  const m=await member(db,true);if(!m)fail(404,'Group unavailable');
+  const audit=async (room,target=null)=>{
+   if(!ready.cohorts)return;
+   await db.query('INSERT INTO subgroup_events(room_id,actor_id,target_id,action) VALUES($1,$2,$3,$4)',[room,uid,target,b.action]);
+  };
   if(b.action==='create'){
    if(m.role!=='administrator')fail(403,'Institution group administrator required');
    const standard=typeof b.activity==='string'?schoolActivities.find(a=>a.name===b.activity):null;
@@ -42,11 +49,22 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
    await db.query('INSERT INTO institution_rooms(id,institution_id,name,kind,community_group) VALUES($1,$2,$3,$4,false)',[id,m.institution_id,value.name,value.kind]);
    await db.query('INSERT INTO subgroup_details(room_id,private,session) VALUES($1,$2,$3)',[id,privateGroup,session]);
    await db.query("INSERT INTO institution_room_members(room_id,user_id,role,can_post,community_joined) VALUES($1,$2,'administrator',true,$3)",[id,uid,clock()]);
+   if(ready.cohorts){
+    // The parent advisory lock serializes creation. Never inherit old participants.
+    const args=[m.institution_id,value.kind,value.name];
+    await db.query('INSERT INTO subgroup_templates(institution_id,kind,purpose) VALUES($1,$2,lower(btrim($3))) ON CONFLICT DO NOTHING',args);
+    await db.query('INSERT INTO subgroup_sessions(institution_id,label) VALUES($1,$2) ON CONFLICT DO NOTHING',[m.institution_id,session]);
+    await db.query(`INSERT INTO subgroup_cohorts(institution_id,template_id,session_id,room_id)
+     SELECT t.institution_id,t.id,s.id,$5 FROM subgroup_templates t
+     JOIN subgroup_sessions s ON s.institution_id=t.institution_id
+     WHERE t.institution_id=$1 AND t.kind=$2 AND t.purpose=lower(btrim($3)) AND s.label=$4`,[...args,session,id]);
+    await audit(id);
+   }
    return {roomId:id};
   }
   if(typeof b.id!=='string'||!/^subgroup-[a-f0-9-]{36}$/.test(b.id))fail(400,'Invalid group');
   const group=await one(db,"SELECT r.id,COALESCE(d.private,false) AS private,COALESCE(d.closed,false) AS closed FROM institution_rooms r LEFT JOIN subgroup_details d ON d.room_id=r.id WHERE r.id=$1 AND r.institution_id=$2 AND r.active AND NOT r.community_group",[b.id,m.institution_id]);if(!group)fail(404,'Group unavailable');
-  const actor=await one(db,'SELECT role,active FROM institution_room_members WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
+  const actor=await one(db,'SELECT role,active FROM institution_room_members WHERE room_id=$1 AND user_id=$2 FOR SHARE',[b.id,uid]);
   // Match catalogue visibility before disclosing lifecycle or administrator status.
   const invited=group.private&&!actor?.active&&await one(db,'SELECT user_id FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
   if(group.private&&!actor?.active&&!invited)fail(404,'Group unavailable');
@@ -58,6 +76,7 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
    }
    if(!actor)await db.query("INSERT INTO institution_room_members(room_id,user_id,role,can_post,community_joined) VALUES($1,$2,'member',true,$3) ON CONFLICT DO NOTHING",[b.id,uid,clock()]);
    await db.query('DELETE FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
+   await audit(b.id);
    return {roomId:b.id};
   }
   if(!adult||!actor?.active||actor.role!=='administrator')fail(403,'Verified group administrator required');
@@ -65,6 +84,7 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
    await db.query('INSERT INTO subgroup_details(room_id,private,session,closed) VALUES($1,false,\'\',true) ON CONFLICT(room_id) DO UPDATE SET closed=true',[b.id]);
    await db.query('UPDATE institution_room_members SET can_post=false WHERE room_id=$1',[b.id]);
    await db.query('DELETE FROM subgroup_invites WHERE room_id=$1',[b.id]);
+   await audit(b.id);
    return {roomId:b.id};
   }
   if(group.closed)fail(409,'Academic session closed');
@@ -81,6 +101,7 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
      await db.query('DELETE FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,target.id]);
      await db.query("UPDATE institution_room_members SET active=false,can_post=false WHERE room_id=$1 AND user_id=$2 AND role<>'administrator'",[b.id,target.id]);
     }
+    await audit(b.id,target.id);
    }
    // Generic success avoids leaking membership or registered email lookup.
    return {roomId:b.id};

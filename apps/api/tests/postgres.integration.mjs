@@ -302,6 +302,50 @@ test('self-join community groups serialize first five admins and require four un
   const admins=accounts.filter((_,i)=>joined[i]?.data.role==='administrator');
   const member=accounts.find((_,i)=>joined[i]?.data.role==='member');
   assert.equal((await call(join,{institutionId:'synthetic-community'},member.token)).data.role,'member');
+  const groups='/v1/rooms/'+id+'/subgroups';
+  const create=session=>({action:'create',name:'History',kind:'course',session});
+  const admin=admins[0].token;
+  assert.equal((await call(groups,create('2025'),member.token)).status,403);
+  const first=await call(groups,create('2025'),admin);
+  assert.equal(first.status,200);
+  assert.equal((await call(groups,{action:'join',id:first.data.roomId},member.token)).status,200);
+  const attempts=await Promise.all([1,2].map(()=>call(groups,create('2026'),admin)));
+  assert.deepEqual(attempts.map(x=>x.status).sort(),[200,409]);
+  const list=async()=> (await call(groups,undefined,member.token)).data.groups;
+  const rows=await list();
+  const old=rows.find(g=>g.session==='2025'),current=rows.find(g=>g.session==='2026');
+  assert.ok(old.templateId && old.cohortId && old.sessionId);
+  assert.equal(old.templateId,current.templateId);
+  assert.notEqual(old.cohortId,current.cohortId);
+  assert.notEqual(old.sessionId,current.sessionId);
+  assert.equal(old.joined,true);
+  assert.equal(current.joined,false);
+  assert.deepEqual(await list(),rows);
+  const events=await pool.query('SELECT action FROM subgroup_events WHERE room_id=$1 ORDER BY action',[old.id]);
+  assert.deepEqual(events.rows,[{action:'create'},{action:'join'}]);
+  await assert.rejects(pool.query('INSERT INTO subgroup_templates(institution_id,kind,purpose) VALUES($1,$2,$3)',['synthetic-community','course','history']),{code:'23505'});
+  const message=randomUUID();
+  await pool.query('INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) VALUES($1,$2,$3,$4,$5)',[message,old.id,admins[0].user.id,'fixture',Date.now()]);
+  for(const account of [member,admins[1]]){
+    await pool.query("INSERT INTO notifications(id,user_id,kind,source_id,created) VALUES($1,$2,'group',$3,$4)",[randomUUID(),account.user.id,message,Date.now()]);
+    const inbox=await call('/v1/auth/notifications',undefined,account.token);
+    assert.equal(inbox.status,200);
+    assert.equal(inbox.data.items[0].title,account===member?'History · 2025':'Schoolday');
+  }
+  const prior=process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS;
+  try{
+    process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS='community-'+accounts.indexOf(admins[0])+'@example.invalid';
+    assert.equal((await call(groups,{action:'close',id:old.id},admin)).status,200);
+    assert.equal((await call(groups,{action:'join',id:old.id},admins[1].token)).status,409);
+    const history=await list();
+    assert.equal(history.find(g=>g.id===old.id).closed,true);
+    assert.equal(history.find(g=>g.id===current.id).closed,false);
+    const membership=await pool.query('SELECT active,can_post FROM institution_room_members WHERE room_id=$1 AND user_id=$2',[old.id,member.user.id]);
+    assert.deepEqual(membership.rows,[{active:true,can_post:false}]);
+  }finally{
+    if(prior===undefined)delete process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS;
+    else process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS=prior;
+  }
   assert.equal((await call(path,{action:'removeVote',targetId:admins[0].user.id},member.token)).status,403);
   for(let i=1;i<5;i++){
     const action={action:'removeVote',targetId:admins[0].user.id};
@@ -1315,4 +1359,39 @@ test('device linking requires matching approval and browser, survives no replay 
   assert.equal((await call('logout',{},auth)).status,200);
   assert.equal((await redeem(revoked)).status,400);
   await call('logout',{}, {...web,cookie:winner.cookie.split(';')[0]});
+});
+
+test('subgroup upgrade preserves historical rooms and isolates identical purposes by institution',async()=>{
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ const config=databaseConfig(process.env,{allowLocalTest:true});
+ assert.equal(config.ssl,false);
+ const db=new pg.Client(config);
+ await db.connect();
+ try{
+  await db.query('BEGIN');
+  await db.query(`CREATE SCHEMA cohort_upgrade_fixture;
+    SET LOCAL search_path=cohort_upgrade_fixture;
+    CREATE TABLE institutions(id text PRIMARY KEY);
+    CREATE TABLE users(id text PRIMARY KEY);
+    CREATE TABLE institution_rooms(id text PRIMARY KEY,institution_id text,name text,kind text,community_group boolean);
+    CREATE TABLE subgroup_details(room_id text PRIMARY KEY,session text);
+    INSERT INTO institutions VALUES ('a'),('b');
+    INSERT INTO institution_rooms VALUES
+     ('community-parent','a','Community','wall',true),
+     ('subgroup-old','a','History','course',false),
+     ('subgroup-new','a','HISTORY','course',false),
+     ('subgroup-other','b','History','course',false);
+    INSERT INTO subgroup_details VALUES ('subgroup-old','2025'),('subgroup-new','2026'),('subgroup-other','2026')`);
+  const {readFile}=await import('node:fs/promises');
+  await db.query(await readFile(new URL('../migrations/033-subgroup-cohorts.sql',import.meta.url),'utf8'));
+  const {rows}=await db.query('SELECT * FROM subgroup_cohorts ORDER BY room_id');
+  assert.deepEqual(rows.map(r=>r.room_id),['subgroup-new','subgroup-old','subgroup-other']);
+  assert.equal(rows[0].template_id,rows[1].template_id);
+  assert.notEqual(rows[0].template_id,rows[2].template_id);
+  assert.notEqual(rows[0].session_id,rows[2].session_id);
+  await assert.rejects(db.query('UPDATE subgroup_cohorts SET session_id=$1 WHERE room_id=$2',[rows[2].session_id,rows[0].room_id]),{code:'23503'});
+ }finally{
+  await db.query('ROLLBACK');
+  await db.end();
+ }
 });

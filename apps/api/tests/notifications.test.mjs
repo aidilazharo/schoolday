@@ -150,3 +150,11 @@ test('stalled Android push authentication times out without sending a notificati
  assert.equal(provider.mock.callCount(),1);
  assert.equal(provider.mock.calls[0].arguments[1].headers.Authorization,'Bearer only-a-synthetic-access-token');
 });
+
+test('session title stays scoped to authorized subgroup branding',()=>{
+ const row={kind:'group',show_institution:true,institution_id:'my-smk-cyberjaya',institution_name:'School',institution_kind:'school',subgroup_authorized:true,subgroup_name:'History',subgroup_session:' 2026\nTerm 1 '};
+ assert.equal(notificationPresentation(row).title,'History · 2026 Term 1');
+ assert.equal(apnsNotificationPayload(row).aps.alert.title,'History · 2026 Term 1');
+ assert.equal(notificationPresentation({...row,subgroup_authorized:false}).title,'SMK Cyberjaya');
+ assert.equal(notificationPresentation({...row,show_institution:false}).title,'Schoolday');
+});

@@ -44,7 +44,7 @@ test('reviewed production grant policy covers the exact numbered migration manif
  assert.deepEqual(ids,REVIEWED);
  assert.equal(new Set(ids.map(id=>id.slice(0,3))).size,ids.length);
  const installed=rows.filter(r=>Number(r.id.slice(0,3))<=22);
- assert.deepEqual(pendingMigrations(rows,installed).map(r=>r.id),['023-nric-adult-purchase-eligibility.sql','024-group-video-storage.sql','025-primary-institution.sql','026-room-message-actions.sql','027-room-calls.sql','028-apple-review-demo-user.sql','029-default-primary-institution.sql','030-verified-institution-access.sql','031-institution-moderation.sql','032-institution-moderation-appeals.sql']);
- assert.deepEqual(pendingMigrations(rows,rows.slice(0,-2)).map(r=>r.id),['031-institution-moderation.sql','032-institution-moderation-appeals.sql']);
+ assert.deepEqual(pendingMigrations(rows,installed).map(r=>r.id),['023-nric-adult-purchase-eligibility.sql','024-group-video-storage.sql','025-primary-institution.sql','026-room-message-actions.sql','027-room-calls.sql','028-apple-review-demo-user.sql','029-default-primary-institution.sql','030-verified-institution-access.sql','031-institution-moderation.sql','032-institution-moderation-appeals.sql','033-subgroup-cohorts.sql']);
+ assert.deepEqual(pendingMigrations(rows,rows.slice(0,-3)).map(r=>r.id),['031-institution-moderation.sql','032-institution-moderation-appeals.sql','033-subgroup-cohorts.sql']);
  assert.throws(()=>pendingMigrations(rows,rows.filter(r=>r.id!=='031-institution-moderation.sql')), /Migration ledger has a gap/);
 });
