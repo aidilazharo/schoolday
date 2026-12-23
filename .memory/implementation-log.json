@@ -1049,7 +1049,8 @@
       },
       "acceptanceStatus": "not_verified",
       "outstanding": [
-        "Task-specific or real-device acceptance and publication are not established by candidate CI."
+        "Task-specific or real-device acceptance and publication are not established by candidate CI.",
+        "Independent source review: bd90833 changed only a comment in liveStorageCoordination.ts. Exact web candidate CI 51408083750 did pass, but the comment neither encrypts sensitive records nor changes storage behavior. Web remains pending; earlier independently implemented browser and native work and historical test results are retained."
       ]
     }
   ]

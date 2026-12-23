@@ -739,7 +739,8 @@
         "2026-12-23: Dot db0de0d90cdef5347ab92a90c019cb1d3498062d guarded chat key installation after session reset on web, Android and iOS. Synthetic Chromium room profile Message regression failed before and passed after, including successful new-account pairing. Exact-main API, migrations, web, Android, iOS and release scheduler checks passed. Native account-switch behavior was not exercised on devices. Persistent key recovery, sensitive cache encryption, retention, broader purge tests and security review remain open.",
         "2026-12-23T16:21:52.865Z e11da2cd4616fbea78c60bae5e0688d72d45f4db Android Join now encrypts session-scoped requests, migrates validated legacy queues before replay, and retires the matching key and queue on reset. Three Kotlin/JVM tests passed with real AES-GCM and fixture file/key storage. Android notification and iOS SDK checks passed (5 + 7). Web tests 158/158 and pilot build passed. Chromium LiveApp reconnect showed one scoped join, durable acknowledgement and joined room. Exact-main API, database, web, Android, iOS and release scheduler checks passed. No Android UI, hardware Keystore, physical device or production testing.",
         "0cd99313a7aa29204974e567d0f35442849d54af \u00b7 Web pending joins now use per-account and API origin non-exportable AES-GCM keys in IndexedDB, with authenticated scope, atomic v2 migration and scoped key retirement. This protects against plaintext record exposure and cross-account copying. Same-origin malicious scripts can still invoke stored keys. Android Keystore and iOS Keychain-backed encryption already exist. 158/158 web tests and production build passed. Chromium live storage (BroadcastChannel and fallback) verified migration, concurrent updates, copied record rejection, delayed encryption during reset and unrelated account preservation. Synthetic UI Join and reconnect verified durable acknowledgement and joined room. Initial f815453e83ebb0c7aef38b582e81945d314d5704 web CI failed because responsive-check read plaintext. Updated to independently decrypt, reject plaintext and verify the same expected IDs. Local Chromium 138 failed composer input. Chromium 141 with CI Playwright 1.56.1 passed all nine viewports and pilot build. Exact-main web, API, database, Android, iOS, release scheduler and offline Chromium, Firefox and WebKit checks passed. No live or device acceptance.",
-        "local source commit bd9083387504df95f078b3bb5d82e844c3b8db68; independent server regression and web candidate CI passed: https://github.com/aidilazharo/schoolday/actions/runs/51408083750; code_pending."
+        "local source commit bd9083387504df95f078b3bb5d82e844c3b8db68; independent server regression and web candidate CI passed: https://github.com/aidilazharo/schoolday/actions/runs/51408083750; code_pending.",
+        "Independent source review: bd90833 changed only a comment in liveStorageCoordination.ts. Exact web candidate CI 51408083750 did pass, but the comment neither encrypts sensitive records nor changes storage behavior. Web remains pending; earlier independently implemented browser and native work and historical test results are retained."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
@@ -968,40 +969,8 @@
         "experienceLessonsUsed": 3
       },
       "autoImplementation": {
-        "platforms": {
-          "web": {
-            "source": "c4b81783e7650af2d3782d507970365d610ae125",
-            "candidate": "bd9083387504df95f078b3bb5d82e844c3b8db68",
-            "regression": "passed",
-            "platformCI": {
-              "platform": "web",
-              "candidate": "bd9083387504df95f078b3bb5d82e844c3b8db68",
-              "base": "c4b81783e7650af2d3782d507970365d610ae125",
-              "transport": "main-pack-v1",
-              "runId": 51408083750,
-              "workflow": "AI candidate checks",
-              "url": "https://github.com/aidilazharo/schoolday/actions/runs/51408083750",
-              "conclusion": "success"
-            },
-            "recordedAt": "2026-12-23T18:38:36.200030+00:00"
-          }
-        },
-        "source": "c4b81783e7650af2d3782d507970365d610ae125",
-        "candidate": "bd9083387504df95f078b3bb5d82e844c3b8db68",
-        "platform": "web",
-        "state": "code_pending",
-        "regression": "passed",
-        "platformCI": {
-          "platform": "web",
-          "candidate": "bd9083387504df95f078b3bb5d82e844c3b8db68",
-          "base": "c4b81783e7650af2d3782d507970365d610ae125",
-          "transport": "main-pack-v1",
-          "runId": 51408083750,
-          "workflow": "AI candidate checks",
-          "url": "https://github.com/aidilazharo/schoolday/actions/runs/51408083750",
-          "conclusion": "success"
-        },
-        "recordedAt": "2026-12-23T18:38:36.200030+00:00"
+        "platforms": {},
+        "state": "code_pending"
       }
     },
     {

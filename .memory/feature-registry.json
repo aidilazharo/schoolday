@@ -1738,25 +1738,6 @@
         "commit": null,
         "tests": [],
         "deployment": null
-      },
-      "taskImplementationEvidence": {
-        "SD-011-web": {
-          "sourceCommit": "bd9083387504df95f078b3bb5d82e844c3b8db68",
-          "platform": "web",
-          "platformCI": {
-            "platform": "web",
-            "candidate": "bd9083387504df95f078b3bb5d82e844c3b8db68",
-            "base": "c4b81783e7650af2d3782d507970365d610ae125",
-            "transport": "main-pack-v1",
-            "runId": 51408083750,
-            "workflow": "AI candidate checks",
-            "url": "https://github.com/aidilazharo/schoolday/actions/runs/51408083750",
-            "conclusion": "success"
-          },
-          "recordedAt": "2026-12-23T18:38:36.200030+00:00",
-          "actor": "local",
-          "acceptanceStatus": "not_verified"
-        }
       }
     },
     {
@@ -2754,17 +2735,15 @@
   ],
   "platformAutomation": {
     "web": {
-      "taskId": "SD-011",
-      "sourceCommit": "bd9083387504df95f078b3bb5d82e844c3b8db68",
-      "recordedAt": "2026-12-23T18:38:36.200030+00:00",
+      "taskId": "CI-WEB-REPAIR",
+      "sourceCommit": "7895dcaade959fc03aaec73ef8ff1bd773267700",
+      "recordedAt": "2026-12-13T10:51:03.352629+00:00",
       "platformCI": {
         "platform": "web",
-        "candidate": "bd9083387504df95f078b3bb5d82e844c3b8db68",
-        "base": "c4b81783e7650af2d3782d507970365d610ae125",
-        "transport": "main-pack-v1",
-        "runId": 51408083750,
-        "workflow": "AI candidate checks",
-        "url": "https://github.com/aidilazharo/schoolday/actions/runs/51408083750",
+        "candidate": "7895dcaade959fc03aaec73ef8ff1bd773267700",
+        "runId": 49097662207,
+        "workflow": "Codex candidate checks",
+        "url": "https://github.com/aidilazharo/schoolday/actions/runs/49097662207",
         "conclusion": "success"
       },
       "acceptanceStatus": "not_verified"
