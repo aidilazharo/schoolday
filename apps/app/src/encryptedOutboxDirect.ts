@@ -1,3 +1,4 @@
+import {isEncryptedEnvelope} from './encryptedEnvelope';
 import {LIVE_SCHEMA_VERSION} from './liveSchema';
 import {prepareLiveStoreDirect} from './liveStoreDirect';
 export type PendingEnvelope={id:string;account:string;conversation:string;ciphertext:string;created:number};
@@ -18,7 +19,7 @@ async function transaction<T>(mode:IDBTransactionMode,work:(store:IDBObjectStore
  })}finally{connection.close()}
 }
 export function queueEncryptedMessage(row:PendingEnvelope):Promise<void>{
- if(!/^[0-9a-f]{58,8248}$/.test(row.ciphertext)||row.ciphertext.length%2)return Promise.reject(Error('Invalid encrypted message'));
+ if(!isEncryptedEnvelope(row.ciphertext))return Promise.reject(Error('Invalid encrypted message'));
  return transaction<void>('readwrite',(s,done,fail)=>{
   const q=s.getAll();q.onsuccess=()=>{
    const rows=q.result as PendingEnvelope[];
@@ -28,8 +29,12 @@ export function queueEncryptedMessage(row:PendingEnvelope):Promise<void>{
  });
 }
 export function pendingEncryptedMessages(account:string,conversation:string):Promise<PendingEnvelope[]>{
- return transaction<PendingEnvelope[]>('readonly',(s,done)=>{
-  const q=s.getAll();q.onsuccess=()=>done((q.result as PendingEnvelope[]).filter(r=>r.account===account&&r.conversation===conversation).sort((a,b)=>a.created-b.created));
+ return transaction<PendingEnvelope[]>('readonly',(s,done,fail)=>{
+  const q=s.getAll();q.onsuccess=()=>{
+   const scoped=(q.result as PendingEnvelope[]).filter(r=>r.account===account&&r.conversation===conversation);
+   if(scoped.some(r=>!isEncryptedEnvelope(r.ciphertext))){fail(Error('Invalid encrypted message'));return}
+   done(scoped.sort((a,b)=>a.created-b.created));
+  };
  });
 }
 export function removeEncryptedMessage(row:PendingEnvelope):Promise<void>{

@@ -63,6 +63,28 @@ try {
   const afterAck=await open();
   assert.deepEqual(await Promise.all([run(afterAck.page,'read'),afterAck.worker]).then(([rows])=>rows),
     [[],[otherConversation],[otherAccount]]);
+  // A corrupted pre-existing row must not be replayed, and the other
+  // account/conversation must remain available. Do not erase evidence.
+  const malformed={...first,id:'fixture-malformed',ciphertext:'not hex!'.repeat(8)};
+  await assert.rejects(run(afterAck.page,'queue',[malformed]),/Local repository operation failed/);
+  const checked=await afterAck.page.evaluate(async ({malformed,otherAccount,outboxPath})=>{
+    await new Promise((resolve,reject)=>{
+      const request=indexedDB.open('schoolday-live');
+      request.onerror=()=>reject(request.error);
+      request.onsuccess=()=>{
+        const db=request.result;
+        const tx=db.transaction('encrypted_outbox','readwrite');
+        tx.objectStore('encrypted_outbox').add(malformed);
+        tx.oncomplete=()=>{db.close();resolve()};
+        tx.onerror=()=>{db.close();reject(tx.error)};
+      };
+    });
+    const {pendingEncryptedMessages}=await import(outboxPath);
+    let rejected=false;
+    try{await pendingEncryptedMessages(malformed.account,malformed.conversation)}catch(error){rejected=String(error).includes('Local repository operation failed')}
+    return {rejected,other:await pendingEncryptedMessages(otherAccount.account,otherAccount.conversation)};
+  },{malformed,otherAccount,outboxPath});
+  assert.deepEqual(checked,{rejected:true,other:[otherAccount]});
   assert.equal(blocked,0);
   console.log('Worker-backed outbox kept synthetic envelopes scoped across browser restarts and persisted only the expected acknowledgement.');
 } finally {

@@ -1,6 +1,13 @@
 import Foundation
 import SQLite3
 
+// Canonical ASCII hex encoding check, not a substitute for GCM authentication.
+func isEncryptedEnvelope(_ value:String)->Bool {
+    let bytes=value.utf8
+    return (58...8248).contains(bytes.count) && bytes.count%2==0 &&
+        bytes.allSatisfy { (48...57).contains($0) || (97...102).contains($0) }
+}
+
 /// A local outbox contains encrypted envelopes only. No credentials or keys.
 enum EncryptedOutbox {
     private enum Failure: Error { case database, full }
@@ -32,7 +39,7 @@ enum EncryptedOutbox {
     static func put(account:String,conversation:String,id:String,ciphertext:String) async throws {
         try await Task.detached(priority:.utility) {
             try withDB { db in
-                guard ciphertext.utf8.count>=58,ciphertext.utf8.count<=8248,ciphertext.utf8.count%2==0 else {throw Failure.database}
+                guard isEncryptedEnvelope(ciphertext) else {throw Failure.database}
                 try exec(db,"BEGIN IMMEDIATE")
                 do {
                     let count=try statement(db,"SELECT COUNT(*) FROM encrypted_outbox WHERE account_id=?",[account]){s in
@@ -56,7 +63,11 @@ enum EncryptedOutbox {
                         let code=sqlite3_step(s)
                         if code==SQLITE_DONE{return result}
                         guard code==SQLITE_ROW,let id=sqlite3_column_text(s,0),let text=sqlite3_column_text(s,1) else{throw Failure.database}
-                        result[String(cString:id)]=String(cString:text)
+                        let byteCount=Int(sqlite3_column_bytes(s,1))
+                        guard (58...8248).contains(byteCount),
+                              let ciphertext=String(bytes:UnsafeBufferPointer(start:text,count:byteCount),encoding:.utf8),
+                              isEncryptedEnvelope(ciphertext) else{throw Failure.database}
+                        result[String(cString:id)]=ciphertext
                     }
                 }
             }

@@ -679,7 +679,8 @@
         "database/contracts/local-store.json",
         "apps/app/src/encryptedOutbox.ts",
         "apps/android/app/src/main/java/com/schoolday/app/EncryptedOutbox.kt",
-        "apps/ios/Schoolday/EncryptedOutbox.swift"
+        "apps/ios/Schoolday/EncryptedOutbox.swift",
+        "2026-12-23: Dot added canonical encrypted-envelope shape checks at enqueue and replay on web/Android/iOS; malformed previous rows fail closed for their account/conversation. Actual web direct adapter mocked IndexedDB regression failed before and passed after, pure envelope unit passed; native unit tests and disposable Chromium worker replay test added to CI. See docs/sd-011-outbox-envelope-validation.md. Exact native and browser CI pending. Device key lifecycle, cache encryption/purge acceptance remain incomplete."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,

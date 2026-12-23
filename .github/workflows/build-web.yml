@@ -54,6 +54,7 @@ jobs:
           npx playwright install --with-deps chromium
           node scripts/responsive-check.mjs
           node scripts/check-live-storage-coordination.mjs
+          node scripts/check-encrypted-outbox-storage.mjs
           node scripts/check-browser-calling.mjs
           node scripts/check-notification-permission.mjs
           node scripts/check-rankings-accessibility.mjs

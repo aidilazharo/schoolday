@@ -5,11 +5,16 @@ import android.content.Context
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 
+// Canonical ASCII hex encoding check, not a substitute for GCM authentication.
+internal fun isEncryptedEnvelope(value:String):Boolean =
+    value.length in 58..8248 && value.length%2==0 &&
+        value.all { it in '0'..'9' || it in 'a'..'f' }
+
 /** Stores ciphertext only; keys, tokens and plaintext never enter this table. */
 internal class EncryptedOutbox(context: Context) {
     private val app=context.applicationContext
     suspend fun put(account:String,conversation:String,id:String,ciphertext:String)=withContext(Dispatchers.IO){
-        require(ciphertext.length in 58..8248 && ciphertext.length%2==0)
+        require(isEncryptedEnvelope(ciphertext)){"Invalid encrypted message"}
         LiveLocalStore(app).use { store ->
             val db=store.writableDatabase
             db.beginTransaction()
@@ -27,7 +32,7 @@ internal class EncryptedOutbox(context: Context) {
     suspend fun load(account:String,conversation:String):Map<String,String> = withContext(Dispatchers.IO){
         LiveLocalStore(app).use{store->
             store.readableDatabase.rawQuery("SELECT id,ciphertext FROM encrypted_outbox WHERE account_id=? AND conversation_id=? ORDER BY created_at LIMIT 500",arrayOf(account,conversation)).use{rows->
-                buildMap{while(rows.moveToNext())put(rows.getString(0),rows.getString(1))}
+                buildMap{while(rows.moveToNext()){val ciphertext=rows.getString(1);require(isEncryptedEnvelope(ciphertext)){"Invalid encrypted message"};put(rows.getString(0),ciphertext)}}
             }
         }
     }
