@@ -362,7 +362,8 @@
       "acceptance": "Private report queue, block enforcement, audited moderator actions and appeals.",
       "evidence": [
         "7509394 (PR #274) merged approved moderation and appeal migrations 031/032; room moderation and appeals routes are present on main. This does not establish full report, block, and appeals acceptance across clients.",
-        "2026-12-23T05:45:14.769Z 9a8c9fb4abd8d071faedff8fe935da3fd63e2857 dot: Shared API now rejects unsafe table and column grants on report and appeal queues. Disposable PostgreSQL route regression failed before fix and passed after. Safe nonmember returned 404 and unsafe permissions returned 503. API build and 175 unit tests passed. Exact-main CI passed API 51257452322, migrations 51257451906, web 51257451562, native Android and iOS 51257451543, scheduler 51257451728. Separate mobile testing manager runs 51257575555 and 51257553641 failed at beta inspection or promotion. No release authorization inferred. No client UI changes. Authenticated loopback HTTP confirmed 503 for reports, my-reports and appeals under an unsafe database role. API tests do not establish end-to-end reporting, block enforcement or appeal completion on all clients."
+        "2026-12-23T05:45:14.769Z 9a8c9fb4abd8d071faedff8fe935da3fd63e2857 dot: Shared API now rejects unsafe table and column grants on report and appeal queues. Disposable PostgreSQL route regression failed before fix and passed after. Safe nonmember returned 404 and unsafe permissions returned 503. API build and 175 unit tests passed. Exact-main CI passed API 51257452322, migrations 51257451906, web 51257451562, native Android and iOS 51257451543, scheduler 51257451728. Separate mobile testing manager runs 51257575555 and 51257553641 failed at beta inspection or promotion. No release authorization inferred. No client UI changes. Authenticated loopback HTTP confirmed 503 for reports, my-reports and appeals under an unsafe database role. API tests do not establish end-to-end reporting, block enforcement or appeal completion on all clients.",
+        "2026-12-23T05:57:08.000Z 4a88952b5620868448ae10712908c658b76a4fc2 dot: Disposable PostgreSQL route regression passed with a restricted role, including author exclusion, duplicate reports, decision immutability and independent appeal review. API build and 175 unit tests passed. Exact-main CI passed API 51259951779, migrations 51259951847, web 51259951834, native Android and iOS 51259951815, scheduler 51259951984. Profile Report sends a support request. Institutional appeal UI absent from the three clients. No client changes, end-to-end blocking or user-facing appeal verification. No release authorization."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
@@ -372,29 +373,33 @@
         "schema": 1,
         "taskId": "SD-005",
         "startedAt": "2026-12-23T05:31:32.000Z",
-        "endedAt": "2026-12-23T05:45:14.769Z",
-        "attemptCount": 1,
+        "endedAt": "2026-12-23T05:57:08.000Z",
+        "attemptCount": 2,
         "attemptCountSince": "2026-12-23T05:31:32.000Z",
-        "lastAttemptStartedAt": "2026-12-23T05:31:32.000Z",
-        "lastAttemptEndedAt": "2026-12-23T05:45:14.769Z",
+        "lastAttemptStartedAt": "2026-12-23T05:47:53.000Z",
+        "lastAttemptEndedAt": "2026-12-23T05:57:08.000Z",
         "attemptStatus": "partial",
         "developmentPlan": {
-          "summary": "Enforce append-only moderation permissions during requests.",
+          "summary": "Cover institutional reporting and appeal access in the shared API.",
           "steps": [
-            "Compare deployment checks with runtime checks",
-            "Use one grant predicate for reports and appeals"
+            "Inspect profile report and block actions on all clients",
+            "Exercise moderation routes under a limited role in migrated PostgreSQL"
           ],
           "reviewedPaths": [
             "apps/api/src/room-moderation.mjs",
             "apps/api/src/room-moderation-appeals.mjs",
-            "apps/api/tests/moderation-policy.integration.mjs"
+            "apps/api/tests/moderation-policy.integration.mjs",
+            "apps/api/src/room-friends.mjs",
+            "apps/app/src/InstitutionRooms.tsx",
+            "apps/android/app/src/main/java/com/schoolday/app/InstitutionRooms.kt",
+            "apps/ios/Schoolday/LiveSchooldayView.swift"
           ]
         },
         "testPlan": {
           "platform": "api",
           "independentRegression": true,
           "requiredChecks": [
-            "Exercise both GET queues with safe permissions and with unsafe DELETE and column UPDATE grants in disposable PostgreSQL",
+            "Verify private queues, duplicate submission, immutable decisions, reviewer independence and reporter-visible appeal results in disposable PostgreSQL",
             "API build and unit tests",
             "Exact-main shared and native CI"
           ]
@@ -423,9 +428,22 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 2,
+            "sourceCommit": "4a88952b5620868448ae10712908c658b76a4fc2",
+            "recordedAt": "2026-12-23T05:57:08.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "9a8c9fb4abd8d071faedff8fe935da3fd63e2857",
+        "latestTaskCommit": "4a88952b5620868448ae10712908c658b76a4fc2",
         "appArea": "Safety",
         "taskSummary": "Report, block and institutional moderation"
       }
