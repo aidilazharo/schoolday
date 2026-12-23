@@ -920,6 +920,10 @@ func reconcileSubgroups<T>(known:[String:T], order:[String], removed:[String], c
     return next
 }
 
+func canDiscoverGroup(joined:Bool, closed:Bool, restricted:Bool, invited:Bool) -> Bool {
+    !joined && !closed && (!restricted || invited)
+}
+
 func matchesSubgroupKind(id:String, kind:String, query:String) -> Bool {
     let term = query.trimmingCharacters(in:.whitespacesAndNewlines)
     return id.hasPrefix("subgroup-") && !term.isEmpty && kind.localizedCaseInsensitiveContains(term)
@@ -3255,12 +3259,12 @@ private struct LiveSubgroupsView:View{
             return a.id < b.id
         }
     }
-    private var matching:[Item]{let q=search.trimmingCharacters(in:.whitespacesAndNewlines);return q.isEmpty ? [] : ranked.filter{($0.name+" "+$0.kind+" "+($0.session ?? "")).localizedCaseInsensitiveContains(q)}}
+    private var matching:[Item]{let q=search.trimmingCharacters(in:.whitespacesAndNewlines);return q.isEmpty ? ranked.filter{canDiscoverGroup(joined:$0.joined, closed:$0.closed == true, restricted:$0.private == true, invited:$0.invited == true)} : ranked.filter{($0.name+" "+$0.kind+" "+($0.session ?? "")).localizedCaseInsensitiveContains(q)}}
     @ViewBuilder private func groupRow(_ g:Item,rank:Int?=nil)->some View{
         VStack(alignment:.leading){
             HStack{
                 if let rank{Text(String(rank)).font(.caption.bold()).frame(width:28,height:28).background(Color.secondary.opacity(0.12)).clipShape(Circle())}
-                VStack(alignment:.leading){Text(g.name).font(.headline);Text(String(g.memberCount ?? 0)+" members · "+g.kind+(g.session.map{$0.isEmpty ? "" : " · "+$0} ?? "")+(g.private==true ? " · Private":"")).font(.caption).foregroundStyle(.secondary)}
+                VStack(alignment:.leading){Text(g.name).font(.headline);Text((g.joined ? (g.memberCount.map{String($0)+" members · "} ?? "") : "")+g.kind+(g.session.map{$0.isEmpty ? "" : " · "+$0} ?? "")+(g.private==true ? " · Private":"")).font(.caption).foregroundStyle(.secondary)}
                 Spacer()
                 if g.closed==true{Text("Closed").font(.caption)}else if g.joined{Text("Joined").font(.caption).foregroundStyle(.secondary)}else{Button(g.invited==true ? "Accept invite":"Join"){act(["action":"join","id":g.id])}.disabled(busy).buttonStyle(.borderless)}
             }
@@ -3284,11 +3288,11 @@ private struct LiveSubgroupsView:View{
                 }else{
                     Section{Text("Institution community groups and invitation-only groups. Membership does not verify enrollment.").font(.caption)}
                     Section{TextField("Search groups",text:$search)}
-                    Section{ForEach(Array(ranked.prefix(5).enumerated()),id:\.element.id){entry in groupRow(entry.element,rank:entry.offset+1)}
+                    Section{ForEach(Array(ranked.filter{$0.joined}.prefix(5).enumerated()),id:\.element.id){entry in groupRow(entry.element,rank:entry.offset+1)}
                         if result == nil && status.isEmpty{ProgressView()}
                         if result?.groups.isEmpty == true{Text("No groups yet.")}
-                    }header:{Text("Top groups")}footer:{Text("Top 5 groups in the institution by members.")}
-                    if !search.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty{Section("Search results"){ForEach(matching){g in groupRow(g)};if matching.isEmpty{Text("No matching groups.")}}}
+                    }header:{Text("Top groups")}footer:{Text("Your top 5 groups by members.")}
+                    if result != nil{Section(search.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty ? "Groups to join" : "Search results"){ForEach(matching){g in groupRow(g)};if matching.isEmpty{Text("No matching groups.")}}}
                     if result?.canCreate == true{
                     Section("Add school activity"){
                         Picker("Category",selection:$activityCategory){ForEach(["Sports & games","Uniformed units","Clubs & societies"],id:\.self){Text($0)}}
@@ -3300,7 +3304,7 @@ private struct LiveSubgroupsView:View{
                     }
                     Section("Create group"){
                         TextField("Name",text:$name).onChange(of:name){_,v in name=String(v.prefix(100))}
-                        Picker("Category",selection:$kind){ForEach(["class","course","club","research","support"],id:\.self){Text($0)}}
+                        Picker("Category",selection:$kind){ForEach(["class","course","club","research","support","standard","form","subject","faculty","department","programme","teacher","parent","alumni"],id:\.self){Text($0)}}
                         TextField("Academic session (optional)",text:$academicSession).onChange(of:academicSession){_,v in academicSession=String(v.prefix(40))}
                         if result?.canCreatePrivate==true{Toggle("Private · invite only",isOn:$privateGroup)}
                         Button("Create group"){act(["action":"create","name":name,"kind":kind,"session":academicSession,"private":privateGroup])}.disabled(busy || name.trimmingCharacters(in:.whitespacesAndNewlines).count<2)

@@ -2,6 +2,14 @@ import XCTest
 @testable import Schoolday
 
 final class SubgroupSearchTests: XCTestCase {
+    func testDiscoveryRequiresOpenPublicGroupOrInvitation() {
+        XCTAssertTrue(canDiscoverGroup(joined:false, closed:false, restricted:false, invited:false))
+        XCTAssertTrue(canDiscoverGroup(joined:false, closed:false, restricted:true, invited:true))
+        XCTAssertFalse(canDiscoverGroup(joined:false, closed:false, restricted:true, invited:false))
+        XCTAssertFalse(canDiscoverGroup(joined:true, closed:false, restricted:false, invited:false))
+        XCTAssertFalse(canDiscoverGroup(joined:false, closed:true, restricted:true, invited:true))
+    }
+
     func testCategoryOnlyMatchesSubgroupRows() {
         XCTAssertTrue(matchesSubgroupKind(id:"subgroup-a", kind:"research", query:" ReSea "))
         XCTAssertFalse(matchesSubgroupKind(id:"community-a", kind:"research", query:"research"))

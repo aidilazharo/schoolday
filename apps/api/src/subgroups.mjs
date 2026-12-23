@@ -1,7 +1,7 @@
 // Institution-scoped groups. Private invitations and academic sessions are isolated by room ID.
 import {createHash,randomUUID} from 'node:crypto';
 import {schoolActivities,availableSchoolActivities} from './school-activities.mjs';
-const kinds=new Set(['class','course','club','research','support']);
+const kinds=new Set(['class','course','club','research','support','standard','form','subject','faculty','department','programme','teacher','parent','alumni']);
 export function subgroupInput(b){
  const name=typeof b?.name==='string'?b.name.trim():'';
  return name.length>=2&&name.length<=100&&!/[\p{Cc}\p{Cf}]/u.test(name)&&kinds.has(b.kind)?{name,kind:b.kind}:null;
@@ -32,7 +32,7 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
   const {me,rows}=await transaction(async db=>{
    const me=await member(db,true);
    if(!me)fail(404,'Group unavailable');
-   const {rows}=await db.query(`SELECT r.id,r.name,r.kind,${ids}COALESCE(m.active,false) AS joined,(SELECT count(*)::int FROM institution_room_members active_member WHERE active_member.room_id=r.id AND active_member.active) AS "memberCount",COALESCE(d.private,false) AS private,COALESCE(d.session,'') AS session,COALESCE(d.closed,false) AS closed,COALESCE(m.active AND m.role='administrator' AND $3,false) AS manage,EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2) AS invited FROM institution_rooms r JOIN institutions i ON i.id=r.institution_id AND i.active LEFT JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$2 LEFT JOIN subgroup_details d ON d.room_id=r.id ${cohorts} WHERE r.institution_id=$1 AND r.active AND NOT r.community_group AND r.id LIKE 'subgroup-%' AND (NOT COALESCE(d.private,false) OR m.active OR EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2)) ORDER BY "memberCount" DESC,lower(r.name),r.id LIMIT 200`,[me.institution_id,uid,adult]);
+   const {rows}=await db.query(`SELECT r.id,r.name,r.kind,${ids}COALESCE(m.active,false) AS joined,CASE WHEN m.active THEN (SELECT count(*)::int FROM institution_room_members active_member WHERE active_member.room_id=r.id AND active_member.active) END AS "memberCount",COALESCE(d.private,false) AS private,COALESCE(d.session,'') AS session,COALESCE(d.closed,false) AS closed,COALESCE(m.active AND m.role='administrator' AND $3,false) AS manage,EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2) AS invited FROM institution_rooms r JOIN institutions i ON i.id=r.institution_id AND i.active LEFT JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$2 LEFT JOIN subgroup_details d ON d.room_id=r.id ${cohorts} WHERE r.institution_id=$1 AND r.active AND NOT r.community_group AND r.id LIKE 'subgroup-%' AND (NOT COALESCE(d.private,false) OR m.active OR EXISTS(SELECT 1 FROM subgroup_invites v WHERE v.room_id=r.id AND v.user_id=$2)) ORDER BY "memberCount" DESC NULLS LAST,lower(r.name),r.id LIMIT 200`,[me.institution_id,uid,adult]);
    return {me,rows};
   });
   const permissions={canCreate:me.role==='administrator',canCreatePrivate:me.role==='administrator'&&adult,availableActivities:me.role==='administrator'?availableSchoolActivities(rows):[]};

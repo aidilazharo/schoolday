@@ -4,6 +4,14 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class SubgroupSearchTest {
+    @Test fun discoveryRequiresOpenPublicGroupOrInvitation() {
+        assertTrue(canDiscoverGroup(false,false,false,false))
+        assertTrue(canDiscoverGroup(false,false,true,true))
+        assertFalse(canDiscoverGroup(false,false,true,false))
+        assertFalse(canDiscoverGroup(true,false,false,false))
+        assertFalse(canDiscoverGroup(false,true,true,true))
+    }
+
     @Test fun categoryOnlyMatchesJoinedSubgroupRows() {
         assertTrue(matchesSubgroupKind("subgroup-a", "research", " ReSea "))
         assertFalse(matchesSubgroupKind("community-a", "research", "research"))

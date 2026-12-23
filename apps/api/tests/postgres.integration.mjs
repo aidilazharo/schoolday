@@ -373,6 +373,9 @@ test('self-join community groups serialize first five admins and require four un
   assert.equal((await call(groups,{action:'join',id:first.data.roomId},member.token)).status,200);
   const attempts=await Promise.all([1,2].map(()=>call(groups,create('2026'),admin)));
   assert.deepEqual(attempts.map(x=>x.status).sort(),[200,409]);
+  for(const kind of ['standard','form','subject','faculty','department','programme','teacher','parent','alumni']){
+    assert.equal((await call(groups,{action:'create',kind,name:'Synthetic '+kind},admin)).status,200);
+  }
   const list=async()=> (await call(groups,undefined,member.token)).data.groups;
   const rows=await list();
   const old=rows.find(g=>g.session==='2025'),current=rows.find(g=>g.session==='2026');
@@ -382,6 +385,11 @@ test('self-join community groups serialize first five admins and require four un
   assert.notEqual(old.sessionId,current.sessionId);
   assert.equal(old.joined,true);
   assert.equal(current.joined,false);
+  assert.equal(old.memberCount,2);
+  assert.equal(current.memberCount,null);
+  for(const kind of ['standard','form','subject','faculty','department','programme','teacher','parent','alumni']){
+    assert.ok(rows.some(g=>g.kind===kind && !g.joined && g.memberCount===null));
+  }
   assert.deepEqual(await list(),rows);
   const sync=async(known,token=member.token)=>call(groups,{action:'sync',known},token);
   const snapshot=await sync([]);

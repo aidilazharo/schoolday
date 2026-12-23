@@ -74,6 +74,9 @@ internal fun <T:Any> reconcileSubgroups(
     return order.associateWith { known[it] ?: updates.getValue(it) }
 }
 
+internal fun canDiscoverGroup(joined:Boolean, closed:Boolean, restricted:Boolean, invited:Boolean) =
+    !joined && !closed && (!restricted || invited)
+
 internal fun matchesSubgroupKind(id:String, kind:String, query:String):Boolean =
     id.startsWith("subgroup-") && query.isNotBlank() && kind.contains(query.trim(), ignoreCase=true)
 
@@ -645,18 +648,18 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     fun act(payload:JSONObject){if(busy)return;busy=true;scope.launch{try{LiveTransport.request(path,payload,token);name="";activity="";email="";status="Request saved. Refresh Connect to see joined groups.";load()}catch(e:CancellationException){throw e}catch(e:Exception){clearGroups();status=e.message?:"Action unavailable."}finally{busy=false}}}
     LaunchedEffect(roomId,token){load()}
     val ranked=rows.sortedWith(compareByDescending<JSONObject>{it.optInt("memberCount")}.thenBy{it.optString("name").lowercase()}.thenBy{it.optString("id")})
-    val top=ranked.take(5)
-    val matches=if(search.isBlank())emptyList() else ranked.filter{(it.optString("name")+" "+it.optString("kind")+" "+it.optString("session")).contains(search.trim(),ignoreCase=true)}
+    val top=ranked.filter{it.optBoolean("joined")}.take(5)
+    val matches=if(search.isBlank()) ranked.filter{canDiscoverGroup(it.getBoolean("joined"),it.optBoolean("closed"),it.optBoolean("private"),it.optBoolean("invited"))} else ranked.filter{(it.optString("name")+" "+it.optString("kind")+" "+it.optString("session")).contains(search.trim(),ignoreCase=true)}
     Column(modifier.fillMaxSize().background(MaterialTheme.colorScheme.surfaceContainer)){
       Row(Modifier.fillMaxWidth().padding(8.dp),verticalAlignment=Alignment.CenterVertically){TextButton(onClick=onBack){Text("‹ Back")};Text("Groups",style=MaterialTheme.typography.headlineSmall,fontWeight=FontWeight.Bold)}
       Column(Modifier.weight(1f).verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(12.dp)){
         Text("Open and invitation-only groups. Membership does not verify enrollment.")
         OutlinedTextField(search,{search=it},label={Text("Search groups")},modifier=Modifier.fillMaxWidth(),singleLine=true)
         Text("Top groups",style=MaterialTheme.typography.titleMedium)
-        Text("Top 5 groups in the institution by members.",style=MaterialTheme.typography.bodySmall)
-        if(top.isEmpty())Text("No groups yet.")
-        (top.mapIndexed{index,g->Pair(index+1,g)}+matches.map{Pair(0,it)}).forEachIndexed{index,pair->val (rank,g)=pair;val id=g.getString("id");if(index==top.size&&search.isNotBlank())Text("Search results",style=MaterialTheme.typography.titleMedium);Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){
-            Row(verticalAlignment=Alignment.CenterVertically){Text((if(rank>0)"$rank. " else "")+g.getString("name")+" · "+g.optInt("memberCount")+" members · "+g.getString("kind")+(if(g.optString("session").isNotEmpty())" · "+g.optString("session") else "")+(if(g.optBoolean("private"))" · Private" else ""),modifier=Modifier.weight(1f));if(g.optBoolean("closed"))Text("Closed")else if(g.optBoolean("joined"))Text("Joined")else TextButton(enabled=!busy,onClick={act(JSONObject().put("action","join").put("id",id))}){Text(if(g.optBoolean("invited"))"Accept invitation" else "Join")}}
+        Text("Your top 5 groups by members.",style=MaterialTheme.typography.bodySmall)
+        if(top.isEmpty())Text("No joined groups yet.")
+        (top.mapIndexed{index,g->Pair(index+1,g)}+matches.map{Pair(0,it)}).forEachIndexed{index,pair->val (rank,g)=pair;val id=g.getString("id");if(index==top.size)Text(if(search.isBlank())"Groups to join" else "Search results",style=MaterialTheme.typography.titleMedium);Card(Modifier.fillMaxWidth(),shape=RoundedCornerShape(16.dp)){Column(Modifier.padding(12.dp)){
+            Row(verticalAlignment=Alignment.CenterVertically){Text((if(rank>0)"$rank. " else "")+g.getString("name")+" · "+(if(g.optBoolean("joined")&&!g.isNull("memberCount"))g.optInt("memberCount").toString()+" members · " else "")+g.getString("kind")+(if(g.optString("session").isNotEmpty())" · "+g.optString("session") else "")+(if(g.optBoolean("private"))" · Private" else ""),modifier=Modifier.weight(1f));if(g.optBoolean("closed"))Text("Closed")else if(g.optBoolean("joined"))Text("Joined")else TextButton(enabled=!busy,onClick={act(JSONObject().put("action","join").put("id",id))}){Text(if(g.optBoolean("invited"))"Accept invitation" else "Join")}}
             if(g.optBoolean("manage")&&!g.optBoolean("closed")){
                 TextButton(onClick={manage=if(manage==id)null else id;email=""}){Text("Manage session")}
                 if(manage==id){
@@ -679,7 +682,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             Box{OutlinedButton(onClick={activityMenu=true}){Text(activity.ifEmpty{"Select activity"})};DropdownMenu(expanded=activityMenu,onDismissRequest={activityMenu=false}){available.forEach{item->val label=item.getString("name");DropdownMenuItem(text={Text(label)},onClick={activity=label;activityMenu=false})}}}
             Button(enabled=!busy&&available.any{it.optString("name")==activity},onClick={act(JSONObject().put("action","create").put("activity",activity))}){Text("Add activity")}
             Text("Create group",style=MaterialTheme.typography.titleMedium)
-            OutlinedTextField(name,{name=it.take(100)},label={Text("Group name")});listOf("class","course","club","research","support").forEach{k->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=kind==k,onClick={kind=k});Text(k)}}
+            OutlinedTextField(name,{name=it.take(100)},label={Text("Group name")});listOf("class","course","club","research","support","standard","form","subject","faculty","department","programme","teacher","parent","alumni").forEach{k->Row(verticalAlignment=Alignment.CenterVertically){RadioButton(selected=kind==k,onClick={kind=k});Text(k)}}
             OutlinedTextField(session,{session=it.take(40)},label={Text("Academic session")},placeholder={Text("2027 / Semester 1")})
             if(canCreatePrivate)Row(verticalAlignment=Alignment.CenterVertically){Switch(privateGroup,{privateGroup=it});Text("Private · invite only")}
             Button(enabled=!busy&&name.trim().length>=2,onClick={act(JSONObject().put("action","create").put("name",name).put("kind",kind).put("session",session).put("private",privateGroup))}){Text("Create group")}

@@ -32,7 +32,7 @@ const server=await createServer({
     if(path!=='/v1/rooms/fictional-room/subgroups'||token!=='synthetic-session')throw Error('Unexpected fixture request');
     if(body?.action!=='sync'){writes.push(body);joined=true;return {ok:true}}
     if([1,3].includes(++loads))throw Error('Synthetic list failure');
-    const groups=[{id:'synthetic-chemistry',name:'Chemistry Lab',kind:'course',session:'2027 Term A',joined,memberCount:3},{id:'other',name:'Art Studio',kind:'club',joined:false}];
+    const groups=[{id:'synthetic-chemistry',name:'Chemistry Lab',kind:'faculty',session:'2027 Term A',joined,memberCount:3},{id:'other',name:'Art Studio',kind:'club',joined:false}];
     const order=[(joined?'c':'a').repeat(64),'b'.repeat(64)];
     if(loads===5)order.pop();
     if(loads===6)return {schema:1,order:[order[0]],upserts:[{revision:order[0],group:groups[1]}],tombstones:[],canCreate:false};
@@ -71,6 +71,14 @@ try{
  assert.equal(await row.count(),1);
  assert.equal(await search.inputValue(),'2027 Term A');
  assert.equal(await error.count(),0);
+ await search.fill('');
+ await page.getByRole('heading',{name:'Groups to join'}).waitFor();
+ assert.equal(await row.count(),2);
+ assert.equal(await page.getByText(/3 members/).count(),0);
+ await search.fill('FACULTY');
+ assert.equal(await row.count(),1);
+ assert.equal(await page.evaluate(()=>window.groupFixture.loads()),2);
+ await search.fill('2027 Term A');
  await row.getByRole('button',{name:'Join',exact:true}).click();
  await page.getByRole('status').filter({hasText:'Request saved.'}).waitFor();
  await error.waitFor();
