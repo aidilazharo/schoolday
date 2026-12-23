@@ -1,3 +1,4 @@
+import {passkeyRoute,validatePasskeyFixture,revokeRecoveredPasskeys} from './passkeys.mjs';
 import {deviceLink} from './device-links.mjs';
 import {parseRoomHistoryCacheIds,parseRoomHistoryCursor,readInstitutionHistoryPage,reconcileRoomHistoryCache} from './institution-history.mjs';
 import {parseChatDeltaCursor,parseChatHistoryCursor,readChatDelta,readChatHistoryPage} from './chat-history.mjs';
@@ -48,7 +49,7 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({deviceLinkEnabled=false,pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,profileCopyEnabled=false,supportDiagnosticsEnabled=false,classNoticeEnabled=false}){
+export function createAccountRoutes({passkeyFixture=false,deviceLinkEnabled=false,pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,profileCopyEnabled=false,supportDiagnosticsEnabled=false,classNoticeEnabled=false}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
@@ -57,6 +58,7 @@ export function createAccountRoutes({deviceLinkEnabled=false,pool,secret,sendCod
     if(email===DEMO_EMAIL&&!configuredDemoCode({email,kind,userId:DEMO_USER_ID}))return false;
     return kind==='register'?registrationEnabled&&(registrationMode==='public'||allow.has(email)):!restrictLogin||allow.has(email);
   };
+  const passkeyConfig=validatePasskeyFixture(passkeyFixture,origins);
   const allowedOrigins=new Set(origins.map(v=>v.trim()).filter(Boolean));
   const digest=(purpose,value)=>createHmac('sha256',Buffer.from(secret,'hex')).update(purpose+'\0'+value).digest('hex');
   const transaction=async fn=>{const db=await pool.connect();try{await db.query('BEGIN');const result=await fn(db);await db.query('COMMIT');return result}catch(error){await db.query('ROLLBACK').catch(()=>{});throw error}finally{db.release()}};
@@ -71,7 +73,7 @@ export function createAccountRoutes({deviceLinkEnabled=false,pool,secret,sendCod
   const lockAccount=(db,email)=>db.query('SELECT pg_advisory_xact_lock(hashtext($1))',['schoolday-auth:'+email]);
   const one=async(db,sql,args)=>(await db.query(sql,args)).rows[0];
   const send=(res,status,data)=>{if(res.headersSent||res.destroyed||res.writableEnded)return;res.writeHead(status,{'Content-Type':'application/json; charset=utf-8','Cache-Control':'no-store','X-Content-Type-Options':'nosniff'});res.end(JSON.stringify(data))};
-  return async function route(req,res,path){
+  const route=async function route(req,res,path){
     let joinTrace=null,joinTimer;
     const stage=name=>{if(!joinTrace)return;if(joinTrace.expired)fail(503,'Group joining timed out. Retry safely.');joinTrace.stage=name;};
     try{
@@ -352,6 +354,7 @@ export function createAccountRoutes({deviceLinkEnabled=false,pool,secret,sendCod
         return await (path.startsWith('/v1/auth/payments')?paymentRoute:path.startsWith('/v1/auth/notifications')?notificationRoute:path.startsWith('/v1/auth/learn/')?learnRoute:path.startsWith('/v1/auth/me/')?meRoute:path.startsWith('/v1/auth/awards/')?awardsRoute:activityRoute)({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,storage,directory,lockAccount,supportDiagnosticsEnabled,currentDigest:digest('session',match[1])});
       }
       if(req.method!=='POST')fail(405,'Method not allowed');
+      if(passkeyConfig&&path.startsWith('/v1/auth/passkeys/'))return await passkeyRoute({path,req,res,body,fail,send,webClient,sessionMatch,emailOf,rate,transaction,one,clock,digest,eligible,lockAccount,cookie,sessionAge:SESSION_AGE,sendCode,pool,config:passkeyConfig});
       if(deviceLinkEnabled===true&&path.startsWith('/v1/auth/device-link/'))return await deviceLink({path,req,res,body,fail,send,webClient,sessionMatch,emailOf,rate,transaction,one,clock,digest,eligible,lockAccount,cookie,sessionAge:SESSION_AGE});
       if(path==='/v1/auth/register'||path==='/v1/auth/login'||path==='/v1/auth/recover'){
         const b=await body(req),email=emailOf(b.email),kind=path.slice('/v1/auth/'.length);
@@ -449,6 +452,7 @@ export function createAccountRoutes({deviceLinkEnabled=false,pool,secret,sendCod
           if(r.kind==='recover'){
             // Email ownership was verified. Consume recovery and terminate all previous sessions and sign-in codes atomically.
             await db.query('DELETE FROM challenges WHERE email=$1',[r.email]);
+            await revokeRecoveredPasskeys(db,one,u);
             await db.query('DELETE FROM sessions WHERE user_id=$1',[u.id]);
           }
           const token=randomBytes(32).toString('hex'),expiresAt=clock()+SESSION_AGE;
@@ -549,4 +553,6 @@ export function createAccountRoutes({deviceLinkEnabled=false,pool,secret,sendCod
       if(!res.headersSent)send(res,error instanceof Problem?error.status:500,{error:error instanceof Problem?error.message:'Service unavailable'});else res.end()
     }finally{clearTimeout(joinTimer);if(joinTrace)console.info('Schoolday community join finished status='+res.statusCode+' elapsed_ms='+(Date.now()-joinTrace.started)+' reference='+joinTrace.reference)}
   };
+  route.passkeysAvailable=Boolean(passkeyConfig);
+  return route;
 }

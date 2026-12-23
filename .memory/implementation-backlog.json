@@ -712,7 +712,7 @@
       "area": "Identity",
       "title": "WebAuthn passkeys and device sessions",
       "priority": "P0",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-001",
         "SD-002"
@@ -722,7 +722,8 @@
       "evidence": [
         "2026-12-19: a standalone Node fixture using the pinned SimpleWebAuthn library verified registration and authentication responses from an ephemeral Chromium authenticator, with server-held one-use challenges, exact localhost origin and RP ID, and required user verification. Fixture installation and units passed. No production dependencies, API endpoints, real identities, session issuance, recovery or revocation changed.",
         "2026-12-19: standalone loopback Chromium with a synthetic authenticator exercised standard WebAuthn JSON registration and assertion for the same local credential. Unit tests covered unsupported contexts, exact options, refusal, and cancelling a pending browser operation. Browser results explicitly remain unverified; no server verification, recovery, revocation, session issuance, live sign-in or real device was tested.",
-        "2026-12-23 3b2d019766fd5edba5cd0288a7cf93c137808759 — Local WebAuthn fixture expires both challenges after 60 seconds and binds assertions to the registered credential and synthetic user handle. Passed 2 fixture and 4 browser units, 5 Chromium virtual authenticator cases including replay, 175 API and 154 web tests and web build. Exact-main API, database, web, Android, iOS, release scheduler and offline browser CI passed. No production sign-in, persistent credential/session binding, recovery or revocation integration yet. Web-only synthetic harness has no native or runtime API changes. No live or device acceptance or release authorization."
+        "2026-12-23 3b2d019766fd5edba5cd0288a7cf93c137808759 — Local WebAuthn fixture expires both challenges after 60 seconds and binds assertions to the registered credential and synthetic user handle. Passed 2 fixture and 4 browser units, 5 Chromium virtual authenticator cases including replay, 175 API and 154 web tests and web build. Exact-main API, database, web, Android, iOS, release scheduler and offline browser CI passed. No production sign-in, persistent credential/session binding, recovery or revocation integration yet. Web-only synthetic harness has no native or runtime API changes. No live or device acceptance or release authorization.",
+        "2026-12-23: owner approved fresh email verification for enrollment/removal/recovery, optional use, and recovery revocation of previous passkeys and sessions. Implemented actual web profile/sign-in + persistent guarded API with pinned SimpleWebAuthn, exact synthetic loopback origin/RP, account/browser-bound expiring one-time challenges, scoped confirmation, atomic recovery. Combined exact d02bd529 source: 155 web units, 184 API units, 19 fresh PostgreSQL integration tests, TypeScript, pilot/offline precache and API builds passed. Actual local Chromium WebAuthn virtual-authenticator enrollment/sign-in/removal/re-enrollment, wrong origin/account/binding, replay/expiry, credential caps, stale cookie, recovery disabled-feature cleanup and atomic rollback with linked browser passed. No live or production testing; fixture-only schema and disabled production flag."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
@@ -788,7 +789,10 @@
         "latestTaskCommit": "3b2d019766fd5edba5cd0288a7cf93c137808759",
         "appArea": "Identity",
         "taskSummary": "WebAuthn passkeys and device sessions"
-      }
+      },
+      "implementationStatus": "completed",
+      "implementationReview": "Optional account-bound WebAuthn passkey lifecycle, actual web UI and guarded API internally verified. The feature remains disabled in production pending security review and approved deployed origins.",
+      "remaining": "Independent security review, production schema and relying-party configuration approval, device/live acceptance; existing login unchanged."
     },
     {
       "id": "SD-013",
@@ -873,14 +877,16 @@
       "area": "Identity",
       "title": "Web QR login and linked-device management",
       "priority": "P0",
-      "status": "not_started",
+      "status": "implemented",
       "dependsOn": [
         "SD-012",
         "SD-013"
       ],
       "platform": "web",
       "acceptance": "QR refresh, approval status, secure cookies, list and revoke devices.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-23: combined exact d02bd529 source tested guarded browser binding, secure cookie redemption, QR refresh/cancel, approval/status, opaque linked-device list and targeted revoke, stale token/capability and account mismatch. 155 web units, 184 API units, 19 fresh PostgreSQL integrations, pilot/TypeScript/API builds and two-context actual Chromium UI plus combined passkey and QR recovery rollback/revocation tests passed. Zero external traffic; existing production feature disabled, no approval/verification claimed for live services or physical devices."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "execution": {
@@ -901,7 +907,10 @@
         "latestTaskCommit": null,
         "appArea": "Identity",
         "taskSummary": "Web QR login and linked-device management"
-      }
+      },
+      "implementationStatus": "completed",
+      "implementationReview": "Actual web QR login, refresh, approval status, secure session redemption and scoped linked browser management internally verified with SD-012. Existing guarded optional backend; production disabled.",
+      "remaining": "Production schema/configuration approval, security review, native camera approval flows tracked separately under SD-015, real-device/live acceptance."
     },
     {
       "id": "SD-015",

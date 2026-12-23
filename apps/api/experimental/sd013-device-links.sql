@@ -2,6 +2,7 @@
 CREATE TABLE device_links (
   challenge text PRIMARY KEY,
   browser text NOT NULL,
+  management_id text NOT NULL UNIQUE,
   account text NOT NULL,
   expires bigint NOT NULL,
   linked_session text UNIQUE REFERENCES sessions(digest) ON DELETE CASCADE,

@@ -7,13 +7,14 @@ export function createBrevoSender(env, fetcher=fetch, warn=console.warn) {
     if(!email(recipient)||!/^\d{6}$/.test(code)) throw Error('Invalid email request');
     const recovery=options.kind==='recover';
     const copy=options.kind==='profile-copy';
-    const message=copy?'Schoolday: your basic profile verification code is '+code+'. It works once, in the Schoolday session that requested it, for up to 10 minutes. It cannot sign you in. If you did not request this code, ignore this message.':null;
-    const {text,html}=copy?{text:message,html:'<p>'+message+'</p>'}:loginEmail(code,options.expiresAt,recovery);
+    const passkey=options.kind==='passkey-management';
+    const message=passkey?'Schoolday: your passkey management verification code is '+code+'. It works once for the requested action, in your current session, for up to 10 minutes. It cannot sign you in. If you did not request it, ignore this message.':copy?'Schoolday: your basic profile verification code is '+code+'. It works once, in the Schoolday session that requested it, for up to 10 minutes. It cannot sign you in. If you did not request this code, ignore this message.':null;
+    const {text,html}=(copy||passkey)?{text:message,html:'<p>'+message+'</p>'}:loginEmail(code,options.expiresAt,recovery);
     let stage='transport';
     try {
       const response=await fetcher('https://api.brevo.com/v3/smtp/email',{
         method:'POST',headers:{'api-key':key,'Content-Type':'application/json','Accept':'application/json'},
-        body:JSON.stringify({sender:{email:sender,name},to:[{email:recipient}],subject:copy?'Schoolday – Your Profile Copy Code':recovery?'Schoolday – Your Account Recovery Code':'Schoolday – Your Login Code',textContent:text,htmlContent:html,...(reply?{replyTo:{email:reply}}:{}),tags:[copy?'schoolday-profile-copy-code':recovery?'schoolday-recovery-code':'schoolday-login-code']}),
+        body:JSON.stringify({sender:{email:sender,name},to:[{email:recipient}],subject:passkey?'Schoolday – Passkey Verification Code':copy?'Schoolday – Your Profile Copy Code':recovery?'Schoolday – Your Account Recovery Code':'Schoolday – Your Login Code',textContent:text,htmlContent:html,...(reply?{replyTo:{email:reply}}:{}),tags:[passkey?'schoolday-passkey-management':copy?'schoolday-profile-copy-code':recovery?'schoolday-recovery-code':'schoolday-login-code']}),
         signal:AbortSignal.timeout(10000),redirect:'error'
       });
       if(response.status!==201) {

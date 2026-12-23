@@ -34,12 +34,12 @@ export function safeInstitutionDirectory(path=process.env.SCHOOLDAY_INSTITUTION_
     return loadDirectory('');
   }
 }
-export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', origins = [], emailConfigured = null, messagingEnabled = false, institutionRoomsEnabled = false, institutionDirectory = safeInstitutionDirectory(), storage = disabledStorage, schemaHealthTimeoutMs = 4000, paymentEnv = process.env, paymentPreflight } = {}) {
+export function createApi({ pool = null, signedContent = false, contentRoot = publicDir, accountRoutes = null, mode = 'infrastructure', registrationEnabled = false, registrationMode = 'allowlist', deviceLinkEnabled = false, origins = [], emailConfigured = null, messagingEnabled = false, institutionRoomsEnabled = false, institutionDirectory = safeInstitutionDirectory(), storage = disabledStorage, schemaHealthTimeoutMs = 4000, paymentEnv = process.env, paymentPreflight } = {}) {
   const allowedOrigins = new Set(origins);
   const schemaHealth=createSchemaHealth(pool,{timeoutMs:schemaHealthTimeoutMs});
   const paymentHealth=createPaymentHealth({pool,accountRoutes,env:paymentEnv,preflight:paymentPreflight});
   const registrationOpen = Boolean(accountRoutes && registrationEnabled);
-  const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateStorage:Boolean(accountRoutes&&storage.available),storageUploads:Boolean(accountRoutes&&storage.available&&storage.uploadsEnabled),institutionRooms:Boolean(accountRoutes && institutionRoomsEnabled),accountBoundGroupJoin:Boolean(accountRoutes && institutionRoomsEnabled),privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen};
+  const capabilities = {publicQuizDownloads:signedContent,publicPointsPolicy:signedContent,walletSettlement:false,privateStorage:Boolean(accountRoutes&&storage.available),storageUploads:Boolean(accountRoutes&&storage.available&&storage.uploadsEnabled),institutionRooms:Boolean(accountRoutes && institutionRoomsEnabled),accountBoundGroupJoin:Boolean(accountRoutes && institutionRoomsEnabled),privateSync:Boolean(accountRoutes && messagingEnabled),accountAuthentication:Boolean(accountRoutes),accountRegistration:registrationOpen,...(accountRoutes&&deviceLinkEnabled===true?{deviceLink:true}:{}),...(accountRoutes?.passkeysAvailable===true?{passkeys:true}:{})};
   // Keep public diagnostics coarse; never expose credentials, errors or account records.
   let cachedHealth=null, healthAt=0, healthPending=null;
   async function serviceHealth(){
