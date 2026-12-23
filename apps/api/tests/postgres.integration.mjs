@@ -138,6 +138,61 @@ test('public registration accepts new emails without approval and preserves logi
   assert.equal((await call('/v1/auth/verify',{requestId:minorLogin.data.requestId,code:mail.get(minor.email)})).status,200);
 });
 
+test('PostgreSQL contact discovery requires unambiguous adults, opt-in and an unblocked pair',async t=>{
+  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+  const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+  const mail=new Map();
+  const routes=createAccountRoutes({pool,secret:'b'.repeat(64),registrationMode:'public',restrictLogin:false,messagingEnabled:true,institutionRoomsEnabled:true,sendCode:async(e,c)=>mail.set(e,c)});
+  const server=createApi({pool,accountRoutes:routes,messagingEnabled:true,institutionRoomsEnabled:true,registrationEnabled:true,registrationMode:'public',mode:'production'});
+  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+  t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
+  const base='http://127.0.0.1:'+server.address().port;
+  async function call(path,data,token){
+    const r=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(data===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});
+    return {status:r.status,data:await r.json()};
+  }
+  async function register(email,nric){
+    const r=await call('/v1/auth/register',{email,nric,fullName:'Synthetic adult',adult:true,consent:true});
+    const v=await call('/v1/auth/verify',{requestId:r.data.requestId,code:mail.get(email)});
+    assert.equal(v.status,200);return v.data;
+  }
+  const a=await register('sender@example.invalid','900101010081');
+  const b=await register('recipient@example.invalid','900101010082');
+  const adults='SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS',students='SCHOOLDAY_VERIFIED_STUDENT_FRIEND_COHORTS';
+  for(const key of [adults,students]){
+    const original=process.env[key];
+    t.after(()=>{if(original===undefined)delete process.env[key];else process.env[key]=original});
+  }
+  process.env[adults]=[a.user.email,b.user.email].join(',');
+  process.env[students]='{}';
+  const connect=(actor,op,data)=>call('/v1/auth/me/connect/'+op,data,actor.token);
+  const invite=()=>connect(a,'invite',{email:b.user.email});
+  const list=async actor=>(await connect(actor,'contacts')).data.contacts;
+  const receipt={status:200,data:{ok:true}};
+  assert.deepEqual(await invite(),receipt);
+  assert.deepEqual(await list(b),[]);
+  assert.equal((await connect(b,'preferences',{discoverable:true})).status,200);
+  assert.equal((await connect(a,'invite',{email:b.user.email,contacts:['extra@example.invalid']})).status,400);
+  process.env[students]=JSON.stringify({[b.user.email]:'teen-16-17'});
+  assert.equal((await connect(b,'preferences',{discoverable:true})).status,403);
+  assert.deepEqual(await invite(),receipt);
+  process.env[students]='{}';
+  assert.deepEqual(await list(b),[]);
+  assert.deepEqual(await invite(),receipt);
+  const [request]=await list(b);
+  assert.equal(request.status,'pending');
+  assert.equal(request.outgoing,false);
+  assert.equal('email' in request,false);
+  const id=request.id;
+  assert.equal((await connect(a,'contact',{id,action:'accept'})).status,409);
+  assert.equal((await connect(b,'contact',{id,action:'accept'})).status,200);
+  assert.equal((await list(a))[0].status,'accepted');
+  assert.equal((await connect(b,'contact',{id,action:'block'})).status,200);
+  assert.deepEqual(await invite(),receipt);
+  assert.deepEqual(await list(a),[]);
+  assert.deepEqual(await list(b),[]);
+});
+
 test('PostgreSQL private messaging enforces invitation recipient, membership and idempotent delivery',async t=>{
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
   const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));

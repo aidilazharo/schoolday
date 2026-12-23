@@ -26,8 +26,9 @@ export function contactTransition(status,outgoing,action){
 }
 export async function connectRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock}){
  const id=user.id,now=clock(),op=path.slice(ROOT.length);
- const verified=[...new Set((process.env.SCHOOLDAY_PUBLIC_PROFILE_ADULT_EMAILS||'').split(',').map(x=>x.trim().toLowerCase()).filter(Boolean))];
  const policy=friendPolicy();
+ // The shared policy excludes conflicting student/adult classifications.
+ const verified=[...policy.adults];
  const adult=verified.includes(user.email?.toLowerCase());
  if(!adult&&(!policy.classified(user.email)||!['contacts','contact'].includes(op)))fail(403,'Verified friendship eligibility required; meetings and email discovery remain adult-only.');
  if(!(await one(pool,"SELECT to_regclass('public.connect_contacts') IS NOT NULL AND to_regclass('public.connect_preferences') IS NOT NULL AND to_regclass('public.connect_meetings') IS NOT NULL AS ready",[]))?.ready)fail(503,'Connect requires migration 021');
@@ -54,9 +55,9 @@ export async function connectRoute({path,req,res,user,pool,one,body,transaction,
  }else if(op==='invite'){
   await rate('connect:invite:'+id,10,DAY);
   const email=typeof b.email==='string'?b.email.trim().toLowerCase():'';
-  if(!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||email===user.email)fail(400,'Enter a different member email');
+  if(Object.keys(b).length!==1||!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)||email.length>254||email===user.email)fail(400,'Enter a different member email');
   await transaction(async db=>{
-   const target=verified.includes(email)&&await one(db,'SELECT u.id FROM users u JOIN connect_preferences p ON p.user_id=u.id AND p.discoverable WHERE lower(u.email)=$1',[email]);
+   const target=verified.includes(email)&&await one(db,'SELECT u.id FROM users u JOIN connect_preferences p ON p.user_id=u.id AND p.discoverable WHERE lower(u.email)=$1 FOR SHARE OF p',[email]);
    if(!target||target.id===id)return;
    await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [id,target.id].sort().join(':')]);
    const cap=await one(db,'SELECT count(*)::int n FROM connect_contacts WHERE requester_id=$1 OR recipient_id=$1',[id]);if(cap.n>=200)return;
