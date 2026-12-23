@@ -73,7 +73,9 @@ internal suspend fun refreshSchooldayPush(c:Context,token:String){
   return
  }
  makeChannel(c)
- val value=fcmToken();LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value).put("institutionNamesDefault",true),token)
+ val value=fcmToken()
+ if(!notificationsAllowed(c))return
+ LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value).put("institutionNamesDefault",true),token)
  prefs(c).edit().putString("session",sessionKey(token)).apply();FirebaseMessaging.getInstance().isAutoInitEnabled=true
 }
 // Render the existing launcher artwork, not a generic system icon.
@@ -128,6 +130,10 @@ class SchooldayMessagingService:FirebaseMessagingService(){
   if(!notificationsAllowed(c))error("Enable notifications in Android settings")
   makeChannel(c)
   val value=fcmToken()
+  if(!notificationsAllowed(c)){
+   deviceAllows=false
+   error("Enable notifications in Android settings")
+  }
   LiveTransport.request(root+"/register",JSONObject().put("platform","android").put("token",value).put("institutionNamesDefault",true),token)
   prefs(c).edit().remove("disabled").putString("session",sessionKey(token)).apply();FirebaseMessaging.getInstance().isAutoInitEnabled=true
   notice="Registered. Send a test notification to verify delivery."
@@ -198,15 +204,8 @@ class SchooldayMessagingService:FirebaseMessagingService(){
 // Prompt once automatically; subsequent denials are respected. Settings remain accessible.
 @Composable internal fun PushPermissionOnboarding(token:String){
  val c=LocalContext.current
- val scope=rememberCoroutineScope()
- val launcher=rememberLauncherForActivityResult(ActivityResultContracts.RequestPermission()){granted->
-  if(granted)scope.launch{try{refreshSchooldayPush(c,token)}catch(e:CancellationException){throw e}catch(_:Exception){}}
- }
+ // Sign-in may refresh an existing grant. Only the Settings button may prompt.
  LaunchedEffect(token){
-  if(configured(c)&&notificationManagement(c)==NotificationPermissionPolicy.Management.RequestOnce&&prefs(c).getString("disabled",null)!=sessionKey(token)){
-   prefs(c).edit().putBoolean("permissionAsked",true).apply()
-   launcher.launch(Manifest.permission.POST_NOTIFICATIONS)
-  }
   try{refreshSchooldayPush(c,token)}catch(e:CancellationException){throw e}catch(_:Exception){}
  }
 }

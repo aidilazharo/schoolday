@@ -13,6 +13,22 @@ WORKSPACE = (ANDROID / "LiveSchoolday.kt").read_text()
 
 
 class NotificationAccessibility(unittest.TestCase):
+    def test_sign_in_never_launches_a_permission_prompt(self):
+        source = (ANDROID / "LiveNotifications.kt").read_text()
+        onboarding = source.split("fun PushPermissionOnboarding(", 1)[1]
+        self.assertIn("refreshSchooldayPush(c,token)", onboarding)
+        self.assertNotIn("RequestPermission", onboarding)
+        self.assertNotIn("permissionAsked", onboarding)
+        self.assertEqual(source.count("launch(Manifest.permission.POST_NOTIFICATIONS)"), 1)
+        self.assertIn("permission.launch(Manifest.permission.POST_NOTIFICATIONS)", SCREEN)
+        self.assertIn("ON_RESUME)deviceAllows=notificationsAllowed(c)", SCREEN)
+
+    def test_registration_rechecks_access_after_token_fetch(self):
+        source = (ANDROID / "LiveNotifications.kt").read_text()
+        self.assertEqual(len(re.findall(
+            r'val value=fcmToken\(\)\s+if\(!notificationsAllowed\(c\)\)', source
+        )), 2)
+
     def test_back_label_matches_workspace_destination(self):
         self.assertRegex(WORKSPACE, r'LiveNotifications\([^\n]+\)\{page="Profile"\}')
         self.assertRegex(SCREEN, r'TextButton\(onClick=onBack\)\{Text\("Back to Profile"\)\}')

@@ -29,12 +29,14 @@ private fun readPairing(bitmap:Bitmap):String? {
 @Composable internal fun PairingQrImport(enabled:Boolean,onCode:(String)->Unit){
     val context=LocalContext.current;val scope=rememberCoroutineScope()
     var notice by remember{mutableStateOf("")};var decoding by remember{mutableStateOf(false)}
+    val stillEnabled by rememberUpdatedState(enabled)
     fun decode(load:()->Bitmap?){
-        if(decoding)return
+        if(decoding || !stillEnabled)return
         decoding=true
         scope.launch{
             try{
                 val code=withContext(Dispatchers.IO){load()?.let{bitmap->try{readPairing(bitmap)}finally{bitmap.recycle()}}}
+                if(!stillEnabled)return@launch
                 if(code!=null){onCode(code);notice="Code scanned. Review it before joining."}
                 else notice="No valid pairing QR found. Try a clearer image or paste the code."
             }catch(e:CancellationException){throw e}catch(_:Exception){notice="No valid pairing QR found. Try a clearer image or paste the code."}
