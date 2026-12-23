@@ -720,26 +720,71 @@
       "acceptance": "Origin-bound challenges, recovery, revocation and verified authentication.",
       "evidence": [
         "2026-12-19: a standalone Node fixture using the pinned SimpleWebAuthn library verified registration and authentication responses from an ephemeral Chromium authenticator, with server-held one-use challenges, exact localhost origin and RP ID, and required user verification. Fixture installation and units passed. No production dependencies, API endpoints, real identities, session issuance, recovery or revocation changed.",
-        "2026-12-19: standalone loopback Chromium with a synthetic authenticator exercised standard WebAuthn JSON registration and assertion for the same local credential. Unit tests covered unsupported contexts, exact options, refusal, and cancelling a pending browser operation. Browser results explicitly remain unverified; no server verification, recovery, revocation, session issuance, live sign-in or real device was tested."
+        "2026-12-19: standalone loopback Chromium with a synthetic authenticator exercised standard WebAuthn JSON registration and assertion for the same local credential. Unit tests covered unsupported contexts, exact options, refusal, and cancelling a pending browser operation. Browser results explicitly remain unverified; no server verification, recovery, revocation, session issuance, live sign-in or real device was tested.",
+        "2026-12-23 3b2d019766fd5edba5cd0288a7cf93c137808759 — Local WebAuthn fixture expires both challenges after 60 seconds and binds assertions to the registered credential and synthetic user handle. Passed 2 fixture and 4 browser units, 5 Chromium virtual authenticator cases including replay, 175 API and 154 web tests and web build. Exact-main API, database, web, Android, iOS, release scheduler and offline browser CI passed. No production sign-in, persistent credential/session binding, recovery or revocation integration yet. Web-only synthetic harness has no native or runtime API changes. No live or device acceptance or release authorization."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "execution": {
         "schema": 1,
         "taskId": "SD-012",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T06:57:30.000Z",
+        "endedAt": "2026-12-23T07:10:18.923Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T06:57:30.000Z",
+        "lastAttemptStartedAt": "2026-12-23T06:57:30.000Z",
+        "lastAttemptEndedAt": "2026-12-23T07:10:18.923Z",
+        "attemptStatus": "partial",
+        "developmentPlan": {
+          "summary": "Enforce expiry and identity binding before integrating passkeys with account sessions.",
+          "steps": [
+            "Check time before and after verification",
+            "Reject credential and user handle mismatches",
+            "Keep production login isolated"
+          ],
+          "reviewedPaths": [
+            "apps/api/src/accounts.mjs",
+            "apps/api/experimental/webauthn-fixture/ceremony.mjs",
+            "apps/app/src/browserPasskeys.ts",
+            "apps/app/scripts/check-local-passkeys.mjs"
+          ]
+        },
+        "testPlan": {
+          "platform": "web + API",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Loopback Chromium valid, expiry, replay and mismatch scenarios",
+            "Fixture and browser units, API and web suites, web build",
+            "Exact-main API, database, web, Android, iOS and scheduler"
+          ]
+        },
+        "testErrorLogs": [
+          "System Chromium executable missing and Playwright download failed. Existing local Chromium passed after clearing synthetic credentials between scenarios."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "3b2d019766fd5edba5cd0288a7cf93c137808759",
+            "recordedAt": "2026-12-23T07:10:18.923Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "3b2d019766fd5edba5cd0288a7cf93c137808759",
         "appArea": "Identity",
         "taskSummary": "WebAuthn passkeys and device sessions"
       }
