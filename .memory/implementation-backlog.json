@@ -3156,7 +3156,7 @@
       "area": "Permissions",
       "title": "Centralized cross-platform permission manager",
       "priority": "P0",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [],
       "platform": "Android + iOS + web",
       "acceptance": "Unify permission status, contextual opt-in requests, denial/revocation and settings navigation; separate OS authorization from provider readiness; no login gating or unused sensitive permissions; test clean install and denial/revocation. Camera and system file/photo picker access requested contextually, no broad gallery/storage permission. Test denied camera, cancellation and platform compatibility.",
@@ -3182,28 +3182,73 @@
         "5dd5ad8012581e3107c868ec6d33551e47b5d38b: Native CI 50316082658 passed Android debug build and unit tests, unsigned Android release lint, and iOS simulator build and unit tests.",
         "apps/ios/SchooldayTests/NotificationPermissionAccessTests.swift",
         "7ea5f6d45e604c863cb6dfcb663a75736980d477: Native CI 50318847512 passed the iOS simulator build and unit tests, including notification permission policy, plus Android debug/unit and unsigned release lint.",
-        "17fadfc8cc349a503a01342f3962dff8d551ac51: Native CI 50335175496 passed the iOS simulator build and unit tests, including both ChatCameraAccessTests. Camera is contextual, offers Settings only for denial, and ignores late responses after navigation or room access loss. Android and web use system capture without new app permissions."
+        "17fadfc8cc349a503a01342f3962dff8d551ac51: Native CI 50335175496 passed the iOS simulator build and unit tests, including both ChatCameraAccessTests. Camera is contextual, offers Settings only for denial, and ignores late responses after navigation or room access loss. Android and web use system capture without new app permissions.",
+        "2026-12-23T06:38:26.017Z 76c2c7e7b59dd6dd3b6c3020a5cb07807afb3cda dot: Two new Android contracts failed before the fix and passed after. Seven native source tests plus scoped manifest check passed. 154 web and 175 API tests, API and standard/pilot web builds passed. Synthetic Chromium verified Settings and onboarding denial/revocation, camera interruption, attachment and avatar cancellation, and profile controls. Reran with available Chromium and correct synthetic pilot build after launcher and fixture setup failures. Exact-main push CI passed API 51262197779, database 51262197748, web 51262197752, Android debug/unit/lint and iOS simulator build/unit 51262197744, scheduler 51262197872. Independent iOS store capture 51262197742 failed; no release acceptance."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationReview": "iOS camera and notification policy suites passed in simulator CI. Browser consent passed synthetic Chromium. Broader camera-picker lifecycle, denial and revocation behavior across all platforms remains open.",
+      "implementationStatus": "completed",
+      "implementationReview": "Development complete for contextual permission requests, denial recovery, revocation and scoped picker handling. OS prompts and cancellation were checked through policy tests, source contracts and synthetic browser controls. Physical prompts and provider delivery were not exercised. Release approval remains separate.",
       "execution": {
         "schema": 1,
         "taskId": "SD-053",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T05:59:54.000Z",
+        "endedAt": "2026-12-23T06:38:26.017Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T05:59:54.000Z",
+        "lastAttemptStartedAt": "2026-12-23T05:59:54.000Z",
+        "lastAttemptEndedAt": "2026-12-23T06:38:26.017Z",
+        "attemptStatus": "completed",
+        "developmentPlan": {
+          "summary": "Keep authorization contextual and separate from provider availability.",
+          "steps": [
+            "Review web Settings, onboarding, attachment and pairing controls against native equivalents",
+            "Remove Android sign-in prompt and recheck consent after FCM token acquisition",
+            "Ignore disabled Android pairing results and use the iOS camera access policy with denial settings and lifecycle cancellation"
+          ],
+          "reviewedPaths": [
+            "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt",
+            "apps/android/app/src/main/java/com/schoolday/app/PairingQrImport.kt",
+            "apps/ios/Schoolday/PairingScanner.swift",
+            "scripts/test-android-notification-accessibility.py",
+            "scripts/test-pairing-permission-lifecycle.py"
+          ]
+        },
+        "testPlan": {
+          "platform": "web/android/ios",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Reproduce Android prompt and stale-grant paths via source contracts",
+            "Run scoped media manifest and QR lifecycle checks",
+            "Run web unit tests, standard and pilot builds and synthetic Chromium entry points",
+            "Verify API, database, web, Android, iOS and release scheduler on exact main"
+          ]
+        },
+        "testErrorLogs": [],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "76c2c7e7b59dd6dd3b6c3020a5cb07807afb3cda",
+            "recordedAt": "2026-12-23T06:38:26.017Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "76c2c7e7b59dd6dd3b6c3020a5cb07807afb3cda",
         "appArea": "Permissions",
         "taskSummary": "Centralized cross-platform permission manager"
       }
