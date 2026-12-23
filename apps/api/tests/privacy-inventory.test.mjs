@@ -43,3 +43,17 @@ test('a missing grant rolls back instead of producing a misleading zero count',a
  assert.equal(calls.at(-1),'ROLLBACK');
  assert.ok(!calls.includes('COMMIT'));
 });
+
+test('export scope fails closed on missing owner or ambiguous owner rows',async()=>{
+ for(const [user_id,n] of [[null,'1'],['synthetic-owner','0'],['synthetic-owner','2']]){
+  const calls=[];
+  const db={async query(sql){
+   calls.push(sql);
+   if(sql.startsWith('SELECT user_id,'))return {rows:[{user_id,status:'submitted',subject:'Account data export',details:'Authenticated owner requested an account data export.'}]};
+   return {rows:[{n}]};
+  }};
+  await assert.rejects(previewPrivacyRequest(db,reference),/unavailable/);
+  assert.equal(calls.at(-1),'ROLLBACK');
+  assert.ok(!calls.includes('COMMIT'));
+ }
+});

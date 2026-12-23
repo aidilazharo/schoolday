@@ -28,6 +28,28 @@ const inventory=Object.freeze([
  ['moderationActions','institution_moderator_decisions','moderator_id'],
  ['appealDecisions','institution_appeal_decisions','reviewer_id']
 ]);
+// Only named first-party fields are candidates. Never derive this list from
+// inventory keys, which also cover shared records and sensitive systems.
+function ownerManifest(counts){
+ if(counts.profile!==1||![counts.discoveryPreferences,counts.leaderboardPreferences].every(n=>n===0||n===1)){
+  throw Error('Owner scope unavailable');
+ }
+ return {
+  reviewOnly:true,
+  candidates:{
+   profile:{rows:counts.profile,fields:['name','email','created']},
+   discoveryPreferences:{rows:counts.discoveryPreferences,fields:['discoverable']},
+   leaderboardPreferences:{rows:counts.leaderboardPreferences,fields:['enabled']}
+  },
+  exclusions:{
+   credentials:'Authentication material and identity digests are never included',
+   shared:'Relationships, messages and third-party records require separate review',
+   provider:'Provider objects and payment records require separate review',
+   other:'All unlisted data is excluded by default'
+  }
+ };
+}
+
 export async function previewPrivacyRequest(db,reference) {
  if(typeof reference!=='string'||!referencePattern.test(reference))throw Error('Invalid privacy request reference');
  await db.query('BEGIN ISOLATION LEVEL REPEATABLE READ READ ONLY');
@@ -36,7 +58,7 @@ export async function previewPrivacyRequest(db,reference) {
     "SELECT user_id,subject,details,status FROM public.support_requests WHERE id=$1 AND category='privacy'",[reference]
   )).rows[0];
   const kind=authenticatedPrivacyKind(row);
-  if(!kind||!['submitted','in_review'].includes(row.status))throw Error('Open authenticated privacy request unavailable');
+  if(!row?.user_id||!kind||!['submitted','in_review'].includes(row.status))throw Error('Open authenticated privacy request unavailable');
   const counts={};
   for(const [label,table,...columns] of inventory){
    // Use only hard-coded schema columns. OR counts one relationship once
@@ -45,8 +67,9 @@ export async function previewPrivacyRequest(db,reference) {
    const {rows}=await db.query(`SELECT COUNT(*) AS n FROM public.${table} WHERE ${condition}`,[row.user_id]);
    counts[label]=Number(rows[0].n);
   }
+  const scope=kind==='export'?{exportManifest:ownerManifest(counts)}:{};
   await db.query('COMMIT');
-  return {reference,kind,status:row.status,inventory:counts,complete:false};
+  return {reference,kind,status:row.status,inventory:counts,...scope,complete:false};
  }catch(error){
   await db.query('ROLLBACK').catch(()=>{});
   throw error;

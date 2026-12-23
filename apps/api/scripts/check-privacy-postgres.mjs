@@ -41,7 +41,7 @@ try{
  ('privacy-owner-notification','privacy-fixture-owner','test','sensitive-notice-owner',1),
  ('privacy-other-notification','privacy-fixture-other','test','sensitive-notice-other',1);
  INSERT INTO connect_preferences(user_id,discoverable) VALUES
- ('privacy-fixture-owner',false),('privacy-fixture-other',true);
+ ('privacy-fixture-other',true);
  INSERT INTO leaderboard_members(user_id,enabled,updated) VALUES
  ('privacy-fixture-owner',true,1),('privacy-fixture-other',false,1);
  INSERT INTO family_links(id,requester_id,target_email,recipient_id,status,expires,created,updated) VALUES
@@ -120,8 +120,18 @@ try{
  assert.deepEqual({reference:operator.reference,kind:operator.kind,status:operator.status,complete:operator.complete},{reference:initial.request.reference,kind:'delete',status:'in_review',complete:false});
  assert.equal(operator.inventory.support,2);
  assert.equal(operator.inventory.auth,2);
- for(const request of [operator,await previewPrivacyRequest(db,exported[0].request.reference)]){
-  assert.equal(request.inventory.discoveryPreferences,1);
+ assert.equal('exportManifest' in operator,false);
+ const preview=await previewPrivacyRequest(db,exported[0].request.reference);
+ assert.deepEqual(preview.exportManifest.candidates,{
+  profile:{rows:1,fields:['name','email','created']},
+  discoveryPreferences:{rows:0,fields:['discoverable']},
+  leaderboardPreferences:{rows:1,fields:['enabled']}
+ });
+ assert.equal(preview.exportManifest.reviewOnly,true);
+ assert.deepEqual(Object.keys(preview.exportManifest.exclusions).sort(),['credentials','other','provider','shared']);
+ assert.doesNotMatch(JSON.stringify(preview),/privacy-fixture-|example\.invalid|sensitive-|privacy-shared-/);
+ for(const request of [operator,preview]){
+  assert.equal(request.inventory.discoveryPreferences,0);
   assert.equal(request.inventory.leaderboardPreferences,1);
   assert.equal(request.complete,false);
  }
