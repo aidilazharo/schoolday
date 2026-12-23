@@ -47,15 +47,16 @@ export async function subgroupRoute({req,res,path,user,pool,transaction,rate,one
   if(typeof b.id!=='string'||!/^subgroup-[a-f0-9-]{36}$/.test(b.id))fail(400,'Invalid group');
   const group=await one(db,"SELECT r.id,COALESCE(d.private,false) AS private,COALESCE(d.closed,false) AS closed FROM institution_rooms r LEFT JOIN subgroup_details d ON d.room_id=r.id WHERE r.id=$1 AND r.institution_id=$2 AND r.active AND NOT r.community_group",[b.id,m.institution_id]);if(!group)fail(404,'Group unavailable');
   const actor=await one(db,'SELECT role,active FROM institution_room_members WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
+  // Match catalogue visibility before disclosing lifecycle or administrator status.
+  const invited=group.private&&!actor?.active&&await one(db,'SELECT user_id FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
+  if(group.private&&!actor?.active&&!invited)fail(404,'Group unavailable');
   if(b.action==='join'){
    if(group.closed)fail(409,'Academic session closed');
-   if(group.private&&!(actor?.active)&&!await one(db,'SELECT user_id FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]))fail(404,'Group unavailable');
-   const old=await one(db,'SELECT active FROM institution_room_members WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
-   if(old&&!old.active){
-    if(!group.private||!await one(db,'SELECT user_id FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]))fail(403,'Membership unavailable');
+   if(actor&&!actor.active){
+    if(!invited)fail(403,'Membership unavailable');
     await db.query('UPDATE institution_room_members SET active=true,can_post=true WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
    }
-   if(!old)await db.query("INSERT INTO institution_room_members(room_id,user_id,role,can_post,community_joined) VALUES($1,$2,'member',true,$3) ON CONFLICT DO NOTHING",[b.id,uid,clock()]);
+   if(!actor)await db.query("INSERT INTO institution_room_members(room_id,user_id,role,can_post,community_joined) VALUES($1,$2,'member',true,$3) ON CONFLICT DO NOTHING",[b.id,uid,clock()]);
    await db.query('DELETE FROM subgroup_invites WHERE room_id=$1 AND user_id=$2',[b.id,uid]);
    return {roomId:b.id};
   }
