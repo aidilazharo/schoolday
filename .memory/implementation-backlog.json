@@ -794,7 +794,7 @@
       "area": "Identity",
       "title": "One-time QR device linking backend",
       "priority": "P0",
-      "status": "not_started",
+      "status": "implemented",
       "dependsOn": [
         "SD-001",
         "SD-002",
@@ -802,28 +802,70 @@
       ],
       "platform": "API",
       "acceptance": "Expiring single-use challenge bound to browser, authenticated approval, anti-replay tests.",
-      "evidence": [],
+      "evidence": [
+        "7b01228081badb5155a5d77daf3a583c4720fde7 dot GPT-6. API build, App Platform build, runtime check, 175 API tests and 19 PostgreSQL tests passed. HTTP regression covers disabled routes, verified registration, wrong account, unauthenticated or unconfirmed approval, missing approval, wrong browser, duplicate approval, concurrent redemption, session restoration, replay, expiry and logout. Exact-main GitHub CI passed API 51274094251, database 51274094487, web 51274094300, Android and iOS 51274094269 and scheduler 51274094323."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "execution": {
         "schema": 1,
         "taskId": "SD-013",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-23T07:12:30.000Z",
+        "endedAt": "2026-12-23T08:04:12.991Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-23T07:12:30.000Z",
+        "lastAttemptStartedAt": "2026-12-23T07:12:30.000Z",
+        "lastAttemptEndedAt": "2026-12-23T08:04:12.991Z",
+        "attemptStatus": "completed",
+        "developmentPlan": {
+          "summary": "Bind a single-use QR login to a browser and authenticated account.",
+          "steps": [
+            "Add isolated PostgreSQL storage and gated API routes",
+            "Validate ownership and session validity under transaction locks",
+            "Exchange once for a secure session cookie"
+          ]
+        },
+        "testPlan": {
+          "platform": "api",
+          "independentRegression": true,
+          "requiredChecks": [
+            "HTTP browser and native bearer integration with disposable PostgreSQL",
+            "Concurrent replay, session revocation, binding and expiry",
+            "API unit suite and build",
+            "Exact-main API, database, web, Android, iOS and scheduler"
+          ]
+        },
+        "testErrorLogs": [],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "7b01228081badb5155a5d77daf3a583c4720fde7",
+            "recordedAt": "2026-12-23T08:04:12.991Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "7b01228081badb5155a5d77daf3a583c4720fde7",
         "appArea": "Identity",
         "taskSummary": "One-time QR device linking backend"
-      }
+      },
+      "implementationStatus": "completed",
+      "remaining": "Production enablement and client integration are separate. SD-014 and SD-015 cover web and native clients.",
+      "implementationReview": "Optional PostgreSQL schema and disabled-by-default account routes. Two-minute challenge tied to an intended email and independent HttpOnly browser cookie. Explicit matching session approval, logout cascade and locked single-use redemption. No production grants, rollout or release authorization."
     },
     {
       "id": "SD-014",
