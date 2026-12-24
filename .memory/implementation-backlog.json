@@ -5794,12 +5794,13 @@
         "Main 8231957: 12/12 World unit tests passed, including scoped/versioned checkpoint storage and invalid/denied handling. Existing browser fixture covers explicit save, reload, resume and forget. Native asset bundle, platform packaging and cutover remain open.",
         "cf24d6151712d1e43ec95d5c7d36505b87dc8bda: Standalone test-only World bundle passed Chromium WebGL and obstacle practice under both simulated Android/iOS asset path prefixes with zero external or missing requests; 12 World units passed. Production entry, native apps, release settings and Tic-Tac-Toe unchanged.",
         "2026-12-23T22:31:19.738Z 31c316364750f177526c0e1c1a3f18abca3a3155 Shared OfflineWorld, opt-in signed-in Games launchers, Android debug asset host and iOS Debug WKWebView added. 158 web tests and default and enabled builds passed. Local Chromium verified the signed-in Games component with a synthetic match service, practice and rollback with historic matches and balance, keyboard/touch, graphics recovery, file-origin checkpoint resume and staged phone/tablet paths. 8 Android route assertions and 15 pilot-scope tests passed. Exact-main API 51452325253, database 51452325261, web 51452325300, scheduler 51452325227 and native 51452325145 (Android 158996620708 and iOS 158996620748) passed including byte comparisons in debug APK and simulator app. Separate WebKit root cache audit timed out on both attempts. Verify native Games entry, offline play and checkpoint persistence in emulator WebView and simulator WKWebView before replacement. Tic-Tac-Toe launchers and new-match creation remain enabled pending cross-platform fallback and cutover. No production change or physical acceptance claimed.",
-        "2026-12-24: 158 web tests, web build, offline Chromium file-origin touch + shared driver and four phone/tablet package scenarios passed. Exact main 664e81298d5fb98d3b79f2274e7f9a5025756025 passed API 51490731627, database 51490731668, web development 51490731531, release scheduler 51490731552 and native 51490731543. Android emulator 159125630341 and iOS simulator retry 159131089343 passed bundled WebGL checkpoint save and explicit resume in a fresh WebView using DOM clicks. No physical acceptance or release authorization."
+        "2026-12-24: 158 web tests, web build, offline Chromium file-origin touch + shared driver and four phone/tablet package scenarios passed. Exact main 664e81298d5fb98d3b79f2274e7f9a5025756025 passed API 51490731627, database 51490731668, web development 51490731531, release scheduler 51490731552 and native 51490731543. Android emulator 159125630341 and iOS simulator retry 159131089343 passed bundled WebGL checkpoint save and explicit resume in a fresh WebView using DOM clicks. No physical acceptance or release authorization.",
+        "2026-12-24: 0abe72d6535937e04d13dcabb7c420f0a09301bd passed 158 web tests, build, 8 Android route assertions via JDK compiler module, offline Chromium file-origin driver and 4 phone/tablet package checks. Exact main API 51494944848, database 51494944930, web 51494944994, scheduler 51494944972 and native 51494944919 passed. Android emulator 159139527600 and iOS simulator 159139528179 passed Games launcher, staging rollback visibility and checkpoint save/reopen. Tests use shared native menu controls with synthetic legacy content. No live or physical-device acceptance or release authorization."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Partial. Investigate intermittent iOS WebGL startup on reopen and verify signed-in Games menu navigation through native UI. Legacy matches, points, Chess and default Tic-Tac-Toe retained pending authorized cutover.",
+      "implementationReview": "Partial. Staged Games launcher, rollback visibility and checkpoint reopen passed in shared native menu components. Still verify full signed-in native navigation into Games and repeated iOS startup across fresh sessions. Default legacy games and release gates retained. SD-039 cutover separate.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -5813,11 +5814,11 @@
         "schema": 1,
         "taskId": "SD-090",
         "startedAt": "2026-12-23T22:16:02.000Z",
-        "endedAt": "2026-12-24T02:43:04.190Z",
-        "attemptCount": 2,
+        "endedAt": "2026-12-24T02:58:27.187Z",
+        "attemptCount": 3,
         "attemptCountSince": "2026-12-23T22:16:02.000Z",
-        "lastAttemptStartedAt": "2026-12-24T02:03:43.000Z",
-        "lastAttemptEndedAt": "2026-12-24T02:43:04.190Z",
+        "lastAttemptStartedAt": "2026-12-24T02:45:03.000Z",
+        "lastAttemptEndedAt": "2026-12-24T02:58:27.187Z",
         "attemptStatus": "partial",
         "developmentPlan": {
           "summary": "Integrate shared offline World into signed-in Games without removing existing matches.",
@@ -5825,7 +5826,8 @@
             "Share the local Babylon course between opt-in web and native builds.",
             "Open bundled assets in Android debug and iOS simulator with no account bridge.",
             "Preserve legacy points, Chess, Tic-Tac-Toe and release controls.",
-            "Exercise the bundled course via the actual Android debug activity and iOS WKWebView factory. Keep the control driver in test resources only."
+            "Exercise the bundled course via the actual Android debug activity and iOS WKWebView factory. Keep the control driver in test resources only.",
+            "Wait for an attached nonempty iOS surface before loading World. Share Games components between the signed-in clients and native test hosts."
           ]
         },
         "testPlan": {
@@ -5835,12 +5837,14 @@
             "Exercise signed-in Games with fake match service, offline practice and rollback.",
             "Check touch, keyboard, checkpoint restore, denied graphics and local asset routes.",
             "Build both web modes and compare assets in debug APK and simulator app. Verify exact-main CI.",
-            "Reach checkpoint one through movement buttons, save, destroy the view, reopen and explicitly resume in an Android emulator and iOS simulator."
+            "Reach checkpoint one through movement buttons, save, destroy the view, reopen and explicitly resume in an Android emulator and iOS simulator.",
+            "Verify hidden launcher with staging off, use the native Games button with staging on, save and resume checkpoint one in a new browser on emulator and simulator."
           ]
         },
         "testErrorLogs": [
           "Separate offline browser workflow 51452325241: WebKit root cache audit timed out twice in check-offline-shell.mjs:172 (jobs 158996619930 and 158999800573). Chromium and Firefox passed.",
-          "Android boot timeout on e1fe696, missing AVD on fcdbd1e. Explicit shared AVD home fixed discovery. On 664e812 iOS job 159125630675 timed out waiting for WebGL on reopen. Same-source rerun passed in 22.867s, cause unresolved. Separate Pages 51490731612 and Android publish 51490731567 failed live production schema verification."
+          "Android boot timeout on e1fe696, missing AVD on fcdbd1e. Explicit shared AVD home fixed discovery. On 664e812 iOS job 159125630675 timed out waiting for WebGL on reopen. Same-source rerun passed in 22.867s, cause unresolved. Separate Pages 51490731612 and Android publish 51490731567 failed live production schema verification.",
+          "2026-12-24T02:58:27.187Z iOS passed on first CI attempt after layout change. Prior intermittent failure cause remains unconfirmed. Fixtures do not cover navigation from authenticated shell to Games."
         ],
         "modelsUsed": [
           {
@@ -5876,16 +5880,30 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 3,
+            "sourceCommit": "0abe72d6535937e04d13dcabb7c420f0a09301bd",
+            "recordedAt": "2026-12-24T02:58:27.187Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "664e81298d5fb98d3b79f2274e7f9a5025756025",
+        "latestTaskCommit": "0abe72d6535937e04d13dcabb7c420f0a09301bd",
         "appArea": "Schoolday World",
         "taskSummary": "Game engine and Tic-Tac-Toe replacement",
         "testResults": [
           "Shared OfflineWorld, opt-in signed-in Games launchers, Android debug asset host and iOS Debug WKWebView added. 158 web tests and default and enabled builds passed. Local Chromium verified the signed-in Games component with a synthetic match service, practice and rollback with historic matches and balance, keyboard/touch, graphics recovery, file-origin checkpoint resume and staged phone/tablet paths. 8 Android route assertions and 15 pilot-scope tests passed. Exact-main API 51452325253, database 51452325261, web 51452325300, scheduler 51452325227 and native 51452325145 (Android 158996620708 and iOS 158996620748) passed including byte comparisons in debug APK and simulator app. Separate WebKit root cache audit timed out on both attempts.",
-          "2026-12-24: 158 web tests, web build, offline Chromium file-origin touch + shared driver and four phone/tablet package scenarios passed. Exact main 664e81298d5fb98d3b79f2274e7f9a5025756025 passed API 51490731627, database 51490731668, web development 51490731531, release scheduler 51490731552 and native 51490731543. Android emulator 159125630341 and iOS simulator retry 159131089343 passed bundled WebGL checkpoint save and explicit resume in a fresh WebView using DOM clicks. No physical acceptance or release authorization."
+          "2026-12-24: 158 web tests, web build, offline Chromium file-origin touch + shared driver and four phone/tablet package scenarios passed. Exact main 664e81298d5fb98d3b79f2274e7f9a5025756025 passed API 51490731627, database 51490731668, web development 51490731531, release scheduler 51490731552 and native 51490731543. Android emulator 159125630341 and iOS simulator retry 159131089343 passed bundled WebGL checkpoint save and explicit resume in a fresh WebView using DOM clicks. No physical acceptance or release authorization.",
+          "2026-12-24: 0abe72d6535937e04d13dcabb7c420f0a09301bd passed 158 web tests, build, 8 Android route assertions via JDK compiler module, offline Chromium file-origin driver and 4 phone/tablet package checks. Exact main API 51494944848, database 51494944930, web 51494944994, scheduler 51494944972 and native 51494944919 passed. Android emulator 159139527600 and iOS simulator 159139528179 passed Games launcher, staging rollback visibility and checkpoint save/reopen. Tests use shared native menu controls with synthetic legacy content. No live or physical-device acceptance or release authorization."
         ],
-        "sourceCommit": "664e81298d5fb98d3b79f2274e7f9a5025756025"
+        "sourceCommit": "0abe72d6535937e04d13dcabb7c420f0a09301bd"
       }
     },
     {
