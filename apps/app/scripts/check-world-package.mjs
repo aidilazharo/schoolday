@@ -70,6 +70,23 @@ try{
    }
    await page.goto(origin+prefix);
    await engine.waitFor();
+   const relay=page.getByText('Campus Maths Relay',{exact:true});
+   const tapRelay=async name=>page.getByRole('button',{name,exact:true}).tap();
+   await relay.tap();
+   await tapRelay('12');
+   await tapRelay('Save relay');
+   await page.reload();
+   await engine.waitFor();
+   await relay.tap();
+   await page.getByText('You 0 m · Pace team 0 m',{exact:true}).waitFor();
+   await tapRelay('Restore relay');
+   await page.getByText('You 4 m · Pace team 3 m',{exact:true}).waitFor();
+   for(const answer of ['12','15','4'])await tapRelay(answer);
+   await page.getByRole('heading',{name:'You win',exact:true}).waitFor();
+   await tapRelay('Forget relay');
+   await tapRelay('Restore relay');
+   await page.getByText('No valid save. Race unchanged.',{exact:true}).waitFor();
+   await relay.tap();
    const bridge=page.locator('summary').filter({hasText:'Block Bridge'});
    await bridge.tap();
    for(const [row,col] of [[1,1],[2,1],[2,2],[2,3]]){
