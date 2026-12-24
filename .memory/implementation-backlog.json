@@ -6031,7 +6031,8 @@
       "acceptance": "Add obstacle courses, block-building, racing, school sports and learning adventures incrementally; deterministic local progress; downloadable validated GLB/JSON content with quotas.",
       "evidence": [
         "2026-12-19: standalone Block Bridge fixture added a fixed 4x4 local challenge with quota, exact-pattern completion and memory-only checkpoints. Unit tests and local Chromium verified keyboard moves, out-of-bounds and quota rejection, canonical saved cells, explicit restore and reload reset. No rewards, external assets, app routing, native, multiplayer, or real service.",
-        "2026-12-24: OfflineWorld now includes Block Bridge on web and in both staged native documents. Explicit bounded saves, restore and removal. Racing, sports, learning adventures and validated quota-limited downloads remain. No release authorization."
+        "2026-12-24: OfflineWorld now includes Block Bridge on web and in both staged native documents. Explicit bounded saves, restore and removal. Racing, sports, learning adventures and validated quota-limited downloads remain. No release authorization.",
+        "2026-12-24: Campus Maths Relay adds a turn-based school race with arithmetic checkpoints and explicit bounded save, restore and removal in shared offline World. Validated GLB/JSON downloads with quotas and broader catalogue activities remain. No release authorization."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
@@ -6041,29 +6042,31 @@
         "schema": 1,
         "taskId": "SD-092",
         "startedAt": "2026-12-24T07:18:03.000Z",
-        "endedAt": "2026-12-24T07:48:41.000Z",
-        "attemptCount": 1,
+        "endedAt": "2026-12-24T09:14:20.356Z",
+        "attemptCount": 2,
         "attemptCountSince": "2026-12-24T07:18:03.000Z",
-        "lastAttemptStartedAt": "2026-12-24T07:18:03.000Z",
-        "lastAttemptEndedAt": "2026-12-24T07:48:41.000Z",
+        "lastAttemptStartedAt": "2026-12-24T08:40:56.000Z",
+        "lastAttemptEndedAt": "2026-12-24T09:14:20.356Z",
         "attemptStatus": "partial",
         "developmentPlan": {
-          "summary": "Integrate the existing deterministic model into offline World.",
+          "summary": "Add a bundled offline school relay to shared World.",
           "steps": [
-            "Share a keyboard and touch board across the offline entries.",
-            "Store only bounded coordinates and restore explicitly. Keep multiplayer unchanged."
+            "Use fixed arithmetic checkpoints and deterministic rival movement.",
+            "Replay up to six lane choices without storing identities or trusting scores."
           ]
         },
         "testPlan": {
           "platform": "Web and staged Android/iOS World",
           "independentRegression": true,
           "requiredChecks": [
-            "Exercise quota, exact target, reload, restore, removal and existing obstacle controls.",
-            "Run suite, build and exact-source CI."
+            "Enumerate legal routes and reject invalid saves.",
+            "Enter the packaged relay by touch, save, reload, restore, win and remove progress on both staged paths and form factors.",
+            "Run web tests, build and exact-main CI."
           ]
         },
         "testErrorLogs": [
-          "Two cold Vite navigation timeouts. Allowed 90 seconds for initial navigation. Restored Chromium after computer reconnect and reran both browser checks."
+          "Two cold Vite navigation timeouts. Allowed 90 seconds for initial navigation. Restored Chromium after computer reconnect and reran both browser checks.",
+          "Attempt 2: system Chromium executable missing. Temporary Chromium first observed extra movement on existing cancelled-touch test. Unchanged full rerun passed. WebKit cache audit timed out and passed unchanged rerun."
         ],
         "modelsUsed": [
           {
@@ -6086,15 +6089,30 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 2,
+            "sourceCommit": "9c8a77bc089f5b586a639bd2c3eb18127b2a9392",
+            "recordedAt": "2026-12-24T09:14:20.356Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "9b46d2ccc9d57777476d8d0684a85b050b56612d",
+        "latestTaskCommit": "9c8a77bc089f5b586a639bd2c3eb18127b2a9392",
         "appArea": "Schoolday World",
         "taskSummary": "Offline game catalogue and sandbox",
-        "sourceCommit": "9b46d2ccc9d57777476d8d0684a85b050b56612d",
+        "sourceCommit": "9c8a77bc089f5b586a639bd2c3eb18127b2a9392",
         "testResults": [
           "161 web tests passed. TypeScript and production build passed. Chromium standalone keyboard check and packaged touch checks passed under both asset prefixes in portrait and landscape. Native checkpoint CI covers existing gameplay, not direct Block Bridge interaction.",
-          "Exact push CI passed. API 51536702647, database 51536702752, web 51536702657, Android and iOS 51536702790, scheduler 51536702842, offline browser 51536702709. Separate Pages 51536702737 failed live production schema verification. Signed mobile releases still running at check time."
+          "Exact push CI passed. API 51536702647, database 51536702752, web 51536702657, Android and iOS 51536702790, scheduler 51536702842, offline browser 51536702709. Separate Pages 51536702737 failed live production schema verification. Signed mobile releases still running at check time.",
+          "Attempt 2: 163 web tests and production build passed. Packaged Chromium touch tests passed under both native prefixes on phone and tablet. No direct native relay interaction claimed.",
+          "Exact main 9c8a77bc089f5b586a639bd2c3eb18127b2a9392: API 51549298861, database 51549298823, web 51549298907, Android and iOS 51549298873, scheduler 51549298954, offline browser 51549298885 passed. Pages and signed Android publishing failed live schema verification."
         ]
       }
     },
