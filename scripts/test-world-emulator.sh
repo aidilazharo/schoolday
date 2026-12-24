@@ -6,7 +6,12 @@ set -euo pipefail
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 image='system-images;android-34;google_apis;x86_64'
 sdkmanager "$image" emulator
+export ANDROID_USER_HOME="$RUNNER_TEMP/world-android"
+export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 avdmanager create avd --device pixel_5 --name world-ci --package "$image" <<<no
+test -s "$ANDROID_AVD_HOME/world-ci.ini"
+"$ANDROID_HOME/emulator/emulator" -list-avds | grep -Fx world-ci
 export ANDROID_SERIAL=emulator-5554
 adb start-server
 "$ANDROID_HOME/emulator/emulator" -accel-check
