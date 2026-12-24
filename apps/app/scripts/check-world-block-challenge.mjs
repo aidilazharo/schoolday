@@ -23,8 +23,8 @@ const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hm
   load(source){if(source===id)return [
    "import {createElement} from 'react';",
    "import {createRoot} from 'react-dom/client';",
-   "import {BlockChallengePreview} from '/scripts/fixtures/world-blocks/BlockChallengePreview.jsx';",
-   "createRoot(document.getElementById('root')).render(createElement(BlockChallengePreview));",
+   "import {BlockBridge} from '/src/BlockBridge.tsx';",
+   "createRoot(document.getElementById('root')).render(createElement(BlockBridge));",
   ].join('\n');},
  }]});
 let browser;
@@ -47,17 +47,16 @@ try{
  page.on('pageerror',error=>{errors.push(String(error));console.error(error.message);});
  const button=name=>page.getByRole('button',{name,exact:true});
  const grid=page.getByRole('group',{name:'Block placement grid',exact:true});
- const catalogue=page.getByRole('region',{name:'Local challenge catalogue',exact:true});
  const block=(row,col)=>grid.getByRole('button',{name:'Row '+row+', column '+col,exact:true});
  const count=n=>page.getByText('Blocks: '+n+' / 4.',{exact:true});
  const complete=page.getByText('Challenge complete. No rewards.',{exact:true});
- await page.goto(new URL(html,base).href);
- await page.getByRole('heading',{name:'Block challenge preview',exact:true}).waitFor();
- await catalogue.getByText('Block Bridge',{exact:true}).waitFor();
+ await page.goto(new URL(html,base).href,{timeout:90000});
+ const open=()=>page.locator('summary').click();
+ await open();
  await page.getByText('Target cells: R1 C1, R2 C1, R2 C2, R2 C3.',{exact:true}).waitFor();
  await count(0).waitFor();
  assert.equal(await grid.getByRole('button').count(),16);
- assert.equal(await button('Restore checkpoint').isDisabled(),true);
+
  assert.equal(await complete.count(),0);
 
  await block(2,1).focus();
@@ -78,20 +77,26 @@ try{
  await count(3).waitFor();
  await block(1,1).click();
  await complete.waitFor();
- await button('Save checkpoint').click();
+ await button('Save bridge').click();
  await button('Clear board').click();
  await count(0).waitFor();
  assert.equal(await complete.count(),0);
- await button('Restore checkpoint').click();
+ await button('Restore bridge').click();
  await complete.waitFor();
  for(const [row,col] of [[1,1],[2,1],[2,2],[2,3]])assert.equal(await block(row,col).getAttribute('aria-pressed'),'true');
  await block(2,2).click();
  await count(3).waitFor();
  assert.equal(await complete.count(),0);
  await page.reload();
+ await open();
  await count(0).waitFor();
- assert.equal(await button('Restore checkpoint').isDisabled(),true);
+ await button('Restore bridge').click();
+ await complete.waitFor();
+ await button('Forget saved bridge').click();
+ await button('Restore bridge').click();
+ await page.getByText('No valid bridge saved. Current board kept.').waitFor();
+ await complete.waitFor();
  assert.deepEqual(external,[]);
  assert.deepEqual(errors,[]);
- console.log('SD-092 offline block preview: keyboard moves, quota, exact target, and memory-only checkpoint passed.');
+ console.log('SD-092 offline block preview: keyboard moves, quota, exact target, and persistent checkpoint passed.');
 }finally{try{await browser?.close();}finally{await server.close();}}

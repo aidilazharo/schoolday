@@ -70,6 +70,20 @@ try{
    }
    await page.goto(origin+prefix);
    await engine.waitFor();
+   const bridge=page.locator('summary').filter({hasText:'Block Bridge'});
+   await bridge.tap();
+   for(const [row,col] of [[1,1],[2,1],[2,2],[2,3]]){
+    await page.getByRole('button',{name:'Row '+row+', column '+col,exact:true}).tap();
+   }
+   await page.getByText('Challenge complete. No rewards.').waitFor();
+   await page.getByRole('button',{name:'Save bridge',exact:true}).tap();
+   await page.reload();
+   await engine.waitFor();
+   await bridge.tap();
+   await page.getByRole('button',{name:'Restore bridge',exact:true}).tap();
+   await page.getByText('Challenge complete. No rewards.').waitFor();
+   await page.getByRole('button',{name:'Forget saved bridge'}).tap();
+   await bridge.tap();
    const avatar=page.getByRole('combobox',{name:'Practice avatar',exact:true});
    await avatar.waitFor();
    assert.equal(await avatar.inputValue(),'blue',scope+' defaults to a safe avatar');

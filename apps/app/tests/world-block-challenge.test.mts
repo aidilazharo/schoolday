@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import {
   challenge,startChallenge,applyMove,encodeCheckpoint,restoreCheckpoint,
-} from '../scripts/fixtures/world-blocks/blockChallenge.mjs';
+} from '../src/blockChallenge.mjs';
 
 const {id,quota,size,target}=challenge;
 const action=(type,row,col)=>({type,row,col});

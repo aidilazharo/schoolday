@@ -1,22 +1,23 @@
-# SD-092: internal Block Bridge challenge
+# SD-092 Block Bridge
 
-This standalone text preview adds one fixed practice challenge to a fixture
-catalogue. The target is separate from the player's 4×4 board. Players can add
-or remove up to four blocks with the keyboard or pointer. Completion requires
-the exact pattern and grants no reward.
+Open Block Bridge inside the enabled offline Schoolday World. The web client
+and the bundled Android and iOS documents render the same OfflineWorld entry.
+The private multiplayer lab has no Block Bridge controls.
 
-The deterministic model serializes only the fixed challenge ID, version, and
-occupied cells. It rejects invalid, duplicate, oversized, or foreign data
-and recomputes completion after restore. The preview checkpoint is in memory
-only. Reloading clears both board and checkpoint.
+Place up to four blocks on the 4×4 board with touch, pointer or keyboard.
+Remove a misplaced block before adding another at the limit. Only an exact
+match completes the challenge. Completion grants no rewards.
 
-From `apps/app`, run the focused unit tests with
-`node --experimental-strip-types --test tests/world-block-challenge.test.mts`.
-Run `node scripts/check-world-block-challenge.mjs` with local Playwright
-Chromium for the keyboard and checkpoint smoke test. Set
-`SCHOOLDAY_TEST_CHROMIUM` to use an existing Chromium executable. The browser
-fixture blocks external requests.
+Save bridge writes only a fixed challenge ID, version and sorted coordinates
+to local storage. This is device-local practice shared by users of that storage
+context. Restore is explicit and recomputes completion. Invalid, duplicate,
+oversized and foreign saves leave the current board unchanged. Clear board
+resets play. Forget saved bridge removes only the bridge save.
 
-No shipped catalogue, content download, World route, native client,
-multiplayer, payment, or production access was added. SD-090 and SD-091 remain
-unverified prerequisites.
+From apps/app, run the following checks with Playwright Chromium installed.
+
+- `node --experimental-strip-types --test tests/world-block-challenge.test.mts` checks the model.
+- `node scripts/check-world-block-challenge.mjs` checks keyboard play and save recovery.
+- `node scripts/check-world-package.mjs` checks the staged documents under both native asset prefixes in Chromium.
+
+This activity uses no downloads, network requests or account data.
