@@ -19,10 +19,14 @@ struct OfflineWorldView: UIViewRepresentable {
     func makeCoordinator() -> Coordinator { Coordinator(document: document) }
 
     func makeUIView(context: Context) -> WKWebView {
+        makeBrowser(delegate: context.coordinator)
+    }
+
+    func makeBrowser(delegate: Coordinator) -> WKWebView {
         let config = WKWebViewConfiguration()
         config.preferences.javaScriptCanOpenWindowsAutomatically = false
         let view = WKWebView(frame: .zero, configuration: config)
-        view.navigationDelegate = context.coordinator
+        view.navigationDelegate = delegate
         view.loadFileURL(document, allowingReadAccessTo: document)
         return view
     }

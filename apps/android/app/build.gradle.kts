@@ -16,6 +16,7 @@ val worldLabAssets = worldLabStage?.let { stage ->
     }
 }
 android {
+    sourceSets.getByName("androidTest").assets.srcDir("../../world-test")
     worldLabAssets?.let { sourceSets.getByName("debug").assets.srcDir(it) }
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/registrationCatalogue"))
     namespace = "com.schoolday.app"

@@ -18,40 +18,43 @@ public final class WorldLabInstrumentation extends Instrumentation {
 
     @Override public void onStart() {
         Bundle result = new Bundle();
-        WorldLabActivity preview = null;
         int status = Activity.RESULT_CANCELED;
-        try {
-            Intent intent = new Intent(getTargetContext(), WorldLabActivity.class);
-            intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-            preview = (WorldLabActivity) startActivitySync(intent);
-            WorldLabActivity launched = preview;
-            WebView web = launched.previewForTest();
-            if (web == null) throw new AssertionError("World lab assets are not staged");
-            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(30);
-            boolean rendered = false;
-            while (System.nanoTime() < end) {
-                CountDownLatch ready = new CountDownLatch(1);
-                AtomicReference<String> value = new AtomicReference<>();
-                runOnMainSync(() -> web.evaluateJavascript(
-                    "Array.from(document.querySelectorAll('#root button')).some(b=>b.textContent.trim()==='Practice obstacle course')",
-                    answer -> { value.set(answer); ready.countDown(); }));
-                if (ready.await(2, TimeUnit.SECONDS) && "true".equals(value.get())) {
-                    rendered = true;
-                    break;
-                }
-                Thread.sleep(250);
-            }
-            if (!rendered) throw new AssertionError("Packaged World UI did not render");
-            result.putString("stream", "Android debug World loaded its local practice controls.");
+        try (java.io.InputStream js = getContext().getAssets().open("checkpoint.js");
+             java.util.Scanner scanner = new java.util.Scanner(js, "UTF-8")) {
+            String driver = scanner.useDelimiter("\\A").next();
+            play(driver, false);
+            play(driver, true);
+            result.putString("stream", "World checkpoint reopened");
             status = Activity.RESULT_OK;
         } catch (Exception | AssertionError problem) {
             result.putString("stream", problem.toString());
         } finally {
-            if (preview != null) {
-                WorldLabActivity opened = preview;
-                runOnMainSync(opened::finish);
-            }
             finish(status, result);
+        }
+    }
+
+    private void play(String driver, boolean reopen) throws Exception {
+        Intent intent = new Intent(getTargetContext(), WorldLabActivity.class);
+        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        WorldLabActivity preview = (WorldLabActivity) startActivitySync(intent);
+        try {
+            WebView web = preview.previewForTest();
+            if (web == null) throw new AssertionError("World lab assets are not staged");
+            String script = driver + "(" + reopen + ")";
+            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            AtomicReference<String> value = new AtomicReference<>();
+            while (System.nanoTime() < end) {
+                CountDownLatch ready = new CountDownLatch(1);
+                runOnMainSync(() -> web.evaluateJavascript(script,
+                    answer -> { value.set(answer); ready.countDown(); }));
+                if (!ready.await(10, TimeUnit.SECONDS)) throw new AssertionError("WebView timeout");
+                if ("\"passed\"".equals(value.get())) return;
+                Thread.sleep(150);
+            }
+            throw new AssertionError("World reopen=" + reopen + ": " + value.get());
+        } finally {
+            runOnMainSync(preview::finish);
+            waitForIdleSync();
         }
     }
 }

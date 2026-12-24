@@ -56,6 +56,12 @@ jobs:
           echo "SCHOOLDAY_INTERNAL_WORLD_STAGE=$RUNNER_TEMP/world" >> "$GITHUB_ENV"
       - name: Android debug build and unit tests
         run: gradle -p apps/android :app:assembleDebug :app:testDebugUnitTest
+      - name: Exercise offline World checkpoint on an Android emulator
+        timeout-minutes: 12
+        run: |
+          gradle -p apps/android :app:assembleDebugAndroidTest
+          sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+          bash scripts/test-world-emulator.sh
       - name: Compare bundled World with the staged files
         run: |
           set -eo pipefail

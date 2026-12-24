@@ -1,6 +1,6 @@
 // Internal file-origin smoke test. This is Chromium, not a WKWebView device test.
 import assert from 'node:assert/strict';
-import {mkdtemp,rm} from 'node:fs/promises';
+import {mkdtemp,rm,readFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
 import {join} from 'node:path';
 import {pathToFileURL} from 'node:url';
@@ -42,6 +42,23 @@ try{
  assert.equal(await checkpoint.count(),0);
  await page.getByRole('button',{name:'Resume saved checkpoint'}).tap();
  await checkpoint.waitFor();
+ // Replay the native test driver on fresh storage, replacing the page between phases.
+ await page.getByRole('button',{name:'Forget saved checkpoint'}).click();
+ const driver=await readFile(new URL('../../world-test/checkpoint.js',import.meta.url),'utf8');
+ for(const reopen of [false,true]){
+  const view=await context.newPage();
+  view.on('pageerror',error=>errors.push(error.message));
+  await view.goto(url);
+  let state;
+  const deadline=Date.now()+30000;
+  do{
+   state=await view.evaluate(driver+'('+reopen+')');
+   if(state==='passed')break;
+   await view.waitForTimeout(150);
+  }while(Date.now()<deadline);
+  assert.equal(state,'passed');
+  await view.close();
+ }
  assert.deepEqual(outbound,[]);
  assert.deepEqual(errors,[]);
  console.log('Single-file World passed offline Chromium file-origin touch and explicit checkpoint resume.');

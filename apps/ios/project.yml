@@ -41,7 +41,10 @@ targets:
   SchooldayTests:
     type: bundle.unit-test
     platform: iOS
-    sources: [SchooldayTests]
+    sources:
+      - SchooldayTests
+      - path: ../world-test/checkpoint.js
+        buildPhase: resources
     dependencies:
       - target: Schoolday
     settings:
