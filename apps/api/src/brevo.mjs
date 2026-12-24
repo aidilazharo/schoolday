@@ -8,7 +8,7 @@ export function createBrevoSender(env, fetcher=fetch, warn=console.warn) {
     const recovery=options.kind==='recover';
     const copy=options.kind==='profile-copy';
     const passkey=options.kind==='passkey-management';
-    const message=passkey?'Schoolday: your passkey management verification code is '+code+'. It works once for the requested action, in your current session, for up to 10 minutes. It cannot sign you in. If you did not request it, ignore this message.':copy?'Schoolday: your basic profile verification code is '+code+'. It works once, in the Schoolday session that requested it, for up to 10 minutes. It cannot sign you in. If you did not request this code, ignore this message.':null;
+    const message=passkey?'Schoolday: your passkey management verification code is '+code+'. It works once for the requested action, in your current session, for up to 10 minutes. It cannot sign you in. If you did not request it, ignore this message.':copy?'Schoolday: your '+(options.ownerExport===true?'profile and preferences export':'basic profile')+' verification code is '+code+'. It works once, in the Schoolday session that requested it, for up to 10 minutes. It cannot sign you in. If you did not request this code, ignore this message.':null;
     const {text,html}=(copy||passkey)?{text:message,html:'<p>'+message+'</p>'}:loginEmail(code,options.expiresAt,recovery);
     let stage='transport';
     try {

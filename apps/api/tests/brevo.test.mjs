@@ -65,3 +65,15 @@ test('profile copy OTP uses a dedicated template with no sign-in or data deliver
  });
  await send('test@example.invalid','654321',{kind:'profile-copy'});
 });
+
+test('owner export verification identifies the expanded scope without including records',async()=>{
+ const send=createBrevoSender(env,async(_url,options)=>{
+  const body=JSON.parse(options.body);
+  for(const message of [body.textContent,body.htmlContent]){
+   assert.match(message,/profile and preferences export verification code/);
+   assert.match(message,/cannot sign you in/);
+  }
+  return new Response(JSON.stringify({messageId:'synthetic'}),{status:201});
+ });
+ await send('test@example.invalid','123456',{kind:'profile-copy',ownerExport:true});
+});

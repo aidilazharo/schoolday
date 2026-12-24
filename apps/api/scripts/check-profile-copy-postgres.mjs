@@ -14,11 +14,14 @@ async function fixture(){
   const db=new PGlite();
   const schema=await readFile(new URL('../migrations/001-baseline.sql',import.meta.url),'utf8');
   await db.exec(schema);
+  for(const file of ['008-account-family-support','010-awards-leaderboard','021-connect']){
+   await db.exec(await readFile(new URL('../migrations/'+file+'.sql',import.meta.url),'utf8'));
+  }
   let tail=Promise.resolve();
   async function lock(){
    let release; const ready=tail;tail=new Promise(resolve=>release=resolve);await ready;
    try{await db.query('SET ROLE sd_profile_copy_fixture')}catch(error){release();throw error}
-   return {query:db.query.bind(db),async release(){try{await db.query('RESET ROLE')}finally{release()}}};
+   return {async query(...args){const result=await db.query(...args);return {...result,rowCount:result.affectedRows}},async release(){try{await db.query('RESET ROLE')}finally{release()}}};
   }
   const runtime={connect:lock,async query(...args){const db=await lock();try{return await db.query(...args)}finally{await db.release()}}};
   return {admin:db,runtime,async close(){await db.close()}};
@@ -45,7 +48,7 @@ async function start(options={}){
 try{
  const setup=`CREATE ROLE sd_profile_copy_fixture;
  GRANT USAGE ON SCHEMA public TO sd_profile_copy_fixture;
- GRANT SELECT ON users,sessions TO sd_profile_copy_fixture;
+ GRANT SELECT ON users,sessions,support_requests,connect_preferences,leaderboard_members TO sd_profile_copy_fixture;
  GRANT SELECT,INSERT,UPDATE,DELETE ON challenges TO sd_profile_copy_fixture;
  GRANT SELECT,INSERT,UPDATE ON limits TO sd_profile_copy_fixture;
  INSERT INTO users(id,name,email,nric_digest,created) VALUES
@@ -104,6 +107,43 @@ try{
  assert.equal((await post('/start',{confirmed:true})).status,429);
  assert.equal(sent.length,3);
  assert.equal(Number((await admin.query("SELECT COUNT(*) AS n FROM sessions WHERE user_id='copy-fixture-owner'")).rows[0].n),2);
+ now+=16*60000;
+ const enabled=await start({profileCopyEnabled:true,ownerExportEnabled:true});
+ const exportReference='aaaa0000-0000-4000-8000-111111111111';
+ const deletion='aaaa0000-0000-4000-8000-222222222222';
+ await admin.query(`INSERT INTO support_requests(id,user_id,category,subject,details,created) VALUES
+ ($1,'copy-fixture-owner','privacy','Account data export','Authenticated owner requested an account data export.',123),
+ ($2,'copy-fixture-owner','privacy','Account deletion','Authenticated owner requested account and associated data deletion.',123)`,[exportReference,deletion]);
+ await admin.query("INSERT INTO connect_preferences(user_id,discoverable) VALUES ('copy-fixture-owner',false),('copy-fixture-other',true)");
+ await admin.query("INSERT INTO leaderboard_members(user_id,enabled,updated) VALUES ('copy-fixture-other',true,123)");
+ const begin={confirmed:true,exportReference};
+ assert.equal((await post('/start',begin)).status,404);
+ assert.equal((await post('/start',begin,bearer(other),enabled)).status,404);
+ assert.equal((await post('/start',{...begin,exportReference:deletion},web,enabled)).status,404);
+ assert.equal(sent.length,3);
+ const issue=async()=>{
+  const response=await post('/start',begin,web,enabled);
+  assert.equal(response.status,200);
+  assert.equal(sent.at(-1).meta.ownerExport,true);
+  return {requestId:(await response.json()).requestId,code:sent.at(-1).code};
+ };
+ const proof=await issue(),payload={...proof,exportReference};
+ const verify=(data,headers=web)=>post('/verify',data,headers,enabled);
+ assert.equal((await verify(proof)).status,400);
+ assert.equal((await verify({...proof,exportReference:deletion})).status,400);
+ assert.equal((await verify(payload,bearer(other))).status,400);
+ assert.equal((await verify(payload,bearer(alternate))).status,400);
+ const copy=await verify(payload);
+ assert.equal(copy.status,200);
+ assert.equal(copy.headers.get('cache-control'),'no-store');
+ assert.deepEqual(await copy.json(),{scope:'owner-profile-preferences',
+  profile:{name:'Synthetic Copy Owner',email:'copy-owner@example.invalid',created:123},
+  discoveryPreferences:{discoverable:false},leaderboardPreferences:null});
+ assert.equal((await verify(payload)).status,400);
+ const pending=await issue();
+ await admin.query("UPDATE support_requests SET status='closed' WHERE id=$1",[exportReference]);
+ assert.equal((await verify({...pending,exportReference})).status,404);
+ console.log('Owner export checks passed: separate flag, binding, exclusions, closure, isolation and replay.');
  console.log('Profile copy HTTP checks passed: default off, session-bound OTP, isolation, attempts, expiry, replay and exact projection.');
 }finally{
  for(const server of servers){server.closeAllConnections();await new Promise(resolve=>server.close(resolve))}
