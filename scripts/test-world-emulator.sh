@@ -6,12 +6,22 @@ set -euo pipefail
 export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/platform-tools:$ANDROID_HOME/emulator:$PATH"
 image='system-images;android-34;google_apis;x86_64'
 sdkmanager "$image" emulator
-avdmanager create avd --name world-ci --package "$image" <<<no
+avdmanager create avd --device pixel_5 --name world-ci --package "$image" <<<no
 export ANDROID_SERIAL=emulator-5554
-emulator -avd world-ci -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader_indirect >"$RUNNER_TEMP/world-emulator.log" 2>&1 &
+adb start-server
+"$ANDROID_HOME/emulator/emulator" -accel-check
+"$ANDROID_HOME/emulator/emulator" -avd world-ci -cores 2 -memory 2048 -partition-size 2048 -port 5554 -no-window -no-snapshot -no-audio -no-boot-anim -gpu swiftshader >"$RUNNER_TEMP/world-emulator.log" 2>&1 &
 pid=$!
 trap 'kill "$pid" 2>/dev/null || true' EXIT
-timeout 240 bash -c 'until [[ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d "\r")" == 1 ]]; do sleep 3; done'
+deadline=$((SECONDS + 300))
+until [[ "$(timeout 10 adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" == 1 ]]; do
+  if ! kill -0 "$pid" 2>/dev/null || (( SECONDS >= deadline )); then
+    tail -60 "$RUNNER_TEMP/world-emulator.log"
+    echo "Android emulator exited or timed out before boot completed" >&2
+    exit 1
+  fi
+  sleep 3
+done
 adb shell input keyevent 82
 adb install apps/android/app/build/outputs/apk/debug/app-debug.apk
 adb install apps/android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
