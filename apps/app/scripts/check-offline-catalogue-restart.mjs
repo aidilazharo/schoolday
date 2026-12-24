@@ -27,8 +27,8 @@ const quiz={id:'synthetic-startup',subject:'Mathematics',bankVersion:2,slot:1,pr
 let context,origin,groupFetches=0;
 const errors=[],outbound=[],requests=[],submissions=[];
 
-async function open(mode){
- context=await chromium.launchPersistentContext(mode==='group'?join(profile,'group-fixture'):profile,{
+async function open(mode,storage=profile){
+ context=await chromium.launchPersistentContext(mode==='group'?join(profile,'group-fixture'):storage,{
   headless:true,executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE||undefined,serviceWorkers:'block',
  });
  await context.route('**/*',async route=>{
@@ -143,6 +143,19 @@ try{
  await context.close();
  context=null;
 
+ for(const mode of ['featured','offline']){
+  const page=await open(mode,join(profile,'partial-cache'));
+  await verifyCached(page,featured.version);
+  const search=page.getByRole('searchbox',{name:'Search primary institution'});
+  const picker=page.getByRole('combobox',{name:'Institution',exact:true});
+  await search.fill('SK FIXTURE');
+  await picker.locator('option[value="my-fixture-other"]').waitFor({state:'attached'});
+  await search.fill('lubok');
+  await picker.locator('option[value="my-kpm-jba0001"]').waitFor({state:'attached',timeout:5000});
+  await context.close();
+  context=null;
+ }
+
  const group=await open('group');
  await group.clock.install();
  const groupSearch=group.getByRole('searchbox',{name:'Search groups or institutions'});
@@ -165,7 +178,7 @@ try{
  await group.clock.fastForward(31_000);
  await group.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(groupFetches,2,'manual retry must not bypass the cache on subsequent routine checks');
- assert.deepEqual(requests,['full','offline','featured','group','group']);
+ assert.deepEqual(requests,['full','offline','featured','featured','offline','group','group']);
  assert.deepEqual(submissions,[]);
  assert.deepEqual(outbound,[]);
  assert.deepEqual(errors,[]);

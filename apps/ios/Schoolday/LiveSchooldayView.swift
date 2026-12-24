@@ -460,7 +460,14 @@ struct LiveSchooldayView: View {
                                 TextField(tr("Search primary institution"),text:$primaryInstitutionSearch)
                                 Picker(tr("Institution"),selection:$primaryInstitutionId){Text(tr("Institution")).tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || RegistrationInstitutionNames.matches(id:$0.id,name:$0.name,canonicalName:$0.canonicalName,search:primaryInstitutionSearch)}.prefix(100))){Text(RegistrationInstitutionNames.display($0.name)).tag($0.id)}}
                                 .onChange(of:primaryInstitutionId){_,_ in registrationConsent=false}
-                                .task{let cached=InstitutionDirectoryCache.read();if let cached{registrationInstitutions=cached.pack.institutions}else{registrationInstitutions=RegistrationPresentation.bundledInstitutions()};if let (pack,_)=try? await InstitutionDirectoryCache.refresh(cached){registrationInstitutions=pack.institutions}}
+                                .task {
+                                    let cached=InstitutionDirectoryCache.read()
+                                    registrationInstitutions=InstitutionDirectoryCache.searchable(cached?.pack)
+                                    if !InstitutionDirectoryCache.fresh(cached),
+                                       let (pack,_)=try? await InstitutionDirectoryCache.refresh(cached), !Task.isCancelled {
+                                        registrationInstitutions=InstitutionDirectoryCache.searchable(pack)
+                                    }
+                                }
                                 if !nric.isEmpty,let nricError,birthYears.count != 2 || !birthYear.isEmpty{Text(tr(nricError)).font(.caption).foregroundStyle(.red)}
                             }
                             if registering {
@@ -1662,7 +1669,7 @@ private struct LiveInstitutionThread:View {
 }
 
 struct PublicInstitution:Codable,Identifiable {let id:String;let name:String;let kind:String;let level:String;let featured:Bool;let state:String?;let code:String?;let canonicalName:String?}
-private struct PublicInstitutionPack:Codable {
+struct PublicInstitutionPack:Codable {
     let schemaVersion:Int;let country:String;let version:String;let institutions:[PublicInstitution];let coverage:String
     var valid:Bool {
         schemaVersion==1 && country=="MY" && version.range(of:"^[a-f0-9]{16}$",options:.regularExpression) != nil &&
@@ -1673,9 +1680,9 @@ private struct PublicInstitutionPack:Codable {
         }
     }
 }
-private struct InstitutionDirectorySnapshot:Codable {let pack:PublicInstitutionPack;let checkedAt:Date}
+struct InstitutionDirectorySnapshot:Codable {let pack:PublicInstitutionPack;let checkedAt:Date}
 private struct InstitutionDirectoryUnchanged:Decodable {let unchanged:Bool;let version:String}
-private enum InstitutionDirectoryCache {
+enum InstitutionDirectoryCache {
     // Search only. No synthetic server version or freshness timestamp.
     private static let bundled = RegistrationPresentation.bundledInstitutions()
     static func searchable(_ pack:PublicInstitutionPack?) -> [PublicInstitution] {
@@ -1690,7 +1697,11 @@ private enum InstitutionDirectoryCache {
         return folder.appendingPathComponent("institutions-my-"+scope+".json")
     }
     static func read() -> InstitutionDirectorySnapshot? {
-        guard let url=try? location(),let data=try? Data(contentsOf:url),data.count<=20*1024*1024,let snapshot=try? JSONDecoder().decode(InstitutionDirectorySnapshot.self,from:data),snapshot.pack.valid else{return nil}
+        guard let url=try? location() else{return nil}
+        return read(from:url)
+    }
+    static func read(from url:URL) -> InstitutionDirectorySnapshot? {
+        guard let data=try? Data(contentsOf:url),data.count<=20*1024*1024,let snapshot=try? JSONDecoder().decode(InstitutionDirectorySnapshot.self,from:data),snapshot.pack.valid else{return nil}
         return snapshot
     }
     static func refresh(_ cached:InstitutionDirectorySnapshot?) async throws -> (PublicInstitutionPack,Bool) {

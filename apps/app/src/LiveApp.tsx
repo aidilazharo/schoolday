@@ -149,7 +149,8 @@ export function LiveApp(){
   })();
   return()=>{active=false;stopWatch()};
  },[register]);
- const institutionOptions=registrationInstitutionOptions(registrationDirectory?.institutions??offlineInstitutions,institutionQuery,primaryInstitutionId);
+ const registrationRows=useMemo(()=>searchableInstitutions(registrationDirectory),[registrationDirectory]);
+ const institutionOptions=registrationInstitutionOptions(registrationRows,institutionQuery,primaryInstitutionId);
  const [registrationConsent,setRegistrationConsent]=useState(false);
  const nricError=registrationNricError(nric,birthYear);
  useEffect(()=>{setRegistrationConsent(false)},[register,fullName,nric,email,birthYear,primaryInstitutionId]);
@@ -548,12 +549,7 @@ function LiveInstitutionDirectory({session,enabled,onJoined,queryOverride,joined
   }
   const poll=async()=>{await load();if(active)timer=window.setTimeout(poll,30000)};void poll();return()=>{active=false;unwatch();window.clearTimeout(timer)}
  },[retry,refreshRevision]);
- const institutions=useMemo(()=>{
-  if(!pack)return offlineInstitutions;
-  if(pack.coverage!=='featured-only')return pack.institutions;
-  const featured=new Set(pack.institutions.map(item=>item.id));
-  return [...pack.institutions,...offlineInstitutions.filter(item=>!featured.has(item.id))];
- },[pack]);
+ const institutions=useMemo(()=>searchableInstitutions(pack),[pack]);
  const query=(queryOverride??search).trim().toLowerCase();const matching=query.length<2?[]:institutions.filter(x=>!joinedIds.includes(x.id)&&(matchesRegistrationInstitution(x,query)||[x.name,x.canonicalName??'',x.state??'',x.code??''].join(' ').toLowerCase().includes(query)))??[];
  return <div className={queryOverride===undefined?"live-detail-scroll":"live-inline-directory"}><section className="live-card live-module-menu"><h2>Find a group</h2><p>Join a school or university community chat. Membership does not verify affiliation.</p>{!enabled&&<p role="status">Group joining is unavailable. The API must enable institution rooms.</p>}{joinError&&<p role="alert">{joinError}</p>}{queryOverride===undefined&&<label>Search schools and universities<input type="search" value={search} onChange={e=>setSearch(e.target.value)}/></label>}{!pack&&!error&&<p role="status">Downloading directory…</p>}{error&&<><p role="status">{error}</p>{!pack&&<button type="button" onClick={()=>setRetry(n=>n+1)}>Retry directory download</button>}</>}<p>{institutions.length} searchable groups · {!pack||pack.coverage==='featured-only'?'Bundled directory':'Local search'}</p>{matching.slice(0,250).map(i=><button type="button" className="live-directory-row" key={i.id} disabled={!enabled||pendingJoins.includes(i.id)} onClick={()=>void join(i.id)}><GroupAvatar channel={institutionLogoChannel(i.id)} title={institutionDisplayName(i.name)} size={40}/><strong>{institutionDisplayName(i.name).toUpperCase()}</strong><small>{i.kind} · {pendingJoins.includes(i.id)?'Requested':'Join'}</small></button>)}{matching.length>250&&<p>Refine your search to see more results.</p>}{query.length<2?<p>Enter at least 2 characters to find a group.</p>:!matching.length&&<p>No matching institutions.</p>}</section></div>
 }
@@ -603,3 +599,10 @@ function LiveSubmenu({category,onClose,onCategory,busy,children}:{category:strin
  useEffect(()=>{const el=dialog.current;if(el&&!el.open)el.showModal();return()=>{if(el?.open)el.close()}},[]);
  return <dialog ref={dialog} className="live-submenu" aria-labelledby="live-submenu-title" onCancel={e=>{e.preventDefault();onClose()}} onClick={e=>{if(e.target===e.currentTarget)onClose()}}><div className="live-submenu-body"><header><h2 id="live-submenu-title">{navLabel(category,'en')}</h2><button type="button" aria-label="Close submenu" onClick={onClose}>×</button></header><nav aria-label="Submenu">{children}</nav><p className="schoolday-submenu-context">{category==='Connect'?'Find people, groups, games and meetings.':category==='Learn'?'Open learning resources and practice activities.':category==='Achievements'?'View rankings, rewards and your progress.':'Manage your account, settings and support.'}</p></div><nav className="live-submenu-footer" aria-label="Main navigation">{categories.filter(name=>name!=='Campus').map(name=><button type="button" key={name} aria-current={category===name?'page':undefined} disabled={busy} onClick={()=>onCategory(name)}><LiveIcon name={name}/><span>{navLabel(name,'en')}</span></button>)}</nav></dialog>
 }
+
+function searchableInstitutions(pack:InstitutionPack|null){
+  if(!pack)return offlineInstitutions;
+  if(pack.coverage!=='featured-only')return pack.institutions;
+  const featured=new Set(pack.institutions.map(item=>item.id));
+  return [...pack.institutions,...offlineInstitutions.filter(item=>!featured.has(item.id))];
+ }

@@ -8,7 +8,15 @@ import java.security.MessageDigest
 // Public catalogue only. Never store membership, chat content or credentials here.
 internal object InstitutionDirectoryCache {
     // Display only. Never use the bundle as a negotiated version or a cache write.
-    fun forSearch(context:Context, pack:JSONObject?):JSONObject {
+    fun forSearch(context:Context, pack:JSONObject?):JSONObject =
+        searchPack(pack) { RegistrationPresentation.bundled(context) }
+
+    fun registrationRows(context:Context, pack:JSONObject?):List<JSONObject> {
+        val rows=forSearch(context,pack).getJSONArray("institutions")
+        return (0 until rows.length()).map { rows.getJSONObject(it) }
+    }
+
+    internal fun searchPack(pack:JSONObject?, bundle:()->List<JSONObject>):JSONObject {
         if(pack != null && pack.optString("coverage") != "featured-only") return pack
         val rows=linkedMapOf<String,JSONObject>()
         pack?.getJSONArray("institutions")?.let { featured ->
@@ -17,7 +25,7 @@ internal object InstitutionDirectoryCache {
                 rows[item.getString("id")]=item
             }
         }
-        for(item in RegistrationPresentation.bundled(context)) rows.getOrPut(item.getString("id")){item}
+        for(item in bundle()) rows.getOrPut(item.getString("id")){item}
         return JSONObject().put("coverage","local").put("institutions",org.json.JSONArray(rows.values))
     }
 
@@ -38,7 +46,10 @@ internal object InstitutionDirectoryCache {
         };true
     }.getOrDefault(false)
     fun read(context:Context):Snapshot?=runCatching{
-        val raw=file(context).readFully();require(raw.size<=maxBytes)
+        decode(file(context).readFully())
+    }.getOrNull()
+    internal fun decode(raw:ByteArray):Snapshot?=runCatching{
+        require(raw.size<=maxBytes)
         val data=JSONObject(String(raw,Charsets.UTF_8));val pack=data.getJSONObject("pack");require(valid(pack))
         Snapshot(pack,data.getLong("checkedAt"))
     }.getOrNull()

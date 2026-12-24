@@ -95,9 +95,18 @@ import java.util.UUID
     var primaryInstitutionId by remember{mutableStateOf("")};var primaryInstitutionSearch by remember{mutableStateOf("")};var primaryInstitutions by remember{mutableStateOf(RegistrationPresentation.featured())};var primaryInstitutionMenu by remember{mutableStateOf(false)}
     LaunchedEffect(registering){if(registering){
         val cached=withContext(Dispatchers.IO){InstitutionDirectoryCache.read(context)}
-        if(cached==null)primaryInstitutions=withContext(Dispatchers.IO){RegistrationPresentation.bundled(context)}
-        else cached.pack.getJSONArray("institutions").let{a->primaryInstitutions=(0 until a.length()).map{a.getJSONObject(it)}}
-        try{val p=LiveTransport.request("/v1/institutions/MY");if(InstitutionDirectoryCache.valid(p)&&(cached==null||cached.pack.optString("coverage")=="featured-only"||p.optString("coverage")!="featured-only")){val a=p.getJSONArray("institutions");primaryInstitutions=(0 until a.length()).map{a.getJSONObject(it)};withContext(Dispatchers.IO){InstitutionDirectoryCache.write(context,p)}}}catch(e:CancellationException){throw e}catch(_:Exception){}
+        primaryInstitutions=withContext(Dispatchers.IO){InstitutionDirectoryCache.registrationRows(context,cached?.pack)}
+        val age=System.currentTimeMillis()-(cached?.checkedAt ?: 0L)
+        if(cached==null || age<0 || age>=InstitutionDirectoryCache.refreshMs) try {
+            val response=LiveTransport.request("/v1/institutions/MY"+(cached?.let{"?version="+it.pack.getString("version")} ?: ""))
+            val next=if(cached!=null && response.optBoolean("unchanged") && response.optString("version")==cached.pack.getString("version")) cached.pack else response
+            require(InstitutionDirectoryCache.valid(next))
+            require(cached==null || cached.pack.optString("coverage")=="featured-only" || next.optString("coverage")!="featured-only")
+            primaryInstitutions=withContext(Dispatchers.IO){
+                InstitutionDirectoryCache.write(context,next)
+                InstitutionDirectoryCache.registrationRows(context,next)
+            }
+        } catch(e:CancellationException){throw e}catch(_:Exception){ /* Keep the local directory. */ }
     }}
     val nricError=registrationNricError(nric,birthYear)
     var registrationConsent by remember(registering,fullName,nric,email,birthYear,primaryInstitutionId){mutableStateOf(false)}
