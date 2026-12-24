@@ -52,9 +52,16 @@ public final class WorldLabInstrumentation extends Instrumentation {
         ActivityMonitor monitor = addMonitor(WorldLabActivity.class.getName(), null, false);
         try {
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            boolean openedConnect = false;
             while (System.nanoTime() < deadline) {
                 Thread.sleep(150);
                 AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+                if (!openedConnect) {
+                    AccessibilityNodeInfo connect = find(root, "Connect");
+                    while (connect != null && !connect.isClickable()) connect = connect.getParent();
+                    openedConnect = connect != null && connect.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    continue;
+                }
                 if (find(root, "Legacy games") == null) {
                     AccessibilityNodeInfo games = find(root, "Games");
                     while (games != null && !games.isClickable()) games = games.getParent();

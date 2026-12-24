@@ -220,7 +220,36 @@ struct LiveSchooldayView: View {
         return biometricScope.map(LiveBiometricLock.enabled) ?? false
     }
 
+    #if DEBUG
+    // Only a hosted test can supply this in-memory driver. Never store or transmit its session.
+    @MainActor final class NavigationFixture {
+        var connect: (() -> Void)?
+        var games: (() -> Void)?
+        var reachedGames = false
+        let document: URL?
+        init(document: URL?) { self.document = document }
+    }
+    private var fixture: NavigationFixture?
+    init() {}
+    init(fixture: NavigationFixture) {
+        self.fixture = fixture
+        _session = State(initialValue: LiveSession(token: "offline", user: LiveUser(id: "fixture", fullName: "Local", email: "local@example.invalid"), welcomePointsGranted: nil, expiresAt: nil))
+    }
+    #endif
+
     var body: some View {
+        #if DEBUG
+        if fixture != nil {
+            navigationShell
+        } else {
+            liveBody
+        }
+        #else
+        liveBody
+        #endif
+    }
+
+    private var liveBody: some View {
         Group {
             if biometricEnabled && scenePhase != .active {
                 Color(uiColor: .systemBackground).ignoresSafeArea().accessibilityHidden(true)
@@ -286,19 +315,43 @@ struct LiveSchooldayView: View {
         context?.invalidate()
     }
 
-    private var workspace: some View {
+    private func liveGames(_ session: LiveSession) -> some View {
+        GamesMenu { LiveTicTacToeView(token:session.token,balance:$learningBalance) }
+    }
+
+    private func liveChats(_ session: LiveSession) -> some View {
+        LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms ?? true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0},onChat:{id in guard self.session?.token == session.token, self.session?.user.id == session.user.id else { return };let k=SymmetricKey(size:.bits256);pairing=id+"."+k.withUnsafeBytes{Data($0).liveHex};open(id,k);page="Private"}).id(session.user.id)
+    }
+
+    private func toggleCategory(_ name: String) {
+        guard !busy else { return }
+        if showSubmenu && submenuCategory == name { showSubmenu = false }
+        else { submenuCategory = name; showSubmenu = true }
+    }
+
+    private var navigationShell: some View {
         NavigationStack {
             Group {
             if let session, page == "Chats" {
-                LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms ?? true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0},onChat:{id in guard self.session?.token == session.token, self.session?.user.id == session.user.id else { return };let k=SymmetricKey(size:.bits256);pairing=id+"."+k.withUnsafeBytes{Data($0).liveHex};open(id,k);page="Private"}).id(session.user.id)
+                #if DEBUG
+                if fixture != nil { Text("Chats") } else { liveChats(session) }
+                #else
+                liveChats(session)
+                #endif
             } else if let session, page == "Institutions" {
                 LiveInstitutionDirectory(token:session.token,enabled:service?.capabilities.institutionRooms == true,onJoined:{id in joinedRoomID=id;menuCategory="Connect";page="Chats"}).id(session.user.id)
             } else if let session, page == "Calls" || page == "Friends" {
                 LiveConnectView(mode:page,token:session.token,onBack:{returnToSubmenu()},onPrivate:{page="Private"}).id(session.user.id+page)
             } else if let session, page == "Games" {
-                GamesMenu {
-                    LiveTicTacToeView(token:session.token,balance:$learningBalance)
-                }
+                #if DEBUG
+                if let fixture {
+                    GamesMenu(stagedDocument: fixture.document) {
+                        Text("Legacy games").onAppear { fixture.reachedGames = true }
+                    }
+                } else { liveGames(session) }
+                #else
+                liveGames(session)
+                #endif
             } else if let session, page=="Notifications" {
                 LiveNotificationsView(token:session.token,onBack:{page="Profile"},isCurrentSession:{self.session?.token==session.token}).id(session.user.id)
             } else if let session, liveLearnModules.contains(page) {
@@ -531,7 +584,11 @@ struct LiveSchooldayView: View {
                                         if submenuCategory=="Achievements"{Button{selectSubmenu("Rankings")}label:{HStack{Label("Top 10 rankings",systemImage:"trophy");Spacer()}.frame(minHeight:44)};Divider()}
                                         ForEach(SchoolModules.destinations(submenuCategory,"",minor:false,age:18).filter{!["Institutions","Private"].contains($0.id) || submenuCategory != "Connect"}){m in
                                             let available=LivePilotNavigation.allows(m.id)
-                                            Button{selectSubmenu(m.id)}label:{submenuLabel(m,available:available)}.disabled(!available)
+                                            let choose = { selectSubmenu(m.id) }
+                                            Button(action: choose) { submenuLabel(m,available:available) }.disabled(!available)
+                                                #if DEBUG
+                                                .onAppear { if available && m.id == "Games" { fixture?.games = choose } }
+                                                #endif
                                             Divider()
                                         }
                                     }.buttonStyle(.borderless)
@@ -565,15 +622,14 @@ struct LiveSchooldayView: View {
                     HStack(spacing:0){
                         ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
                             let selected = (showSubmenu ? submenuCategory : menuCategory) == name
-                            Button {
-                                if !busy {
-                                    if showSubmenu && submenuCategory==name { showSubmenu=false }
-                                    else { submenuCategory=name;showSubmenu=true }
-                                }
-                            } label:{
+                            let toggle = { toggleCategory(name) }
+                            Button(action: toggle) label:{
                                 VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.system(size:22,weight:selected ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(selected ? .semibold : .regular)).multilineTextAlignment(.center).lineLimit(2)}
                                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(Color.black).contentShape(Rectangle())
                             }.buttonStyle(.plain).disabled(busy).accessibilityLabel(ModuleNavigation.label(name,"en")).accessibilityAddTraits(selected ? .isSelected:[])
+                            #if DEBUG
+                            .onAppear { if name == "Connect" { fixture?.connect = toggle } }
+                            #endif
                         }
                     }.padding(.vertical,7).padding(.horizontal,8)
                     .background(.regularMaterial,in:Capsule())
@@ -583,6 +639,10 @@ struct LiveSchooldayView: View {
                 }
             }
         }
+    }
+
+    private var workspace: some View {
+        navigationShell
         .sheet(isPresented: $showStartupQuiz) {
             StartupQuizSheet(token: session?.token, showing: $showStartupQuiz, balance: $learningBalance)
                 .id(session?.token)

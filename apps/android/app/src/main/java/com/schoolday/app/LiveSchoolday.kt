@@ -322,16 +322,19 @@ import java.util.UUID
             }
         }
         if(activeSession!=null)PushPermissionOnboarding(activeSession.token)
+        SignedInShell(activeSession, page, menuCategory, submenuCategory, busy, groupThreadOpen,
+            onCategory = { submenuCategory=it },
+            onDestination = { category, destination ->
+                menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false
+            },
+            legacy = { user -> LiveTicTacToe(user.token,Modifier.weight(1f)) }
+        ) {
         if(activeSession!=null&&page=="Chats"){
             key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{submenuCategory="Connect"},{groupThreadOpen=it},onChat={id->if(session===activeSession){val key=LiveTransport.newKey();pairing=id+"."+LiveTransport.hex(key);enter(LiveChat(id,key));page="Private"}})}
         }else if(activeSession!=null&&page=="Institutions"){
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&(page=="Calls"||page=="Friends")){
             key(activeSession.id,page){LiveConnect(page,activeSession.token,Modifier.weight(1f),onPrivate={page="Private"}){returnToSubmenu()}}
-        }else if(activeSession!=null&&page=="Games"){
-            GamesMenu {
-                LiveTicTacToe(activeSession.token,Modifier.weight(1f))
-            }
         }else if(activeSession!=null&&page=="Notifications"){
             key(activeSession.id){LiveNotifications(activeSession.token,Modifier.weight(1f)){page="Profile"}}
         }else if(activeSession!=null&&page in liveLearnModules){
@@ -509,17 +512,6 @@ import java.util.UUID
         }else HorizontalDivider()
         }
         }
-        SignedInSubmenu(activeSession, submenuCategory, busy, { submenuCategory=it }) { category, destination ->
-            menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false
-        }
-        if(activeSession!=null&&!(page=="Chats"&&groupThreadOpen)){
-            HorizontalDivider(color=Color(0xFFE5E5E5))
-            NavigationBar(containerColor=Color.White,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0),tonalElevation=0.dp){
-                listOf("Connect","Learn","Achievements","Me").forEach{name->
-                    val selected=menuCategory==name
-                    NavigationBarItem(selected=selected,onClick={if(!busy){submenuCategory=name}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
-                }
-            }
         }
       }
     }
@@ -878,4 +870,30 @@ internal fun SignedInSubmenu(
                 }
             }
         }
+}
+
+@Composable
+internal fun ColumnScope.SignedInShell(
+    activeSession: LiveSession?, page: String, menuCategory: String, submenuCategory: String?,
+    busy: Boolean, groupThreadOpen: Boolean,
+    onCategory: (String?) -> Unit, onDestination: (String, String) -> Unit,
+    staged: Boolean = BuildConfig.OFFLINE_WORLD_STAGED,
+    legacy: @Composable ColumnScope.(LiveSession) -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    if (activeSession != null && page == "Games") {
+        GamesMenu(staged) { legacy(activeSession) }
+    } else {
+        content()
+    }
+    SignedInSubmenu(activeSession, submenuCategory, busy, onCategory, onDestination)
+    if(activeSession!=null&&!(page=="Chats"&&groupThreadOpen)){
+        HorizontalDivider(color=Color(0xFFE5E5E5))
+        NavigationBar(containerColor=Color.White,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0),tonalElevation=0.dp){
+            listOf("Connect","Learn","Achievements","Me").forEach{name->
+                val selected=menuCategory==name
+                NavigationBarItem(selected=selected,onClick={if(!busy){onCategory(name)}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
+            }
+        }
+    }
 }

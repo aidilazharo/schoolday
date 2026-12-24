@@ -376,7 +376,7 @@ class NativePilotScope(unittest.TestCase):
         self.assertIn('private func selectSubmenu(_ destination:String){guard LivePilotNavigation.allows(destination) else{return};',ios_ui)
         self.assertRegex(ios_ui,r'(?m)^\s*let available=LivePilotNavigation\.allows\(m\.id\)\s*$')
         self.assertIn('TextButton(onClick={choose(m.id)},enabled=available,',android_ui)
-        self.assertRegex(ios_ui,r'(?m)^\s*Button\{selectSubmenu\(m\.id\)\}label:.*\.disabled\(!available\)\s*$')
+        self.assertRegex(ios_ui,r'(?m)^\s*let choose = \{ selectSubmenu\(m\.id\) \}\s+Button\(action: choose\) .*\.disabled\(!available\)\s*$')
 
     def test_device_enforcement_remains_disabled(self):
         self.assertRegex((ANDROID/'StudyDeviceControlReadiness.kt').read_text(),r'const val enforcementEnabled\s*=\s*false\b')

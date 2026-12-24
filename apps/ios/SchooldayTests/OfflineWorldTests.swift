@@ -25,9 +25,9 @@ final class OfflineWorldTests: XCTestCase {
 
         var didSave = false
         for staged in [false, true, true] {
-            let host = UIHostingController(rootView: NavigationStack {
-                GamesMenu(stagedDocument: staged ? document : nil) { Text("Legacy games") }
-            })
+            let fixture = LiveSchooldayView.NavigationFixture(document: staged ? document : nil)
+            defer { fixture.connect = nil; fixture.games = nil }
+            let host = UIHostingController(rootView: LiveSchooldayView(fixture: fixture))
             window.rootViewController = host
             window.isHidden = false
             defer { window.rootViewController = nil }
@@ -42,6 +42,21 @@ final class OfflineWorldTests: XCTestCase {
                 }
                 return launcher(host.view)
             }
+            let navigationDeadline = Date().addingTimeInterval(15)
+            while fixture.connect == nil && Date() < navigationDeadline {
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+            XCTAssertNil(buttons())
+            XCTAssertNil(fixture.games)
+            try XCTUnwrap(fixture.connect)()
+            while fixture.games == nil && Date() < navigationDeadline {
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+            try XCTUnwrap(fixture.games)()
+            while !fixture.reachedGames && Date() < navigationDeadline {
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+            XCTAssertTrue(fixture.reachedGames)
             guard staged else {
                 XCTAssertNil(buttons())
                 XCTAssertNil(descendant(WorldBrowser.self, in: host.view))
