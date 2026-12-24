@@ -1,3 +1,4 @@
+import {RainTrailGame} from './RainTrailGame';
 import {CourtDrill} from './CourtDrill';
 import {CampusRelayGame} from './CampusRelayGame';
 import {BlockBridge} from './BlockBridge';
@@ -16,5 +17,6 @@ export default function OfflineWorld(){
   <BlockBridge/>
   <CampusRelayGame/>
   <CourtDrill/>
+  <RainTrailGame/>
  </>;
 }
