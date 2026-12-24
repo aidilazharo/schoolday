@@ -476,6 +476,7 @@
       "platform": "all",
       "acceptance": "Account deletion/export, retention policy, no real child data in diagnostics.",
       "evidence": [
+        "2026-12-24T12:29:14.000Z b968447d6b5325a33219901ecea22863ec9e77f8 dot GPT-6: Blocked on existing source. Full delivery requires an approved export scope beyond the reviewed fields, protected erasure including provider and restore handling, and approved retention rules. This session cannot widen scope, perform erasure or change retention. Whole-task requirement prevents shipping the web-only draft. No functional changes pushed. Local draft only, API build, 192 API tests, 167 web tests and synthetic PGlite checks passed. Initial pilot JSX error corrected locally. Browser verification incomplete. No new source CI or release authorization.",
         "2026-12-24T12:05:11.000Z 6c18fbb620b52db411037c942cf57e6300288cf2 dot GPT-6: Added default-off owner profile and preferences delivery via exportReference on profile-copy start/verify. Requires both profile-copy and owner-export flags, open authenticated export request and session-bound one-time code. Existing basic profile contract unchanged on web, Android and iOS. Build and 192 API tests passed. Synthetic PGlite HTTP tests passed for scope, isolation, closure, no-store and replay. Exact-main API 51578474280, database 51578474179, web 51578474155, Android and iOS 51578474132, release scheduler 51578474129 passed. No live data or release authorization.",
         "2026-12-23T12:56:49.125Z 0c948d32954dc5b9301e560f76ebd17257afda2c dot GPT-6: Added owner-only export review manifest with explicit exclusions. API build and 189/189 tests passed. Disposable PostgreSQL migrations and authenticated HTTP privacy integration passed, including second-account isolation, restricted preview and deletion without manifest. Exact-main API 51335591610, database 51335591557, web 51335591583, Android and iOS 51335591738, release scheduler 51335591654 passed. Operator only. No client contract changes, live data, delivery, erasure, retention policy change or release approval.",
         "2026-12-23T10:54:03.478Z 603d0bd4c60e1ad32a9ada0aa98fc070cf6e8ec9 dot GPT-6: Added restricted counts of contact discovery and leaderboard preferences for export and deletion previews. API build, 184/184 tests and local disposable PostgreSQL migrations and privacy HTTP integration passed. Both typed requests count only owner rows and operator cannot read preference values. Exact-main API 51312731592, database 51312731756, web 51312731489, Android and iOS 51312731522, release scheduler 51312731737 passed. Operator-only, no client contract changes. No live data, delivery, erasure or release authorization.",
@@ -491,33 +492,33 @@
         "schema": 1,
         "taskId": "SD-006",
         "startedAt": "2026-12-23T10:42:08.000Z",
-        "endedAt": "2026-12-24T12:05:11.000Z",
-        "attemptCount": 3,
+        "endedAt": "2026-12-24T12:29:14.000Z",
+        "attemptCount": 4,
         "attemptCountSince": "2026-12-23T10:42:08.000Z",
-        "lastAttemptStartedAt": "2026-12-24T11:42:30.000Z",
-        "lastAttemptEndedAt": "2026-12-24T12:05:11.000Z",
-        "attemptStatus": "partial",
+        "lastAttemptStartedAt": "2026-12-24T12:24:54.000Z",
+        "lastAttemptEndedAt": "2026-12-24T12:29:14.000Z",
+        "attemptStatus": "blocked",
         "developmentPlan": {
-          "summary": "Stage owner-bound export of reviewed profile and preference fields.",
+          "summary": "Review owner export integration against full privacy acceptance.",
           "steps": [
-            "Require a matching open export request at issue and delivery",
-            "Bind proof to account, session and reference",
-            "Project only reviewed fields and preserve basic profile API"
+            "Keep the existing default-off scope and session binding",
+            "Require approved scope, retention and erasure rules before full implementation"
           ]
         },
         "testPlan": {
-          "platform": "API and PostgreSQL",
+          "platform": "API, database and web",
           "independentRegression": true,
           "requiredChecks": [
-            "Test default-off and synthetic HTTP delivery with isolated owner, alternate session and foreign account",
-            "Reject deletion, changed reference, closure and replay",
-            "Build, API tests and exact-main development CI"
+            "Synthetic session and scope tests",
+            "Web consent and projection checks",
+            "Full privacy acceptance and exact-source CI before completion"
           ]
         },
         "testErrorLogs": [
           "Missing passkey dependency resolved by installing current API dependencies. Disposable PostgreSQL Unix socket unavailable, loopback TCP passed. Secure export fulfillment, protected account erasure and retention sign-off. The merged code does not perform erasure or enable production cleanup.",
           "Disposable PostgreSQL required loopback TCP and explicit local migration approval. Rerun passed. Manifest contains counts and field names only. Secure full export and delivery, protected erasure, provider and restore handling, retention approval and end-to-end synthetic verification remain outstanding.",
-          "Initial PGlite fixture produced HTTP 429 because affectedRows was not mapped to pg rowCount. Test adapter corrected and rerun passed. Default-off API only. Client flows for the expanded scope, full export fulfillment, protected erasure, provider and restore handling, retention approval and end-to-end verification remain outstanding."
+          "Initial PGlite fixture produced HTTP 429 because affectedRows was not mapped to pg rowCount. Test adapter corrected and rerun passed. Default-off API only. Client flows for the expanded scope, full export fulfillment, protected erasure, provider and restore handling, retention approval and end-to-end verification remain outstanding.",
+          "Full delivery requires an approved export scope beyond the reviewed fields, protected erasure including provider and restore handling, and approved retention rules. This session cannot widen scope, perform erasure or change retention. Whole-task requirement prevents shipping the web-only draft."
         ],
         "modelsUsed": [
           {
@@ -558,6 +559,19 @@
             "attempt": 3,
             "sourceCommit": "6c18fbb620b52db411037c942cf57e6300288cf2",
             "recordedAt": "2026-12-24T12:05:11.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          },
+          {
+            "attempt": 4,
+            "sourceCommit": "b968447d6b5325a33219901ecea22863ec9e77f8",
+            "recordedAt": "2026-12-24T12:29:14.000Z",
             "models": [
               {
                 "provider": "OpenAI",
