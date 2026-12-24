@@ -1,4 +1,5 @@
 #if DEBUG
+import SwiftUI
 import XCTest
 import WebKit
 @testable import Schoolday
@@ -11,20 +12,53 @@ final class OfflineWorldTests: XCTestCase {
         }
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "checkpoint", withExtension: "js"))
         let driver = try String(contentsOf: url, encoding: .utf8)
-        let world = OfflineWorldView(document: document)
-        let delegate = world.makeCoordinator()
         let window = UIWindow(frame: UIScreen.main.bounds)
-        window.rootViewController = UIViewController()
-        window.isHidden = false
-        defer { window.isHidden = true }
-        for reopen in [false, true] {
-            let browser = world.makeBrowser(delegate: delegate)
-            browser.frame = window.bounds
-            window.rootViewController?.view.addSubview(browser)
-            defer {
-                OfflineWorldView.dismantleUIView(browser, coordinator: delegate)
-                browser.removeFromSuperview()
+        defer { window.isHidden = true; window.rootViewController = nil }
+
+        func descendant<T: UIView>(_ type: T.Type, in view: UIView) -> T? {
+            if let match = view as? T { return match }
+            for child in view.subviews {
+                if let match = descendant(type, in: child) { return match }
             }
+            return nil
+        }
+
+        var didSave = false
+        for staged in [false, true, true] {
+            let host = UIHostingController(rootView: NavigationStack {
+                GamesMenu(stagedDocument: staged ? document : nil) { Text("Legacy games") }
+            })
+            window.rootViewController = host
+            window.isHidden = false
+            defer { window.rootViewController = nil }
+            host.view.layoutIfNeeded()
+            let buttons = { () -> UIButton? in
+                func launcher(_ view: UIView) -> UIButton? {
+                    if view.accessibilityIdentifier == "games.world" { return view as? UIButton }
+                    for child in view.subviews {
+                        if let found = launcher(child) { return found }
+                    }
+                    return nil
+                }
+                return launcher(host.view)
+            }
+            guard staged else {
+                XCTAssertNil(buttons())
+                XCTAssertNil(descendant(WorldBrowser.self, in: host.view))
+                continue
+            }
+            let entryDeadline = Date().addingTimeInterval(10)
+            while buttons() == nil && Date() < entryDeadline {
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+            let button = try XCTUnwrap(buttons())
+            XCTAssertNil(descendant(WorldBrowser.self, in: host.view))
+            button.sendActions(for: .touchUpInside)
+            while descendant(WorldBrowser.self, in: host.view) == nil && Date() < entryDeadline {
+                try await Task.sleep(nanoseconds: 100_000_000)
+            }
+            let browser = try XCTUnwrap(descendant(WorldBrowser.self, in: host.view))
+            let reopen = didSave
             let deadline = Date().addingTimeInterval(60)
             var state = ""
             repeat {
@@ -35,6 +69,7 @@ final class OfflineWorldTests: XCTestCase {
             } while Date() < deadline
             XCTAssertEqual(state, "passed", "World reopen=\(reopen)")
             guard state == "passed" else { return }
+            didSave = true
         }
     }
 }

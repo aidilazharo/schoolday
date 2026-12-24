@@ -296,14 +296,7 @@ struct LiveSchooldayView: View {
             } else if let session, page == "Calls" || page == "Friends" {
                 LiveConnectView(mode:page,token:session.token,onBack:{returnToSubmenu()},onPrivate:{page="Private"}).id(session.user.id+page)
             } else if let session, page == "Games" {
-                VStack {
-                    #if DEBUG
-                    if let document = Bundle.main.url(forResource:"OfflineWorld",withExtension:"html") {
-                        NavigationLink("Play Schoolday World offline") {
-                            OfflineWorldView(document:document).navigationTitle("Schoolday World")
-                        }
-                    }
-                    #endif
+                GamesMenu {
                     LiveTicTacToeView(token:session.token,balance:$learningBalance)
                 }
             } else if let session, page=="Notifications" {

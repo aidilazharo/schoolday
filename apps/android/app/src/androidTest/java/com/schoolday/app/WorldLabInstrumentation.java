@@ -5,6 +5,7 @@ import android.app.Instrumentation;
 import android.content.Intent;
 import android.os.Bundle;
 import android.webkit.WebView;
+import android.view.accessibility.AccessibilityNodeInfo;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicReference;
@@ -22,8 +23,9 @@ public final class WorldLabInstrumentation extends Instrumentation {
         try (java.io.InputStream js = getContext().getAssets().open("checkpoint.js");
              java.util.Scanner scanner = new java.util.Scanner(js, "UTF-8")) {
             String driver = scanner.useDelimiter("\\A").next();
-            play(driver, false);
-            play(driver, true);
+            exerciseMenu(driver, false, false);
+            exerciseMenu(driver, true, false);
+            exerciseMenu(driver, true, true);
             result.putString("stream", "World checkpoint reopened");
             status = Activity.RESULT_OK;
         } catch (Exception | AssertionError problem) {
@@ -33,10 +35,48 @@ public final class WorldLabInstrumentation extends Instrumentation {
         }
     }
 
-    private void play(String driver, boolean reopen) throws Exception {
-        Intent intent = new Intent(getTargetContext(), WorldLabActivity.class);
-        intent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
-        WorldLabActivity preview = (WorldLabActivity) startActivitySync(intent);
+    private AccessibilityNodeInfo find(AccessibilityNodeInfo node, String text) {
+        if (node == null) return null;
+        if (text.equals(String.valueOf(node.getText()))) return node;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            AccessibilityNodeInfo match = find(node.getChild(i), text);
+            if (match != null) return match;
+        }
+        return null;
+    }
+
+    private void exerciseMenu(String driver, boolean staged, boolean reopen) throws Exception {
+        Intent intent = new Intent(getTargetContext(), GamesFixtureActivity.class)
+            .putExtra("staged", staged).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        Activity menu = startActivitySync(intent);
+        ActivityMonitor monitor = addMonitor(WorldLabActivity.class.getName(), null, false);
+        try {
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            while (System.nanoTime() < deadline) {
+                Thread.sleep(150);
+                AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+                if (find(root, "Legacy games") == null) continue;
+                AccessibilityNodeInfo play = find(root, "Play Schoolday World offline");
+                if (!staged) {
+                    if (play != null) throw new AssertionError("World available after rollback");
+                    return;
+                }
+                while (play != null && !play.isClickable()) play = play.getParent();
+                if (play == null || !play.performAction(AccessibilityNodeInfo.ACTION_CLICK)) continue;
+                WorldLabActivity preview = (WorldLabActivity) monitor.waitForActivityWithTimeout(10000);
+                if (preview == null) throw new AssertionError("Games did not open World");
+                play(preview, driver, reopen);
+                return;
+            }
+            throw new AssertionError("Games launcher timeout, staged=" + staged);
+        } finally {
+            removeMonitor(monitor);
+            runOnMainSync(menu::finish);
+            waitForIdleSync();
+        }
+    }
+
+    private void play(WorldLabActivity preview, String driver, boolean reopen) throws Exception {
         try {
             WebView web = preview.previewForTest();
             if (web == null) throw new AssertionError("World lab assets are not staged");

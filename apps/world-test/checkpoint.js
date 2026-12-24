@@ -2,7 +2,11 @@
 // No access to storage or game internals. A new WebView must start at the menu.
 (reopen => {
   const root = document.querySelector('#root');
-  if (!root || !/^WebGL [12]$/.test(root.querySelector('.world-metrics strong')?.textContent)) return 'loading';
+  if (!root) return 'waiting for document';
+  const renderer = root.querySelector('.world-metrics strong')?.textContent;
+  if (!/^WebGL [12]$/.test(renderer)) {
+    return 'loading: ' + (renderer || 'no renderer') + ' ' + (root.querySelector('[role=alert]')?.textContent || '');
+  }
   const button = name => Array.from(root.querySelectorAll('button'))
     .find(b => !b.disabled && b.textContent.trim() === name);
   const reached = () => Array.from(root.querySelectorAll('[role=status]'))

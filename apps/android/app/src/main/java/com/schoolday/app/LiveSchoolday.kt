@@ -329,12 +329,9 @@ import java.util.UUID
         }else if(activeSession!=null&&(page=="Calls"||page=="Friends")){
             key(activeSession.id,page){LiveConnect(page,activeSession.token,Modifier.weight(1f),onPrivate={page="Private"}){returnToSubmenu()}}
         }else if(activeSession!=null&&page=="Games"){
-            if(BuildConfig.DEBUG && BuildConfig.OFFLINE_WORLD_STAGED){
-                Button(onClick={
-                    context.startActivity(android.content.Intent().setClassName(context,"com.schoolday.app.WorldLabActivity"))
-                }) { Text("Play Schoolday World offline") }
+            GamesMenu {
+                LiveTicTacToe(activeSession.token,Modifier.weight(1f))
             }
-            LiveTicTacToe(activeSession.token,Modifier.weight(1f))
         }else if(activeSession!=null&&page=="Notifications"){
             key(activeSession.id){LiveNotifications(activeSession.token,Modifier.weight(1f)){page="Profile"}}
         }else if(activeSession!=null&&page in liveLearnModules){
@@ -852,4 +849,19 @@ private fun registrationNricError(raw:String,yearText:String):String?{
  Text("Shown in rankings according to your profile visibility settings. Self-declared affiliation.",style=MaterialTheme.typography.labelSmall)
  TextButton(enabled=!busy&&selected!=saved,onClick={busy=true;scope.launch{try{val v=LiveTransport.request(path,JSONObject().put("primaryInstitutionId",selected),token);saved=v.optJSONObject("primaryInstitution")?.optString("id")?:"";status="Primary institution saved."}catch(e:CancellationException){throw e}catch(_:Exception){status="Unable to save institution."}finally{busy=false}}}){Text("Save institution")}}
  if(status.isNotEmpty())Text(status)
+}
+
+
+@Composable
+internal fun ColumnScope.GamesMenu(
+    staged: Boolean = BuildConfig.OFFLINE_WORLD_STAGED,
+    legacy: @Composable ColumnScope.() -> Unit
+) {
+    if (BuildConfig.DEBUG && BuildConfig.OFFLINE_WORLD_STAGED && staged) {
+        val context = LocalContext.current
+        Button(onClick = {
+            context.startActivity(android.content.Intent().setClassName(context, "com.schoolday.app.WorldLabActivity"))
+        }) { Text("Play Schoolday World offline") }
+    }
+    legacy()
 }
