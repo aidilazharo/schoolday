@@ -41,6 +41,23 @@ try {
   if(enabled){
    await play.tap();
    await page.getByText(/^WebGL [12]$/).waitFor();
+   const move=page.getByRole('group',{name:'World movement controls'});
+   const campus=page.getByLabel('Campus position');
+   for(let i=0;i<3;i++)await move.getByRole('button',{name:'right',exact:true}).tap();
+   assert.equal(await campus.textContent(),'Campus position: -1, 0. Way blocked.');
+   await move.focus();await page.keyboard.press('ArrowLeft');
+   assert.equal(await campus.textContent(),'Campus position: -1.5, 0.');
+   await page.getByLabel('Practice avatar').selectOption('teal');
+   await page.getByText('Avatar saved on this browser.').waitFor();
+   await page.getByLabel('FPS cap').selectOption('20');
+   await page.getByRole('button',{name:'Use text-only practice'}).tap();
+   await page.getByText('Text-only practice. 3D graphics off.').waitFor();
+   assert.equal(await page.locator('canvas').count(),0);
+   await page.getByRole('button',{name:'Describe next step'}).tap();
+   assert.match(await page.getByLabel('Course directions').textContent(),/Next step:/);
+   await page.getByRole('button',{name:'Return to 3D practice'}).tap();
+   await page.getByText(/^WebGL [12]$/).waitFor();
+   await page.getByRole('button',{name:'Back to collection quest'}).tap();
    await page.getByRole('button',{name:'Practice obstacle course'}).tap();
    await page.getByRole('group',{name:'World movement controls'}).waitFor();
    await page.setViewportSize({width:1180,height:820});

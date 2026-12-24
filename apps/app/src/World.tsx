@@ -2,13 +2,16 @@ import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent} from 'react
 import {Engine,WebGPUEngine,Scene,ArcRotateCamera,Vector3,HemisphericLight,MeshBuilder,StandardMaterial,Color3,Mesh,type AbstractEngine} from '@babylonjs/core';
 import type {State,Direction} from './gameModel';
 import {BENCH_SECONDS,CAPS,coins,frameStats,benchmarkPosition,sampleBatteryPercent,type Cap} from './worldBench';
+import {campusSchool,campusBlocks,campusCoins,type CampusState} from './worldCampus';
 import {localWorldDirection} from './worldKeyboard';
 import {courseBarriers,courseCheckpoints,describeNextCourseStep,returnToCheckpoint,startCourse,stepCourse,type CourseState} from './worldCourse';
 import {forgetPractice,loadPractice,savePractice} from './worldCourseStorage';
 import {isWorldAvatarPreset,loadWorldAvatar,saveWorldAvatar,worldAvatarPresets,type WorldAvatarPreset} from './worldAvatarPresets';
 type Report={backend:string;cap:number;seconds:number;averageFps:number;p95Ms:number;frames:number;width:number;height:number;startBattery:number|null;endBattery:number|null};
 const battery=()=>sampleBatteryPercent(()=>{const browser=navigator as Navigator&{getBattery?:()=>Promise<unknown>};return browser.getBattery?.()});
-export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess,offlineAvatarPresets=false,offlineCourseCues=false,offlineTextPractice=false}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void;offlineAvatarPresets?:boolean;offlineCourseCues?:boolean;offlineTextPractice?:boolean}){
+export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess,offlineAvatarPresets=false,offlineCourseCues=false,offlineTextPractice=false,offlineCampus}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void;offlineAvatarPresets?:boolean;offlineCourseCues?:boolean;offlineTextPractice?:boolean;offlineCampus?:CampusState}){
+ const campusMode=!!offlineCampus&&!online;
+ const questCoins=campusMode?campusCoins:coins;
  const canvas=useRef<HTMLCanvasElement>(null),avatars=useRef<Mesh[]>([]),latest=useRef(positions),mode=useRef(online),capRef=useRef<Cap>(30);
  const [cap,setCap]=useState<Cap>(30),[backend,setBackend]=useState<'webgl'|'webgpu'>('webgl'),[actual,setActual]=useState('Starting'),[error,setError]=useState(''),[retry,setRetry]=useState(0);
  const [metrics,setMetrics]=useState({frames:0,averageFps:0,p95Ms:0}),[score,setScore]=useState(0),[elapsed,setElapsed]=useState(0),[running,setRunning]=useState(false),[report,setReport]=useState<Report|null>(null);
@@ -84,8 +87,8 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  useEffect(()=>{if(online)setCheckpointNotice('')},[online]);
  useEffect(()=>{capRef.current=cap},[cap]);
  useEffect(()=>{latest.current=positions;mode.current=online;avatars.current.forEach((m,i)=>{if(!run.current){m.position.x=positions[i].x;m.position.z=positions[i].z}m.setEnabled(i===0||online)});
-  if(!online&&!run.current&&!courseRef.current){coins.forEach(([x,z],i)=>{if(Math.hypot(x-positions[0].x,z-positions[0].z)<.8&&!collected.current.has(i)){collected.current.add(i);coinMeshes.current[i]?.setEnabled(false)}});setScore(collected.current.size)}
- },[positions,online]);
+  if(!online&&!run.current&&!courseRef.current){questCoins.forEach(([x,z],i)=>{if(Math.hypot(x-positions[0].x,z-positions[0].z)<.8&&!collected.current.has(i)){collected.current.add(i);coinMeshes.current[i]?.setEnabled(false)}});setScore(collected.current.size)}
+ },[positions,online,questCoins]);
  function resetQuest(){collected.current.clear();updateLayers();setScore(0)}
  function stopBench(){benchAttempt.current++;run.current=null;setRunning(false);setElapsed(0)}
  async function startBench(){
@@ -138,10 +141,10 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
     new HemisphericLight('sun',new Vector3(0,1,0),sc);
     const mat=(name:string,r:number,g:number,b:number)=>{const m=new StandardMaterial(name,sc);m.diffuseColor=new Color3(r,g,b);return m};
     const ground=MeshBuilder.CreateGround('campus',{width:20,height:20},sc);ground.material=mat('grass',.32,.65,.37);
-    const school=MeshBuilder.CreateBox('school',{width:7,height:3,depth:3},sc);school.position=new Vector3(0,1.5,7);school.material=mat('school',.85,.7,.45);questMeshes.current=[school];
+    const school=MeshBuilder.CreateBox('school',{width:campusSchool.width,height:campusSchool.height,depth:campusSchool.depth},sc);school.position=new Vector3(campusSchool.x,campusSchool.height/2,campusSchool.z);school.material=mat('school',.85,.7,.45);questMeshes.current=[school];
     const blocks=mat('blocks',.6,.6,.8);
-    for(let i=0;i<25;i++){const m=MeshBuilder.CreateBox('block'+i,{size:1},sc);m.position=new Vector3(-8+(i%5)*4,.5,-8+Math.floor(i/5)*2);m.material=blocks;questMeshes.current.push(m)}
-    const gold=mat('gold',1,.75,.05);coinMeshes.current=coins.map(([x,z],i)=>{const m=MeshBuilder.CreateSphere('coin'+i,{diameter:.45,segments:8},sc);m.position=new Vector3(x,.45,z);m.material=gold;return m});
+    campusBlocks.forEach((b,i)=>{const m=MeshBuilder.CreateBox('block'+i,{width:b.width,height:b.height,depth:b.depth},sc);m.position=new Vector3(b.x,b.height/2,b.z);m.material=blocks;questMeshes.current.push(m)});
+    const gold=mat('gold',1,.75,.05);coinMeshes.current=questCoins.map(([x,z],i)=>{const m=MeshBuilder.CreateSphere('coin'+i,{diameter:.45,segments:8},sc);m.position=new Vector3(x,.45,z);m.material=gold;return m});
     const barrierMaterial=mat('barriers',.75,.28,.15);
     courseMeshes.current=courseBarriers.map(({x,z,width,depth},i)=>{const barrier=MeshBuilder.CreateBox('course-barrier'+i,{width,depth,height:1},sc);barrier.position=new Vector3(x,.5,z);barrier.material=barrierMaterial;return barrier});
     const markerMaterial=mat('flags',.13,.45,.95);
@@ -156,7 +159,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
   el.addEventListener('webglcontextlost',loseGraphics);
   void init();
   return()=>{disposed=true;live.current=false;rendering.current=false;epoch.current++;run.current=null;el.removeEventListener('webglcontextlost',loseGraphics);document.removeEventListener('visibilitychange',suspend);observer?.disconnect();intersection?.disconnect();engine?.stopRenderLoop();engine?.dispose();if(engineRef.current===engine)engineRef.current=null;avatars.current=[];coinMeshes.current=[];questMeshes.current=[];courseMeshes.current=[];checkpoints.current=[]};
- },[backend,retry,textMode]);
+ },[backend,retry,textMode,questCoins]);
  function resumeCourse(){
   stopTouchHold();
   const saved=loadPractice(()=>window.localStorage);
@@ -268,7 +271,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
     {!online&&onOpenLocalChess&&<button type="button" onClick={onOpenLocalChess}>Open local Chess</button>}
   </div>}
 
-  <div className="world-metrics"><div><small>Renderer</small><strong>{actual}</strong></div><div><small>FPS</small><strong>{metrics.averageFps}</strong></div><div><small>P95 frame</small><strong>{metrics.p95Ms} ms</strong></div><div><small>Local quest</small><strong>{online||courseActive?'Off':score+' / '+coins.length}</strong></div></div>
+  <div className="world-metrics"><div><small>Renderer</small><strong>{actual}</strong></div><div><small>FPS</small><strong>{metrics.averageFps}</strong></div><div><small>P95 frame</small><strong>{metrics.p95Ms} ms</strong></div><div><small>Local quest</small><strong>{online||courseActive?'Off':score+' / '+questCoins.length}</strong></div></div>
   </>}
   <p>{textMode?'Use the movement controls to reach each checkpoint.':online?'Your avatar: '+(seat===0?'blue':'orange'):courseActive?'Move your avatar around the barriers to the checkpoints in order. Drag to orbit.':'Collect six gold markers by moving your avatar. Drag to orbit.'}</p>
   {!online&&<p>Use the movement buttons, or focus the movement controls and use the arrow or WASD keys.{courseActive?' On touchscreens, hold a direction to move until the next checkpoint or barrier.':''}</p>}
@@ -284,6 +287,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
      if(!alreadyMoved)step(d);
     }}>{d}</button>)}
   </div>
+  {campusMode&&!courseActive&&!running&&offlineCampus&&<p role="status" aria-label="Campus position">Campus position: {offlineCampus.position.x}, {offlineCampus.position.z}.{offlineCampus.blocked?' Way blocked.':''}</p>}
   {!online&&(courseActive?<>
    <p role="status">{courseFinished?'Course complete.':`Checkpoints: ${course.reached} / ${courseCheckpoints.length}.${course.blocked?' Way blocked.':''}`}</p>
    {courseCueEnabled&&<div><button type="button" disabled={courseFinished} onClick={describeNextStep}>Describe next step</button><p role="status" aria-label="Course directions">{courseCue}</p></div>}
