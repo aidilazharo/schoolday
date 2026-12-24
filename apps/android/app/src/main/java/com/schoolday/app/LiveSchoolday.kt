@@ -509,35 +509,8 @@ import java.util.UUID
         }else HorizontalDivider()
         }
         }
-        if(activeSession!=null)submenuCategory?.let{category->
-            ModalBottomSheet(onDismissRequest={submenuCategory=null},containerColor=Color.White,contentColor=Color.Black,contentWindowInsets={WindowInsets.safeDrawing}){
-                val menuButtonColors=ButtonDefaults.textButtonColors(contentColor=Color.Black,disabledContentColor=Color.Black.copy(alpha=.38f))
-                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge,color=Color.Black);TextButton(onClick={submenuCategory=null},colors=menuButtonColors){Text("Close")}}
-                    fun choose(destination:String){if(!LivePilotNavigation.allows(destination))return;menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false}
-                    val menuScroll = key(category) { rememberScrollState() }
-                    Column(Modifier.weight(1f,fill=false).heightIn(max=440.dp).verticalScroll(menuScroll).padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=menuButtonColors){ModuleIcon("Achievements",Color.Black);Spacer(Modifier.width(12.dp));Text("Top 10 rankings",modifier=Modifier.weight(1f))}
-                        SchoolModules.destinations(category,"",false,age=18).filter{category!="Connect"||it.id !in listOf("Institutions","Private")}.forEach{m->
-                            val available=LivePilotNavigation.allows(m.id)
-                            TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=menuButtonColors){
-                                ModuleIcon(m.id,Color.Black.copy(alpha=if(available)1f else .38f));Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(ModuleNavigation.label(m.id,"en"))
-                                    Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)
-                                }
-                            }
-                        }
-                    }
-                    HorizontalDivider(color=Color(0xFFE5E5E5))
-                    NavigationBar(containerColor=Color.White,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0),tonalElevation=0.dp){
-                        listOf("Connect","Learn","Achievements","Me").forEach{name->
-                            val selected=category==name
-                            NavigationBarItem(selected=selected,onClick={if(!busy)submenuCategory=name},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
-                        }
-                    }
-                }
-            }
+        SignedInSubmenu(activeSession, submenuCategory, busy, { submenuCategory=it }) { category, destination ->
+            menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false
         }
         if(activeSession!=null&&!(page=="Chats"&&groupThreadOpen)){
             HorizontalDivider(color=Color(0xFFE5E5E5))
@@ -864,4 +837,45 @@ internal fun ColumnScope.GamesMenu(
         }) { Text("Play Schoolday World offline") }
     }
     legacy()
+}
+
+@OptIn(ExperimentalMaterial3Api::class)
+@Composable
+internal fun SignedInSubmenu(
+    activeSession: LiveSession?,
+    submenuCategory: String?,
+    busy: Boolean,
+    onCategory: (String?) -> Unit,
+    onDestination: (String, String) -> Unit
+) {
+        if(activeSession!=null)submenuCategory?.let{category->
+            ModalBottomSheet(onDismissRequest={onCategory(null)},containerColor=Color.White,contentColor=Color.Black,contentWindowInsets={WindowInsets.safeDrawing}){
+                val menuButtonColors=ButtonDefaults.textButtonColors(contentColor=Color.Black,disabledContentColor=Color.Black.copy(alpha=.38f))
+                Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                    Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge,color=Color.Black);TextButton(onClick={onCategory(null)},colors=menuButtonColors){Text("Close")}}
+                    fun choose(destination:String){if(!LivePilotNavigation.allows(destination))return;onDestination(category,destination)}
+                    val menuScroll = key(category) { rememberScrollState() }
+                    Column(Modifier.weight(1f,fill=false).heightIn(max=440.dp).verticalScroll(menuScroll).padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
+                        if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=menuButtonColors){ModuleIcon("Achievements",Color.Black);Spacer(Modifier.width(12.dp));Text("Top 10 rankings",modifier=Modifier.weight(1f))}
+                        SchoolModules.destinations(category,"",false,age=18).filter{category!="Connect"||it.id !in listOf("Institutions","Private")}.forEach{m->
+                            val available=LivePilotNavigation.allows(m.id)
+                            TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=menuButtonColors){
+                                ModuleIcon(m.id,Color.Black.copy(alpha=if(available)1f else .38f));Spacer(Modifier.width(12.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(ModuleNavigation.label(m.id,"en"))
+                                    Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)
+                                }
+                            }
+                        }
+                    }
+                    HorizontalDivider(color=Color(0xFFE5E5E5))
+                    NavigationBar(containerColor=Color.White,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0),tonalElevation=0.dp){
+                        listOf("Connect","Learn","Achievements","Me").forEach{name->
+                            val selected=category==name
+                            NavigationBarItem(selected=selected,onClick={if(!busy)onCategory(name)},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
+                        }
+                    }
+                }
+            }
+        }
 }

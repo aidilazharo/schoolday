@@ -37,7 +37,7 @@ public final class WorldLabInstrumentation extends Instrumentation {
 
     private AccessibilityNodeInfo find(AccessibilityNodeInfo node, String text) {
         if (node == null) return null;
-        if (text.equals(String.valueOf(node.getText()))) return node;
+        if (node.getText() != null && java.util.Arrays.asList(node.getText().toString().split("\n")).contains(text)) return node;
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo match = find(node.getChild(i), text);
             if (match != null) return match;
@@ -55,7 +55,12 @@ public final class WorldLabInstrumentation extends Instrumentation {
             while (System.nanoTime() < deadline) {
                 Thread.sleep(150);
                 AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
-                if (find(root, "Legacy games") == null) continue;
+                if (find(root, "Legacy games") == null) {
+                    AccessibilityNodeInfo games = find(root, "Games");
+                    while (games != null && !games.isClickable()) games = games.getParent();
+                    if (games != null) games.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    continue;
+                }
                 AccessibilityNodeInfo play = find(root, "Play Schoolday World offline");
                 if (!staged) {
                     if (play != null) throw new AssertionError("World available after rollback");
