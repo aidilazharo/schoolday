@@ -13,3 +13,28 @@ export function localMove(s:State,a:Action,chess:Chess):State{
  if(s.game==='chess'&&a.from&&a.to){try{chess.move({from:a.from,to:a.to,promotion:a.promotion??'q'})}catch{return s}return {...s,fen:chess.fen(),turn:chess.turn()==='w'?0:1,revision:s.revision+1,winner:chess.isCheckmate()?(s.turn===0?'White':'Black'):chess.isDraw()?'draw':null}}
  return s;
 }
+
+// The private demo relay sends a shared game envelope. World only carries
+// two grid positions. Never retain chat, asset references or peer metadata.
+function exactFields(value:unknown,fields:string[]):value is Record<string,unknown>{
+ return !!value&&typeof value==='object'&&!Array.isArray(value)
+  &&Object.keys(value).length===fields.length&&fields.every(key=>Object.hasOwn(value,key));
+}
+function coordinate(value:unknown):value is number{
+ return typeof value==='number'&&Math.abs(value)<=9&&Number.isInteger(value*2);
+}
+export function worldSnapshot(message:unknown,seat:number):State|null{
+ if(!exactFields(message,['type','seat','ready','state'])||message.type!=='state'
+  ||message.seat!==seat||![0,1].includes(seat)||typeof message.ready!=='boolean')return null;
+ const s=message.state;
+ if(!exactFields(s,['game','revision','turn','board','winner','positions'])||s.game!=='world'
+  ||typeof s.revision!=='number'||!Number.isSafeInteger(s.revision)||s.revision<0
+  ||s.turn!==0||s.winner!==null||!Array.isArray(s.board)||s.board.length!==9
+  ||s.board.some(cell=>cell!=='')||!Array.isArray(s.positions)||s.positions.length!==2)return null;
+ const positions=[];
+ for(const p of s.positions){
+  if(!exactFields(p,['x','z'])||!coordinate(p.x)||!coordinate(p.z))return null;
+  positions.push({x:p.x,z:p.z});
+ }
+ return {...initial('world'),revision:s.revision,positions};
+}

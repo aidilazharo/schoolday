@@ -28,6 +28,11 @@ const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hm
    }
    window.WebSocket=SocketDouble;
    window.fixtureEvidence=()=>sockets.map(s=>({closed:s.closeCount,sent:s.sent.slice()}));
+   window.worldFrame=extra=>{
+    const socket=sockets.at(-1);
+    if(!socket.readyState){socket.readyState=1;socket.onopen()}
+    socket.onmessage({data:JSON.stringify({type:'state',seat:0,ready:true,state:{...initial('world'),...extra}})});
+   };
    window.capturePendingOpen=()=>{
     const socket=sockets.at(-1),deliver=socket.onopen;
     if(typeof deliver!=='function')throw Error('Fixture expected an ordinary pending open callback');
@@ -129,6 +134,16 @@ try{
  await privateMode.waitFor({state:'detached'});
  assert.equal(await board.innerText(),'X','Changing eligibility does not reset an already-local game');
  assert.deepEqual(await storage(),beforeStorage,'No room data was persisted');
+ await page.getByRole('button',{name:'Schoolday World',exact:true}).click();
+ assert.equal(await privateMode.count(),0);
+ await start();
+ await page.evaluate(()=>window.worldFrame({}));
+ await page.getByText('Both players connected',{exact:true}).waitFor();
+ await page.evaluate(()=>window.worldFrame({chat:'synthetic'}));
+ await page.getByText('Invalid server response',{exact:true}).waitFor();
+ assert.deepEqual((await evidence()).at(-1),{closed:1,sent:['join']});
+ await revoke();
+ assert.deepEqual(await storage(),beforeStorage);
  assert.deepEqual(errors,[]);
  assert.equal(egress,0,'Local fixture must not attempt external requests');
  console.log('Games eligibility: initial local play, pending/connect revocation cleanup, stale callbacks and local restoration passed; no external requests.');

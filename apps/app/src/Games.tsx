@@ -1,6 +1,6 @@
 import {lazy,Suspense,useLayoutEffect,useRef,useState} from 'react';
 import {Chess,type Square} from 'chess.js';
-import {initial,localMove,type Action,type Game,type State} from './gameModel';
+import {initial,localMove,worldSnapshot,type Action,type Game,type State} from './gameModel';
 import {newRoom,relayAddress} from './callProtocol';
 import './games.css';
 const World=lazy(()=>import('./World'));
@@ -42,8 +42,14 @@ export function Games({adult}:{adult:boolean}){
    const url=relayAddress(endpoint);if(new URL(url).pathname!=='/games')throw Error('Use the /games endpoint.');
    const ws=new WebSocket(url);socket.current=ws;setJoined(true);setStatus('Connecting');
    ws.onopen=()=>{if(socket.current===ws)ws.send(JSON.stringify({type:'join',game,seat,room}))};
-   ws.onmessage=e=>{if(socket.current!==ws||typeof e.data!=='string')return;try{
-    const msg=JSON.parse(e.data);if(msg.type==='state'&&msg.state?.game===game&&msg.seat===seat){update(msg.state);setReady(msg.ready===true);setStatus(msg.ready?'Both players connected':'Waiting for the other player')}
+   ws.onmessage=e=>{if(socket.current!==ws)return;try{
+    if(typeof e.data!=='string'||(game==='world'&&e.data.length>4096))throw Error();
+    const msg=JSON.parse(e.data);
+    if(game==='world'&&msg?.type!=='invalid'&&msg?.type!=='error'){
+     const snapshot=worldSnapshot(msg,seat);
+     if(!snapshot)throw Error();
+     update(snapshot);setReady(msg.ready);setStatus(msg.ready?'Both players connected':'Waiting for the other player');
+    }else if(msg.type==='state'&&msg.state?.game===game&&msg.seat===seat){update(msg.state);setReady(msg.ready===true);setStatus(msg.ready?'Both players connected':'Waiting for the other player')}
     else if(msg.type==='invalid'){setStatus('Move rejected')}
     else if(msg.type==='error'){setStatus('Room rejected');disconnect()}
    }catch{setStatus('Invalid server response');disconnect()}};
