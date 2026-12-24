@@ -87,6 +87,25 @@ try{
    await tapRelay('Restore relay');
    await page.getByText('No valid save. Race unchanged.',{exact:true}).waitFor();
    await relay.tap();
+   const drill=page.getByText('Court passing drill',{exact:true});
+   await drill.tap();
+   await tapRelay('Download drill');
+   await page.reload();
+   await engine.waitFor();
+   await drill.tap();
+   await tapRelay('Open drill');
+   await tapRelay('Square 3');
+   await page.getByText('Try another square.').waitFor();
+   for(const target of [1,6,7,2])await tapRelay('Square '+target);
+   await page.getByText('Drill complete. No rewards.').waitFor();
+   await page.evaluate(()=>localStorage.setItem('schoolday.world.lab.pack.v1','{"script":"invalid"}'));
+   await tapRelay('Open drill');
+   await page.getByText('No valid pack. Download to play.').waitFor();
+   await tapRelay('Download drill');
+   await tapRelay('Remove drill');
+   await tapRelay('Open drill');
+   await page.getByText('No valid pack. Download to play.').waitFor();
+   await drill.tap();
    const bridge=page.locator('summary').filter({hasText:'Block Bridge'});
    await bridge.tap();
    for(const [row,col] of [[1,1],[2,1],[2,2],[2,3]]){

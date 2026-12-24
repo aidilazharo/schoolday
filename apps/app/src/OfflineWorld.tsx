@@ -1,3 +1,4 @@
+import {CourtDrill} from './CourtDrill';
 import {CampusRelayGame} from './CampusRelayGame';
 import {BlockBridge} from './BlockBridge';
 import {useState} from 'react';
@@ -14,5 +15,6 @@ export default function OfflineWorld(){
   <World positions={positions} online={false} offlineCampus={campus} offlineAvatarPresets offlineCourseCues offlineTextPractice enabled seat={0} onStep={step}/>
   <BlockBridge/>
   <CampusRelayGame/>
+  <CourtDrill/>
  </>;
 }
