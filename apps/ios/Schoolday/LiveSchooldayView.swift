@@ -334,7 +334,7 @@ struct LiveSchooldayView: View {
             Group {
             if let session, page == "Chats" {
                 #if DEBUG
-                if fixture != nil { Text("Chats") } else { liveChats(session) }
+                if fixture != nil { Text("Chats").frame(maxWidth: .infinity, maxHeight: .infinity) } else { liveChats(session) }
                 #else
                 liveChats(session)
                 #endif
@@ -346,7 +346,8 @@ struct LiveSchooldayView: View {
                 #if DEBUG
                 if let fixture {
                     GamesMenu(stagedDocument: fixture.document) {
-                        Text("Legacy games").onAppear { fixture.reachedGames = true }
+                        Text("Legacy games").frame(maxWidth: .infinity, maxHeight: .infinity)
+                            .onAppear { fixture.reachedGames = true }
                     }
                 } else { liveGames(session) }
                 #else
