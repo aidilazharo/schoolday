@@ -1,6 +1,10 @@
 package com.schoolday.app;
 
 import android.app.Activity;
+import android.graphics.Rect;
+import android.os.SystemClock;
+import android.view.MotionEvent;
+import android.view.InputDevice;
 import android.app.Instrumentation;
 import android.content.Intent;
 import android.os.Bundle;
@@ -37,12 +41,28 @@ public final class WorldLabInstrumentation extends Instrumentation {
 
     private AccessibilityNodeInfo find(AccessibilityNodeInfo node, String text) {
         if (node == null) return null;
+        if (text.equals(String.valueOf(node.getContentDescription()))) return node;
         if (node.getText() != null && java.util.Arrays.asList(node.getText().toString().split("\n")).contains(text)) return node;
         for (int i = 0; i < node.getChildCount(); i++) {
             AccessibilityNodeInfo match = find(node.getChild(i), text);
             if (match != null) return match;
         }
         return null;
+    }
+
+    // Selected Compose tabs may reject accessibility ACTION_CLICK. Tap their visible bounds.
+    private void tapTab(AccessibilityNodeInfo node) {
+        Rect rect = new Rect();
+        node.getBoundsInScreen(rect);
+        if (rect.isEmpty()) throw new AssertionError("Connect has no visible bounds");
+        long down = SystemClock.uptimeMillis();
+        for (int action : new int[]{MotionEvent.ACTION_DOWN, MotionEvent.ACTION_UP}) {
+            MotionEvent event = MotionEvent.obtain(down, SystemClock.uptimeMillis(), action,
+                rect.centerX(), rect.centerY(), 0);
+            event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
+            try { sendPointerSync(event); } finally { event.recycle(); }
+            SystemClock.sleep(60);
+        }
     }
 
     private void exerciseMenu(String driver, boolean staged, boolean reopen) throws Exception {
@@ -52,20 +72,22 @@ public final class WorldLabInstrumentation extends Instrumentation {
         ActivityMonitor monitor = addMonitor(WorldLabActivity.class.getName(), null, false);
         try {
             long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
-            boolean openedConnect = false;
+            boolean openedConnect = false, selectedGames = false;
             while (System.nanoTime() < deadline) {
                 Thread.sleep(150);
                 AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
                 if (!openedConnect) {
                     AccessibilityNodeInfo connect = find(root, "Connect");
-                    while (connect != null && !connect.isClickable()) connect = connect.getParent();
-                    openedConnect = connect != null && connect.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    if (connect != null && connect.isVisibleToUser()) {
+                        tapTab(connect);
+                        openedConnect = true;
+                    }
                     continue;
                 }
                 if (find(root, "Legacy games") == null) {
                     AccessibilityNodeInfo games = find(root, "Games");
                     while (games != null && !games.isClickable()) games = games.getParent();
-                    if (games != null) games.performAction(AccessibilityNodeInfo.ACTION_CLICK);
+                    if (games != null) selectedGames = games.performAction(AccessibilityNodeInfo.ACTION_CLICK);
                     continue;
                 }
                 AccessibilityNodeInfo play = find(root, "Play Schoolday World offline");
@@ -80,7 +102,7 @@ public final class WorldLabInstrumentation extends Instrumentation {
                 play(preview, driver, reopen);
                 return;
             }
-            throw new AssertionError("Games launcher timeout, staged=" + staged);
+            throw new AssertionError("Games launcher timeout, Connect tapped=" + openedConnect + ", Games selected=" + selectedGames + ", staged=" + staged);
         } finally {
             removeMonitor(monitor);
             runOnMainSync(menu::finish);

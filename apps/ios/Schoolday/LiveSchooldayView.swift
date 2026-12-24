@@ -623,7 +623,7 @@ struct LiveSchooldayView: View {
                         ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
                             let selected = (showSubmenu ? submenuCategory : menuCategory) == name
                             let toggle = { toggleCategory(name) }
-                            Button(action: toggle) label:{
+                            Button(action: toggle) {
                                 VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.system(size:22,weight:selected ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(selected ? .semibold : .regular)).multilineTextAlignment(.center).lineLimit(2)}
                                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(Color.black).contentShape(Rectangle())
                             }.buttonStyle(.plain).disabled(busy).accessibilityLabel(ModuleNavigation.label(name,"en")).accessibilityAddTraits(selected ? .isSelected:[])
