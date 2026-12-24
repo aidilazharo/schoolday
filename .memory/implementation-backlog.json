@@ -6032,7 +6032,8 @@
       "evidence": [
         "2026-12-19: standalone Block Bridge fixture added a fixed 4x4 local challenge with quota, exact-pattern completion and memory-only checkpoints. Unit tests and local Chromium verified keyboard moves, out-of-bounds and quota rejection, canonical saved cells, explicit restore and reload reset. No rewards, external assets, app routing, native, multiplayer, or real service.",
         "2026-12-24: OfflineWorld now includes Block Bridge on web and in both staged native documents. Explicit bounded saves, restore and removal. Racing, sports, learning adventures and validated quota-limited downloads remain. No release authorization.",
-        "2026-12-24: Campus Maths Relay adds a turn-based school race with arithmetic checkpoints and explicit bounded save, restore and removal in shared offline World. Validated GLB/JSON downloads with quotas and broader catalogue activities remain. No release authorization."
+        "2026-12-24: Campus Maths Relay adds a turn-based school race with arithmetic checkpoints and explicit bounded save, restore and removal in shared offline World. Validated GLB/JSON downloads with quotas and broader catalogue activities remain. No release authorization.",
+        "2026-12-24: Shared World court passing drill uses one bundled synthetic GLB scene and JSON route with exact byte approval, a single 1024-byte device slot and explicit download, reopen and removal. No remote content source or release authorization. Broader learning adventures and an approved distribution source remain."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
@@ -6042,31 +6043,32 @@
         "schema": 1,
         "taskId": "SD-092",
         "startedAt": "2026-12-24T07:18:03.000Z",
-        "endedAt": "2026-12-24T09:14:20.356Z",
-        "attemptCount": 2,
+        "endedAt": "2026-12-24T09:52:23.424Z",
+        "attemptCount": 3,
         "attemptCountSince": "2026-12-24T07:18:03.000Z",
-        "lastAttemptStartedAt": "2026-12-24T08:40:56.000Z",
-        "lastAttemptEndedAt": "2026-12-24T09:14:20.356Z",
+        "lastAttemptStartedAt": "2026-12-24T09:16:40.000Z",
+        "lastAttemptEndedAt": "2026-12-24T09:52:23.424Z",
         "attemptStatus": "partial",
         "developmentPlan": {
-          "summary": "Add a bundled offline school relay to shared World.",
+          "summary": "Add a deterministic local sports pack to shared offline World.",
           "steps": [
-            "Use fixed arithmetic checkpoints and deterministic rival movement.",
-            "Replay up to six lane choices without storing identities or trusting scores."
+            "Accept only the bundled JSON and GLB bytes before decoding or writing.",
+            "Expose explicit installation, fresh replay and removal without network, points or identities."
           ]
         },
         "testPlan": {
           "platform": "Web and staged Android/iOS World",
           "independentRegression": true,
           "requiredChecks": [
-            "Enumerate legal routes and reject invalid saves.",
-            "Enter the packaged relay by touch, save, reload, restore, win and remove progress on both staged paths and form factors.",
-            "Run web tests, build and exact-main CI."
+            "Reject altered, oversized, executable and URI-bearing data before storage.",
+            "Exercise the drill from the packaged screen, reload, play, corrupt and remove on phone and tablet.",
+            "Run unit tests, production build and required main CI."
           ]
         },
         "testErrorLogs": [
           "Two cold Vite navigation timeouts. Allowed 90 seconds for initial navigation. Restored Chromium after computer reconnect and reran both browser checks.",
-          "Attempt 2: system Chromium executable missing. Temporary Chromium first observed extra movement on existing cancelled-touch test. Unchanged full rerun passed. WebKit cache audit timed out and passed unchanged rerun."
+          "Attempt 2: system Chromium executable missing. Temporary Chromium first observed extra movement on existing cancelled-touch test. Unchanged full rerun passed. WebKit cache audit timed out and passed unchanged rerun.",
+          "Attempt 3: system and default Chromium executables missing. Used existing temporary Chromium 158. First CI Android Games launcher timed out before staging and WebKit root page.evaluate reported internal error. Both passed unchanged reruns."
         ],
         "modelsUsed": [
           {
@@ -6102,17 +6104,32 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 3,
+            "sourceCommit": "e3e6f7a992ecade961db5e6eb879cb62da93b75e",
+            "recordedAt": "2026-12-24T09:52:23.424Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "9c8a77bc089f5b586a639bd2c3eb18127b2a9392",
+        "latestTaskCommit": "e3e6f7a992ecade961db5e6eb879cb62da93b75e",
         "appArea": "Schoolday World",
         "taskSummary": "Offline game catalogue and sandbox",
-        "sourceCommit": "9c8a77bc089f5b586a639bd2c3eb18127b2a9392",
+        "sourceCommit": "e3e6f7a992ecade961db5e6eb879cb62da93b75e",
         "testResults": [
           "161 web tests passed. TypeScript and production build passed. Chromium standalone keyboard check and packaged touch checks passed under both asset prefixes in portrait and landscape. Native checkpoint CI covers existing gameplay, not direct Block Bridge interaction.",
           "Exact push CI passed. API 51536702647, database 51536702752, web 51536702657, Android and iOS 51536702790, scheduler 51536702842, offline browser 51536702709. Separate Pages 51536702737 failed live production schema verification. Signed mobile releases still running at check time.",
           "Attempt 2: 163 web tests and production build passed. Packaged Chromium touch tests passed under both native prefixes on phone and tablet. No direct native relay interaction claimed.",
-          "Exact main 9c8a77bc089f5b586a639bd2c3eb18127b2a9392: API 51549298861, database 51549298823, web 51549298907, Android and iOS 51549298873, scheduler 51549298954, offline browser 51549298885 passed. Pages and signed Android publishing failed live schema verification."
+          "Exact main 9c8a77bc089f5b586a639bd2c3eb18127b2a9392: API 51549298861, database 51549298823, web 51549298907, Android and iOS 51549298873, scheduler 51549298954, offline browser 51549298885 passed. Pages and signed Android publishing failed live schema verification.",
+          "Attempt 3: 165 web tests and production build passed. Packaged Chromium touch tests passed under both native prefixes and both viewports. Direct native drill interaction unverified.",
+          "Exact main e3e6f7a992ecade961db5e6eb879cb62da93b75e: API 51554756209, database 51554756207, web 51554756303, Android and iOS 51554756295, scheduler 51554756577 and offline browser 51554756255 passed including reruns. Separate Pages 51554756307 and signed Android 51554756350 stopped at live schema verification."
         ]
       }
     },
