@@ -32,21 +32,24 @@ final class OfflineWorldTests: XCTestCase {
             window.isHidden = false
             defer { window.rootViewController = nil }
             host.view.layoutIfNeeded()
-            let buttons = { () -> UIButton? in
-                func launcher(_ view: UIView) -> UIButton? {
-                    if view.accessibilityIdentifier == "games.world" { return view as? UIButton }
-                    for child in view.subviews {
-                        if let found = launcher(child) { return found }
-                    }
-                    return nil
-                }
-                return launcher(host.view)
+            // SwiftUI can apply the same accessibility identifier to a container.
+            // Locate the concrete control even when an ancestor has that identifier.
+            @MainActor func launcher() -> WorldLaunchButton? {
+                descendant(WorldLaunchButton.self, in: host.view)
+            }
+            @MainActor func tappableLauncher() -> WorldLaunchButton? {
+                guard let button = launcher(), button.isEnabled, button.window === window,
+                      !button.bounds.isEmpty else { return nil }
+                let point = button.convert(CGPoint(x: button.bounds.midX, y: button.bounds.midY), to: window)
+                guard let target = window.hitTest(point, with: nil),
+                      target === button || target.isDescendant(of: button) else { return nil }
+                return button
             }
             let navigationDeadline = Date().addingTimeInterval(15)
             while fixture.connect == nil && Date() < navigationDeadline {
                 try await Task.sleep(nanoseconds: 100_000_000)
             }
-            XCTAssertNil(buttons())
+            XCTAssertNil(launcher())
             XCTAssertNil(fixture.games)
             try XCTUnwrap(fixture.connect)()
             while fixture.games == nil && Date() < navigationDeadline {
@@ -58,15 +61,17 @@ final class OfflineWorldTests: XCTestCase {
             }
             XCTAssertTrue(fixture.reachedGames)
             guard staged else {
-                XCTAssertNil(buttons())
+                XCTAssertNil(launcher())
                 XCTAssertNil(descendant(WorldBrowser.self, in: host.view))
                 continue
             }
             let entryDeadline = Date().addingTimeInterval(10)
-            while buttons() == nil && Date() < entryDeadline {
+            while tappableLauncher() == nil && Date() < entryDeadline {
                 try await Task.sleep(nanoseconds: 100_000_000)
             }
-            let button = try XCTUnwrap(buttons())
+            let button = try XCTUnwrap(launcher(), "World launcher missing from Games")
+            XCTAssertEqual(button.currentTitle, "Play Schoolday World offline")
+            XCTAssertNotNil(tappableLauncher(), "Games launcher is covered or disabled")
             XCTAssertNil(descendant(WorldBrowser.self, in: host.view))
             button.sendActions(for: .touchUpInside)
             while descendant(WorldBrowser.self, in: host.view) == nil && Date() < entryDeadline {

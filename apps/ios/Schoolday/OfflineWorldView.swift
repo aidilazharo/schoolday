@@ -35,11 +35,13 @@ struct GamesMenu<Legacy: View>: View {
 #if DEBUG
 import WebKit
 
+final class WorldLaunchButton: UIButton {}
+
 private struct WorldLauncher: UIViewRepresentable {
     let play: () -> Void
 
     func makeUIView(context: Context) -> UIButton {
-        let button = UIButton(type: .system)
+        let button = WorldLaunchButton(type: .system)
         button.setTitle("Play Schoolday World offline", for: .normal)
         button.accessibilityIdentifier = "games.world"
         button.addAction(UIAction { _ in play() }, for: .touchUpInside)
