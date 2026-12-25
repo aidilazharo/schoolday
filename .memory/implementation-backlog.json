@@ -2356,7 +2356,9 @@
         "latestTaskCommit": null,
         "appArea": "Notifications",
         "taskSummary": "Push notifications and permission management"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Notification provider and queue evidence exists; permission-denial/retry, foreground/reconnect onboarding and scoped privacy/branding delivery require integrated non-live verification. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-026",
@@ -2977,7 +2979,9 @@
         "latestTaskCommit": null,
         "appArea": "Mesh",
         "taskSummary": "External LoRa bridge and store-and-forward"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "No verified external hardware LoRa bridge or lawful store-and-forward implementation and delivery tests recorded. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-038",
@@ -3100,7 +3104,9 @@
         "latestTaskCommit": null,
         "appArea": "Points",
         "taskSummary": "FFMSP and offline settlement research"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Formal offline settlement threat model and independent security-validation evidence absent; no monetary use authorized. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-041",
@@ -3330,7 +3336,9 @@
         "latestTaskCommit": null,
         "appArea": "Points",
         "taskSummary": "Atomic optional feature redemption and child requests"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Atomic optional redemption and guardian-request fixture prototypes are not integrated into the authorized live routes and clients; non-live whole-flow tests needed. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-046",
@@ -3708,7 +3716,9 @@
         "latestTaskCommit": null,
         "appArea": "Messaging",
         "taskSummary": "Offline media downloads and encrypted attachment cache"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Controlled group photo reference exists; authorized encrypted cache, resumable downloads, scanner gates, quotas, Web/Android send UI and revocation reconciliation require implementation and non-live verification. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-052",
@@ -3753,7 +3763,9 @@
         "latestTaskCommit": null,
         "appArea": "Messaging",
         "taskSummary": "Device storage management and reliable relay retention"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "No evidence for audited relay retention, per-device delivery, storage controls and safe cleanup with legal holds and recovery. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-053",
@@ -3942,7 +3954,9 @@
         "latestTaskCommit": null,
         "appArea": "Messaging",
         "taskSummary": "Voice message recording and playback"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Isolated synthetic Web recording preview only; authorized attachment transport and Web/Android/iOS integration and cleanup tests remain. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-056",
@@ -4207,7 +4221,9 @@
         "latestTaskCommit": null,
         "appArea": "Privacy",
         "taskSummary": "Location sharing"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Fictional Web preview only; consent-based location sharing, authorization, retention and native integration require non-live tests. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-061",
@@ -4253,7 +4269,9 @@
         "latestTaskCommit": null,
         "appArea": "Offline",
         "taskSummary": "Native background communication"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Native OS-supported background communication, bounded retries and lifecycle/revocation recovery evidence absent. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-062",
@@ -4297,7 +4315,9 @@
         "latestTaskCommit": null,
         "appArea": "OS integration",
         "taskSummary": "Default messaging application integration"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Default messaging role eligibility, explicit selection, secure routing and fallback implementation/non-live tests are not verified. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-063",
@@ -4341,7 +4361,9 @@
         "latestTaskCommit": null,
         "appArea": "OS integration",
         "taskSummary": "Default calling application integration"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Default calling role eligibility, secure system-call integration, explicit selection and emergency-call fallback evidence absent. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-064",
@@ -4385,7 +4407,9 @@
         "latestTaskCommit": null,
         "appArea": "OS integration",
         "taskSummary": "Live Activities"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Privacy-preserving ActivityKit lifecycle and non-live start/update/end tests require verified implementation and notification prerequisite. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-065",
@@ -4431,7 +4455,9 @@
         "latestTaskCommit": null,
         "appArea": "OS integration",
         "taskSummary": "Siri and system assistant integration"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Supported App Intents and assistant navigation with authentication, confirmation boundaries and native non-live tests not yet verified on main. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-066",
@@ -4469,7 +4495,9 @@
         "latestTaskCommit": null,
         "appArea": "Offline",
         "taskSummary": "Automatic communication channel selection"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Authenticated transport selection, nearby Wi-Fi/BLE and API relay with durable idempotent retry not implemented or verified end to end. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-067",
@@ -4529,7 +4557,7 @@
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete. Fictional ranking projection verified only; authorized institution membership, consent/revocation, profiles and native client wiring require functional tests. Live and physical-device acceptance remain separate from development completion.",
       "execution": {
         "schema": 1,
         "taskId": "SD-068",
@@ -4548,7 +4576,8 @@
         "latestTaskCommit": null,
         "appArea": "Awards",
         "taskSummary": "Institution-filtered rankings and consented profile cards"
-      }
+      },
+      "implementationStatus": "code_pending"
     },
     {
       "id": "SD-069",
@@ -4843,7 +4872,7 @@
       ],
       "source": "2026-12-12 institution sub-groups, academic lifecycle, ranking and local-first chat requirements",
       "autoEligible": true,
-      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete.",
+      "implementationReview": "User reported issue in iOS 0.0.417. Prioritize remaining functional implementation and verify before marking complete. Existing group discovery and private invitation flow partial; complete governance, academic lifecycle, membership/scoped notifications and cross-platform verification pending. Live and physical-device acceptance remain separate from development completion.",
       "execution": {
         "schema": 1,
         "taskId": "SD-071",
@@ -4862,7 +4891,8 @@
         "latestTaskCommit": null,
         "appArea": "Community",
         "taskSummary": "Sub-group creation, membership and administration"
-      }
+      },
+      "implementationStatus": "code_pending"
     },
     {
       "id": "SD-072",
@@ -4900,7 +4930,9 @@
         "latestTaskCommit": null,
         "appArea": "Community",
         "taskSummary": "Abandoned group review and safe reuse"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Existing invitation/revocation and session close partial; inactivity thresholds, notification, approved reuse, isolation and audit tests remain. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-073",
@@ -4938,7 +4970,9 @@
         "latestTaskCommit": null,
         "appArea": "Community",
         "taskSummary": "Academic class progression and graduation"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "Existing session labels and closure partial; administrator-confirmed progression, teacher reassignment, new intake, graduation and retention verification remain. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-074",
@@ -5077,7 +5111,9 @@
         "latestTaskCommit": null,
         "appArea": "Messaging",
         "taskSummary": "Message delivery receipts and incremental sync protocol"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "No verified durable per-device acknowledgements and gap-aware cursor sync with membership revocation, retry and offline reconciliation. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-076",
@@ -5115,7 +5151,9 @@
         "latestTaskCommit": null,
         "appArea": "Messaging",
         "taskSummary": "Encrypted optional backup and restore"
-      }
+      },
+      "implementationStatus": "code_pending",
+      "implementationReview": "No verified account-isolated encrypted backup, recovery key, consent, retention and restoration tests. Live and physical-device acceptance remain separate from development completion."
     },
     {
       "id": "SD-077",
