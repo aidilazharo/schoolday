@@ -1,0 +1,380 @@
+{
+  "schema": 1,
+  "taskId": "SD-039",
+  "reviewedBase": "9afe98ea2add3b45840601e11e6a824178e39f0b",
+  "changes": {
+    ".github/workflows/build-native.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "76c7a012032459dd2c528b8a95a69d77c419cef0"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "562fb81d95a5c3f76ff79dda56d96fb3d4b9eb01"
+      }
+    },
+    ".github/workflows/build-web.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "480e163c4a74728111bcebefafab69a31f698d26"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "07cd3a0ed9241e7d47499ee6ba76a90b7c872872"
+      }
+    },
+    ".github/workflows/deploy-web.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "2778d7abc098324826f2f05610be0f828ad3cd24"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "9c74c8031d54cf473be2bdabe82a115404974d68"
+      }
+    },
+    ".github/workflows/publish-android.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "f97626ce9f84185d1a6d5cb67cc40e2b683eb159"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "27e33747d0971155001537e5fca0054d07058638"
+      }
+    },
+    ".github/workflows/publish-ios.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "4e4518265fb5ff3acc4126ea4d023f1ff55c5034"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "5361e4908bb1e6443b6e88231e313ffb7344af28"
+      }
+    },
+    ".gitignore": {
+      "before": {
+        "mode": "100644",
+        "blob": "d85ea218aa8727bf66c018335e2ec528a29ad6c2"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c2a8ff14589e59470f34aff523fada55b1f1087c"
+      }
+    },
+    "apps/android/app/build.gradle.kts": {
+      "before": {
+        "mode": "100644",
+        "blob": "c62d9a3dbecc453669e91bedfda192babb76b1cb"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "803bc7ff443fd0aaae2819831a6575003ff56bae"
+      }
+    },
+    "apps/android/app/src/androidTest/java/com/schoolday/app/WorldLabInstrumentation.java": {
+      "before": {
+        "mode": "100644",
+        "blob": "496f5b285b4f99d881c2533abc9042c9edc895cc"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "5f0e5a031c3bab1eea6e492a6c621ad9edd8fc01"
+      }
+    },
+    "apps/android/app/src/debug/java/com/schoolday/app/WorldLabActivity.java": {
+      "before": {
+        "mode": "100644",
+        "blob": "893cfaf9ea710fc30fa50dcb76fee3575f281404"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "852f4c8b934b2e7819e748ee7fb2cba0cbb8765e"
+      }
+    },
+    "apps/android/app/src/debug/java/com/schoolday/app/WorldLabRoutes.java": {
+      "before": {
+        "mode": "100644",
+        "blob": "b30f75eb7c4236f46c53e84decc4670ee3c131f4"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e0dd0d1e03a185c625d4680ddca67e4c7f05ae3a"
+      }
+    },
+    "apps/android/app/src/main/AndroidManifest.xml": {
+      "before": {
+        "mode": "100644",
+        "blob": "ac76cb5c91c432ba7797065373f6b7c208aacf41"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "4d0cdb09ab3a165d0e3fbafcb9a04946877f2b48"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveGameCutoverPolicy.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "0dca48f356e0e3558152fa82f136d1ca3f18f26e"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "41230db2975d6b8127ad8b8c078fd26db9d7c39d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "4dbd7347bd6328a8563886512822ab71f899d80f"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveTicTacToe.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "6e2e70d31a9a24ea5c740fe2721703f0f9318183"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b9d7c42be1244e26dc2c659448f5d25f4f870008"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/OfflineWorldActivity.java": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "afea0081b2e7b2ce8b9b63c558e34748ea87cd21"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/OfflineWorldRoutes.java": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "e642860426f8ab5377540b5e19822b3d4bea553b"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/LiveGameCutoverPolicyTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "fdb8b5e48ba22ba64b8db7f055ed941a72c0a464"
+      }
+    },
+    "apps/api/src/accounts.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "d26a36549ecac66b9335bd5da14c73df4bf85b6b"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "f233056b0a5d8ac7a6b60b5418d1e87c1347a122"
+      }
+    },
+    "apps/api/src/activity-games.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "2381fa9559b2b5695f001f1f6e9e7773ea56bd46"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "a9a058781d07057cfabf9d8ff5b955b674bdf1e6"
+      }
+    },
+    "apps/api/src/server.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "ada73d32bf962ab1ec9749ff7e5ee9e3a522fb85"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "594291b4eb20c777ec93000e6084cb81f260664e"
+      }
+    },
+    "apps/api/tests/activity-games-cutover.test.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "265b56bf3eaf4375ef0a389ef0804186c891c538"
+      }
+    },
+    "apps/api/tests/postgres.integration.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "c442857a1e65b14b8cd2fa9aa4a3aca2453c823c"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "629f1bb3812fef31745387d25d04949de2e45284"
+      }
+    },
+    "apps/app/scripts/check-live-world.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "d0fb30de7696bf0fd9feb9eaebfbedb584d8ebe1"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "73b1751aee8fb720732218b73fa469141199bf27"
+      }
+    },
+    "apps/app/src/Games.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "bdbe292365bde15f059867ef69f2d406f7a0203d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "a2d9d813ca7bd52e9c220332863f6cf2bd425788"
+      }
+    },
+    "apps/app/src/LiveTicTacToe.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "61bdc3b080c19281b9699428fd019052bedd3c47"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "3657124047863ceb3b61926f37b2d3cc76227d41"
+      }
+    },
+    "apps/app/src/gameCutoverPolicy.ts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "d59c0cac7f3306bfcc1affe6d1ffb239f025daf9"
+      }
+    },
+    "apps/app/tests/game-cutover-policy.test.mts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "0c17e6643052235269c6286b3ca3d17e90e67275"
+      }
+    },
+    "apps/ios/Schoolday/LiveGameCutoverPolicy.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "e561c9a8bb0249eacfb11430333e0a9a85c86785"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "419643f516c33e00daf5468a65c18225d40ad578"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "38b63c2f9b21d82e1d71f590d049bc5325a1174f"
+      }
+    },
+    "apps/ios/Schoolday/OfflineWorldView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "1560b6a8732ef387ac877559e7e40aa8325e5da3"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "ba2fb5eb46b306ebc7e026a40b41797bc87b9f12"
+      }
+    },
+    "apps/ios/SchooldayTests/LiveGameCutoverPolicyTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "85831344018e3921f75035ca6c36d39017748ece"
+      }
+    },
+    "apps/ios/SchooldayTests/OfflineWorldTests.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "999ecfa9d29143cd80b63e20f223a3a82624b35d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "62a81aaa8aa050cf2197d166da8776561faf5aea"
+      }
+    },
+    "apps/signalling/games.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "1b8d7e0b094b224c79834aa114f166402fd9006e"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2167082453c3dacf5e69e98c2e41c15bcf31e729"
+      }
+    },
+    "apps/signalling/server.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "8dc19cf287f12577590e26344e059a645852f7f4"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "f6c447a318532cd96e83117bf1b8099889724197"
+      }
+    },
+    "apps/signalling/tests/games.test.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "4eda10f994e5bc74f8197a494731647815fe12e9"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "0cb33fe368b8bc11fa4e0087c19280da39cf0bb8"
+      }
+    },
+    "docs/games.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "844564ca6ee5b853321ace5d1f18d1cb2224068d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "0b31e5fe8436afefa1946a1f38ce8c4e0b31d739"
+      }
+    },
+    "scripts/check-android-pilot-apks.sh": {
+      "before": {
+        "mode": "100644",
+        "blob": "eca2698822560760b5bd266b683d95717ec79861"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "fffcab2cacdff2adbe05543bc3f3148cab309cb8"
+      }
+    },
+    "scripts/test-android-world-lab.sh": {
+      "before": {
+        "mode": "100644",
+        "blob": "abecc16104ecbc986e76fa06e1294be89ba50b79"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e2ec00febd00e75d1362583128d40d52ff54068a"
+      }
+    },
+    "scripts/test-native-pilot-scope.py": {
+      "before": {
+        "mode": "100644",
+        "blob": "c26e5d678025b054339bfc41f66b8fc4af4e1b4e"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "13bf1268173680af865dcb81a166e0bbe26b7d5b"
+      }
+    },
+    "scripts/test-world-emulator.sh": {
+      "before": {
+        "mode": "100644",
+        "blob": "0b18921375f65e4afb324e7dfc5aa8826f25880b"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "56f660d722df92cdcd759e727864baf4fd8d8150"
+      }
+    }
+  }
+}
