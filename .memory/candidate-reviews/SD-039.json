@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-039",
-  "reviewedBase": "5ddddf35d388a874c92dbf628e201eefe924ec36",
+  "reviewedBase": "f146db5ed7825ef5706f55e5a46e6bc81a536526",
   "changes": {
     ".github/workflows/build-native.yml": {
       "before": {
@@ -366,6 +366,16 @@
         "blob": "e2ec00febd00e75d1362583128d40d52ff54068a"
       }
     },
+    "scripts/test-main-ci.py": {
+      "before": {
+        "mode": "100644",
+        "blob": "ddf1d31842cddd7eb7257e50f786f132ed1f853e"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "d7ac0a013299743b6a43401f3863f4ca265caa07"
+      }
+    },
     "scripts/test-native-pilot-scope.py": {
       "before": {
         "mode": "100644",
@@ -376,6 +386,13 @@
         "blob": "13bf1268173680af865dcb81a166e0bbe26b7d5b"
       }
     },
+    "scripts/test-world-emulator-readiness.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "0e9d771f4d149e104ccaf3f142cbb9ebdea8df5a"
+      }
+    },
     "scripts/test-world-emulator.sh": {
       "before": {
         "mode": "100644",
@@ -383,7 +400,14 @@
       },
       "after": {
         "mode": "100644",
-        "blob": "10b3744790e713a7af32d18296eccfda0c62b6cd"
+        "blob": "f243cba619c182908c89f89ce983a66c4e364adc"
+      }
+    },
+    "scripts/wait-world-emulator-ready.sh": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "83a2ead3d6e210d5e3afce894e1986a2e92dcede"
       }
     }
   }
