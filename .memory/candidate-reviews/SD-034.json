@@ -1,0 +1,51 @@
+{
+  "schema": 1,
+  "taskId": "SD-034",
+  "reviewedBase": "2887a336d4fdea6bc0ec7f7d34ad57508507afba",
+  "changes": {
+    "apps/android/app/src/androidTest/java/com/schoolday/app/WorldLabInstrumentation.java": {
+      "before": {
+        "mode": "100644",
+        "blob": "496f5b285b4f99d881c2533abc9042c9edc895cc"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "fd1264f7e44f3befb79a103b70114b9bbb7149c2"
+      }
+    },
+    "scripts/test-main-ci.py": {
+      "before": {
+        "mode": "100644",
+        "blob": "ddf1d31842cddd7eb7257e50f786f132ed1f853e"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "d7ac0a013299743b6a43401f3863f4ca265caa07"
+      }
+    },
+    "scripts/test-world-emulator-readiness.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "4d58995573a5ee426efaa456ae8f1844f45585b1"
+      }
+    },
+    "scripts/test-world-emulator.sh": {
+      "before": {
+        "mode": "100644",
+        "blob": "0b18921375f65e4afb324e7dfc5aa8826f25880b"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "4d742287555d8241e8693539b5d88c2e9a99fdbc"
+      }
+    },
+    "scripts/wait-world-emulator-ready.sh": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "06d6d3656f9d4dcd6ccda96fcc61cedb4bf8821c"
+      }
+    }
+  }
+}
