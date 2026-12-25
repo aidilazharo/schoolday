@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Read-only, fail-closed inspection of one reviewed candidate workflow run."""
 import argparse
+import importlib.util
+from pathlib import Path
 import json
 import re
 import subprocess
@@ -47,13 +49,26 @@ def api(path):
 def identity(run, task, base, candidate, run_id):
     return (run.get("id") == run_id and run.get("path") == WORKFLOW
             and run.get("head_sha") == base and run.get("head_branch") == "main"
-            and run.get("event") == "workflow_dispatch"
+            and (run.get("event") == "workflow_dispatch" and run.get("display_title") == f"Reviewed candidate {task} {candidate}"
+                 or run.get("event") == "push" and run.get("display_title") == f"Reviewed receipt {base}")
             and (run.get("head_repository") or {}).get("full_name") == REPO
-            and run.get("display_title") == f"Reviewed candidate {task} {candidate}"
             and type(run.get("run_attempt")) is int and run["run_attempt"] > 0)
 
 
-def inspect(task, base, candidate, run_id, query=api):
+def local_receipt_matches(task, base, candidate):
+    # Reconstruct the deterministic candidate from exact reviewed base and local blobs.
+    # Never accept a push-run title alone as proof of candidate identity.
+    spec = importlib.util.spec_from_file_location("reviewed_verify", Path(__file__).with_name("verify-reviewed-candidate.py"))
+    verifier = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(verifier)
+    def local_blob(blob, remaining):
+        if int(verifier.git("cat-file", "-s", blob)) > remaining:
+            raise ValueError("Oversized local reviewed blob")
+        return verifier.git("cat-file", "blob", blob)
+    return verifier.reconstruct_receipt(base, local_blob) == (task, candidate)
+
+
+def inspect(task, base, candidate, run_id, query=api, receipt_check=local_receipt_matches):
     if (not TASK.fullmatch(task) or not SHA.fullmatch(base) or not SHA.fullmatch(candidate)
             or base == candidate or type(run_id) is not int or run_id <= 0):
         return "invalid"
@@ -62,6 +77,8 @@ def inspect(task, base, candidate, run_id, query=api):
     path = f"actions/runs/{run_id}"
     run = query(path)
     if not identity(run, task, base, candidate, run_id):
+        return "invalid"
+    if run.get("event") == "push" and not receipt_check(task, base, candidate):
         return "invalid"
     if run.get("status") != "completed":
         return "pending"

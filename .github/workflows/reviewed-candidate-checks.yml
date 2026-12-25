@@ -1,7 +1,10 @@
 # Trusted, read-only CI; never accepted as exact-main release evidence.
 name: Reviewed candidate checks
-run-name: Reviewed candidate ${{ inputs.reviewTask }} ${{ inputs.candidateSha }}
+run-name: ${{ github.event_name == 'push' && format('Reviewed receipt {0}', github.sha) || format('Reviewed candidate {0} {1}', inputs.reviewTask, inputs.candidateSha) }}
 'on':
+  push:
+    branches: [main]
+    paths: ['.memory/candidate-reviews/*.json']
   workflow_dispatch:
     inputs:
       reviewTask:
@@ -38,8 +41,11 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
     - name: Verify exact reviewed candidate
+      id: review
       working-directory: .
       env:
+        REVIEW_TRANSPORT: ${{ github.event_name == 'push' && 'receipt' || 'dispatch' }}
+        REVIEW_BLOB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         REVIEW_TASK: ${{ inputs.reviewTask }}
         CANDIDATE_BASE: ${{ inputs.baseSha }}
         CANDIDATE_SHA: ${{ inputs.candidateSha }}
@@ -68,7 +74,7 @@ jobs:
       run: |
         npm --prefix apps/signalling install --no-audit --no-fund
         npm --prefix apps/signalling test
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'
     timeout-minutes: 40
   database-migrations:
     runs-on: ubuntu-latest
@@ -98,8 +104,11 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
     - name: Verify exact reviewed candidate
+      id: review
       working-directory: .
       env:
+        REVIEW_TRANSPORT: ${{ github.event_name == 'push' && 'receipt' || 'dispatch' }}
+        REVIEW_BLOB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         REVIEW_TASK: ${{ inputs.reviewTask }}
         CANDIDATE_BASE: ${{ inputs.baseSha }}
         CANDIDATE_SHA: ${{ inputs.candidateSha }}
@@ -170,7 +179,7 @@ jobs:
         psql -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE schoolday_fixture_legacy_import'
         DATABASE_URL=postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday_fixture_legacy_import?sslmode=disable \
           node --test apps/api/tests/legacy-import-rehearsal.integration.mjs
-      if: inputs.reviewTask == 'SD-046'
+      if: steps.review.outputs.task == 'SD-046'
     - name: Restore a disposable PostgreSQL backup and verify constraints
       working-directory: apps/api
       env:
@@ -182,10 +191,10 @@ jobs:
           "$SCHOOLDAY_POSTGRES_FIXTURE_CONTAINER" \
           createdb --host=127.0.0.1 --no-password schoolday_fixture_backup_admin
         node --test tests/postgres-backup.integration.mjs
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'
     timeout-minutes: 40
   web-web:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -194,8 +203,11 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
     - name: Verify exact reviewed candidate
+      id: review
       working-directory: .
       env:
+        REVIEW_TRANSPORT: ${{ github.event_name == 'push' && 'receipt' || 'dispatch' }}
+        REVIEW_BLOB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         REVIEW_TASK: ${{ inputs.reviewTask }}
         CANDIDATE_BASE: ${{ inputs.baseSha }}
         CANDIDATE_SHA: ${{ inputs.candidateSha }}
@@ -282,7 +294,7 @@ jobs:
         node scripts/check-live-world.mjs
         VITE_SCHOOLDAY_WORLD_CUTOVER=true npm run build:production
         node scripts/check-offline-shell.mjs
-      if: inputs.reviewTask == 'SD-039'
+      if: steps.review.outputs.task == 'SD-039'
     - name: Check reviewed offline World pack catalogue
       working-directory: apps/app
       run: |
@@ -290,9 +302,9 @@ jobs:
         node scripts/check-world-package.mjs
         node scripts/check-world-ios-document.mjs
         node scripts/check-live-world.mjs
-      if: inputs.reviewTask == 'SD-092'
+      if: steps.review.outputs.task == 'SD-092'
   native-android:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'
     timeout-minutes: 35
     runs-on: ubuntu-latest
     steps:
@@ -301,8 +313,11 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
     - name: Verify exact reviewed candidate
+      id: review
       working-directory: .
       env:
+        REVIEW_TRANSPORT: ${{ github.event_name == 'push' && 'receipt' || 'dispatch' }}
+        REVIEW_BLOB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         REVIEW_TASK: ${{ inputs.reviewTask }}
         CANDIDATE_BASE: ${{ inputs.baseSha }}
         CANDIDATE_SHA: ${{ inputs.candidateSha }}
@@ -336,7 +351,7 @@ jobs:
       run: |
         python3 scripts/test-assistant-manifest.py
         bash scripts/test-assistant-routes.sh
-      if: inputs.reviewTask == 'SD-065'
+      if: steps.review.outputs.task == 'SD-065'
     - name: Check Android notification accessibility source
       run: python3 scripts/test-android-notification-accessibility.py
     - uses: actions/setup-node@v4
@@ -394,9 +409,9 @@ jobs:
             unzip -p "$apk" "assets/schoolday-world/$file" | cmp - "$RUNNER_TEMP/world/android/assets/schoolday-world/$file"
           done
         done
-      if: inputs.reviewTask == 'SD-039'
+      if: steps.review.outputs.task == 'SD-039'
   native-ios:
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'
     timeout-minutes: 40
     runs-on: xcode-27
     steps:
@@ -405,8 +420,11 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
     - name: Verify exact reviewed candidate
+      id: review
       working-directory: .
       env:
+        REVIEW_TRANSPORT: ${{ github.event_name == 'push' && 'receipt' || 'dispatch' }}
+        REVIEW_BLOB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         REVIEW_TASK: ${{ inputs.reviewTask }}
         CANDIDATE_BASE: ${{ inputs.baseSha }}
         CANDIDATE_SHA: ${{ inputs.candidateSha }}
@@ -470,7 +488,7 @@ jobs:
         cmp Schoolday/SchooldayWorldCutover.html "$RUNNER_TEMP/CutoverDerived/Build/Products/Debug-iphonesimulator/Schoolday.app/SchooldayWorldCutover.html"
         xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -configuration Release -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/CutoverDerived" CODE_SIGNING_ALLOWED=NO build
         cmp Schoolday/SchooldayWorldCutover.html "$RUNNER_TEMP/CutoverDerived/Build/Products/Release-iphonesimulator/Schoolday.app/SchooldayWorldCutover.html"
-      if: inputs.reviewTask == 'SD-039'
+      if: steps.review.outputs.task == 'SD-039'
   scheduler-test:
     runs-on: ubuntu-latest
     steps:
@@ -479,8 +497,11 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
     - name: Verify exact reviewed candidate
+      id: review
       working-directory: .
       env:
+        REVIEW_TRANSPORT: ${{ github.event_name == 'push' && 'receipt' || 'dispatch' }}
+        REVIEW_BLOB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         REVIEW_TASK: ${{ inputs.reviewTask }}
         CANDIDATE_BASE: ${{ inputs.baseSha }}
         CANDIDATE_SHA: ${{ inputs.candidateSha }}
@@ -500,7 +521,7 @@ jobs:
       run: python3 scripts/test-reviewed-candidate.py
     - name: Backlog policy tests
       run: node scripts/test-backlog.mjs && node scripts/backlog.mjs --next
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'
     timeout-minutes: 40
   scheduler-standalone-web:
     runs-on: ubuntu-latest
@@ -510,8 +531,11 @@ jobs:
         persist-credentials: false
         fetch-depth: 0
     - name: Verify exact reviewed candidate
+      id: review
       working-directory: .
       env:
+        REVIEW_TRANSPORT: ${{ github.event_name == 'push' && 'receipt' || 'dispatch' }}
+        REVIEW_BLOB_TOKEN: ${{ github.event_name == 'push' && github.token || '' }}
         REVIEW_TASK: ${{ inputs.reviewTask }}
         CANDIDATE_BASE: ${{ inputs.baseSha }}
         CANDIDATE_SHA: ${{ inputs.candidateSha }}
@@ -532,5 +556,5 @@ jobs:
         test -s dist/index.html
         test -s dist/precache.json
         test -s src/logoData.ts
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    if: (github.event_name == 'workflow_dispatch' || github.event_name == 'push') && github.ref == 'refs/heads/main'
     timeout-minutes: 40

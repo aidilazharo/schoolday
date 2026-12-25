@@ -10,6 +10,8 @@ import subprocess
 import sys
 import tempfile
 import unittest
+from unittest import mock
+import io
 
 VERIFY = Path(__file__).with_name("verify-reviewed-candidate.py").resolve()
 
@@ -82,7 +84,8 @@ class ReviewChecks(unittest.TestCase):
             payload = base64.b64encode(pack).decode()
         env = dict(os.environ, REVIEW_TASK=task, CANDIDATE_BASE=base,
                    CANDIDATE_SHA=candidate, CANDIDATE_PACK=payload,
-                   GITHUB_SHA=event_sha or base, GITHUB_REF=event_ref)
+                   GITHUB_SHA=event_sha or base, GITHUB_REF=event_ref, REVIEW_TRANSPORT="dispatch")
+        env.pop("GITHUB_OUTPUT", None)
         result = subprocess.run([sys.executable, str(VERIFY)], cwd=work, env=env, capture_output=True)
         return result, work
 
@@ -200,6 +203,80 @@ class ReviewChecks(unittest.TestCase):
         self.assertNotEqual(self.prepare(base,self.commit("More source")).returncode,0)
 
 
+    def receipt_reconstruction(self, mixed=False, altered=False, wrong_event=False):
+        base,candidate = self.reviewed(mixed_base=mixed)
+        work = Path(self.tmp.name) / "receipt-verify"
+        work.mkdir()
+        git(work,"init")
+        git(work,"fetch","--no-tags",str(self.repo),base)
+        git(work,"checkout","--detach",base)
+        spec = importlib.util.spec_from_file_location("verify_receipt_test", VERIFY)
+        verifier = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(verifier)
+        old = Path.cwd()
+        try:
+            os.chdir(work)
+            def fetch(blob, remaining):
+                raw = git(self.repo,"cat-file","blob",blob)
+                self.assertLessEqual(len(raw),remaining)
+                return raw+b"# altered" if altered else raw
+            result = verifier.verify_receipt(base,"refs/heads/main", "f"*40 if wrong_event else self.base,fetch)
+            self.assertEqual(result[0],"SD-039")
+            self.assertEqual(git(work,"rev-parse","HEAD").decode().strip(),result[1])
+            self.assertEqual(git(work,"rev-parse","HEAD^{tree}"),git(self.repo,"rev-parse",candidate+"^{tree}"))
+            self.assertEqual(git(work,"for-each-ref","refs/heads").strip(),b"")
+            # Every job, even at a different wall clock, sees the same commit.
+            self.assertEqual(verifier.reconstruct_receipt(base,fetch),result)
+            self.assertTrue(CHECK.local_receipt_matches("SD-039",base,result[1]))
+            self.assertFalse(CHECK.local_receipt_matches("SD-039",base,candidate))
+            return result
+        finally:
+            os.chdir(old)
+
+    def test_blob_api_fixed_destination_size_and_identity(self):
+        spec = importlib.util.spec_from_file_location("verify_blob_test", VERIFY)
+        verifier = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(verifier)
+        blob = "a"*40
+        raw = b"fixture source\n"
+        payload = {"sha":blob,"encoding":"base64","size":len(raw),
+                   "content":base64.b64encode(raw).decode()+"\n"}
+        opener = mock.Mock()
+        opener.open.return_value = io.BytesIO(json.dumps(payload).encode())
+        with mock.patch.object(verifier.urllib.request,"build_opener",return_value=opener):
+            self.assertEqual(verifier.read_blob(blob,"fixture-token",4096),raw)
+            request = opener.open.call_args.args[0]
+            self.assertEqual(request.full_url,"https://api.github.com/repos/aidilazharo/schoolday/git/blobs/"+blob)
+            self.assertEqual(request.get_header("Authorization"),"Bearer fixture-token")
+            with self.assertRaises(ValueError):
+                verifier.read_blob("../foreign", "fixture-token", 4096)
+            payload["sha"]="b"*40
+            opener.open.return_value = io.BytesIO(json.dumps(payload).encode())
+            with self.assertRaises(ValueError):
+                verifier.read_blob(blob,"fixture-token",4096)
+            payload.update(sha=blob,size=10000)
+            opener.open.return_value = io.BytesIO(json.dumps(payload).encode())
+            with self.assertRaises(ValueError):
+                verifier.read_blob(blob,"fixture-token",4096)
+            with self.assertRaises(ValueError):
+                verifier.NoRedirect().redirect_request(None,None,302,"",{},"https://example.invalid")
+
+    def test_receipt_exact_candidate_without_remote_ref(self):
+        self.receipt_reconstruction()
+
+    def test_receipt_mixed_push_rejected(self):
+        with self.assertRaises(ValueError):
+            self.receipt_reconstruction(mixed=True)
+
+    def test_receipt_wrong_event_parent_rejected(self):
+        with self.assertRaises(ValueError):
+            self.receipt_reconstruction(wrong_event=True)
+
+    def test_receipt_altered_blob_rejected(self):
+        with self.assertRaises(ValueError):
+            self.receipt_reconstruction(altered=True)
+
+
 
 SPEC = importlib.util.spec_from_file_location("review_check", VERIFY.with_name("check-reviewed-candidate.py"))
 CHECK = importlib.util.module_from_spec(SPEC)
@@ -244,6 +321,13 @@ class ReceiptChecks(unittest.TestCase):
 
     def test_exact_review_receipt_all_jobs(self):
         self.assertEqual(self.inspect(),"passed")
+
+    def test_push_receipt_requires_locally_reconstructed_candidate(self):
+        self.run.update(event="push",display_title=f"Reviewed receipt {self.base}")
+        self.assertEqual(CHECK.inspect(self.task,self.base,self.candidate,self.run_id,self.query,
+                                       lambda *args: False),"invalid")
+        self.assertEqual(CHECK.inspect(self.task,self.base,self.candidate,self.run_id,self.query,
+                                       lambda *args: args == (self.task,self.base,self.candidate)),"passed")
 
     def test_wrong_workflow_never_substitutes_for_review(self):
         self.run["path"]=".github/workflows/build-native.yml"

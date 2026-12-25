@@ -7,6 +7,8 @@ from pathlib import Path
 import re
 import subprocess
 import sys
+import urllib.request
+import tempfile
 
 SHA = re.compile(r"[a-f0-9]{40}")
 TASK = re.compile(r"SD-[0-9]{3,6}")
@@ -25,11 +27,11 @@ WORKFLOWS = {
 }
 
 
-def git(*args, data=None):
+def git(*args, data=None, env=None):
     return subprocess.run(
         ["git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null",
          "-c", "core.fsmonitor=false", *args], input=data, capture_output=True,
-        check=True, timeout=90,
+        check=True, timeout=90, env=env,
     ).stdout
 
 
@@ -114,13 +116,7 @@ def prepare(task, base, candidate):
     return {"schema": 1, "taskId": task, "reviewedBase": base, "changes": changes(base, candidate)}
 
 
-def verify(task, base, candidate, encoded, event_sha, event_ref):
-    if (not TASK.fullmatch(task) or not SHA.fullmatch(base) or not SHA.fullmatch(candidate)
-            or candidate == base or event_sha != base or event_ref != "refs/heads/main"
-            or not encoded or len(encoded) > MAX_PACK_B64):
-        raise ValueError("Invalid exact main review dispatch")
-    if git("rev-parse", "HEAD").decode().strip() != base or git("status", "--porcelain"):
-        raise ValueError("Checkout differs from dispatched main")
+def read_review(task, base):
     review_path = REVIEW_DIR + task + ".json"
     reviewed_base = parent(base)
     # The review receipt must be the sole change in the latest main commit.
@@ -138,6 +134,17 @@ def verify(task, base, candidate, encoded, event_sha, event_ref):
             or review["reviewedBase"] != reviewed_base):
         raise ValueError("Review is not bound to this main parent")
     task_present(base, task)
+    return review
+
+
+def verify(task, base, candidate, encoded, event_sha, event_ref):
+    if (not TASK.fullmatch(task) or not SHA.fullmatch(base) or not SHA.fullmatch(candidate)
+            or candidate == base or event_sha != base or event_ref != "refs/heads/main"
+            or not encoded or len(encoded) > MAX_PACK_B64):
+        raise ValueError("Invalid exact main review dispatch")
+    if git("rev-parse", "HEAD").decode().strip() != base or git("status", "--porcelain"):
+        raise ValueError("Checkout differs from dispatched main")
+    review = read_review(task, base)
     pack = base64.b64decode(encoded, validate=True)
     if len(pack) < 32 or not pack.startswith(b"PACK") or not 1 <= int.from_bytes(pack[8:12], "big") <= 512:
         raise ValueError("Invalid object inventory")
@@ -150,6 +157,104 @@ def verify(task, base, candidate, encoded, event_sha, event_ref):
     if git("rev-parse", "HEAD").decode().strip() != candidate or git("status", "--porcelain"):
         raise ValueError("Candidate checkout failed")
     print("Verified reviewed candidate " + candidate + " on " + base + " for " + task)
+    return task, candidate
+
+
+class NoRedirect(urllib.request.HTTPRedirectHandler):
+    def redirect_request(self, req, fp, code, msg, headers, newurl):
+        raise ValueError("Unexpected GitHub API redirect")
+
+
+def read_blob(blob, token, remaining):
+    if not SHA.fullmatch(blob) or not token or not 0 < remaining <= MAX_BYTES:
+        raise ValueError("Invalid blob request")
+    request = urllib.request.Request(
+        "https://api.github.com/repos/aidilazharo/schoolday/git/blobs/" + blob,
+        headers={"Authorization": "Bearer " + token, "Accept": "application/vnd.github+json",
+                 "X-GitHub-Api-Version": "2022-11-28"},
+    )
+    with urllib.request.build_opener(NoRedirect()).open(request, timeout=30) as response:
+        limit = remaining * 2 + 8192
+        data = response.read(limit + 1)
+    if len(data) > limit:
+        raise ValueError("Oversized blob response")
+    value = json.loads(data)
+    if (value.get("sha") != blob or value.get("encoding") != "base64"
+            or type(value.get("size")) is not int or not 0 <= value["size"] <= remaining):
+        raise ValueError("Invalid blob identity")
+    raw = base64.b64decode("".join(value["content"].splitlines()), validate=True)
+    if len(raw) != value["size"]:
+        raise ValueError("Invalid blob size")
+    return raw
+
+
+def canonical_commit(base, tree):
+    # A fixed synthetic identity defines the SAME detached candidate in every job.
+    # It is not an author attribution or a remote source integration commit.
+    env = dict(os.environ, GIT_AUTHOR_NAME="Schoolday reviewed validation",
+               GIT_AUTHOR_EMAIL="reviewed-validation@example.invalid",
+               GIT_COMMITTER_NAME="Schoolday reviewed validation",
+               GIT_COMMITTER_EMAIL="reviewed-validation@example.invalid",
+               GIT_AUTHOR_DATE="2000-01-01T00:00:00Z", GIT_COMMITTER_DATE="2000-01-01T00:00:00Z")
+    return git("-c", "commit.gpgSign=false", "commit-tree", tree, "-p", base,
+               data=b"Exact reviewed candidate\n", env=env).decode().strip()
+
+
+def receipt_task(base):
+    reviewed_base = parent(base)
+    rows = git("diff-tree", "--no-commit-id", "-r", "--no-renames", "--name-status", "-z", reviewed_base, base).split(b"\0")
+    if len(rows) != 3 or rows[0] not in (b"A", b"M") or rows[2] != b"":
+        raise ValueError("Receipt must be the sole change")
+    match = re.fullmatch(re.escape(REVIEW_DIR) + r"(SD-[0-9]{3,6})\.json", rows[1].decode())
+    if not match:
+        raise ValueError("Not a reviewed receipt")
+    return match[1]
+
+
+def reconstruct_receipt(base, fetch_blob):
+    task = receipt_task(base)
+    review = read_review(task, base)
+    reviewed = review["changes"]
+    if not isinstance(reviewed, dict) or not 1 <= len(reviewed) <= MAX_FILES:
+        raise ValueError("Invalid review inventory")
+    size = 0
+    with tempfile.TemporaryDirectory() as temp:
+        env = dict(os.environ, GIT_INDEX_FILE=str(Path(temp) / "index"))
+        git("read-tree", base, env=env)
+        for path, row in sorted(reviewed.items()):
+            if not permitted(path) or not isinstance(row, dict) or set(row) != {"before", "after"}:
+                raise ValueError("Invalid reviewed path")
+            before, after = entry(base, path), row["after"]
+            if (before != row["before"] or not isinstance(after, dict) or set(after) != {"mode", "blob"}
+                    or after["mode"] != (before["mode"] if before else "100644")
+                    or not SHA.fullmatch(after["blob"]) or (path in WORKFLOWS and before is None)):
+                raise ValueError("Invalid reviewed file identities")
+            raw = fetch_blob(after["blob"], MAX_BYTES - size)
+            size += len(raw)
+            if size > MAX_BYTES or b"\0" in raw:
+                raise ValueError("Invalid reviewed source")
+            raw.decode("utf-8")
+            found = git("hash-object", "-w", "--stdin", data=raw).decode().strip()
+            if found != after["blob"]:
+                raise ValueError("Blob bytes do not match approved hash")
+            git("update-index", "--add", "--cacheinfo", after["mode"], found, path, env=env)
+        tree = git("write-tree", env=env).decode().strip()
+    candidate = canonical_commit(base, tree)
+    if changes(base, candidate) != reviewed:
+        raise ValueError("Reconstruction differs from exact review")
+    return task, candidate
+
+
+def verify_receipt(base, ref, event_before, fetch_blob):
+    if (not SHA.fullmatch(base) or ref != "refs/heads/main" or event_before != parent(base)
+            or git("rev-parse", "HEAD").decode().strip() != base or git("status", "--porcelain")):
+        raise ValueError("Invalid exact main receipt push")
+    task, candidate = reconstruct_receipt(base, fetch_blob)
+    git("checkout", "--detach", candidate)
+    if git("rev-parse", "HEAD").decode().strip() != candidate or git("status", "--porcelain"):
+        raise ValueError("Candidate checkout failed")
+    print("Verified reviewed candidate " + candidate + " on " + base + " for " + task)
+    return task, candidate
 
 
 if __name__ == "__main__":
@@ -157,7 +262,20 @@ if __name__ == "__main__":
         if len(sys.argv) == 5 and sys.argv[1] == "prepare":
             print(json.dumps(prepare(*sys.argv[2:]), indent=2))
         elif len(sys.argv) == 1:
-            verify(*(os.getenv(key, "") for key in ("REVIEW_TASK", "CANDIDATE_BASE", "CANDIDATE_SHA", "CANDIDATE_PACK", "GITHUB_SHA", "GITHUB_REF")))
+            if os.getenv("REVIEW_TRANSPORT") == "receipt":
+                if os.getenv("GITHUB_EVENT_NAME") != "push":
+                    raise ValueError("Receipt validation requires a push event")
+                with open(os.environ["GITHUB_EVENT_PATH"]) as event_file:
+                    event = json.load(event_file)
+                token = os.environ.pop("REVIEW_BLOB_TOKEN", "")
+                # Token is scoped to the verification step only.
+                task, candidate = verify_receipt(os.getenv("GITHUB_SHA", ""), os.getenv("GITHUB_REF", ""),
+                                                 event.get("before"), lambda blob, remaining: read_blob(blob, token, remaining))
+            else:
+                task, candidate = verify(*(os.getenv(key, "") for key in ("REVIEW_TASK", "CANDIDATE_BASE", "CANDIDATE_SHA", "CANDIDATE_PACK", "GITHUB_SHA", "GITHUB_REF")))
+            if os.getenv("GITHUB_OUTPUT"):
+                with open(os.environ["GITHUB_OUTPUT"], "a") as output:
+                    output.write(f"task={task}\ncandidate={candidate}\n")
         else:
             raise ValueError("Invalid invocation")
     except (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
