@@ -1,0 +1,536 @@
+# Trusted, read-only CI; never accepted as exact-main release evidence.
+name: Reviewed candidate checks
+run-name: Reviewed candidate ${{ inputs.reviewTask }} ${{ inputs.candidateSha }}
+'on':
+  workflow_dispatch:
+    inputs:
+      reviewTask:
+        description: Task with reviewed manifest on exact main
+        required: true
+        type: string
+      baseSha:
+        description: Exact main review-receipt commit
+        required: true
+        type: string
+      candidateSha:
+        description: Exact detached candidate child commit
+        required: true
+        type: string
+      candidatePack:
+        description: Bounded base64 Git object pack, no branch
+        required: true
+        type: string
+permissions:
+  contents: read
+env:
+  SCHOOLDAY_API_URL: https://schoolday-ci.example.invalid
+  VITE_SCHOOLDAY_API_URL: https://schoolday-ci.example.invalid
+  SCHOOLDAY_WEB_PATH: /
+jobs:
+  api-content:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: apps/api
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Verify exact reviewed candidate
+      working-directory: .
+      env:
+        REVIEW_TASK: ${{ inputs.reviewTask }}
+        CANDIDATE_BASE: ${{ inputs.baseSha }}
+        CANDIDATE_SHA: ${{ inputs.candidateSha }}
+        CANDIDATE_PACK: ${{ inputs.candidatePack }}
+      run: python3 scripts/verify-reviewed-candidate.py
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - run: sudo apt-get update && sudo apt-get install -y --no-install-recommends ffmpeg
+    - run: npm install --no-audit --no-fund
+    - name: API unit tests
+      run: npm test
+    - name: API build
+      run: npm run build
+    - name: API App Platform build
+      run: npm run build:app-platform
+    - name: API production configuration validation without live services
+      run: npm run check:runtime
+      env:
+        SCHOOLDAY_ENV: production
+        SCHOOLDAY_AUTH_ENABLED: 'false'
+    - name: API Worker dry-run build
+      run: npx wrangler deploy --dry-run --outdir /tmp/schoolday-api-worker
+    - name: Test signalling regressions
+      working-directory: .
+      run: |
+        npm --prefix apps/signalling install --no-audit --no-fund
+        npm --prefix apps/signalling test
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    timeout-minutes: 40
+  database-migrations:
+    runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgres:18
+        env:
+          POSTGRES_USER: schoolday
+          POSTGRES_PASSWORD: local_ci_only
+          POSTGRES_DB: schoolday
+        ports:
+        - 5432:5432
+        options: --health-cmd "pg_isready -U schoolday -d schoolday" --health-interval 5s --health-timeout 5s --health-retries 12
+    env:
+      DATABASE_URL: postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday?sslmode=disable
+      SCHOOLDAY_DB_LOCAL_TEST: 'yes'
+      PGHOST: 127.0.0.1
+      PGPORT: '5432'
+      PGUSER: schoolday
+      PGPASSWORD: local_ci_only
+      PGDATABASE: schoolday
+      PGSSLMODE: disable
+      SCHOOLDAY_ALLOW_DATABASE_MIGRATION: 'yes'
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Verify exact reviewed candidate
+      working-directory: .
+      env:
+        REVIEW_TASK: ${{ inputs.reviewTask }}
+        CANDIDATE_BASE: ${{ inputs.baseSha }}
+        CANDIDATE_SHA: ${{ inputs.candidateSha }}
+        CANDIDATE_PACK: ${{ inputs.candidatePack }}
+      run: python3 scripts/verify-reviewed-candidate.py
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Verify exact PostgreSQL migration mirror
+      run: diff -r database/postgresql/migrations apps/api/migrations
+    - name: Check generated migrations and local upgrade paths
+      run: |
+        python3 scripts/generate-database-schema.py --check
+        python3 scripts/test-local-database-schema.py
+        python3 scripts/test-schema-publication-retry.py
+        python3 scripts/test-doctl-auth.py
+        node --test apps/messaging/tests/migrations.test.mjs
+    - name: Validate PostgreSQL schema model
+      working-directory: database/postgresql
+      run: |
+        npm install --no-audit --no-fund
+        npm run check
+    - name: Install API dependencies
+      working-directory: apps/api
+      run: npm install --no-audit --no-fund
+    - name: Verify room history cache reconciliation
+      run: |
+        psql -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE schoolday_fixture_room_history'
+        DATABASE_URL=postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday_fixture_room_history?sslmode=disable \
+          node apps/api/scripts/check-institution-history-postgres.mjs --postgres
+    - name: Verify production migration policy
+      run: node --test apps/api/tests/production-db.test.mjs
+    - name: Verify PostgreSQL migrations and idempotency
+      run: |
+        bash scripts/database-migrate.sh
+        psql -X -v ON_ERROR_STOP=1 <<'SQL'
+        INSERT INTO users VALUES ('fixture','Test','test@example.invalid','fixture-digest',1);
+        INSERT INTO point_orders(id,user_id,package_id,points,amount_sen,provider,status,created) VALUES('order','fixture','points_100',100,1000,'stripe','paid',1);
+        INSERT INTO point_ledger VALUES('entry','fixture','order','credit',100,1);
+        SQL
+        bash scripts/database-migrate.sh
+        test "$(psql -X -Atc 'SELECT COUNT(*) FROM schema_migrations')" = "$(find apps/api/migrations -maxdepth 1 -name '*.sql' | wc -l | tr -d ' ')"
+        test "$(psql -X -Atc 'SELECT SUM(delta) FROM point_ledger')" = 100
+        psql -X -v ON_ERROR_STOP=1 <<'SQL'
+        DO $ledger_check$ BEGIN
+          INSERT INTO point_ledger VALUES('duplicate','fixture','order','credit',100,2);
+          RAISE EXCEPTION 'Duplicate payment ledger entry accepted';
+        EXCEPTION WHEN unique_violation THEN NULL;
+        END $ledger_check$;
+        SQL
+    - name: Test PostgreSQL account pilot with mock email delivery
+      working-directory: apps/api
+      run: |
+        node --test tests/postgres.integration.mjs
+        node scripts/check-privacy-postgres.mjs
+        node scripts/check-profile-copy-postgres.mjs
+        node scripts/check-support-diagnostic-postgres.mjs
+        node scripts/check-class-notice-postgres.mjs
+    - name: Reconcile independently seeded SQLite and PostgreSQL fixtures
+      run: |
+        psql -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE schoolday_fixture_sqlite_parity'
+        DATABASE_URL=postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday_fixture_sqlite_parity?sslmode=disable \
+          node --test apps/api/tests/sqlite-postgres-reconciliation.integration.mjs
+    - name: Rehearse mapped SQLite import and transaction rollback
+      env:
+        SCHOOLDAY_POSTGRES_FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+      run: |
+        psql -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE schoolday_fixture_legacy_import'
+        DATABASE_URL=postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday_fixture_legacy_import?sslmode=disable \
+          node --test apps/api/tests/legacy-import-rehearsal.integration.mjs
+      if: inputs.reviewTask == 'SD-046'
+    - name: Restore a disposable PostgreSQL backup and verify constraints
+      working-directory: apps/api
+      env:
+        DATABASE_URL: postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday_fixture_backup_admin?sslmode=disable
+        SCHOOLDAY_POSTGRES_FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+      run: |
+        # Use the same PostgreSQL major version for all fixture tools.
+        docker exec --env PGUSER --env PGPASSWORD --env PGCONNECT_TIMEOUT=5 \
+          "$SCHOOLDAY_POSTGRES_FIXTURE_CONTAINER" \
+          createdb --host=127.0.0.1 --no-password schoolday_fixture_backup_admin
+        node --test tests/postgres-backup.integration.mjs
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    timeout-minutes: 40
+  web-web:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Verify exact reviewed candidate
+      working-directory: .
+      env:
+        REVIEW_TASK: ${{ inputs.reviewTask }}
+        CANDIDATE_BASE: ${{ inputs.baseSha }}
+        CANDIDATE_SHA: ${{ inputs.candidateSha }}
+        CANDIDATE_PACK: ${{ inputs.candidatePack }}
+      run: python3 scripts/verify-reviewed-candidate.py
+    - run: python3 scripts/generate-database-schema.py --check
+    - name: Determine release version
+      shell: bash
+      run: |
+        version=$(bash scripts/release-version.sh)
+        echo "SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+        echo "VITE_SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+        echo "SCHOOLDAY_BUILD_NUMBER=${version##*.}" >> "$GITHUB_ENV"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - run: |
+        python -m pip install -r scripts/logo-requirements.txt
+        python scripts/generate-logos.py
+        git diff --exit-code -- apps/ios/Schoolday/Assets.xcassets/AppIcon.appiconset/AppIcon.png
+        test -z "$(git status --porcelain --untracked-files=all -- store-listing/generated/)"
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Web unit tests and build
+      working-directory: apps/app
+      run: |
+        npm install --no-audit --no-fund
+        npm test
+        npm run build:pilot
+    - name: Browser responsive checks
+      working-directory: apps/app
+      run: |
+        npm install --no-save --package-lock=false playwright@1.56.1
+        npx playwright install --with-deps chromium
+        node scripts/responsive-check.mjs
+        node scripts/check-live-storage-coordination.mjs
+        node scripts/check-encrypted-outbox-storage.mjs
+        node scripts/check-browser-calling.mjs
+        node scripts/check-notification-permission.mjs
+        node scripts/check-rankings-accessibility.mjs
+        node scripts/check-class-notice-ui.mjs
+        node scripts/check-demo-snapshot-migration.mjs
+        node scripts/check-study-to-play-preview.mjs
+        node scripts/check-demo-worker-ui.mjs
+        node scripts/check-demo-migration-ui.mjs
+        node scripts/check-signed-quiz-checkpoint.mjs
+    - name: Verify chat history windows and deferred game bundle
+      working-directory: apps/app
+      run: |
+        node scripts/check-private-chat-window.mjs
+        bundle="$(mktemp -d)"
+        trap 'rm -rf "$bundle"' EXIT
+        npx --no-install vite build --mode production-site --manifest --outDir "$bundle"
+        node scripts/check-chat-entry-bundle.mjs "$bundle/.vite/manifest.json"
+    - name: Verify private account features with a synthetic browser API
+      working-directory: apps/app
+      shell: bash
+      env:
+        VITE_SCHOOLDAY_API_URL: https://schoolday-ci.example.invalid
+      run: |
+        set -euo pipefail
+        saved="$(mktemp -d)"
+        mv dist "$saved/dist"
+        trap 'rm -rf dist; mv "$saved/dist" dist; rmdir "$saved"' EXIT
+        npm run build:pilot
+        node scripts/check-profile-copy-ui.mjs
+        node scripts/check-support-diagnostic-ui.mjs
+        node scripts/check-account-recovery-ui.mjs
+    - name: Verify offline PWA launch in both hosting scopes
+      working-directory: apps/app
+      shell: bash
+      run: |
+        set -euo pipefail
+        SCHOOLDAY_WEB_PATH=/ node scripts/pwa-offline-check.mjs
+        mv dist dist-root-pwa-check
+        trap 'rm -rf dist; mv dist-root-pwa-check dist' EXIT
+        npm run build
+        SCHOOLDAY_WEB_PATH=/schoolday/ node scripts/pwa-offline-check.mjs
+    - name: Check controlled World cutover
+      working-directory: apps/app
+      run: |
+        node scripts/check-games-eligibility.mjs
+        node scripts/check-live-world.mjs
+        VITE_SCHOOLDAY_WORLD_CUTOVER=true npm run build:production
+        node scripts/check-offline-shell.mjs
+      if: inputs.reviewTask == 'SD-039'
+    - name: Check reviewed offline World pack catalogue
+      working-directory: apps/app
+      run: |
+        node scripts/check-world-pack-download.mjs
+        node scripts/check-world-package.mjs
+        node scripts/check-world-ios-document.mjs
+        node scripts/check-live-world.mjs
+      if: inputs.reviewTask == 'SD-092'
+  native-android:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    timeout-minutes: 35
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Verify exact reviewed candidate
+      working-directory: .
+      env:
+        REVIEW_TASK: ${{ inputs.reviewTask }}
+        CANDIDATE_BASE: ${{ inputs.baseSha }}
+        CANDIDATE_SHA: ${{ inputs.candidateSha }}
+        CANDIDATE_PACK: ${{ inputs.candidatePack }}
+      run: python3 scripts/verify-reviewed-candidate.py
+    - name: Validate database migration definitions
+      run: python3 scripts/generate-database-schema.py --check
+    - name: Determine release version
+      shell: bash
+      run: |
+        version=$(bash scripts/release-version.sh)
+        echo "SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+        echo "VITE_SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+        echo "SCHOOLDAY_BUILD_NUMBER=${version##*.}" >> "$GITHUB_ENV"
+        echo "Building v$version" >> "$GITHUB_STEP_SUMMARY"
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Generate and validate embedded transparent logos
+      run: |
+        python -m pip install -r scripts/logo-requirements.txt
+        python scripts/generate-logos.py
+    - uses: actions/setup-java@v4
+      with:
+        distribution: temurin
+        java-version: '17'
+    - uses: gradle/actions/setup-gradle@v4
+      with:
+        gradle-version: 8.11.1
+    - name: Verify system assistant navigation boundaries
+      run: |
+        python3 scripts/test-assistant-manifest.py
+        bash scripts/test-assistant-routes.sh
+      if: inputs.reviewTask == 'SD-065'
+    - name: Check Android notification accessibility source
+      run: python3 scripts/test-android-notification-accessibility.py
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Stage offline World for debug only
+      working-directory: apps/app
+      run: |
+        npm install --no-audit --no-fund
+        node scripts/stage-world-lab.mjs "$RUNNER_TEMP/world"
+        echo "SCHOOLDAY_INTERNAL_WORLD_STAGE=$RUNNER_TEMP/world" >> "$GITHUB_ENV"
+    - name: Android debug build and unit tests
+      run: gradle -p apps/android :app:assembleDebug :app:testDebugUnitTest
+    - name: Exercise offline World checkpoint on an Android emulator
+      timeout-minutes: 12
+      run: |
+        gradle -p apps/android :app:assembleDebugAndroidTest
+        sudo setfacl -m "u:$(id -un):rw" /dev/kvm
+        bash scripts/test-world-emulator.sh
+    - name: Compare bundled World with the staged files
+      run: |
+        set -eo pipefail
+        for apk in apps/android/app/build/outputs/apk/debug/*.apk; do
+          for file in index.html assets/entry.css assets/entry.js; do
+            unzip -p "$apk" "assets/schoolday-world/$file" | cmp - "$RUNNER_TEMP/world/android/assets/schoolday-world/$file"
+          done
+        done
+    - name: Check packaged Android debug pilot scope
+      run: bash scripts/check-android-pilot-apks.sh debug
+    - name: Check Android release lint without signing
+      id: android_release_lint
+      run: gradle -p apps/android :app:lintRelease
+    - name: Report Android release lint errors
+      if: failure() && steps.android_release_lint.outcome == 'failure'
+      shell: bash
+      run: |
+        find apps/android/app/build -type f -name lint-results-release.txt -exec \
+          awk '/:[0-9]+: Error: .+ \[[[:alnum:]_]+\]$/ { gsub(/[[:cntrl:]]/, "", $0); print "Android lint: " $0 }' {} +
+    - name: Build and verify unsigned Android release pilot scope
+      run: |
+        gradle -p apps/android :app:assembleRelease
+        bash scripts/check-android-pilot-apks.sh release
+    - name: Build opted-in Android cutover and test offline runtime
+      env:
+        SCHOOLDAY_WORLD_CUTOVER: 'true'
+      timeout-minutes: 15
+      run: |
+        set -euo pipefail
+        gradle -p apps/android :app:assembleDebug :app:testDebugUnitTest :app:assembleDebugAndroidTest :app:assembleRelease
+        bash scripts/check-android-pilot-apks.sh debug
+        bash scripts/check-android-pilot-apks.sh release
+        bash scripts/test-world-emulator.sh
+        for apk in apps/android/app/build/outputs/apk/release/*.apk; do
+          for file in index.html assets/entry.css assets/entry.js; do
+            unzip -p "$apk" "assets/schoolday-world/$file" | cmp - "$RUNNER_TEMP/world/android/assets/schoolday-world/$file"
+          done
+        done
+      if: inputs.reviewTask == 'SD-039'
+  native-ios:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    timeout-minutes: 40
+    runs-on: xcode-27
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Verify exact reviewed candidate
+      working-directory: .
+      env:
+        REVIEW_TASK: ${{ inputs.reviewTask }}
+        CANDIDATE_BASE: ${{ inputs.baseSha }}
+        CANDIDATE_SHA: ${{ inputs.candidateSha }}
+        CANDIDATE_PACK: ${{ inputs.candidatePack }}
+      run: python3 scripts/verify-reviewed-candidate.py
+    - name: Validate database migration definitions
+      run: python3 scripts/generate-database-schema.py --check
+    - name: Determine release version
+      shell: bash
+      run: |
+        version=$(bash scripts/release-version.sh)
+        echo "SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+        echo "VITE_SCHOOLDAY_VERSION=$version" >> "$GITHUB_ENV"
+        echo "SCHOOLDAY_BUILD_NUMBER=${version##*.}" >> "$GITHUB_ENV"
+        echo "Building v$version" >> "$GITHUB_STEP_SUMMARY"
+    - name: Test iOS SDK validation rules
+      run: python3 scripts/test-ios-sdk.py
+    - name: Select stable Xcode and verify iOS 27 SDK
+      run: python3 scripts/ios-sdk.py select
+    - name: Verify selected SDK
+      run: python3 scripts/ios-sdk.py check
+    - uses: actions/setup-python@v5
+      with:
+        python-version: '3.12'
+    - name: Generate and validate embedded transparent logos
+      run: |
+        python -m pip install -r scripts/logo-requirements.txt
+        python scripts/generate-logos.py
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '22'
+    - name: Stage offline World for simulator only
+      working-directory: apps/app
+      run: |
+        npm install --no-audit --no-fund
+        node scripts/build-world-ios-document.mjs ../ios/Schoolday/OfflineWorld.html
+    - run: brew install xcodegen
+    - working-directory: apps/ios
+      run: xcodegen generate --spec project-live-activities.yml
+    - name: iOS simulator build and unit tests
+      working-directory: apps/ios
+      run: |
+        set -euo pipefail
+        device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS-" in k for x in d[k] if x["name"].startswith("iPhone") and x.get("isAvailable")))')
+        xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/WorldDerived" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$SCHOOLDAY_VERSION" CURRENT_PROJECT_VERSION="$SCHOOLDAY_BUILD_NUMBER" test
+        # Require two more independent host launches. Any failure stops the job.
+        for attempt in 2 3; do
+          echo "World cold launch $attempt"
+          xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/WorldDerived" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO MARKETING_VERSION="$SCHOOLDAY_VERSION" CURRENT_PROJECT_VERSION="$SCHOOLDAY_BUILD_NUMBER" test-without-building -only-testing:SchooldayTests/OfflineWorldTests
+        done
+        cmp Schoolday/OfflineWorld.html "$RUNNER_TEMP/WorldDerived/Build/Products/Debug-iphonesimulator/Schoolday.app/OfflineWorld.html"
+    - name: Verify iOS cutover resource and offline runtime
+      working-directory: apps/ios
+      run: |
+        set -euo pipefail
+        rm Schoolday/OfflineWorld.html
+        node ../app/scripts/build-world-ios-document.mjs Schoolday/SchooldayWorldCutover.html
+        xcodegen generate --spec project-live-activities.yml
+        device=$(xcrun simctl list devices available -j | python3 -c 'import json,sys; d=json.load(sys.stdin)["devices"]; print(next(x["udid"] for k in sorted(d, reverse=True) if "iOS-" in k for x in d[k] if x["name"].startswith("iPhone") and x.get("isAvailable")))')
+        xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -destination "platform=iOS Simulator,id=$device" -derivedDataPath "$RUNNER_TEMP/CutoverDerived" -parallel-testing-enabled NO CODE_SIGNING_ALLOWED=NO -only-testing:SchooldayTests/OfflineWorldTests -only-testing:SchooldayTests/LiveGameCutoverPolicyTests test
+        cmp Schoolday/SchooldayWorldCutover.html "$RUNNER_TEMP/CutoverDerived/Build/Products/Debug-iphonesimulator/Schoolday.app/SchooldayWorldCutover.html"
+        xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -configuration Release -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/CutoverDerived" CODE_SIGNING_ALLOWED=NO build
+        cmp Schoolday/SchooldayWorldCutover.html "$RUNNER_TEMP/CutoverDerived/Build/Products/Release-iphonesimulator/Schoolday.app/SchooldayWorldCutover.html"
+      if: inputs.reviewTask == 'SD-039'
+  scheduler-test:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Verify exact reviewed candidate
+      working-directory: .
+      env:
+        REVIEW_TASK: ${{ inputs.reviewTask }}
+        CANDIDATE_BASE: ${{ inputs.baseSha }}
+        CANDIDATE_SHA: ${{ inputs.candidateSha }}
+        CANDIDATE_PACK: ${{ inputs.candidatePack }}
+      run: python3 scripts/verify-reviewed-candidate.py
+    - run: for f in scripts/server-runner.sh scripts/check-publishing.sh scripts/release-change.sh scripts/release-version.sh scripts/deploy-domain-web.sh;
+        do bash -n "$f"; done
+    - name: Release scheduling policy tests
+      run: bash scripts/test-publishing-schedule.sh
+    - name: Exact-main CI and isolation policy tests
+      run: python3 scripts/test-main-ci.py
+    - name: Check native pilot release scope
+      run: python3 scripts/test-native-pilot-scope.py
+    - name: Automatic candidate transport tests
+      run: python3 scripts/test-ai-candidate.py
+    - name: Reviewed candidate transport tests
+      run: python3 scripts/test-reviewed-candidate.py
+    - name: Backlog policy tests
+      run: node scripts/test-backlog.mjs && node scripts/backlog.mjs --next
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    timeout-minutes: 40
+  scheduler-standalone-web:
+    runs-on: ubuntu-latest
+    steps:
+    - uses: actions/checkout@v4
+      with:
+        persist-credentials: false
+        fetch-depth: 0
+    - name: Verify exact reviewed candidate
+      working-directory: .
+      env:
+        REVIEW_TASK: ${{ inputs.reviewTask }}
+        CANDIDATE_BASE: ${{ inputs.baseSha }}
+        CANDIDATE_SHA: ${{ inputs.candidateSha }}
+        CANDIDATE_PACK: ${{ inputs.candidatePack }}
+      run: python3 scripts/verify-reviewed-candidate.py
+    - uses: actions/setup-node@v4
+      with:
+        node-version: '24'
+    - name: Build app with only its source directory
+      env:
+        VITE_SCHOOLDAY_API_URL: https://schoolday-ci.example.invalid
+      run: |
+        target="$(mktemp -d)"
+        cp -a apps/app/. "$target/"
+        cd "$target"
+        npm install --no-audit --no-fund --include=dev
+        npm run build:production
+        test -s dist/index.html
+        test -s dist/precache.json
+        test -s src/logoData.ts
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main'
+    timeout-minutes: 40

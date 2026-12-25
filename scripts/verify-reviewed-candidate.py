@@ -1,0 +1,165 @@
+#!/usr/bin/env python3
+"""Detached, exact reviewed candidate validation. Never authorizes integration."""
+import base64
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+import sys
+
+SHA = re.compile(r"[a-f0-9]{40}")
+TASK = re.compile(r"SD-[0-9]{3,6}")
+MAX_PACK_B64 = 60_000
+MAX_FILES = 48
+MAX_BYTES = 2 * 1024 * 1024
+REVIEW_DIR = ".memory/candidate-reviews/"
+# Only these existing workflow definitions may be reviewed as data. The executing
+# review workflow, its verifier and acceptance contracts cannot be changed.
+WORKFLOWS = {
+    ".github/workflows/" + name for name in (
+        "api-ci.yml", "database-ci.yml", "build-web.yml", "build-native.yml",
+        "release-scheduler-ci.yml", "deploy-web.yml", "publish-android.yml",
+        "publish-ios.yml", "messaging-ci.yml", "offline-browser-ci.yml",
+    )
+}
+
+
+def git(*args, data=None):
+    return subprocess.run(
+        ["git", "--no-replace-objects", "-c", "core.hooksPath=/dev/null",
+         "-c", "core.fsmonitor=false", *args], input=data, capture_output=True,
+        check=True, timeout=90,
+    ).stdout
+
+
+def parent(revision):
+    values = git("rev-list", "--parents", "-1", revision).decode().split()
+    if len(values) != 2 or values[0] != revision:
+        raise ValueError("A single-parent commit is required")
+    return values[1]
+
+
+def permitted(path):
+    if path in WORKFLOWS or path == ".gitignore":
+        return True
+    parts = path.split("/")
+    if len(parts) < 2 or parts[0] not in ("apps", "packages", "database", "scripts", "docs"):
+        return False
+    if any(not re.fullmatch(r"[A-Za-z0-9_][A-Za-z0-9_.-]*", p) for p in parts):
+        return False
+    if re.search(r"(^|[._/-])(secrets?|credentials?|keystore|env|private-key|node_modules)([._/-]|$)", path, re.I):
+        return False
+    if re.search(r"\.(pem|key|p12|pfx|jks|mobileprovision)$", path, re.I):
+        return False
+    if parts[0] == "scripts" and (parts[-1].startswith(("verify-reviewed-candidate", "test-reviewed-candidate", "reviewed-candidate"))
+                                    or parts[-1] in ("verify-ai-candidate.py", "test-ai-candidate.py", "check-reviewed-candidate.py")):
+        return False
+    return True
+
+
+def entry(revision, path):
+    value = git("ls-tree", "-z", revision, "--", path)
+    if not value:
+        return None
+    header, name = value[:-1].split(b"\t", 1)
+    mode, kind, blob = header.decode().split()
+    if name.decode() != path or kind != "blob" or mode not in ("100644", "100755") or not SHA.fullmatch(blob):
+        raise ValueError("Invalid file identity")
+    return {"mode": mode, "blob": blob}
+
+
+def changes(base, candidate):
+    rows = git("diff-tree", "--no-commit-id", "-r", "--no-renames", "--name-status", "-z", base, candidate).split(b"\0")
+    if rows[-1] != b"" or (len(rows)-1) % 2 or not 1 <= (len(rows)-1)//2 <= MAX_FILES:
+        raise ValueError("Invalid changed-file inventory")
+    result = {}
+    size = 0
+    for i in range(0, len(rows)-1, 2):
+        action, path = rows[i], rows[i+1].decode("utf-8")
+        if action not in (b"A", b"M") or not permitted(path) or path in result:
+            raise ValueError("Unreviewable candidate path")
+        before, after = entry(base, path), entry(candidate, path)
+        if after is None or after["mode"] != (before["mode"] if before else "100644") or (action == b"M") != bool(before):
+            raise ValueError("Unexpected file mode or addition")
+        if path in WORKFLOWS and before is None:
+            raise ValueError("New workflows are outside reviewed scope")
+        size += int(git("cat-file", "-s", after["blob"]))
+        if size > MAX_BYTES:
+            raise ValueError("Reviewed files exceed size limit")
+        raw = git("cat-file", "blob", after["blob"])
+        if b"\0" in raw:
+            raise ValueError("Binary candidate file")
+        raw.decode("utf-8")
+        result[path] = {"before": before, "after": after}
+    git("diff", "--check", base, candidate)
+    return result
+
+
+def task_present(base, task):
+    raw = git("show", base + ":.memory/implementation-backlog.json")
+    if len(raw) > 4_000_000:
+        raise ValueError("Oversized task tracker")
+    matches = [t for t in json.loads(raw)["tasks"] if t["id"] == task]
+    if (len(matches) != 1 or matches[0].get("implementationStatus") in ("completed", "acceptance_pending", "blocked")
+            or matches[0].get("status") not in ("partial", "not_started", "in_progress", "closed_unverified", "implemented")):
+        raise ValueError("Task no longer available for review")
+
+
+def prepare(task, base, candidate):
+    """Generate a local draft only; a reviewer must inspect every diff before using it."""
+    if not TASK.fullmatch(task) or not SHA.fullmatch(base) or not SHA.fullmatch(candidate) or parent(candidate) != base:
+        raise ValueError("Invalid review identity")
+    task_present(base, task)
+    return {"schema": 1, "taskId": task, "reviewedBase": base, "changes": changes(base, candidate)}
+
+
+def verify(task, base, candidate, encoded, event_sha, event_ref):
+    if (not TASK.fullmatch(task) or not SHA.fullmatch(base) or not SHA.fullmatch(candidate)
+            or candidate == base or event_sha != base or event_ref != "refs/heads/main"
+            or not encoded or len(encoded) > MAX_PACK_B64):
+        raise ValueError("Invalid exact main review dispatch")
+    if git("rev-parse", "HEAD").decode().strip() != base or git("status", "--porcelain"):
+        raise ValueError("Checkout differs from dispatched main")
+    review_path = REVIEW_DIR + task + ".json"
+    reviewed_base = parent(base)
+    # The review receipt must be the sole change in the latest main commit.
+    rows = git("diff-tree", "--no-commit-id", "-r", "--no-renames", "--name-status", "-z", reviewed_base, base).split(b"\0")
+    if rows not in ([b"A", review_path.encode(), b""], [b"M", review_path.encode(), b""]):
+        raise ValueError("Stale or mixed review commit")
+    if entry(base, review_path)["mode"] != "100644":
+        raise ValueError("Invalid review receipt mode")
+    raw = git("show", base + ":" + review_path)
+    if len(raw) > 48_000:
+        raise ValueError("Oversized review receipt")
+    review = json.loads(raw)
+    if (not isinstance(review, dict) or set(review) != {"schema", "taskId", "reviewedBase", "changes"}
+            or type(review["schema"]) is not int or review["schema"] != 1 or review["taskId"] != task
+            or review["reviewedBase"] != reviewed_base):
+        raise ValueError("Review is not bound to this main parent")
+    task_present(base, task)
+    pack = base64.b64decode(encoded, validate=True)
+    if len(pack) < 32 or not pack.startswith(b"PACK") or not 1 <= int.from_bytes(pack[8:12], "big") <= 512:
+        raise ValueError("Invalid object inventory")
+    git("index-pack", "--stdin", "--fix-thin", "--strict", data=pack)
+    if git("cat-file", "-t", candidate).strip() != b"commit" or parent(candidate) != base:
+        raise ValueError("Candidate must be an exact child of review commit")
+    if changes(base, candidate) != review["changes"]:
+        raise ValueError("Candidate does not exactly match the reviewed patch")
+    git("checkout", "--detach", candidate)
+    if git("rev-parse", "HEAD").decode().strip() != candidate or git("status", "--porcelain"):
+        raise ValueError("Candidate checkout failed")
+    print("Verified reviewed candidate " + candidate + " on " + base + " for " + task)
+
+
+if __name__ == "__main__":
+    try:
+        if len(sys.argv) == 5 and sys.argv[1] == "prepare":
+            print(json.dumps(prepare(*sys.argv[2:]), indent=2))
+        elif len(sys.argv) == 1:
+            verify(*(os.getenv(key, "") for key in ("REVIEW_TASK", "CANDIDATE_BASE", "CANDIDATE_SHA", "CANDIDATE_PACK", "GITHUB_SHA", "GITHUB_REF")))
+        else:
+            raise ValueError("Invalid invocation")
+    except (ValueError, OSError, KeyError, TypeError, AttributeError, subprocess.SubprocessError):
+        print("Reviewed candidate verification failed; no application checks were run.", file=sys.stderr)
+        sys.exit(1)
