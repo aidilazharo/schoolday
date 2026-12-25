@@ -1,0 +1,41 @@
+{
+  "schema": 1,
+  "taskId": "SD-046",
+  "reviewedBase": "2a955d0b0f373f27b15de285f84e4b436c87e2c5",
+  "changes": {
+    ".github/workflows/database-ci.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "b744f508fbb1d78771284937c09ef8839aff358c"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2cffe267d61cd1cf579163abd87b342715dc4079"
+      }
+    },
+    "apps/api/scripts/rehearse-legacy-import.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "421a6990e46d3a3446472a1a31c3d92ab8c920b4"
+      }
+    },
+    "apps/api/tests/legacy-import-rehearsal.integration.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "a31145ddd24f44bc2a024486bc0e9b8d1040dc76"
+      }
+    },
+    "docs/sd-046-sqlite-reconciliation.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "6a528b9230e0296314708d1de64ac13b96cbb864"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "261d5d5947320499329b13187968a5ba3543743c"
+      }
+    }
+  }
+}
