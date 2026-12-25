@@ -93,6 +93,13 @@ jobs:
           psql -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE schoolday_fixture_sqlite_parity'
           DATABASE_URL=postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday_fixture_sqlite_parity?sslmode=disable \
             node --test apps/api/tests/sqlite-postgres-reconciliation.integration.mjs
+      - name: Rehearse mapped SQLite import and transaction rollback
+        env:
+          SCHOOLDAY_POSTGRES_FIXTURE_CONTAINER: ${{ job.services.postgres.id }}
+        run: |
+          psql -X -v ON_ERROR_STOP=1 -c 'CREATE DATABASE schoolday_fixture_legacy_import'
+          DATABASE_URL=postgresql://schoolday:local_ci_only@127.0.0.1:5432/schoolday_fixture_legacy_import?sslmode=disable \
+            node --test apps/api/tests/legacy-import-rehearsal.integration.mjs
       - name: Restore a disposable PostgreSQL backup and verify constraints
         working-directory: apps/api
         env:

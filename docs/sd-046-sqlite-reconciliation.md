@@ -98,3 +98,60 @@ drift, and verifies that a clean report never grants import eligibility.
 No target PostgreSQL connection, data copy, approved identity mapping,
 cutover or rollback from a real migration is provided by this preflight.
 The independently seeded PostgreSQL reconciliation fixture remains required.
+
+## Actual isolated file transfer rehearsal
+
+The non-live `rehearseLegacyImport` function in
+`apps/api/scripts/rehearse-legacy-import.mjs` now exercises a **real copy**
+from a checkpointed fictional SQLite file to an empty, migrated PostgreSQL
+database named `schoolday_fixture_legacy_import` on loopback. It is a
+fixture-only API with no deployment command and no production integration.
+It requires the explicit local-test setting and rejects non-fictional
+identity/provider inputs, schema drift, nonempty destination data, invalid
+message membership, and incorrect historical ledger amounts or status.
+
+The explicit mapping copies six synthetic relations while excluding
+authentication challenges, sessions, rate-limit buckets and both engines'
+migration bookkeeping. Target-only welcome points, adult eligibility and
+institution membership are explicitly zero/false/null; the migration-owned
+demo row is preserved. Held payment history is copied only inside this
+disposable fixture to test preservation, **not approved or restored credit**.
+Each insert is parameterized, dependency-ordered and performed on a single
+locked PostgreSQL transaction. Every mapped field is reconciled before
+commit, not merely row counts or balances. The exact 64-bit SQLite
+`sqlite_sequence` high-water mark, including deleted messages, is preserved
+using a transactional identity restart rather than nontransactional
+`setval`. By default the entire rehearsal rolls back, including the
+destination sequence. Explicit commit is available only in the same fictional
+fixture for independent readback and retry testing. The original SQLite file
+remains byte-identical.
+
+Database CI creates a separate disposable fixture and exercises both paths.
+Its integration tests inject a late SQL constraint failure and silent
+target content corruption; both must roll back data and sequence changes.
+They also reject source drift and target schema drift, nonlocal targets and
+nonempty retry destinations. Existing independent parity, concurrency and
+backup/restore tests remain required. No actual legacy account, payment
+provider, production database, import authorization or cutover has changed.
+A real transfer requires separately reviewed identity compatibility,
+retention, historical payment disposition and backup/restore approval.
+
+The rehearsal now also creates two actual PostgreSQL custom-format archives
+using matching-major `pg_dump`: one before transfer and one after committing
+the synthetic import. `pg_restore --single-transaction --exit-on-error`
+restores each into a newly created, independent loopback fixture database.
+The pre-transfer archive proves recovery to the migrated baseline; the
+post-transfer archive proves the complete synthetic migration can be recovered.
+An independent inventory compares SHA-256 digests and row counts for **every**
+public table, along with every sequence's exact last value and called flag.
+The first restored message receives the correct 64-bit cursor without reseeding.
+Both restores retain migration checksums and are idempotent; duplicate credits
+and orphan messages are rejected. Deliberately truncating the second archive
+must leave a third disposable target empty. All auxiliary databases are
+removed after their connections close. The source SQLite file and committed
+test database remain unchanged by the backup/restore check.
+
+These archives contain fictional fixtures only and remain in test-process
+memory. CI invokes the matching PostgreSQL tools in its isolated service
+container; a local run uses matching-major PostgreSQL client binaries. No
+production archive, cutover, restore, retention policy or user data is touched.
