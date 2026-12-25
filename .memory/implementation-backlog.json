@@ -3362,13 +3362,14 @@
         "apps/api/tests/sqlite-postgres-reconciliation.integration.mjs",
         "docs/sd-046-sqlite-reconciliation.md",
         "database/contracts/legacy-server-sqlite-postgres.json",
-        "2026-12-23: Dot prepared read-only offline SQLite snapshot preflight in apps/api/src/legacy-sqlite-preflight.mjs; seven tests with disposable SQLite files and actual legacy migrations passed locally. Detects schema/checksum drift, null/typed keys, invalid relationships, rejects WAL format, preserves bytes, emits aggregate counts only and never authorizes transfer. No real import, production access, or destination reconciliation claim; exact-main CI pending."
+        "2026-12-23: Dot prepared read-only offline SQLite snapshot preflight in apps/api/src/legacy-sqlite-preflight.mjs; seven tests with disposable SQLite files and actual legacy migrations passed locally. Detects schema/checksum drift, null/typed keys, invalid relationships, rejects WAL format, preserves bytes, emits aggregate counts only and never authorizes transfer. No real import, production access, or destination reconciliation claim; exact-main CI pending.",
+        "2026-12-25: Dot implemented a real isolated file-transfer rehearsal for all six explicitly mapped fictional legacy relations on 701ab3c06b30868b96d57d649485fcecc94dc99e. Rejected source and target drift, incorrect ledger/membership, non-fixture identity/provider, nonlocal and nonempty targets; verified exact mapped fields, no inferred entitlements, excluded transients, unchanged source bytes, 64-bit deleted-message high-water, rolled back late constraint failure/target corruption, and tested actual pre/post-transfer PostgreSQL archives independently restoring every public table and sequence. Existing async runtime and receipt/refund concurrency checks passed (22 PostgreSQL tests); 8 transfer/rollback/restore tests, independent reconciliation and backup/restore passed in exact-main database CI 51770506205. API 51770506180, web 51770506147, native Android/iOS 51770506303 and scheduler 51770506200 all passed; 7-job reviewed candidate CI 51763559980 attempt 2 also passed. Development acceptance only, no actual legacy production/account/payment data, production import endpoint, live cutover, store or physical-device acceptance claimed. Historical closure verification remains not_performed."
       ],
       "source": "Unified database migration plan",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationNote": "Private text relay added to PostgreSQL runtime. Migration/reconciliation of existing SQLite account data and production backup/restore are still pending.",
-      "implementationReview": "Disposable SQLite/PostgreSQL fixture reconciles data and checks all 11 legacy relations for schema drift. Reviewed live-data mapping, import dry-run, and cutover remain.",
+      "implementationStatus": "completed",
+      "implementationNote": "Development complete under the approved non-live acceptance criteria: existing async PostgreSQL runtime and isolated transaction/concurrency tests, actual checkpointed synthetic SQLite-to-migrated PostgreSQL copy with exact reconciliation, transactional rollback and independent backup/restores. Real-data mapping approval, protected production import and cutover are separate; the rehearsal intentionally refuses non-fixture data and provides no production import entry point.",
+      "implementationReview": "Full non-live source and CI evidence reviewed at exact main 701ab3c06b30868b96d57d649485fcecc94dc99e; production verification not performed.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -3393,7 +3394,7 @@
         "testErrorLogs": null,
         "modelsUsed": null,
         "modelHistory": null,
-        "latestTaskCommit": null,
+        "latestTaskCommit": "701ab3c06b30868b96d57d649485fcecc94dc99e",
         "appArea": "Database",
         "taskSummary": "PostgreSQL runtime adapter and verified SQLite data import"
       }
