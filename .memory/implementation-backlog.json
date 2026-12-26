@@ -6173,7 +6173,7 @@
       "area": "Schoolday World",
       "title": "Offline game catalogue and sandbox",
       "priority": "P1",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-090",
         "SD-091"
@@ -6185,43 +6185,60 @@
         "2026-12-24: OfflineWorld now includes Block Bridge on web and in both staged native documents. Explicit bounded saves, restore and removal. Racing, sports, learning adventures and validated quota-limited downloads remain. No release authorization.",
         "2026-12-24: Campus Maths Relay adds a turn-based school race with arithmetic checkpoints and explicit bounded save, restore and removal in shared offline World. Validated GLB/JSON downloads with quotas and broader catalogue activities remain. No release authorization.",
         "2026-12-24: Shared World court passing drill uses one bundled synthetic GLB scene and JSON route with exact byte approval, a single 1024-byte device slot and explicit download, reopen and removal. No remote content source or release authorization. Broader learning adventures and an approved distribution source remain.",
-        "2026-12-24: Raindrop Trail adds two offline water-cycle routes, misconception hints and explicit save, restore and removal. No approved external World pack source or trust policy found. Distribution remains limited to the bundled fixture. No release authorization."
+        "2026-12-24: Raindrop Trail adds two offline water-cycle routes, misconception hints and explicit save, restore and removal. No approved external World pack source or trust policy found. Distribution remains limited to the bundled fixture. No release authorization.",
+        "2026-12-26T02:22:16.000Z dot GPT-6 f38007e09cb753a16ca525167079b9102a14e508: Games downloads the pinned Return Pass JSON/GLB from the same HTTPS origin without credentials. One bounded slot, abort, offline reopening, removal and exact-byte rejection exercised. Both native World packages install the identical course offline. Existing obstacle, block, relay, sports and learning games verified by the shared package suite. Reviewed candidate ef0b8acb3909d1f1b992dd9ca4eaaef1e0df9762 passed all seven jobs https://github.com/aidilazharo/schoolday/actions/runs/51877723657. Source tree equals tested candidate tree."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
+      "implementationStatus": "completed",
+      "implementationReview": "Development acceptance passed on f38007e09cb753a16ca525167079b9102a14e508. Only exact first-party course bytes are accepted. Native sandboxes retain bundled offline delivery. Physical devices, store release and live rollout remain separate.",
       "execution": {
         "schema": 1,
         "taskId": "SD-092",
         "startedAt": "2026-12-24T07:18:03.000Z",
-        "endedAt": "2026-12-24T11:13:00.237Z",
-        "attemptCount": 4,
+        "endedAt": "2026-12-26T02:22:16.000Z",
+        "attemptCount": 5,
         "attemptCountSince": "2026-12-24T07:18:03.000Z",
-        "lastAttemptStartedAt": "2026-12-24T10:41:13.000Z",
-        "lastAttemptEndedAt": "2026-12-24T11:13:00.237Z",
-        "attemptStatus": "partial",
+        "lastAttemptStartedAt": "2026-12-26T01:03:02.000Z",
+        "lastAttemptEndedAt": "2026-12-26T02:22:16.000Z",
+        "attemptStatus": "completed",
         "developmentPlan": {
-          "summary": "Add a branching water cycle adventure in the shared offline World.",
+          "summary": "Complete the offline catalogue using a pinned first-party download without adding a native network bridge.",
           "steps": [
-            "Guide a drop through evaporation, condensation and rainfall, then choose surface flow or groundwater.",
-            "Keep one explicit device checkpoint from a fixed list. Leave external content disabled pending an approved source."
+            "Review existing game coverage and deterministic checkpoints.",
+            "Implement a second versioned course, bounded streaming, cancellation and offline install.",
+            "Compare the exact reviewed tree and verify all required main workflows."
+          ],
+          "reviewedPaths": [
+            "apps/app/public/return-pass-v1.json",
+            "apps/app/scripts/check-live-world.mjs",
+            "apps/app/scripts/check-world-ios-document.mjs",
+            "apps/app/scripts/check-world-pack-download.mjs",
+            "apps/app/scripts/check-world-package.mjs",
+            "apps/app/src/CourtDrill.tsx",
+            "apps/app/src/LiveTicTacToe.tsx",
+            "apps/app/src/OfflineWorld.tsx",
+            "apps/app/src/worldDownload.ts",
+            "apps/app/src/worldPack.ts",
+            "apps/app/tests/worldPack.test.mts",
+            "docs/games.md"
           ]
         },
         "testPlan": {
           "platform": "Web and staged Android/iOS World",
           "independentRegression": true,
           "requiredChecks": [
-            "Verify both routes, hints and invalid checkpoint rejection.",
-            "Use touch controls from packaged World, reload, restore at the fork, finish, restart and forget on phone and tablet under both native paths.",
-            "Run web tests, production build and exact-source main CI."
+            "Exercise Games at both web paths, invalid content, redirects, cancellation, quota, offline reopening and removal.",
+            "Check packaged touch controls, file origin, deterministic progress, graphics-free practice and game cutover history.",
+            "Run reviewed candidate checks and exact-main development CI."
           ]
         },
         "testErrorLogs": [
           "Two cold Vite navigation timeouts. Allowed 90 seconds for initial navigation. Restored Chromium after computer reconnect and reran both browser checks.",
           "Attempt 2: system Chromium executable missing. Temporary Chromium first observed extra movement on existing cancelled-touch test. Unchanged full rerun passed. WebKit cache audit timed out and passed unchanged rerun.",
           "Attempt 3: system and default Chromium executables missing. Used existing temporary Chromium 158. First CI Android Games launcher timed out before staging and WebKit root page.evaluate reported internal error. Both passed unchanged reruns.",
-          "Attempt 4: system Chromium launcher lacked its executable. Temporary Chromium and Playwright headless shell both passed. Temporary copy required restoring tsc symlink. Both workspace and temporary builds passed. Android Games launcher timed out before staging and WebKit root cache audit timed out. Both passed unchanged reruns."
+          "Attempt 4: system Chromium launcher lacked its executable. Temporary Chromium and Playwright headless shell both passed. Temporary copy required restoring tsc symlink. Both workspace and temporary builds passed. Android Games launcher timed out before staging and WebKit root cache audit timed out. Both passed unchanged reruns.",
+          "Missing generated logo data resolved by the standard prebuild. System Chromium launcher lacked its executable, so tests ran with the Playwright headless shell. Initial offline WebKit cache audit timed out. Rerun on unchanged source passed."
         ],
         "modelsUsed": [
           {
@@ -6283,12 +6300,25 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 5,
+            "sourceCommit": "f38007e09cb753a16ca525167079b9102a14e508",
+            "recordedAt": "2026-12-26T02:22:16.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "a18b93168183dc91fd556c37c0503536f955e743",
+        "latestTaskCommit": "f38007e09cb753a16ca525167079b9102a14e508",
         "appArea": "Schoolday World",
         "taskSummary": "Offline game catalogue and sandbox",
-        "sourceCommit": "a18b93168183dc91fd556c37c0503536f955e743",
+        "sourceCommit": "f38007e09cb753a16ca525167079b9102a14e508",
         "testResults": [
           "161 web tests passed. TypeScript and production build passed. Chromium standalone keyboard check and packaged touch checks passed under both asset prefixes in portrait and landscape. Native checkpoint CI covers existing gameplay, not direct Block Bridge interaction.",
           "Exact push CI passed. API 51536702647, database 51536702752, web 51536702657, Android and iOS 51536702790, scheduler 51536702842, offline browser 51536702709. Separate Pages 51536702737 failed live production schema verification. Signed mobile releases still running at check time.",
@@ -6297,7 +6327,9 @@
           "Attempt 3: 165 web tests and production build passed. Packaged Chromium touch tests passed under both native prefixes and both viewports. Direct native drill interaction unverified.",
           "Exact main e3e6f7a992ecade961db5e6eb879cb62da93b75e: API 51554756209, database 51554756207, web 51554756303, Android and iOS 51554756295, scheduler 51554756577 and offline browser 51554756255 passed including reruns. Separate Pages 51554756307 and signed Android 51554756350 stopped at live schema verification.",
           "Attempt 4: 167 web tests and production build passed. Chromium touch checks passed on both staged native paths and both viewports. No direct native adventure interaction claimed.",
-          "Exact main a18b93168183dc91fd556c37c0503536f955e743: API 51569232693, database 51569232680, web 51569232753, Android and iOS 51569232669, scheduler 51569232810 and offline browser 51569232865 passed including reruns. Separate Pages 51569232745 and signed Android 51569232832 failed live schema verification."
+          "Exact main a18b93168183dc91fd556c37c0503536f955e743: API 51569232693, database 51569232680, web 51569232753, Android and iOS 51569232669, scheduler 51569232810 and offline browser 51569232865 passed including reruns. Separate Pages 51569232745 and signed Android 51569232832 failed live schema verification.",
+          "170 web tests, TypeScript, production-mode build, asset comparison, offline shell, check-world-pack-download, check-world-package, check-world-ios-document and check-live-world passed. Direct native content interaction used Chromium with staged packages. Native checks ran in CI.",
+          "Exact main f38007e09cb753a16ca525167079b9102a14e508 passed API 51880431370, database 51880431348, web 51880431313, Android and iOS 51880431377, release scheduler 51880431437, offline browser 51880431388 on retry."
         ]
       }
     },
