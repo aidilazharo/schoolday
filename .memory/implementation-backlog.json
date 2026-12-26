@@ -1558,7 +1558,7 @@
       "area": "Learning",
       "title": "Signed offline quiz downloads and verification",
       "priority": "P0",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-009"
       ],
@@ -1574,42 +1574,42 @@
         "apps/app/scripts/check-signed-quiz-checkpoint.mjs",
         "9059a528d5e4ed51e527f9d5d829df52c6afb10c: Disposable Chromium profile survives an actual browser process restart: exact signed bytes/checkpoint reverified, one winner across two tabs, abort retains previous data and rollback rejected. 82/82 web tests passed. Chromium GitHub regression added; exact hosted result pending.",
         "Exact 9059a52 hosted workflow 50385743248 passed the Chromium restart and IndexedDB signed-byte checkpoint step.",
-        "858b1ec653be7dda6aa3950035f81d4d07fec497 — 187 API and 155 web tests passed, API and web builds passed. Real Node startup with and without deadline, invalid deadline refusal, signed loopback web verification immediately before and at expiry. Exact main API 51323548711, database 51323548630, web 51323548625 and 51323548597, Android and iOS 51323548636, scheduler 51323548714 passed."
+        "858b1ec653be7dda6aa3950035f81d4d07fec497 — 187 API and 155 web tests passed, API and web builds passed. Real Node startup with and without deadline, invalid deadline refusal, signed loopback web verification immediately before and at expiry. Exact main API 51323548711, database 51323548630, web 51323548625 and 51323548597, Android and iOS 51323548636, scheduler 51323548714 passed.",
+        "SD-021 15beb811551f592528f2248bbaf1dafc74e12067 on base 07ebfeeb7468f2e5a827496248cad99dcb9891c2. Reviewed receipt 2d32bd3248d1a3eb642a5a9f45f2fba19a80f001 candidate e39e4e3d2c2aaa647fdaa53469ae58e3c10df1a2 passed all seven jobs in 51902871007. Signed version upgrades atomically replace content and rollback checkpoints without importing unsigned legacy scores. The public device library is separate from account downloads. API build and 195 tests, web build and 170 tests, synthetic Learn UI download, answer, upgrades, damaged cache recovery, offline Chromium restart, wrong pin, account isolation, redirected host denial, signature, hash, expiry and rollback rejection passed. Exact source CI passed API 51904364502, database 51904364474, web 51904364492, offline browsers 51904364610, Android and iOS 51904364480, scheduler 51904364501, messaging 51904364517. No production pin or deployment authorization provided.",
+        "Separate release workflows on this revision: Pages 51904364521 and Android 51904364485 stopped at the live schema check, and iOS store screenshot capture 51904364498 failed. No physical-device or production acceptance claimed."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationReview": "Node production startup and CLI support optional signed v2 expiry. Existing v1 default preserved. Authorized trust pins and rotation, client clock policy, production download wiring, durable migration and native consumption remain open. No deadline or release configuration changed.",
+      "implementationStatus": "completed",
+      "implementationReview": "Development acceptance on web, Android and iOS for public non-rewarded quizzes. Build-time public trust pins default to disabled. Release key provisioning, live deployment and physical devices remain separate.",
       "execution": {
         "schema": 1,
         "taskId": "SD-021",
         "startedAt": "2026-12-23T11:39:15.000Z",
-        "endedAt": "2026-12-23T11:49:34.014Z",
-        "attemptCount": 1,
+        "endedAt": "2026-12-26T06:11:24.000Z",
+        "attemptCount": 2,
         "attemptCountSince": "2026-12-23T11:39:15.000Z",
-        "lastAttemptStartedAt": "2026-12-23T11:39:15.000Z",
-        "lastAttemptEndedAt": "2026-12-23T11:49:34.014Z",
-        "attemptStatus": "partial",
+        "lastAttemptStartedAt": "2026-12-26T05:09:28.000Z",
+        "lastAttemptEndedAt": "2026-12-26T06:11:24.000Z",
+        "attemptStatus": "completed",
         "developmentPlan": {
-          "summary": "Enable an operator-selected absolute expiry for signed manifests.",
+          "summary": "Provide signed public offline practice in all three clients without enabling production trust.",
           "steps": [
-            "Preserve v1 by default",
-            "Validate configured deadlines and sign v2 at runtime and production build",
-            "Leave trust provisioning and rollout separate"
+            "Bind a build-time SPKI pin to the configured HTTPS origin and enforce signed deadlines, scope and immutable versions.",
+            "Upgrade signed evidence with its high-water mark atomically in an isolated library. Preserve unsigned practice and scores separately.",
+            "Offer private account downloads and a distinct public device library for cold offline launches."
           ]
         },
         "testPlan": {
-          "platform": "API and web",
+          "platform": "all",
           "independentRegression": true,
           "requiredChecks": [
-            "Start production mode with disposable key for both schemas",
-            "Reject malformed and expired settings and verify expiry over localhost",
-            "Build and test API and web and check exact-main CI"
+            "Verify local signed API delivery with disposable keys and Web Crypto.",
+            "Exercise Learn and Assessments, upgrades, corruption recovery, restart, wrong host and pin, concurrency, expiry and account boundaries in Chromium.",
+            "Run native verification tests and reviewed builds, then check exact-main API, database, web, offline browsers, native and scheduler CI."
           ]
         },
-        "testErrorLogs": [
-          "Authorized trust pins and rotation, client clock policy, production download wiring, durable migration and native consumption remain open. No deadline or release configuration changed."
-        ],
+        "testErrorLogs": [],
         "modelsUsed": [
           {
             "provider": "OpenAI",
@@ -1631,9 +1631,22 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 2,
+            "sourceCommit": "15beb811551f592528f2248bbaf1dafc74e12067",
+            "recordedAt": "2026-12-26T06:11:24.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "858b1ec653be7dda6aa3950035f81d4d07fec497",
+        "latestTaskCommit": "15beb811551f592528f2248bbaf1dafc74e12067",
         "appArea": "Learning",
         "taskSummary": "Signed offline quiz downloads and verification"
       }
