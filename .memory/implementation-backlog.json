@@ -5423,12 +5423,16 @@
         "2026-12-19: actual IndexedDB in synthetic Chromium verified that a successful catalogue recheck resets freshness after a device clock correction. A separate commit ID rejects stale tab writes even if the server version and local timestamp repeat; full snapshots still cannot be downgraded to featured-only. No real directory or native runtime was used.",
         "Version-aware API and local public directory cache source changes; API negotiation test. Sub-group service and offline auth remain unfinished.",
         "2026-12-23 9615d61384941d41208f3ff8afc0ad981e4f53f0 Group search uses the bundled public registration directory on web, Android and iOS with featured records merged by ID when no full snapshot is available. Android standalone search now negotiates cached versions and rejects featured-only downgrades. 158 web tests, pilot build, responsive account flow including both featured and bundled search, and offline restart passed after correcting featured overlay. Initial production build passed. Synthetic Chromium group search found JBA0001 without network catalogue access or extra search requests, retried and replaced bundled results with a full snapshot. Registration aliases survived browser restart offline and featured-only downgrade protection passed. Exact-main Database 51456413784 success, API 51456413886 success, Release 51456413812 success, Offline 51456413872 success, Web 51456413809 success, Native 51456413867 success. ios 159010466606 success, android 159010467028 success.",
-        "2026-12-24T02:00:45.274Z 786f1bf67ae756dfcff59fdcb708131ac26af43d Registration on Android, iOS and web now overlays featured institutions by ID on the public bundle after sync and on offline reopen. Full catalogues replace the bundle. Native registration uses 24-hour freshness and cached version negotiation. 158 web tests, pilot build, 22 local native source/tooling checks, Chromium picker restart and storage coordination passed. A new profile received only featured records, then searched both a featured fixture and bundled JBA0001 before and after restarting without catalogue transport. Native unit tests cover saved snapshot reload and fallback, not process relaunch. Exact-main API 51485657198, database 51485657326, web 51485657207, scheduler 51485657360 and native 51485657233 (Android 159108741580, iOS 159108741003) passed. Offline 51485657295 passed on retry after WebKit root worker cache audit timed out in 159108741465. Separate screenshot 51485657289 failed. Pages 51485657208 stopped at production schema verification, deployment skipped."
+        "2026-12-24T02:00:45.274Z 786f1bf67ae756dfcff59fdcb708131ac26af43d Registration on Android, iOS and web now overlays featured institutions by ID on the public bundle after sync and on offline reopen. Full catalogues replace the bundle. Native registration uses 24-hour freshness and cached version negotiation. 158 web tests, pilot build, 22 local native source/tooling checks, Chromium picker restart and storage coordination passed. A new profile received only featured records, then searched both a featured fixture and bundled JBA0001 before and after restarting without catalogue transport. Native unit tests cover saved snapshot reload and fallback, not process relaunch. Exact-main API 51485657198, database 51485657326, web 51485657207, scheduler 51485657360 and native 51485657233 (Android 159108741580, iOS 159108741003) passed. Offline 51485657295 passed on retry after WebKit root worker cache audit timed out in 159108741465. Separate screenshot 51485657289 failed. Pages 51485657208 stopped at production schema verification, deployment skipped.",
+        "0050e00b7bfc9262ae5de7b7c1a3490d9a4526e5: Web, Android and iOS public institution catalogue caches project only bounded documented public fields; unknown private fields are discarded on write and legacy read without advancing freshness/revision. Malformed entries fail closed. Native atomic revision and commit identity reject stale refreshes after clock correction; a full snapshot may replace featured-only, never the reverse.",
+        "Reviewed receipt 09a984747fddaf4a96217ddf82260a149dde64ba reconstructed candidate 8f200b2ef9bcf22320ba95a202d644f7cba06252, tree 254d4e06fbc03b70868cf14186dafd205a45a1a1. All seven independently reviewed jobs passed in run 51935519106 with exact markers; actual Web browser storage/registration tests, Android SDK debug/unit/emulator/lint/unsigned release, iOS simulator cache tests passed.",
+        "Exact integrated source CI passed: API 51941654900, database 51941655018, scheduler 51941654906, Web 51941654857, Android and iOS 51941654852, messaging 51941654883, offline browser 51941654899. Web confirms projected public fields and MRSM aliases after browser restart, full pack retention, featured downgrade refusal and group retry. iOS 160593354605 passed testPublicProjectionAndColdReadScrubPreserveRevision, testRegistrationSearchAfterOfflineReopen and testStaleRefreshDowngradeAndClockCorrection. Android 160593355061 passed debug/unit/emulator/lint/unsigned release.",
+        "Release isolation verified before source integration on exact receipt by private read-only workflow 51934167425 attempt 3. Separate Pages, signed mobile publication and screenshot workflows failed; no release, actual migration, live or physical-device acceptance claimed."
       ],
       "source": "2026-12-12 local institutions and sub-group catalogue requirement",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Partial. Native process-restart UI coverage, background scheduling and durable joined-room and subgroup navigation remain. SD-069 requires online-only discovery. GET /v1/rooms/list returns roles, permissions and message previews without an offline grant, revocation cursor or offline expiry. A cached list cannot prove continuing membership. Keep restricted data online pending a server-authorized metadata-only contract defining offline visibility, expiry and revocation. Require session-scoped encryption, stale response rejection, logout/account switch cleanup and removal tests before offline display.",
+      "implementationReview": "Partial: public catalogue privacy, cache reload, revision and downgrade protection integrated and non-live tested across Web/Android/iOS. Restricted authorized subgroup and joined-room durable metadata remains unfinished: online-only discovery, metadata-only authenticated server grants with expiry, deltas/tombstones and revocation, session/account-scoped encryption, account switch/logout cleanup, offline navigation and supported background scheduling. Do not persist or expose restricted room responses without the offline authorization contract. Development completion requires task-specific non-live acceptance; no physical-device requirement.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -5442,38 +5446,40 @@
         "schema": 1,
         "taskId": "SD-078",
         "startedAt": "2026-12-23T22:34:10.000Z",
-        "endedAt": "2026-12-24T02:00:45.274Z",
-        "attemptCount": 2,
+        "endedAt": "2026-12-26T12:33:24.910Z",
+        "attemptCount": 3,
         "attemptCountSince": "2026-12-23T22:34:10.000Z",
-        "lastAttemptStartedAt": "2026-12-24T01:43:52.000Z",
-        "lastAttemptEndedAt": "2026-12-24T02:00:45.274Z",
+        "lastAttemptStartedAt": "2026-12-26T04:31:32.000Z",
+        "lastAttemptEndedAt": "2026-12-26T12:33:24.910Z",
         "attemptStatus": "partial",
         "developmentPlan": {
-          "summary": "Registration on Android, iOS and web now overlays featured institutions by ID on the public bundle after sync and on offline reopen. Full catalogues replace the bundle. Native registration uses 24-hour freshness and cached version negotiation.",
+          "summary": "Protect the existing local public institution directory from private field leakage and stale refreshes; keep restricted rooms online until independently authorized offline metadata is implemented.",
           "steps": [
-            "Share the public display merge with group search.",
-            "Keep the validated server pack separate from local display rows.",
-            "Do not persist restricted room responses."
+            "Project bounded public fields and scrub invalid legacy snapshots without changing revision/freshness.",
+            "Use atomic compared revisions and commit IDs in native cache writes; prevent full-to-featured downgrade.",
+            "Implement restricted metadata-only grants, expiry, revocation, encryption and lifecycle as separate remaining scope."
           ]
         },
         "testPlan": {
           "platform": "Android + iOS + web + API",
           "independentRegression": true,
           "requiredChecks": [
-            "Check featured-only registration and bundled results before and after offline restart, full replacement and downgrade protection.",
-            "Run native cache tests, web unit and integration tests, pilot build and required main CI."
+            "Verify legacy raw cache privacy scrub, public field projection, stale refresh after clock correction, offline registration reload and no downgrade.",
+            "Run exact reviewed candidate checks and exact-main API/database/Web/Android/iOS/scheduler CI.",
+            "Before whole-task completion, add non-live authorized offline subgroup and joined-room grants, expiry, revocation, account reset and navigation/background integration tests."
           ]
         },
         "testErrorLogs": [
           "13ed9ebe39122a163bcd7b8527a341901f5b8ade web job 159006082847 responsive-check.mjs:135 timed out because the bundle hid the featured fixture. Corrected by ID overlay in 9615d61.",
           "System Chromium launcher lacked its binary. Retried successfully with the project Playwright Chromium headless shell.",
-          "WebKit root cache audit received no worker reply. Retry 159111785596 passed. Separate screenshot capture and Pages live schema checks failed."
+          "WebKit root cache audit received no worker reply. Retry 159111785596 passed. Separate screenshot capture and Pages live schema checks failed.",
+          "Separate production-only Pages, signed Android/iOS and screenshot workflows failed on integrated source; development CI all passed. Production schema/release safeguards remain independent."
         ],
         "modelsUsed": [
           {
             "provider": "OpenAI",
-            "requestedId": "Codex",
-            "reportedId": "GPT-6",
+            "requestedId": "Dot",
+            "reportedId": "not_reported",
             "worker": "dot"
           }
         ],
@@ -5503,15 +5509,31 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 3,
+            "sourceCommit": "0050e00b7bfc9262ae5de7b7c1a3490d9a4526e5",
+            "recordedAt": "2026-12-26T12:33:24.910Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Dot",
+                "reportedId": "not_reported",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "786f1bf67ae756dfcff59fdcb708131ac26af43d",
+        "latestTaskCommit": "0050e00b7bfc9262ae5de7b7c1a3490d9a4526e5",
         "appArea": "Community",
         "taskSummary": "Local-first institution and authorized sub-group catalogue",
-        "sourceCommit": "786f1bf67ae756dfcff59fdcb708131ac26af43d",
+        "sourceCommit": "0050e00b7bfc9262ae5de7b7c1a3490d9a4526e5",
         "testResults": [
           "158 web tests, pilot build, responsive account flow including both featured and bundled search, and offline restart passed after correcting featured overlay. Initial production build passed. Synthetic Chromium group search found JBA0001 without network catalogue access or extra search requests, retried and replaced bundled results with a full snapshot. Registration aliases survived browser restart offline and featured-only downgrade protection passed. Exact-main Database 51456413784 success, API 51456413886 success, Release 51456413812 success, Offline 51456413872 success, Web 51456413809 success, Native 51456413867 success. ios 159010466606 success, android 159010467028 success.",
-          "786f1bf67ae756dfcff59fdcb708131ac26af43d 158 web tests, pilot build, 22 local native source/tooling checks, Chromium picker restart and storage coordination passed. A new profile received only featured records, then searched both a featured fixture and bundled JBA0001 before and after restarting without catalogue transport. Native unit tests cover saved snapshot reload and fallback, not process relaunch. Exact-main API 51485657198, database 51485657326, web 51485657207, scheduler 51485657360 and native 51485657233 (Android 159108741580, iOS 159108741003) passed. Offline 51485657295 passed on retry after WebKit root worker cache audit timed out in 159108741465. Separate screenshot 51485657289 failed. Pages 51485657208 stopped at production schema verification, deployment skipped."
+          "786f1bf67ae756dfcff59fdcb708131ac26af43d 158 web tests, pilot build, 22 local native source/tooling checks, Chromium picker restart and storage coordination passed. A new profile received only featured records, then searched both a featured fixture and bundled JBA0001 before and after restarting without catalogue transport. Native unit tests cover saved snapshot reload and fallback, not process relaunch. Exact-main API 51485657198, database 51485657326, web 51485657207, scheduler 51485657360 and native 51485657233 (Android 159108741580, iOS 159108741003) passed. Offline 51485657295 passed on retry after WebKit root worker cache audit timed out in 159108741465. Separate screenshot 51485657289 failed. Pages 51485657208 stopped at production schema verification, deployment skipped.",
+          "Reviewed receipt 09a984747fddaf4a96217ddf82260a149dde64ba reconstructed candidate 8f200b2ef9bcf22320ba95a202d644f7cba06252, tree 254d4e06fbc03b70868cf14186dafd205a45a1a1. All seven independently reviewed jobs passed in run 51935519106 with exact markers; actual Web browser storage/registration tests, Android SDK debug/unit/emulator/lint/unsigned release, iOS simulator cache tests passed.",
+          "Exact integrated source CI passed: API 51941654900, database 51941655018, scheduler 51941654906, Web 51941654857, Android and iOS 51941654852, messaging 51941654883, offline browser 51941654899. Web confirms projected public fields and MRSM aliases after browser restart, full pack retention, featured downgrade refusal and group retry. iOS 160593354605 passed testPublicProjectionAndColdReadScrubPreserveRevision, testRegistrationSearchAfterOfflineReopen and testStaleRefreshDowngradeAndClockCorrection. Android 160593355061 passed debug/unit/emulator/lint/unsigned release.",
+          "Release isolation verified before source integration on exact receipt by private read-only workflow 51934167425 attempt 3. Separate Pages, signed mobile publication and screenshot workflows failed; no release, actual migration, live or physical-device acceptance claimed."
         ]
       }
     },
