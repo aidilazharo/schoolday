@@ -2798,6 +2798,7 @@
       "platform": "CI",
       "acceptance": "Approved reports and ready tasks selected; patch/test/PR; status tracks merge and release.",
       "evidence": [
+        "2026-12-26T03:42:54.000Z dot 447b224beafbf6187601256f293c310264154f65: Blocked before implementation. Migration 008 and meRoute support submitted/in_review/closed only. SD-033 support review and retention policy pending. Runner c037080 idle_issue_work selects ATGV issues, not Schoolday approvals. Need authorized reviewer and sanitized report-to-task handoff rules before AI selection. No private reports accessed. Planner tests passed. No report-to-release run or publication.",
         "2026-12-19: local synthetic planner tests proved the unfiltered automatic queue could previously select cross-platform or unknown-platform tasks that no platform runner accepted. All queue and explanation views now use the same explicit platform constraint; such tasks remain in manual planning. The current real tracker queue, release settings and workflow dispatch were unchanged.",
         "2026-12-19: a local 52-task shared-prerequisite fixture that timed out on the prior validator now completes, and cycles, missing IDs and malformed dependency lists still fail explicitly. Existing planner output, authorization and publication settings are unchanged.",
         "2026-12-19: a read-only task explanation lists all automatic runner eligibility blockers, including those on unfinished prerequisites. Synthetic fixtures cover all reasons and eligible selection; existing planning and queue outputs were verified unchanged outside the added explanation fields.",
@@ -2827,18 +2828,54 @@
       "execution": {
         "schema": 1,
         "taskId": "SD-034",
-        "startedAt": null,
+        "startedAt": "2026-12-26T03:41:17.000Z",
         "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-26T03:41:17.000Z",
+        "lastAttemptStartedAt": "2026-12-26T03:41:17.000Z",
+        "lastAttemptEndedAt": "2026-12-26T03:42:54.000Z",
+        "attemptStatus": "blocked",
+        "developmentPlan": {
+          "summary": "Trace approved reports and ready tasks through direct main and release evidence.",
+          "steps": [
+            "Verify approval authority and allowed fields",
+            "Bind selection to lease and tested source",
+            "Reconcile exact main and publication marker"
+          ],
+          "reviewedPaths": [
+            "apps/api/migrations/008-account-family-support.sql",
+            "apps/api/src/me.mjs",
+            "docs/reviewed-candidate-validation.md"
+          ],
+          "sourceCommit": "447b224beafbf6187601256f293c310264154f65"
+        },
+        "testPlan": {
+          "summary": "Synthetic approved and rejected reports, independent regression, lease and exact-main checks, matching and stale release markers. Blocked at approval contract. Only planner regressions ran."
+        },
         "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "447b224beafbf6187601256f293c310264154f65",
+            "recordedAt": "2026-12-26T03:42:54.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
         "latestTaskCommit": null,
         "appArea": "Feedback",
         "taskSummary": "AI fix pipeline and verified release tracking"
