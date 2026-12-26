@@ -3039,7 +3039,7 @@
       "area": "Games",
       "title": "Schoolday World replaces Tic-Tac-Toe; retain existing Chess",
       "priority": "P2",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-003",
         "SD-005",
@@ -3047,27 +3047,117 @@
       ],
       "platform": "all",
       "acceptance": "Superseded 3D scope by SD-090–SD-099; replace all visible Tic-Tac-Toe game entry points with Schoolday World once a playable offline MVP passes cross-platform acceptance; preserve historic game results and point ledger; retain Chess and other unrelated games. Reject new legacy Tic-Tac-Toe sessions after cutover while allowing safe completion of existing matches.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-26T00:45:00.000Z SD-039 source a3b48e6b11224dc5e7d2bfac1d2cbc2baf6f4c50 matched reviewed candidate 5a607d19a651c8c9c04022c0c32e47763763ee71 (7 jobs passed, run 51866415818). Authenticated Games entry, offline World play and restored checkpoint, Chess retention, opt-out rollback, rejection of new legacy games, existing invitations, completed matches, historic results and balance tested. Android default and cutover emulators both reopened the checkpoint. iOS simulator cutover and resource checks passed. Exact-main API 51869863496, PostgreSQL 51869863560, web 51869863487, Android and iOS 51869863478, release scheduler 51869863517 passed. Signalling 51869863519 and offline browsers 51869863525 passed (WebKit cache audit passed on retry). No live cutover, release authorization or physical-device acceptance."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationReview": "User requested replacement on 2026-12-16. Track new implementation under SD-090–SD-099; do not claim legacy replacement until acceptance passes.",
+      "implementationStatus": "completed",
+      "implementationReview": "Development acceptance passed at exact main a3b48e6b11224dc5e7d2bfac1d2cbc2baf6f4c50. Live rollout and physical devices not verified.",
       "execution": {
         "schema": 1,
         "taskId": "SD-039",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-25T23:43:43.000Z",
+        "endedAt": "2026-12-26T00:45:00.000Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-25T23:43:43.000Z",
+        "lastAttemptStartedAt": "2026-12-25T23:43:43.000Z",
+        "lastAttemptEndedAt": "2026-12-26T00:45:00.000Z",
+        "attemptStatus": "completed",
+        "developmentPlan": {
+          "summary": "Finish the reviewed World cutover without rewriting games or balances.",
+          "steps": [
+            "Review client packaging, rollback, service gates and legacy match completion",
+            "Resolve the Nexus launcher ANR with disposable Android framework images and bounded launcher and WebView checks on both ports",
+            "Verify the reviewed tree and integrate after cross-platform acceptance"
+          ],
+          "reviewedPaths": [
+            ".github/workflows/build-native.yml",
+            ".github/workflows/build-web.yml",
+            ".github/workflows/deploy-web.yml",
+            ".github/workflows/publish-android.yml",
+            ".github/workflows/publish-ios.yml",
+            ".gitignore",
+            "apps/android/app/build.gradle.kts",
+            "apps/android/app/src/androidTest/java/com/schoolday/app/WorldLabInstrumentation.java",
+            "apps/android/app/src/debug/java/com/schoolday/app/WorldLabActivity.java",
+            "apps/android/app/src/debug/java/com/schoolday/app/WorldLabRoutes.java",
+            "apps/android/app/src/main/AndroidManifest.xml",
+            "apps/android/app/src/main/java/com/schoolday/app/LiveGameCutoverPolicy.kt",
+            "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt",
+            "apps/android/app/src/main/java/com/schoolday/app/LiveTicTacToe.kt",
+            "apps/android/app/src/main/java/com/schoolday/app/OfflineWorldActivity.java",
+            "apps/android/app/src/main/java/com/schoolday/app/OfflineWorldRoutes.java",
+            "apps/android/app/src/test/java/com/schoolday/app/LiveGameCutoverPolicyTest.kt",
+            "apps/api/src/accounts.mjs",
+            "apps/api/src/activity-games.mjs",
+            "apps/api/src/server.mjs",
+            "apps/api/tests/activity-games-cutover.test.mjs",
+            "apps/api/tests/postgres.integration.mjs",
+            "apps/app/scripts/check-live-world.mjs",
+            "apps/app/scripts/check-offline-shell.mjs",
+            "apps/app/src/Games.tsx",
+            "apps/app/src/LiveTicTacToe.tsx",
+            "apps/app/src/gameCutoverPolicy.ts",
+            "apps/app/tests/game-cutover-policy.test.mts",
+            "apps/ios/Schoolday/LiveGameCutoverPolicy.swift",
+            "apps/ios/Schoolday/LiveSchooldayView.swift",
+            "apps/ios/Schoolday/OfflineWorldView.swift",
+            "apps/ios/SchooldayTests/LiveGameCutoverPolicyTests.swift",
+            "apps/ios/SchooldayTests/OfflineWorldTests.swift",
+            "apps/signalling/games.mjs",
+            "apps/signalling/server.mjs",
+            "apps/signalling/tests/games.test.mjs",
+            "docs/games.md",
+            "scripts/check-android-pilot-apks.sh",
+            "scripts/test-android-world-lab.sh",
+            "scripts/test-main-ci.py",
+            "scripts/test-native-pilot-scope.py",
+            "scripts/test-world-emulator-readiness.py",
+            "scripts/test-world-emulator.sh",
+            "scripts/wait-world-emulator-ready.sh"
+          ]
+        },
+        "testPlan": {
+          "platform": "all",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Synthetic signed-in web Games, local play and rollback, offline shell recovery",
+            "Android Games navigation, staged and unstaged variants, checkpoint reopen and package integrity",
+            "iOS offline simulator, cutover document, debug and release resources",
+            "API and PostgreSQL refusal, idempotency, historical balance and existing match completion",
+            "Chess relay and legacy gate",
+            "Reviewed and exact-main development CI"
+          ]
+        },
+        "testErrorLogs": [
+          "Previous reviewed run 51800587127 showed a Nexus launcher ANR. Both fresh emulator variants passed after the readiness fix.",
+          "WebKit worker cache audit timed out in 51869863525. The same source passed on retry."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "a3b48e6b11224dc5e7d2bfac1d2cbc2baf6f4c50",
+            "recordedAt": "2026-12-26T00:45:00.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "a3b48e6b11224dc5e7d2bfac1d2cbc2baf6f4c50",
         "appArea": "Games",
         "taskSummary": "Schoolday World replaces Tic-Tac-Toe; retain existing Chess"
       }
