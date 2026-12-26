@@ -33,3 +33,28 @@ SessionJoinsTest exercises the queue with real JVM AES-GCM and synthetic
 storage and keys. It does not exercise Android Keystore hardware or Compose.
 iOS already encrypts these intents in LiveRoomCache. Web groupJoinQueue
 uses account-scoped persistence and needs a separate key lifecycle review.
+
+## Private subject assessment results
+
+Android formerly stored local subject scores in session-hashed SharedPreferences
+without encryption. Scores now use their own per-session Keystore AES-GCM key
+and atomic file under noBackupFilesDir. A valid legacy score map is encrypted
+before removal; a lost key, corrupt file or failed write never falls back to
+plaintext. Logout retires that key, rejects late writes and removes the legacy
+score entry. The public practice questions are separate and not private scores.
+
+Web stores only AES-GCM envelopes with non-extractable Web Crypto keys in
+IndexedDB under the API/account/session-expiry scope, with the scope
+authenticated as associated data. The old owner-specific score map is migrated
+only on authenticated access; the older ambiguous cookie sentinel is never
+claimed. Concurrent changes use revision comparison; logout writes a
+session-scoped tombstone without the key or ciphertext, preventing delayed
+writes from resurrecting the record. Ordinary practice remains available if
+storage is denied, but the client shows that scores were not saved. The Web
+Crypto key is stored in the same browser origin: this protects a raw ciphertext
+copy, not a compromised browser profile, origin script or unlocked device.
+The expiry value is a local scope discriminator, not a new server authorization
+credential. iOS already uses the per-session encrypted LiveRoomCache and
+revokes it at sign-out; its assessment-specific synthetic regression covers
+that same path. This change neither persists restricted subgroup metadata
+nor establishes the complete SD-011 encryption and key lifecycle acceptance.

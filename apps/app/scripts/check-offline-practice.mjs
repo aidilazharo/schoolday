@@ -16,7 +16,7 @@ const profile=await mkdtemp(join(tmpdir(),'practice-'));
 const bundle=async pin=>(await build({
  stdin:{contents:`import React from 'react';import {createRoot} from 'react-dom/client';
  import {LiveLearn} from './src/LiveLearn';
- createRoot(document.body).render(<LiveLearn module="Quiz" account={location.pathname} token="cookie" request={async()=>{throw Error("Offline")}} onBack={()=>{}} onQuiz={()=>{}}/>);`,loader:'tsx',resolveDir:process.cwd()},
+ createRoot(document.body).render(<LiveLearn module="Quiz" account={location.pathname} assessmentScope={{base:"https://schoolday-fixture.invalid",account:location.pathname,expiresAt:4102444800000}} token="cookie" request={async()=>{throw Error("Offline")}} onBack={()=>{}} onQuiz={()=>{}}/>);`,loader:'tsx',resolveDir:process.cwd()},
  define:{'import.meta.env.VITE_SCHOOLDAY_API_URL':JSON.stringify(origin),'import.meta.env.VITE_SCHOOLDAY_QUIZ_SPKI':JSON.stringify(pin)},
  bundle:true,write:false,jsx:'automatic',
 })).outputFiles[0].text;

@@ -103,7 +103,9 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
  val prefs=remember(sessionKey){context.getSharedPreferences("assessment-"+sessionKey,android.content.Context.MODE_PRIVATE)}
  var pack by remember(token){mutableStateOf<JSONObject?>(try{JSONObject(prefs.getString("pack",null)?:"")}catch(_:Exception){null})}
  var progress by remember(token){mutableStateOf<JSONObject?>(null)}
- var scores by remember(token){mutableStateOf(try{JSONObject(prefs.getString("scores","{}")?:"{}")}catch(_:Exception){JSONObject()})}
+ var scoreError by remember(token){mutableStateOf("")}
+ var scores by remember(token){mutableStateOf(JSONObject())}
+ LaunchedEffect(token){try{scores=LiveAssessmentScores.read(context,token)}catch(_:Exception){scoreError="Saved assessment scores are unavailable on this device."}}
  var level by remember{mutableIntStateOf(1)}
  var subject by remember{mutableStateOf<String?>(null)}
  var general by remember{mutableStateOf(false)}
@@ -126,10 +128,11 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
    Text(if(n>0)"Accuracy: "+kotlin.math.round(100.0*(p?.optLong("correct")?:0)/n).toInt()+"%" else "Not attempted")
    StartupQuiz(token,embedded=true,onDone={general=false})
   }else if(active!=null){
-   key(level,active){SubjectAssessment(active,questions.filter{it.getString("subject")==active},onBack={subject=null},onComplete={score->scores=JSONObject(scores.toString()).put("$level:$active",score);prefs.edit().putString("scores",scores.toString()).apply()})}
+   key(level,active){SubjectAssessment(active,questions.filter{it.getString("subject")==active},onBack={subject=null},onComplete={score->scores=JSONObject(scores.toString()).put("$level:$active",score);try{scores=LiveAssessmentScores.save(context,token,"$level:$active",score);scoreError=""}catch(_:Exception){scoreError="This score was not saved on this device."}})}
   }else{
    TextButton(onClick=onBack){Text("‹ Learn")}
    Text("Assessments",style=MaterialTheme.typography.headlineSmall)
+   if(scoreError.isNotEmpty())Text(scoreError)
    OfflinePractice(sessionKey)
    val p=progress;val n=p?.optLong("attempts")?:0
    OutlinedButton(onClick={general=true},modifier=Modifier.fillMaxWidth()){Text("General knowledge quiz",modifier=Modifier.weight(1f));Text(if(n>0)kotlin.math.round(100.0*(p?.optLong("correct")?:0)/n).toInt().toString()+"%" else "—")}

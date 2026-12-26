@@ -471,3 +471,6 @@ try{
 // Run the isolated cold-restart registration/directory exercise on the same
 // non-live reviewed and exact-main web CI paths, not only in release builds.
 execFileSync(process.execPath,[fileURLToPath(new URL('./check-offline-catalogue-restart.mjs',import.meta.url))],{stdio:'inherit'});
+
+// Exercise private local assessment storage in the same non-live CI paths.
+execFileSync(process.execPath,[fileURLToPath(new URL('./check-assessment-account-scope.mjs',import.meta.url))],{stdio:'inherit'});

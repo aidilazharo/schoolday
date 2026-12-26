@@ -1,6 +1,7 @@
 import {OfflinePractice} from "./OfflinePractice";
-import {useEffect,useState} from 'react';
+import {useEffect,useRef,useState} from 'react';
 import {StartupQuiz} from './StartupQuiz';
+import {readAssessmentScores,saveAssessmentScore,type AssessmentScope} from './assessmentScoreStore';
 import type {LearnModule} from './liveModuleIds';
 export {learnModules} from './liveModuleIds';
 export type {LearnModule} from './liveModuleIds';
@@ -12,8 +13,8 @@ type Progress={attempts:number;correct:number;quizPoints:number;counts:{kind:str
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 const root='/v1/auth/learn';
 const label=(s:string)=>s.replaceAll('_',' ');
-export function LiveLearn({module,token,account,request,onBack,onQuiz}:{module:LearnModule;token:string;account:string;request:Request;onBack:()=>void;onQuiz:()=>void}){
- return module==='Quiz'?<AssessmentDashboard key={account} token={token} account={account} request={request} onBack={onBack} onQuiz={onQuiz}/>:<LearningRecords module={module} token={token} request={request} onBack={onBack}/>;
+export function LiveLearn({module,token,account,assessmentScope,request,onBack,onQuiz}:{module:LearnModule;token:string;account:string;assessmentScope:AssessmentScope;request:Request;onBack:()=>void;onQuiz:()=>void}){
+ return module==='Quiz'?<AssessmentDashboard key={JSON.stringify(assessmentScope)} token={token} account={account} assessmentScope={assessmentScope} request={request} onBack={onBack} onQuiz={onQuiz}/>:<LearningRecords module={module} token={token} request={request} onBack={onBack}/>;
 }
 function LearningRecords({module,token,request,onBack}:{module:Exclude<LearnModule,'Quiz'>;token:string;request:Request;onBack:()=>void}){
  const kind=module==='Grades'?null:kinds[module];
@@ -30,28 +31,24 @@ function LearningRecords({module,token,request,onBack}:{module:Exclude<LearnModu
 
 type SubjectQuestion={id:string;subject:string;prompt:string;options:{id:string;text:string}[];correctAnswer:string;explanation:string;minLevel:number;maxLevel:number};
 type SubjectPack={levels:{id:number;label:string;typicalAge:number}[];questions:SubjectQuestion[]};
-// The web token is a shared "cookie" sentinel, not an account identity.
-// The previous token-keyed cache cannot safely be assigned to any user.
-function assessmentScores(key:string):Record<string,number>{
- try{
-  const raw=JSON.parse(localStorage.getItem(key)||'{}');
-  if(raw&&typeof raw==='object'&&!Array.isArray(raw))return Object.fromEntries(
-   Object.entries(raw).filter(([,value])=>Number.isInteger(value)&&Number(value)>=0&&Number(value)<=100)
-  ) as Record<string,number>;
- }catch{/* Practice is available even without local storage. */}
- return {};
-}
-function AssessmentDashboard({token,account,request,onBack,onQuiz}:{token:string;account:string;request:Request;onBack:()=>void;onQuiz:()=>void}){
- const storageKey='schoolday.assessment.account.v2:'+encodeURIComponent(account);
- const [pack,setPack]=useState<SubjectPack|null>(null),[level,setLevel]=useState(1),[subject,setSubject]=useState<string|null>(null),[general,setGeneral]=useState(false),[scores,setScores]=useState(()=>assessmentScores(storageKey)),[progress,setProgress]=useState<Progress|null>(null);
+function AssessmentDashboard({token,account,assessmentScope,request,onBack,onQuiz}:{token:string;account:string;assessmentScope:AssessmentScope;request:Request;onBack:()=>void;onQuiz:()=>void}){
+ const [pack,setPack]=useState<SubjectPack|null>(null),[level,setLevel]=useState(1),[subject,setSubject]=useState<string|null>(null),[general,setGeneral]=useState(false),[scores,setScores]=useState<Record<string,number>>({}),[progress,setProgress]=useState<Progress|null>(null);
+ const [scoreReady,setScoreReady]=useState(false),[scoreError,setScoreError]=useState('');
+ const mounted=useRef(false),scoreRevision=useRef(0);
+ useEffect(()=>{mounted.current=true;let active=true;const revision=scoreRevision.current;void readAssessmentScores(assessmentScope).then(value=>{if(active&&revision===scoreRevision.current)setScores(value)}).catch(()=>{if(active)setScoreError('Saved assessment scores are unavailable on this device.')}).finally(()=>{if(active)setScoreReady(true)});return()=>{active=false;mounted.current=false}},[assessmentScope.base,assessmentScope.account,assessmentScope.expiresAt]);
+ function recordScore(key:string,score:number){
+  const revision=++scoreRevision.current;
+  setScores(old=>({...old,[key]:score}));
+  void saveAssessmentScore(assessmentScope,key,score).then(saved=>{if(mounted.current&&revision===scoreRevision.current){setScores(saved);setScoreError('')}}).catch(()=>{if(mounted.current&&revision===scoreRevision.current)setScoreError('This score was not saved on this device.')});
+ }
  useEffect(()=>{try{const cached=JSON.parse(localStorage.getItem('schoolday.subject-practice.pack')||'null');if(cached?.levels?.length&&cached?.questions?.length)setPack(cached)}catch{}},[]);
  useEffect(()=>{let active=true;let timer:number;const load=async()=>{try{const p=await request<SubjectPack>('/v1/quiz/subject-practice');if(active){setPack(p);try{localStorage.setItem('schoolday.subject-practice.pack',JSON.stringify(p))}catch{}}}catch{}try{const p=await request<Progress>(root+'/progress',undefined,token);if(active)setProgress(p)}catch{}finally{if(active)timer=window.setTimeout(load,20000)}};void load();return()=>{active=false;window.clearTimeout(timer)}},[token,request,general]);
  const questions=pack?.questions.filter(q=>q.minLevel<=level&&q.maxLevel>=level)??[];
  const subjects=[...new Set(questions.map(q=>q.subject))].sort();
  const generalScore=progress&&progress.attempts>0?Math.round(100*progress.correct/progress.attempts)+'%':'—';
  if(general)return <section className="live-card"><button type="button" onClick={()=>setGeneral(false)}>‹ Assessments</button><h2>General knowledge quiz</h2><p>Accuracy: {generalScore}</p><StartupQuiz token={token} request={request} embedded onDone={()=>setGeneral(false)}/></section>;
- if(subject)return <SubjectAssessment key={level+':'+subject} title={subject} questions={questions.filter(q=>q.subject===subject)} onBack={()=>setSubject(null)} onComplete={score=>{const next={...scores,[level+':'+subject]:score};setScores(next);try{localStorage.setItem(storageKey,JSON.stringify(next))}catch{}}}/>;
- return <section className="live-card"><button type="button" onClick={onBack}>‹ Learn</button><h2>Assessments</h2>{account&&<OfflinePractice account={"user:"+account}/>}<button className="live-assessment-row" onClick={()=>setGeneral(true)}><span>General knowledge quiz</span><strong>{generalScore}</strong></button><h3>School subject assessments</h3>{pack?<><label>Year / Form<select value={level} onChange={e=>setLevel(Number(e.target.value))}>{pack.levels.map(l=><option key={l.id} value={l.id}>{l.label} (age {l.typicalAge})</option>)}</select></label>{subjects.map(name=><button className="live-assessment-row" key={name} onClick={()=>setSubject(name)}><span>{name}</span><strong>{Number.isFinite(scores[level+':'+name])?scores[level+':'+name]+'%':'Not attempted'}</strong></button>)}</>:<p>Assessments will appear after the first sync.</p>}</section>;
+ if(subject)return <SubjectAssessment key={level+':'+subject} title={subject} questions={questions.filter(q=>q.subject===subject)} onBack={()=>setSubject(null)} onComplete={score=>recordScore(level+':'+subject,score)}/>;
+ return <section className="live-card"><button type="button" onClick={onBack}>‹ Learn</button><h2>Assessments</h2>{scoreError&&<p role="status">{scoreError}</p>}{account&&<OfflinePractice account={"user:"+account}/>}<button className="live-assessment-row" onClick={()=>setGeneral(true)}><span>General knowledge quiz</span><strong>{generalScore}</strong></button><h3>School subject assessments</h3>{pack?<><label>Year / Form<select value={level} onChange={e=>setLevel(Number(e.target.value))}>{pack.levels.map(l=><option key={l.id} value={l.id}>{l.label} (age {l.typicalAge})</option>)}</select></label>{subjects.map(name=><button className="live-assessment-row" key={name} disabled={!scoreReady} onClick={()=>setSubject(name)}><span>{name}</span><strong>{Number.isFinite(scores[level+':'+name])?scores[level+':'+name]+'%':'Not attempted'}</strong></button>)}</>:<p>Assessments will appear after the first sync.</p>}</section>;
 }
 function SubjectAssessment({title,questions,onBack,onComplete}:{title:string;questions:SubjectQuestion[];onBack:()=>void;onComplete:(score:number)=>void}){
  const [index,setIndex]=useState(0),[correct,setCorrect]=useState(0),[answer,setAnswer]=useState(''),[result,setResult]=useState<number|null>(null);

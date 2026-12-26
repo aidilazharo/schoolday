@@ -48,6 +48,18 @@ final class LiveMigrationTests: XCTestCase {
         }
         return root
     }
+    func testAssessmentScoresAreSessionScopedAndRetiredOnLogout() throws {
+        let root=try cacheRoot()
+        let keys=FixtureKeys().provider
+        let record="assessment-scores"
+        try LiveRoomCache.save(["1:Private subject":80],token:"assessment-a",key:record,base:root,keys:keys)
+        try LiveRoomCache.save(["1:Private subject":20],token:"assessment-b",key:record,base:root,keys:keys)
+        XCTAssertEqual(LiveRoomCache.load([String:Int].self,token:"assessment-a",key:record,base:root,keys:keys,maxAge:.infinity),["1:Private subject":80])
+        LiveRoomCache.clear(token:"assessment-a",base:root,keys:keys,revoke:true)
+        XCTAssertNil(LiveRoomCache.load([String:Int].self,token:"assessment-a",key:record,base:root,keys:keys,maxAge:.infinity))
+        XCTAssertThrowsError(try LiveRoomCache.save(["1:Private subject":99],token:"assessment-a",key:record,base:root,keys:keys))
+        XCTAssertEqual(LiveRoomCache.load([String:Int].self,token:"assessment-b",key:record,base:root,keys:keys,maxAge:.infinity),["1:Private subject":20])
+    }
     func testRoomCachePersistsIsolatesAndExpires() throws {
         let root=try cacheRoot()
         let keys=FixtureKeys().provider

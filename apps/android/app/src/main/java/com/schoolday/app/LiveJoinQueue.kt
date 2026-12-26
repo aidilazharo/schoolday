@@ -21,7 +21,7 @@ internal interface JoinStorage {
     fun retire(alias: String)
 }
 
-private class DeviceJoinStorage(private val root: File) : JoinStorage {
+internal class DeviceJoinStorage(private val root: File) : JoinStorage {
     private fun file(name: String) = AtomicFile(File(root, name))
     override fun read(name: String): ByteArray? {
         val target = file(name)
