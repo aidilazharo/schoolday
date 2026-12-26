@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "taskId": "SD-078",
+  "reviewedBase": "04d7061dc993d88e172ca27235d38c7a936649d9",
+  "changes": {
+    "apps/android/app/src/main/java/com/schoolday/app/InstitutionDirectoryCache.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "7acb42fe65b8963022dc9c8dc57ea9e034af9129"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "6994ac2be9681e4f7f0de6a2ecbd2511472764c8"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/InstitutionRooms.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "dfb4efee9cf2a37b0ff75d4b8d2d8f9ae933cdc0"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "bbf12088c61f6b955f2316ecc4e6e3fdef556fdc"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "5db9549d4a9583bcaa4397edc16e9d92bd60b094"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "cbe65068d4f0117f66ee82bd7bf71aae12f8ef59"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/InstitutionDirectoryCacheTest.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "f231a2e48e8d3dac46b44a3b902f3da46fa4ca30"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "ff54ce5ea13a9ac292ef4fdaf0185f7e99c0423e"
+      }
+    },
+    "apps/app/scripts/check-live-storage-coordination.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "94cabefbb93a25ae62a07be8df4a8b50de1eca46"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "ff474974c17cac660b34b2c39eec9043a0700e0a"
+      }
+    },
+    "apps/app/src/LiveApp.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "0b26cfd6f2a02786f732d8595c13b82dbba86b86"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "9ccbdef23f15c69eb632eccdb727b05f7a29443f"
+      }
+    },
+    "apps/app/src/institutionCache.ts": {
+      "before": {
+        "mode": "100644",
+        "blob": "fce42b6c85f2ea0c9ed7ca5396b1f244da7fe129"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "906ac69f5f388faf24a286c9157bf8232cfffe0c"
+      }
+    },
+    "apps/app/src/institutionCacheDirect.ts": {
+      "before": {
+        "mode": "100644",
+        "blob": "03b73012694a4e8c9bc109c9035ff24da92e36cb"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "7973cf1d26fe16ffc595f406d203595c3ee4d833"
+      }
+    },
+    "apps/app/src/institutionCacheTypes.ts": {
+      "before": {
+        "mode": "100644",
+        "blob": "d6039779a4d319a5957961b982b3e0f426761a11"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2f3067cd7f3f5b03a67fb2df29bedeb597196772"
+      }
+    },
+    "apps/app/tests/registration-institution-names.test.mts": {
+      "before": {
+        "mode": "100644",
+        "blob": "0701c8d665afb4d3cb7da71c3679e62619b59e6f"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2f4f487112adef727d3c45d6cc5a5964de28a8aa"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "231448335990913b7fcbce8ef670a4742a98a369"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b64932b5dfcc9a9d8437947864c436aee1f103c1"
+      }
+    },
+    "apps/ios/SchooldayTests/InstitutionDirectoryCacheTests.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "ce34578efd0fba53310416343bf91ab31df6a955"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e6bc31373548e908f6fba656d1b253d46731b823"
+      }
+    },
+    "docs/institution-subgroups-and-local-chat.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "4d64c889566ab573e2ed44f3894c93e40d12dd07"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "52272f7366913de59cc4cec48b6a858fbbeba305"
+      }
+    }
+  }
+}
