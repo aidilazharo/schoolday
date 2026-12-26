@@ -768,7 +768,8 @@
         "2026-12-23T16:21:52.865Z e11da2cd4616fbea78c60bae5e0688d72d45f4db Android Join now encrypts session-scoped requests, migrates validated legacy queues before replay, and retires the matching key and queue on reset. Three Kotlin/JVM tests passed with real AES-GCM and fixture file/key storage. Android notification and iOS SDK checks passed (5 + 7). Web tests 158/158 and pilot build passed. Chromium LiveApp reconnect showed one scoped join, durable acknowledgement and joined room. Exact-main API, database, web, Android, iOS and release scheduler checks passed. No Android UI, hardware Keystore, physical device or production testing.",
         "0cd99313a7aa29204974e567d0f35442849d54af · Web pending joins now use per-account and API origin non-exportable AES-GCM keys in IndexedDB, with authenticated scope, atomic v2 migration and scoped key retirement. This protects against plaintext record exposure and cross-account copying. Same-origin malicious scripts can still invoke stored keys. Android Keystore and iOS Keychain-backed encryption already exist. 158/158 web tests and production build passed. Chromium live storage (BroadcastChannel and fallback) verified migration, concurrent updates, copied record rejection, delayed encryption during reset and unrelated account preservation. Synthetic UI Join and reconnect verified durable acknowledgement and joined room. Initial f815453e83ebb0c7aef38b582e81945d314d5704 web CI failed because responsive-check read plaintext. Updated to independently decrypt, reject plaintext and verify the same expected IDs. Local Chromium 138 failed composer input. Chromium 141 with CI Playwright 1.56.1 passed all nine viewports and pilot build. Exact-main web, API, database, Android, iOS, release scheduler and offline Chromium, Firefox and WebKit checks passed. No live or device acceptance.",
         "local source commit bd9083387504df95f078b3bb5d82e844c3b8db68; independent server regression and web candidate CI passed: https://github.com/aidilazharo/schoolday/actions/runs/51408083750; code_pending.",
-        "Independent source review: bd90833 changed only a comment in liveStorageCoordination.ts. Exact web candidate CI 51408083750 did pass, but the comment neither encrypts sensitive records nor changes storage behavior. Web remains pending; earlier independently implemented browser and native work and historical test results are retained."
+        "Independent source review: bd90833 changed only a comment in liveStorageCoordination.ts. Exact web candidate CI 51408083750 did pass, but the comment neither encrypts sensitive records nor changes storage behavior. Web remains pending; earlier independently implemented browser and native work and historical test results are retained.",
+        "2026-12-26T00:55:47.000Z Dot on 1edf67a6369b20a0efd878f578f7d1c517dc15ab — Chromium check-assessment-account-scope.mjs passed two synthetic accounts, switch and reload. It explicitly requires the unowned cookie-era score to survive unchanged in plaintext. LiveLearn writes JSON and Android stores scores in session-hash preferences without an owner mapping after token rotation. iOS LiveRoomCache retires session keys. Need a disposition and recovery rule for orphaned legacy results before account-bound migration or purge. No source changes, native tests or completion claim."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
@@ -779,48 +780,26 @@
         "schema": 1,
         "taskId": "SD-011",
         "startedAt": "2026-12-20T23:12:36.948788+00:00",
-        "endedAt": null,
-        "attemptCount": 17,
+        "endedAt": "2026-12-26T00:55:47.000Z",
+        "attemptCount": 18,
         "attemptCountSince": "2026-12-20T23:12:36.948788+00:00",
-        "lastAttemptStartedAt": "2026-12-23T18:30:30.248439+00:00",
-        "lastAttemptEndedAt": "2026-12-23T18:38:36.200030+00:00",
-        "attemptStatus": "published",
+        "lastAttemptStartedAt": "2026-12-26T00:53:45.000Z",
+        "lastAttemptEndedAt": "2026-12-26T00:55:47.000Z",
+        "attemptStatus": "blocked",
         "developmentPlan": {
-          "summary": "Current code in `liveStorageCoordination.ts` and `demoStorageCoordination.ts` implements basic event broadcasting via `BroadcastChannel` and `localStorage` for coordination, but lacks the specific security controls required by task SD-011: encrypted local storage for sensitive records, a defined device key lifecycle, and purge tests. The existing implementation treats storage as unencrypted hints.",
+          "summary": "Protect offline records without losing unsynced work.",
           "steps": [
-            "Implement encryption layer (e.g., Web Crypto API) for sensitive records in IndexedDB/localStorage.",
-            "Define and implement device key generation, rotation, and secure storage lifecycle.",
-            "Add automated purge tests to verify key rotation and data sanitization.",
-            "Extend `liveStorageCoordination.ts` and `demoStorageCoordination.ts` to use encrypted channels for sensitive data."
-          ],
-          "reviewedPaths": [
-            "apps/app/src/liveStorageCoordination.ts",
-            "apps/app/src/demoStorageCoordination.ts"
-          ],
-          "sourceCommit": "c4b81783e7650af2d3782d507970365d610ae125",
-          "source": "ai_study",
-          "modelsUsed": [
-            {
-              "provider": "local AI",
-              "requestedId": "Qwen3.5-9B-Q4_K_M",
-              "reportedId": "Qwen3.5-9B-Q4_K_M"
-            }
-          ],
-          "attemptStartedAt": "2026-12-23T18:30:30.248439+00:00"
+            "Trace assessment, pending join, message and media lifetimes.",
+            "Resolve orphan ownership and recovery before destructive key retirement, then migrate authenticated records atomically."
+          ]
         },
         "testPlan": {
-          "platform": "web",
+          "platform": "all",
           "independentRegression": true,
-          "workflow": "codex-validation.yml",
           "requiredChecks": [
-            "Browser responsive checks",
-            "Verify exact candidate",
-            "Web unit tests and build"
-          ],
-          "suggestedChecks": [
-            "Verify sensitive records are encrypted at rest and cannot be read without the key.",
-            "Confirm keys are purged correctly upon device reset or user request.",
-            "Ensure `BroadcastChannel` and `localStorage` fallbacks do not leak plaintext sensitive data."
+            "Synthetic assessment UI switching and reload",
+            "Disk inspection and restart, revocation, stale writes, logout, scoped purge and key loss on three clients",
+            "Full builds and exact-main CI"
           ]
         },
         "testErrorLogs": [
@@ -859,13 +838,15 @@
             "testedCommit": "d596077b73f228cfef4f440db886cd70146f8320",
             "runId": null,
             "log": "schoolday-test-failures.jsonl"
-          }
+          },
+          "Chromium check-assessment-account-scope.mjs passed two synthetic accounts, switch and reload. It explicitly requires the unowned cookie-era score to survive unchanged in plaintext. LiveLearn writes JSON and Android stores scores in session-hash preferences without an owner mapping after token rotation. iOS LiveRoomCache retires session keys. Need a disposition and recovery rule for orphaned legacy results before account-bound migration or purge. No source changes, native tests or completion claim."
         ],
         "modelsUsed": [
           {
-            "provider": "local AI",
-            "requestedId": "Qwen3.5-9B-Q4_K_M",
-            "reportedId": "Qwen3.5-9B-Q4_K_M"
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
           }
         ],
         "modelHistory": [
@@ -988,12 +969,25 @@
                 "reportedId": "Qwen3.5-9B-Q4_K_M"
               }
             ]
+          },
+          {
+            "attempt": 18,
+            "sourceCommit": "1edf67a6369b20a0efd878f578f7d1c517dc15ab",
+            "recordedAt": "2026-12-26T00:55:47.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
         "latestTaskCommit": "bd9083387504df95f078b3bb5d82e844c3b8db68",
         "appArea": "Security",
         "taskSummary": "Encrypted local storage and key management",
-        "sourceCommit": "c4b81783e7650af2d3782d507970365d610ae125",
+        "sourceCommit": "1edf67a6369b20a0efd878f578f7d1c517dc15ab",
         "experienceLessonsUsed": 3
       },
       "autoImplementation": {
