@@ -140,6 +140,15 @@ async function checkOfflineKeyboard(page,name){
  await focus(skip,'Skip');
  await page.keyboard.press('Enter');
  const signIn=page.getByRole('heading',{name:'Sign in'});
+ // With an API configured, offline session validation deliberately preserves
+ // the saved-sign-in state rather than treating a network error as logout.
+ // Explicitly choose the accessible account switch before checking sign-in.
+ const anotherAccount=page.getByRole('button',{name:'Use another account',exact:true});
+ await signIn.or(anotherAccount).waitFor();
+ if(await anotherAccount.isVisible()){
+  await focus(anotherAccount,'Use another account');
+  await page.keyboard.press('Enter');
+ }
  await signIn.waitFor();
  assert.match(await signIn.ariaSnapshot(),/heading .*Sign in/);
  assert.equal(await email.count(),1,'Sign-in email must have one accessible label');

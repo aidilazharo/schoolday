@@ -16,6 +16,7 @@ def load(name, filename):
 gate = load("gate", "check-main-ci.py")
 iso = load("isolation", "check-release-isolation.py")
 deployment = load("deployment", "deploy-migrated.py")
+WorldEmulatorReadiness = load("world_emulator_readiness", "test-world-emulator-readiness.py").WorldEmulatorReadiness
 source = "a" * 40
 other = "b" * 40
 

@@ -4,6 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 env:
+  VITE_SCHOOLDAY_WORLD_CUTOVER: ${{ vars.SCHOOLDAY_WORLD_CUTOVER }}
   VITE_SCHOOLDAY_API_URL: https://api.schoolday.my
   SCHOOLDAY_WEB_PATH: /
 permissions:

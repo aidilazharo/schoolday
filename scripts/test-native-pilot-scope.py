@@ -115,15 +115,23 @@ def android_scoped_media_violations(manifest):
             problems.append('Broad Android storage mode: requestLegacyExternalStorage')
     return problems
 
-def android_world_preview_violations(manifest, variant):
+def android_world_preview_violations(manifest, variant, expected_cutover=None):
     # Match fully qualified and manifest-relative component names. An
     # alias may expose the preview even if the activity itself is private.
     def world_preview(component, attribute='name'):
         return component.get(ANDROID_ATTRIBUTE+attribute,'').rsplit('.',1)[-1]=='WorldLabActivity'
 
     problems=[]
+    cutover_activities=[]
     for app in manifest.findall('./application'):
         for activity in app.findall('./activity'):
+            if activity.get(ANDROID_ATTRIBUTE+'name','').rsplit('.',1)[-1]=='OfflineWorldActivity':
+                cutover_activities.append(activity)
+                if activity.get(ANDROID_ATTRIBUTE+'exported')!='false' or activity.findall('./intent-filter'):
+                    problems.append('Offline World activity must be private with no intent filters')
+                if activity.get(ANDROID_ATTRIBUTE+'enabled') not in ('true','false'):
+                    problems.append('Offline World activity needs explicit resolved activation')
+                continue
             if not world_preview(activity):
                 continue
             if variant=='release':
@@ -131,12 +139,18 @@ def android_world_preview_violations(manifest, variant):
             elif activity.get(ANDROID_ATTRIBUTE+'exported')!='false' or activity.findall('./intent-filter'):
                 problems.append('Debug World preview must be private and have no intent filters')
         for alias in app.findall('./activity-alias'):
+            if any(alias.get(ANDROID_ATTRIBUTE+attribute,'').rsplit('.',1)[-1]=='OfflineWorldActivity' for attribute in ('name','targetActivity')):
+                problems.append('Offline World activity must not have an alias')
+                continue
             if not (world_preview(alias) or world_preview(alias,'targetActivity')):
                 continue
             if variant=='release':
                 problems.append('Debug-only World preview activity alias is present in the release manifest')
             else:
                 problems.append('Debug World preview must not have an activity alias')
+    if expected_cutover is not None:
+        if len(cutover_activities)!=1 or cutover_activities[0].get(ANDROID_ATTRIBUTE+'enabled')!=expected_cutover:
+            problems.append('Offline World activity activation disagrees with the requested build mode')
     return problems
 
 def ios_entitlement_violations(entitlements):
@@ -168,8 +182,53 @@ class NativePilotScope(unittest.TestCase):
         self.assertFalse(any('WorldLab' in repr(element.attrib) for element in main_manifest.iter()))
         config=(ANDROID_ROOT.parent.parent/'build.gradle.kts').read_text()
         self.assertIn('sourceSets.getByName("debug").assets.srcDir(it)',config)
-        self.assertEqual(config.count('assets.srcDir(it)'),1)
+        self.assertEqual(config.count('assets.srcDir(it)'),2)
+        self.assertIn('if (worldCutover) worldLabAssets?.let { sourceSets.getByName("main").assets.srcDir(it) }',config)
+        self.assertIn('require(!worldCutover || worldLabAssets != null)',config)
+        activity=next(x for x in main_manifest.findall('./application/activity') if x.get(ANDROID_ATTRIBUTE+'name')=='.OfflineWorldActivity')
+        self.assertEqual(activity.get(ANDROID_ATTRIBUTE+'exported'),'false')
+        self.assertEqual(activity.get(ANDROID_ATTRIBUTE+'enabled'),'${schooldayWorldCutover}')
+        self.assertEqual(activity.findall('intent-filter'),[])
         self.assertFalse(any(ANDROID.rglob('WorldLab*')))
+
+    def test_offline_world_cutover_keeps_packaged_activity_private(self):
+        manifest=ET.fromstring('<manifest><application/></manifest>')
+        app=manifest.find('application')
+        activity=ET.SubElement(app,'activity',{
+            ANDROID_ATTRIBUTE+'name':'.OfflineWorldActivity',
+            ANDROID_ATTRIBUTE+'exported':'false',
+            ANDROID_ATTRIBUTE+'enabled':'true'
+        })
+        self.assertEqual(android_world_preview_violations(manifest,'release','true'),[])
+        self.assertTrue(android_world_preview_violations(manifest,'release','false'))
+        activity.set(ANDROID_ATTRIBUTE+'enabled','false')
+        self.assertEqual(android_world_preview_violations(manifest,'release'),[])
+        activity.set(ANDROID_ATTRIBUTE+'exported','true')
+        self.assertTrue(android_world_preview_violations(manifest,'release'))
+        activity.set(ANDROID_ATTRIBUTE+'exported','false')
+        activity.attrib.pop(ANDROID_ATTRIBUTE+'enabled')
+        self.assertTrue(android_world_preview_violations(manifest,'release'))
+        activity.set(ANDROID_ATTRIBUTE+'enabled','true')
+        ET.SubElement(app,'activity-alias',{ANDROID_ATTRIBUTE+'targetActivity':'.OfflineWorldActivity'})
+        self.assertTrue(android_world_preview_violations(manifest,'release'))
+
+    def test_offline_world_host_preserves_network_and_bridge_isolation(self):
+        android=(ANDROID/'OfflineWorldActivity.java').read_text()
+        for marker in ('setAllowFileAccess(false)','setAllowContentAccess(false)',
+                       'setBlockNetworkLoads(true)','MIXED_CONTENT_NEVER_ALLOW',
+                       'setJavaScriptCanOpenWindowsAutomatically(false)',
+                       'OfflineWorldRoutes.asset(request.getMethod()', '"404"' ):
+            if marker=='"404"':
+                self.assertIn('404, "Not Found"',android)
+            else:
+                self.assertIn(marker,android)
+        self.assertNotIn('addJavascriptInterface',android)
+        self.assertIn('BuildConfig.SCHOOLDAY_WORLD_CUTOVER && BuildConfig.OFFLINE_WORLD_STAGED',android)
+        ios=(IOS/'OfflineWorldView.swift').read_text()
+        self.assertIn('SchooldayWorldCutover',ios)
+        self.assertIn('action.request.url == document',ios)
+        self.assertIn('loadFileURL(document, allowingReadAccessTo: document)',ios)
+        self.assertNotIn('addScriptMessageHandler',ios)
 
     def test_android_exposes_only_live_activity_to_launch(self):
         manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml').getroot()
@@ -194,6 +253,7 @@ class NativePilotScope(unittest.TestCase):
 
     def test_android_variant_cli_keeps_world_preview_private_and_debug_only(self):
         manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml')
+        next(x for x in manifest.getroot().findall('./application/activity') if x.get(ANDROID_ATTRIBUTE+'name')=='.OfflineWorldActivity').set(ANDROID_ATTRIBUTE+'enabled','false')
         app=manifest.getroot().find('application')
         with tempfile.TemporaryDirectory() as directory:
             path=Path(directory)/'merged.xml'
@@ -225,6 +285,7 @@ class NativePilotScope(unittest.TestCase):
 
     def test_apk_wrapper_applies_the_selected_variant_guard(self):
         manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml')
+        next(x for x in manifest.getroot().findall('./application/activity') if x.get(ANDROID_ATTRIBUTE+'name')=='.OfflineWorldActivity').set(ANDROID_ATTRIBUTE+'enabled','false')
         with tempfile.TemporaryDirectory() as directory:
             fixture=Path(directory)
             scripts=fixture/'scripts'
@@ -244,7 +305,7 @@ class NativePilotScope(unittest.TestCase):
                 manifest.write(apk,encoding='utf-8')
                 return subprocess.run(
                     ['bash',str(scripts/'check-android-pilot-apks.sh'),variant],
-                    env={**os.environ,'ANDROID_HOME':str(sdk)},
+                    env={**os.environ,'ANDROID_HOME':str(sdk),'SCHOOLDAY_WORLD_CUTOVER':'false'},
                     capture_output=True,text=True,check=False
                 )
 
@@ -402,11 +463,14 @@ if __name__=='__main__':
     artifact.add_argument('--ios-entitlements',type=Path,help='Extracted iOS entitlement plist (XML or binary)')
     parser.add_argument('--android-variant',choices=['debug','release'],
                         help='Also validate the debug-only World preview boundary in this extracted manifest')
+    parser.add_argument('--android-world-cutover',choices=['true','false'],help='Require exact activation of the private packaged offline World activity')
     parser.add_argument('--android-scoped-media',action='store_true',
                         help='Check an extracted manifest for broad gallery or storage permissions')
     args,rest=parser.parse_known_args()
     if args.android_variant and not args.android_manifest:
         parser.error('--android-variant requires --android-manifest')
+    if args.android_world_cutover and not args.android_variant:
+        parser.error('--android-world-cutover requires --android-variant')
     if args.android_scoped_media and not args.android_manifest:
         parser.error('--android-scoped-media requires --android-manifest')
     if args.android_manifest:
@@ -416,7 +480,7 @@ if __name__=='__main__':
             parser.exit(1,'Cannot read Android manifest as XML.\n')
         problems=android_manifest_violations(manifest)
         if args.android_variant:
-            problems+=android_world_preview_violations(manifest,args.android_variant)
+            problems+=android_world_preview_violations(manifest,args.android_variant,args.android_world_cutover)
         if args.android_scoped_media:
             problems+=android_scoped_media_violations(manifest)
         if problems:

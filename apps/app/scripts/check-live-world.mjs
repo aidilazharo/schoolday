@@ -6,7 +6,7 @@ import {chromium} from 'playwright';
 const browser=await chromium.launch({executablePath:process.env.SCHOOLDAY_TEST_CHROMIUM,
  args:['--use-gl=angle','--use-angle=swiftshader','--enable-unsafe-swiftshader']});
 try {
- for(const enabled of [false,true]){
+ for(const [enabled,cutover] of [[false,false],[true,false],[true,true]]){
   const {outputFiles}=await build({
    stdin:{contents:`
     import {createRoot} from 'react-dom/client';
@@ -14,11 +14,11 @@ try {
     window.calls=[];
     async function request(path){
      window.calls.push(path);
-     return {balance:17,games:[{id:'12345678',result:'X',board:Array(9).fill('')}]};
+     return {balance:17,newGamesAllowed:!${cutover},games:[{id:'12345678',result:'X',board:Array(9).fill('')}]};
     }
     createRoot(document.body).render(<LiveTicTacToe token="fixture" request={request}/>);
    `,resolveDir:process.cwd(),loader:'tsx'},
-   define:{'import.meta.env.VITE_SCHOOLDAY_OFFLINE_WORLD':JSON.stringify(String(enabled))},
+   define:{'import.meta.env.VITE_SCHOOLDAY_OFFLINE_WORLD':JSON.stringify(String(enabled)),'import.meta.env.VITE_SCHOOLDAY_WORLD_CUTOVER':JSON.stringify(String(cutover))},
    bundle:true,write:false,outfile:'entry.js',jsx:'automatic',minify:true,
   });
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});
@@ -35,11 +35,11 @@ try {
    else await page.addScriptTag({content:file.text});
   }
   const history=page.getByLabel('My games');
-  await history.waitFor();
+  if(!cutover)await history.waitFor();
   const play=page.getByRole('button',{name:'Play Schoolday World offline'});
-  assert.equal(await play.count(),Number(enabled));
+  assert.equal(await play.count(),Number(enabled&&!cutover));
   if(enabled){
-   await play.tap();
+   if(!cutover)await play.tap();
    await page.getByText(/^WebGL [12]$/).waitFor();
    const move=page.getByRole('group',{name:'World movement controls'});
    const campus=page.getByLabel('Campus position');
@@ -62,10 +62,12 @@ try {
    await page.getByRole('group',{name:'World movement controls'}).waitFor();
    await page.setViewportSize({width:1180,height:820});
    assert.equal(await history.count(),0);
-   await page.getByRole('button',{name:'Back to Tic-tac-toe'}).tap();
+   await page.getByRole('button',{name:cutover?'Existing games and results':'Back to Tic-tac-toe'}).tap();
    await history.waitFor();
   }
   assert.match(await history.textContent(),/Completed/);
+  assert.equal(await page.getByRole('button',{name:'Create game'}).count(),Number(!cutover));
+  assert.equal(await page.getByRole('button',{name:'Join existing game'}).count(),1);
   assert.match(await page.locator('strong').first().textContent(),/17/);
   assert.ok(await page.evaluate(()=>window.calls.every(path=>path==='/v1/auth/games/tic/list')));
   assert.deepEqual(errors,[]);

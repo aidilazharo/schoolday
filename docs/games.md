@@ -120,3 +120,50 @@ Use Back to return to Tic-Tac-Toe. There is no match cutover.
   `apps/ios/Schoolday/OfflineWorld.html` before XcodeGen. The Debug view loads
   that file in WKWebView with read access limited to the document. Omit the file
   and regenerate to roll back. Keep the generated file out of release checkouts.
+
+## SD-039: coordinated offline World cutover
+
+The cutover is a separately controlled feature, default **off**. The same
+approved offline World bundle is available to the web client and, when staged,
+to Android and iOS signed builds. Existing private debug fixtures remain
+debug-only. The packaged Android activity is private, disabled without the
+opt-in, and uses the exact same restricted asset host; the iOS host loads only
+its self-contained bundled document, with no credential or networking bridge.
+
+### Non-live verification
+
+* Enable `VITE_SCHOOLDAY_WORLD_CUTOVER=true` for a disposable web build.
+  `node scripts/check-live-world.mjs` exercises the new World-first entry,
+  completed match history and balance, no new game button, and the pre-cutover
+  rollback case. The local Games lab still offers Chess (including the
+  graphics-failure fallback); it no longer offers new Tic-Tac-Toe games in
+  cutover mode.
+* Run the native development workflows. Android uses an explicitly staged
+  package and `SCHOOLDAY_WORLD_CUTOVER=true` in an additional disposable
+  emulator build, verifies both merged manifests and the exact unsigned
+  release assets. iOS stages the distinct `SchooldayWorldCutover.html` in an
+  additional simulator build, exercises the offline checkpoint again, and
+  checks the unsigned Release build contains the exact resource.
+* The API unit and migrated disposable PostgreSQL tests exercise the
+  `SCHOOLDAY_WORLD_CUTOVER=true` policy: a new legacy game ID cannot create a
+  row, owner retries of existing IDs are idempotent, pending invitations
+  can still be accepted, and authorized existing games can finish without
+  changing the historical activity point rules. The private demo signalling
+  test verifies a new legacy room is rejected and Chess remains available.
+
+### Release ordering and rollback (separate from development)
+
+Do not activate the cutover solely because a candidate exists. First verify
+the complete non-live test matrix and the existing release-isolation, schema
+and publication gates. Then the existing release pipelines can opt in to
+client packaging with repository variable `SCHOOLDAY_WORLD_CUTOVER=true`;
+the web build maps it to `VITE_SCHOOLDAY_WORLD_CUTOVER`. On other web hosts the
+same build variable must be supplied. The signed pipelines compare the
+packaged bytes against the locally generated assets; no new credentials are
+needed. Verify the supported clients have the new offline experience before
+enabling `SCHOOLDAY_WORLD_CUTOVER=true` on the API and private demo relay.
+Drain active ephemeral demo rooms before restarting their relay (the existing
+demo does not persist rooms across process restarts). Real historical API
+games and point records are never migrated, deleted or rewritten for cutover.
+A rollback disables the explicit opt-in and rebuilds the clients; it does not
+erase World checkpoints, match history or point balances.

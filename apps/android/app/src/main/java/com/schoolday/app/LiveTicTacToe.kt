@@ -29,13 +29,14 @@ import java.util.UUID
  var selected by remember(token){mutableStateOf("")}
  var code by remember(token){mutableStateOf("")}
  var pendingCreate by remember(token){mutableStateOf("")}
+ var newGamesAllowed by remember(token){mutableStateOf(false)}
  var balance by remember(token){mutableStateOf<Int?>(null)}
  var busy by remember{mutableStateOf(false)}
  var error by remember{mutableStateOf("")}
- suspend fun refresh(){try{val r=LiveTransport.request(root+"/list",token=token);if(!busy){val a=r.getJSONArray("games");games=(0 until a.length()).map{a.getJSONObject(it)};balance=r.getInt("balance")}}catch(e:CancellationException){throw e}catch(e:Exception){error=e.message?:"Unable to load games"}}
+ suspend fun refresh(){try{val r=LiveTransport.request(root+"/list",token=token);if(!busy){val a=r.getJSONArray("games");games=(0 until a.length()).map{a.getJSONObject(it)};balance=r.getInt("balance");newGamesAllowed=LiveGameCutoverPolicy.allowsNewLegacyGame(BuildConfig.SCHOOLDAY_WORLD_CUTOVER,if(r.has("newGamesAllowed")) (r.opt("newGamesAllowed") as? Boolean ?: false) else null)}}catch(e:CancellationException){throw e}catch(e:Exception){newGamesAllowed=false;error=e.message?:"Unable to load games"}}
  LaunchedEffect(token){while(true){if(!busy)refresh();delay(4000)}}
  fun act(action:String,id:String,index:Int?=null,revision:Int?=null){
-   if(busy)return
+   if(busy||(action=="create"&&!newGamesAllowed))return
    busy=true;error=""
    scope.launch{try{val payload=JSONObject().put("id",id);if(index!=null){payload.put("index",index);payload.put("revision",revision)}
      val r=LiveTransport.request(root+"/"+action,payload,token);val g=r.getJSONObject("game");games=listOf(g)+games.filter{it.getString("id")!=g.getString("id")};selected=g.getString("id");balance=r.getInt("balance");if(action=="create")pendingCreate=""
@@ -43,12 +44,12 @@ import java.util.UUID
  }
  val g=games.firstOrNull{it.optString("id")==selected}
  Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
-   Row(Modifier.fillMaxWidth().background(Color(0xFF1F335C),RoundedCornerShape(18.dp)).padding(18.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text("Tic-tac-toe",style=MaterialTheme.typography.headlineSmall,color=Color.White,fontWeight=FontWeight.Bold);Text("Challenge a friend",color=Color.White)};Column(horizontalAlignment=Alignment.CenterHorizontally){Text(balance?.toString()?:"—",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Activity pts",color=Color.White,fontSize=12.sp)}}
+   Row(Modifier.fillMaxWidth().background(Color(0xFF1F335C),RoundedCornerShape(18.dp)).padding(18.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(if(newGamesAllowed)"Tic-tac-toe" else "Existing Tic-tac-toe games",style=MaterialTheme.typography.headlineSmall,color=Color.White,fontWeight=FontWeight.Bold);Text(if(newGamesAllowed)"Challenge a friend" else "Finish matches or review results",color=Color.White)};Column(horizontalAlignment=Alignment.CenterHorizontally){Text(balance?.toString()?:"—",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Activity pts",color=Color.White,fontSize=12.sp)}}
    Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Win +1",color=Color(0xFF16803D));Text("Draw 0");Text("Lose −1",color=MaterialTheme.colorScheme.error)}
    Text("Activity points only. Purchased credits are never used.",style=MaterialTheme.typography.bodySmall)
-   Button(enabled=!busy,onClick={if(pendingCreate.isEmpty())pendingCreate=UUID.randomUUID().toString();act("create",pendingCreate)}){Text("Create game")}
+   if(newGamesAllowed)Button(enabled=!busy,onClick={if(pendingCreate.isEmpty())pendingCreate=UUID.randomUUID().toString();act("create",pendingCreate)}){Text("Create game")}
    OutlinedTextField(code,{code=it},label={Text("Invitation code")},singleLine=true,modifier=Modifier.fillMaxWidth())
-   Button(enabled=!busy&&code.isNotBlank(),onClick={act("join",code.trim().lowercase())}){Text("Join game")}
+   Button(enabled=!busy&&code.isNotBlank(),onClick={act("join",code.trim().lowercase())}){Text("Join existing game")}
    if(games.isNotEmpty())Text("My games")
    games.forEach{item->TextButton(onClick={selected=item.getString("id")}){Text((if(!item.isNull("result"))"Completed" else if(item.optBoolean("ready"))"In progress" else "Waiting")+" · "+item.getString("id").take(8))}}
    if(g!=null){

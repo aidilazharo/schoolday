@@ -822,10 +822,11 @@ internal fun ColumnScope.GamesMenu(
     staged: Boolean = BuildConfig.OFFLINE_WORLD_STAGED,
     legacy: @Composable ColumnScope.() -> Unit
 ) {
-    if (BuildConfig.DEBUG && BuildConfig.OFFLINE_WORLD_STAGED && staged) {
+    if ((BuildConfig.SCHOOLDAY_WORLD_CUTOVER || BuildConfig.DEBUG) && BuildConfig.OFFLINE_WORLD_STAGED && staged) {
         val context = LocalContext.current
         Button(onClick = {
-            context.startActivity(android.content.Intent().setClassName(context, "com.schoolday.app.WorldLabActivity"))
+            val target = if (BuildConfig.SCHOOLDAY_WORLD_CUTOVER) "com.schoolday.app.OfflineWorldActivity" else "com.schoolday.app.WorldLabActivity"
+            context.startActivity(android.content.Intent().setClassName(context, target))
         }) { Text("Play Schoolday World offline") }
     }
     legacy()

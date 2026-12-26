@@ -271,7 +271,7 @@ async function main({checkOnly=false}={}) {
       stage='account-routes';
       accountRoutes=createAccountRoutes({pool,secret:process.env.SCHOOLDAY_AUTH_SECRET,
         allowedEmails:service.registrationEmails,registrationEnabled:service.registrationEnabled,registrationMode:service.registrationMode,restrictLogin:service.restrictLogin,
-        messagingEnabled:service.messagingEnabled,institutionRoomsEnabled:service.institutionRoomsEnabled,directory:institutionDirectory,origins:service.origins,sendCode,storage,ownerExportEnabled:process.env.SCHOOLDAY_OWNER_EXPORT_ENABLED==='true',profileCopyEnabled:process.env.SCHOOLDAY_PRIVACY_PROFILE_COPY_ENABLED==='true',supportDiagnosticsEnabled:process.env.SCHOOLDAY_SUPPORT_DIAGNOSTICS_ENABLED==='true',classNoticeEnabled:process.env.SCHOOLDAY_CLASS_NOTICE_ENABLED==='true'});
+        messagingEnabled:service.messagingEnabled,institutionRoomsEnabled:service.institutionRoomsEnabled,directory:institutionDirectory,origins:service.origins,sendCode,storage,ownerExportEnabled:process.env.SCHOOLDAY_OWNER_EXPORT_ENABLED==='true',profileCopyEnabled:process.env.SCHOOLDAY_PRIVACY_PROFILE_COPY_ENABLED==='true',supportDiagnosticsEnabled:process.env.SCHOOLDAY_SUPPORT_DIAGNOSTICS_ENABLED==='true',classNoticeEnabled:process.env.SCHOOLDAY_CLASS_NOTICE_ENABLED==='true',worldCutover:process.env.SCHOOLDAY_WORLD_CUTOVER==='true'});
     }else if(checkOnly&&pool){
       stage='database-connectivity';await pool.query('SELECT 1');
     }

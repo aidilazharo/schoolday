@@ -1948,7 +1948,7 @@ private struct CommunityMembersView:View {
 private struct LiveTicGame:Decodable,Identifiable {
     let id:String;let board:[String];let turn:String;let result:String?;let revision:Int;let ready:Bool;let mark:String
 }
-private struct LiveTicList:Decodable {let games:[LiveTicGame];let balance:Int}
+private struct LiveTicList:Decodable {let games:[LiveTicGame];let balance:Int;let newGamesAllowed:Bool?}
 private struct LiveTicResponse:Decodable {let game:LiveTicGame;let balance:Int}
 private struct LiveTicTacToeView:View {
     let token:String
@@ -1958,6 +1958,7 @@ private struct LiveTicTacToeView:View {
     @State private var code=""
     @State private var pendingCreate=""
     @State private var busy=false
+    @State private var newGamesAllowed=false
     @State private var status=""
     private let root="/v1/auth/games/tic"
     private var game:LiveTicGame? {games.first{$0.id==selected}}
@@ -1968,13 +1969,13 @@ private struct LiveTicTacToeView:View {
     }
     var body:some View {
         Form {
-            Section("Tic-tac-toe") {
-                HStack(spacing:14){Image(systemName:"gamecontroller.fill").font(.system(size:32)).foregroundStyle(.white);VStack(alignment:.leading,spacing:5){Text("Tic-tac-toe").font(.title2.bold());Text("Challenge a friend").font(.subheadline)};Spacer();if let balance{VStack{Text("\(balance)").font(.title2.bold()).monospacedDigit();Text("Activity pts").font(.caption2)}}}.foregroundStyle(.white).padding(16).frame(maxWidth:.infinity).background(Color(red:0.12,green:0.20,blue:0.36).gradient,in:RoundedRectangle(cornerRadius:18))
+            Section(newGamesAllowed ? "Tic-tac-toe":"Existing Tic-tac-toe games") {
+                HStack(spacing:14){Image(systemName:"gamecontroller.fill").font(.system(size:32)).foregroundStyle(.white);VStack(alignment:.leading,spacing:5){Text(newGamesAllowed ? "Tic-tac-toe":"Existing Tic-tac-toe games").font(.title2.bold());Text(newGamesAllowed ? "Challenge a friend":"Finish matches or review results").font(.subheadline)};Spacer();if let balance{VStack{Text("\(balance)").font(.title2.bold()).monospacedDigit();Text("Activity pts").font(.caption2)}}}.foregroundStyle(.white).padding(16).frame(maxWidth:.infinity).background(Color(red:0.12,green:0.20,blue:0.36).gradient,in:RoundedRectangle(cornerRadius:18))
                 HStack{Label("Win +1",systemImage:"trophy.fill").foregroundStyle(.green);Spacer();Text("Draw 0");Spacer();Text("Lose −1").foregroundStyle(.red)}.font(.caption.weight(.semibold))
                 Text("Activity points only. Purchased credits are never used.").font(.caption).foregroundStyle(.secondary)
-                Button("Create game"){if pendingCreate.isEmpty{pendingCreate=UUID().uuidString.lowercased()};Task{await act("create",id:pendingCreate)}}.disabled(busy)
+                if newGamesAllowed {Button("Create game"){if pendingCreate.isEmpty{pendingCreate=UUID().uuidString.lowercased()};Task{await act("create",id:pendingCreate)}}.disabled(busy)}
                 TextField("Invitation code",text:$code).textInputAutocapitalization(.never).autocorrectionDisabled()
-                Button("Join game"){Task{await act("join",id:code.trimmingCharacters(in:.whitespacesAndNewlines).lowercased())}}.disabled(busy || code.isEmpty)
+                Button("Join existing game"){Task{await act("join",id:code.trimmingCharacters(in:.whitespacesAndNewlines).lowercased())}}.disabled(busy || code.isEmpty)
                 Picker("My games",selection:$selected){Text("Select a game").tag("");ForEach(games){g in Text((g.result != nil ? "Completed":g.ready ? "In progress":"Waiting")+" · "+String(g.id.prefix(8))).tag(g.id)}}
             }
             if let game {
@@ -1999,9 +2000,9 @@ private struct LiveTicTacToeView:View {
             if !status.isEmpty{Text(status).foregroundStyle(.secondary)}
         }.task(id:token){while !Task.isCancelled {if !busy{await refresh()};do{try await Task.sleep(nanoseconds:4_000_000_000)}catch{return}}}
     }
-    @MainActor private func refresh() async {do{let r:LiveTicList=try await liveRequest(root+"/list",token:token);if !Task.isCancelled && !busy{games=r.games;balance=r.balance}}catch{if !Task.isCancelled{status=error.localizedDescription}}}
+    @MainActor private func refresh() async {do{let r:LiveTicList=try await liveRequest(root+"/list",token:token);if !Task.isCancelled && !busy{games=r.games;balance=r.balance;newGamesAllowed=LiveGameCutoverPolicy.allowsNewLegacyGame(cutover:SchooldayWorldBundle.cutoverDocument != nil,capability:r.newGamesAllowed)}}catch{if !Task.isCancelled{newGamesAllowed=false;status=error.localizedDescription}}}
     @MainActor private func act(_ action:String,id:String,index:Int?=nil,revision:Int?=nil) async {
-        guard !busy else{return};busy=true;status="";defer{busy=false}
+        guard !busy,action != "create" || newGamesAllowed else{return};busy=true;status="";defer{busy=false}
         var payload:[String:Any]=["id":id];if let index,let revision{payload["index"]=index;payload["revision"]=revision}
         do{let r:LiveTicResponse=try await liveRequest(root+"/"+action,payload,token:token);games=[r.game]+games.filter{$0.id != r.game.id};selected=r.game.id;balance=r.balance;if action=="create"{pendingCreate=""}}
         catch{status=error.localizedDescription}

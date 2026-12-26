@@ -45,3 +45,6 @@ __pycache__/
 /apps/app/public/assets/institution-notification-sk.png
 /apps/app/public/assets/institution-notification-smk.png
 /apps/app/public/assets/institution-notification-um.png
+
+# Generated, opt-in offline World package (never commit).
+/apps/ios/Schoolday/SchooldayWorldCutover.html

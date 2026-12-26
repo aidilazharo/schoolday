@@ -565,8 +565,21 @@ test('welcome points granted once and concurrent tic-tac-toe winning moves settl
  assert.equal(await bal(a),101);assert.equal(await bal(b),99);
  const draw='ac1d0000-0000-4000-8000-000000000002';
  assert.equal((await call(root+'/create',{id:draw},a)).status,200);
- assert.equal((await call(root+'/join',{id:draw},b)).status,200);
- for(const [rev,index,token] of [[0,0,a],[1,1,b],[2,2,a],[3,4,b],[4,3,a],[5,5,b],[6,7,a],[7,6,b],[8,8,a]])assert.equal((await call(root+'/move',{id:draw,index,revision:rev},token)).status,200);
+ const cutoverRoutes=createAccountRoutes({pool,secret:'d'.repeat(64),registrationMode:'public',restrictLogin:false,sendCode:async(e,c)=>mail.set(e,c),worldCutover:true});
+ const cutoverServer=createApi({pool,accountRoutes:cutoverRoutes,registrationEnabled:true,registrationMode:'public',mode:'production'});
+ await new Promise(resolve=>cutoverServer.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{cutoverServer.closeAllConnections();await new Promise(resolve=>cutoverServer.close(resolve))});
+ async function afterCutover(path,data,token){const r=await fetch('http://127.0.0.1:'+cutoverServer.address().port+path,{method:data===undefined?'GET':'POST',headers:{...(data===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});return {status:r.status,data:await r.json()}}
+ const refused='ac1d0000-0000-4000-8000-000000000003';
+ assert.equal((await afterCutover(root+'/create',{id:refused},a)).status,410);
+ assert.equal((await pool.query('SELECT id FROM tic_tac_toe_games WHERE id=$1',[refused])).rowCount,0);
+ assert.equal((await afterCutover(root+'/create',{id:draw},a)).status,200);
+ assert.equal((await afterCutover(root+'/create',{id:draw},c)).status,404);
+ const history=await afterCutover(root+'/list',undefined,a);
+ assert.equal(history.status,200);assert.equal(history.data.newGamesAllowed,false);
+ assert.equal(history.data.games.find(g=>g.id===id).result,'X');assert.equal(history.data.balance,101);
+ assert.equal((await afterCutover(root+'/join',{id:draw},b)).status,200);
+ for(const [rev,index,token] of [[0,0,a],[1,1,b],[2,2,a],[3,4,b],[4,3,a],[5,5,b],[6,7,a],[7,6,b],[8,8,a]])assert.equal((await afterCutover(root+'/move',{id:draw,index,revision:rev},token)).status,200);
  assert.equal((await call(root+'/'+draw,undefined,a)).data.game.result,'draw');
  assert.equal(await bal(a),101);assert.equal(await bal(b),99);
  const login=await call('/v1/auth/login',{email:'tic-1@example.invalid'});

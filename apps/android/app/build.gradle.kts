@@ -15,14 +15,19 @@ val worldLabAssets = worldLabStage?.let { stage ->
         }) { "SCHOOLDAY_INTERNAL_WORLD_STAGE must point to a complete staged World lab package" }
     }
 }
+val worldCutover = providers.environmentVariable("SCHOOLDAY_WORLD_CUTOVER").orNull == "true"
+require(!worldCutover || worldLabAssets != null) { "World cutover requires a complete offline package" }
 android {
     sourceSets.getByName("androidTest").assets.srcDir("../../world-test")
-    worldLabAssets?.let { sourceSets.getByName("debug").assets.srcDir(it) }
+    if (worldCutover) worldLabAssets?.let { sourceSets.getByName("main").assets.srcDir(it) }
+    else worldLabAssets?.let { sourceSets.getByName("debug").assets.srcDir(it) }
     sourceSets.getByName("main").assets.srcDir(layout.buildDirectory.dir("generated/registrationCatalogue"))
     namespace = "com.schoolday.app"
     compileSdk = 36
     defaultConfig {
         buildConfigField("boolean", "OFFLINE_WORLD_STAGED", (worldLabAssets != null).toString())
+        buildConfigField("boolean", "SCHOOLDAY_WORLD_CUTOVER", worldCutover.toString())
+        manifestPlaceholders["schooldayWorldCutover"] = worldCutover.toString()
         if (worldLabAssets != null) testInstrumentationRunner = "com.schoolday.app.WorldLabInstrumentation"
         buildConfigField("boolean", "SCHOOLDAY_BILLING_SANDBOX", (providers.environmentVariable("SCHOOLDAY_BILLING_SANDBOX").orNull == "true").toString())
         applicationId = "com.schoolday.aidilazhar"

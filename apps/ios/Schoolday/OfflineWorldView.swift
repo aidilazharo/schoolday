@@ -1,4 +1,19 @@
 import SwiftUI
+import WebKit
+
+// The signed-build cutover is enabled only by an explicitly staged local resource.
+// Never load the existing debug-only preview resource in a release build.
+enum SchooldayWorldBundle {
+    static var cutoverDocument: URL? { Bundle.main.url(forResource: "SchooldayWorldCutover", withExtension: "html") }
+    static var document: URL? {
+        if let cutover = cutoverDocument { return cutover }
+        #if DEBUG
+        return Bundle.main.url(forResource: "OfflineWorld", withExtension: "html")
+        #else
+        return nil
+        #endif
+    }
+}
 
 struct GamesMenu<Legacy: View>: View {
     let legacy: () -> Legacy
@@ -6,10 +21,10 @@ struct GamesMenu<Legacy: View>: View {
     init(@ViewBuilder legacy: @escaping () -> Legacy) {
         self.legacy = legacy
     }
-    #if DEBUG
-    var stagedDocument = Bundle.main.url(forResource: "OfflineWorld", withExtension: "html")
+    var stagedDocument = SchooldayWorldBundle.document
     @State private var playing = false
 
+    #if DEBUG
     init(stagedDocument: URL?, @ViewBuilder legacy: @escaping () -> Legacy) {
         self.stagedDocument = stagedDocument
         self.legacy = legacy
@@ -18,7 +33,6 @@ struct GamesMenu<Legacy: View>: View {
 
     var body: some View {
         VStack {
-            #if DEBUG
             if let document = stagedDocument {
                 WorldLauncher { playing = true }
                     .fixedSize()
@@ -26,14 +40,10 @@ struct GamesMenu<Legacy: View>: View {
                         OfflineWorldView(document: document).navigationTitle("Schoolday World")
                     }
             }
-            #endif
             legacy()
         }
     }
 }
-
-#if DEBUG
-import WebKit
 
 final class WorldLaunchButton: UIButton {}
 
@@ -109,4 +119,3 @@ struct OfflineWorldView: UIViewRepresentable {
         view.navigationDelegate = nil
     }
 }
-#endif

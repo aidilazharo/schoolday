@@ -14,7 +14,7 @@ export async function activityBalance(db,id){
  return Number(r.total);
 }
 const view=(r,id)=>({id:r.id,board:r.board.split('').map(c=>c==='-'?'':c),turn:r.turn,result:r.result,revision:r.revision,ready:!!r.player_o,mark:r.player_x===id?'X':'O'});
-export async function activityRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock}){
+export async function activityRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,worldCutover=false}){
  const id=user.id;
  if(path==='/v1/auth/activity-points'){
    if(req.method!=='GET')fail(405,'Method not allowed');
@@ -27,7 +27,7 @@ export async function activityRoute({path,req,res,user,pool,one,body,transaction
  if(path===root+'/list'&&req.method==='GET'){
    await rate('tic:list:'+id,1200);
    const rows=(await pool.query('SELECT * FROM tic_tac_toe_games WHERE player_x=$1 OR player_o=$1 ORDER BY updated DESC,id LIMIT 30',[id])).rows;
-   return send(res,200,{games:rows.map(r=>view(r,id)),balance:await activityBalance(pool,id)});
+   return send(res,200,{games:rows.map(r=>view(r,id)),balance:await activityBalance(pool,id),newGamesAllowed:!worldCutover});
  }
  const match=new RegExp('^'+root+'/([0-9a-f-]{36})$').exec(path);
  if(match&&uuid.test(match[1])&&req.method==='GET'){
@@ -41,11 +41,14 @@ export async function activityRoute({path,req,res,user,pool,one,body,transaction
  if(typeof b.id!=='string'||!uuid.test(b.id))fail(400,'Invalid game code');
  await rate('tic:write:'+id,300);
  const r=await transaction(async db=>{
-   if(path===root+'/create'){
+   if(path===root+'/create'&&!worldCutover){
      await db.query('INSERT INTO tic_tac_toe_games(id,player_x,created,updated) VALUES($1,$2,$3,$3) ON CONFLICT(id) DO NOTHING',[b.id,id,clock()]);
    }
    const game=await one(db,'SELECT * FROM tic_tac_toe_games WHERE id=$1 FOR UPDATE',[b.id]);
-   if(!game)fail(404,'Game unavailable');
+   if(!game){
+     if(path===root+'/create'&&worldCutover)fail(410,'New Tic-tac-toe games are retired. Play Schoolday World instead.');
+     fail(404,'Game unavailable');
+   }
    if(path===root+'/join'){
      if(game.player_x===id)fail(400,'Share this code with a different registered player.');
      if(game.player_o===id)return game;

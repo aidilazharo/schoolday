@@ -64,6 +64,8 @@ jobs:
           node scripts/check-demo-worker-ui.mjs
           node scripts/check-demo-migration-ui.mjs
           node scripts/check-signed-quiz-checkpoint.mjs
+          node scripts/check-games-eligibility.mjs
+          node scripts/check-live-world.mjs
       - name: Verify chat history windows and deferred game bundle
         working-directory: apps/app
         run: |

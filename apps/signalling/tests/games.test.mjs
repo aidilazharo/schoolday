@@ -21,3 +21,15 @@ test('two private peers receive authoritative state',async t=>{
  let aa=next(a);join(a,0);assert.equal((await aa).ready,false);aa=next(a);let bb=next(b);join(b,1);assert.equal((await aa).ready,true);assert.equal((await bb).ready,true);
  aa=next(a);bb=next(b);a.send(JSON.stringify({type:'move',index:4,revision:0}));assert.equal((await aa).state.board[4],'X');assert.equal((await bb).state.board[4],'X');const closed=once(b,'close');a.close();await closed;
 });
+
+test('World cutover rejects a new tic room while preserving Chess relay',async t=>{
+ const origin='http://localhost:5173',relay=createRelay({origins:[origin],worldCutover:true});
+ relay.http.listen(0,'127.0.0.1');await once(relay.http,'listening');t.after(()=>relay.close());
+ const url='ws://127.0.0.1:'+relay.http.address().port+'/games';
+ const open=async()=>{const w=new WebSocket(url,{origin});await once(w,'open');t.after(()=>w.terminate());return w};
+ const a=await open(),next=async w=>JSON.parse((await once(w,'message'))[0].toString());
+ const rejection=next(a);a.send(JSON.stringify({type:'join',room:randomBytes(32).toString('hex'),game:'tic',seat:0}));
+ assert.equal((await rejection).type,'error');
+ const b=await open(),accepted=next(b);b.send(JSON.stringify({type:'join',room:randomBytes(32).toString('hex'),game:'chess',seat:0}));
+ const state=await accepted;assert.equal(state.type,'state');assert.equal(state.state.game,'chess');
+});

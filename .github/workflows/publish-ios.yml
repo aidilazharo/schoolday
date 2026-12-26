@@ -4,6 +4,7 @@ on:
     branches: [main]
   workflow_dispatch:
 env:
+  SCHOOLDAY_WORLD_CUTOVER: ${{ vars.SCHOOLDAY_WORLD_CUTOVER }}
   SCHOOLDAY_API_URL: ${{ vars.SCHOOLDAY_API_URL }}
   SCHOOLDAY_IOS_PUSH_ENABLED: ${{ vars.SCHOOLDAY_IOS_PUSH_ENABLED }}
 permissions:
@@ -65,6 +66,16 @@ jobs:
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
+      - uses: actions/setup-node@v4
+        if: env.SCHOOLDAY_WORLD_CUTOVER == 'true'
+        with:
+          node-version: '22'
+      - name: Stage opted-in offline World document
+        if: env.SCHOOLDAY_WORLD_CUTOVER == 'true'
+        working-directory: apps/app
+        run: |
+          npm install --no-audit --no-fund
+          node scripts/build-world-ios-document.mjs ../ios/Schoolday/SchooldayWorldCutover.html
       - name: Generate logos and Xcode project
         run: |
           python -m pip install -r scripts/logo-requirements.txt
@@ -89,6 +100,22 @@ jobs:
           SCHOOLDAY_IOS_COMMUNICATION_NOTIFICATIONS: ${{ vars.SCHOOLDAY_IOS_COMMUNICATION_NOTIFICATIONS }}
           APPLE_TEAM_ID: ${{ secrets.APPLE_TEAM_ID }}
         run: bash scripts/build-ios-signed.sh
+      - name: Verify signed IPA offline World assets
+        run: |
+          set -euo pipefail
+          ipas=(release-assets/*.ipa)
+          [[ ${#ipas[@]} == 1 ]]
+          python3 - "${ipas[0]}" "$SCHOOLDAY_WORLD_CUTOVER" <<'PYTHON'
+          import pathlib, sys, zipfile
+          with zipfile.ZipFile(sys.argv[1]) as archive:
+              files = [name for name in archive.namelist() if name.startswith("Payload/") and name.endswith(".app/SchooldayWorldCutover.html")]
+              if sys.argv[2] == "true":
+                  assert len(files) == 1
+                  assert archive.read(files[0]) == pathlib.Path("apps/ios/Schoolday/SchooldayWorldCutover.html").read_bytes()
+              else:
+                  assert not files
+              assert not any(name.endswith(".app/OfflineWorld.html") for name in archive.namelist())
+          PYTHON
       - uses: actions/upload-artifact@v4
         with:
           name: schoolday-ios-signed

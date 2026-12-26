@@ -15,5 +15,6 @@
                 <category android:name="android.intent.category.LAUNCHER"/>
             </intent-filter>
         </activity>
+        <activity android:name=".OfflineWorldActivity" android:exported="false" android:enabled="${schooldayWorldCutover}" />
     </application>
 </manifest>

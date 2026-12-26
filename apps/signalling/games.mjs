@@ -27,7 +27,7 @@ export function applyGame(s,seat,a){
  }
  s.revision++;return true;
 }
-export function attachGames(http,origins){
+export function attachGames(http,origins,{worldCutover=false}={}){
  const wss=new WebSocketServer({noServer:true,maxPayload:4096,perMessageDeflate:false}),rooms=new Map();
  const send=(ws,data)=>{if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(data))};
  const broadcast=r=>r.peers.forEach((ws,seat)=>send(ws,{type:'state',seat,ready:r.peers.filter(Boolean).length===2,state:snapshot(r.state)}));
@@ -48,6 +48,7 @@ export function attachGames(http,origins){
    if(!room){
     if(a.type!=='join'||typeof a.room!=='string'||!/^[a-f0-9]{64}$/.test(a.room)||!types.includes(a.game)||![0,1].includes(a.seat)){reject();return}
     const existing=rooms.get(a.room);
+    if(worldCutover&&a.game==='tic'&&!existing){reject();return}
     if(existing&&(existing.state.game!==a.game||existing.peers[a.seat])||!existing&&rooms.size>=100){reject();return}
     key=a.room;seat=a.seat;room=existing??{state:createGame(a.game),peers:[null,null],timer:null};
     if(!existing){const r=room;room.timer=setTimeout(()=>drop(key,r),1800000);rooms.set(key,room)}

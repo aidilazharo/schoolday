@@ -7,7 +7,7 @@ import WebKit
 final class OfflineWorldTests: XCTestCase {
     @MainActor
     func testBundledCheckpointSurvivesNewBrowser() async throws {
-        guard let document = Bundle.main.url(forResource: "OfflineWorld", withExtension: "html") else {
+        guard let document = SchooldayWorldBundle.document else {
             throw XCTSkip("Internal World document is absent in non-staged builds")
         }
         let url = try XCTUnwrap(Bundle(for: Self.self).url(forResource: "checkpoint", withExtension: "js"))

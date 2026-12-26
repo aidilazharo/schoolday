@@ -69,13 +69,21 @@ public final class WorldLabInstrumentation extends Instrumentation {
         Intent intent = new Intent(getTargetContext(), GamesFixtureActivity.class)
             .putExtra("staged", staged).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
         Activity menu = startActivitySync(intent);
-        ActivityMonitor monitor = addMonitor(WorldLabActivity.class.getName(), null, false);
+        ActivityMonitor monitor = addMonitor((BuildConfig.SCHOOLDAY_WORLD_CUTOVER ? OfflineWorldActivity.class : WorldLabActivity.class).getName(), null, false);
         try {
-            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(20);
+            // Wait for the fixture's own accessibility window after a cold boot.
+            // Do not tap system setup, permission, or keyguard windows.
+            long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(60);
+            String lastWindowPackage = "none";
+            String lastWindowClass = "none";
             boolean openedConnect = false, selectedGames = false;
             while (System.nanoTime() < deadline) {
                 Thread.sleep(150);
                 AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+                if (root == null) continue;
+                lastWindowPackage = String.valueOf(root.getPackageName());
+                lastWindowClass = String.valueOf(root.getClassName());
+                if (!getTargetContext().getPackageName().equals(lastWindowPackage)) continue;
                 if (!openedConnect) {
                     AccessibilityNodeInfo connect = find(root, "Connect");
                     if (connect != null && connect.isVisibleToUser()) {
@@ -97,12 +105,13 @@ public final class WorldLabInstrumentation extends Instrumentation {
                 }
                 while (play != null && !play.isClickable()) play = play.getParent();
                 if (play == null || !play.performAction(AccessibilityNodeInfo.ACTION_CLICK)) continue;
-                WorldLabActivity preview = (WorldLabActivity) monitor.waitForActivityWithTimeout(10000);
+                OfflineWorldActivity preview = (OfflineWorldActivity) monitor.waitForActivityWithTimeout(10000);
                 if (preview == null) throw new AssertionError("Games did not open World");
                 play(preview, driver, reopen);
                 return;
             }
-            throw new AssertionError("Games launcher timeout, Connect tapped=" + openedConnect + ", Games selected=" + selectedGames + ", staged=" + staged);
+            throw new AssertionError("Games launcher timeout, Connect tapped=" + openedConnect + ", Games selected=" + selectedGames + ", staged=" + staged
+                + ", window package=" + lastWindowPackage + ", class=" + lastWindowClass);
         } finally {
             removeMonitor(monitor);
             runOnMainSync(menu::finish);
@@ -110,7 +119,7 @@ public final class WorldLabInstrumentation extends Instrumentation {
         }
     }
 
-    private void play(WorldLabActivity preview, String driver, boolean reopen) throws Exception {
+    private void play(OfflineWorldActivity preview, String driver, boolean reopen) throws Exception {
         try {
             WebView web = preview.previewForTest();
             if (web == null) throw new AssertionError("World lab assets are not staged");

@@ -1,3 +1,4 @@
+import {gameChoicesFor,initialGameFor} from './gameCutoverPolicy';
 import {lazy,Suspense,useLayoutEffect,useRef,useState} from 'react';
 import {Chess,type Square} from 'chess.js';
 import {initial,localMove,worldSnapshot,type Action,type Game,type State} from './gameModel';
@@ -10,11 +11,13 @@ const titles:Record<Game,string>={world:'Schoolday World',chess:'Chess',tic:'Tic
 // Build-time rollback for the web lab only. Preserve the existing default
 // and local saved data. This is not a multiplayer or membership gate.
 const worldLabEnabled=import.meta.env.VITE_SCHOOLDAY_WORLD_LAB_ENABLED!=='false';
-const gameChoices:readonly Game[]=worldLabEnabled?['world','chess','tic']:['chess','tic'];
+const worldCutoverBuild=import.meta.env.VITE_SCHOOLDAY_WORLD_CUTOVER==='true';
+const gameChoices:readonly Game[]=gameChoicesFor(worldLabEnabled,worldCutoverBuild);
+const defaultGame:Game=initialGameFor(worldLabEnabled,worldCutoverBuild);
 const defaultEndpoint=import.meta.env.VITE_GAME_SIGNAL_URL||'';
 
 export function Games({adult}:{adult:boolean}){
- const [game,setGame]=useState<Game>('tic'),[online,setOnline]=useState(false),[state,setState]=useState<State>(()=>initial('tic'));
+ const [game,setGame]=useState<Game>(defaultGame),[online,setOnline]=useState(false),[state,setState]=useState<State>(()=>initial(defaultGame));
  const [seat,setSeat]=useState(0),[room,setRoom]=useState(''),[endpoint,setEndpoint]=useState(defaultEndpoint);
  const [joined,setJoined]=useState(false),[ready,setReady]=useState(false),[status,setStatus]=useState(''),[selected,setSelected]=useState<Square|null>(null),[promotion,setPromotion]=useState('q');
  const socket=useRef<WebSocket|null>(null),chess=useRef(new Chess()),current=useRef(state);

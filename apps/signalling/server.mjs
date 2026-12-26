@@ -6,14 +6,14 @@ import {pathToFileURL} from 'node:url';
 const MAX=65536;
 const ROOM_TTL=30*60*1000;
 // Pair capability is a development-only secret, not a Schoolday identity or authorization grant.
-export function createRelay({origins=['http://localhost:5173','http://127.0.0.1:5173'],maxRooms=100,maxClients=200,roomTtl=ROOM_TTL}={}){
+export function createRelay({origins=['http://localhost:5173','http://127.0.0.1:5173'],maxRooms=100,maxClients=200,roomTtl=ROOM_TTL,worldCutover=false}={}){
   const rooms=new Map();
   const allowed=new Set(origins);
   const http=createServer((req,res)=>{res.writeHead(req.url==='/health'?200:404,{'Content-Type':'text/plain','Cache-Control':'no-store'});res.end(req.url==='/health'?'ok':'not found')});
   const wss=new WebSocketServer({noServer:true,maxPayload:MAX,perMessageDeflate:false});
   const send=(ws,value)=>{if(ws?.readyState===WebSocket.OPEN)ws.send(JSON.stringify(value))};
   const drop=(key,room)=>{if(rooms.get(key)!==room)return;rooms.delete(key);clearTimeout(room.timer);for(const peer of Object.values(room.peers))peer.close(1000,'Session ended')};
-  const gameRelay=attachGames(http,allowed);
+  const gameRelay=attachGames(http,allowed,{worldCutover});
   http.on('upgrade',(req,socket,head)=>{
     if(req.url==='/games')return;
     if(req.url!=='/calls'||!allowed.has(req.headers.origin)||wss.clients.size>=maxClients){socket.write('HTTP/1.1 403 Forbidden\r\nConnection: close\r\n\r\n');socket.destroy();return}
@@ -52,6 +52,6 @@ export function createRelay({origins=['http://localhost:5173','http://127.0.0.1:
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
   const origins=(process.env.CALL_ORIGINS||'http://localhost:5173,http://127.0.0.1:5173').split(',').map(s=>s.trim()).filter(Boolean);
-  const relay=createRelay({origins});
+  const relay=createRelay({origins,worldCutover:process.env.SCHOOLDAY_WORLD_CUTOVER==='true'});
   relay.http.listen(Number(process.env.PORT||8788),process.env.HOST||'127.0.0.1',()=>console.log('Schoolday development signalling ready'));
 }
