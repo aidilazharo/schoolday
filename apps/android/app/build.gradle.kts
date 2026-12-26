@@ -25,6 +25,9 @@ android {
     namespace = "com.schoolday.app"
     compileSdk = 36
     defaultConfig {
+        val quizPin = providers.environmentVariable("SCHOOLDAY_QUIZ_SPKI").orElse("").get()
+        require(quizPin.isEmpty() || quizPin.matches(Regex("MCowBQYDK2VwAyEA[A-Za-z0-9+/]{43}=")))
+        buildConfigField("String", "QUIZ_SPKI", "\"$quizPin\"")
         buildConfigField("boolean", "OFFLINE_WORLD_STAGED", (worldLabAssets != null).toString())
         buildConfigField("boolean", "SCHOOLDAY_WORLD_CUTOVER", worldCutover.toString())
         manifestPlaceholders["schooldayWorldCutover"] = worldCutover.toString()
@@ -77,6 +80,7 @@ android {
 tasks.named("preBuild").configure { dependsOn(registrationCatalogue) }
 kotlin { jvmToolchain(17) }
 dependencies {
+    implementation("com.google.crypto.tink:tink-android:1.16.0")
     implementation(platform("androidx.compose:compose-bom:2025.04.01"))
     implementation("androidx.activity:activity-compose:1.10.1")
     implementation("androidx.compose.material3:material3")

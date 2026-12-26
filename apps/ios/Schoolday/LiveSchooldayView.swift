@@ -542,6 +542,14 @@ struct LiveSchooldayView: View {
                         }
                     }
                 }
+                if session == nil && !PracticeVault.pin.isEmpty {
+                    Section {
+                        DisclosureGroup("Public offline practice on this device") {
+                            Text("Anyone using this device can open these downloads. Account downloads stay separate.")
+                            OfflinePractice(token:"public-device")
+                        }
+                    }
+                }
                 if restoring && session == nil { Section { Text("Checking your saved sign-in…"); Button("Use another account") { LiveSessionStore.clear();restoring=false } } }
                 if serviceError { Section { Text("Unable to check account service availability."); Button("Retry connection") { Task { await refreshService() } } } }
                 if let service, !authReady { Section { Text(service.capabilities.accountAuthentication ? "Authentication dependencies are unavailable." : "Account authentication is temporarily unavailable.").font(.caption); Button("Retry connection") { Task { await refreshService() } }.disabled(checkingService) } }
@@ -3257,6 +3265,7 @@ private struct AssessmentDashboard:View {
             }else{
                 Form{
                     Section{Button("‹ Learn",action:onBack);Text("Assessments").font(.title2.bold())}
+                    OfflinePractice(token:"user:"+token).id(token)
                     Section{
                         Button{general=true}label:{HStack{Text("General knowledge quiz");Spacer();Text(progress.flatMap{$0.attempts>0 ? Int((100*Double($0.correct)/Double($0.attempts)).rounded()):nil}.map{String($0)+"%"} ?? "—").foregroundStyle(.secondary);Image(systemName:"chevron.right").font(.caption)}}
                     }

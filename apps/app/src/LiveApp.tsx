@@ -5,6 +5,7 @@ import {startSessionRechecks,startupStatusDelay} from './session-recheck';
 import {matchesRegistrationInstitution,registrationInstitutionName,registrationInstitutionOptions} from './registrationInstitutionNames';
 import {PrivateChatWindow,type ChatLine} from './PrivateChatWindow';
 import {useMemo,useState,useEffect,useRef,lazy,Suspense} from 'react';
+import {OfflinePractice} from './OfflinePractice';
 import {LiveConnect} from './LiveConnect';
 import {LiveRoomCalls} from './LiveRoomCalls';
 import {LivePanelBoundary} from './LivePanelBoundary';
@@ -408,6 +409,7 @@ export function LiveApp(){
  {base&&serviceError&&<section className="live-card"><p role="alert">Unable to check account service availability. Try again shortly.</p><button disabled={checking} onClick={()=>void refreshService()}>Retry connection</button></section>}
  {service&&!authReady&&<section className="live-card"><p role="status">{service.capabilities.accountAuthentication?'Authentication dependencies are unavailable.':'Account authentication is temporarily unavailable.'}</p><button disabled={checking} onClick={()=>void refreshService()}>Retry connection</button></section>}
  {service?.capabilities.accountAuthentication&&!service.capabilities.accountRegistration&&<p role="status">New registrations are currently closed. Existing users can sign in.</p>}
+ {!session&&import.meta.env.VITE_SCHOOLDAY_QUIZ_SPKI&&<details className="live-card"><summary>Public offline practice on this device</summary><p>Anyone using this device can open these downloads. Account downloads stay separate.</p><OfflinePractice account="public-device"/></details>}
  {restoring&&!session?<section className="live-card"><p role="status">Checking your saved sign-in…</p><button type="button" onClick={()=>{sessionResults.invalidate();setRestoring(false)}}>Use another account</button></section>:!session?<section className="live-card"><div aria-label="Schoolday" style={{fontFamily:"Georgia,serif",fontStyle:"italic",fontWeight:900,fontSize:"2.5rem",letterSpacing:"-0.08em",textAlign:"center",color:"currentColor",margin:"12px 0"}}>Schoolday</div><h1>{tr(register?'Register':'Sign in')}</h1><label>{tr('Language')}<select value={authLanguage} onChange={e=>{setAuthLanguage(e.target.value);try{localStorage.setItem('schoolday.auth.language',e.target.value)}catch{}}}>{registrationLanguages.map(([id,label])=><option key={id} value={id}>{label}</option>)}</select></label>
  {qrLogin?<WebDeviceLogin request={api} enabled={service?.capabilities.deviceLink===true&&authReady} onExit={()=>{sessionResults.invalidate();setQrLogin(false)}} onSignedIn={async expectedEmail=>{
   if(!qrScope.current.enabled||!qrScope.current.mode)throw Error('Device linking unavailable');

@@ -130,6 +130,7 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
   }else{
    TextButton(onClick=onBack){Text("‹ Learn")}
    Text("Assessments",style=MaterialTheme.typography.headlineSmall)
+   OfflinePractice(sessionKey)
    val p=progress;val n=p?.optLong("attempts")?:0
    OutlinedButton(onClick={general=true},modifier=Modifier.fillMaxWidth()){Text("General knowledge quiz",modifier=Modifier.weight(1f));Text(if(n>0)kotlin.math.round(100.0*(p?.optLong("correct")?:0)/n).toInt().toString()+"%" else "—")}
    pack?.let{v->

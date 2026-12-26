@@ -4,7 +4,53 @@ The production-style Node build signs the exact manifest bytes with the existing
 
 `apps/api/tests/signed-offline-quiz.test.mjs` runs the actual content builder and Node HTTP service on localhost with disposable fictional JSON and ephemeral test keys. It checks the signed-content gate, cache headers, known-pin success, unknown key rejection, changed manifest, changed or truncated bytes, a signed payload with invalid schema or identity, valid-but-older replay, same-version substitution and retention of the previous complete build after a validation failure. The test-only reference reader is not used by any app or production route. Run `npm test` from `apps/api` or `node --test tests/signed-offline-quiz.test.mjs` there.
 
-**Still open:** authoritative client pins and rotation on web/Android/iOS, authoritative expiry and clock policy for deployed manifests (the default remains v1 without expiry), durable per-catalog high-water marks, offline transactional migration under SD-009, and cross-platform acceptance. HTTP TTL is not signed expiry. The separate non-rewarded quick/subject practice endpoints are not inputs to this signed-content contract. The legacy Cloudflare development/static Worker is a different deployment path and is not validated by the localhost Node fixture; its signed capability/asset behavior should be reviewed separately before production trust. This test does not change any signer, deployment, key, runtime capability, client cache, or points policy.
+## Development clients
+
+Learn → Assessments on web, Android and iOS offers the four public practice
+catalogues when configured. The sign-in screen also has a separate, explicitly
+public device library so a cold offline launch does not require cached account
+authorization. Select that library before disconnecting to make public copies.
+Account downloads never surface in that library. The web account namespace uses
+the authenticated account identifier (the cookie sentinel is shared). Native
+downloads use session-scoped hashes and become unavailable on session replacement.
+No answer, identity or credential is sent to the content service by the quiz UI.
+No scores, rewards, paid entitlements or private assessment feeds are involved.
+
+For an authorized build only, supply the standard padded base64 DER Ed25519
+public SPKI in VITE_SCHOOLDAY_QUIZ_SPKI on web, SCHOOLDAY_QUIZ_SPKI in the
+Android build environment or the iOS Xcode build setting. Configure the matching
+VITE_SCHOOLDAY_API_URL or SCHOOLDAY_API_URL as a bare HTTPS origin. No pin is
+provided. Rotation requires a new build with the replacement pin and a new
+signed download. Old signatures fail under the replacement pin. A new
+signature cannot lower the stored version or policy or replace immutable
+same-version bytes. Never embed signing secrets or use fixture keys in releases.
+
+Downloads use fixed paths, reject redirects and cap input sizes. Only signed
+v2 manifests with an absolute future deadline are accepted. The device's UTC
+clock is checked on download, reopening and answer submission. Setting a device
+clock back or deleting local application storage is outside this local guarantee.
+The clients never promote unsigned subject practice data, demo quiz tables or
+legacy scores into signed evidence. Installation adds an isolated store beside
+those records. A catalogue upgrade migrates the validated package and rollback
+checkpoint in one IndexedDB transaction, Android AtomicFile write or serialized
+iOS atomic replacement. A failed verification leaves the previous version in
+place. Damaged payloads can be replaced by a newly verified download meeting
+the retained checkpoint. Storage is local and subject to device eviction.
+
+## Non-live regression
+
+Run node scripts/check-offline-practice.mjs from apps/app with Playwright
+and Chromium installed. This bundles the actual Learn assessment UI with an
+ephemeral test key, intercepts requests on fictional origins, exercises an
+upgrade and rejected updates, restarts Chromium, corrupts the persisted
+payload, verifies recovery and tests account isolation and pin replacement.
+Run node scripts/check-signed-quiz-checkpoint.mjs for transaction abort and
+two-tab contention. Native PracticeVaultTest and OfflinePracticeTests generate
+their own disposable keys in the test process. No test pin is checked in.
+
+## Earlier isolated verification work
+
+The following notes describe the precursor harnesses before dashboard integration.
 
 An isolated web candidate, `apps/app/src/signedQuizVerification.ts`, verifies
 exact downloaded bytes with Web Crypto and an explicit independently supplied
@@ -76,7 +122,4 @@ servers can still serve expired bytes, so consumers must enforce expiry on
 download and offline reads. Rebuild with an authorized new deadline before
 expiry. No deployment setting or trust pin is supplied by this change.
 
-Leave this unset for v1 compatibility until web, Android and iOS have approved
-pins, clock handling and migration support. Neither native client currently
-consumes this signed manifest. Web verification supports v2 with explicit pins,
-but production downloads remain unwired.
+Production activation, release pin approval, clock policy and rollout remain separate.

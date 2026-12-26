@@ -378,6 +378,14 @@ import java.util.UUID
         if(capabilities!=null&&!authReady){Text(if(capabilities?.optBoolean("accountAuthentication")==true)"Authentication dependencies are unavailable." else "Account authentication is temporarily unavailable.");TextButton(onClick={scope.launch{refreshService()}},enabled=!checking){Text("Retry connection")}}
         if(capabilities?.optBoolean("accountAuthentication")==true&&capabilities?.optBoolean("accountRegistration")==false)Text("New registrations are currently closed. Existing users can sign in.")
         val s=session
+        if(s==null && BuildConfig.QUIZ_SPKI.isNotBlank()){
+            var publicPractice by remember{mutableStateOf(false)}
+            TextButton(onClick={publicPractice=!publicPractice}){Text("Public offline practice on this device")}
+            if(publicPractice){
+                Text("Anyone using this device can open these downloads. Account downloads stay separate.")
+                OfflinePractice("public-device")
+            }
+        }
         if(restoring&&s==null){Text("Checking your saved sign-in…");TextButton(onClick={LiveSessionStore.clear(context);restoring=false}){Text("Use another account")}}
         else if(s==null){
             Text("Schoolday",style=MaterialTheme.typography.displaySmall.copy(fontFamily=androidx.compose.ui.text.font.FontFamily.Serif,fontStyle=androidx.compose.ui.text.font.FontStyle.Italic,fontWeight=androidx.compose.ui.text.font.FontWeight.Black),modifier=Modifier.align(Alignment.CenterHorizontally))
