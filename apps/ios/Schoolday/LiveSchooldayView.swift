@@ -1769,16 +1769,20 @@ struct PublicInstitutionPack:Codable {
         schemaVersion==1 && country=="MY" && version.range(of:"^[a-f0-9]{16}$",options:.regularExpression) != nil &&
         ["featured-only","bundled-snapshot","imported-snapshot"].contains(coverage) && (1...31000).contains(institutions.count) &&
         Set(institutions.map(\.id)).count==institutions.count && institutions.allSatisfy{item in
-            item.id.range(of:"^[a-zA-Z0-9_-]{1,100}$",options:.regularExpression) != nil && !item.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && item.name.count<=160 &&
+            item.id.range(of:"^[a-zA-Z0-9_-]{1,100}$",options:.regularExpression) != nil && !item.name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty && item.name.utf16.count<=160 && [item.state,item.code,item.canonicalName].allSatisfy{$0.map{$0.utf16.count<=160} ?? true} &&
             ["school","university","college","kindergarten"].contains(item.kind) && ["primary","secondary","higher","preschool","other"].contains(item.level)
         }
     }
 }
-struct InstitutionDirectorySnapshot:Codable {let pack:PublicInstitutionPack;let checkedAt:Date}
+struct InstitutionDirectorySnapshot:Codable {
+    let pack:PublicInstitutionPack;let checkedAt:Date;let commitId:UUID?
+    init(pack:PublicInstitutionPack,checkedAt:Date,commitId:UUID?=nil){self.pack=pack;self.checkedAt=checkedAt;self.commitId=commitId}
+}
 private struct InstitutionDirectoryUnchanged:Decodable {let unchanged:Bool;let version:String}
 enum InstitutionDirectoryCache {
     // Search only. No synthetic server version or freshness timestamp.
     private static let bundled = RegistrationPresentation.bundledInstitutions()
+    private static let cacheLock=NSLock()
     static func searchable(_ pack:PublicInstitutionPack?) -> [PublicInstitution] {
         guard let pack else { return bundled }
         if pack.coverage != "featured-only" { return pack.institutions }
@@ -1795,8 +1799,35 @@ enum InstitutionDirectoryCache {
         return read(from:url)
     }
     static func read(from url:URL) -> InstitutionDirectorySnapshot? {
-        guard let data=try? Data(contentsOf:url),data.count<=20*1024*1024,let snapshot=try? JSONDecoder().decode(InstitutionDirectorySnapshot.self,from:data),snapshot.pack.valid else{return nil}
+        cacheLock.lock();defer{cacheLock.unlock()}
+        return readLocked(from:url)
+    }
+    private static func encode(_ snapshot:InstitutionDirectorySnapshot) throws -> Data {
+        let encoder=JSONEncoder();encoder.outputFormatting=[.sortedKeys]
+        let data=try encoder.encode(snapshot)
+        guard data.count<=20*1024*1024 else{throw LiveError(text:"Catalogue too large.")}
+        return data
+    }
+    private static func readLocked(from url:URL) -> InstitutionDirectorySnapshot? {
+        guard let data=try? Data(contentsOf:url) else{return nil}
+        guard data.count<=20*1024*1024,let snapshot=try? JSONDecoder().decode(InstitutionDirectorySnapshot.self,from:data),snapshot.pack.valid,snapshot.checkedAt.timeIntervalSinceReferenceDate.isFinite else{try? FileManager.default.removeItem(at:url);return nil}
+        // Codable projects documented fields. Rewrite legacy raw cache bytes,
+        // not merely the in-memory value, preserving its revision and freshness.
+        do{let clean=try encode(snapshot);if clean != data{try clean.write(to:url,options:.atomic)}}catch{try? FileManager.default.removeItem(at:url)}
         return snapshot
+    }
+    static func commit(_ next:PublicInstitutionPack,observed:InstitutionDirectorySnapshot?,to url:URL,now:Date=Date()) throws -> (PublicInstitutionPack,Bool) {
+        guard next.valid,now.timeIntervalSinceReferenceDate.isFinite else{throw LiveError(text:"Invalid catalogue.")}
+        cacheLock.lock();defer{cacheLock.unlock()}
+        let current=readLocked(from:url)
+        let stale:Bool
+        if let current {stale=observed?.pack.version != current.pack.version || observed?.checkedAt != current.checkedAt || observed?.commitId != current.commitId}
+        else{stale=observed != nil}
+        let downgrade=current != nil && current?.pack.coverage != "featured-only" && next.coverage=="featured-only"
+        let promotion=current?.pack.coverage=="featured-only" && next.coverage != "featured-only"
+        if downgrade || (stale && !promotion){return(current?.pack ?? next,current != nil)}
+        let snapshot=InstitutionDirectorySnapshot(pack:next,checkedAt:now,commitId:UUID())
+        do{try encode(snapshot).write(to:url,options:.atomic);return(next,true)}catch{return(next,false)}
     }
     static func refresh(_ cached:InstitutionDirectorySnapshot?) async throws -> (PublicInstitutionPack,Bool) {
         guard let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/institutions/MY"+(cached.map{"?version="+$0.pack.version} ?? "")) else{throw LiveError(text:"Account service is not configured.")}
@@ -1808,8 +1839,7 @@ enum InstitutionDirectoryCache {
         else{next=try JSONDecoder().decode(PublicInstitutionPack.self,from:data)}
         guard next.valid,cached==nil || cached?.pack.coverage=="featured-only" || next.coverage != "featured-only" else{throw LiveError(text:"Invalid or incomplete catalogue.")}
         try Task.checkCancellation()
-        let snapshot=InstitutionDirectorySnapshot(pack:next,checkedAt:Date())
-        do{try JSONEncoder().encode(snapshot).write(to:location(),options:.atomic);return(next,true)}
+        do{return try commit(next,observed:cached,to:location())}
         catch{return(next,false)}
     }
     static func fresh(_ cached:InstitutionDirectorySnapshot?) -> Bool {

@@ -29,7 +29,7 @@ import {PrivateIdentityPreview} from './PrivateIdentityPreview';
 
 import {prepareLiveStore} from './liveStore';
 import {registrationLanguages,authText,nricYears,nricPreview,offlineInstitutions} from './registrationPresentation';
-import {readInstitutionCache,writeInstitutionCache,catalogueRevision,validInstitutionPack,INSTITUTION_REFRESH_MS,type InstitutionPack} from './institutionCache';
+import {readInstitutionCache,writeInstitutionCache,catalogueRevision,projectInstitutionPack,INSTITUTION_REFRESH_MS,type InstitutionPack} from './institutionCache';
 import {clearGroupJoinQueue,enqueueGroupJoin,readGroupJoinQueue,removeGroupJoin,withGroupJoinDelivery,type JoinQueueScope} from './groupJoinQueue';
 import {watchLiveStorage} from './liveStorageCoordination';
 import {BrowserStorageSettings} from './BrowserStorageSettings';
@@ -141,8 +141,8 @@ export function LiveApp(){
    const cached=await reload();
    if(active&&cached)setRegistrationDirectory(cached.pack);
    try{
-    const pack=await api<InstitutionPack>('/v1/institutions/MY');
-    if(!active||!validInstitutionPack(pack)||(cached&&cached.pack.coverage!=='featured-only'&&pack.coverage==='featured-only'))return;
+    const pack=projectInstitutionPack(await api<unknown>('/v1/institutions/MY'));
+    if(!active||!pack||(cached&&cached.pack.coverage!=='featured-only'&&pack.coverage==='featured-only'))return;
     const accepted=await writeInstitutionCache(base,{pack,checkedAt:Date.now()},catalogueRevision(cached))
       .catch(async()=>await reload()??{pack});
     if(active)setRegistrationDirectory(accepted.pack);
@@ -537,8 +537,8 @@ function LiveInstitutionDirectory({session,enabled,onJoined,queryOverride,joined
     const v=await api<unknown>(path);
     if(!active)return;
     const unchanged=!!cached&&typeof v==='object'&&v!==null&&'unchanged' in v&&v.unchanged===true&&'version' in v&&v.version===cached.pack.version;
-    const next=unchanged?cached.pack:v;
-    if(!validInstitutionPack(next))throw Error('Invalid catalogue');
+    const next=projectInstitutionPack(unchanged?cached.pack:v);
+    if(!next)throw Error('Invalid catalogue');
     if(cached&&cached.pack.coverage!=='featured-only'&&next.coverage==='featured-only')throw Error('Incomplete catalogue');
     try{
      const accepted=await writeInstitutionCache(base,{pack:next,checkedAt:Date.now()},catalogueRevision(cached));

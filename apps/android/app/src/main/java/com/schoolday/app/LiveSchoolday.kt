@@ -103,8 +103,8 @@ import java.util.UUID
             require(InstitutionDirectoryCache.valid(next))
             require(cached==null || cached.pack.optString("coverage")=="featured-only" || next.optString("coverage")!="featured-only")
             primaryInstitutions=withContext(Dispatchers.IO){
-                InstitutionDirectoryCache.write(context,next)
-                InstitutionDirectoryCache.registrationRows(context,next)
+                val (accepted,_)=InstitutionDirectoryCache.write(context,next,cached)
+                InstitutionDirectoryCache.registrationRows(context,accepted)
             }
         } catch(e:CancellationException){throw e}catch(_:Exception){ /* Keep the local directory. */ }
     }}
@@ -707,8 +707,8 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
                 val next=if(cached!=null&&response.optBoolean("unchanged")&&response.optString("version")==cached.pack.getString("version"))cached.pack else response
                 require(InstitutionDirectoryCache.valid(next))
                 require(cached==null||cached.pack.optString("coverage")=="featured-only"||next.optString("coverage")!="featured-only")
-                pack=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.forSearch(context,next)}
-                val saved=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.write(context,next)}
+                val (accepted,saved)=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.write(context,next,cached)}
+                pack=kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO){InstitutionDirectoryCache.forSearch(context,accepted)}
                 error=if(saved)"" else "Catalogue available for this session; local save failed."
             }
             catch(e:CancellationException){throw e}catch(_:Exception){error=if(pack==null)"Directory update unavailable." else ""}

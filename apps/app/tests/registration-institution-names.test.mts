@@ -88,3 +88,14 @@ test('registration keeps a selected ID outside the capped search results',()=>{
  assert.deepEqual(registrationInstitutionOptions(items,'not matching','not in catalogue'),[]);
  assert.equal(items.length,121);
 });
+
+test('public catalogue cache projects only bounded public fields even with cyclic extras', async()=>{
+ const {projectInstitutionPack}=await import('../src/institutionCacheTypes.ts');
+ const row={id:'fixture',name:'Fixture',kind:'school',level:'primary',featured:true,state:'Selangor',privateAccount:{token:'synthetic-secret'}};
+ const raw={schemaVersion:1,country:'MY',version:'0123456789abcdef',coverage:'imported-snapshot',institutions:[row],unrelated:{members:['synthetic']}};
+ (raw as any).cycle=raw;
+ const expected={schemaVersion:1,country:'MY',version:'0123456789abcdef',coverage:'imported-snapshot',institutions:[{id:'fixture',name:'Fixture',kind:'school',level:'primary',featured:true,state:'Selangor'}]};
+ assert.deepEqual(projectInstitutionPack(raw),expected);
+ assert.equal(projectInstitutionPack({...raw,institutions:[{...row,code:'x'.repeat(161)}]}),null);
+ assert.equal(projectInstitutionPack({...raw,institutions:[{...row,featured:'true'}]}),null);
+});

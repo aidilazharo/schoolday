@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {createServer} from 'vite';
 
@@ -131,6 +133,25 @@ try{
   assert.deepEqual(await save(b,fetchPack,10,unsupportedOldRequest),corrected,'A revision from before the commit ID existed cannot overwrite the upgraded record');
   const restored=await save(c,fetchPack,10,await revision(c,corrected));
   assert.equal(restored.pack.version,fetchPack.version,'A fresh tab can still install a complete update');
+  const legacy=await c.evaluate(async base=>{
+   const key='institutions-MY:'+base;
+   const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('schoolday-live');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+   try{return await new Promise((resolve,reject)=>{const tx=db.transaction('public_content_cache','readwrite'),store=tx.objectStore('public_content_cache');let identity;
+    tx.oncomplete=()=>resolve(identity);tx.onerror=tx.onabort=()=>reject(tx.error);
+    const r=store.get(key);r.onsuccess=()=>{const row=r.result;identity=[row.pack.version,row.checkedAt,row.commitId];row.extra={syntheticToken:'not-public'};row.pack.institutions[0].privateFields={members:['fixture']};row.pack.cycle=row.pack;store.put(row)};
+   })}finally{db.close()}
+  },fixtureOrigin);
+  const scrubbed=await b.evaluate(async base=>(await import('/src/institutionCache.ts')).readInstitutionCache(base),fixtureOrigin);
+  assert.deepEqual([scrubbed.pack.version,scrubbed.checkedAt,scrubbed.commitId],legacy,'Scrubbing does not change the revision');
+  const stored=await c.evaluate(async base=>{
+   const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('schoolday-live');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+   try{return await new Promise((resolve,reject)=>{const r=db.transaction('public_content_cache').objectStore('public_content_cache').get('institutions-MY:'+base);r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)})}finally{db.close()}
+  },fixtureOrigin);
+  assert.ok(!('extra' in stored)&&!('cycle' in stored.pack)&&!('privateFields' in stored.pack.institutions[0]),'Legacy raw private extras must be physically removed');
+  const extra={...fetchPack,privateField:'synthetic',institutions:fetchPack.institutions.map(item=>({...item,token:'fixture'}))};
+  const next=await save(c,extra,11,await revision(c,scrubbed));
+  assert.ok(!('privateField' in next.pack)&&!('token' in next.pack.institutions[0]));
+
   await c.evaluate(async scope=>(await import('/src/groupJoinQueue.ts')).clearGroupJoinQueue(scope),scope);
   assert.deepEqual(await read(b,scope),[]);
   await context.close();
@@ -446,3 +467,7 @@ try{
  await browser?.close();
  await server.close();
 }
+
+// Run the isolated cold-restart registration/directory exercise on the same
+// non-live reviewed and exact-main web CI paths, not only in release builds.
+execFileSync(process.execPath,[fileURLToPath(new URL('./check-offline-catalogue-restart.mjs',import.meta.url))],{stdio:'inherit'});

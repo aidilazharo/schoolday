@@ -21,3 +21,21 @@ Public institution search reads the last validated local snapshot first (Indexed
 
 ## Implemented session controls (migration 019)
 All three clients support named academic sessions, invitation-only groups, explicit invitations, access removal and read-only session closure. Only verified adult sub-group administrators can invite/remove or close; creating private groups also requires verified adult institution administrators. Removed private members require a fresh invitation before rejoining. A new session has a new room identifier and does not copy membership or chat history. Automatic class progression, verified enrollment, scheduled inactivity review and automatic archival remain separate unfinished features. Migration 019 and end-to-end permission checks are required before deployment.
+
+### Public institution catalogue cache (SD-078)
+
+The public catalogue is display/search data, not an authorization record.
+Web, Android and iOS retain only the documented institution identifier, name,
+kind, level, featured flag, optional state/code/canonical name, public pack
+version/coverage and local refresh revision. Unknown response fields are not
+stored or used in the public cache. Existing valid cached records are projected
+and rewritten when read, without changing their revision or freshness; malformed
+entries are discarded so a later fetch can recover them. Native writers compare
+an observed revision and unique commit ID under a process-local lock, so a late
+response cannot replace a newer full snapshot even after clock correction.
+A full snapshot may promote a featured-only snapshot, never the reverse. The
+winning sanitized pack is returned to every native registration and directory
+caller. This cache does not authorize private institutions or subgroups, replay
+memberships, contain credentials, or substitute for account-scoped offline
+storage and authorization checks. Those separate SD-078 flows still require
+implementation and verification.
