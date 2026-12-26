@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-078",
-  "reviewedBase": "e7f884c21a7b11583c84b5ea3f587cc0cac58eb1",
+  "reviewedBase": "ac922e0abeb3b784ed509873774df90034b949e5",
   "changes": {
     "apps/android/app/src/androidTest/java/com/schoolday/app/WorldLabInstrumentation.java": {
       "before": {
@@ -277,6 +277,16 @@
         "blob": "f5557ba28d359b317cc4908d6a3357b47e05cf41"
       }
     },
+    "apps/ios/project.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "953842e5fea53683d4a7a229ee1db0e8c5caddf7"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "4ba73204b16a9c22b08f71797bc909dbd1ba9c11"
+      }
+    },
     "docs/institution-subgroups-and-local-chat.md": {
       "before": {
         "mode": "100644",
@@ -284,7 +294,24 @@
       },
       "after": {
         "mode": "100644",
-        "blob": "c78650fa80ae7c5d9cdf30ebe83dc894161cbda4"
+        "blob": "9e3f8fd8564d68718382709fbc31b1c60a6b5cb2"
+      }
+    },
+    "scripts/prepare-ios-ci-keychain.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "37acbd2c544846fcfc3e7a8026ea63412370a601"
+      }
+    },
+    "scripts/test-ios-sdk.py": {
+      "before": {
+        "mode": "100644",
+        "blob": "d5a696c23bfbe6d71337185a32c4b6c46baefc52"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "a5051c8919ac3f157577bcc6cc146d1c16b9935c"
       }
     }
   }
