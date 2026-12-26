@@ -1,0 +1,128 @@
+{
+  "schema": 1,
+  "taskId": "SD-011",
+  "reviewedBase": "e4cbb8d593784d8abe7904ca940a6acc8ea7a776",
+  "changes": {
+    "apps/android/app/src/main/java/com/schoolday/app/AssessmentScoreStore.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "bf5212abe9a5b5a2a0deaa75219e262e570a6657"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveJoinQueue.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "3cf0b21c4ce4072fd5e330a5f93327c90fd43e5a"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "26f5b769c2e1a900fdb332e563268642608b86ff"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveLearning.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "9588be59a7fb035dcca5138b99529553572818fb"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "9d3c540fa757e7db0dfe73a32a95b202edf1f0ac"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "cbe65068d4f0117f66ee82bd7bf71aae12f8ef59"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "5e140400f7b977ae7ae8a308cf46894b77c50ba3"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/SessionAssessmentScoresTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "aa74917f3a0dbde7653dd4329b2da678bf9aee8e"
+      }
+    },
+    "apps/app/scripts/check-assessment-account-scope.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "20519e20c1b9e84158005003277e30165fca6901"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "4bbb3cb819b877515ab0bf4f705bd3b5e3fac740"
+      }
+    },
+    "apps/app/scripts/check-live-storage-coordination.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "ff474974c17cac660b34b2c39eec9043a0700e0a"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "5b8a705bd97fc90a7b6838e6201ba3cb7ca1f4bf"
+      }
+    },
+    "apps/app/scripts/check-offline-practice.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "5390f11de6e01cbbbfb8c496d3b4399df3e67483"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e26e012289e66808ae6a8860d2b89de3f1080fdc"
+      }
+    },
+    "apps/app/src/LiveApp.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "9ccbdef23f15c69eb632eccdb727b05f7a29443f"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "870ca7db45ee45fb2b4ef16241eb2c253b2d8e58"
+      }
+    },
+    "apps/app/src/LiveLearn.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "d2294d5a8639f977d03c93e97ebea136e82f51f2"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "4e3232e327103c332c2433afaec8b10b75df3774"
+      }
+    },
+    "apps/app/src/assessmentScoreStore.ts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "543270a03c2d56f0b63d40538bcdb1906ca98f17"
+      }
+    },
+    "apps/ios/SchooldayTests/LiveMigrationTests.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "a5e337914a54f01e795447a45f77197665254bc8"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "02d672e6d2708c7402b651e1c03229f8d89f0f7d"
+      }
+    },
+    "docs/sd-011-native-local-keys.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "afe0d9a04f1731e89eea8e4cd367af4212e716ab"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "1fb47895c6e4c14cac2727cfb3abaa022cdc1c1d"
+      }
+    }
+  }
+}
