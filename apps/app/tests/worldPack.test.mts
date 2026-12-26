@@ -28,3 +28,20 @@ test('reject unapproved JSON and binary changes before touching storage',()=>{
  }
  assert.equal(writes,0);
 });
+
+test('first-party file and offline packages share the same pinned route and single quota',async()=>{
+ const {readFile}=await import('node:fs/promises');
+ const {reversePack}=await import('../src/worldPack.ts');
+ const bytes=await readFile(new URL('../public/return-pass-v1.json',import.meta.url));
+ assert.ok(bytes.length<=maxPackBytes);
+ assert.equal(bytes.toString(),reversePack);
+ let slot=bundledPack;
+ const store={setItem(key:string,value:string){assert.equal(key,packKey);slot=value}};
+ for(const bad of [reversePack+' ',reversePack.replace('3,2,1,0','0,1,2,3'),reversePack.slice(0,-2)]){
+  assert.throws(()=>installPack(store,bad));
+  assert.equal(slot,bundledPack);
+ }
+ assert.deepEqual(installPack(store,reversePack),[2,7,6,1]);
+ assert.deepEqual(openPack(slot),[2,7,6,1]);
+ assert.deepEqual(installPack(store,bundledPack),[1,6,7,2]);
+});

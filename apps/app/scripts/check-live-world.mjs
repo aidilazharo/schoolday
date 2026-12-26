@@ -18,7 +18,7 @@ try {
     }
     createRoot(document.body).render(<LiveTicTacToe token="fixture" request={request}/>);
    `,resolveDir:process.cwd(),loader:'tsx'},
-   define:{'import.meta.env.VITE_SCHOOLDAY_OFFLINE_WORLD':JSON.stringify(String(enabled)),'import.meta.env.VITE_SCHOOLDAY_WORLD_CUTOVER':JSON.stringify(String(cutover))},
+   define:{'import.meta.env.BASE_URL':JSON.stringify('/'),'import.meta.env.VITE_SCHOOLDAY_OFFLINE_WORLD':JSON.stringify(String(enabled)),'import.meta.env.VITE_SCHOOLDAY_WORLD_CUTOVER':JSON.stringify(String(cutover))},
    bundle:true,write:false,outfile:'entry.js',jsx:'automatic',minify:true,
   });
   const page=await browser.newPage({viewport:{width:390,height:844},hasTouch:true});

@@ -1,4 +1,4 @@
-// Only this reviewed local fixture is installable. Never resolve URIs or pass
+// Only exact local catalogue entries are installable. Never resolve URIs or pass
 // arbitrary GLB data to a renderer. The scene nodes are grid markers.
 export const packKey='schoolday.world.lab.pack.v1';
 export const maxPackBytes=1024;
@@ -20,10 +20,15 @@ function bundledGlb(){
 
 export const bundledPack=JSON.stringify({manifest,glb:bundledGlb()});
 
+// A second course visits the same approved markers in a different order.
+export const reversePack=JSON.stringify({
+ manifest:{id:'return-pass',version:1,route:[3,2,1,0]},glb:bundledGlb()
+});
+
 export function openPack(raw:string|null){
  // Exact ASCII envelope comparison before decoding also excludes duplicate
  // keys, extensions, unknown assets, extra chunks and noncanonical encodings.
- if(!raw || raw.length>maxPackBytes || raw!==bundledPack)return null;
+ if(!raw || raw.length>maxPackBytes || (raw!==bundledPack && raw!==reversePack))return null;
  const pack=JSON.parse(raw) as {manifest:typeof manifest,glb:string};
  const bytes=Uint8Array.from(atob(pack.glb),c=>c.charCodeAt(0));
  const view=new DataView(bytes.buffer);

@@ -89,6 +89,9 @@ try{
    await relay.tap();
    const drill=page.getByText('Court passing drill',{exact:true});
    await drill.tap();
+   await tapRelay('Install Return Pass');
+   for(const target of [2,7,6,1])await tapRelay('Square '+target);
+   await page.getByText('Drill complete. No rewards.').waitFor();
    await tapRelay('Download drill');
    await page.reload();
    await engine.waitFor();

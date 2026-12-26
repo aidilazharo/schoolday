@@ -167,3 +167,26 @@ demo does not persist rooms across process restarts). Real historical API
 games and point records are never migrated, deleted or rewritten for cutover.
 A rollback disables the explicit opt-in and rebuilds the clients; it does not
 erase World checkpoints, match history or point balances.
+
+## SD-092 offline catalogue
+
+Open Games, enter Schoolday World, then expand Court passing drill.
+Download drill selects the built-in course. Download Return Pass on web
+requests a fixed versioned JSON file from this app's own HTTPS base path.
+The browser sends no cookies, account token or referrer. Redirects are
+disabled. The reader enforces a 1,024-byte limit on the decoded response
+stream and a ten-second timeout. The JSON envelope and embedded GLB must
+match the exact local catalogue entry before installation and on reopening.
+Only grid coordinates drive play. No external models or scripts are loaded.
+
+The Android package and iOS document carry the same course, labelled
+Install Return Pass, so both remain usable without network access or a
+native bridge. Updating the catalogue requires a reviewed application build.
+One device-local slot is shared across courses. Open drill restarts the saved
+route, even offline. Remove drill clears the slot. Cancellation, damaged
+downloads and quota failures leave the previous slot intact. No scores or
+identity data are written by this drill.
+
+Run the app unit suite and the four browser checks in the SD-092 reviewed
+candidate job. The file-origin and hosted package checks exercise the native
+content in Chromium. Native shell builds and simulator checks run separately.

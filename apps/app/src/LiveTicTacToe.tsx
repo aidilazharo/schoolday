@@ -1,3 +1,4 @@
+import {downloadReturnPass} from './worldDownload';
 import {legacyCreationAllowed} from './gameCutoverPolicy';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
 type Game={id:string;board:string[];turn:string;result:string|null;revision:number;ready:boolean;mark:string};
@@ -14,7 +15,7 @@ export function LiveTicTacToe(props:{token:string;request:Request}){
   <button type="button" onClick={()=>setPlaying(value=>!value)}>
    {playing?(worldCutoverBuild?'Existing games and results':'Back to Tic-tac-toe'):'Play Schoolday World offline'}
   </button>
-  {playing?<Suspense fallback={<p>Opening Schoolday World…</p>}><OfflineWorld/></Suspense>:<Matches {...props}/>}
+  {playing?<Suspense fallback={<p>Opening Schoolday World…</p>}><OfflineWorld download={downloadReturnPass}/></Suspense>:<Matches {...props}/>}
  </>;
 }
 

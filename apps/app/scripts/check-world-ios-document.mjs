@@ -27,6 +27,11 @@ try{
  await page.goto(url);
  const engine=page.getByText(/^WebGL [12]$/);
  await engine.waitFor();
+ await page.getByText('Court passing drill',{exact:true}).tap();
+ await page.getByRole('button',{name:'Install Return Pass'}).tap();
+ await page.getByText('Pass 1 of 4. Choose square 2.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Remove drill'}).tap();
+ await page.getByText('Court passing drill',{exact:true}).tap();
  await page.getByRole('button',{name:'Practice obstacle course'}).tap();
  const movement=page.getByRole('group',{name:'World movement controls'});
  for(const [direction,repeats] of [['right',7],['left',2],['up',6]]){

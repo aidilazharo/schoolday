@@ -1,10 +1,41 @@
-import {useState} from 'react';
-import {bundledPack,installPack,openPack,packKey} from './worldPack';
+import {useEffect,useRef,useState} from 'react';
+import {bundledPack,reversePack,installPack,openPack,packKey} from './worldPack';
 
-export function CourtDrill(){
+export function CourtDrill({download}:{download?:(signal:AbortSignal)=>Promise<string>}){
+ const active=useRef<AbortController|null>(null);
+ const [busy,setBusy]=useState(false);
+ useEffect(()=>()=>{active.current?.abort();active.current=null},[]);
  const [route,setRoute]=useState<number[]>([]);
  const [step,setStep]=useState(0);
  const [notice,setNotice]=useState('');
+ function cancel(){
+  active.current?.abort();
+  active.current=null;
+  setBusy(false);
+  setNotice('Download cancelled.');
+ }
+ async function getReturnPass(){
+  if(active.current)return;
+  const job=new AbortController();
+  active.current=job;
+  setBusy(true);
+  setNotice('Preparing Return Pass…');
+  const timer=setTimeout(()=>job.abort(),10000);
+  try{
+   const raw=download?await download(job.signal):reversePack;
+   if(active.current!==job)return;
+   if(job.signal.aborted || raw!==reversePack)throw Error('Invalid pack');
+   const next=installPack(localStorage,raw);
+   setRoute(next);
+   setStep(0);
+   setNotice('Return Pass ready.');
+  }catch{
+   if(active.current===job)setNotice('Return Pass unavailable. Saved drill unchanged.');
+  }finally{
+   clearTimeout(timer);
+   if(active.current===job){active.current=null;setBusy(false)}
+  }
+ }
  function manage(action:'Download'|'Open'|'Remove'){
   try{
    if(action==='Remove')localStorage.removeItem(packKey);
@@ -17,10 +48,12 @@ export function CourtDrill(){
  }
  return <details>
   <summary>Court passing drill</summary>
-  <p>Download from the bundled catalogue to this device. One shared pack, up to 1 KB. Open starts a fresh round.</p>
+  <p>Download drill installs the bundled course. Return Pass {download?'downloads from this site':'is included offline'}. Each replaces the shared 1 KB slot. Open starts a fresh round.</p>
   <div className="game-actions">
    {(['Download','Open','Remove'] as const).map(action=>
-    <button type="button" key={action} onClick={()=>manage(action)}>{action} drill</button>)}
+    <button type="button" disabled={busy} key={action} onClick={()=>manage(action)}>{action} drill</button>)}
+   {busy?<button type="button" onClick={cancel}>Cancel download</button>:
+    <button type="button" onClick={getReturnPass}>{download?'Download':'Install'} Return Pass</button>}
   </div>
   <p role="status">{notice}</p>
   {step<route.length&&<>
