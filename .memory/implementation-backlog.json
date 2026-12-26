@@ -6771,7 +6771,8 @@
       "acceptance": "APNs ActivityKit token lifecycle and authorized remote game/event updates; real byte progress for uploads, background reconciliation and Android equivalent; adapt to Schoolday World.",
       "evidence": [
         "local source commit 52b96023d8d73e821095ae68453efecfbce18a88; independent server regression and android candidate CI passed: https://github.com/aidilazharo/schoolday/actions/runs/51405612832; code_pending.",
-        "Independent source review: 52b9602 added only an unused zero-valued uploadProgress variable explicitly labelled a placeholder. Android candidate CI 51405612832 did pass, but no real byte progress or other SD-102 functionality was implemented. Android remains pending; preserve the historical attempt and test results, not platform completion."
+        "Independent source review: 52b9602 added only an unused zero-valued uploadProgress variable explicitly labelled a placeholder. Android candidate CI 51405612832 did pass, but no real byte progress or other SD-102 functionality was implemented. Android remains pending; preserve the historical attempt and test results, not platform completion.",
+        "2026-12-26T01:02:55.000Z 2515082cce3b8898353eff846698bfd3f19ee5bb dot GPT-6: SD-084 explicitly forbids presenting a text draft as a live event. LiveSchooldayView and InstitutionRooms only create drafts. PostgreSQL 033 subgroup_events records membership actions, and no scheduled event recipient or cancellation authority exists in the authenticated routes. Require a real authorized event source before subscribing devices. Do not infer participation from message text or expose offline World via a network bridge. After installing missing web-push dependency, 19 existing activity-games, notifications and event-calendar tests passed. No SD-102 acceptance, native build or live traffic. No functional changes."
       ],
       "source": "User requested Dynamic Island support",
       "autoEligible": true,
@@ -6790,42 +6791,23 @@
         "taskId": "SD-102",
         "startedAt": "2026-12-20T12:58:36.298786+00:00",
         "endedAt": null,
-        "attemptCount": 50,
+        "attemptCount": 51,
         "attemptCountSince": "2026-12-20T12:58:36.298786+00:00",
-        "lastAttemptStartedAt": "2026-12-23T18:18:32.022570+00:00",
-        "lastAttemptEndedAt": "2026-12-23T18:28:36.172121+00:00",
-        "attemptStatus": "published",
+        "lastAttemptStartedAt": "2026-12-26T00:59:17.000Z",
+        "lastAttemptEndedAt": "2026-12-26T01:02:55.000Z",
+        "attemptStatus": "blocked",
         "developmentPlan": {
-          "summary": "Existing Android code (LiveSchoolday.kt, LiveNotifications.kt) handles avatar state, removal, and FCM token registration but lacks explicit APNs ActivityKit token lifecycle logic, real byte progress reporting for uploads, and background reconciliation mechanisms required by the acceptance criteria. Prior attempts show insufficient source context or compilation errors. Web and iOS equivalents are unverified.",
+          "summary": "Bind Live Activities and Android notifications to authorized game and event state and byte-counted uploads.",
           "steps": [
-            "Implement APNs ActivityKit token lifecycle integration in LiveNotifications.kt; add real byte progress tracking and background reconciliation logic in LiveSchoolday.kt; verify cross-platform consistency per repository guidance.",
-            "testPlan"
-          ],
-          "reviewedPaths": [
-            "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt",
-            "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt"
-          ],
-          "sourceCommit": "d407040ff7379769ccb530b62e641837c002640f",
-          "source": "ai_study",
-          "modelsUsed": [
-            {
-              "provider": "local AI",
-              "requestedId": "Qwen3.5-9B-Q4_K_M",
-              "reportedId": "Qwen3.5-9B-Q4_K_M"
-            }
-          ],
-          "attemptStartedAt": "2026-12-23T18:18:32.022570+00:00"
+            "Verify participant and revocation authority before registering tokens.",
+            "Exercise token rotation, expiry, World phases and upload recovery across account changes."
+          ]
         },
         "testPlan": {
-          "platform": "android",
-          "independentRegression": true,
-          "workflow": "codex-validation.yml",
           "requiredChecks": [
-            "Android debug build and unit tests",
-            "Verify exact candidate"
-          ],
-          "suggestedChecks": [
-            "Verify APNs token lifecycle events trigger correctly; confirm upload progress reflects actual bytes transferred; ensure background reconciliation updates state without user interaction; run regression tests on Android, Web, and iOS clients for avatar state and notification behavior."
+            "Authenticated event lifecycle and replay with fake provider",
+            "Native upload byte counts, cancellation and background reconciliation",
+            "Lock-screen privacy, logout and World phase transitions"
           ]
         },
         "testErrorLogs": [
@@ -6882,13 +6864,15 @@
             "testedCommit": "1f6b6f62bfe7f5fddf77d96a79af1631574d8473",
             "runId": 51207320038,
             "log": "schoolday-test-failures.jsonl"
-          }
+          },
+          "SD-084 explicitly forbids presenting a text draft as a live event. LiveSchooldayView and InstitutionRooms only create drafts. PostgreSQL 033 subgroup_events records membership actions, and no scheduled event recipient or cancellation authority exists in the authenticated routes. Require a real authorized event source before subscribing devices. Do not infer participation from message text or expose offline World via a network bridge.",
+          "After installing missing web-push dependency, 19 existing activity-games, notifications and event-calendar tests passed. No SD-102 acceptance, native build or live traffic. No functional changes."
         ],
         "modelsUsed": [
           {
-            "provider": "local AI",
-            "requestedId": "Qwen3.5-9B-Q4_K_M",
-            "reportedId": "Qwen3.5-9B-Q4_K_M"
+            "provider": "OpenAI",
+            "requestedId": "GPT-6",
+            "reportedId": "GPT-6"
           }
         ],
         "modelHistory": [
@@ -7035,12 +7019,24 @@
                 "reportedId": "Qwen3.5-9B-Q4_K_M"
               }
             ]
+          },
+          {
+            "attempt": 51,
+            "sourceCommit": "2515082cce3b8898353eff846698bfd3f19ee5bb",
+            "recordedAt": "2026-12-26T01:02:55.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "GPT-6",
+                "reportedId": "GPT-6"
+              }
+            ]
           }
         ],
         "latestTaskCommit": "52b96023d8d73e821095ae68453efecfbce18a88",
         "appArea": "Live Activities",
         "taskSummary": "Remote live game, event and upload progress",
-        "sourceCommit": "d407040ff7379769ccb530b62e641837c002640f",
+        "sourceCommit": "2515082cce3b8898353eff846698bfd3f19ee5bb",
         "experienceLessonsUsed": 4
       },
       "autoImplementation": {
