@@ -1,50 +1,66 @@
 {
   "schema": 1,
   "taskId": "SD-034",
-  "reviewedBase": "2887a336d4fdea6bc0ec7f7d34ad57508507afba",
+  "reviewedBase": "aa4c7aecfd0befa827857c7ebe6310fb5822bf1a",
   "changes": {
-    "apps/android/app/src/androidTest/java/com/schoolday/app/WorldLabInstrumentation.java": {
+    ".github/workflows/publish-android.yml": {
       "before": {
         "mode": "100644",
-        "blob": "496f5b285b4f99d881c2533abc9042c9edc895cc"
+        "blob": "27e33747d0971155001537e5fca0054d07058638"
       },
       "after": {
         "mode": "100644",
-        "blob": "fd1264f7e44f3befb79a103b70114b9bbb7149c2"
+        "blob": "84404fea0391e9872efeee1d28edd5528799e585"
+      }
+    },
+    ".github/workflows/publish-ios.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "5361e4908bb1e6443b6e88231e313ffb7344af28"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "93d5b5d916da341016a8005a9ea8d072bab7df72"
+      }
+    },
+    "docs/production-database-runner.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "c7b1ee0df499b0fa7f8159a14aa0e5f097e02a28"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "359ecaeff074d8eafe334d6309b1ecf6d3c1f0d7"
+      }
+    },
+    "scripts/retry-schema-publications.py": {
+      "before": {
+        "mode": "100644",
+        "blob": "12fab864a207a07f2edfb8fb0f74d517b6807d8f"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "df927192d31d45fe8733e9b82f811b68fd1b6bb2"
       }
     },
     "scripts/test-main-ci.py": {
       "before": {
         "mode": "100644",
-        "blob": "ddf1d31842cddd7eb7257e50f786f132ed1f853e"
+        "blob": "d7ac0a013299743b6a43401f3863f4ca265caa07"
       },
       "after": {
         "mode": "100644",
-        "blob": "d7ac0a013299743b6a43401f3863f4ca265caa07"
+        "blob": "d05b5e2baba82c97ebdea4453a00834fccc8e78c"
       }
     },
-    "scripts/test-world-emulator-readiness.py": {
-      "before": null,
-      "after": {
-        "mode": "100644",
-        "blob": "4d58995573a5ee426efaa456ae8f1844f45585b1"
-      }
-    },
-    "scripts/test-world-emulator.sh": {
+    "scripts/test-schema-publication-retry.py": {
       "before": {
         "mode": "100644",
-        "blob": "0b18921375f65e4afb324e7dfc5aa8826f25880b"
+        "blob": "9e8a4c988e9b92bd059d7e7f4cb5c0729be1912f"
       },
       "after": {
         "mode": "100644",
-        "blob": "4d742287555d8241e8693539b5d88c2e9a99fdbc"
-      }
-    },
-    "scripts/wait-world-emulator-ready.sh": {
-      "before": null,
-      "after": {
-        "mode": "100644",
-        "blob": "06d6d3656f9d4dcd6ccda96fcc61cedb4bf8821c"
+        "blob": "6d9284ed65d0944d3c1beac6b9700b8b4c7e9349"
       }
     }
   }
