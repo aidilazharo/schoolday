@@ -1,0 +1,120 @@
+{
+  "schema": 1,
+  "taskId": "SD-065",
+  "reviewedBase": "de86c1a862fd853e044407e64e2ce2d243f20bf6",
+  "changes": {
+    ".github/workflows/build-native.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "562fb81d95a5c3f76ff79dda56d96fb3d4b9eb01"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "169974b05b12bcab69395459ae4d692020aca98d"
+      }
+    },
+    "apps/android/app/src/main/AndroidManifest.xml": {
+      "before": {
+        "mode": "100644",
+        "blob": "4d0cdb09ab3a165d0e3fbafcb9a04946877f2b48"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "38b3aaccae11ab88b52c1adfbda171be0d7860e5"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/AssistantRoutePolicy.java": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "3de4de3fb3b59bd6812ed7b58b55e8dd0e6b40eb"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "4dbd7347bd6328a8563886512822ab71f899d80f"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "19a6dbc2ec828f03514e9dc5f3c813a64506eac7"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/MainActivity.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "5fb8e6e521dd9cfb86368cd68064c05681d6d276"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "85454204c54c7135e813509ad1cb2e7fb95052a2"
+      }
+    },
+    "apps/android/app/src/main/res/values/schoolday_assistant_strings.xml": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "2ca6aba622a9db2df9a94d4e74248501c20877d4"
+      }
+    },
+    "apps/android/app/src/main/res/xml/schoolday_shortcuts.xml": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "9b73ea434022b749826a31380ee331a158e9962b"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/AssistantRoutePolicyTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "991f6b16c1e9d93adbb833f587c9e3d0960383a3"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "38b63c2f9b21d82e1d71f590d049bc5325a1174f"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "3f031b1066c24a43c534f7d1407fabb2bdb6f623"
+      }
+    },
+    "apps/ios/Schoolday/SchooldayAssistantRoutes.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "0e76c40a92b41a714f615bc4955d15e3979f444f"
+      }
+    },
+    "apps/ios/SchooldayTests/SchooldayAssistantRoutesTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "59a6503f96880a1abebb2ade4b22aa6347339dd5"
+      }
+    },
+    "docs/system-assistant.md": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "10a8f2d61a27d6ecffe544eee83d1294c25af589"
+      }
+    },
+    "scripts/test-assistant-manifest.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "3bb9715cb7543ecc3e9997e82a719857491a0b83"
+      }
+    },
+    "scripts/test-assistant-routes.sh": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "cc0eef8018e0411c05f4a0df6276ac5a9a7fd98b"
+      }
+    }
+  }
+}
