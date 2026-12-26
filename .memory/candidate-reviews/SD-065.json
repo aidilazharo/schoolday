@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-065",
-  "reviewedBase": "1772b9a97c5b0d43ccce4ea2e3ea1777166a33f6",
+  "reviewedBase": "d8661f818260cd16eb187e2d5fe9376086937c74",
   "changes": {
     ".github/workflows/build-native.yml": {
       "before": {
@@ -33,11 +33,11 @@
     "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
       "before": {
         "mode": "100644",
-        "blob": "4dbd7347bd6328a8563886512822ab71f899d80f"
+        "blob": "c6ba49d483d82075a9147fa90ab1bb8c92f35857"
       },
       "after": {
         "mode": "100644",
-        "blob": "19a6dbc2ec828f03514e9dc5f3c813a64506eac7"
+        "blob": "5db9549d4a9583bcaa4397edc16e9d92bd60b094"
       }
     },
     "apps/android/app/src/main/java/com/schoolday/app/MainActivity.kt": {
@@ -74,11 +74,11 @@
     "apps/ios/Schoolday/LiveSchooldayView.swift": {
       "before": {
         "mode": "100644",
-        "blob": "38b63c2f9b21d82e1d71f590d049bc5325a1174f"
+        "blob": "03851d3f207fc44cf69681ee0e044bfb140ea50a"
       },
       "after": {
         "mode": "100644",
-        "blob": "3f031b1066c24a43c534f7d1407fabb2bdb6f623"
+        "blob": "231448335990913b7fcbce8ef670a4742a98a369"
       }
     },
     "apps/ios/Schoolday/SchooldayAssistantRoutes.swift": {
