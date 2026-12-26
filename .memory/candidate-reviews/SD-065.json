@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-065",
-  "reviewedBase": "de86c1a862fd853e044407e64e2ce2d243f20bf6",
+  "reviewedBase": "1772b9a97c5b0d43ccce4ea2e3ea1777166a33f6",
   "changes": {
     ".github/workflows/build-native.yml": {
       "before": {
