@@ -4587,7 +4587,7 @@
       "area": "OS integration",
       "title": "Siri and system assistant integration",
       "priority": "P2",
-      "status": "closed_unverified",
+      "status": "implemented",
       "dependsOn": [
         "SD-001",
         "SD-004",
@@ -4596,39 +4596,62 @@
       ],
       "platform": "Android + iOS where supported",
       "acceptance": "Supported App Intents/system assistant actions; confirmation/authentication for sensitive actions, no automatic contact/message disclosure, safe fallback and device tests.",
-      "evidence": [],
+      "evidence": [
+        "649a37588e65883ec41b98e07887d2851d928620: Android launcher shortcuts and the Google OPEN_APP_FEATURE action, plus iOS App Intents/App Shortcuts, select only authenticated Quiz or Support routes. Requests are single-use, memory-only, account scoped and expire after 30 seconds. Session, account reset/logout, app lock, background, busy and expiry checks refuse unsafe navigation; no account, contact, message or sensitive action payload.",
+        "103 local checks on the rebased source: 23 assistant routing, 4 manifest, 39 reviewed transport, 17 native scope, 6 native source and 14 exact-main CI checks. SD-021 public-device offline practice preserved.",
+        "Reviewed receipt 33e2e03cea4ad49f15fb09a81407f793c6906751 reconstructed canonical ba5632fceb783358389236bd3258415f63f87138, tree 1ca1974b19370e7084cf140220beb205fca18ae4. All seven jobs passed in 51915968109, with exact markers, 23 Android assistant navigation checks, and iOS testIntentsPerformWithoutReturningAccountData, testOneShotAndNoAccount and testScopeAndMonotonicExpiry. Earlier reviewed receipts 447b224 and 3483e00 passed but were superseded by other main changes and not integrated.",
+        "Exact source CI passed: API 51922286872, database 51922286827, web development 51922286868, Android and iOS 51922286869, scheduler 51922286811 and messaging 51922286757. The final native job included the opted-in World cutover checks; assistant Android 23 checks and the three named iOS tests passed again. No live production or store acceptance claimed.",
+        "Release isolation verified on the exact reviewed receipt before source integration by private read-only workflow 51888503851 attempt 5. Separate release workflows are not development acceptance; no production migration or release-gate bypass."
+      ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": true,
-      "closure": {
-        "previousStatus": "not_started",
-        "date": "2026-12-19",
-        "requestedBy": "owner",
-        "verification": "not_performed",
-        "outstandingChecks": [
-          "real_device"
-        ]
-      },
       "execution": {
         "schema": 1,
         "taskId": "SD-065",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
+        "startedAt": "2026-12-26T00:32:04.000Z",
+        "endedAt": "2026-12-26T09:34:25.000Z",
+        "attemptCount": 3,
+        "attemptCountSince": "2026-12-26T00:32:04.000Z",
+        "lastAttemptStartedAt": "2026-12-26T06:34:16.000Z",
+        "lastAttemptEndedAt": "2026-12-26T09:34:25.000Z",
+        "attemptStatus": "completed",
+        "developmentPlan": {
+          "summary": "Implement authenticated navigation-only system assistant actions with account and lifecycle guards.",
+          "steps": [
+            "Use explicit Android intents and static shortcuts; add iOS App Intents and App Shortcuts.",
+            "Accept only Quiz and Support requests; guard with account, session, lock, foreground, expiry and one-shot checks.",
+            "Preserve existing authentication and offline practice; test without production or store publication."
+          ]
+        },
+        "testPlan": {
+          "platform": "android + ios",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Assistant route and manifest tests; no contact/message/account payload.",
+            "Android debug/unit and unsigned release tests; iOS simulator build and named assistant tests.",
+            "Seven exact reviewed candidate jobs and exact-main API, database, web, native and scheduler CI."
+          ]
+        },
+        "testErrorLogs": [],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Dot",
+            "reportedId": "not_reported",
+            "worker": "dot"
+          }
+        ],
         "modelHistory": null,
-        "latestTaskCommit": null,
+        "latestTaskCommit": "649a37588e65883ec41b98e07887d2851d928620",
         "appArea": "OS integration",
-        "taskSummary": "Siri and system assistant integration"
+        "taskSummary": "Siri and system assistant integration",
+        "testResults": [
+          "Three reviewed attempts observed after the recorded shared task claim; two were superseded by unrelated main updates, not test failures. Third receipt and final exact source CI passed.",
+          "Development acceptance only; physical devices, production and store review not performed."
+        ]
       },
-      "implementationStatus": "code_pending",
-      "implementationReview": "Supported App Intents and assistant navigation with authentication, confirmation boundaries and native non-live tests not yet verified on main. Live and physical-device acceptance remain separate from development completion."
+      "implementationStatus": "completed",
+      "implementationReview": "Development verified on Android and iOS with authenticated Quiz and Support navigation only; no sensitive operations or private data disclosure. Non-live automated acceptance complete. Physical device, store and production acceptance remain separate."
     },
     {
       "id": "SD-066",
