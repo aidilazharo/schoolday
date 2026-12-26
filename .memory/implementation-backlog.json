@@ -4320,25 +4320,62 @@
       "platform": "Android + iOS + web + API",
       "acceptance": "Explicit one-time sharing, approximate option, preview and recipient confirmation, age-appropriate restrictions, no background tracking by default, retention/deletion and denial fallback.",
       "evidence": [
-        "2026-12-19: isolated web preview used fixed fictional districts, places and recipients. Local Chromium verified approximate-only payloads by default, explicit exact opt-in, reconfirmation after changes, matching mock acknowledgement, and cancellation ignoring earlier responses. No device location, maps, contacts, real consent, persistence, transport, native access or service was used."
+        "2026-12-19: isolated web preview used fixed fictional districts, places and recipients. Local Chromium verified approximate-only payloads by default, explicit exact opt-in, reconfirmation after changes, matching mock acknowledgement, and cancellation ignoring earlier responses. No device location, maps, contacts, real consent, persistence, transport, native access or service was used.",
+        "2026-12-26T04:42:43.000Z 3483e00e7efc9f86941d4cd193b35def40299b28 dot: Synthetic POST handler tests rejected location, location-approximate and location-exact with 400 before transaction. Only class-activities reached the transaction boundary. No approved location sender/recipient eligibility or retention/deletion window found. Need explicit permitted pairings, precision by age and expiry/deletion rules. No live data, permission requests or feature changes."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": true,
       "execution": {
         "schema": 1,
         "taskId": "SD-060",
-        "startedAt": null,
+        "startedAt": "2026-12-26T04:41:34.000Z",
         "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-26T04:41:34.000Z",
+        "lastAttemptStartedAt": "2026-12-26T04:41:34.000Z",
+        "lastAttemptEndedAt": "2026-12-26T04:42:43.000Z",
+        "attemptStatus": "blocked",
+        "developmentPlan": {
+          "summary": "Verify purpose-specific authority before enabling one-time sharing.",
+          "steps": [
+            "Check age and recipient eligibility",
+            "Confirm retention and deletion policy",
+            "Implement and validate all clients only within approved scope"
+          ],
+          "reviewedPaths": [
+            "apps/api/src/institution-access.mjs",
+            "apps/api/migrations/030-verified-institution-access.sql",
+            "docs/sd-060-location-share-fixture.md"
+          ],
+          "sourceCommit": "3483e00e7efc9f86941d4cd193b35def40299b28"
+        },
+        "testPlan": {
+          "summary": "Synthetic consent route with mocked storage boundary. Pending web, Android and iOS acquisition, confirmation, denial, cancellation, account changes, recipient authorization, blocking, expiry and deletion."
+        },
         "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "3483e00e7efc9f86941d4cd193b35def40299b28",
+            "recordedAt": "2026-12-26T04:42:43.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
         "latestTaskCommit": null,
         "appArea": "Privacy",
         "taskSummary": "Location sharing"
