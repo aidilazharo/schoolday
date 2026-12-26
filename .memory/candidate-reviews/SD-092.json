@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "taskId": "SD-092",
+  "reviewedBase": "ab1f40d25b9b28d6fcb4addf2fea15f0e04e6c54",
+  "changes": {
+    "apps/app/public/return-pass-v1.json": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "1472cbc1bae4edb9e1e2dad70735462d8bd70be8"
+      }
+    },
+    "apps/app/scripts/check-live-world.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "73b1751aee8fb720732218b73fa469141199bf27"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "a191b197cc4687af895fd07d5ee544d1c8a80472"
+      }
+    },
+    "apps/app/scripts/check-world-ios-document.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "5a3c3fc723aab7496e2cd2fe1eb7d3618dd7f368"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c0648997f09d42c2d2e6c97e8b4113200bd96798"
+      }
+    },
+    "apps/app/scripts/check-world-pack-download.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "9c99590b74fe0ff3b238adc4a2dc839c2a63ae0e"
+      }
+    },
+    "apps/app/scripts/check-world-package.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "5c0c9720b5b9c9a505951ed4b78d5c72fd97b71b"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "8ae1bcf0d67f176430ba94e3e6ad02a07d501448"
+      }
+    },
+    "apps/app/src/CourtDrill.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "7d29a8913ea2309d589b11989e8fb9a4580debe4"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "61ce7186b7198daf4ecee98645acd49a08addb3d"
+      }
+    },
+    "apps/app/src/LiveTicTacToe.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "3657124047863ceb3b61926f37b2d3cc76227d41"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "d40a3fe4e294e09163c6e97c2137ae14d60e57d8"
+      }
+    },
+    "apps/app/src/OfflineWorld.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "062b6db11adf42bb8c6befd236ca3601d8e61b7a"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "4b9504b8ab0687b8db6fad1a825a5c5bc6bf9b6b"
+      }
+    },
+    "apps/app/src/worldDownload.ts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "5b30654cddc6aea44624ed401f118fb3adbcf31d"
+      }
+    },
+    "apps/app/src/worldPack.ts": {
+      "before": {
+        "mode": "100644",
+        "blob": "3b3d1a057a4aed99be67573d866bd708d17dee5d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "54b1d1b61765b24c916e5527fe8204ecbbf8516b"
+      }
+    },
+    "apps/app/tests/worldPack.test.mts": {
+      "before": {
+        "mode": "100644",
+        "blob": "7967f5646ac6a9378609f15b58505332c1e0b2dd"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "6de9364a9d16eae9c83de15109e75fbe3ed63744"
+      }
+    },
+    "docs/games.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "0b31e5fe8436afefa1946a1f38ce8c4e0b31d739"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "9317a5e90a039b1a257e3ee9ae34a5ef5697a246"
+      }
+    }
+  }
+}
