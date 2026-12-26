@@ -1,136 +1,290 @@
 {
   "schema": 1,
   "taskId": "SD-078",
-  "reviewedBase": "04d7061dc993d88e172ca27235d38c7a936649d9",
+  "reviewedBase": "e7f884c21a7b11583c84b5ea3f587cc0cac58eb1",
   "changes": {
-    "apps/android/app/src/main/java/com/schoolday/app/InstitutionDirectoryCache.kt": {
+    "apps/android/app/src/androidTest/java/com/schoolday/app/WorldLabInstrumentation.java": {
       "before": {
         "mode": "100644",
-        "blob": "7acb42fe65b8963022dc9c8dc57ea9e034af9129"
+        "blob": "1188b8e6a09300e9e6130138d2c8bf746991f392"
       },
       "after": {
         "mode": "100644",
-        "blob": "6994ac2be9681e4f7f0de6a2ecbd2511472764c8"
+        "blob": "4d4814956c460b0ef88d70f45c11caae73fdb2c1"
+      }
+    },
+    "apps/android/app/src/debug/java/com/schoolday/app/JoinedMetadataDeviceFixture.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "ee57e9343d93fbba282b7c7b1877c64532249661"
       }
     },
     "apps/android/app/src/main/java/com/schoolday/app/InstitutionRooms.kt": {
       "before": {
         "mode": "100644",
-        "blob": "dfb4efee9cf2a37b0ff75d4b8d2d8f9ae933cdc0"
+        "blob": "bbf12088c61f6b955f2316ecc4e6e3fdef556fdc"
       },
       "after": {
         "mode": "100644",
-        "blob": "bbf12088c61f6b955f2316ecc4e6e3fdef556fdc"
+        "blob": "4583bfae14acc9626d6a41914084be853aef6fcf"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/JoinedMetadataTransport.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "d90718cf2da8aff3df5936c0859370fa327928bb"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/JoinedRoomMetadataPolicy.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "a3e49b1b150142482cca2b9b1f4103a3455e7975"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/JoinedRoomMetadataSession.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "d29178c93fba8d73284fec3262ae5d21238ec7a9"
       }
     },
     "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
       "before": {
         "mode": "100644",
-        "blob": "5db9549d4a9583bcaa4397edc16e9d92bd60b094"
+        "blob": "5e140400f7b977ae7ae8a308cf46894b77c50ba3"
       },
       "after": {
         "mode": "100644",
-        "blob": "cbe65068d4f0117f66ee82bd7bf71aae12f8ef59"
+        "blob": "385f3e1fc4387a88b98d76f30c6c04ceb919ebe8"
       }
     },
-    "apps/android/app/src/test/java/com/schoolday/app/InstitutionDirectoryCacheTest.kt": {
+    "apps/android/app/src/main/java/com/schoolday/app/LiveTransport.kt": {
       "before": {
         "mode": "100644",
-        "blob": "f231a2e48e8d3dac46b44a3b902f3da46fa4ca30"
+        "blob": "bb9921ab3d616b90b0d0abacd3676e7fadccfdd9"
       },
       "after": {
         "mode": "100644",
-        "blob": "ff54ce5ea13a9ac292ef4fdaf0185f7e99c0423e"
+        "blob": "9da4529f03d76d3db844322f36ceb6fea8dcadf2"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/OfflineJoinedRooms.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "4996e209c75e782ba12b017ce48de598b0a1e780"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/JoinedMetadataTransportTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "b7804944a460dc64e4e446fe7dcf97e7b4dd6e45"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/JoinedRoomMetadataSessionTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "f1f44453724c50f0bfeabd672cb3bb91fe122079"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/JoinedRoomMetadataTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "9e258260ff5471ec7297e48be811b547c11c82b0"
+      }
+    },
+    "apps/api/src/accounts.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "f233056b0a5d8ac7a6b60b5418d1e87c1347a122"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2729013bb589954d38deb65b0305093a6d3d5d94"
+      }
+    },
+    "apps/api/src/joined-room-metadata.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "009b1a33ed610cf978b2441d1f5f58624928257b"
+      }
+    },
+    "apps/api/src/server.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "594291b4eb20c777ec93000e6084cb81f260664e"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "0a699919bb75e8db81d6727714e0fc768d65c168"
+      }
+    },
+    "apps/api/tests/joined-room-metadata.test.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "ea8eacf4a586e4a09022e5bf4b312081cd663a94"
+      }
+    },
+    "apps/api/tests/postgres.integration.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "629f1bb3812fef31745387d25d04949de2e45284"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e2b69f58f20213a9d19cf8aa626825147dbb027e"
+      }
+    },
+    "apps/app/scripts/check-joined-room-metadata-storage.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "e7ebabe9f1efa9ec55dfa71a4cdc5b0ed9baf6d2"
+      }
+    },
+    "apps/app/scripts/check-joined-room-metadata-ui.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "9a7ebff85df5117a5839257ff3046090a18b0974"
       }
     },
     "apps/app/scripts/check-live-storage-coordination.mjs": {
       "before": {
         "mode": "100644",
-        "blob": "94cabefbb93a25ae62a07be8df4a8b50de1eca46"
+        "blob": "5b8a705bd97fc90a7b6838e6201ba3cb7ca1f4bf"
       },
       "after": {
         "mode": "100644",
-        "blob": "ff474974c17cac660b34b2c39eec9043a0700e0a"
+        "blob": "203ff845f2e9ac197df85b2e3531cca4c60af740"
+      }
+    },
+    "apps/app/scripts/check-offline-catalogue-restart.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "7559c3a5719520fb06ed76498970c1aebb225bce"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "dc4065e1de3a2d69c04c00cb209422af6114bd9a"
       }
     },
     "apps/app/src/LiveApp.tsx": {
       "before": {
         "mode": "100644",
-        "blob": "0b26cfd6f2a02786f732d8595c13b82dbba86b86"
+        "blob": "870ca7db45ee45fb2b4ef16241eb2c253b2d8e58"
       },
       "after": {
         "mode": "100644",
-        "blob": "9ccbdef23f15c69eb632eccdb727b05f7a29443f"
+        "blob": "954ee400751a2177a506ee237a8584aa61a98d03"
       }
     },
-    "apps/app/src/institutionCache.ts": {
-      "before": {
-        "mode": "100644",
-        "blob": "fce42b6c85f2ea0c9ed7ca5396b1f244da7fe129"
-      },
+    "apps/app/src/OfflineJoinedRooms.tsx": {
+      "before": null,
       "after": {
         "mode": "100644",
-        "blob": "906ac69f5f388faf24a286c9157bf8232cfffe0c"
+        "blob": "ddcb274b07c290bc8d56ab0b150879d2bc739560"
       }
     },
-    "apps/app/src/institutionCacheDirect.ts": {
-      "before": {
-        "mode": "100644",
-        "blob": "03b73012694a4e8c9bc109c9035ff24da92e36cb"
-      },
+    "apps/app/src/joinedRoomMetadata.ts": {
+      "before": null,
       "after": {
         "mode": "100644",
-        "blob": "7973cf1d26fe16ffc595f406d203595c3ee4d833"
+        "blob": "cc784a18bfe091fe3e8da67b40085b4b4d4ab018"
       }
     },
-    "apps/app/src/institutionCacheTypes.ts": {
-      "before": {
-        "mode": "100644",
-        "blob": "d6039779a4d319a5957961b982b3e0f426761a11"
-      },
+    "apps/app/src/joinedRoomMetadataStore.ts": {
+      "before": null,
       "after": {
         "mode": "100644",
-        "blob": "2f3067cd7f3f5b03a67fb2df29bedeb597196772"
+        "blob": "ab5a187eeeb92674810495de8d6f596ac5fe35c2"
       }
     },
-    "apps/app/tests/registration-institution-names.test.mts": {
+    "apps/app/src/liveStorageCoordination.ts": {
       "before": {
         "mode": "100644",
-        "blob": "0701c8d665afb4d3cb7da71c3679e62619b59e6f"
+        "blob": "8f723e6867eddd33d0299eee37a32b8d8e325106"
       },
       "after": {
         "mode": "100644",
-        "blob": "2f4f487112adef727d3c45d6cc5a5964de28a8aa"
+        "blob": "cb1e63cf010625b4bd30903a6242eb4a377d1b7a"
+      }
+    },
+    "apps/app/src/useJoinedRoomMetadata.ts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "97b1751ba8cda140aa2130c706e79a8b5c1a5523"
+      }
+    },
+    "apps/app/tests/joined-room-metadata.test.mts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "240ae5a19f29407a088d7ceaacd2a7bef8e935e9"
+      }
+    },
+    "apps/ios/Schoolday/JoinedRoomMetadataPolicy.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "f2f06b32901d1034914de599cee3285922598b4a"
+      }
+    },
+    "apps/ios/Schoolday/JoinedRoomMetadataSession.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "c7cbb43a2b7483e9aec4f987afc3090922133880"
       }
     },
     "apps/ios/Schoolday/LiveSchooldayView.swift": {
       "before": {
         "mode": "100644",
-        "blob": "231448335990913b7fcbce8ef670a4742a98a369"
+        "blob": "b64932b5dfcc9a9d8437947864c436aee1f103c1"
       },
       "after": {
         "mode": "100644",
-        "blob": "b64932b5dfcc9a9d8437947864c436aee1f103c1"
+        "blob": "4545cdf7cb96d0d07dc6cb115915aea7c0a1b0b8"
       }
     },
-    "apps/ios/SchooldayTests/InstitutionDirectoryCacheTests.swift": {
-      "before": {
-        "mode": "100644",
-        "blob": "ce34578efd0fba53310416343bf91ab31df6a955"
-      },
+    "apps/ios/Schoolday/OfflineJoinedRoomsView.swift": {
+      "before": null,
       "after": {
         "mode": "100644",
-        "blob": "e6bc31373548e908f6fba656d1b253d46731b823"
+        "blob": "0e34fc6d3249976e91755ea693d16d20cddbb8d2"
+      }
+    },
+    "apps/ios/SchooldayTests/JoinedRoomMetadataPolicyTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "edc494d99ebb1eba4edd12221226e5ee2fe2cf3a"
+      }
+    },
+    "apps/ios/SchooldayTests/JoinedRoomMetadataSessionTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "f5557ba28d359b317cc4908d6a3357b47e05cf41"
       }
     },
     "docs/institution-subgroups-and-local-chat.md": {
       "before": {
         "mode": "100644",
-        "blob": "4d64c889566ab573e2ed44f3894c93e40d12dd07"
+        "blob": "52272f7366913de59cc4cec48b6a858fbbeba305"
       },
       "after": {
         "mode": "100644",
-        "blob": "52272f7366913de59cc4cec48b6a858fbbeba305"
+        "blob": "c78650fa80ae7c5d9cdf30ebe83dc894161cbda4"
       }
     }
   }
