@@ -1,0 +1,139 @@
+{
+  "schema": 1,
+  "taskId": "SD-021",
+  "reviewedBase": "07ebfeeb7468f2e5a827496248cad99dcb9891c2",
+  "changes": {
+    ".github/workflows/build-web.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "07cd3a0ed9241e7d47499ee6ba76a90b7c872872"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "de7961b7ad4af600b5ff0cea414be95e0b6d609a"
+      }
+    },
+    "apps/android/app/build.gradle.kts": {
+      "before": {
+        "mode": "100644",
+        "blob": "803bc7ff443fd0aaae2819831a6575003ff56bae"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b25b334e93cc90f7f345703f2c7d076d9b5a6c07"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveLearning.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "76bc7aab83a45467a46925b23d3a5127d59f9938"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "9588be59a7fb035dcca5138b99529553572818fb"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "4dbd7347bd6328a8563886512822ab71f899d80f"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c6ba49d483d82075a9147fa90ab1bb8c92f35857"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/OfflinePractice.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "808ae5be0b8fca45d6e566ea948fdd472c3555f1"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/PracticeVaultTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "d8e06bbee31d2e7d9b85b60a66bab6b88400f259"
+      }
+    },
+    "apps/app/scripts/check-offline-practice.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "5390f11de6e01cbbbfb8c496d3b4399df3e67483"
+      }
+    },
+    "apps/app/src/LiveApp.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "5acfe919c66c136c99b76f88ac79ab1755032a73"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "0b26cfd6f2a02786f732d8595c13b82dbba86b86"
+      }
+    },
+    "apps/app/src/LiveLearn.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "5e9c538a4667d0dda6b1906d2f15b0ea4d5f7d65"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "d2294d5a8639f977d03c93e97ebea136e82f51f2"
+      }
+    },
+    "apps/app/src/OfflinePractice.tsx": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "0d2c424be7c57a8e1682102b9c5282b89914fd90"
+      }
+    },
+    "apps/ios/Schoolday-Info.plist": {
+      "before": {
+        "mode": "100644",
+        "blob": "831375cedf3a5b6850f63fd0205a9d38406f6f03"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "a8218700f92cbce949f136db1b9c15cc08812163"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "38b63c2f9b21d82e1d71f590d049bc5325a1174f"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "03851d3f207fc44cf69681ee0e044bfb140ea50a"
+      }
+    },
+    "apps/ios/Schoolday/OfflinePractice.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "927509803c51370caea7dc1700ef3a28be96e657"
+      }
+    },
+    "apps/ios/SchooldayTests/OfflinePracticeTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "09ea1813aeca5da9c7c57abaf8eeb1757da8caa5"
+      }
+    },
+    "docs/sd-021-signed-offline-quiz-checks.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "5c575af557ec274e7a1c4681ae44dec2ca293c16"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "ffdb64339ccf5b9c72a0530182c4f492fd27363e"
+      }
+    }
+  }
+}
