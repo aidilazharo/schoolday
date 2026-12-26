@@ -1,0 +1,38 @@
+<?xml version="1.0" encoding="utf-8"?>
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <capability android:name="actions.intent.OPEN_APP_FEATURE">
+        <intent android:action="com.schoolday.app.OPEN_FEATURE"
+            android:targetPackage="com.schoolday.aidilazhar"
+            android:targetClass="com.schoolday.app.MainActivity">
+            <parameter android:name="feature" android:key="schoolday_feature" android:required="true" />
+        </intent>
+        <!-- A vague query opens the normal app, without selecting a feature. -->
+        <intent android:action="com.schoolday.app.OPEN_FEATURE"
+            android:targetPackage="com.schoolday.aidilazhar"
+            android:targetClass="com.schoolday.app.MainActivity" />
+    </capability>
+    <shortcut android:shortcutId="schoolday_quiz" android:enabled="true"
+        android:shortcutShortLabel="@string/schoolday_assistant_quiz"
+        android:shortcutLongLabel="@string/schoolday_assistant_quiz">
+        <intent android:action="com.schoolday.app.OPEN_FEATURE"
+            android:targetPackage="com.schoolday.aidilazhar"
+            android:targetClass="com.schoolday.app.MainActivity">
+            <extra android:name="schoolday_feature" android:value="schoolday_quiz" />
+        </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/schoolday_assistant_quiz_aliases" />
+        </capability-binding>
+    </shortcut>
+    <shortcut android:shortcutId="schoolday_support" android:enabled="true"
+        android:shortcutShortLabel="@string/schoolday_assistant_support"
+        android:shortcutLongLabel="@string/schoolday_assistant_support">
+        <intent android:action="com.schoolday.app.OPEN_FEATURE"
+            android:targetPackage="com.schoolday.aidilazhar"
+            android:targetClass="com.schoolday.app.MainActivity">
+            <extra android:name="schoolday_feature" android:value="schoolday_support" />
+        </intent>
+        <capability-binding android:key="actions.intent.OPEN_APP_FEATURE">
+            <parameter-binding android:key="feature" android:value="@array/schoolday_assistant_support_aliases" />
+        </capability-binding>
+    </shortcut>
+</shortcuts>

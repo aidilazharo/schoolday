@@ -125,7 +125,14 @@ private struct LivePointsSection: View {
     }
 }
 
+// The existing private session store remains the only source of account scope.
+@MainActor func offerSchooldayAssistant(_ destination: SchooldayAssistantDestination) {
+    SchooldayAssistantNavigation.shared.offer(destination,
+        scope: LiveSessionStore.load().map(LiveBiometricLock.scope))
+}
+
 struct LiveSchooldayView: View {
+    @StateObject private var assistantNavigation = SchooldayAssistantNavigation.shared
     @ObservedObject private var pushState=SchooldayPushState.shared
     @State private var showStartupQuiz = true
     @State private var learningBalance: Int?
@@ -266,11 +273,13 @@ struct LiveSchooldayView: View {
                 workspace
             }
         }
+        .task(id: assistantAttemptKey) { consumeAssistantNavigation() }
         .onChange(of: biometricScope) { old, new in
             if old != nil && old != new { biometricAccess.invalidate();cancelBiometricPrompt() }
         }
         .onChange(of: scenePhase) { _, phase in
             if phase == .background {
+                assistantNavigation.clear()
                 biometricAccess.enterBackground()
                 cancelBiometricPrompt()
             } else if phase == .active { biometricAccess.enterForeground() }
@@ -284,6 +293,29 @@ struct LiveSchooldayView: View {
                 do { try await Task.sleep(nanoseconds: (restoring || serviceError) ? 5_000_000_000 : 60_000_000_000) } catch { break }
             }
         }
+    }
+
+    private var assistantAttemptKey: String {
+        [
+            assistantNavigation.request?.id.uuidString ?? "",
+            biometricScope ?? "", String(describing: scenePhase), String(restoring),
+            String(busy), String(showStartupQuiz), String(biometricPreferenceRevision)
+        ].joined(separator: ":")
+    }
+
+    @MainActor private func consumeAssistantNavigation() {
+        guard let request = assistantNavigation.request, !restoring else { return }
+        guard request.valid(for: biometricScope, now: ProcessInfo.processInfo.systemUptime) else {
+            assistantNavigation.clear(request); return
+        }
+        guard scenePhase == .active, session != nil, !busy, !showStartupQuiz,
+              let scope = biometricScope, !biometricAccess.locked(scope, enabled: biometricEnabled) else { return }
+        assistantNavigation.clear(request)
+        if let expiry = session?.expiresAt, expiry <= Int64(Date().timeIntervalSince1970 * 1000) { return }
+        guard LivePilotNavigation.allows(request.destination.rawValue) else { return }
+        menuCategory = request.destination.category
+        joinedRoomID = nil; nearbyEnabled = false; showSubmenu = false
+        page = request.destination.rawValue
     }
 
     @MainActor private func verifyAppBiometrics(activate: Bool = false, deactivate: Bool = false) {
@@ -550,7 +582,7 @@ struct LiveSchooldayView: View {
                         }
                     }
                 }
-                if restoring && session == nil { Section { Text("Checking your saved sign-in…"); Button("Use another account") { LiveSessionStore.clear();restoring=false } } }
+                if restoring && session == nil { Section { Text("Checking your saved sign-in…"); Button("Use another account") { assistantNavigation.clear();LiveSessionStore.clear();restoring=false } } }
                 if serviceError { Section { Text("Unable to check account service availability."); Button("Retry connection") { Task { await refreshService() } } } }
                 if let service, !authReady { Section { Text(service.capabilities.accountAuthentication ? "Authentication dependencies are unavailable." : "Account authentication is temporarily unavailable.").font(.caption); Button("Retry connection") { Task { await refreshService() } }.disabled(checkingService) } }
                 if let service, service.capabilities.accountAuthentication && !service.capabilities.accountRegistration { Text("New registrations are currently closed. Existing users can sign in.").font(.caption) }
@@ -806,7 +838,7 @@ struct LiveSchooldayView: View {
             }
         }
     }
-    private func reset() { biometricAccess.invalidate();cancelBiometricPrompt();biometricMessage=nil;biometricPreferenceRevision += 1;SchooldayLiveActivities.shared.endAll();if let token=session?.token{LiveRoomCache.clear(token:token,revoke:true)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
+    private func reset() { assistantNavigation.clear();biometricAccess.invalidate();cancelBiometricPrompt();biometricMessage=nil;biometricPreferenceRevision += 1;SchooldayLiveActivities.shared.endAll();if let token=session?.token{LiveRoomCache.clear(token:token,revoke:true)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
     @MainActor private func refresh() async {
         guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
         let id=conversationID

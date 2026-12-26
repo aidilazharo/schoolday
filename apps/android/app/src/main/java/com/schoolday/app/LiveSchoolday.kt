@@ -238,7 +238,7 @@ import java.util.UUID
         recoveryChallenge=recovery;challenge=v.getString("requestId");code="";nric="";resendSeconds=60;status=if(recovery)"If eligible, a recovery code has been sent. Check your email." else "If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
-    fun reset(){lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;session?.token?.let{if(!LiveJoinQueue.clear(context,it))localStoreWarning=true};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
+    fun reset(){lockActivity?.clearAssistantRequest();lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;session?.token?.let{if(!LiveJoinQueue.clear(context,it))localStoreWarning=true};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
     LaunchedEffect(Unit){
         val token=LiveSessionStore.load(context)
         if(token==null)restoring=false
@@ -289,6 +289,25 @@ import java.util.UUID
         }catch(e:CancellationException){throw e}catch(e:Exception){if(chat===c&&session===s)status="Unable to refresh. Reconnect or sign in again."}
     }
     LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&accepted)))while(true){refresh(c,s);delay(3000)}}
+    val assistantRequest=lockActivity?.assistantRequest
+    val assistantActive=lockActivity?.assistantActive==true
+    LaunchedEffect(assistantRequest,assistantActive,restoring,session?.token,isAppLocked,busy){
+        val request=assistantRequest ?: return@LaunchedEffect
+        if(restoring)return@LaunchedEffect
+        val current=session?.token?.let(LiveBiometricLock::scope)
+        if(!request.validFor(current,android.os.SystemClock.elapsedRealtime())){
+            lockActivity?.clearAssistantRequest(request)
+            return@LaunchedEffect
+        }
+        if(!assistantActive||isAppLocked||busy)return@LaunchedEffect
+        // Only the existing authenticated workspace is selected. The startup
+        // quiz and biometric, session and API guards remain in force.
+        if(lockActivity?.takeAssistantRequest(request)!=true)return@LaunchedEffect
+        if(LivePilotNavigation.allows(request.destination)){
+            menuCategory=request.category;submenuCategory=null;joinedRoomId=""
+            page=request.destination;nearbyEnabled=false
+        }
+    }
     Surface(Modifier.fillMaxSize()){
       if (isAppLocked) {
           androidx.activity.compose.BackHandler { /* Do not reveal the signed-in workspace. */ }
@@ -386,7 +405,7 @@ import java.util.UUID
                 OfflinePractice("public-device")
             }
         }
-        if(restoring&&s==null){Text("Checking your saved sign-in…");TextButton(onClick={LiveSessionStore.clear(context);restoring=false}){Text("Use another account")}}
+        if(restoring&&s==null){Text("Checking your saved sign-in…");TextButton(onClick={lockActivity?.clearAssistantRequest();LiveSessionStore.clear(context);restoring=false}){Text("Use another account")}}
         else if(s==null){
             Text("Schoolday",style=MaterialTheme.typography.displaySmall.copy(fontFamily=androidx.compose.ui.text.font.FontFamily.Serif,fontStyle=androidx.compose.ui.text.font.FontStyle.Italic,fontWeight=androidx.compose.ui.text.font.FontWeight.Black),modifier=Modifier.align(Alignment.CenterHorizontally))
             Text(if(registering)tr("Register") else tr("Sign in"),style=MaterialTheme.typography.headlineSmall)

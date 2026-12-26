@@ -34,11 +34,42 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 
 class MainActivity:ComponentActivity(){
+    internal var assistantRequest by mutableStateOf<AssistantRoutePolicy.Request?>(null)
+        private set
+    internal var assistantActive by mutableStateOf(false)
+        private set
+    internal fun clearAssistantRequest(expected:AssistantRoutePolicy.Request?=assistantRequest){
+        if(assistantRequest===expected)assistantRequest=null
+    }
+    internal fun takeAssistantRequest(expected:AssistantRoutePolicy.Request):Boolean {
+        if(!assistantActive||assistantRequest!==expected)return false
+        assistantRequest=null
+        return true
+    }
+    private fun acceptAssistantIntent(incoming:android.content.Intent?) {
+        if(incoming?.action!=AssistantRoutePolicy.ACTION)return
+        assistantRequest=runCatching {
+            val scope=LiveSessionStore.load(this)?.let(LiveBiometricLock::scope)
+            AssistantRoutePolicy.parse(incoming.action,incoming.getStringExtra(AssistantRoutePolicy.FEATURE),
+                incoming.data!=null,scope,android.os.SystemClock.elapsedRealtime())
+        }.getOrNull()
+        // Never retain external extras or replay a consumed signal through recreation.
+        setIntent(android.content.Intent(android.content.Intent.ACTION_MAIN))
+    }
+    override fun onNewIntent(intent:android.content.Intent){
+        super.onNewIntent(intent)
+        acceptAssistantIntent(intent)
+    }
+    override fun onPause(){
+        assistantActive=false
+        super.onPause()
+    }
     private var updateCheckRunning=false
     private var lastUpdateCheck=0L
     private var notifiedVersion=0
     override fun onResume(){
         super.onResume()
+        assistantActive=true
         val now=android.os.SystemClock.elapsedRealtime()
         if(updateCheckRunning || (lastUpdateCheck!=0L && now-lastUpdateCheck<60_000))return
         lastUpdateCheck=now
@@ -63,6 +94,7 @@ class MainActivity:ComponentActivity(){
         }catch(_:Exception){updateCheckRunning=false}
     }
     override fun onStop(){
+        clearAssistantRequest()
         updateCheckRunning=false
         super.onStop()
     }
@@ -75,6 +107,8 @@ class MainActivity:ComponentActivity(){
     }
     override fun onCreate(savedInstanceState:Bundle?){
         super.onCreate(savedInstanceState)
+        if(savedInstanceState==null)acceptAssistantIntent(intent)
+        else if(intent?.action==AssistantRoutePolicy.ACTION)setIntent(android.content.Intent(android.content.Intent.ACTION_MAIN))
         if(LiveBiometricLock.hasLock(this)) window.addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE)
         // Resolve phone/tablet orientation at runtime: Android manifest resources
         // cannot vary by screen-size qualifiers.

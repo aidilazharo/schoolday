@@ -1,0 +1,10 @@
+<resources>
+    <string name="schoolday_assistant_quiz">Quiz</string>
+    <string name="schoolday_assistant_support">Support</string>
+    <string-array name="schoolday_assistant_quiz_aliases">
+        <item>Quiz</item><item>Assessments</item><item>Practice questions</item>
+    </string-array>
+    <string-array name="schoolday_assistant_support_aliases">
+        <item>Support</item><item>Help center</item>
+    </string-array>
+</resources>
