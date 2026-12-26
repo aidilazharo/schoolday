@@ -2806,7 +2806,7 @@
       "area": "Feedback",
       "title": "AI fix pipeline and verified release tracking",
       "priority": "P0",
-      "status": "closed_unverified",
+      "status": "partial",
       "dependsOn": [],
       "platform": "CI",
       "acceptance": "Approved reports and ready tasks selected; patch/test/PR; status tracks merge and release.",
@@ -2822,13 +2822,15 @@
         "scripts/backlog.mjs",
         "scripts/test-backlog.mjs",
         "docs/partial-backlog-completion.md",
-        "6d9b225a48131c31b4381fe73b84aeba9afa95a9: CLI rejects misspelled options, incompatible modes, empty or duplicate platform choices, and exclusions outside the parallel planner. Reproduced old typo leaving SD-080 in the plan; local regressions and exact Release scheduler backlog job 50358371393 passed. No execution or release policy changed."
+        "6d9b225a48131c31b4381fe73b84aeba9afa95a9: CLI rejects misspelled options, incompatible modes, empty or duplicate platform choices, and exclusions outside the parallel planner. Reproduced old typo leaving SD-080 in the plan; local regressions and exact Release scheduler backlog job 50358371393 passed. No execution or release policy changed.",
+        "Reviewed candidate 51954876885 passed seven independent jobs on exact tree fdbcfa7325624c9801c90c03f913e1d16695bb43. Source 8981e69c23ad0a24e91a63e880468618da96de0a passed API 51962483766, database 51962483807, scheduler 51962483750, Web 51962483764 and Android/iOS 51962483754. Exact receipt CI passed; isolation verified on receipt before integration by private read-only workflow 51934167425 attempt 6.",
+        "Android 51962483782 and iOS 51962483771 preflight reported production schema plan-mismatch; community, readiness and auth passed. Both signed build/publish jobs skipped and report jobs passed. No production migration or release claimed."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "remaining": "Live server synchronization and real approved Codex execution from selection through independent checks, verified merge and publication marker.",
+      "remaining": "Implement approved-report selection and sanitized reviewer-to-task handoff, automatic patch and independent non-live test workflow, and exact-main integration/release-marker reconciliation. Production schema cutover remains separate.",
       "implementationStatus": "code_pending",
-      "implementationReview": "Read-only planner validates dependency waves, exclusions, and the exact related tasks one verified prerequisite would unlock. Automatic execution, repair, and live release reconciliation remain outside this development slice.",
+      "implementationReview": "Partial: exact reviewed candidate validation and schema-gated mobile release preflight implemented and verified. Approved-report selection, sanitized handoff, independent remediation and complete task-to-release reconciliation remain unfinished.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -2843,34 +2845,32 @@
         "taskId": "SD-034",
         "startedAt": "2026-12-26T03:41:17.000Z",
         "endedAt": null,
-        "attemptCount": 1,
+        "attemptCount": 2,
         "attemptCountSince": "2026-12-26T03:41:17.000Z",
-        "lastAttemptStartedAt": "2026-12-26T03:41:17.000Z",
-        "lastAttemptEndedAt": "2026-12-26T03:42:54.000Z",
-        "attemptStatus": "blocked",
+        "lastAttemptStartedAt": "2026-12-26T10:52:59.000Z",
+        "lastAttemptEndedAt": "2026-12-26T15:32:52.611Z",
+        "attemptStatus": "partial",
         "developmentPlan": {
-          "summary": "Trace approved reports and ready tasks through direct main and release evidence.",
+          "summary": "Verify exact reviewed candidate and avoid mobile signing if schema gate fails.",
           "steps": [
-            "Verify approval authority and allowed fields",
-            "Bind selection to lease and tested source",
-            "Reconcile exact main and publication marker"
+            "Bind candidate to exact tree and run seven independent CI jobs.",
+            "Check exact main and schema before signing, retain final release gates.",
+            "Track blocked rather than released publication."
           ],
-          "reviewedPaths": [
-            "apps/api/migrations/008-account-family-support.sql",
-            "apps/api/src/me.mjs",
-            "docs/reviewed-candidate-validation.md"
-          ],
-          "sourceCommit": "447b224beafbf6187601256f293c310264154f65"
+          "sourceCommit": "8981e69c23ad0a24e91a63e880468618da96de0a"
         },
         "testPlan": {
-          "summary": "Synthetic approved and rejected reports, independent regression, lease and exact-main checks, matching and stale release markers. Blocked at approval contract. Only planner regressions ran."
+          "summary": "Seven reviewed jobs, receipt and source CI, actual preflight and skipped jobs; no production mutation."
         },
-        "testErrorLogs": null,
+        "testErrorLogs": [
+          "Receipt Web first two attempts failed on offline catalogue restart fixture click/status wait. Unchanged source passed third attempt 160654538626 and reviewed Web.",
+          "Separate production-only mobile preflight rejected schema plan-mismatch, signing and publication skipped."
+        ],
         "modelsUsed": [
           {
             "provider": "OpenAI",
-            "requestedId": "Codex",
-            "reportedId": "GPT-6",
+            "requestedId": "Dot",
+            "reportedId": "not_reported",
             "worker": "dot"
           }
         ],
@@ -2887,11 +2887,30 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 2,
+            "sourceCommit": "8981e69c23ad0a24e91a63e880468618da96de0a",
+            "recordedAt": "2026-12-26T15:32:52.611Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Dot",
+                "reportedId": "not_reported",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": null,
+        "latestTaskCommit": "8981e69c23ad0a24e91a63e880468618da96de0a",
         "appArea": "Feedback",
-        "taskSummary": "AI fix pipeline and verified release tracking"
+        "taskSummary": "AI fix pipeline and verified release tracking",
+        "sourceCommit": "8981e69c23ad0a24e91a63e880468618da96de0a",
+        "testResults": [
+          "15 scheduler tests and guarded release/watchdog/schema retry tests passed.",
+          "All reviewed and exact source development CI passed including Android/iOS SDK.",
+          "Actual mobile preflight rejected schema mismatch before signing."
+        ]
       }
     },
     {
