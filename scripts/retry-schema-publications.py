@@ -14,6 +14,7 @@ ROOT = Path(__file__).resolve().parents[1]
 REPO = "aidilazharo/schoolday"
 WORKFLOWS = ("deploy-web.yml", "publish-android.yml", "publish-ios.yml")
 SCHEMA_STEP = "Verify live production schema before release"
+PREFLIGHT_STEP = "Verify live production schema before signing"
 
 
 def command(*args):
@@ -49,7 +50,9 @@ def retry_candidate(runs, head, now):
 
 def schema_failed(jobs):
     return any(job.get("conclusion") == "failure" and any(
-        step.get("name") == SCHEMA_STEP and step.get("conclusion") == "failure"
+        (step.get("name") == SCHEMA_STEP
+         or (job.get("name") == "schema-preflight" and step.get("name") == PREFLIGHT_STEP))
+        and step.get("conclusion") == "failure"
         for step in job.get("steps", [])) for job in jobs)
 
 

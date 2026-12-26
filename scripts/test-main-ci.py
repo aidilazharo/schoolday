@@ -110,6 +110,33 @@ class ReleaseChecks(unittest.TestCase):
         self.assertIn("push:\n    branches: [main]",api)
         self.assertIn("workflow_dispatch:",api)
 
+    def test_mobile_signing_requires_early_schema_preflight(self):
+        workflows = ROOT.parent / ".github/workflows"
+        for platform in ("android", "ios"):
+            with self.subTest(platform=platform):
+                text = (workflows / f"publish-{platform}.yml").read_text()
+                preflight = text.split("  schema-preflight:\n", 1)[1].split("  build:\n", 1)[0]
+                build = text.split("  build:\n", 1)[1].split("  publish:\n", 1)[0]
+                publish = text.split("  publish:\n", 1)[1].split("  store-listing:\n", 1)[0]
+                listing = text.split("  store-listing:\n", 1)[1].split("  report:\n", 1)[0]
+                report = text.split("  report:\n", 1)[1]
+                self.assertIn("needs: check", preflight)
+                self.assertIn("if: needs.check.outputs.changed == 'true'", preflight)
+                self.assertIn("runs-on: ubuntu-latest", preflight)
+                self.assertNotIn("secrets.", preflight)
+                self.assertIn("name: Verify live production schema before signing", preflight)
+                self.assertIn("python3 scripts/check-production-schema.py --wait-seconds 0", preflight)
+                self.assertEqual(preflight.count('gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main"'), 2)
+                self.assertIn("needs: [check, schema-preflight]", build)
+                self.assertIn("needs.schema-preflight.result == 'success'", build)
+                self.assertIn("needs: build", publish)
+                self.assertIn("Verify live production schema before release", publish)
+                self.assertIn("Verify full exact-main CI before release", publish)
+                self.assertIn("needs: [check, schema-preflight, build, publish]", listing)
+                self.assertIn("needs.schema-preflight.result == 'skipped'", listing)
+                self.assertEqual("needs.schema-preflight.result == 'failure'" in listing, platform == "android")
+                self.assertIn("needs.schema-preflight.result == 'failure'", report)
+
     def test_isolation_only_accepts_verified_source_and_disabled_autodeploy(self):
         app={"spec":{"name":"schoolday-api","services":[{"name":"api","source_dir":"apps/api",
              "github":{"repo":gate.REPO,"branch":"main","deploy_on_push":False}}]}}

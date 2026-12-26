@@ -31,9 +31,37 @@ jobs:
       - name: Check unpublished android changes
         id: check
         run: bash scripts/release-change.sh android
-  build:
+  # Cheap, unsigned preflight: no signing jobs or credentials when the live
+  # API cannot serve this migration plan. Keep the final publication gates.
+  schema-preflight:
     needs: check
     if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify current main before schema preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Verify live production schema before signing
+        run: python3 scripts/check-production-schema.py --wait-seconds 0
+      - name: Verify current main after schema preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+  build:
+    needs: [check, schema-preflight]
+    if: needs.check.outputs.changed == 'true' && needs.schema-preflight.result == 'success'
     runs-on: ubuntu-latest
     outputs:
       version: ${{ steps.version.outputs.version }}
@@ -182,8 +210,8 @@ jobs:
             [[ "$recorded" == "$GITHUB_SHA" ]]
           fi
   store-listing:
-    needs: [check, build, publish]
-    if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.SCHOOLDAY_STORE_LISTINGS_ENABLED == 'true' && (needs.check.result == 'success' || needs.check.result == 'skipped') && (needs.build.result == 'success' || needs.build.result == 'skipped') && (needs.publish.result == 'success' || needs.publish.result == 'skipped' || needs.publish.result == 'failure')
+    needs: [check, schema-preflight, build, publish]
+    if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.SCHOOLDAY_STORE_LISTINGS_ENABLED == 'true' && (needs.check.result == 'success' || needs.check.result == 'skipped') && (needs.schema-preflight.result == 'success' || needs.schema-preflight.result == 'skipped' || needs.schema-preflight.result == 'failure') && (needs.build.result == 'success' || needs.build.result == 'skipped') && (needs.publish.result == 'success' || needs.publish.result == 'skipped' || needs.publish.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -210,12 +238,13 @@ jobs:
           if [[ "$current" != "$GITHUB_SHA" ]]; then echo "Superseded main; skip listing updates"; exit 0; fi
           python scripts/update-store-listings.py android
   report:
-    needs: [check, build, publish, store-listing]
-    if: always() && (needs.check.result == 'failure' || needs.build.result == 'failure' || needs.publish.result == 'failure' || needs.store-listing.result == 'failure')
+    needs: [check, schema-preflight, build, publish, store-listing]
+    if: always() && (needs.check.result == 'failure' || needs.schema-preflight.result == 'failure' || needs.build.result == 'failure' || needs.publish.result == 'failure' || needs.store-listing.result == 'failure')
     runs-on: ubuntu-latest
     permissions: {}
     env:
       CHECK_RESULT: ${{ needs.check.result }}
+      PREFLIGHT_RESULT: ${{ needs.schema-preflight.result }}
       BUILD_RESULT: ${{ needs.build.result }}
       PUBLISH_RESULT: ${{ needs.publish.result }}
       LISTING_RESULT: ${{ needs.store-listing.result }}
@@ -227,6 +256,6 @@ jobs:
           {
             printf '### Android release or listing failure\n\n'
             printf '| Step | Result |\n| --- | --- |\n'
-            printf '| Check | %s |\n| Build | %s |\n| Publish | %s |\n| Store listing | %s |\n' "$CHECK_RESULT" "$BUILD_RESULT" "$PUBLISH_RESULT" "$LISTING_RESULT"
+            printf '| Check | %s |\n| Schema preflight | %s |\n| Build | %s |\n| Publish | %s |\n| Store listing | %s |\n' "$CHECK_RESULT" "$PREFLIGHT_RESULT" "$BUILD_RESULT" "$PUBLISH_RESULT" "$LISTING_RESULT"
             printf '\nCommit: `%s`\n\n[Workflow log](%s/%s/actions/runs/%s)\n' "$GITHUB_SHA" "$GITHUB_SERVER_URL" "$GITHUB_REPOSITORY" "$GITHUB_RUN_ID"
           } >> "$GITHUB_STEP_SUMMARY"

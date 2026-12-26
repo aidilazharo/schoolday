@@ -18,4 +18,12 @@ assert retry.retry_candidate([dict(base, run_attempt=3)], head, now) is None
 assert retry.retry_candidate([dict(base, run_attempt=2, updated_at="2026-12-13T23:59:00Z")], head, now) is None
 assert retry.schema_failed([{"conclusion": "failure", "steps": [{"name": retry.SCHEMA_STEP, "conclusion": "failure"}]}])
 assert not retry.schema_failed([{"conclusion": "failure", "steps": [{"name": "Test Android", "conclusion": "failure"}]}])
+# A pre-signing schema failure leaves signing and upload skipped.
+early = {"name": "schema-preflight", "conclusion": "failure", "steps": [
+    {"name": "Verify live production schema before signing", "conclusion": "failure"}]}
+skipped = [{"name": name, "conclusion": "skipped", "steps": []} for name in ("build", "publish")]
+assert retry.schema_failed([early, *skipped])
+assert not retry.schema_failed([dict(early, steps=[{"name": "Verify current main before schema preflight", "conclusion": "failure"}]), *skipped])
+assert not retry.schema_failed([dict(early, conclusion="skipped"), *skipped])
+assert retry.retry_candidate([dict(base, head_sha="b" * 40)], head, now) is None
 print("Schema publication retry policy passed")
