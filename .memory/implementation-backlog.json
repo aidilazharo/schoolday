@@ -6694,28 +6694,68 @@
       ],
       "platform": "iOS",
       "acceptance": "Connect actual WebRTC/CallKit call lifecycle and real classroom session events; no placeholder or external call claims.",
-      "evidence": [],
+      "evidence": [
+        "2026-12-26T00:56:57.000Z Dot on 9fe485eff60bb1e36848159485ea04a03ff65da8 — iOS LiveSchooldayView only links to external meetings. No native CallKit/WebRTC session or PdPR classroom event source found in the app or API. The development relay authenticates by room code only and cannot authorize student or classroom events. Local signalling 8/8 and native pilot scope 17/17 passed. Linux lacks Xcode, and no authorized classroom event provider or native integration fixture was available for end-to-end acceptance. No source changes or completion claim."
+      ],
       "source": "User requested Dynamic Island support",
       "autoEligible": true,
       "implementationStatus": "code_pending",
       "execution": {
         "schema": 1,
         "taskId": "SD-101",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
+        "startedAt": "2026-12-26T00:56:17.000Z",
+        "endedAt": "2026-12-26T00:56:57.000Z",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-26T00:56:17.000Z",
+        "lastAttemptStartedAt": "2026-12-26T00:56:17.000Z",
+        "lastAttemptEndedAt": "2026-12-26T00:56:57.000Z",
+        "attemptStatus": "blocked",
+        "developmentPlan": {
+          "summary": "Connect native Live Activities to authenticated media and classroom sessions.",
+          "steps": [
+            "Verify real call and classroom event sources and pilot boundaries.",
+            "Bind start, interruption, end and sign-out to authorized session events."
+          ]
+        },
+        "testPlan": {
+          "platform": "iOS",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Synthetic relay protocol and native pilot scope",
+            "Xcode media session and classroom start, interruption, cancellation, logout and termination",
+            "Reviewed candidate and exact-main checks"
+          ]
+        },
+        "testErrorLogs": [
+          "iOS LiveSchooldayView only links to external meetings. No native CallKit/WebRTC session or PdPR classroom event source found in the app or API. The development relay authenticates by room code only and cannot authorize student or classroom events. Local signalling 8/8 and native pilot scope 17/17 passed. Linux lacks Xcode, and no authorized classroom event provider or native integration fixture was available for end-to-end acceptance. No source changes or completion claim."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "9fe485eff60bb1e36848159485ea04a03ff65da8",
+            "recordedAt": "2026-12-26T00:56:57.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
         "latestTaskCommit": null,
         "appArea": "Live Activities",
-        "taskSummary": "Native voice/video call and PdPR Live Activities"
+        "taskSummary": "Native voice/video call and PdPR Live Activities",
+        "sourceCommit": "9fe485eff60bb1e36848159485ea04a03ff65da8"
       }
     },
     {
