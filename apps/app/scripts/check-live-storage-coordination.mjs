@@ -476,3 +476,6 @@ execFileSync(process.execPath,[fileURLToPath(new URL('./check-offline-catalogue-
 execFileSync(process.execPath,[fileURLToPath(new URL('./check-assessment-account-scope.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,[fileURLToPath(new URL('./check-joined-room-metadata-storage.mjs',import.meta.url))],{stdio:'inherit'});
 execFileSync(process.execPath,[fileURLToPath(new URL('./check-joined-room-metadata-ui.mjs',import.meta.url))],{stdio:'inherit'});
+
+// Exercise session startup recovery in a separate synthetic browser process.
+execFileSync(process.execPath,[fileURLToPath(new URL('./check-session-recovery.mjs',import.meta.url))],{stdio:'inherit'});

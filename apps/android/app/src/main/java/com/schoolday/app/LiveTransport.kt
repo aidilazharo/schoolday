@@ -37,16 +37,25 @@ internal object LiveSessionStore {
         try{out.write(value);target.finishWrite(out)}catch(e:Exception){target.failWrite(out);throw e}
     }
     @Synchronized
-    fun load(context:android.content.Context):String? {
+    fun read(context:android.content.Context):SavedSessionRead = readSavedSession{
         val target=file(context)
-        if(!target.baseFile.exists())return null
-        return try{
-            val b=target.readFully();require(b.size==92)
-            val cipher=Cipher.getInstance("AES/GCM/NoPadding")
-            cipher.init(Cipher.DECRYPT_MODE,checkNotNull(key(create=false)),GCMParameterSpec(128,b.copyOfRange(0,12)))
-            String(cipher.doFinal(b.copyOfRange(12,b.size)),Charsets.UTF_8).also{require(it.matches(Regex("[0-9a-f]{64}")))}
-        }catch(_:Exception){clear(context);null}
+        // AtomicFile may recover its backup after a process dies mid-write.
+        val b=try{target.readFully()}catch(e:java.io.FileNotFoundException){
+            if(!target.baseFile.exists() && !java.io.File(target.baseFile.path+".bak").exists())return@readSavedSession null
+            throw e
+        }
+        require(b.size==92)
+        val cipher=Cipher.getInstance("AES/GCM/NoPadding")
+        cipher.init(Cipher.DECRYPT_MODE,checkNotNull(key(create=false)),GCMParameterSpec(128,b.copyOfRange(0,12)))
+        String(cipher.doFinal(b.copyOfRange(12,b.size)),Charsets.UTF_8)
     }
+    // Read-only compatibility for authenticated assistant navigation. A
+    // missing, malformed or temporarily unavailable envelope cannot bind a
+    // route, and this accessor never erases the saved credential.
+    @Synchronized
+    fun load(context:android.content.Context):String? =
+        (read(context) as? SavedSessionRead.Saved)?.token
+
     @Synchronized
     fun clear(context:android.content.Context):Boolean {
         // Retire the key as well as the envelope. A later sign-in uses a new key.

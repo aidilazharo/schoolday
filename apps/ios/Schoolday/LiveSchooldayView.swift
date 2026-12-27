@@ -45,11 +45,15 @@ private enum LiveSessionStore {
             guard SecItemUpdate(query as CFDictionary,[kSecValueData as String:Data(token.utf8)] as CFDictionary)==errSecSuccess else {throw LiveError(text:"Unable to save your sign-in securely.")}
         }else if result != errSecSuccess {throw LiveError(text:"Unable to save your sign-in securely.")}
     }
-    static func load()->String? {
+    static func read()->LiveSessionValidation.StoredRead {
         var item:CFTypeRef?
         let status=SecItemCopyMatching(query.merging([kSecReturnData as String:true,kSecMatchLimit as String:kSecMatchLimitOne]){_,new in new} as CFDictionary,&item)
-        guard status==errSecSuccess,let data=item as? Data else{return nil}
-        return String(data:data,encoding:.utf8)
+        let token=(item as? Data).flatMap { String(data:$0,encoding:.utf8) }
+        return LiveSessionValidation.storedRead(notFound: status == errSecItemNotFound, success: status == errSecSuccess, token: token)
+    }
+    static func load()->String? {
+        if case .saved(let token) = read() { return token }
+        return nil
     }
     static func clear(){
         if let token=load(){LiveRoomCache.clear(token:token,revoke:true)}
@@ -169,6 +173,8 @@ struct LiveSchooldayView: View {
     private var nricError:String?{registrationNricError(nric,birthYear)}
     @State private var service: LiveServiceStatus?
     @State private var serviceError = false
+    @State private var sessionRetryNeeded = false
+    @State private var startupNetworkAvailable = true
     @State private var checkingService = false
     @State private var localStoreWarning = false
     @State private var name = ""
@@ -308,10 +314,50 @@ struct LiveSchooldayView: View {
         .task {
             SchooldayLiveActivities.shared.prepare()
             do { try LiveLocalStore.prepare() } catch { localStoreWarning = true }
+            let monitor = NWPathMonitor()
+            defer { monitor.cancel() }
+            let stream = AsyncStream<Bool>(bufferingPolicy: .bufferingNewest(1)) { continuation in
+                monitor.pathUpdateHandler = { path in continuation.yield(path.status == .satisfied) }
+                continuation.onTermination = { _ in monitor.cancel() }
+                monitor.start(queue: DispatchQueue(label: "schoolday.startup.network"))
+            }
+            for await connected in stream {
+                guard !Task.isCancelled else { break }
+                startupNetworkAvailable = connected
+                if !connected { serviceError = true }
+            }
+        }
+        .task(id: "\(scenePhase)-\(startupNetworkAvailable)") {
+            guard scenePhase == .active else { return }
+            restoreCachedSessionIfNeeded()
+            if !startupNetworkAvailable {
+                // Keep the existing local-expiry boundary even without HTTP.
+                // Do not retire an unexpired saved session just because offline.
+                var localFailures = 0
+                while !Task.isCancelled {
+                    if let current = session, let expiresAt = current.expiresAt {
+                        let remaining = expiresAt - Int64(Date().timeIntervalSince1970 * 1000)
+                        if remaining <= 0 {
+                            if !Task.isCancelled, session?.token == current.token { reset(); restoring = false }
+                            break
+                        }
+                        do { try await Task.sleep(nanoseconds: UInt64(min(remaining, 60_000)) * 1_000_000) } catch { break }
+                    } else if restoring {
+                        localFailures = min(5, localFailures + 1)
+                        do { try await Task.sleep(nanoseconds: LiveSessionValidation.retryDelay(failures: localFailures)) } catch { break }
+                        restoreCachedSessionIfNeeded()
+                    } else { break }
+                }
+                return
+            }
+            var failures = 0
             while !Task.isCancelled {
                 await restoreOrValidateSession()
+                guard !Task.isCancelled else { break }
                 await refreshService()
-                do { try await Task.sleep(nanoseconds: (restoring || serviceError) ? 5_000_000_000 : 60_000_000_000) } catch { break }
+                guard !Task.isCancelled else { break }
+                failures = (restoring || serviceError || sessionRetryNeeded || checkingService) ? min(5, failures + 1) : 0
+                do { try await Task.sleep(nanoseconds: LiveSessionValidation.retryDelay(failures: failures)) } catch { break }
             }
         }
     }
@@ -774,7 +820,9 @@ struct LiveSchooldayView: View {
         checkingService=true
         defer { checkingService=false }
         do {
-            service = try await liveRequest("/v1/auth/status")
+            let next: LiveServiceStatus = try await liveRequest("/v1/auth/status")
+            guard !Task.isCancelled else { return }
+            service = next
             serviceError=false
             if service?.capabilities.accountRegistration != true { registering=false }
             if service?.capabilities.privateSync != true { nearbyEnabled=false;updateNearby() }
@@ -803,6 +851,22 @@ struct LiveSchooldayView: View {
         guard let expiry=value.expiresAt,expiry>Int64(Date().timeIntervalSince1970*1000) else{return}
         try? LiveRoomCache.save(OfflineSessionSnapshot(user:value.user,expiresAt:expiry),token:value.token,key:"session")
     }
+    @MainActor private func restoreCachedSessionIfNeeded() {
+        guard !Task.isCancelled, session == nil, restoring else { return }
+        let token: String
+        switch LiveSessionStore.read() {
+        case .saved(let saved): token = saved
+        case .missing: restoring = false; sessionRetryNeeded = false; return
+        case .unavailable: sessionRetryNeeded = true; return
+        }
+        // A locally authenticated, unexpired snapshot may open even when the
+        // path is offline. An expired snapshot is never installed.
+        if let cached = LiveRoomCache.load(OfflineSessionSnapshot.self, token: token, key: "session"),
+           cached.expiresAt > Int64(Date().timeIntervalSince1970*1000) {
+            session = LiveSession(token: token, user: cached.user, welcomePointsGranted: nil, expiresAt: cached.expiresAt)
+            restoring = false
+        }
+    }
     @MainActor private func restoreOrValidateSession() async {
         guard !Task.isCancelled else { return }
         let now = { Int64(Date().timeIntervalSince1970 * 1000) }
@@ -812,24 +876,26 @@ struct LiveSchooldayView: View {
             token = current.token
             mode = .active
         } else if restoring {
-            guard let savedToken = LiveSessionStore.load() else { restoring = false; return }
-            token = savedToken
-            mode = .restoring
-            // Display a locally authenticated snapshot only while it remains unexpired.
-            if let cached = LiveRoomCache.load(OfflineSessionSnapshot.self, token: token, key: "session"),
-               cached.expiresAt > now() {
-                session = LiveSession(token: token, user: cached.user, welcomePointsGranted: nil, expiresAt: cached.expiresAt)
-                restoring = false
+            switch LiveSessionStore.read() {
+            case .saved(let saved): token = saved
+            case .missing: restoring = false; sessionRetryNeeded = false; return
+            case .unavailable: sessionRetryNeeded = true; return
             }
-        } else { return }
+            mode = .restoring
+        } else { sessionRetryNeeded = false; return }
         do {
             let fresh: LiveSession = try await liveRequest("/v1/auth/session", token: token)
+            guard LiveSessionValidation.matchesResponse(expectedToken: token, expectedAccount: session?.user.id,
+                token: fresh.token, account: fresh.user.id, expiresAt: fresh.expiresAt, now: now()) else {
+                throw LiveError(text: "Invalid session response")
+            }
             guard LiveSessionValidation.canApply(mode: mode, expectedToken: token,
                 currentToken: session?.token, restoring: restoring,
                 storedToken: session == nil && restoring ? LiveSessionStore.load() : nil, cancelled: Task.isCancelled) else { return }
             cacheSession(fresh)
             session = fresh
             restoring = false
+            sessionRetryNeeded = false
         } catch is CancellationError {
             return
         } catch {
@@ -837,7 +903,9 @@ struct LiveSchooldayView: View {
                 currentToken: session?.token, restoring: restoring,
                 storedToken: session == nil && restoring ? LiveSessionStore.load() : nil, cancelled: Task.isCancelled,
                 status: (error as? LiveError)?.status, expiresAt: session?.expiresAt, now: now())
+            if decision == .retry { sessionRetryNeeded = true }
             if decision == .retire {
+                sessionRetryNeeded = false
                 if session == nil { LiveRoomCache.clear(token: token, revoke: true) }
                 reset()
                 restoring = false

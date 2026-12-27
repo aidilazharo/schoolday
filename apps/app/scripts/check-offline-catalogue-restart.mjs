@@ -57,7 +57,14 @@ async function open(mode,storage=profile){
  page.setDefaultTimeout(20_000);
  page.on('pageerror',error=>errors.push(error.message));
  await page.goto(origin.href,{waitUntil:"domcontentloaded",timeout:30000});
- await page.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
+ // A restored account replaces the guest quiz. Wait for the authenticated
+ // quiz before dismissing it so a late session response cannot reopen the
+ // dialog and intercept group-search input.
+ const dialog=page.getByRole('dialog',{name:'Quick quiz'});
+ if(mode==='group')await dialog.getByText('Learning points',{exact:true}).waitFor();
+ else await dialog.getByText('Practice',{exact:true}).waitFor();
+ await dialog.getByRole('button',{name:'Skip',exact:true}).click();
+ await dialog.waitFor({state:'hidden'});
  if(mode==='group')return page;
  assert.ok(await page.getByRole('button',{name:'Register',exact:true}).isEnabled());
  const catalogueUrl=fakeApi+'/v1/institutions/MY';

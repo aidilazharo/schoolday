@@ -46,8 +46,13 @@ test('cleanup prevents a pending completion from restarting checks',async()=>{
 });
 
 test('startup check delays grow with bounded jitter and reset after success',()=>{
- assert.deepEqual([0,1,2,3,4,5,50].map(n=>startupStatusDelay(n,0)),[60000,2000,4000,8000,16000,30000,30000]);
+ assert.deepEqual([0,1,2,3,4,5,50].map(n=>startupStatusDelay(n,0)),[60000,2000,4000,8000,16000,24000,24000]);
  assert.equal(startupStatusDelay(1,0.5),2250);
  assert.equal(startupStatusDelay(3,1),10000);
  assert.equal(startupStatusDelay(0,1),60000);
+ for (const failures of [5,50]) {
+  assert.equal(startupStatusDelay(failures,0),24000);
+  assert.equal(startupStatusDelay(failures,0.5),27000);
+  assert.equal(startupStatusDelay(failures,1),30000);
+ }
 });

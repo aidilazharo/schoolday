@@ -26,5 +26,8 @@ export function startSessionRechecks(check:()=>Promise<void>,interval:number|(()
 // Read-only startup status is checked sooner after transient failures.
 export function startupStatusDelay(failures:number,random=Math.random()):number{
  if(failures<=0)return 60000;
- return Math.min(30000,Math.round(2000*2**Math.min(failures-1,4)*(1+0.25*random)));
+ // Cap the base, not the jittered result: repeated failures must not
+ // synchronize clients at exactly 30 seconds during a long outage.
+ const base=Math.min(24000,2000*2**Math.min(failures-1,4));
+ return Math.round(base*(1+0.25*Math.min(1,Math.max(0,random))));
 }

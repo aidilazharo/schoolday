@@ -36,6 +36,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.channels.Channel
+import kotlinx.coroutines.withTimeoutOrNull
 import org.json.JSONObject
 import java.util.UUID
 @OptIn(ExperimentalMaterial3Api::class)
@@ -65,7 +67,6 @@ import java.util.UUID
         }catch(e:CancellationException){throw e}catch(_:Exception){serviceError=true}
         finally{checking=false}
     }
-    LaunchedEffect(Unit){while(true){refreshService();delay(if(serviceError)5000L else 60000L)}}
     val authReady=capabilities?.optBoolean("accountAuthentication")==true && (serviceHealth==null||(serviceHealth?.optString("authentication")=="ready"&&serviceHealth?.optString("database")=="ready"&&serviceHealth?.optString("email")!="not_configured"))
     val dotColor=when{
         !LiveTransport.configured()||serviceError->Color(0xFFDC2626)
@@ -239,30 +240,70 @@ import java.util.UUID
     }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
     fun reset(){lockActivity?.clearAssistantRequest();lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;session?.token?.let{val joinsCleared=LiveJoinQueue.clear(context,it);val scoresCleared=LiveAssessmentScores.clear(context,it);if(!joinsCleared||!scoresCleared)localStoreWarning=true};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
-    LaunchedEffect(Unit){
-        val token=LiveSessionStore.load(context)
-        if(token==null)restoring=false
-        else while(restoring){
-            val result=validateLiveSession(
-                isCurrent={restoring},
-                request={parseLiveSession(LiveTransport.request("/v1/auth/session",token=token))},
-                onAuthorized={session=it;restoring=false},
-                onRetired={reset();restoring=false},
-            )
-            if(result!=LiveSessionCheck.Retry)break
-            delay(5000)
+    // One foreground loop owns startup status and session validation. Wake
+    // signals are conflated; loss of connectivity never clears saved sign-in.
+    val startupWake=remember(context){Channel<Unit>(Channel.CONFLATED)}
+    val connectivity=remember(context){context.getSystemService(android.net.ConnectivityManager::class.java)}
+    fun networkAvailable():Boolean=runCatching{
+        connectivity==null || connectivity.activeNetwork!=null
+    }.getOrDefault(true)
+    var startupConnected by remember(connectivity){mutableStateOf(networkAvailable())}
+    var startupForeground by remember(lifecycle){mutableStateOf(lifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.STARTED)!=false)}
+    DisposableEffect(lifecycle,connectivity,startupWake){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+            when(event){
+                androidx.lifecycle.Lifecycle.Event.ON_START->{startupForeground=true;startupConnected=networkAvailable();startupWake.trySend(Unit)}
+                androidx.lifecycle.Lifecycle.Event.ON_STOP->{startupForeground=false;startupWake.trySend(Unit)}
+                else->Unit
+            }
+        }
+        lifecycle?.addObserver(observer)
+        val callback=object:android.net.ConnectivityManager.NetworkCallback(){
+            private fun changed(){scope.launch{startupConnected=networkAvailable();startupWake.trySend(Unit)}}
+            override fun onAvailable(network:android.net.Network)=changed()
+            override fun onLost(network:android.net.Network)=changed()
+        }
+        val registered=connectivity!=null && runCatching{connectivity?.registerDefaultNetworkCallback(callback)}.isSuccess
+        onDispose{
+            lifecycle?.removeObserver(observer)
+            if(registered)runCatching{connectivity?.unregisterNetworkCallback(callback)}
         }
     }
-    LaunchedEffect(session?.token){
-        val s=session ?: return@LaunchedEffect
+    LaunchedEffect(session?.token,restoring){startupWake.trySend(Unit)}
+    LaunchedEffect(startupWake){
+        var serviceFailures=0
+        var sessionFailures=0
         while(true){
-            delay(60000)
-            val result=validateLiveSession(
-                isCurrent={session===s},
-                request={LiveTransport.request("/v1/auth/session",token=s.token)},
-                onRetired={reset()},
-            )
-            if(result==LiveSessionCheck.Retired || result==LiveSessionCheck.Obsolete)break
+            val saved=if(restoring && session==null)LiveSessionStore.read(context) else SavedSessionRead.Missing
+            if(restoring && session==null && saved==SavedSessionRead.Missing)restoring=false
+            if(!startupForeground || !startupConnected){
+                if(!startupConnected)serviceError=true
+                // A missed/unavailable callback must not strand a saved login.
+                withTimeoutOrNull(30_000L){startupWake.receive()}
+                startupConnected=networkAvailable()
+                continue
+            }
+            // Status checks preserve the last verified service capabilities.
+            refreshService()
+            serviceFailures=if(serviceError)(serviceFailures+1).coerceAtMost(5) else 0
+            if(!startupForeground || !startupConnected)continue
+            val activeSession=session
+            val token=activeSession?.token ?: if(restoring)(saved as? SavedSessionRead.Saved)?.token else null
+            if(token!=null){
+                val result=validateLiveSession(
+                    isCurrent={startupForeground && startupConnected && if(activeSession!=null)session===activeSession else restoring && session==null},
+                    request={
+                        val response=LiveTransport.request("/v1/auth/session",token=token)
+                        val fresh=parseLiveSession(response)
+                        requireMatchingSession(token,activeSession?.id,fresh.token,fresh.id,response.getLong("expiresAt"),System.currentTimeMillis())
+                        fresh
+                    },
+                    onAuthorized={if(activeSession==null){session=it;restoring=false}},
+                    onRetired={reset();restoring=false},
+                )
+                sessionFailures=if(result==LiveSessionCheck.Retry)(sessionFailures+1).coerceAtMost(5) else 0
+            }else sessionFailures=if(restoring && saved==SavedSessionRead.Unavailable)(sessionFailures+1).coerceAtMost(5) else 0
+            withTimeoutOrNull(startupRetryDelay(maxOf(serviceFailures,sessionFailures))){startupWake.receive()}
         }
     }
     suspend fun refresh(c:LiveChat,s:LiveSession){

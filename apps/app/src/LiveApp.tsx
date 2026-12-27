@@ -382,15 +382,20 @@ export function LiveApp(){
  function reset(){sessionResults.invalidate();metadataRef.current.retire();setRoomOffline(false);if(session){void clearGroupJoinQueue(groupJoinScope(session)).catch(()=>{});void clearAssessmentScores({base,account:session.user.id,expiresAt:session.expiresAt}).catch(()=>{})}setSubmenuCategory(null);setRooms([]);setRoomId('');setRoomError('');keys.current.clear();setConversations([]);setListError('');setSearch('');setSelectedId('');setPanel(null);setMobileDetail(false);setPendingCount(0);setSession(null);setQrLogin(false);setChat(null);setPairing('');setTarget('');setMessages([]);setAccepted(false);setMessage('');}
  useEffect(()=>{
   if(!base||(!restoring&&!session))return;
-  let active=true;
+  let active=true,failures=0;
   const validate=sessionResults.bind();
-  const check=()=>validate(async()=>{
+  const foreground=()=>document.visibilityState==='visible'&&navigator.onLine!==false;
+  const check=()=>{
+   if(!foreground())return Promise.resolve();
+   return validate(async()=>{
     const restored=await api<Session>('/v1/auth/session');
-    if(!restored?.user?.id||typeof restored.token!=='string'||!Number.isFinite(restored.expiresAt))throw Error('Invalid session response');
+    if(!restored?.user?.id||typeof restored.user.fullName!=='string'||typeof restored.user.email!=='string'||
+       typeof restored.token!=='string'||!restored.token||!Number.isFinite(restored.expiresAt)||restored.expiresAt<=Date.now())throw Error('Invalid session response');
     return restored;
-  },{
+   },{
     onSuccess(restored){
      if(!active)return;
+     failures=0;
      if(session&&session.user.id!==restored.user.id)reset();
      else if(session&&session.expiresAt!==restored.expiresAt)void clearAssessmentScores({base,account:session.user.id,expiresAt:session.expiresAt}).catch(()=>{});
      // A profile correction can arrive without a new cookie or expiry.
@@ -398,10 +403,16 @@ export function LiveApp(){
        old.user.fullName===restored.user.fullName&&old.user.email===restored.user.email?old:restored);
      setRestoring(false);
     },
-    onFailure(e){if(active){if(e instanceof ApiError&&e.status===401){reset();setRestoring(false)}else if(!session){setStatus('Connection unavailable. Retrying saved sign-in…')}}},
+    onFailure(e){
+     if(!active)return;
+     if(e instanceof ApiError&&e.status===401){reset();setRestoring(false);return}
+     failures=Math.min(5,failures+1);
+     if(!session)setStatus('Connection unavailable. Retrying saved sign-in…');
+    },
     onSettled(){},
-  });
-  const poll=startSessionRechecks(check,session?60000:5000,{
+   });
+  };
+  const poll=startSessionRechecks(check,()=>foreground()?startupStatusDelay(failures):60000,{
     set:(callback,delay)=>window.setTimeout(callback,delay),
     cancel:id=>window.clearTimeout(id),
   });
