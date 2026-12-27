@@ -5878,7 +5878,7 @@
       "area": "Permissions",
       "title": "Cross-platform contextual permission onboarding",
       "priority": "P1",
-      "status": "closed_unverified",
+      "status": "partial",
       "dependsOn": [
         "SD-025",
         "SD-032",
@@ -5888,12 +5888,17 @@
       "acceptance": "At signed-in launch explain required service availability and notification consent; automatic native prompt only if eligible; web explicit gesture; register after consent; settings for denied/revoked permissions; explain camera, microphone, nearby Wi-Fi/local network, Bluetooth, media, storage and calls only when supported and used; decline optional access without blocking core functions; no repeated OS prompts, no unsupported permission requests. Test account switching, logout, OS/browser versions and physical devices. Verify contextual camera and gallery picker flow, without forcing camera/gallery permissions at launch.",
       "evidence": [
         "2026-12-19: local Chromium showed late permission prompts and subscription lookups are ignored after the signed-in notification UI unmounts. Both Settings and onboarding keep existing consent/revocation behavior; no OS prompt, provider, or live registration was used.",
-        "Notification onboarding implemented in source; consolidated permission dashboard and other contextual permission flows pending."
+        "Notification onboarding implemented in source; consolidated permission dashboard and other contextual permission flows pending.",
+        "5b2e107cfb2a15ad7dd29025bd7efea9e9eb4a2c: Notification UI separates permission consent from provider readiness; Web binds reads/mutations to displayed account, rejects stale expected-account requests on API; explicit account-scoped opt-out suppresses local display and does not unsubscribe another account. Android serializes registration and rechecks consent/session; iOS checks current permission/session, suppresses foreground presentation after withdrawal; contextual camera availability/status and scoped pickers, no new permission declarations. See docs/cross-platform-permissions.md.",
+        "Reviewed candidate 52138487412 failed Web job 161221615530 because two concurrent Not now clicks conflicted with intentional cross-tab opt-out, and iOS job 161221615499 because camera Settings label capitalization contradicted the unit assertion. Corrected fixture checks both tabs and persisted opt-out after one click; fixed user-facing Settings label, retained original assertions. Local 175 Web tests, TypeScript and actual Chromium 141 browser suite passed.",
+        "Corrected reviewed receipt 8dc4e488085c39f9655360ea18d4499295647162 reconstruction 0147a4501a0ca90c20c2f882e298e14768626754 tree 3a77199962aef2c0d3dd2c9fbecff75b7084e4dc, run 52147154352 all seven jobs passed exact candidate markers. Reviewed API 203, PostgreSQL 24, Web 175 and iOS 66 tests; Android debug/unit/emulator/lint/unsigned release succeeded.",
+        "Exact-source all five CI passed: API 52153013165, database 52153013282, scheduler 52153013187, Web 52153013218, native 52153013275. Web job 161268103355 passed 175 unit tests and actual synthetic browser explicit prompt, blocked/unsupported states, read-only media status, refresh/revocation, stale prompt and cross-tab opt-out. API 161268102711 passed 203 tests; disposable PostgreSQL 161268102373 passed 24 integration tests. iOS 161268103040 passed 66 simulator tests including ChatCameraAccessTests and NotificationPermissionAccessTests, zero failures. Android 161268103247 passed build/unit/emulator/lint/unsigned release. Offline Chromium, Firefox and WebKit run 52153013166 passed; messaging 52153013224 passed.",
+        "Private isolation run 52130326156 attempt 4 verified all three apps on exact receipt before source integration. Production publication remains separately gated; no live permission/provider, migration, physical-device or store checks claimed."
       ],
       "autoEligible": true,
       "source": "2026-12-12 permission request",
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "implementationReview": "Partial: contextual notification consent, account-bound revocation recovery, camera/media availability and native registration checks implemented and independently tested. Remaining supported local-network/nearby/calls permission flows and full contextual picker, logout/account switching and OS/version non-live integration coverage; dependencies SD-025/032/066 remain. Unsupported native microphone/Bluetooth and automatic location/contact access stay disabled. No live or physical-device acceptance required for development completion.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -5906,21 +5911,79 @@
       "execution": {
         "schema": 1,
         "taskId": "SD-082",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-27T16:34:43Z",
+        "endedAt": "2026-12-27T19:31:39Z",
+        "attemptCount": 2,
+        "attemptCountSince": "2026-12-27T16:34:43Z",
+        "lastAttemptStartedAt": "2026-12-27T17:45:02Z",
+        "lastAttemptEndedAt": "2026-12-27T19:31:39Z",
+        "attemptStatus": "partial",
+        "developmentPlan": {
+          "summary": "Contextual permission and account-switch safety without forced prompts or broad permission declarations. Two observed reviewed validation attempts; preserve earlier history.",
+          "steps": [
+            "Separate notification permission from service provider setup; bind notification work to authenticated visible account and suppress local delivery upon explicit withdrawal.",
+            "Observe camera/microphone readiness, use scoped pickers and native Settings links; recheck session, consent and permission around asynchronous operations.",
+            "Complete remaining supported local network/calls and permission lifecycle integration; retain disabled unsupported features and prerequisites."
+          ]
+        },
+        "testPlan": {
+          "platform": "Android + iOS + web",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Synthetic real browser permission, stale-account, opt-out, denial, revocation and picker lifecycle checks; API and disposable PostgreSQL account-bound authorization tests.",
+            "Android unit/build/emulator and iOS simulator permission/presentation tests; exact seven reviewed and five integrated CI; verify full supported-permission integration and lifecycle scenarios before completion."
+          ]
+        },
+        "testErrorLogs": [
+          "Reviewed candidate 52138487412 failed Web job 161221615530 because two concurrent Not now clicks conflicted with intentional cross-tab opt-out, and iOS job 161221615499 because camera Settings label capitalization contradicted the unit assertion. Corrected fixture checks both tabs and persisted opt-out after one click; fixed user-facing Settings label, retained original assertions. Local 175 Web tests, TypeScript and actual Chromium 141 browser suite passed."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Dot",
+            "reportedId": "not_reported",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "8e6ac54943cc367c566ddd97f59050a9cfb6743a",
+            "recordedAt": "2026-12-27T16:34:43Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Dot",
+                "reportedId": "not_reported",
+                "worker": "dot"
+              }
+            ]
+          },
+          {
+            "attempt": 2,
+            "sourceCommit": "5b2e107cfb2a15ad7dd29025bd7efea9e9eb4a2c",
+            "recordedAt": "2026-12-27T19:31:39Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Dot",
+                "reportedId": "not_reported",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "5b2e107cfb2a15ad7dd29025bd7efea9e9eb4a2c",
         "appArea": "Permissions",
-        "taskSummary": "Cross-platform contextual permission onboarding"
+        "taskSummary": "Cross-platform contextual permission onboarding",
+        "sourceCommit": "5b2e107cfb2a15ad7dd29025bd7efea9e9eb4a2c",
+        "testResults": [
+          "5b2e107cfb2a15ad7dd29025bd7efea9e9eb4a2c: Notification UI separates permission consent from provider readiness; Web binds reads/mutations to displayed account, rejects stale expected-account requests on API; explicit account-scoped opt-out suppresses local display and does not unsubscribe another account. Android serializes registration and rechecks consent/session; iOS checks current permission/session, suppresses foreground presentation after withdrawal; contextual camera availability/status and scoped pickers, no new permission declarations. See docs/cross-platform-permissions.md.",
+          "Reviewed candidate 52138487412 failed Web job 161221615530 because two concurrent Not now clicks conflicted with intentional cross-tab opt-out, and iOS job 161221615499 because camera Settings label capitalization contradicted the unit assertion. Corrected fixture checks both tabs and persisted opt-out after one click; fixed user-facing Settings label, retained original assertions. Local 175 Web tests, TypeScript and actual Chromium 141 browser suite passed.",
+          "Corrected reviewed receipt 8dc4e488085c39f9655360ea18d4499295647162 reconstruction 0147a4501a0ca90c20c2f882e298e14768626754 tree 3a77199962aef2c0d3dd2c9fbecff75b7084e4dc, run 52147154352 all seven jobs passed exact candidate markers. Reviewed API 203, PostgreSQL 24, Web 175 and iOS 66 tests; Android debug/unit/emulator/lint/unsigned release succeeded.",
+          "Exact-source all five CI passed: API 52153013165, database 52153013282, scheduler 52153013187, Web 52153013218, native 52153013275. Web job 161268103355 passed 175 unit tests and actual synthetic browser explicit prompt, blocked/unsupported states, read-only media status, refresh/revocation, stale prompt and cross-tab opt-out. API 161268102711 passed 203 tests; disposable PostgreSQL 161268102373 passed 24 integration tests. iOS 161268103040 passed 66 simulator tests including ChatCameraAccessTests and NotificationPermissionAccessTests, zero failures. Android 161268103247 passed build/unit/emulator/lint/unsigned release. Offline Chromium, Firefox and WebKit run 52153013166 passed; messaging 52153013224 passed.",
+          "Private isolation run 52130326156 attempt 4 verified all three apps on exact receipt before source integration. Production publication remains separately gated; no live permission/provider, migration, physical-device or store checks claimed."
+        ]
       }
     },
     {
