@@ -1,0 +1,111 @@
+{
+  "schema": 1,
+  "taskId": "SD-079",
+  "reviewedBase": "75185b437531dba62760703f6deabdf18d0133c1",
+  "changes": {
+    ".github/workflows/build-native.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "169974b05b12bcab69395459ae4d692020aca98d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "4cc8d4e919eae0ef543fc506d679543b4b0aafa3"
+      }
+    },
+    "apps/api/src/notification-presentation.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "cf2bdbd1f9567085ff4b8935a509136cc86010e6"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "5106fea6b68689bdd60f2dcd732f4141071739ad"
+      }
+    },
+    "apps/api/src/push-worker.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "12cccdc25714b40d9c8f16b45d223b177170b778"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "05a1a248e1df6e0a41f88ebdda3d7d9fe431bef9"
+      }
+    },
+    "apps/api/tests/notifications.test.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "ecf65f9e0fd1280ce5445b32e28c22611600c217"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e5cf14169f573b02ef1fd97e4981a0a92082bb9a"
+      }
+    },
+    "apps/api/tests/postgres.integration.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "e2b69f58f20213a9d19cf8aa626825147dbb027e"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "864c863eb6040ee1a9e699c7628615208b416ea6"
+      }
+    },
+    "apps/app/scripts/check-offline-catalogue-restart.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "dc4065e1de3a2d69c04c00cb209422af6114bd9a"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "8b49baf8c931bae50523939dab6711b222adfcb3"
+      }
+    },
+    "apps/ios/SchooldayNotificationService/NotificationBrandingPolicy.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "751cb7fb53242fad193ea38d1bb96e6478af8568"
+      }
+    },
+    "apps/ios/SchooldayNotificationService/NotificationService.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "be7e3b65f0577acc052e503643d46bb581c6a55e"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "d61593676c7c0721b4eb1d721341209bd6db5ae0"
+      }
+    },
+    "apps/ios/SchooldayTests/NotificationBrandingPolicyTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "57f0db1aa1a45c6ae0a505b90a145c9c056eadab"
+      }
+    },
+    "apps/ios/project.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "109846ee6009330418ec07f9337c36a3d51a2650"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "7b928d65a2ed7992e199ddb2ceda365ff001a7ad"
+      }
+    },
+    "docs/production-notifications.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "47b4869d8af31f1664162a0c16394bb1bc31eb74"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e620a477bb9afa8c68034b828415a14487ceb00f"
+      }
+    }
+  }
+}
