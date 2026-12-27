@@ -15,7 +15,6 @@ try{
  browser=await chromium.launch(process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE?{executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE}:{});
  const context=await browser.newContext({serviceWorkers:'block'}),page=await context.newPage();
  await page.addInitScript(()=>{window.fixtureOnline=true;Object.defineProperty(navigator,'onLine',{configurable:true,get:()=>window.fixtureOnline});});
- await page.clock.install();
  const errors=[];page.on('pageerror',e=>errors.push(e.message));
  await context.route('**/*',async route=>{
   const req=route.request(),url=new URL(req.url());if(url.origin===origin.origin)return route.continue();
@@ -42,8 +41,14 @@ try{
  await page.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
  const liveGroup=page.getByRole('button',{name:/Synthetic secret group/i});
  await liveGroup.waitFor();
- async function waitForCurrentGrant(){
-  await page.waitForFunction(async ({account,id})=>{
+ // The grant validator uses both wall and monotonic time. Keep the real browser
+ // clock synchronized with the synthetic server and its asynchronous requests.
+ async function waitForCurrentGrant(afterIssue=0){
+  // Poll the resolved asynchronous IndexedDB/decryption result explicitly.
+  // Playwright waitForFunction can treat a pending Promise as truthy.
+  const stop=performance.now()+60_000;
+  while(performance.now()<stop){
+   const grant=await page.evaluate(async ({account,id,afterIssue})=>{
    const base='https://joined-metadata.example.invalid',sessionExpiry=4102444800000;
    const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('schoolday-live');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
    let row;
@@ -54,8 +59,14 @@ try{
    if(!row?.ciphertext||!row.instance)return false;
    const {readJoinedMetadata}=await import('/src/joinedRoomMetadataStore.ts');
    const state=await readJoinedMetadata({base,account,sessionExpiry,instance:row.instance});
-   return state.grant?.entries.some(e=>e.room.id===id)===true;
-  },{account,id:room.id});
+   const grant=state.grant;
+   return grant&&grant.issuedAt>afterIssue&&grant.entries.some(e=>e.room.id===id)
+    ?{issuedAt:grant.issuedAt,deadlineWall:grant.deadlineWall}:false;
+   },{account,id:room.id,afterIssue});
+   if(grant)return grant;
+   await page.waitForTimeout(100);
+  }
+  assert.fail('Timed out waiting for a fresh authenticated joined-room grant');
  }
  await waitForCurrentGrant();
  assert.ok(grants>0);assert.ok(liveRequests>0);
@@ -79,17 +90,27 @@ try{
  await saved.getByText('Saved group access is unavailable or expired.').waitFor();
  assert.equal(await saved.getByText('Synthetic secret group',{exact:true}).count(),0);
  // A fresh explicit server membership can establish a new current grant.
+ const priorIssue=lastIssue;
  joined=true;
  await setNetwork(true);
  await saved.waitFor({state:'detached'});
  await liveGroup.waitFor();
- await page.clock.fastForward(46_000);
- await waitForCurrentGrant();
+ // Require a fresh post-rejoin grant, not the earlier revoked IndexedDB row.
+ // If the immediate sync races the room-list refresh, the ordinary foreground
+ // poll has one full 45-second interval to obtain a current grant.
+ await waitForCurrentGrant(priorIssue);
+ // Age the genuine lease before going offline so offline navigation cannot
+ // accidentally restart its 75-second lifetime without the test noticing.
+ await page.waitForTimeout(5000);
+ const current=await waitForCurrentGrant(priorIssue);
+ const offlineAt=await page.evaluate(()=>Date.now());
+ assert.ok(current.deadlineWall>offlineAt,'fresh grant must be unexpired when navigation becomes offline');
+ assert.ok(current.deadlineWall-offlineAt<=75_000);
  await setNetwork(false);
  await saved.getByRole('button',{name:/Synthetic secret group/i}).waitFor();
  // Expiry is measured from the original authenticated request, not offline open.
- await page.clock.fastForward(76000);
- await saved.getByText('Saved group access is unavailable or expired.').waitFor();
+ await page.waitForFunction(deadline=>Date.now()>=deadline,current.deadlineWall,{timeout:76_000});
+ await saved.getByText('Saved group access is unavailable or expired.').waitFor({timeout:4000});
  assert.equal(await saved.getByText('Synthetic secret group',{exact:true}).count(),0);
  joined=false;
  await setNetwork(true);
