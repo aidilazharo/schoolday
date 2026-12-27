@@ -54,3 +54,24 @@ To enable the signed extension:
 4. Verify on a physical iPhone, with institution branding enabled, that a new group alert shows the group avatar and generic message body. Verify opt-out, unknown artwork, timeout and normal notification fallback. Apple controls final lock-screen presentation and may also show the small app badge.
 
 The opt-in build preserves existing signed releases when not configured. Existing installed binaries cannot render the communication avatar until replaced. No database migration is required.
+
+### Non-live communication notification validation
+
+The APNs payload is derived from the current server-authorized group metadata
+and the device's stored privacy preference. The optional iOS communication
+extension accepts only the generic activity body, a bounded well-formed
+display title, a known bundled logo key and an exact matching ASCII thread
+identifier. Unknown/missing artwork preserves a safe institution title using
+the normal Schoolday app icon; invalid private text, subtitle or arbitrary
+attachments are never enriched. Every completion is request-scoped, so a
+late donation callback cannot finish a newer request after a timeout. These
+checks do not require or change the signing/communication opt-in setting.
+
+The ordinary simulator test target compiles the actual service source and
+generated logo data, and exercises privacy fallback and request-scoped
+completion. Main's native job also builds the opt-in extension without
+signing. Disposable PostgreSQL tests cover same-account registration and
+explicit privacy settings, cross-account fallback, independent sessions,
+subgroup and parent membership and hidden-message rechecks. Provider delivery,
+the final OS-rendered avatar, live migration and store/device acceptance
+remain separate; no production service is required by these tests.

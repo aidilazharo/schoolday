@@ -7,6 +7,7 @@ import {databaseConfig} from '../src/database.mjs';
 import {createAccountRoutes} from '../src/accounts.mjs';
 import {createApi} from '../src/server.mjs';
 import {activityBalance} from '../src/activity-games.mjs';
+import {notificationBrandJoin,notificationPresentation,apnsNotificationPayload} from '../src/notification-presentation.mjs';
 import {hasVerifiedPurchaseAuthorization,recordVerifiedAdjustment,recordVerifiedPurchase} from '../src/production-settlement.mjs';
 import {mkdtemp,rm,writeFile} from 'node:fs/promises';
 import {tmpdir} from 'node:os';
@@ -1192,6 +1193,14 @@ test('push opt-out, logout and device reassignment clear only the affected deliv
     assert.equal(r.status,status,action+': '+await r.text());
   };
   const notify=(session,action,data,status)=>call(session,'notifications/'+action,data,status);
+  const preference=async(session)=>{
+    const auth=session.platform==='web'?{Origin:origin,'X-Schoolday-Client':'web',Cookie:'__Host-schoolday_session='+session.token}:{Authorization:'Bearer '+session.token};
+    const r=await fetch('http://127.0.0.1:'+server.address().port+'/v1/auth/notifications',{headers:auth});
+    assert.equal(r.status,200);
+    const data=await r.json();
+    assert.equal(data.institutionBranding,true);
+    return [data.devices,data.showInstitution];
+  };
   const count=async(session)=>{
     const {rows:[row]}=await pool.query('SELECT count(DISTINCT d.id)::int AS devices,count(j.id)::int AS deliveries FROM notification_devices d LEFT JOIN notification_deliveries j ON j.device_id=d.id WHERE d.session_digest=$1',[session.digest]);
     return [row.devices,row.deliveries];
@@ -1202,8 +1211,16 @@ test('push opt-out, logout and device reassignment clear only the affected deliv
     const suffix=randomBytes(20).toString('hex');
     const device=platform==='web'?{platform,subscription:{endpoint:'https://fcm.googleapis.com/fcm/send/'+suffix,keys:{p256dh:'A'.repeat(87),auth:'A'.repeat(22)}}}:{platform,token:suffix};
     const independent={platform:'android',token:randomBytes(20).toString('hex')};
-    await notify(session,'register',device);
+    await notify(session,'register',{...device,institutionNamesDefault:true});
     await notify(untouched,'register',independent);
+    assert.deepEqual(await preference(session),[1,true]);
+    assert.deepEqual(await preference(untouched),[1,false]);
+    await notify(session,'branding',{showInstitution:false});
+    await notify(session,'register',{...device,institutionNamesDefault:true});
+    assert.deepEqual(await preference(session),[1,false]);
+    await notify(session,'branding',{showInstitution:true});
+    assert.deepEqual(await preference(session),[1,true]);
+    assert.deepEqual(await preference(untouched),[1,false]);
     await notify(session,'test');await notify(untouched,'test');
     assert.deepEqual(await count(session),[1,1]);assert.deepEqual(await count(untouched),[1,1]);
 
@@ -1212,9 +1229,13 @@ test('push opt-out, logout and device reassignment clear only the affected deliv
     await notify(session,'test');
     assert.deepEqual(await count(session),[0,0]);
 
-    await notify(session,'register',device);await notify(session,'test');
+    await notify(session,'register',{...device,institutionNamesDefault:true});await notify(session,'test');
+    assert.deepEqual(await preference(session),[1,true]);
     assert.deepEqual(await count(session),[1,1]);
-    await notify(replacement,'register',device);
+    await notify(replacement,'register',{...device,institutionNamesDefault:true});
+    assert.deepEqual(await preference(replacement),[1,false]);
+    assert.deepEqual(await preference(session),[0,false]);
+    assert.deepEqual(await preference(untouched),[1,false]);
     assert.deepEqual(await count(session),[0,0]);assert.deepEqual(await count(replacement),[1,0]);
     await notify(replacement,'test');
     assert.deepEqual(await count(replacement),[1,1]);
@@ -1222,6 +1243,45 @@ test('push opt-out, logout and device reassignment clear only the affected deliv
     assert.deepEqual(await count(replacement),[0,0]);assert.deepEqual(await count(untouched),[1,1]);
     await notify(replacement,'register',device,401);
   });
+});
+
+test('notification branding rechecks subgroup and parent membership on disposable PostgreSQL',async()=>{
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ const config=databaseConfig(process.env,{allowLocalTest:true});
+ assert.equal(config.ssl,false);
+ const db=new pg.Client(config);await db.connect();
+ const suffix=randomUUID(),institution='fixture-'+suffix,parent='community-'+suffix,subgroup='subgroup-'+suffix;
+ const sender=randomUUID(),recipient=randomUUID(),message=randomUUID(),notice=randomUUID(),now=Date.now();
+ try{
+  await db.query('BEGIN');
+  for(const id of [sender,recipient])await db.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$1,$4)',[id,'Synthetic notification fixture',id+'@example.invalid',now]);
+  await db.query("INSERT INTO institutions(id,name,kind) VALUES($1,'Fixture School','school')",[institution]);
+  await db.query("INSERT INTO institution_rooms(id,institution_id,name,kind,community_group) VALUES($1,$3,'Community','wall',true),($2,$3,'History','course',false)",[parent,subgroup,institution]);
+  await db.query("INSERT INTO subgroup_details(room_id,private,session) VALUES($1,true,'2026 Term 1')",[subgroup]);
+  await db.query("INSERT INTO institution_room_members(room_id,user_id,role) VALUES($1,$3,'member'),($2,$3,'member')",[parent,subgroup,recipient]);
+  await db.query("INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) VALUES($1,$2,$3,'Synthetic private body',$4)",[message,subgroup,sender,now]);
+  await db.query("INSERT INTO notifications(id,user_id,kind,source_id,created) VALUES($1,$2,'group',$3,$4)",[notice,recipient,message,now]);
+  const row=async()=> (await db.query(`SELECT n.kind,true AS show_institution,brand.* FROM notifications n ${notificationBrandJoin} WHERE n.id=$1`,[notice])).rows[0];
+  const authorized=await row();
+  assert.equal(authorized.institution_id,institution);
+  assert.deepEqual(notificationPresentation(authorized),{title:'History · 2026 Term 1',body:'You have a new notification.',logoKey:'schoolday'});
+  assert.equal(apnsNotificationPayload(authorized).conversationId,undefined,'unknown artwork must not enable an extension');
+  const generic=async()=> {
+   const r=await row();
+   assert.equal(r.institution_id,null);
+   assert.deepEqual(notificationPresentation(r),{title:'Schoolday',body:'You have a new notification.',logoKey:'schoolday'});
+   assert.equal(apnsNotificationPayload(r).conversationId,undefined);
+  };
+  await db.query('UPDATE institution_room_members SET active=false WHERE room_id=$1 AND user_id=$2',[parent,recipient]);await generic();
+  await db.query('UPDATE institution_room_members SET active=true WHERE room_id=$1 AND user_id=$2',[parent,recipient]);
+  await db.query('UPDATE institution_room_members SET active=false WHERE room_id=$1 AND user_id=$2',[subgroup,recipient]);await generic();
+  await db.query('UPDATE institution_room_members SET active=true WHERE room_id=$1 AND user_id=$2',[subgroup,recipient]);
+  await db.query('UPDATE institution_room_messages SET hidden=true WHERE id=$1',[message]);await generic();
+  await db.query('UPDATE institution_room_messages SET hidden=false WHERE id=$1',[message]);
+  await db.query('UPDATE institution_rooms SET active=false WHERE id=$1',[parent]);await generic();
+  await db.query('UPDATE institution_rooms SET active=true WHERE id=$1',[parent]);
+  assert.equal(notificationPresentation(await row()).title,'History · 2026 Term 1');
+ }finally{await db.query('ROLLBACK');await db.end()}
 });
 
 test('PostgreSQL receipt and refund writes serialize behind an uncommitted synthetic order',async t=>{

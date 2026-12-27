@@ -1,23 +1,32 @@
 import {normalizeInstitutionName} from './institution-names.mjs';
 const known=Object.freeze({'my-sk-cyberjaya':'sk','my-smk-cyberjaya':'smk','my-um':'um'});
 const knownNames=Object.freeze({'my-sk-cyberjaya':'SK Cyberjaya','my-smk-cyberjaya':'SMK Cyberjaya','my-um':'Universiti Malaya'});
+// Bound labels by UTF-16 units without cutting a surrogate pair. Remove
+// control/format characters and malformed lone surrogates before presentation.
+function safeLabel(value,max){
+ const cleaned=value.replace(/[\p{Cc}\p{Cf}\p{Cs}]/gu,' ').replace(/\s+/g,' ').trim();
+ let result='';
+ for(const character of cleaned){if(result.length+character.length>max)break;result+=character}
+ return result.trimEnd();
+}
 export function notificationPresentation(row){
  const generic={title:'Schoolday',body:'You have a new notification.',logoKey:'schoolday'};
  if(row.kind!=='group'||row.show_institution!==true||typeof row.institution_name!=='string'||typeof row.institution_id!=='string')return generic;
- const clean=normalizeInstitutionName(row.institution_name,row.institution_kind).replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,120);
+ const clean=safeLabel(normalizeInstitutionName(row.institution_name,row.institution_kind),120);
  if(!clean)return generic;
  // Subgroup metadata is supplied only by the server's active-membership join.
  const subgroup=row.subgroup_authorized===true&&typeof row.subgroup_name==='string'
-  ?row.subgroup_name.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,120):'';
+  ?safeLabel(row.subgroup_name,120):'';
  const session=subgroup&&typeof row.subgroup_session==='string'
-  ?row.subgroup_session.replace(/[\p{Cc}\p{Cf}]/gu,' ').replace(/\s+/g,' ').trim().slice(0,40):'';
- const title=session?subgroup.slice(0,117-session.length)+' · '+session:subgroup;
+  ?safeLabel(row.subgroup_session,40):'';
+ const title=session?safeLabel(subgroup,117-session.length)+' · '+session:subgroup;
  const institution=Object.hasOwn(knownNames,row.institution_id)?knownNames[row.institution_id]:clean;
  return {...generic,title:title||institution,logoKey:Object.hasOwn(known,row.institution_id)?known[row.institution_id]:'schoolday'};
 }
 
 // APNs requires mutable-content to invoke the iOS Notification Service Extension.
-export function apnsNotificationPayload(row,presentation=notificationPresentation(row)){
+export function apnsNotificationPayload(row){
+ const presentation=notificationPresentation(row);
  const payload={aps:{alert:{title:presentation.title,body:presentation.body},sound:'default'}};
  if(row.kind==='group'&&row.show_institution===true&&presentation.logoKey!=='schoolday'&&typeof row.room_id==='string'&&/^[A-Za-z0-9_-]{1,100}$/.test(row.room_id)){
   payload.aps['mutable-content']=1;

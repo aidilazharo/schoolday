@@ -158,3 +158,31 @@ test('session title stays scoped to authorized subgroup branding',()=>{
  assert.equal(notificationPresentation({...row,subgroup_authorized:false}).title,'SMK Cyberjaya');
  assert.equal(notificationPresentation({...row,show_institution:false}).title,'Schoolday');
 });
+
+test('APNs builds the privacy envelope only from authorized server metadata',()=>{
+ const row={kind:'group',show_institution:false,institution_id:'my-um',institution_name:'Universiti Malaya',room_id:'community-my-um'};
+ // Legacy/internal callers must not be able to override the privacy decision.
+ const injected={title:'Private sender',body:'Private message',logoKey:'um'};
+ assert.deepEqual(apnsNotificationPayload(row,injected),{aps:{alert:{title:'Schoolday',body:'You have a new notification.'},sound:'default'}});
+ assert.equal(apnsNotificationPayload({...row,show_institution:true},injected).aps.alert.body,'You have a new notification.');
+ assert.equal(apnsNotificationPayload({...row,show_institution:true},injected).logoKey,'um');
+});
+
+test('brand titles remain bounded well-formed UTF-16 after normalization and subgroup session suffix',()=>{
+ const row={kind:'group',show_institution:true,institution_id:'fixture-unknown',institution_name:'x'.repeat(119)+'😀',room_id:'community-fixture'};
+ assert.equal(notificationPresentation(row).title,'x'.repeat(119));
+ const cases=[
+  {...row,institution_name:'Safe\ud800 Name\u0000\u202e'},
+  {...row,subgroup_authorized:true,subgroup_name:'a'.repeat(111)+'😀',subgroup_session:'2026'},
+  {...row,subgroup_authorized:true,subgroup_name:'a'.repeat(119)+'😀',subgroup_session:'😀'.repeat(20)},
+ ];
+ for(const candidate of cases){
+  const {title,body}=apnsNotificationPayload(candidate).aps.alert;
+  assert.ok(title.length<=120);
+  assert.ok(title.isWellFormed());
+  assert.equal(title.trim(),title);
+  assert.doesNotMatch(title,/[\p{Cc}\p{Cf}\p{Cs}]/u);
+  assert.equal(body,'You have a new notification.');
+ }
+ assert.equal(notificationPresentation(cases[0]).title,'Safe Name');
+});

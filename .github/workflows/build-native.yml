@@ -175,3 +175,11 @@ jobs:
           cmp Schoolday/SchooldayWorldCutover.html "$RUNNER_TEMP/CutoverDerived/Build/Products/Debug-iphonesimulator/Schoolday.app/SchooldayWorldCutover.html"
           xcodebuild -project Schoolday.xcodeproj -scheme Schoolday -configuration Release -destination "generic/platform=iOS Simulator" -derivedDataPath "$RUNNER_TEMP/CutoverDerived" CODE_SIGNING_ALLOWED=NO build
           cmp Schoolday/SchooldayWorldCutover.html "$RUNNER_TEMP/CutoverDerived/Build/Products/Release-iphonesimulator/Schoolday.app/SchooldayWorldCutover.html"
+
+      - name: Compile opt-in notification service extension without signing
+        working-directory: apps/ios
+        run: |
+          set -euo pipefail
+          xcodegen generate --spec project-communication.yml
+          xcodebuild -project Schoolday.xcodeproj -target SchooldayNotificationService -sdk iphonesimulator -configuration Debug CODE_SIGNING_ALLOWED=NO SYMROOT="$RUNNER_TEMP/NotificationServiceBuild" MARKETING_VERSION="$SCHOOLDAY_VERSION" CURRENT_PROJECT_VERSION="$SCHOOLDAY_BUILD_NUMBER" build
+          test -d "$RUNNER_TEMP/NotificationServiceBuild/Debug-iphonesimulator/SchooldayNotificationService.appex"

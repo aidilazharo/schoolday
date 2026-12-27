@@ -56,8 +56,6 @@ async function open(mode,storage=profile){
  const page=context.pages()[0]??await context.newPage();
  page.setDefaultTimeout(20_000);
  page.on('pageerror',error=>errors.push(error.message));
- // Install before navigation: the app and storage client start timers during boot.
- if(mode==='group')await page.clock.install();
  await page.goto(origin.href,{waitUntil:"domcontentloaded",timeout:30000});
  await page.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
  if(mode==='group')return page;
@@ -184,7 +182,10 @@ try{
  await groupSearch.fill('JBA0001');
  await group.getByText('No matching institutions.',{exact:true}).waitFor({timeout:5000});
  assert.equal(await bundled.count(),0,'full snapshot replaces the bundle');
- await group.clock.fastForward(31_000);
+ // Exercise an actual 30-second catalogue polling interval. Virtualizing
+ // animation frames makes Playwright pointer actionability nondeterministic
+ // under load; keep the real browser clock throughout the interaction.
+ await delay(31_000);
  await group.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
  assert.equal(groupFetches,2,'manual retry must not bypass the cache on subsequent routine checks');
  assert.deepEqual(requests,['full','offline','featured','featured','offline','group','group']);
