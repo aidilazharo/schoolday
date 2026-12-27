@@ -1,67 +1,50 @@
 {
   "schema": 1,
   "taskId": "SD-078",
-  "reviewedBase": "6ff20ee42d6c2d44f0dc7ecce274df9edcd3a306",
+  "reviewedBase": "9cad57a18c29c85d17b2d094ce33a6dae6aa48a1",
   "changes": {
-    "apps/android/app/src/androidTest/java/com/schoolday/app/WorldLabInstrumentation.java": {
-      "before": {
-        "mode": "100644",
-        "blob": "4d4814956c460b0ef88d70f45c11caae73fdb2c1"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "614c17efabcd8c3a9453eb2197619d71ea87c0cd"
-      }
-    },
-    "apps/android/app/src/debug/AndroidManifest.xml": {
-      "before": {
-        "mode": "100644",
-        "blob": "f19ec324a5a60d8ad9bc7cc3b07b5f5c585e9a5e"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "d2ff332bdf6d5ad7a1b48be1264a2b8dc109b191"
-      }
-    },
-    "apps/android/app/src/debug/java/com/schoolday/app/JoinedMetadataUiFixture.kt": {
+    "apps/ios/Schoolday/JoinedMetadataUiFixture.swift": {
       "before": null,
       "after": {
         "mode": "100644",
-        "blob": "e9b0a888790bddbccf672e829dc41513a6371575"
+        "blob": "f08eb58694bb7e9f3de08cdb5332c1e069604b2e"
       }
     },
-    "apps/android/app/src/debug/java/com/schoolday/app/JoinedMetadataUiFixtureActivity.kt": {
-      "before": null,
-      "after": {
-        "mode": "100644",
-        "blob": "9bce9e2a9f137efaf6627cf9b07559ddf3182fbd"
-      }
-    },
-    "apps/android/app/src/testDebug/java/com/schoolday/app/JoinedMetadataUiFixtureTest.kt": {
-      "before": null,
-      "after": {
-        "mode": "100644",
-        "blob": "5a62df565bdeee065488ab16a4e0d9789be69f59"
-      }
-    },
-    "apps/ios/SchooldayTests/JoinedRoomMetadataSessionTests.swift": {
+    "apps/ios/Schoolday/SchooldayApp.swift": {
       "before": {
         "mode": "100644",
-        "blob": "f5557ba28d359b317cc4908d6a3357b47e05cf41"
+        "blob": "4178f762b0a248c16217eaaf6d7958bf6a35aea9"
       },
       "after": {
         "mode": "100644",
-        "blob": "1386d1f444358fa3656ac1cf26a7735b0212fbc4"
+        "blob": "188c1747eeb553e793e0885a0ced7fb56ef6bcfc"
+      }
+    },
+    "apps/ios/SchooldayMetadataUITests/JoinedMetadataNavigationTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "14cb58056da71b147fe42f927f1e95a9da90a5a3"
+      }
+    },
+    "apps/ios/project.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "7b928d65a2ed7992e199ddb2ceda365ff001a7ad"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "129b269bfad306dba7834329d16116eff3ab486c"
       }
     },
     "scripts/test-native-pilot-scope.py": {
       "before": {
         "mode": "100644",
-        "blob": "13bf1268173680af865dcb81a166e0bbe26b7d5b"
+        "blob": "b5d332b0a9a524a6e56ae17079c8a311a32f7adc"
       },
       "after": {
         "mode": "100644",
-        "blob": "b5d332b0a9a524a6e56ae17079c8a311a32f7adc"
+        "blob": "91cc86e8ae994fc4b42503bc000115491cb6e928"
       }
     }
   }
