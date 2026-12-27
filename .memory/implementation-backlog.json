@@ -5764,7 +5764,7 @@
       "area": "Reliability",
       "title": "Recover intermittent startup and connection failures",
       "priority": "P0",
-      "status": "closed_unverified",
+      "status": "partial",
       "dependsOn": [
         "SD-003",
         "SD-078"
@@ -5773,12 +5773,17 @@
       "acceptance": "Retry transient startup/session/service errors promptly without clearing valid saved session, maintain last good service state, distinguish auth revocation from network failures, recover lists and startup on slow API/network change; test cold launch, offline restart, expired session and production API readiness. Remaining: persistent authorized joined-group cache, bounded backoff/jitter, instrument sanitized request failures and physical-device testing.",
       "evidence": [
         "2026-12-19: web startup service status retries sooner with bounded jitter, makes no requests while offline, rechecks on return, and keeps last confirmed readiness. Synthetic Chromium and timer unit tests verified recovery with no login write or live API call.",
-        "Startup retry and service state preservation changes; exact screenshot error and live production root cause not verified."
+        "Startup retry and service state preservation changes; exact screenshot error and live production root cause not verified.",
+        "ee6aa002b230d222b1500330f252256187795813: Bounded randomized 2–30s retry after transient service/session errors, retaining jitter at the cap, no overlapping polling, offline/hidden quiet on web, network/foreground wake, strict response identity/expiry and confirmed-revocation handling on native clients. Unavailable keychain/keystore is not missing credentials. Offline authorized persistent joined-group cache remains unfinished. See docs/sd-081-startup-recovery.md.",
+        "Reviewed candidate run 52102377536 failed Web catalogue search because late authenticated session restore remounted the guest quiz. Fixture now waits for the correct authenticated or guest quiz, dismisses it and waits hidden before interacting. All original assertions retained; actual local Chromium Headless Shell 141 and 175 Web tests plus TypeScript passed.",
+        "Reviewed receipt 66d6c0d2ff8e43812c3368ca5b2864af62205813 reconstructed canonical b6ce564e6482e0723b597d0e1c49140a0df5994f, tree 81bbcf27e90a946f8896c70bc3fc654509c8cdd8. All seven exact reviewed jobs passed in 52109718373 with unique candidate markers, including Web catalogue and session recovery, actual iOS simulator and Android debug/unit/emulator/lint/unsigned release.",
+        "Exact-source CI passed: API 52116158518, database 52116158561, scheduler 52116158525, Web 52116158558, native 52116158533, offline browser 52116158643, messaging 52116158568. Web job 161150123750 passed 175 tests and actual offline/hidden quiet, retry, malformed response rejection, active recovery and confirmed revocation plus catalogue restart. iOS job 161150123358 passed 5 LiveSessionValidationTests and 64 total simulator tests with zero failures. Android job 161150123633 passed debug/unit, emulator, lint and unsigned release checks.",
+        "Release isolation independently verified on exact receipt in private read-only workflow 52074909934 attempt 6; development CI separate from failed production publication gates. No live migration, production activation, physical-device or store acceptance claimed."
       ],
       "autoEligible": true,
       "source": "2026-12-12 intermittent opening failure",
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "implementationReview": "Partial: bounded backoff/jitter and resilient startup/session validation integrated and independently tested on Web, Android and iOS. Remaining persistent authorized offline joined-group cache, sanitized request diagnostics and complete list recovery/non-live integration coverage. No physical-device or live acceptance required for development completion.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -5792,21 +5797,80 @@
       "execution": {
         "schema": 1,
         "taskId": "SD-081",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-27T11:34:32Z",
+        "endedAt": "2026-12-27T13:58:52Z",
+        "attemptCount": 2,
+        "attemptCountSince": "2026-12-27T11:34:32Z",
+        "lastAttemptStartedAt": "2026-12-27T12:38:18Z",
+        "lastAttemptEndedAt": "2026-12-27T13:58:52Z",
+        "attemptStatus": "partial",
+        "developmentPlan": {
+          "summary": "Implement safe startup and session recovery across supported clients, preserving valid saved sessions and bounded retries. Two observed reviewed CI attempts recorded from 11:34 UTC; earlier development history is retained in evidence.",
+          "steps": [
+            "Validate response identity and expiry; distinguish transient errors and confirmed revocation.",
+            "Add bounded jittered backoff and lifecycle/network wake without overlapping checks.",
+            "Preserve valid saved sessions and existing security/authorization gates. Finish authorized offline group cache and sanitized diagnostics separately."
+          ]
+        },
+        "testPlan": {
+          "platform": "Android + iOS + web + API",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Web real browser cold launch offline, hidden quiet, transient/malformed response handling, recovery and confirmed 401; catalogue restart and search.",
+            "Android SDK and iOS simulator unit tests for bounded retry, identity, expiry, credential read classification and session retirement; emulator/unsigned build checks.",
+            "All seven exact reviewed candidate and five exact-main development CI checks; persistent offline authorized group and full list recovery still need automated non-live acceptance."
+          ]
+        },
+        "testErrorLogs": [
+          "Reviewed run 52102377536 Web job 161106100908: requestfailed event timeout; authenticated quiz reopened after guest skip, groupFetches=0/search empty. Corrected fixture with all assertions retained; 52109718373 passed."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Dot",
+            "reportedId": "not_reported",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "afb7e8f61fea82583740c9e2e36dceb9c550c090",
+            "recordedAt": "2026-12-27T11:34:32Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Dot",
+                "reportedId": "not_reported",
+                "worker": "dot"
+              }
+            ]
+          },
+          {
+            "attempt": 2,
+            "sourceCommit": "ee6aa002b230d222b1500330f252256187795813",
+            "recordedAt": "2026-12-27T13:58:52Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Dot",
+                "reportedId": "not_reported",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "ee6aa002b230d222b1500330f252256187795813",
         "appArea": "Reliability",
-        "taskSummary": "Recover intermittent startup and connection failures"
+        "taskSummary": "Recover intermittent startup and connection failures",
+        "sourceCommit": "ee6aa002b230d222b1500330f252256187795813",
+        "testResults": [
+          "ee6aa002b230d222b1500330f252256187795813: Bounded randomized 2–30s retry after transient service/session errors, retaining jitter at the cap, no overlapping polling, offline/hidden quiet on web, network/foreground wake, strict response identity/expiry and confirmed-revocation handling on native clients. Unavailable keychain/keystore is not missing credentials. Offline authorized persistent joined-group cache remains unfinished. See docs/sd-081-startup-recovery.md.",
+          "Reviewed candidate run 52102377536 failed Web catalogue search because late authenticated session restore remounted the guest quiz. Fixture now waits for the correct authenticated or guest quiz, dismisses it and waits hidden before interacting. All original assertions retained; actual local Chromium Headless Shell 141 and 175 Web tests plus TypeScript passed.",
+          "Reviewed receipt 66d6c0d2ff8e43812c3368ca5b2864af62205813 reconstructed canonical b6ce564e6482e0723b597d0e1c49140a0df5994f, tree 81bbcf27e90a946f8896c70bc3fc654509c8cdd8. All seven exact reviewed jobs passed in 52109718373 with unique candidate markers, including Web catalogue and session recovery, actual iOS simulator and Android debug/unit/emulator/lint/unsigned release.",
+          "Exact-source CI passed: API 52116158518, database 52116158561, scheduler 52116158525, Web 52116158558, native 52116158533, offline browser 52116158643, messaging 52116158568. Web job 161150123750 passed 175 tests and actual offline/hidden quiet, retry, malformed response rejection, active recovery and confirmed revocation plus catalogue restart. iOS job 161150123358 passed 5 LiveSessionValidationTests and 64 total simulator tests with zero failures. Android job 161150123633 passed debug/unit, emulator, lint and unsigned release checks.",
+          "Release isolation independently verified on exact receipt in private read-only workflow 52074909934 attempt 6; development CI separate from failed production publication gates. No live migration, production activation, physical-device or store acceptance claimed."
+        ]
       }
     },
     {
