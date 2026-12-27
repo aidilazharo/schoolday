@@ -29,3 +29,42 @@ It does not request permissions, run a device, or change publishing rules.
 - Android: Android 13+ allow/deny notification; provider unavailable still permits OS authorization; camera/image picker scan and cancellation; older Android notification settings; no broad photo/storage permission.
 - Web: HTTPS supported browser scan, denied camera, 60-second timeout, navigation/unmount, unsupported browser paste fallback, notification permission independent of provider readiness.
 - All: registration remains opt-in; verify actual push delivery only with configured production providers and signed builds; verify private QR never joins automatically; no sensitive lock-screen content.
+
+## SD-082 contextual permission and account-switch safety
+
+The device-permission dashboard describes actual supported paths rather than
+claiming that all media is unavailable. Web reports camera/microphone
+permission without requesting them from Settings. Android delegates camera
+and selected file access to system intents and does not request broad media
+storage access; the dashboard reports whether camera hardware is present.
+iOS reads its camera authorization and camera availability on foreground
+return, without prompting. Photos, video and documents use scoped pickers.
+Native microphone capture, Bluetooth and automatic location/contact sharing
+remain disabled in the current native build; no new permissions are declared.
+
+Updated browser notification views bind every read and mutation to the account
+displayed by the UI. The server rejects a mismatched expected-account header
+before notification work; existing older clients remain compatible. Explicit
+Disable records the account's opt-out before awaiting the server and never
+unsubscribes the shared origin subscription, so a late old-account action
+cannot remove another account's browser registration. A failed server
+request is not reported as confirmed disabling. Previously dispatched
+notifications are not recalled by this API.
+
+Android serializes registration, rechecks consent/session and disabled state
+after obtaining the provider token and after server registration; explicit
+disable suppresses local presentation before awaiting server acknowledgement.
+The immediate authenticated onboarding refresh and scheduled refresh no
+longer duplicate the initial registration. iOS rechecks current session and
+permission around asynchronous registration and suppresses foreground
+presentation after a local withdrawal. OS-delivered background notifications
+and the final signed-provider behavior are separate acceptance checks.
+
+Synthetic browser tests cover the account-bound request, stale shared cookie,
+late disable, opt-in/denial, read-only media permission observation, and
+cancellation after sign-out. Disposable PostgreSQL tests exercise real
+account-bound inbox reads and mutations for Web, Android and iOS sessions.
+Native unit tests cover presentation, consent and hardware label decisions;
+actual hosted native builds remain required. No physical permission grant,
+live provider registration, production migration or release setting change
+is needed for these checks.

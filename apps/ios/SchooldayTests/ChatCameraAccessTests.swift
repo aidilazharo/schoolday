@@ -16,4 +16,11 @@ final class ChatCameraAccessTests: XCTestCase {
         XCTAssertEqual(ChatCameraAccess(available: true, authorization: .denied), .settings)
         XCTAssertEqual(ChatCameraAccess(available: true, authorization: .restricted), .restricted)
     }
+
+    func testDashboardDescribesOnlyContextualCameraAccess() {
+        XCTAssertTrue(ChatCameraAccess(available: true, authorization: .authorized).permissionLabel.contains("only when"))
+        XCTAssertTrue(ChatCameraAccess(available: true, authorization: .notDetermined).permissionLabel.contains("explicitly"))
+        XCTAssertTrue(ChatCameraAccess(available: true, authorization: .denied).permissionLabel.contains("Settings"))
+        XCTAssertTrue(ChatCameraAccess(available: false, authorization: .authorized).permissionLabel.contains("Unavailable"))
+    }
 }

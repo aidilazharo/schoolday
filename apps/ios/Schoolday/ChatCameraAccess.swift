@@ -13,4 +13,14 @@ enum ChatCameraAccess: Equatable {
         @unknown default: self = .unavailable
         }
     }
+
+    var permissionLabel: String {
+        switch self {
+        case .present: return "Camera: Allowed. Opens only when you choose Camera or scan a QR code."
+        case .ask: return "Camera: Not decided. Asked only when you explicitly use the camera."
+        case .settings: return "Camera: Blocked. Open iOS Settings for Schoolday or choose Photos instead."
+        case .restricted: return "Camera: Restricted on this device. Choose Photos instead."
+        case .unavailable: return "Camera: Unavailable. Choose Photos instead."
+        }
+    }
 }

@@ -82,6 +82,9 @@ final class SchooldayPushDelegate:NSObject,UIApplicationDelegate,UNUserNotificat
         Task{@MainActor in SchooldayPushState.shared.failure="APNs registration failed. Check signing entitlement and network."}
     }
     func userNotificationCenter(_ center:UNUserNotificationCenter,willPresent notification:UNNotification) async -> UNNotificationPresentationOptions {
+        let preferences = UserDefaults.standard
+        guard NotificationPermissionAccess.mayPresent(sessionKey: preferences.string(forKey: "schoolday.push.session"),
+                                                      disabledKey: preferences.string(forKey: "schoolday.push.disabled")) else { return [] }
         return [.banner,.sound]
     }
 }

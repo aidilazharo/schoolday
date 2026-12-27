@@ -25,9 +25,10 @@ class NotificationAccessibility(unittest.TestCase):
 
     def test_registration_rechecks_access_after_token_fetch(self):
         source = (ANDROID / "LiveNotifications.kt").read_text()
-        self.assertEqual(len(re.findall(
-            r'val value=fcmToken\(\)\s+if\(!notificationsAllowed\(c\)\)', source
-        )), 2)
+        self.assertRegex(source, r'val value=fcmToken\(\)\s+if\(!mayRefresh\(\)\)return@withLock')
+        self.assertRegex(source, r'val value=fcmToken\(\)\s+if\(!currentSession\(\)\)return@withLock\s+if\(!notificationsAllowed\(c\)\)')
+        self.assertIn('NotificationPermissionPolicy.mayRefresh(isCurrent(),notificationsAllowed(c),disabled())', source)
+        self.assertIn('private val pushRegistrationMutex=Mutex()', source)
 
     def test_back_label_matches_workspace_destination(self):
         self.assertRegex(WORKSPACE, r'LiveNotifications\([^\n]+\)\{page="Profile"\}')

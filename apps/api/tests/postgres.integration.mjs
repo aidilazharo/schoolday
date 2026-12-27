@@ -1187,12 +1187,13 @@ test('push opt-out, logout and device reassignment clear only the affected deliv
     await pool.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[digest,id,now+3600000]);
     return {token,digest,platform};
   };
-  const call=async(session,action,data={},status=200)=>{
+  const call=async(session,action,data={},status=200,expectedAccount)=>{
     const auth=session.platform==='web'?{Origin:origin,'X-Schoolday-Client':'web',Cookie:'__Host-schoolday_session='+session.token}:{Authorization:'Bearer '+session.token};
-    const r=await fetch('http://127.0.0.1:'+server.address().port+'/v1/auth/'+action,{method:'POST',headers:{...auth,'Content-Type':'application/json'},body:JSON.stringify(data)});
+    const r=await fetch('http://127.0.0.1:'+server.address().port+'/v1/auth/'+action,{method:'POST',headers:{...auth,'Content-Type':'application/json',...(expectedAccount===undefined?{}:{'X-Schoolday-Expected-Account':expectedAccount})},body:JSON.stringify(data)});
     assert.equal(r.status,status,action+': '+await r.text());
   };
-  const notify=(session,action,data,status)=>call(session,'notifications/'+action,data,status);
+  const notify=(session,action,data,status,expectedAccount)=>call(session,'notifications/'+action,data,status,expectedAccount);
+
   const preference=async(session)=>{
     const auth=session.platform==='web'?{Origin:origin,'X-Schoolday-Client':'web',Cookie:'__Host-schoolday_session='+session.token}:{Authorization:'Bearer '+session.token};
     const r=await fetch('http://127.0.0.1:'+server.address().port+'/v1/auth/notifications',{headers:auth});
@@ -1223,8 +1224,22 @@ test('push opt-out, logout and device reassignment clear only the affected deliv
     assert.deepEqual(await preference(untouched),[1,false]);
     await notify(session,'test');await notify(untouched,'test');
     assert.deepEqual(await count(session),[1,1]);assert.deepEqual(await count(untouched),[1,1]);
+    // A stale Settings screen naming a prior account must not act on this
+    // cookie/bearer session. Exercise the real authenticated route.
+    await notify(session,'disable',{},409,otherUser);
+    await notify(session,'register',device,409,otherUser);
+    await notify(session,'branding',{showInstitution:false},409,otherUser);
+    await notify(session,'test',{},409,otherUser);
+    await notify(session,'read',{},409,otherUser);
+    const auth=session.platform==='web'?{Origin:origin,'X-Schoolday-Client':'web',Cookie:'__Host-schoolday_session='+session.token}:{Authorization:'Bearer '+session.token};
+    const inbox=expected=>fetch('http://127.0.0.1:'+server.address().port+'/v1/auth/notifications',{headers:{...auth,'X-Schoolday-Expected-Account':expected}});
+    assert.equal((await inbox(otherUser)).status,409);
+    const ownInbox=await inbox(user);assert.equal(ownInbox.status,200);
+    assert.equal((await ownInbox.json()).devices,1);
+    assert.deepEqual(await count(session),[1,1]);
+    assert.deepEqual(await count(untouched),[1,1]);
 
-    await notify(session,'disable');
+    await notify(session,'disable',{},200,user);
     assert.deepEqual(await count(session),[0,0]);assert.deepEqual(await count(untouched),[1,1]);
     await notify(session,'test');
     assert.deepEqual(await count(session),[0,0]);

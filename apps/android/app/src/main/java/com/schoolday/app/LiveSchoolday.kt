@@ -363,7 +363,7 @@ import java.util.UUID
           return@Surface
       }
       Column(Modifier.fillMaxSize().safeDrawingPadding().imePadding()){
-        LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){try{refreshSchooldayPush(context,token)}catch(e:CancellationException){throw e}catch(_:Exception){};delay(300000)}}
+        LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){delay(300000);try{refreshSchooldayPush(context,token){session?.token==token}}catch(e:CancellationException){throw e}catch(_:Exception){}}}
         LaunchedEffect(session?.token){val token=session?.token ?: return@LaunchedEffect;while(true){
             for(id in LiveJoinQueue.pending(context,token)){
                 try{LiveTransport.request("/v1/rooms/community/join",JSONObject().put("institutionId",id),token);LiveJoinQueue.remove(context,token,id)}
@@ -381,7 +381,7 @@ import java.util.UUID
                 else->returnToSubmenu()
             }
         }
-        if(activeSession!=null)PushPermissionOnboarding(activeSession.token)
+        if(activeSession!=null)PushPermissionOnboarding(activeSession.token){session?.token==activeSession.token}
         SignedInShell(activeSession, page, menuCategory, submenuCategory, busy, groupThreadOpen,
             onCategory = { submenuCategory=it },
             onDestination = { category, destination ->
@@ -396,7 +396,7 @@ import java.util.UUID
         }else if(activeSession!=null&&(page=="Calls"||page=="Friends")){
             key(activeSession.id,page){LiveConnect(page,activeSession.token,Modifier.weight(1f),onPrivate={page="Private"}){returnToSubmenu()}}
         }else if(activeSession!=null&&page=="Notifications"){
-            key(activeSession.id){LiveNotifications(activeSession.token,Modifier.weight(1f)){page="Profile"}}
+            key(activeSession.id){LiveNotifications(activeSession.token,Modifier.weight(1f),{session?.token==activeSession.token}){page="Profile"}}
         }else if(activeSession!=null&&page in liveLearnModules){
             key(activeSession.id,page){LiveLearning(page,activeSession.token,Modifier.weight(1f),{returnToSubmenu()},{quizRevision++})}
         }else if(activeSession!=null&&page in liveMeModules){

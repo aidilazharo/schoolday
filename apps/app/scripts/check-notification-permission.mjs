@@ -25,6 +25,19 @@ const server=await createServer({
     import {createRoot} from 'react-dom/client';
     import {LiveNotifications,PushPermissionOnboarding} from '/src/LiveNotifications.tsx';
     let permission='default',ready=false,devices=0,prompts=0,lookups=0,registrations=0,late=null;
+    let serverAccount='fixture-account',disables=0,unsubscribes=0,expectedAccounts=[],lateDisable=null;
+    window.fixtureBinding=()=>({disables,unsubscribes,expectedAccounts,waitingDisable:lateDisable!==null});
+    window.fixtureChangeCookie=()=>{serverAccount='replacement-account'};
+    window.fixtureReleaseDisable=()=>{const resolve=lateDisable;lateDisable=null;resolve()};
+    window.fixtureBlockPreference=()=>{
+     for(const method of ['getItem','setItem','removeItem']){
+      const original=Storage.prototype[method];
+      Storage.prototype[method]=function(key,...args){
+       if(key==='schoolday-push-disabled:fixture-account')throw new DOMException('Fixture storage blocked','SecurityError');
+       return original.call(this,key,...args);
+      };
+     }
+    };
     window.fixture=()=>({prompts,lookups,registrations,waiting:late!==null});
     window.fixtureReady=()=>{ready=true};
     const notificationPermissionStatus=new EventTarget();
@@ -92,11 +105,17 @@ const server=await createServer({
      async getRegistration(){lookups++;return {active:true,pushManager:{
       async getSubscription(){
        if(window.holdFixtureSubscription)await new Promise(resolve=>{late=resolve});
-       return {toJSON:()=>({endpoint:'https://fixture.invalid/push'})};
+       return {toJSON:()=>({endpoint:'https://fixture.invalid/push'}),async unsubscribe(){unsubscribes++;return true}};
       }
      }}}
     }});
-    const request=async(path,body)=>{
+    const request=async(path,body,token,expectedAccount)=>{
+     expectedAccounts.push(expectedAccount);
+     if(expectedAccount!==serverAccount)throw Error('Account changed; reopen notification settings.');
+     if(path==='/v1/auth/notifications/disable'){
+      if(window.holdFixtureDisable)await new Promise(resolve=>{lateDisable=resolve});
+      disables++;devices=0;return {ok:true};
+     }
      if(path==='/v1/auth/notifications'&&body===undefined)
       return {items:[],unread:0,devices,providers:{web:ready,android:false,ios:false,vapidPublicKey:'unused'}};
      if(path==='/v1/auth/notifications/register'&&permission==='granted'&&body?.subscription?.endpoint==='https://fixture.invalid/push'){
@@ -108,7 +127,10 @@ const server=await createServer({
     function Host(){
      const [active,setActive]=useState(true);
      window.fixtureSignOut=()=>setActive(false);
-     return active?createElement(Component,{token:'fixture',account:'fixture-account',request}):createElement('h1',null,'Signed out of fixture');
+     const props={token:'fixture',account:'fixture-account',request};
+     if(!active)return createElement('h1',null,'Signed out of fixture');
+     if(new URL(location.href).searchParams.has('both'))return createElement('div',null,createElement(LiveNotifications,props),createElement(PushPermissionOnboarding,props));
+     return createElement(Component,props);
     }
     createRoot(document.getElementById('root')).render(createElement(Host));
    `;
@@ -138,6 +160,8 @@ try{
  const register=page.getByRole('button',{name:'Register / refresh push',exact:true});
  const evidence=()=>page.evaluate(()=>window.fixture());
  await permission('default').waitFor();
+ await page.waitForFunction(()=>window.fixtureBinding().expectedAccounts.length>0);
+ assert.equal((await page.evaluate(()=>window.fixtureBinding())).expectedAccounts[0],'fixture-account','initial inbox read must bind the displayed account');
  const cameraStatus=(text)=>page.getByRole('status').filter({hasText:'Camera: '+text+'.'});
  await cameraStatus('Not decided').waitFor({timeout:3000});
  await page.evaluate(()=>window.cameraFixture('denied','change'));
@@ -313,6 +337,48 @@ try{
   if(mode==='onboarding-prompt')assert.equal(observed.lookups,0,'A late prompt result should not even look up a subscription');
   await leaving.close();
  }
+ // The updated Settings UI always binds reads and mutations to the account
+ // that opened it, even when a shared browser cookie has since changed.
+ const binding=await page.evaluate(()=>window.fixtureBinding());
+ assert.ok(binding.expectedAccounts.length>0);
+ assert.ok(binding.expectedAccounts.every(value=>value==='fixture-account'));
+ await page.evaluate(()=>window.fixtureChangeCookie());
+ await page.getByRole('button',{name:'Disable push',exact:true}).click();
+ await page.getByRole('alert').filter({hasText:'Account changed'}).waitFor();
+ assert.equal((await page.evaluate(()=>window.fixtureBinding())).disables,0);
+ assert.equal((await page.evaluate(()=>window.fixtureBinding())).unsubscribes,0);
+ // Disable is session-specific. A late reply after leaving the screen
+ // must not touch the shared origin subscription or write another account.
+ const disabling=await context.newPage();
+ disabling.on('pageerror',error=>errors.push(error.message));
+ await disabling.goto(new URL(html,origin).href);
+ await disabling.evaluate(()=>{window.fixtureReady();window.fixturePermission('granted','focus');window.holdFixtureDisable=true});
+ await disabling.getByRole('button',{name:'Disable push',exact:true}).click();
+ await disabling.waitForFunction(()=>window.fixtureBinding().waitingDisable);
+ await disabling.evaluate(()=>{window.fixtureSignOut();window.fixtureReleaseDisable()});
+ await disabling.getByRole('heading',{name:'Signed out of fixture'}).waitFor();
+ await disabling.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+ const disabled=await disabling.evaluate(()=>window.fixtureBinding());
+ assert.equal(disabled.disables,1);
+ assert.equal(disabled.unsubscribes,0);
+ await disabling.close();
+ // Storage denial cannot resurrect a registration after explicit local disable.
+ const deniedContext=await browser.newContext({serviceWorkers:'block'});
+ await deniedContext.route('**/*',route=>{
+  if(new URL(route.request().url()).origin===new URL(origin).origin)return route.continue();
+  external.push(route.request().url());return route.abort();
+ });
+ const blocked=await deniedContext.newPage();
+ blocked.on('pageerror',error=>errors.push(error.message));
+ await blocked.goto(new URL(html+'?both=1',origin).href);
+ await blocked.evaluate(()=>{window.fixtureBlockPreference();window.fixtureReady();window.holdFixtureSubscription=true;window.fixturePermission('granted','visibilitychange')});
+ await blocked.waitForFunction(()=>window.fixture().waiting===true);
+ await blocked.getByRole('button',{name:'Disable push',exact:true}).click();
+ await blocked.getByText('Push disabled for this session.').waitFor();
+ await blocked.evaluate(async()=>{window.fixtureRelease();await new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve)))});
+ assert.equal((await blocked.evaluate(()=>window.fixture())).registrations,0);
+ assert.equal((await blocked.evaluate(()=>window.fixtureBinding())).disables,1);
+ await deniedContext.close();
  assert.equal((await page.evaluate(()=>window.cameraEvidence())).cameraRequests,0);
  assert.deepEqual(errors,[]);
  assert.deepEqual(external,[]);

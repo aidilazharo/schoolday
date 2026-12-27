@@ -19,4 +19,11 @@ final class NotificationPermissionAccessTests: XCTestCase {
         XCTAssertEqual(NotificationPermissionAccess(.authorized), .allowed)
         XCTAssertEqual(NotificationPermissionAccess(.denied), .settingsRequired)
     }
+
+    func testLocalWithdrawalSuppressesForegroundPresentation() {
+        XCTAssertFalse(NotificationPermissionAccess.mayPresent(sessionKey: nil,disabledKey: nil))
+        XCTAssertFalse(NotificationPermissionAccess.mayPresent(sessionKey: "",disabledKey: "previous"))
+        XCTAssertFalse(NotificationPermissionAccess.mayPresent(sessionKey: "current",disabledKey: "current"))
+        XCTAssertTrue(NotificationPermissionAccess.mayPresent(sessionKey: "current",disabledKey: "previous"))
+    }
 }

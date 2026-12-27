@@ -790,14 +790,14 @@ struct LiveSchooldayView: View {
             UserDefaults.standard.set(notificationSessionKey(session.token),forKey:"schoolday.push.session")
             UIApplication.shared.registerForRemoteNotifications()
             while !Task.isCancelled {
-                if !pushState.token.isEmpty {let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/register",["platform":"ios","token":pushState.token,"institutionNamesDefault":true],token:session.token)}
+                if !pushState.token.isEmpty {await refreshAuthorizedPush(session:session)}
                 do{try await Task.sleep(nanoseconds:300_000_000_000)}catch{return}
                 guard UserDefaults.standard.string(forKey:"schoolday.push.session")==notificationSessionKey(session.token) else{return}
             }
         }
         .task(id:pushState.token) {
             guard let session,!pushState.token.isEmpty,UserDefaults.standard.string(forKey:"schoolday.push.session")==notificationSessionKey(session.token) else{return}
-            let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/register",["platform":"ios","token":pushState.token,"institutionNamesDefault":true],token:session.token)
+            await refreshAuthorizedPush(session:session)
         }
         .onChange(of: nearbyEnabled) { _, _ in updateNearby() }
         .onChange(of: peerId) { _, _ in updateNearby() }
@@ -813,6 +813,25 @@ struct LiveSchooldayView: View {
                 await refresh()
                 do { try await Task.sleep(nanoseconds: 3_000_000_000) } catch { break }
             }
+        }
+    }
+    @MainActor private func refreshAuthorizedPush(session expected: LiveSession) async {
+        let key = notificationSessionKey(expected.token)
+        func current() -> Bool { !Task.isCancelled && session?.token == expected.token }
+        func enabled() -> Bool {
+            current() && UserDefaults.standard.string(forKey:"schoolday.push.session") == key &&
+                UserDefaults.standard.string(forKey:"schoolday.push.disabled") != key
+        }
+        guard enabled(), !pushState.token.isEmpty else{return}
+        let settings=await UNUserNotificationCenter.current().notificationSettings()
+        guard enabled(), NotificationPermissionAccess(settings.authorizationStatus).canRegister, !pushState.token.isEmpty else{return}
+        let token=pushState.token
+        let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/register",["platform":"ios","token":token,"institutionNamesDefault":true],token:expected.token)
+        guard current() else{return}
+        let latest=await UNUserNotificationCenter.current().notificationSettings()
+        guard current() else{return}
+        if !enabled() || !NotificationPermissionAccess(latest.authorizationStatus).canRegister {
+            let _:LiveOK?=try? await liveRequest("/v1/auth/notifications/disable",[:],token:expected.token)
         }
     }
     @MainActor private func refreshService() async {
@@ -2917,6 +2936,7 @@ private struct LiveNotificationsView:View {
     @Environment(\.scenePhase) private var scenePhase
     @ObservedObject private var push=SchooldayPushState.shared
     @State private var permission:NotificationPermissionAccess = .checking
+    @State private var cameraPermission = ChatCameraAccess.unavailable
     @State private var data:NotificationInbox?
     @State private var notice=""
     @State private var busy=false
@@ -2930,16 +2950,19 @@ private struct LiveNotificationsView:View {
                 Text(permission.label)
                 if permission == .canAsk {
                     Button("Allow notifications"){perform{
-                        guard await refreshPermission() == .canAsk else{return}
+                        guard await refreshPermission() == .canAsk, isCurrentSession() else{return}
                         _ = try await UNUserNotificationCenter.current().requestAuthorization(options:[.alert,.sound,.badge])
+                        guard isCurrentSession() else{return}
                         _ = await refreshPermission()
                     }}.disabled(busy)
                 }
                 Button("Open iOS app settings"){
                     if let url=URL(string:UIApplication.openSettingsURLString){UIApplication.shared.open(url)}
                 }
-                Text("Nearby Wi-Fi: enable it in an accepted private chat with both devices on the same network. Camera access is requested only when scanning a pairing QR code.")
-                Text("Bluetooth, media messaging and calls are not available yet.").font(.caption)
+                Text(cameraPermission.permissionLabel)
+                Text("Photos, videos and documents: the system picker shares only selected items. No broad photo library access is requested.")
+                Text("Nearby Wi-Fi: enable it in an accepted private chat with both devices on the same network. No Bluetooth or location permission is requested here.")
+                Text("Microphone: native voice/video capture is not enabled in this build. Contact and location details can be entered manually.").font(.caption)
             }
             if let data {
                 Section("Push notifications"){
@@ -2950,8 +2973,17 @@ private struct LiveNotificationsView:View {
                         UserDefaults.standard.removeObject(forKey:"schoolday.push.disabled")
                         UserDefaults.standard.set(notificationSessionKey(token),forKey:"schoolday.push.session")
                         UIApplication.shared.registerForRemoteNotifications()
-                        if !push.token.isEmpty {let _:LiveOK=try await liveRequest(root+"/register",["platform":"ios","token":push.token,"institutionNamesDefault":true],token:token)}
-                        notice="Registration requested. Refresh and send a test after registration."
+                        if !push.token.isEmpty {
+                            let _:LiveOK=try await liveRequest(root+"/register",["platform":"ios","token":push.token,"institutionNamesDefault":true],token:token)
+                            guard isCurrentSession() else{return}
+                            let latest=await refreshPermission()
+                            guard isCurrentSession() else{return}
+                            if !latest.canRegister || UserDefaults.standard.string(forKey:"schoolday.push.disabled")==notificationSessionKey(token) {
+                                let _:LiveOK=try await liveRequest(root+"/disable",[:],token:token)
+                                return
+                            }
+                        }
+                        if isCurrentSession(){notice="Registration requested. Refresh and send a test after registration."}
                     }}.disabled(busy || !data.providers.ios || !permission.canRegister)
                     if data.institutionBranding == true && data.devices>0 {
                         DisclosureGroup("Notification privacy"){
@@ -2959,7 +2991,14 @@ private struct LiveNotificationsView:View {
                             Button(data.showInstitution == true ? "Use generic alerts" : "Use institution names"){perform{let _:LiveOK=try await liveRequest(root+"/branding",["showInstitution":data.showInstitution != true],token:token)}}.disabled(busy)
                         }
                     }
-                    Button("Disable push"){perform{let _:LiveOK=try await liveRequest(root+"/disable",[:],token:token);push.reset();UserDefaults.standard.set(notificationSessionKey(token),forKey:"schoolday.push.disabled");notice="Push disabled."}}.disabled(busy)
+                    Button("Disable push"){perform{
+                        guard isCurrentSession() else{return}
+                        // Persist withdrawal and stop local registration before any awaited server request.
+                        UserDefaults.standard.set(notificationSessionKey(token),forKey:"schoolday.push.disabled")
+                        push.reset()
+                        let _:LiveOK=try await liveRequest(root+"/disable",[:],token:token)
+                        if isCurrentSession(){notice="Push disabled."}
+                    }}.disabled(busy)
                     Button("Send test notification"){perform{let _:LiveOK=try await liveRequest(root+"/test",[:],token:token);notice="Test queued. Check device notifications."}}.disabled(busy || data.devices==0)
                 }
                 Section("Inbox · "+String(data.unread)+" unread"){
@@ -2979,7 +3018,11 @@ private struct LiveNotificationsView:View {
             Section{Button("Refresh"){Task{await load()}}.disabled(busy)}
         }
         .task(id:scenePhase){
-            if scenePhase == .active { _ = await refreshPermission() }
+            if scenePhase == .active {
+                cameraPermission = ChatCameraAccess(available: UIImagePickerController.isSourceTypeAvailable(.camera),
+                    authorization: AVCaptureDevice.authorizationStatus(for: .video))
+                _ = await refreshPermission()
+            }
         }
         .task(id:token){while !Task.isCancelled{await load();do{try await Task.sleep(nanoseconds:20_000_000_000)}catch{return}}}
     }
@@ -2990,8 +3033,8 @@ private struct LiveNotificationsView:View {
         permission=access
         return access
     }
-    @MainActor private func load() async{do{data=try await liveRequest(root,token:token)}catch{if !Task.isCancelled{notice=error.localizedDescription}}}
-    @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy else{return};busy=true;notice="";Task{defer{busy=false};do{try await action();await load()}catch{notice=error.localizedDescription}}}
+    @MainActor private func load() async{guard isCurrentSession() else{return};do{let next:NotificationInbox=try await liveRequest(root,token:token);if !Task.isCancelled && isCurrentSession(){data=next}}catch{if !Task.isCancelled && isCurrentSession(){notice=error.localizedDescription}}}
+    @MainActor private func perform(_ action:@escaping @MainActor () async throws->Void){guard !busy, isCurrentSession() else{return};busy=true;notice="";Task{defer{busy=false};do{guard isCurrentSession() else{return};try await action();if isCurrentSession(){await load()}}catch{if isCurrentSession(){notice=error.localizedDescription}}}}
 }
 
 private struct SandboxPaymentView:Decodable {

@@ -14,6 +14,11 @@ enum NotificationPermissionAccess: Equatable {
         }
     }
 
+    static func mayPresent(sessionKey: String?, disabledKey: String?) -> Bool {
+        guard let sessionKey, !sessionKey.isEmpty else { return false }
+        return sessionKey != disabledKey
+    }
+
     var canRegister: Bool { self == .allowed || self == .quiet }
 
     var label: String {

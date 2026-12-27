@@ -4,7 +4,7 @@ import webpush from 'web-push';
 import {GoogleAuth} from 'google-auth-library';
 import {makeSender} from '../src/push-worker.mjs';
 import {fcmCredentials} from '../src/fcm-credentials.mjs';
-import {validDevice,pushConfig,enqueueMessage,deviceBrandingInsert,notificationDeviceUpsert} from '../src/notifications.mjs';
+import {validDevice,pushConfig,enqueueMessage,deviceBrandingInsert,notificationDeviceUpsert,notificationRoute} from '../src/notifications.mjs';
 import {notificationPresentation,notificationBrandJoin,apnsNotificationPayload} from '../src/notification-presentation.mjs';
 test('push device validation rejects arbitrary URL hosts, credentials and invalid tokens',()=>{
  const keys={p256dh:'A'.repeat(87),auth:'A'.repeat(22)};
@@ -185,4 +185,19 @@ test('brand titles remain bounded well-formed UTF-16 after normalization and sub
   assert.equal(body,'You have a new notification.');
  }
  assert.equal(notificationPresentation(cases[0]).title,'Safe Name');
+});
+
+test('expected account rejects stale notification reads and mutations before touching database',async()=>{
+ for(const route of ['', '/register','/disable','/branding','/test','/read']){
+  for(const value of ['prior-account','', ['current-account']]){
+   let touched=false;
+   await assert.rejects(notificationRoute({
+    path:'/v1/auth/notifications'+route,req:{method:route?'POST':'GET',headers:{'x-schoolday-expected-account':value}},
+    user:{id:'current-account'},clock:()=>0,
+    one:async()=>{touched=true;throw Error('unexpected database access')},
+    fail:(status,message)=>{throw Object.assign(Error(message),{status})},
+   }),{status:409});
+   assert.equal(touched,false);
+  }
+ }
 });

@@ -229,11 +229,20 @@ try{
  });
  const one=await ui.newPage(),two=await ui.newPage();
  await Promise.all([one.goto(origin),two.goto(origin)]);
+ // The notification preference is account-scoped and shared across tabs.
+ // Dismissing twice races the intended storage-event update: the second
+ // button disappears as soon as the first tab declines notifications.
+ const setup=page=>page.getByRole('region',{name:'Notification setup'});
+ const skipQuiz=page=>page.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
+ await Promise.all([skipQuiz(one),skipQuiz(two)]);
+ await Promise.all([setup(one).waitFor(),setup(two).waitFor()]);
+ await setup(one).getByRole('button',{name:'Not now',exact:true}).click();
+ await Promise.all([setup(one).waitFor({state:'hidden'}),setup(two).waitFor({state:'hidden'})]);
+ assert.equal(await two.evaluate(key=>localStorage.getItem(key),'schoolday-push-disabled:'+account),'yes',
+  'Declining notifications in one tab must persist the account preference in both tabs');
  const search=async page=>{
   const input=page.getByRole('searchbox',{name:'Search groups or institutions'});
   await input.waitFor();
-  await page.getByRole('button',{name:'Skip',exact:true}).click();
-  await page.getByRole('button',{name:'Not now',exact:true}).click();
   await input.fill('Fixture');
   assert.equal(await input.inputValue(),'Fixture');
  };
@@ -368,8 +377,9 @@ try{
  await two.reload();
  await loaded;
  await two.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
- const dismiss=two.getByRole('button',{name:'Not now',exact:true});
- if(await dismiss.isVisible())await dismiss.click();
+ await setup(two).waitFor({state:'hidden'});
+ assert.equal(await two.evaluate(key=>localStorage.getItem(key),'schoolday-push-disabled:'+account),'yes',
+  'The account opt-out must survive a full reload');
  const queueThroughUI=async name=>{
   const input=two.getByRole('searchbox',{name:'Search groups or institutions'});
   await input.fill(name);

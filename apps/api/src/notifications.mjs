@@ -40,6 +40,11 @@ export function notificationDeviceUpsert(branding){
 }
 export async function notificationRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,currentDigest}){
  const id=user.id; const now=clock();
+ // The browser uses a shared cookie across account switches. Updated clients
+ // bind each action/read to the account that opened the permission screen.
+ // Old native/web versions remain compatible if they omit the header.
+ const expected=req.headers?.['x-schoolday-expected-account'];
+ if(expected!==undefined && (typeof expected!=='string'||expected!==id))fail(409,'Account changed; reopen notification settings.');
  const installed=await one(pool,"SELECT to_regclass('notifications') IS NOT NULL AS ready",[]);
  if(!installed?.ready)fail(503,'Notifications require database migration 011');
  if(path===root&&req.method==='GET'){
