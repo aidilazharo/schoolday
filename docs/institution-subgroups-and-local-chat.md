@@ -39,3 +39,99 @@ caller. This cache does not authorize private institutions or subgroups, replay
 memberships, contain credentials, or substitute for account-scoped offline
 storage and authorization checks. Those separate SD-078 flows still require
 implementation and verification.
+
+### Default-off joined-room metadata grant (SD-078)
+
+`POST /v1/rooms/joined-metadata/sync` is a separate authenticated,
+`Cache-Control: no-store` metadata-only contract. It is disabled unless
+`SCHOOLDAY_OFFLINE_ROOM_METADATA_ENABLED=true` is explicitly configured.
+Do not enable it in production until the encrypted client integration and
+independent acceptance tests are complete. It does not change the existing
+online-only subgroup discovery contract or the ordinary room-list endpoint.
+
+The client sends an exact `X-Schoolday-Expected-Account` header and
+`{"known":[...opaque revisions...]}` (at most 200 unique 64-hex revisions).
+The server rechecks the current authenticated session inside a transaction.
+The snapshot only includes active memberships in active rooms and institutions.
+A subgroup additionally requires active membership of its institution's active
+parent community and must not be closed. Invited, discoverable but unjoined,
+removed, closed and cross-institution inaccessible groups are excluded. The
+ordered window is bounded to 200 by room ID. No member counts, roles,
+permissions, invite status, academic session text, messages, previews,
+credentials, device IDs or arbitrary assets are returned.
+
+The response contains schema 1, account, opaque session-bound scope, issuedAt,
+serverTime, expiresAt, order, upserts and tombstones. The projected metadata is
+only room ID, name, kind, institution ID/name/kind and an approved bundled logo
+key or null. HMAC-derived opaque revisions are bound to session scope and
+projected fields; cached revisions from another session cannot match. A fresh
+session receives replacements, not permissions from its predecessor. The
+complete order is the manifest for this bounded window; tombstones echo only
+obsolete submitted revisions, never an unauthorized room identifier. A changed
+or unavailable room is removed before replacement.
+
+The grant expires at the earlier of the authenticated session expiry or 75
+seconds from the start of the authorization snapshot, matching the existing
+subgroup stalled-refresh ceiling. A slow snapshot or backwards server clock
+fails closed. The grant is authenticated by the same HTTPS session request;
+the opaque scope and revisions are not bearer credentials or authorization for
+API actions. Offline users cannot learn new revocations until reconnect, so
+clients must use an elapsed-time bound, never extend a grant locally, discard
+it on expiry, known revocation, auth failure, account/session change or logout,
+and revalidate before showing it after an ambiguous clock or restart. No
+offline discovery, join, permission change, posting, or historical private
+content is authorized by this grant. Offline metadata navigation must be
+read-only and distinguish cached information from live authorization.
+
+Web support is separately gated by the authenticated service capability.
+The Web client validates exact wire keys and the full revision manifest,
+rejects stale/replayed issuance, clock jumps, extra private fields and
+cross-session reuse, and conservatively measures expiry from request start.
+The session-scoped IndexedDB record uses a nonextractable AES-GCM key and
+authenticated record generation/instance; its key and ciphertext are removed
+on expiry or retirement, and a generation CAS refuses late writes after
+logout, revocation or replacement. BroadcastChannel/storage signals contain
+only a change hint; the current document rereads the durable record, including
+when signalling is unavailable via foreground polling. A new document cannot
+display an old document's grant; it must receive fresh authenticated metadata.
+This is application-level encryption at rest, not protection from a compromised
+same-origin browser profile or script.
+
+While the Web connection is lost, saved metadata appears in a separate
+read-only list/details view, never in the live Room model or message composer.
+Known membership removal clears the grant; expiry and account/session changes
+hide it even if disconnected. Foreground reconnect revalidates; the routine foreground metadata refresh runs every 45 seconds within the 75-second grant ceiling. Background
+polling is not promised, and no cached metadata is shown on an ambiguous
+restart. Web synthetic tests exercise real IndexedDB, ciphertext copying,
+expiry, late writes, cross-tab retirement and the actual offline UI.
+Android's gated implementation uses the app-private AtomicFile/Keystore
+AES-GCM storage contract with a distinct metadata key and a per-owner,
+per-process grant scope. It rejects late or superseded requests, verifies
+ciphertext against the immutable grant, and retires derived state on expiry,
+known removal, authorization denial, account change, or activity pause.
+A cold restart cannot display the prior process grant. The foreground
+list and details screen has no live Room, group discovery or message actions.
+It requests a bounded, strict UTF-8 grant with the expected account only
+when the capability is enabled. A missing or non-integer session expiry
+does not enable offline metadata. The nine synthetic JVM tests exercise
+grant validation, actual AES-GCM with in-memory storage, retirement and
+bounded response parsing; Android SDK and lifecycle integration tests
+are still required. The iOS draft implements the same exact delta/clock
+validation, distinct Keychain AES-GCM slot with complete file protection
+and no backup, process/session-bound request retirement, scene-active
+refresh and separate read-only metadata navigation. It does not load the
+old full room-list cache or cached message history for metadata-only mode.
+HTTP denials and observed membership removal retire the grant. Synthetic
+XCTest cases cover the policy, encrypted cache, late responses, wrong
+owners, tampering and cleanup failure; these require actual hosted iOS
+SDK execution. Both native UI/SDK acceptance suites remain pending. The
+feature remains off, with no production data or physical-device acceptance
+claimed.
+
+The iOS Keychain lifecycle test runs in an unsigned Debug simulator with a
+synthetic simulator-only application identity. The build prepares matching XML
+and DER simulated entitlements, verifies their round trip, and links them into
+the main simulator executable's entitlement sections. It does not place iOS
+Keychain entitlements in the macOS code signature, re-sign the host or embedded
+bundles, access signing credentials or profiles, or alter device/Release builds.
+The genuine Security framework Keychain lifecycle XCTest remains unchanged.

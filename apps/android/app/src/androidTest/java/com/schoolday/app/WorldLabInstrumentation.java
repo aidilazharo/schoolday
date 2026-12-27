@@ -27,10 +27,11 @@ public final class WorldLabInstrumentation extends Instrumentation {
         try (java.io.InputStream js = getContext().getAssets().open("checkpoint.js");
              java.util.Scanner scanner = new java.util.Scanner(js, "UTF-8")) {
             String driver = scanner.useDelimiter("\\A").next();
+            JoinedMetadataDeviceFixture.exercise(getTargetContext());
             exerciseMenu(driver, false, false);
             exerciseMenu(driver, true, false);
             exerciseMenu(driver, true, true);
-            result.putString("stream", "World checkpoint reopened");
+            result.putString("stream", "World checkpoint reopened; joined metadata Android Keystore lifecycle passed");
             status = Activity.RESULT_OK;
         } catch (Exception | AssertionError problem) {
             result.putString("stream", problem.toString());

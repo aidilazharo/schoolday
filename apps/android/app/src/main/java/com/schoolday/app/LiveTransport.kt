@@ -10,10 +10,10 @@ import javax.crypto.spec.GCMParameterSpec
 import javax.crypto.spec.SecretKeySpec
 import javax.net.ssl.HttpsURLConnection
 
-internal data class LiveSession(val token:String,val id:String,val name:String,val email:String)
+internal data class LiveSession(val token:String,val id:String,val name:String,val email:String,val expiresAt:Long=0L)
 internal fun parseLiveSession(v:JSONObject):LiveSession {
     val u=v.getJSONObject("user")
-    return LiveSession(v.getString("token"),u.getString("id"),u.getString("fullName"),u.getString("email"))
+    return LiveSession(v.getString("token"),u.getString("id"),u.getString("fullName"),u.getString("email"),JoinedMetadataTransport.sessionExpiry(v.opt("expiresAt")))
 }
 internal object LiveSessionStore {
     private const val alias="schoolday-login-session-v1"
@@ -79,9 +79,12 @@ internal object LiveTransport {
             if(expectedAccount!=null)con.setRequestProperty("X-Schoolday-Expected-Account",expectedAccount)
             if(body!=null){con.doOutput=true;con.setRequestProperty("Content-Type","application/json");con.outputStream.use{it.write(body.toString().toByteArray(Charsets.UTF_8))}}
             val status=con.responseCode
+            // Once an authenticated metadata/list response has an HTTP status,
+            // even an unreadable error body must not look like transport loss.
+            if(expectedAccount!=null&&(path=="/v1/rooms/list"||path=="/v1/rooms/joined-metadata/sync")&&status !in 200..299)throw LiveHttpError(status,"Room access unavailable")
             val stream=if(status in 200..299)con.inputStream else con.errorStream
-            val raw=stream?.bufferedReader(Charsets.UTF_8)?.use{it.readText()} ?: "{}"
-            val v=JSONObject(raw)
+            val v=if(path=="/v1/rooms/joined-metadata/sync")checkNotNull(stream).use{JoinedMetadataTransport.readGrant(it)}
+            else JSONObject(stream?.bufferedReader(Charsets.UTF_8)?.use{it.readText()} ?: "{}")
             if(status !in 200..299)throw LiveHttpError(status,v.optString("error","Request failed"))
             v
         }finally{con.disconnect()}

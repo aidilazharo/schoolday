@@ -6,6 +6,7 @@ import plistlib
 import tempfile
 import unittest
 import zipfile
+import subprocess
 from pathlib import Path
 from unittest.mock import patch
 
@@ -59,6 +60,78 @@ class SDKTests(unittest.TestCase):
     def test_new_toolchain(self):
         with patch.object(sdk, "run", side_effect=["Xcode 27.2\nBuild version 27B52","27.2"]):
             self.assertEqual(sdk.toolchain(), ((27,2),(27,2)))
+
+class SimulatorKeychainTests(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("simulator_keychain", Path(__file__).with_name("prepare-ios-ci-keychain.py"))
+        self.helper = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.helper)
+
+    def fixture(self, work):
+        target = Path(work) / "Schoolday.build/Debug-iphonesimulator/Schoolday.build"
+        folder = target / "DerivedSources"
+        folder.mkdir(parents=True)
+        env = {"PLATFORM_NAME":"iphonesimulator", "CONFIGURATION":"Debug",
+            "CODE_SIGNING_ALLOWED":"NO", "PRODUCT_BUNDLE_IDENTIFIER":"com.schoolday.aidilazhar",
+            "WRAPPER_NAME":"Schoolday.app", "TARGET_TEMP_DIR":str(target), "DERIVED_FILE_DIR":str(folder)}
+        return env, folder
+
+    def test_refuses_to_touch_non_fixture_builds(self):
+        with tempfile.TemporaryDirectory() as work:
+            env, folder = self.fixture(work)
+            for change in ({"PLATFORM_NAME":"iphoneos"}, {"CONFIGURATION":"Release"},
+                    {"CODE_SIGNING_ALLOWED":"YES"}, {"PRODUCT_BUNDLE_IDENTIFIER":"other"},
+                    {"WRAPPER_NAME":"SchooldayTests.xctest"}, {"DERIVED_FILE_DIR":str(folder.parent)}):
+                with self.subTest(change=change), patch.object(self.helper.subprocess, "run") as run:
+                    self.assertFalse(self.helper.prepare({**env, **change}))
+                    run.assert_not_called()
+                    self.assertEqual(list(folder.iterdir()), [])
+
+    def test_emits_only_synthetic_simulated_entitlements_and_der_round_trip(self):
+        with tempfile.TemporaryDirectory() as work:
+            root = Path(work) / "actual"
+            root.mkdir()
+            alias = Path(work) / "runner-alias"
+            alias.symlink_to(root, target_is_directory=True)
+            env, folder = self.fixture(alias)
+            folder = folder.resolve()
+            expected = {"application-identifier":"SCHOOLTEST.com.schoolday.aidilazhar",
+                        "keychain-access-groups":["SCHOOLTEST.com.schoolday.aidilazhar"],
+                        "get-task-allow":True}
+            def fake_run(args, **kwargs):
+                self.assertEqual(args[:2], ["/usr/bin/derq", "query"])
+                self.assertTrue(kwargs["check"])
+                inp = Path(args[args.index("-i")+1])
+                out = Path(args[args.index("-o")+1])
+                self.assertEqual(inp.parent, folder)
+                self.assertEqual(out.parent, folder)
+                if "--raw" in args:
+                    self.assertEqual(plistlib.loads(inp.read_bytes()), expected)
+                    out.write_bytes(b"synthetic-test-der")
+                else:
+                    self.assertIn("--xml", args)
+                    self.assertEqual(inp.read_bytes(), b"synthetic-test-der")
+                    out.write_bytes(plistlib.dumps(expected))
+                return subprocess.CompletedProcess(args, 0)
+            with patch.object(self.helper.subprocess, "run", side_effect=fake_run) as run:
+                self.assertTrue(self.helper.prepare(env))
+                self.assertEqual(run.call_count, 2)
+            self.assertEqual(plistlib.loads((folder / "Schoolday-Simulated.xcent").read_bytes()), expected)
+            self.assertEqual((folder / "Schoolday-Simulated.xcent.der").read_bytes(), b"synthetic-test-der")
+            self.assertEqual(len(list(folder.iterdir())), 2)
+
+    def test_mismatched_der_fails_closed(self):
+        with tempfile.TemporaryDirectory() as work:
+            env, folder = self.fixture(work)
+            def fake_run(args, **kwargs):
+                out = Path(args[args.index("-o")+1])
+                out.write_bytes(b"der" if "--raw" in args else plistlib.dumps({}))
+                return subprocess.CompletedProcess(args, 0)
+            with patch.object(self.helper.subprocess, "run", side_effect=fake_run):
+                with self.assertRaisesRegex(ValueError, "synthetic"):
+                    self.helper.prepare(env)
+            self.assertEqual(list(folder.iterdir()), [])
+
 
 if __name__ == "__main__":
     unittest.main()

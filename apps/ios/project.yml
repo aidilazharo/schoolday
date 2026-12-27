@@ -16,6 +16,14 @@ targets:
         buildPhase: resources
       - path: ../api/src/malaysia-mrsm.json
         buildPhase: resources
+    preBuildScripts:
+      - name: Prepare unsigned Debug simulator Keychain fixture
+        script: |
+          python3 "$SRCROOT/../../scripts/prepare-ios-ci-keychain.py"
+        basedOnDependencyAnalysis: false
+        outputFiles:
+          - "$(DERIVED_FILE_DIR)/Schoolday-Simulated.xcent"
+          - "$(DERIVED_FILE_DIR)/Schoolday-Simulated.xcent.der"
     postBuildScripts:
       - name: Bundle installed version release notes
         script: |
@@ -38,6 +46,17 @@ targets:
         INFOPLIST_KEY_CFBundleDisplayName: Schoolday
         INFOPLIST_KEY_UILaunchScreen_Generation: YES
         TARGETED_DEVICE_FAMILY: "1,2"
+      configs:
+        Debug:
+          # An unsigned simulator needs its simulated identity embedded in
+          # the actual main executable, never in its macOS code signature.
+          "ENABLE_DEBUG_DYLIB[sdk=iphonesimulator*]": "NO"
+          SCHOOLDAY_SIMULATOR_LINK_FLAGS_NO: >-
+            -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __entitlements
+            -Xlinker "$(DERIVED_FILE_DIR)/Schoolday-Simulated.xcent"
+            -Xlinker -sectcreate -Xlinker __TEXT -Xlinker __ents_der
+            -Xlinker "$(DERIVED_FILE_DIR)/Schoolday-Simulated.xcent.der"
+          "OTHER_LDFLAGS[sdk=iphonesimulator*]": "$(inherited) $(SCHOOLDAY_SIMULATOR_LINK_FLAGS_$(CODE_SIGNING_ALLOWED))"
   SchooldayTests:
     type: bundle.unit-test
     platform: iOS

@@ -7,6 +7,7 @@ import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
 import {storageRoute,disabledStorage} from './storage.mjs';
 import {subgroupRoute} from './subgroups.mjs';
+import {joinedRoomMetadataRoute} from './joined-room-metadata.mjs';
 import {roomCallRoute} from './room-calls.mjs';
 import {messageActionRoute,messageActionsReady,visibleToMember,reactionSelect} from './room-message-actions.mjs';
 import {roomModerationRoute} from './room-moderation.mjs';
@@ -50,7 +51,7 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({passkeyFixture=false,deviceLinkEnabled=false,pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,ownerExportEnabled=false,profileCopyEnabled=false,supportDiagnosticsEnabled=false,classNoticeEnabled=false,worldCutover=false}){
+export function createAccountRoutes({passkeyFixture=false,deviceLinkEnabled=false,pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,ownerExportEnabled=false,profileCopyEnabled=false,supportDiagnosticsEnabled=false,classNoticeEnabled=false,worldCutover=false,offlineRoomMetadataEnabled=false}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
@@ -106,7 +107,10 @@ export function createAccountRoutes({passkeyFixture=false,deviceLinkEnabled=fals
         }
         const u=await one(pool,'SELECT u.id,u.email,s.expires FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
+        if(await joinedRoomMetadataRoute({path,req,res,user:u,transaction,rate,body,send,fail,clock,currentDigest:digest('session',match[1]),digest,offlineRoomMetadataEnabled}))return;
         if(path==='/v1/rooms/list'&&req.method==='GET'){
+          const expected=req.headers['x-schoolday-expected-account'];
+          if(expected!==undefined&&expected!==u.id)fail(409,'Account changed; reopen Schoolday.');
           await rate('rooms:list:'+u.id,300);
           const actionsReady=await messageActionsReady(pool);
           // Hint only, not authorization. Without schema/grants the unchanged
@@ -555,5 +559,6 @@ export function createAccountRoutes({passkeyFixture=false,deviceLinkEnabled=fals
     }finally{clearTimeout(joinTimer);if(joinTrace)console.info('Schoolday community join finished status='+res.statusCode+' elapsed_ms='+(Date.now()-joinTrace.started)+' reference='+joinTrace.reference)}
   };
   route.passkeysAvailable=Boolean(passkeyConfig);
+  route.offlineRoomMetadataAvailable=institutionRoomsEnabled===true&&offlineRoomMetadataEnabled===true;
   return route;
 }

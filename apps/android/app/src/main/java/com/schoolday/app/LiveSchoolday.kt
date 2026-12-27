@@ -349,7 +349,7 @@ import java.util.UUID
             legacy = { user -> LiveTicTacToe(user.token,Modifier.weight(1f)) }
         ) {
         if(activeSession!=null&&page=="Chats"){
-            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{submenuCategory="Connect"},{groupThreadOpen=it},onChat={id->if(session===activeSession){val key=LiveTransport.newKey();pairing=id+"."+LiveTransport.hex(key);enter(LiveChat(id,key));page="Private"}})}
+            key(activeSession.id){InstitutionRooms(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,Modifier.weight(1f),joinedRoomId,{submenuCategory="Connect"},{groupThreadOpen=it},onChat={id->if(session===activeSession){val key=LiveTransport.newKey();pairing=id+"."+LiveTransport.hex(key);enter(LiveChat(id,key));page="Private"}},metadataAccount=activeSession.id,metadataExpiry=activeSession.expiresAt,metadataEnabled=capabilities?.optBoolean("offlineRoomMetadata")==true)}
         }else if(activeSession!=null&&page=="Institutions"){
             LiveInstitutionDirectory(activeSession.token,capabilities?.optBoolean("institutionRooms")==true,{id->joinedRoomId=id;menuCategory="Connect";page="Chats"},Modifier.weight(1f))
         }else if(activeSession!=null&&(page=="Calls"||page=="Friends")){

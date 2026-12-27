@@ -462,6 +462,84 @@ test('self-join community groups serialize first five admins and require four un
   assert.equal((await call(join,{institutionId:'synthetic-community'},member.token)).data.role,'member');
 });
 
+test('joined-room offline metadata uses exact current account, session and active membership only',async t=>{
+ assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
+ const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+ const secret='e'.repeat(64),origin='https://app.schoolday.my';
+ let now=Date.now();
+ const accounts=['joined-metadata-owner','joined-metadata-stranger'];
+ const tokens=[randomBytes(32).toString('hex'),randomBytes(32).toString('hex'),randomBytes(32).toString('hex')];
+ const sessionDigest=token=>createHmac('sha256',Buffer.from(secret,'hex')).update('session\0'+token).digest('hex');
+ const school='joined-metadata-school',otherSchool='joined-metadata-other';
+ const parent='community-'+randomBytes(32).toString('hex'),group='subgroup-'+randomUUID(),unjoined='subgroup-'+randomUUID(),closed='subgroup-'+randomUUID(),other='subgroup-'+randomUUID(),legacy='joined-metadata-legacy';
+ for(const id of accounts)await pool.query('INSERT INTO users(id,name,email,nric_digest,created) VALUES($1,$2,$3,$1,$4)',[id,'Synthetic offline metadata',id+'@example.invalid',now]);
+ for(const [i,token] of tokens.entries())await pool.query('INSERT INTO sessions(digest,user_id,expires) VALUES($1,$2,$3)',[sessionDigest(token),accounts[i===1?1:0],now+600000]);
+ await pool.query("INSERT INTO institutions(id,name,kind,logo_key) VALUES($1,'Synthetic school','school','smk'),($2,'Synthetic other school','school',NULL)",[school,otherSchool]);
+ await pool.query("INSERT INTO institution_rooms(id,institution_id,name,kind,community_group) VALUES($1,$2,'Synthetic parent','wall',true),($3,$2,'Joined room','class',false),($4,$2,'Unjoined room','class',false),($5,$2,'Closed room','class',false),($6,$7,'No parent membership','class',false),($8,$2,'Provisioned room','class',false)",[parent,school,group,unjoined,closed,other,otherSchool,legacy]);
+ await pool.query('INSERT INTO subgroup_details(room_id,private,closed) VALUES($1,true,false),($2,true,false),($3,true,true),($4,true,false)',[group,unjoined,closed,other]);
+ for(const id of [parent,group,closed,other,legacy])await pool.query("INSERT INTO institution_room_members(room_id,user_id,role,can_post) VALUES($1,$2,'member',true)",[id,accounts[0]]);
+ await pool.query("INSERT INTO institution_room_members(room_id,user_id,role,can_post) VALUES($1,$2,'member',true)",[parent,accounts[1]]);
+ await pool.query('INSERT INTO subgroup_invites(room_id,user_id) VALUES($1,$2)',[unjoined,accounts[0]]);
+ await pool.query('INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) VALUES($1,$2,$3,$4,$5)',[randomUUID(),group,accounts[0],'Synthetic private message',now]);
+ const config={pool,secret,clock:()=>now,registrationEnabled:false,restrictLogin:false,institutionRoomsEnabled:true,origins:[origin],sendCode:async()=>{throw Error('No email expected')}};
+ const off=createApi({pool,accountRoutes:createAccountRoutes(config),institutionRoomsEnabled:true,mode:'production',origins:[origin]});
+ const server=createApi({pool,accountRoutes:createAccountRoutes({...config,offlineRoomMetadataEnabled:true}),institutionRoomsEnabled:true,mode:'production',origins:[origin]});
+ for(const svc of [off,server])await new Promise(resolve=>svc.listen(0,'127.0.0.1',resolve));
+ t.after(async()=>{for(const svc of [off,server]){svc.closeAllConnections();await new Promise(resolve=>svc.close(resolve))}await pool.end()});
+ const call=async({token=tokens[0],expected=accounts[0],known=[],cookie=false,svc=server,method='POST'}={})=>{
+  const r=await fetch('http://127.0.0.1:'+svc.address().port+'/v1/rooms/joined-metadata/sync',{method,headers:{
+   ...(cookie?{Origin:origin,'X-Schoolday-Client':'web',Cookie:'__Host-schoolday_session='+token}:{Authorization:'Bearer '+token}),
+   'Content-Type':'application/json',...(expected===null?{}:{'X-Schoolday-Expected-Account':expected})},...(method==='POST'?{body:JSON.stringify({known})}:{})});
+  assert.equal(r.headers.get('cache-control'),'no-store');
+  return {status:r.status,data:await r.json()};
+ };
+ const disabledHealth=await (await fetch('http://127.0.0.1:'+off.address().port+'/health')).json();
+ const enabledHealth=await (await fetch('http://127.0.0.1:'+server.address().port+'/health')).json();
+ assert.notEqual(disabledHealth.capabilities.offlineRoomMetadata,true);
+ assert.equal(enabledHealth.capabilities.offlineRoomMetadata,true);
+ const wrongList=await fetch('http://127.0.0.1:'+server.address().port+'/v1/rooms/list',{headers:{Authorization:'Bearer '+tokens[0],'X-Schoolday-Expected-Account':accounts[1]}});
+ assert.equal(wrongList.status,409);
+ assert.equal((await call({svc:off})).status,404);
+ assert.equal((await call({expected:null})).status,400);
+ assert.equal((await call({expected:accounts[1]})).status,409);
+ assert.equal((await call({method:'GET'})).status,405);
+ const a=await call({cookie:true});
+ assert.equal(a.status,200);
+ assert.deepEqual(a.data.upserts.map(v=>v.room.id).sort(),[parent,group,legacy].sort());
+ assert.equal(a.data.expiresAt-now,75000);
+ assert.equal(a.data.account,accounts[0]);
+ for(const secretValue of [tokens[0],sessionDigest(tokens[0]),unjoined,closed,other,'Synthetic private message','memberCount','canPost','role','invited'])assert.equal(JSON.stringify(a.data).includes(secretValue),false);
+ assert.deepEqual((await call({known:a.data.order})).data.upserts,[]);
+ const stranger=await call({token:tokens[1],expected:accounts[1],known:a.data.order});
+ assert.equal(stranger.status,200);
+ assert.deepEqual(stranger.data.upserts.map(v=>v.room.id),[parent]);
+ assert.deepEqual(stranger.data.tombstones,a.data.order);
+ assert.notEqual(stranger.data.scope,a.data.scope);
+ const newSession=await call({token:tokens[2],known:a.data.order});
+ assert.notEqual(newSession.data.scope,a.data.scope);
+ assert.deepEqual(newSession.data.tombstones,a.data.order);
+ await pool.query('UPDATE institution_room_members SET active=false WHERE room_id=$1 AND user_id=$2',[group,accounts[0]]);
+ const b=await call({known:a.data.order});
+ assert.deepEqual(b.data.tombstones,[a.data.upserts.find(v=>v.room.id===group).revision]);
+ assert.equal(b.data.upserts.length,0);
+ assert.equal(JSON.stringify(b.data).includes(group),false);
+ await pool.query('UPDATE institution_room_members SET active=true WHERE room_id=$1 AND user_id=$2',[group,accounts[0]]);
+ const c=await call({known:b.data.order});
+ assert.deepEqual(c.data.upserts.map(v=>v.room.id),[group]);
+ await pool.query('UPDATE institution_room_members SET active=false WHERE room_id=$1 AND user_id=$2',[parent,accounts[0]]);
+ const d=await call({known:c.data.order});
+ assert.deepEqual(d.data.order,[a.data.upserts.find(v=>v.room.id===legacy).revision]);
+ assert.equal(d.data.tombstones.length,2);
+ await pool.query('UPDATE institutions SET active=false WHERE id=$1',[school]);
+ const e=await call({known:d.data.order});
+ assert.deepEqual(e.data.order,[]);assert.deepEqual(e.data.tombstones,d.data.order);
+ await pool.query('UPDATE sessions SET expires=$1 WHERE digest=$2',[now+1000,sessionDigest(tokens[0])]);
+ assert.equal((await call()).data.expiresAt,now+1000);
+ now+=1000;assert.equal((await call()).status,401);
+ await pool.query('DELETE FROM sessions WHERE digest=$1',[sessionDigest(tokens[2])]);
+ assert.equal((await call({token:tokens[2]})).status,401);
+});
+
 test('activity balance supports databases before quiz and games are installed',async()=>{
  assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
  const db=new pg.Client(databaseConfig(process.env,{allowLocalTest:true}));

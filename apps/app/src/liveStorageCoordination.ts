@@ -1,11 +1,11 @@
-export type LiveStorageChange = 'catalogue' | 'join-queue';
+export type LiveStorageChange = 'catalogue' | 'join-queue' | 'joined-metadata';
 const channelName = 'schoolday-live-storage-v1';
 const signalPrefix = 'schoolday.live.storage.signal.';
 const listeners = new Set<(kind: LiveStorageChange) => void>();
 let channel: BroadcastChannel | undefined;
 
 function valid(value: unknown): value is LiveStorageChange {
- return value === 'catalogue' || value === 'join-queue';
+ return value === 'catalogue' || value === 'join-queue' || value === 'joined-metadata';
 }
 
 function dispatch(kind: LiveStorageChange): void {
@@ -15,7 +15,7 @@ function dispatch(kind: LiveStorageChange): void {
 }
 
 function onStorage(event: StorageEvent): void {
- for (const kind of ['catalogue', 'join-queue'] as const) {
+ for (const kind of ['catalogue', 'join-queue', 'joined-metadata'] as const) {
   if (event.key === signalPrefix+kind && event.newValue !== null) dispatch(kind);
  }
 }

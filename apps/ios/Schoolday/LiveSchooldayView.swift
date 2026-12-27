@@ -23,6 +23,7 @@ private struct LiveCapabilities: Decodable {
     let accountRegistration: Bool
     let privateSync: Bool
     let institutionRooms: Bool?
+    let offlineRoomMetadata: Bool?
     let walletSettlement: Bool
     let deviceLink: Bool?
 }
@@ -77,6 +78,26 @@ private func liveRequest<T: Decodable>(_ path: String, _ body: [String: Any]? = 
     guard let response = response as? HTTPURLResponse else { throw LiveError(text: "Service unavailable.") }
     guard (200..<300).contains(response.statusCode) else { throw LiveError(text: (try? JSONDecoder().decode(LiveFailure.self, from: data).error) ?? "Request failed.",status:response.statusCode) }
     return try JSONDecoder().decode(T.self, from: data)
+}
+// Dedicated bounded metadata transport. Known HTTP failures never become
+// offline authorization; only an actual network error can preserve a grant.
+private func liveJoinedMetadata(_ known:[String], token:String, account:String) async throws -> [String:Any] {
+    guard let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/rooms/joined-metadata/sync"),!account.isEmpty else {throw LiveError(text:"Metadata unavailable.")}
+    var req=URLRequest(url:url);req.timeoutInterval=20;req.cachePolicy = .reloadIgnoringLocalCacheData
+    req.httpMethod="POST";req.httpBody=try JSONSerialization.data(withJSONObject:["known":known])
+    req.setValue("application/json",forHTTPHeaderField:"Content-Type")
+    req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
+    req.setValue(account,forHTTPHeaderField:"X-Schoolday-Expected-Account")
+    let (bytes,response)=try await liveNetwork.bytes(for:req)
+    guard let response=response as? HTTPURLResponse else{throw LiveError(text:"Metadata unavailable.")}
+    guard (200..<300).contains(response.statusCode) else{throw LiveError(text:"Room access unavailable.",status:response.statusCode)}
+    var data=Data()
+    for try await byte in bytes {
+        guard data.count<512*1024 else{throw LiveError(text:"Invalid metadata response size.")}
+        data.append(byte)
+    }
+    guard String(data:data,encoding:.utf8) != nil,let object=try JSONSerialization.jsonObject(with:data) as? [String:Any] else{throw LiveError(text:"Invalid metadata response.")}
+    return object
 }
 private extension Data {
     var liveHex: String { map { String(format: "%02x", $0) }.joined() }
@@ -352,7 +373,7 @@ struct LiveSchooldayView: View {
     }
 
     private func liveChats(_ session: LiveSession) -> some View {
-        LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms ?? true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0},onChat:{id in guard self.session?.token == session.token, self.session?.user.id == session.user.id else { return };let k=SymmetricKey(size:.bits256);pairing=id+"."+k.withUnsafeBytes{Data($0).liveHex};open(id,k);page="Private"}).id(session.user.id)
+        LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms ?? true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0},onChat:{id in guard self.session?.token == session.token, self.session?.user.id == session.user.id else { return };let k=SymmetricKey(size:.bits256);pairing=id+"."+k.withUnsafeBytes{Data($0).liveHex};open(id,k);page="Private"},metadataAccount:session.user.id,metadataExpiry:session.expiresAt ?? 0,metadataEnabled:service?.capabilities.offlineRoomMetadata==true).id([session.user.id,session.token])
     }
 
     private func toggleCategory(_ name: String) {
@@ -1081,6 +1102,17 @@ private struct LiveInstitutionRooms:View {
     let onMore:()->Void
     let onThreadChanged:(Bool)->Void
     let onChat:(String)->Void
+    var metadataAccount:String=""
+    var metadataExpiry:Int64=0
+    var metadataEnabled:Bool=false
+    @Environment(\.scenePhase) private var metadataPhase
+    @State private var grantInstance=UUID().uuidString
+    @State private var metadataSession:JoinedRoomMetadataSession?
+    @State private var metadataRows:[JoinedRoomMetadata]=[]
+    @State private var liveAvailable=false
+    @State private var metadataDenied=false
+    @State private var knownLiveIDs:Set<String>?
+    @State private var metadataRefresh=0
     @State private var rooms:[InstitutionRoomRecord]=[]
     @State private var selected:String?
     @State private var groupQuery:String?
@@ -1112,24 +1144,90 @@ private struct LiveInstitutionRooms:View {
         }
     }
     private var current:InstitutionRoomRecord? { rooms.first{$0.id==selected} }
+    private var grantEnabled:Bool{enabled&&metadataEnabled}
+    private var grantOwner:JoinedMetadataOwner{.init(base:liveBase,account:metadataAccount,sessionExpiry:metadataExpiry,instance:grantInstance)}
+    private var grantTaskID:String{"\(token)-\(metadataExpiry)-\(grantEnabled)-\(metadataPhase)-\(metadataDenied)-\(metadataRefresh)"}
+    @MainActor private func retireMetadata(){
+        metadataSession?.retire();metadataRows=[];metadataRefresh+=1
+    }
+    @MainActor private func accessLost(){
+        guard grantEnabled else{return}
+        metadataDenied=true;retireMetadata();rooms=[];selected=nil;groupQuery=nil;liveAvailable=false
+        refreshID+=1
+    }
+    @MainActor private func transportLost(){
+        guard grantEnabled else{return}
+        rooms=[];selected=nil;groupQuery=nil;liveAvailable=false
+    }
+    @MainActor private func runMetadata() async {
+        guard grantEnabled,metadataPhase == .active,!metadataDenied,!metadataAccount.isEmpty,metadataExpiry>JoinedMetadataClock.now().wall else{metadataSession?.retire();metadataRows=[];return}
+        if metadataSession==nil{metadataSession=JoinedRoomMetadataSession(storage:DeviceJoinedMetadataStorage())}
+        guard let cache=metadataSession else{return}
+        let owner=grantOwner
+        while !Task.isCancelled,metadataPhase == .active,!metadataDenied,owner.sessionExpiry>JoinedMetadataClock.now().wall {
+            if let request=cache.begin(owner,.now()){
+                do {
+                    let wire=try await liveJoinedMetadata(request.known,token:token,account:metadataAccount)
+                    guard !Task.isCancelled,metadataPhase == .active,!metadataDenied else{return}
+                    cache.accept(request,wire,owner,.now())
+                }catch{
+                    if Task.isCancelled{return}
+                    if let e=error as? LiveError,[401,403,409].contains(e.status ?? 0){metadataDenied=true;retireMetadata();return}
+                    if error is URLError{cache.transportFailure(request,owner,.now())}
+                    else{cache.retire();metadataRows=[]}
+                }
+            }
+            do{try await Task.sleep(nanoseconds:45_000_000_000)}catch{return}
+        }
+        cache.retire();metadataRows=[]
+    }
+    @MainActor private func checkMetadata() async {
+        let owner=grantOwner
+        while !Task.isCancelled,grantEnabled,metadataPhase == .active,!metadataDenied {
+            if let cache=metadataSession{
+                let rows=cache.visible(owner,.now())
+                if let ids=knownLiveIDs,rows.contains(where:{!ids.contains($0.id)}){retireMetadata()}
+                else{metadataRows=rows}
+            }else{metadataRows=[]}
+            do{try await Task.sleep(nanoseconds:1_000_000_000)}catch{return}
+        }
+    }
     var body:some View {
+        Group {
+        if grantEnabled && (metadataPhase != .active || !liveAvailable) {
+            OfflineJoinedRoomsView(rows:metadataPhase == .active && !metadataDenied ? metadataRows:[])
+        }else{
         GeometryReader { geo in
             let wide=geo.size.width>=768
             HStack(spacing:0){
                 if wide || current==nil { sidebar.frame(width:wide ? min(max(geo.size.width*0.30,250),390):geo.size.width) }
                 if wide { Divider() }
                 if let current, let groupQuery, current.id.hasPrefix("community-") {
-                    LiveSubgroupsView(roomID:current.id,token:token,initialSearch:groupQuery,onBack:{self.groupQuery=nil;selected=nil}).id([current.id,token,groupQuery])
-                } else if let current { LiveInstitutionThread(room:current,token:token,back:{selected=nil},onChat:onChat).id([current.id,token]) }
+                    LiveSubgroupsView(roomID:current.id,token:token,initialSearch:groupQuery,onBack:{self.groupQuery=nil;selected=nil},onAccessLost:accessLost).id([current.id,token,groupQuery])
+                } else if let current { LiveInstitutionThread(room:current,token:token,back:{selected=nil},onChat:onChat,metadataOnly:grantEnabled,onAccessLost:accessLost,onTransportLost:transportLost).id([current.id,token]) }
                 else if wide { Text("Select a school or university room").foregroundStyle(.secondary).frame(maxWidth:.infinity,maxHeight:.infinity) }
             }
+        }
+        }
         }.onChange(of:current?.id,initial:true){_,value in onThreadChanged(value != nil)}
-        .onDisappear{onThreadChanged(false)}
+        .onChange(of:metadataPhase,initial:true){_,phase in
+            if grantEnabled && phase != .active {retireMetadata();rooms=[];selected=nil;groupQuery=nil;liveAvailable=false;knownLiveIDs=nil}
+        }
+        .onChange(of:grantEnabled){_,value in
+            retireMetadata();metadataDenied=false;knownLiveIDs=nil
+            if value{rooms=[];selected=nil;groupQuery=nil;liveAvailable=false;LiveRoomCache.remove(token:token,key:"rooms")}
+        }
+        .onDisappear{onThreadChanged(false);metadataSession?.retire();metadataRows=[]}
+        .task(id:grantTaskID){await runMetadata()}
+        .task(id:grantTaskID){await checkMetadata()}
         .task(id:token){while !Task.isCancelled{await loadDirectory();do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}}}
-        .task(id:"\(enabled)-\(refreshID)"){
+        .task(id:"\(token)-\(enabled)-\(refreshID)-\(grantEnabled ? String(describing:metadataPhase):"ordinary")-\(grantEnabled)"){
             if refreshID==0{selected=initialRoomID}
             if !enabled { rooms=[];selected=nil;loading=false;LiveRoomCache.clear(token:token);return }
-            if let saved=LiveRoomCache.load([InstitutionRoomRecord].self,token:token,key:"rooms"){rooms=saved}
+            if grantEnabled {
+                LiveRoomCache.remove(token:token,key:"rooms")
+                guard metadataPhase == .active else{rooms=[];selected=nil;loading=false;return}
+            }else if let saved=LiveRoomCache.load([InstitutionRoomRecord].self,token:token,key:"rooms"){rooms=saved}
             loading=rooms.isEmpty
             while !Task.isCancelled {
                 pendingJoins=LiveJoinQueue.pending(token)
@@ -1139,19 +1237,29 @@ private struct LiveInstitutionRooms:View {
         }
     }
     @MainActor private func reloadRooms() async {
-        guard enabled,!refreshingRooms else{return}
+        guard enabled,!refreshingRooms,(!grantEnabled || metadataPhase == .active) else{return}
         refreshingRooms=true;defer{refreshingRooms=false;loading=false}
         do {
-            let result:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token)
-            guard !Task.isCancelled else{return}
+            let result:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token,expectedAccount:grantEnabled ? metadataAccount:nil)
+            guard !Task.isCancelled,(!grantEnabled || metadataPhase == .active) else{return}
             let removed=Set(rooms.map(\.id)).subtracting(result.rooms.map(\.id))
             for id in removed{LiveRoomCache.remove(token:token,key:"messages/"+id)}
+            if grantEnabled {
+                let ids=Set(result.rooms.map(\.id))
+                if knownLiveIDs?.contains(where:{!ids.contains($0)})==true || metadataRows.contains(where:{!ids.contains($0.id)}){retireMetadata()}
+                knownLiveIDs=ids;metadataDenied=false;liveAvailable=true
+            }
             rooms=result.rooms;error=""
-            try? LiveRoomCache.save(rooms,token:token,key:"rooms")
+            if !grantEnabled{try? LiveRoomCache.save(rooms,token:token,key:"rooms")}
             if let selected,!rooms.contains(where:{$0.id==selected}){self.selected=nil}
         } catch {
             if Task.isCancelled{return}
-            if let e=error as? LiveError,e.status==401 || e.status==403{rooms=[];selected=nil;LiveRoomCache.clear(token:token);self.error="Access unavailable. Sign in again."}
+            if grantEnabled {
+                transportLost()
+                if !(error is URLError){metadataDenied=true;retireMetadata()}
+                if let e=error as? LiveError,[401,403,404].contains(e.status ?? 0){LiveRoomCache.clear(token:token)}
+                self.error=""
+            }else if let e=error as? LiveError,e.status==401 || e.status==403{rooms=[];selected=nil;LiveRoomCache.clear(token:token);self.error="Access unavailable. Sign in again."}
             else{self.error=""}
         }
     }
@@ -1248,6 +1356,9 @@ private struct LiveInstitutionThread:View {
     let token:String
     let back:(()->Void)?
     let onChat:(String)->Void
+    var metadataOnly:Bool=false
+    var onAccessLost:()->Void={}
+    var onTransportLost:()->Void={}
     @State private var messages:[InstitutionRoomMessage]=[]
     @State private var profileMessage:InstitutionRoomMessage?
     @State private var messageSearch=""
@@ -1362,7 +1473,7 @@ private struct LiveInstitutionThread:View {
     var body:some View {
         if let message=profileMessage{
             RoomSenderProfileView(path:path+"/"+message.id+"/profile",token:token,onBack:{profileMessage=nil},onChat:onChat).id(message.id)
-        }else if showSubgroups{LiveSubgroupsView(roomID:room.id,token:token,onBack:{showSubgroups=false}).id([room.id,token])}
+        }else if showSubgroups{LiveSubgroupsView(roomID:room.id,token:token,onBack:{showSubgroups=false},onAccessLost:onAccessLost).id([room.id,token])}
         else{chatBody}
     }
     private var chatBody:some View {
@@ -1612,7 +1723,7 @@ private struct LiveInstitutionThread:View {
         }
         .task(id:room.id){
             mediaQueue=LiveMediaOutbox.load(token,room.id)
-            if let cached=LiveRoomCache.load([InstitutionRoomMessage].self,token:token,key:"messages/"+room.id){messages=cached;loaded=true;status=""}
+            if !metadataOnly,let cached=LiveRoomCache.load([InstitutionRoomMessage].self,token:token,key:"messages/"+room.id){messages=cached;loaded=true;status=""}
             while !Task.isCancelled{
                 do {if !busy {try await refresh();await syncQueuedMedia()}}catch{
                     if Task.isCancelled{return}
@@ -1620,8 +1731,9 @@ private struct LiveInstitutionThread:View {
                     if let e=error as? LiveError,[401,403,404].contains(e.status ?? 0){
                         showSafety=false;messages=[];loaded=false;accessDenied=true;polls=[:];photoIDs=[];photoTypes=[:];mediaQueue=[];LiveMediaOutbox.clearRoom(token,room.id)
                         LiveRoomCache.remove(token:token,key:"messages/"+room.id)
-                        status="Chat access unavailable. Check your membership or sign in again."
+                        status="Chat access unavailable. Check your membership or sign in again.";onAccessLost()
                     }else{
+                        if metadataOnly{messages=[];loaded=false;onTransportLost()}
                         status=""
                     }
                 }
@@ -3416,12 +3528,14 @@ private struct LiveSubgroupsView:View{
     @State private var catalogue:[String:Item]=[:]
     @State private var generation=0
     struct Result:Decodable{let groups:[Item];let canCreate:Bool;let canCreatePrivate:Bool?;let availableActivities:[Activity]?}
-    let roomID:String;let token:String;let onBack:()->Void
+    let roomID:String;let token:String;let onBack:()->Void;let onAccessLost:()->Void
     @State private var search:String
-    init(roomID:String,token:String,initialSearch:String="",onBack:@escaping ()->Void){
+    init(roomID:String,token:String,initialSearch:String="",
+         onBack:@escaping ()->Void,onAccessLost:@escaping ()->Void={}){
         self.roomID=roomID
         self.token=token
         self.onBack=onBack
+        self.onAccessLost=onAccessLost
         _search=State(initialValue:initialSearch)
     }
     @State private var result:Result?
@@ -3561,7 +3675,7 @@ private struct LiveSubgroupsView:View{
             catalogue=next
             if delta.canCreatePrivate != true{privateGroup=false}
             result=Result(groups:groups,canCreate:delta.canCreate,canCreatePrivate:delta.canCreatePrivate,availableActivities:delta.availableActivities)
-        }catch{if current==generation{clearGroups();status="Groups unavailable."}}
+        }catch{if current==generation{clearGroups();status="Groups unavailable.";if let e=error as? LiveError,[401,403,404].contains(e.status ?? 0){onAccessLost()}}}
     }
     @MainActor private func act(_ payload:[String:Any]){guard !busy else{return};busy=true;Task{defer{busy=false};do{struct Saved:Decodable{let roomId:String};let _:Saved=try await liveRequest(path,payload,token:token);name="";selectedActivity="";status="Saved. Refresh Connect to open the group.";await load()}catch{clearGroups();status=error.localizedDescription}}}
 }

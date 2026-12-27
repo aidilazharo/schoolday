@@ -474,3 +474,5 @@ execFileSync(process.execPath,[fileURLToPath(new URL('./check-offline-catalogue-
 
 // Exercise private local assessment storage in the same non-live CI paths.
 execFileSync(process.execPath,[fileURLToPath(new URL('./check-assessment-account-scope.mjs',import.meta.url))],{stdio:'inherit'});
+execFileSync(process.execPath,[fileURLToPath(new URL('./check-joined-room-metadata-storage.mjs',import.meta.url))],{stdio:'inherit'});
+execFileSync(process.execPath,[fileURLToPath(new URL('./check-joined-room-metadata-ui.mjs',import.meta.url))],{stdio:'inherit'});

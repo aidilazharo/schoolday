@@ -91,7 +91,7 @@ private data class InstitutionRoom(val id:String,val name:String,val kind:String
 private data class RoomReaction(val emoji:String,val count:Int,val mine:Boolean)
 private data class RoomLine(val id:String,val own:Boolean,val sender:String,val text:String,val created:Long,val reactions:List<RoomReaction> = emptyList())
 @OptIn(ExperimentalMaterial3Api::class)
-@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onMore:()->Unit={},onThreadChanged:(Boolean)->Unit={},onChat:(String)->Unit={}){
+@Composable internal fun InstitutionRooms(token:String,enabled:Boolean,modifier:Modifier=Modifier,initialRoomId:String="",onMore:()->Unit={},onThreadChanged:(Boolean)->Unit={},onChat:(String)->Unit={},metadataAccount:String="",metadataExpiry:Long=0L,metadataEnabled:Boolean=false){
     var rooms by remember(token){mutableStateOf(emptyList<InstitutionRoom>())}
     var groupQuery by remember(token,initialRoomId){mutableStateOf<String?>(null)}
     var selected by remember(token,initialRoomId){mutableStateOf(initialRoomId)}
@@ -99,7 +99,66 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var error by remember(token){mutableStateOf("")}
     var loading by remember(token){mutableStateOf(true)}
     val scope=rememberCoroutineScope()
-    val context=LocalContext.current.applicationContext
+    val activityContext=LocalContext.current
+    val context=activityContext.applicationContext
+    val metadataLifecycle=remember(activityContext){generateSequence(activityContext){c->
+        (c as? android.content.ContextWrapper)?.baseContext?.takeIf{it!==c}
+    }.filterIsInstance<androidx.lifecycle.LifecycleOwner>().firstOrNull()?.lifecycle}
+    val grantEnabled=enabled&&metadataEnabled
+    val instance=remember(token,metadataAccount,metadataExpiry){UUID.randomUUID().toString()}
+    val metadataOwner=remember(instance){JoinedMetadataOwner(BuildConfig.SCHOOLDAY_API_URL.trimEnd('/'),metadataAccount,metadataExpiry,instance)}
+    val metadataCache=remember(grantEnabled,context){if(grantEnabled)JoinedRoomMetadataSession(DeviceJoinStorage(context.noBackupFilesDir)) else null}
+    var metadataForeground by remember(metadataLifecycle){mutableStateOf(metadataLifecycle?.currentState?.isAtLeast(androidx.lifecycle.Lifecycle.State.RESUMED)==true)}
+    var liveAvailable by remember(token,grantEnabled){mutableStateOf(!grantEnabled)}
+    var metadataDenied by remember(token,grantEnabled){mutableStateOf(false)}
+    var offlineRows by remember(token,instance,grantEnabled){mutableStateOf(emptyList<JoinedRoomMetadata>())}
+    var liveIds by remember(token){mutableStateOf<Set<String>?>(null)}
+    var grantRefresh by remember(token){mutableIntStateOf(0)}
+    fun forgetMetadata(){metadataCache?.retire();offlineRows=emptyList();grantRefresh++}
+    fun metadataClock()=JoinedMetadataClock(System.currentTimeMillis(),android.os.SystemClock.elapsedRealtime())
+    DisposableEffect(metadataLifecycle,metadataCache,metadataOwner){
+        val observer=androidx.lifecycle.LifecycleEventObserver{_,event->
+            if(event==androidx.lifecycle.Lifecycle.Event.ON_PAUSE||event==androidx.lifecycle.Lifecycle.Event.ON_STOP){
+                metadataForeground=false
+                if(grantEnabled){forgetMetadata();rooms=emptyList();selected="";groupQuery=null;liveAvailable=false;liveIds=null}
+            }else if(event==androidx.lifecycle.Lifecycle.Event.ON_RESUME)metadataForeground=true
+        }
+        metadataLifecycle?.addObserver(observer)
+        onDispose{metadataLifecycle?.removeObserver(observer);metadataCache?.retire()}
+    }
+    // Recheck the encrypted grant separately from the live room model. A
+    // rejected response or membership denial always revokes the local view.
+    LaunchedEffect(metadataCache,metadataOwner,metadataForeground,metadataDenied,grantRefresh){
+        val cache=metadataCache?:return@LaunchedEffect
+        if(!metadataForeground||metadataDenied||metadataExpiry<=System.currentTimeMillis()||metadataAccount.isBlank()){
+            cache.retire();offlineRows=emptyList();return@LaunchedEffect
+        }
+        while(metadataForeground&&!metadataDenied&&metadataExpiry>System.currentTimeMillis()){
+            val request=withContext(Dispatchers.IO){cache.begin(metadataOwner,metadataClock())}
+            if(request!=null)try{
+                val body=JSONObject().put("known",org.json.JSONArray(request.known))
+                val wire=LiveTransport.request("/v1/rooms/joined-metadata/sync",body,token,metadataAccount)
+                if(!metadataForeground||metadataDenied){cache.retire();break}
+                withContext(Dispatchers.IO){cache.accept(request,wire,metadataOwner,metadataClock())}
+            }catch(e:CancellationException){throw e}
+            catch(e:java.io.IOException){withContext(Dispatchers.IO){cache.transportFailure(request,metadataOwner,metadataClock())}}
+            catch(e:LiveHttpError){cache.retire();offlineRows=emptyList();if(e.status in setOf(401,403,409)){metadataDenied=true;break}}
+            catch(_:Exception){cache.retire();offlineRows=emptyList()}
+            delay(45000)
+        }
+        cache.retire();offlineRows=emptyList()
+    }
+    LaunchedEffect(metadataCache,metadataOwner,metadataForeground,metadataDenied){
+        val cache=metadataCache?:return@LaunchedEffect
+        while(metadataForeground&&!metadataDenied){
+            val rows=withContext(Dispatchers.IO){cache.visible(metadataOwner,metadataClock())}
+            if(!metadataForeground||metadataDenied){offlineRows=emptyList();break}
+            val ids=liveIds
+            if(ids!=null&&rows.any{it.id !in ids}){forgetMetadata()}
+            else offlineRows=rows
+            delay(1000)
+        }
+    }
     val focus=remember{FocusRequester()}
     var directory by remember{mutableStateOf<JSONObject?>(null)}
     var directoryError by remember{mutableStateOf("")}
@@ -108,6 +167,12 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var retry by remember{mutableStateOf(0)}
     var refresh by remember{mutableStateOf(0)}
     var directoryRefreshing by remember{mutableStateOf(false)}
+    fun metadataTransportLost(){
+        if(grantEnabled){rooms=emptyList();selected="";groupQuery=null;liveAvailable=false}
+    }
+    fun metadataAccessLost(){
+        if(grantEnabled){metadataDenied=true;forgetMetadata();rooms=emptyList();selected="";groupQuery=null;liveAvailable=false;refresh++}
+    }
     fun refreshList(){if(loading||directoryRefreshing)return;directoryRefreshing=true;retry++;if(enabled){loading=true;refresh++}}
     LaunchedEffect(retry){
       while(true){
@@ -140,22 +205,38 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 (name+" "+it.optString("canonicalName")+" "+it.optString("state")+" "+it.optString("code")).contains(query,ignoreCase=true))
         }.take(250).toList()
     }
-    LaunchedEffect(token,enabled,refresh){
-        if(!enabled){rooms=emptyList();selected="";loading=false;return@LaunchedEffect}
+    LaunchedEffect(token,enabled,refresh,grantEnabled,if(grantEnabled)metadataForeground else true){
+        if(!enabled||grantEnabled&&!metadataForeground){rooms=emptyList();selected="";loading=false;return@LaunchedEffect}
         while(true){
             pendingJoins=LiveJoinQueue.pending(context,token)
             try{
-                val a=LiveTransport.request("/v1/rooms/list",token=token).getJSONArray("rooms")
+                val a=LiveTransport.request("/v1/rooms/list",token=token,expectedAccount=metadataAccount.takeIf{grantEnabled&&it.isNotBlank()}).getJSONArray("rooms")
+                if(grantEnabled&&!metadataForeground)return@LaunchedEffect
                 rooms=(0 until a.length()).map{n->val r=a.getJSONObject(n);InstitutionRoom(r.getString("id"),r.getString("name"),r.optString("kind"),r.getString("institutionId"),r.getString("institutionName"),r.getString("role"),r.getBoolean("canPost"),r.optJSONObject("lastMessage")?.let{m->RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.getLong("created"))})}
+                if(grantEnabled){
+                    val ids=rooms.map{it.id}.toSet()
+                    if(liveIds?.any{it !in ids}==true||offlineRows.any{it.id !in ids})forgetMetadata()
+                    liveIds=ids;metadataDenied=false;liveAvailable=true
+                }
                 if(rooms.none{it.id==selected})selected=""
                 error=""
-            }catch(e:CancellationException){throw e}catch(e:Exception){if(e is LiveHttpError&&(e.status==401||e.status==403)){rooms=emptyList();selected=""};error=""}
+            }catch(e:CancellationException){throw e}catch(e:Exception){
+                if(grantEnabled){
+                    rooms=emptyList();selected="";groupQuery=null;liveAvailable=false
+                    if(e !is java.io.IOException){metadataDenied=true;forgetMetadata()}
+                }else if(e is LiveHttpError&&(e.status==401||e.status==403)){rooms=emptyList();selected=""}
+                error=""
+            }
             loading=false;delay(if(error.isNotEmpty())5000L else 20000L)
         }
     }
     val current=rooms.firstOrNull{it.id==selected}
     LaunchedEffect(current?.id){onThreadChanged(current!=null)}
     DisposableEffect(Unit){onDispose{onThreadChanged(false)}}
+    if(grantEnabled&&(!metadataForeground||!liveAvailable)){
+        key(instance){OfflineJoinedRooms(if(metadataForeground&&!metadataDenied)offlineRows else emptyList(),modifier)}
+        return
+    }
     val visible=rooms.filter{(it.name+" "+it.institutionName+" "+it.role).contains(search.trim(),ignoreCase=true)||matchesSubgroupKind(it.id,it.kind,search)||RegistrationInstitutionNames.matches(it.institutionId,it.institutionName,"",search)}.sortedWith(compareByDescending<InstitutionRoom>{it.lastMessage?.created?:0L}.thenBy{it.institutionName}.thenBy{it.name}.thenBy{it.id})
     BoxWithConstraints(modifier.fillMaxWidth()){
         val wide=maxWidth>=768.dp
@@ -216,14 +297,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
             }
             if(wide)VerticalDivider()
             if(current!=null && current.id.startsWith("community-") && groupQuery!=null)key(current.id,token,groupQuery){
-                InstitutionGroupsScreen(current.id,token,Modifier.weight(1f).fillMaxHeight(),groupQuery.orEmpty()){groupQuery=null;selected=""}
-            } else if(current!=null)key(current.id,token){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),{selected=""},onChat)}
+                InstitutionGroupsScreen(current.id,token,Modifier.weight(1f).fillMaxHeight(),groupQuery.orEmpty(),onAccessLost=::metadataAccessLost){groupQuery=null;selected=""}
+            } else if(current!=null)key(current.id,token){RoomThread(current,token,Modifier.weight(1f).fillMaxHeight(),{selected=""},onChat,::metadataAccessLost,::metadataTransportLost)}
             else if(wide)Box(Modifier.weight(1f).fillMaxHeight(),contentAlignment=Alignment.Center){Text("Select a school or university room")}
         }
     }
 }
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalFoundationApi::class)
-@Composable private fun RoomThread(room:InstitutionRoom,token:String,modifier:Modifier,onBack:(()->Unit)?,onChat:(String)->Unit){
+@Composable private fun RoomThread(room:InstitutionRoom,token:String,modifier:Modifier,onBack:(()->Unit)?,onChat:(String)->Unit,onAccessLost:()->Unit={},onTransportLost:()->Unit={}){
     var messages by remember{mutableStateOf(emptyList<RoomLine>())}
     var messageSearch by remember{mutableStateOf("")};var showMessageSearch by remember{mutableStateOf(false)};var hidden by remember{mutableStateOf(setOf<String>())};var messageActions by remember{mutableStateOf<RoomLine?>(null)}
     var draft by remember{mutableStateOf("")}
@@ -361,7 +442,10 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         retryId="";retryText=""
     }
     suspend fun refresh(){
-        val result=LiveTransport.request(path,token=token)
+        val result=try{LiveTransport.request(path,token=token)}catch(e:LiveHttpError){
+            if(e.status in setOf(401,403,404))onAccessLost()
+            throw e
+        }catch(e:java.io.IOException){onTransportLost();throw e}
         actionsReady=result.optBoolean("messageActions")
         val a=result.getJSONArray("messages")
         messages=(0 until a.length()).map{n->val m=a.getJSONObject(n);val rs=m.optJSONArray("reactions");RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.optLong("created",0L),(0 until (rs?.length()?:0)).mapNotNull{rs?.optJSONObject(it)?.let{r->RoomReaction(r.getString("emoji"),r.getInt("count"),r.optBoolean("mine"))}})}
@@ -397,7 +481,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         RoomPublicProfileScreen(path+"/"+viewedMessage+"/profile",token,modifier,onBack={profileMessage=null},onChat=onChat)
         return
     }
-    if(showSubgroups){androidx.activity.compose.BackHandler{showSubgroups=false};androidx.compose.runtime.key(room.id,token){InstitutionGroupsScreen(room.id,token,modifier){showSubgroups=false}};return}
+    if(showSubgroups){androidx.activity.compose.BackHandler{showSubgroups=false};androidx.compose.runtime.key(room.id,token){InstitutionGroupsScreen(room.id,token,modifier,onAccessLost=onAccessLost){showSubgroups=false}};return}
     Column(modifier.background(Color(0xFFF0EBE3))){
         Row(Modifier.fillMaxWidth().background(Color.White).padding(horizontal=4.dp,vertical=6.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(2.dp)){
             if(onBack!=null)TextButton(onClick=onBack,contentPadding=PaddingValues(0.dp),modifier=Modifier.size(48.dp).semantics{contentDescription="Back to chats"}){Text("‹",color=Color(0xFF087A54),style=MaterialTheme.typography.headlineMedium)}
@@ -638,7 +722,7 @@ internal fun subgroupLifetime(remaining:Long,elapsed:Long):Long{
     return minOf(75000L,remaining-elapsed)
 }
 
-@Composable private fun InstitutionGroupsScreen(roomId:String,token:String,modifier:Modifier=Modifier,initialSearch:String="",onBack:()->Unit){
+@Composable private fun InstitutionGroupsScreen(roomId:String,token:String,modifier:Modifier=Modifier,initialSearch:String="",onAccessLost:()->Unit={},onBack:()->Unit){
     val scope=rememberCoroutineScope();val path="/v1/rooms/"+roomId+"/subgroups"
     var search by remember{mutableStateOf(initialSearch)};var rows by remember{mutableStateOf(emptyList<JSONObject>())};var canCreate by remember{mutableStateOf(false)};var canCreatePrivate by remember{mutableStateOf(false)}
     var activities by remember{mutableStateOf(emptyList<JSONObject>())};var activityCategory by remember{mutableStateOf("Sports & games")};var activitySearch by remember{mutableStateOf("")};var activity by remember{mutableStateOf("")};var activityMenu by remember{mutableStateOf(false)}
@@ -683,7 +767,7 @@ internal fun subgroupLifetime(remaining:Long,elapsed:Long):Long{
         if(status=="Groups unavailable.")status=""
         catalogue.putAll(next)
         rows=catalogue.values.toList()
-        val list=result.optJSONArray("availableActivities");activities=(0 until (list?.length()?:0)).mapNotNull{list?.optJSONObject(it)};canCreate=result.getBoolean("canCreate");canCreatePrivate=result.optBoolean("canCreatePrivate");if(!canCreatePrivate)privateGroup=false}catch(e:CancellationException){throw e}catch(_:Exception){if(current==generation){clearGroups();status="Groups unavailable."}}}
+        val list=result.optJSONArray("availableActivities");activities=(0 until (list?.length()?:0)).mapNotNull{list?.optJSONObject(it)};canCreate=result.getBoolean("canCreate");canCreatePrivate=result.optBoolean("canCreatePrivate");if(!canCreatePrivate)privateGroup=false}catch(e:CancellationException){throw e}catch(e:Exception){if(current==generation){clearGroups();status="Groups unavailable.";if(e is LiveHttpError&&e.status in setOf(401,403,404))onAccessLost()}}}
     fun act(payload:JSONObject){if(busy)return;busy=true;scope.launch{try{LiveTransport.request(path,payload,token);name="";activity="";email="";status="Request saved. Refresh Connect to see joined groups.";load()}catch(e:CancellationException){throw e}catch(e:Exception){clearGroups();status=e.message?:"Action unavailable."}finally{busy=false}}}
     DisposableEffect(lifecycle,network){
         val observer=androidx.lifecycle.LifecycleEventObserver{_,_->

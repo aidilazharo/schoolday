@@ -56,6 +56,8 @@ async function open(mode,storage=profile){
  const page=context.pages()[0]??await context.newPage();
  page.setDefaultTimeout(20_000);
  page.on('pageerror',error=>errors.push(error.message));
+ // Install before navigation: the app and storage client start timers during boot.
+ if(mode==='group')await page.clock.install();
  await page.goto(origin.href,{waitUntil:"domcontentloaded",timeout:30000});
  await page.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
  if(mode==='group')return page;
@@ -157,10 +159,17 @@ try{
  }
 
  const group=await open('group');
- await group.clock.install();
  const groupSearch=group.getByRole('searchbox',{name:'Search groups or institutions'});
+ assert.equal(groupFetches,0,'group catalogue must wait for explicit search');
+ const firstFailure=group.waitForEvent('requestfailed',{predicate:r=>r.url()===fakeApi+'/v1/institutions/MY'});
  await groupSearch.fill('mrsm dungun');
- await group.getByText('Directory update unavailable. Searching saved institutions.',{exact:true}).waitFor();
+ try {
+  await firstFailure;
+  await group.getByText('Directory update unavailable. Searching saved institutions.',{exact:true}).waitFor();
+ }catch(error){
+  console.error('Group catalogue fixture state:',{groupFetches,requests,errors,search:await groupSearch.inputValue().catch(()=>null),text:(await group.locator('body').innerText().catch(()=>'' )).slice(0,1200)});
+  throw error;
+ }
  await groupSearch.fill('JBA0001');
  const bundled=group.getByRole('button',{name:/LUBOK/i});
  await bundled.waitFor({timeout:5000});
