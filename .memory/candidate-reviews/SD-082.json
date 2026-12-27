@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-082",
-  "reviewedBase": "ad65c3c3b192f1cb32ac1f16ee5009dabeda8b59",
+  "reviewedBase": "1bb2d58640eb6e4b475aa8d0556edc94cb071b1b",
   "changes": {
     "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt": {
       "before": {
@@ -73,6 +73,16 @@
         "blob": "8642c5f2b44f1600583daabe8869afe9fe71823f"
       }
     },
+    "apps/app/scripts/check-live-storage-coordination.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "ab229ca040896ebce44e9aa13a315466bc2235ef"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "5b7659e877fdf03ca582b04289fd215823b6f646"
+      }
+    },
     "apps/app/scripts/check-notification-permission.mjs": {
       "before": {
         "mode": "100644",
@@ -100,7 +110,7 @@
       },
       "after": {
         "mode": "100644",
-        "blob": "f891963967c48c3f3985409dfd2ae2f5f818d388"
+        "blob": "bada1ff6d34bee57ed99f79a086474be4d8b752e"
       }
     },
     "apps/ios/Schoolday/LiveSchooldayView.swift": {
