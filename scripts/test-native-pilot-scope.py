@@ -121,10 +121,19 @@ def android_world_preview_violations(manifest, variant, expected_cutover=None):
     def world_preview(component, attribute='name'):
         return component.get(ANDROID_ATTRIBUTE+attribute,'').rsplit('.',1)[-1]=='WorldLabActivity'
 
+    def metadata_fixture(component, attribute='name'):
+        return component.get(ANDROID_ATTRIBUTE+attribute,'').rsplit('.',1)[-1]=='JoinedMetadataUiFixtureActivity'
+
     problems=[]
     cutover_activities=[]
     for app in manifest.findall('./application'):
         for activity in app.findall('./activity'):
+            if metadata_fixture(activity):
+                if variant=='release':
+                    problems.append('Debug-only joined metadata fixture in release manifest')
+                elif activity.get(ANDROID_ATTRIBUTE+'exported')!='false' or activity.findall('./intent-filter'):
+                    problems.append('Joined metadata fixture must be private and have no intent filters')
+                continue
             if activity.get(ANDROID_ATTRIBUTE+'name','').rsplit('.',1)[-1]=='OfflineWorldActivity':
                 cutover_activities.append(activity)
                 if activity.get(ANDROID_ATTRIBUTE+'exported')!='false' or activity.findall('./intent-filter'):
@@ -139,6 +148,9 @@ def android_world_preview_violations(manifest, variant, expected_cutover=None):
             elif activity.get(ANDROID_ATTRIBUTE+'exported')!='false' or activity.findall('./intent-filter'):
                 problems.append('Debug World preview must be private and have no intent filters')
         for alias in app.findall('./activity-alias'):
+            if metadata_fixture(alias) or metadata_fixture(alias,'targetActivity'):
+                problems.append('Joined metadata fixture must not have an activity alias')
+                continue
             if any(alias.get(ANDROID_ATTRIBUTE+attribute,'').rsplit('.',1)[-1]=='OfflineWorldActivity' for attribute in ('name','targetActivity')):
                 problems.append('Offline World activity must not have an alias')
                 continue
@@ -190,6 +202,24 @@ class NativePilotScope(unittest.TestCase):
         self.assertEqual(activity.get(ANDROID_ATTRIBUTE+'enabled'),'${schooldayWorldCutover}')
         self.assertEqual(activity.findall('intent-filter'),[])
         self.assertFalse(any(ANDROID.rglob('WorldLab*')))
+
+    def test_joined_metadata_fixture_is_debug_only_and_private(self):
+        debug_manifest=ET.parse(ANDROID_ROOT.parent/'debug'/'AndroidManifest.xml').getroot()
+        activity=next(x for x in debug_manifest.findall('./application/activity')
+                      if x.get(ANDROID_ATTRIBUTE+'name')=='.JoinedMetadataUiFixtureActivity')
+        self.assertEqual(activity.get(ANDROID_ATTRIBUTE+'exported'),'false')
+        self.assertEqual(activity.findall('intent-filter'),[])
+        self.assertEqual(android_world_preview_violations(debug_manifest,'debug'),[])
+        self.assertTrue(android_world_preview_violations(debug_manifest,'release'))
+        main_manifest=ET.parse(ANDROID_ROOT/'AndroidManifest.xml').getroot()
+        self.assertFalse(any('JoinedMetadataUiFixtureActivity' in repr(x.attrib) for x in main_manifest.iter()))
+        self.assertFalse(any(ANDROID.rglob('JoinedMetadataUiFixture*')))
+        activity.set(ANDROID_ATTRIBUTE+'exported','true')
+        self.assertTrue(android_world_preview_violations(debug_manifest,'debug'))
+        activity.set(ANDROID_ATTRIBUTE+'exported','false')
+        ET.SubElement(debug_manifest.find('application'),'activity-alias',
+                      {ANDROID_ATTRIBUTE+'targetActivity':'.JoinedMetadataUiFixtureActivity'})
+        self.assertTrue(android_world_preview_violations(debug_manifest,'debug'))
 
     def test_offline_world_cutover_keeps_packaged_activity_private(self):
         manifest=ET.fromstring('<manifest><application/></manifest>')

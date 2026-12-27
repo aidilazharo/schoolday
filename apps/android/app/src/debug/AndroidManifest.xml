@@ -2,5 +2,6 @@
     <application>
         <activity android:name=".WorldLabActivity" android:exported="false" />
         <activity android:name=".GamesFixtureActivity" android:exported="false" />
+        <activity android:name=".JoinedMetadataUiFixtureActivity" android:exported="false" />
     </application>
 </manifest>

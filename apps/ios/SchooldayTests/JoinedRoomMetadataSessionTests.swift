@@ -22,10 +22,10 @@ final class JoinedRoomMetadataSessionTests: XCTestCase {
     private let owner = JoinedMetadataOwner(base: "https://example.invalid", account: "fixture", sessionExpiry: 500_000, instance: "process-a")
     private let rev = String(repeating: "a", count: 64)
     private func clock(_ delta: Int64) -> JoinedMetadataClock { .init(wall: 100_000 + delta, mono: 10_000 + delta) }
-    private func wire(_ issued: Int64 = 100_000) -> [String: Any] {
-        let room: [String: Any] = ["id": "room-a", "name": "Private fixture room", "kind": "class", "institutionId": "school-a",
+    private func wire(_ issued: Int64 = 100_000, account: String? = nil, roomName: String = "Private fixture room") -> [String: Any] {
+        let room: [String: Any] = ["id": "room-a", "name": roomName, "kind": "class", "institutionId": "school-a",
             "institutionName": "Fixture school", "institutionKind": "school", "logoKey": NSNull()]
-        return ["schema": 1, "account": owner.account, "scope": String(repeating: "b", count: 64), "issuedAt": issued,
+        return ["schema": 1, "account": account ?? owner.account, "scope": String(repeating: "b", count: 64), "issuedAt": issued,
             "serverTime": issued + 1, "expiresAt": issued + 75_000, "order": [rev], "tombstones": [String](),
             "upserts": [["revision": rev, "room": room]]]
     }
@@ -56,6 +56,41 @@ final class JoinedRoomMetadataSessionTests: XCTestCase {
         try storage.write(tampered)
         XCTAssertTrue(reopened.visible(owner, clock(7000)).isEmpty)
         XCTAssertNil(try storage.read()); XCTAssertNil(try storage.key(create: false))
+    }
+    @MainActor func testDeviceKeychainExpiryAccountSwitchAndRevocationRetireRows() throws {
+        let storage = DeviceJoinedMetadataStorage(fixtureNamespace: UUID())
+        defer {
+            XCTAssertNoThrow(try storage.retireKey())
+            XCTAssertNoThrow(try storage.delete())
+        }
+        let session = JoinedRoomMetadataSession(storage: storage)
+        try seed(session)
+        XCTAssertEqual(session.visible(owner, clock(2000)).map(\.id), ["room-a"])
+        // The locally encrypted slot and key must retire when the original grant expires.
+        XCTAssertTrue(session.visible(owner, clock(75_000)).isEmpty)
+        XCTAssertNil(try storage.read())
+        XCTAssertNil(try storage.key(create: false))
+
+        let fresh = try XCTUnwrap(session.begin(owner, clock(76_000)))
+        XCTAssertTrue(session.accept(fresh, wire(176_000), owner, clock(77_000)))
+        let late = try XCTUnwrap(session.begin(owner, clock(78_000)))
+        let switched = JoinedMetadataOwner(base: owner.base, account: "fixture-other",
+            sessionExpiry: owner.sessionExpiry, instance: "process-b")
+        XCTAssertTrue(session.visible(switched, clock(79_000)).isEmpty)
+        XCTAssertFalse(session.accept(late, wire(178_000), switched, clock(79_000)))
+        XCTAssertNil(try storage.read())
+        XCTAssertNil(try storage.key(create: false))
+
+        let newAccount = try XCTUnwrap(session.begin(switched, clock(80_000)))
+        XCTAssertTrue(session.accept(newAccount,
+            wire(180_000, account: switched.account, roomName: "Second fictional room"), switched, clock(81_000)))
+        XCTAssertEqual(session.visible(switched, clock(82_000)).map(\.name), ["Second fictional room"])
+        let revocation = try XCTUnwrap(session.begin(switched, clock(83_000)))
+        XCTAssertTrue(session.retire())
+        XCTAssertFalse(session.accept(revocation, wire(183_000, account: switched.account), switched, clock(84_000)))
+        XCTAssertTrue(session.visible(switched, clock(84_000)).isEmpty)
+        XCTAssertNil(try storage.read())
+        XCTAssertNil(try storage.key(create: false))
     }
     @MainActor func testEncryptedSlotAndColdRestartRetireKey() throws {
         let memory = Memory(), session = JoinedRoomMetadataSession(storage: memory)

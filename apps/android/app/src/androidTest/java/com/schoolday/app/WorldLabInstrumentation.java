@@ -28,10 +28,11 @@ public final class WorldLabInstrumentation extends Instrumentation {
              java.util.Scanner scanner = new java.util.Scanner(js, "UTF-8")) {
             String driver = scanner.useDelimiter("\\A").next();
             JoinedMetadataDeviceFixture.exercise(getTargetContext());
+            exerciseJoinedMetadataScreen();
             exerciseMenu(driver, false, false);
             exerciseMenu(driver, true, false);
             exerciseMenu(driver, true, true);
-            result.putString("stream", "World checkpoint reopened; joined metadata Android Keystore lifecycle passed");
+            result.putString("stream", "World checkpoint reopened; joined metadata Android Keystore lifecycle passed; joined metadata read-only navigation and retirement UI passed");
             status = Activity.RESULT_OK;
         } catch (Exception | AssertionError problem) {
             result.putString("stream", problem.toString());
@@ -63,6 +64,97 @@ public final class WorldLabInstrumentation extends Instrumentation {
             event.setSource(InputDevice.SOURCE_TOUCHSCREEN);
             try { sendPointerSync(event); } finally { event.recycle(); }
             SystemClock.sleep(60);
+        }
+    }
+
+    private AccessibilityNodeInfo awaitFixtureText(String text) throws Exception {
+        long deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10);
+        while (System.nanoTime() < deadline) {
+            AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+            if (root != null && getTargetContext().getPackageName().equals(String.valueOf(root.getPackageName()))) {
+                AccessibilityNodeInfo node = find(root, text);
+                if (node != null && node.isVisibleToUser()) return node;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("Joined metadata fixture missing: " + text);
+    }
+
+    private void assertAbsent(String text) {
+        AccessibilityNodeInfo root = getUiAutomation().getRootInActiveWindow();
+        AccessibilityNodeInfo node = find(root, text);
+        if (node != null && node.isVisibleToUser()) throw new AssertionError("Unexpected visible metadata/action: " + text);
+    }
+
+    private boolean hasEditable(AccessibilityNodeInfo node) {
+        if (node == null) return false;
+        if (node.isVisibleToUser() && node.isEditable()) return true;
+        for (int i = 0; i < node.getChildCount(); i++) {
+            if (hasEditable(node.getChild(i))) return true;
+        }
+        return false;
+    }
+
+    private void openFixtureMetadata(String label) throws Exception {
+        AccessibilityNodeInfo group = awaitFixtureText(label);
+        while (group != null && !group.isClickable()) group = group.getParent();
+        if (group == null || !group.performAction(AccessibilityNodeInfo.ACTION_CLICK)) {
+            throw new AssertionError("Saved metadata row is not navigable");
+        }
+        awaitFixtureText("Back to saved groups");
+        awaitFixtureText(label);
+        awaitFixtureText("Synthetic fixture school");
+        awaitFixtureText("class");
+        assertAbsent("Send");
+        assertAbsent("Join");
+        if (hasEditable(getUiAutomation().getRootInActiveWindow())) {
+            throw new AssertionError("Read-only metadata detail exposed editable content");
+        }
+    }
+
+    private void expectRetiredMetadata(String oldName) throws Exception {
+        awaitFixtureText("Offline joined groups");
+        awaitFixtureText("No currently authorized saved groups.");
+        assertAbsent(oldName);
+        assertAbsent("Back to saved groups");
+    }
+
+    private void exerciseJoinedMetadataScreen() throws Exception {
+        Intent intent = new Intent(getTargetContext(), JoinedMetadataUiFixtureActivity.class)
+            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
+        JoinedMetadataUiFixtureActivity activity = (JoinedMetadataUiFixtureActivity) startActivitySync(intent);
+        try {
+            awaitFixtureText("Offline joined groups");
+            openFixtureMetadata("Synthetic fixture alpha");
+            runOnMainSync(activity::expireFixtureGrant);
+            expectRetiredMetadata("Synthetic fixture alpha");
+
+            runOnMainSync(activity::seedFixtureGrant);
+            openFixtureMetadata("Synthetic fixture alpha");
+            runOnMainSync(activity::switchFixtureAccount);
+            expectRetiredMetadata("Synthetic fixture alpha");
+
+            runOnMainSync(activity::seedFixtureGrant);
+            openFixtureMetadata("Synthetic fixture beta");
+            runOnMainSync(activity::revokeFixtureMembership);
+            expectRetiredMetadata("Synthetic fixture beta");
+
+            runOnMainSync(activity::seedFixtureGrant);
+            openFixtureMetadata("Synthetic fixture beta");
+            runOnMainSync(activity::signOutFixture);
+            expectRetiredMetadata("Synthetic fixture beta");
+
+            runOnMainSync(activity::seedFixtureGrant);
+            openFixtureMetadata("Synthetic fixture beta");
+            // Actual Activity pause/resume, without any real service or account.
+            Activity other = startActivitySync(new Intent(getTargetContext(), GamesFixtureActivity.class)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK));
+            try { awaitFixtureText("Chats"); }
+            finally { runOnMainSync(other::finish); waitForIdleSync(); }
+            expectRetiredMetadata("Synthetic fixture beta");
+        } finally {
+            runOnMainSync(activity::finish);
+            waitForIdleSync();
         }
     }
 
