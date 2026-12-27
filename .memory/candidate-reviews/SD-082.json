@@ -1,0 +1,177 @@
+{
+  "schema": 1,
+  "taskId": "SD-082",
+  "reviewedBase": "ad65c3c3b192f1cb32ac1f16ee5009dabeda8b59",
+  "changes": {
+    "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "07c965ad5e9a7ba2010c150f51f6177f7c765d66"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b2373b10c33e450e86f4873600007835e8ccd22f"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "888fab01f8fe5a9240125363a3f8e097b479268c"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "7f0874d95700a421ada84a344bb2ccd777348212"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/NotificationPermissionPolicy.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "d4596cfca15ef26146212864f85df4cf24efcf13"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e20ee580a7a3408f0b819ffc8c266adb22af52d9"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/NotificationPermissionPolicyTest.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "f6cd1d8dfdd5fae268ebf8b0d1f0a0a9f9731925"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "981d5eca1cd669b756935cfb525f9c19d34a0cf2"
+      }
+    },
+    "apps/api/src/notifications.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "011f97c21f03d0c619ab29c2c05885838a1874b6"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e09ee77a56008cfc42891e708c2c9e4e53e89ea7"
+      }
+    },
+    "apps/api/tests/notifications.test.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "e5cf14169f573b02ef1fd97e4981a0a92082bb9a"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "7e096b89b41ae7c1b0b78ebf73db07c12334a7c5"
+      }
+    },
+    "apps/api/tests/postgres.integration.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "864c863eb6040ee1a9e699c7628615208b416ea6"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "8642c5f2b44f1600583daabe8869afe9fe71823f"
+      }
+    },
+    "apps/app/scripts/check-notification-permission.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "9dc66798954989701523c19db43d0b1a9bd5cc54"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "442e68b68f9a901d3a3002f62711694428ca9829"
+      }
+    },
+    "apps/app/src/LiveNotifications.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "2dcb12a0afa4cee687175542dffd6ac20a52b5b3"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "fd1c5f8e681af4a35fd1a7cc7b297c90fd8b5358"
+      }
+    },
+    "apps/ios/Schoolday/ChatCameraAccess.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "9328fcfd71cae1068a9b54994ca48c3a340d5d70"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "f891963967c48c3f3985409dfd2ae2f5f818d388"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "45be3d7b09256d3ac77696224d9a33630c757aa3"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "16b2373e5b9ac1312a89e00f080ce00641f1bf32"
+      }
+    },
+    "apps/ios/Schoolday/NotificationPermissionAccess.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "8bb9bc564e74a80394da5a13ed6f1252e1321bfb"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "a4d609eba95a84caaab8a70cfd6527c261644fe8"
+      }
+    },
+    "apps/ios/Schoolday/SchooldayApp.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "bb843c37794b1db8833ce112686db77846927cc6"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "4178f762b0a248c16217eaaf6d7958bf6a35aea9"
+      }
+    },
+    "apps/ios/SchooldayTests/ChatCameraAccessTests.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "1af6930009040d201a8ed17369f3b87a289d0e80"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "ec7a2b400960494c14687dbb55205b02250373c6"
+      }
+    },
+    "apps/ios/SchooldayTests/NotificationPermissionAccessTests.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "9bc67d47c0827641b0cfc0f9f5a03418f6271a60"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "1b0a40352df532186ff07fe0d49f4957d081b6a0"
+      }
+    },
+    "docs/cross-platform-permissions.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "a68e311e95724c0e2481fd7324c8e9a8181a5fa0"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b6fe165b7cd6b5cc63d2adf130d770e94a00d0b9"
+      }
+    },
+    "scripts/test-android-notification-accessibility.py": {
+      "before": {
+        "mode": "100644",
+        "blob": "1c90a90fef7c5849dc1c72a73c77317e0e3acea9"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "7052d24f02edb3d0d867891a1c81b3ce07dc553e"
+      }
+    }
+  }
+}
