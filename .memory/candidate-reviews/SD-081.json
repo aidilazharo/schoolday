@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-081",
-  "reviewedBase": "1840f562ded84bf117081bcb83b3948db0083d52",
+  "reviewedBase": "4734b83645188437856a6db01a02b8b3e2f3d4b6",
   "changes": {
     "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
       "before": {
@@ -51,6 +51,16 @@
       "after": {
         "mode": "100644",
         "blob": "ab229ca040896ebce44e9aa13a315466bc2235ef"
+      }
+    },
+    "apps/app/scripts/check-offline-catalogue-restart.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "8b49baf8c931bae50523939dab6711b222adfcb3"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "dfa87b9cdbfecce8222b486b49d11e60b4492010"
       }
     },
     "apps/app/scripts/check-session-recovery.mjs": {
