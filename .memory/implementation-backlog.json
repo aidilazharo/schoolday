@@ -5474,12 +5474,15 @@
         "8010ab1d6501a517aadd14835f9acb10a17491a9: restricted metadata-only authenticated bounded grants/deltas/tombstones, expected-account checks, expiry and revocation, session/account-scoped encrypted IndexedDB/Keystore/Keychain, default-off foreground/read-only navigation integrated. 200 API + 175 Web + 23 synthetic PostgreSQL tests and actual browser; 48 simulator/tooling checks passed.",
         "Reviewed receipt 824689bbf0b7dd7625e67e301a31807946b3bab9 reconstructed canonical 89469f8e1400626f40b33660298cc81e07236065, run 52032417268 seven jobs passed with exact markers; actual Web metadata UI, Android emulator Keystore and iOS simulator Security tests passed.",
         "Exact-main API 52038537060, database 52038537159, scheduler 52038537129, native 52038537088, messaging 52038537052, offline browser 52038537099 and Web 52038537024 attempt 2 all passed. Web job 160921688975 confirmed encrypted IndexedDB, copied-record rejection, session isolation, expiry, late writer rejection, cross-tab retirement, offline navigation and revoked membership revalidation. Android job 160901597032 confirmed joined metadata Keystore lifecycle; iOS 160901597270 passed testDeviceKeychainAndAtomicFileRetirement with simulated Debug entitlement sections. Chromium, Firefox and WebKit offline root/subpath checks passed.",
-        "Native UI navigation, account switch/logout/revocation and scheduling integration still require non-live acceptance. Separate signed Android/iOS and Pages release checks stopped at live schema verification before signing/build/deployment. Screenshot status-bar override failed before app capture. No production activation or live acceptance claimed."
+        "Native UI navigation, account switch/logout/revocation and scheduling integration still require non-live acceptance. Separate signed Android/iOS and Pages release checks stopped at live schema verification before signing/build/deployment. Screenshot status-bar override failed before app capture. No production activation or live acceptance claimed.",
+        "0466fdfb9e0553d78b7fd8fd11acccf21752bb0b: Native metadata-only offline navigation and retirement tests added. Android synthetic Debug fixture exercised actual read-only joined-room details, expiry, account switch, revocation, logout and Activity pause/resume; iOS real simulator Keychain and atomic-file retirement tests exercised expiry, account switch and revocation.",
+        "Reviewed receipt d8bd461a1a604bb3dab360eb097e95604dacb067 canonical 0fbf489eee62cb85a72a5da24419347cfd271728: seven jobs passed 52167564825, including actual Android emulator 161314776954 and iOS simulator 161314777301. Exact-main API 52174621906 (203), database 52174621806 (24 PostgreSQL integration), scheduler 52174621779, Web 52174621773 (175), native 52174621785 all passed; Android 161337551673 confirmed joined metadata read-only navigation and retirement UI; iOS 161337551412 passed testDeviceKeychainAndAtomicFileRetirement and testDeviceKeychainExpiryAccountSwitchAndRevocationRetireRows; 67 simulator tests, zero failures.",
+        "Still partial: actual iOS navigation/background UI, supported background scheduling and production client integration, durable authorized cold-process metadata restoration with fail-closed expiry/revocation remain unfinished. No live or physical-device acceptance required; no production activation claimed."
       ],
       "source": "2026-12-12 local institutions and sub-group catalogue requirement",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Partial: integrated authenticated metadata-only grants, bounded deltas/tombstones, expiry and revocation; session/account-scoped encrypted IndexedDB, Keystore and Keychain storage; default-off read-only navigation. Actual Web browser metadata UI and native storage lifecycle verified. Remaining native UI navigation, account switch/logout/revocation, foreground integration and background scheduling where supported need automated non-live acceptance. Joining/creation and permission changes remain server-authorized. No live or physical-device acceptance required.",
+      "implementationReview": "Partial: public catalogue privacy, authenticated metadata-only grants/deltas/tombstones, scoped encrypted storage, expiry/revocation and read-only navigation integrated. Actual browser UI, Android emulator navigation and retirement, and iOS simulator secure storage retirement verified. Remaining actual iOS navigation/background UI, supported scheduling, production client integration and durable authorized cold-process restoration. Joining/creation and permission changes remain server-authorized. No live or physical-device acceptance required.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -5493,11 +5496,11 @@
         "schema": 1,
         "taskId": "SD-078",
         "startedAt": "2026-12-23T22:34:10.000Z",
-        "endedAt": "2026-12-27T02:42:13.000Z",
-        "attemptCount": 4,
+        "endedAt": "2026-12-27T22:32:49.294Z",
+        "attemptCount": 5,
         "attemptCountSince": "2026-12-23T22:34:10.000Z",
-        "lastAttemptStartedAt": "2026-12-26T20:35:55.000Z",
-        "lastAttemptEndedAt": "2026-12-27T02:42:13.000Z",
+        "lastAttemptStartedAt": "2026-12-27T20:32:07.000Z",
+        "lastAttemptEndedAt": "2026-12-27T22:32:49.294Z",
         "attemptStatus": "partial",
         "developmentPlan": {
           "summary": "Protect the existing local public institution directory from private field leakage and stale refreshes; keep restricted rooms online until independently authorized offline metadata is implemented.",
@@ -5506,7 +5509,8 @@
             "Use atomic compared revisions and commit IDs in native cache writes; prevent full-to-featured downgrade.",
             "Implement restricted metadata-only grants, expiry, revocation, encryption and lifecycle as separate remaining scope.",
             "Implement authenticated bounded metadata-only grants and deltas/tombstones; account/session-scoped encrypted storage, expiry, revocation and read-only offline navigation behind default-off feature.",
-            "Finish native non-live UI navigation, account switch/logout/revocation, foreground integration and supported background scheduling."
+            "Finish native non-live UI navigation, account switch/logout/revocation, foreground integration and supported background scheduling.",
+            "Add actual iOS simulator read-only navigation and retirement UI tests, then verify remaining supported live-client integration in non-live fixtures and cold-process authorization/scheduling."
           ]
         },
         "testPlan": {
@@ -5517,7 +5521,8 @@
             "Run exact reviewed candidate checks and exact-main API/database/Web/Android/iOS/scheduler CI.",
             "Before whole-task completion, add non-live authorized offline subgroup and joined-room grants, expiry, revocation, account reset and navigation/background integration tests.",
             "Verify actual browser IndexedDB encryption, copied-record rejection, account/session isolation, expiry, late writers, retirement and offline metadata-only navigation; actual Android emulator Keystore and iOS simulator Keychain/atomic-file lifecycle.",
-            "Finish native UI navigation/lifecycle and background integration in non-live simulator/emulator tests before completion."
+            "Finish native UI navigation/lifecycle and background integration in non-live simulator/emulator tests before completion.",
+            "Verify actual iOS simulator UI navigation/retirement, supported scheduling, fail-closed durable authorization and client integration; do not treat fixture-only behavior as full implementation."
           ]
         },
         "testErrorLogs": [
@@ -5589,12 +5594,25 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 5,
+            "sourceCommit": "0466fdfb9e0553d78b7fd8fd11acccf21752bb0b",
+            "recordedAt": "2026-12-27T22:32:49.294Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Dot",
+                "reportedId": "not_reported",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "8010ab1d6501a517aadd14835f9acb10a17491a9",
+        "latestTaskCommit": "0466fdfb9e0553d78b7fd8fd11acccf21752bb0b",
         "appArea": "Community",
         "taskSummary": "Local-first institution and authorized sub-group catalogue",
-        "sourceCommit": "8010ab1d6501a517aadd14835f9acb10a17491a9",
+        "sourceCommit": "0466fdfb9e0553d78b7fd8fd11acccf21752bb0b",
         "testResults": [
           "158 web tests, pilot build, responsive account flow including both featured and bundled search, and offline restart passed after correcting featured overlay. Initial production build passed. Synthetic Chromium group search found JBA0001 without network catalogue access or extra search requests, retried and replaced bundled results with a full snapshot. Registration aliases survived browser restart offline and featured-only downgrade protection passed. Exact-main Database 51456413784 success, API 51456413886 success, Release 51456413812 success, Offline 51456413872 success, Web 51456413809 success, Native 51456413867 success. ios 159010466606 success, android 159010467028 success.",
           "786f1bf67ae756dfcff59fdcb708131ac26af43d 158 web tests, pilot build, 22 local native source/tooling checks, Chromium picker restart and storage coordination passed. A new profile received only featured records, then searched both a featured fixture and bundled JBA0001 before and after restarting without catalogue transport. Native unit tests cover saved snapshot reload and fallback, not process relaunch. Exact-main API 51485657198, database 51485657326, web 51485657207, scheduler 51485657360 and native 51485657233 (Android 159108741580, iOS 159108741003) passed. Offline 51485657295 passed on retry after WebKit root worker cache audit timed out in 159108741465. Separate screenshot 51485657289 failed. Pages 51485657208 stopped at production schema verification, deployment skipped.",
@@ -5604,7 +5622,10 @@
           "8010ab1d6501a517aadd14835f9acb10a17491a9: restricted metadata-only authenticated bounded grants/deltas/tombstones, expected-account checks, expiry and revocation, session/account-scoped encrypted IndexedDB/Keystore/Keychain, default-off foreground/read-only navigation integrated. 200 API + 175 Web + 23 synthetic PostgreSQL tests and actual browser; 48 simulator/tooling checks passed.",
           "Reviewed receipt 824689bbf0b7dd7625e67e301a31807946b3bab9 reconstructed canonical 89469f8e1400626f40b33660298cc81e07236065, run 52032417268 seven jobs passed with exact markers; actual Web metadata UI, Android emulator Keystore and iOS simulator Security tests passed.",
           "Exact-main API 52038537060, database 52038537159, scheduler 52038537129, native 52038537088, messaging 52038537052, offline browser 52038537099 and Web 52038537024 attempt 2 all passed. Web job 160921688975 confirmed encrypted IndexedDB, copied-record rejection, session isolation, expiry, late writer rejection, cross-tab retirement, offline navigation and revoked membership revalidation. Android job 160901597032 confirmed joined metadata Keystore lifecycle; iOS 160901597270 passed testDeviceKeychainAndAtomicFileRetirement with simulated Debug entitlement sections. Chromium, Firefox and WebKit offline root/subpath checks passed.",
-          "Native UI navigation, account switch/logout/revocation and scheduling integration still require non-live acceptance. Separate signed Android/iOS and Pages release checks stopped at live schema verification before signing/build/deployment. Screenshot status-bar override failed before app capture. No production activation or live acceptance claimed."
+          "Native UI navigation, account switch/logout/revocation and scheduling integration still require non-live acceptance. Separate signed Android/iOS and Pages release checks stopped at live schema verification before signing/build/deployment. Screenshot status-bar override failed before app capture. No production activation or live acceptance claimed.",
+          "0466fdfb9e0553d78b7fd8fd11acccf21752bb0b: Native metadata-only offline navigation and retirement tests added. Android synthetic Debug fixture exercised actual read-only joined-room details, expiry, account switch, revocation, logout and Activity pause/resume; iOS real simulator Keychain and atomic-file retirement tests exercised expiry, account switch and revocation.",
+          "Reviewed receipt d8bd461a1a604bb3dab360eb097e95604dacb067 canonical 0fbf489eee62cb85a72a5da24419347cfd271728: seven jobs passed 52167564825, including actual Android emulator 161314776954 and iOS simulator 161314777301. Exact-main API 52174621906 (203), database 52174621806 (24 PostgreSQL integration), scheduler 52174621779, Web 52174621773 (175), native 52174621785 all passed; Android 161337551673 confirmed joined metadata read-only navigation and retirement UI; iOS 161337551412 passed testDeviceKeychainAndAtomicFileRetirement and testDeviceKeychainExpiryAccountSwitchAndRevocationRetireRows; 67 simulator tests, zero failures.",
+          "Still partial: actual iOS navigation/background UI, supported background scheduling and production client integration, durable authorized cold-process metadata restoration with fail-closed expiry/revocation remain unfinished. No live or physical-device acceptance required; no production activation claimed."
         ]
       }
     },
