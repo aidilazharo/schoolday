@@ -6761,7 +6761,7 @@
       "area": "Schoolday World",
       "title": "Child safety and moderation foundation",
       "priority": "P0",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-090"
       ],
@@ -6771,45 +6771,59 @@
         "2026-12-19: synthetic Chromium verified that withdrawing the existing games demo eligibility closes pending and active connections, clears room state, ignores stale callbacks, and returns to playable local mode without reconnecting automatically. No admission rule, live service, actual age verification, device acceptance, public matchmaking or moderation review changed.",
         "2026-12-24: Web private World demo rejects unexpected state content and malformed positions before rendering. Synthetic Chromium verified valid state then chat rejection. Institution and age authorization, moderation controls, asset approval, audit and independent review remain outstanding. No public multiplayer or UGC enabled.",
         "2026-12-24: SD-093 authorization review blocked. apps/signalling/games.mjs binds seats to a bearer room code without an authenticated session or institution. docs/games.md limits remote testing to adults and minors to local play where eligible. The verified class-activities consent scope does not authorize World. An approved World room eligibility and consent scope is needed before granting access. Keep staged play offline.",
-        "2026-12-28 MYT: Detached only at 9cad57a18c29c85d17b2d094ce33a6dae6aa48a1 (patch SHA-256 654386366d77b22dde99778c36c55bde84be667ef0595d3d55091f1df2fda410). The web client and relay refused room-code World access. Institutional controls used a synthetic adult-only simulation. 12 signalling and 175 web tests passed, as did Chromium Games eligibility and World keyboard checks. Web build passed with 15 shell assets before final frame-limit removal and fixture cleanup. TypeScript, eligibility and 175 web tests passed again after cleanup. No product integration, exact-main, native or API/database CI for this patch. Blocked pending approved World-specific identity and eligibility policy and a durable authorized moderation workflow. Class-activities consent does not cover World. Public multiplayer and UGC require independent review."
+        "2026-12-28 MYT: Detached only at 9cad57a18c29c85d17b2d094ce33a6dae6aa48a1 (patch SHA-256 654386366d77b22dde99778c36c55bde84be667ef0595d3d55091f1df2fda410). The web client and relay refused room-code World access. Institutional controls used a synthetic adult-only simulation. 12 signalling and 175 web tests passed, as did Chromium Games eligibility and World keyboard checks. Web build passed with 15 shell assets before final frame-limit removal and fixture cleanup. TypeScript, eligibility and 175 web tests passed again after cleanup. No product integration, exact-main, native or API/database CI for this patch. Blocked pending approved World-specific identity and eligibility policy and a durable authorized moderation workflow. Class-activities consent does not cover World. Public multiplayer and UGC require independent review.",
+        "2026-12-28 — Non-live safety foundation passed on 51ddb0a6d0581bd826cbcca40bcd82074f6d0596. Production World remains disabled pending issuer, policy and operational approval. Independent review required before public multiplayer or user content. No device, store or live authorization. Verified server eligibility, signed session isolation and guardian and teacher controls with synthetic fixtures. Reviewed CI https://github.com/aidilazharo/schoolday/actions/runs/52268337582"
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationReview": "Dedicated hourly game development may implement safe code incrementally; existing production, independent CI, safeguarding, identity, payments and device acceptance gates remain mandatory.",
+      "implementationStatus": "completed",
+      "implementationReview": "Non-live safety foundation passed on 51ddb0a6d0581bd826cbcca40bcd82074f6d0596. Production World remains disabled pending issuer, policy and operational approval. Independent review required before public multiplayer or user content. No device, store or live authorization.",
       "execution": {
         "schema": 1,
         "taskId": "SD-093",
         "startedAt": "2026-12-24T06:45:26.000Z",
-        "endedAt": "2026-12-27T23:02:05.000Z",
-        "attemptCount": 3,
+        "endedAt": "2026-12-28T10:52:54.000Z",
+        "attemptCount": 7,
         "attemptCountSince": "2026-12-24T06:45:26.000Z",
-        "lastAttemptStartedAt": "2026-12-27T22:57:15.000Z",
-        "lastAttemptEndedAt": "2026-12-27T23:02:05.000Z",
-        "attemptStatus": "partial",
+        "lastAttemptStartedAt": "2026-12-28T08:44:01.000Z",
+        "lastAttemptEndedAt": "2026-12-28T10:52:54.000Z",
+        "attemptStatus": "completed",
         "developmentPlan": {
-          "summary": "Constrain World demo communications while retaining offline play.",
+          "summary": "Limit World to verified students under 18 with institutional enrollment and signed short-lived launch grants. Keep production closed.",
           "steps": [
             "Validate the shared game envelope and copy only two bounded half-grid positions and revision.",
             "Disconnect on unexpected World state content before rendering. Native World is offline and does not consume the web lab relay.",
             "Bind room access to server-verified sessions and institution eligibility after scope approval.",
-            "Attempt 3: Disable World room-code access on client and relay and exercise private institution rules offline with synthetic identities."
+            "Attempt 3: Disable World room-code access on client and relay and exercise private institution rules offline with synthetic identities.",
+            "Attempt 4 — Students under 18 only. Verify sessions and institution enrollment. Dedicated World consent, school deadline, deny public access. Disable unauthorized relay and native hosts. Isolate browser saves.",
+            "Attempt 5 — Signed single-launch student grants, verified role controls and durable scoped moderation review, no remote activation.",
+            "Attempt 6 — Debug-only signed native launch fixtures, account switch, expiry, controls, session-only restore and fresh relaunch.",
+            "Restrict the private room API to school-authorized seats and World-specific guardian grants. Permit scoped moderation without adult gameplay. Remove room-code World access and close active views on account change."
           ]
         },
         "testPlan": {
-          "platform": "Web Games lab, synthetic relay",
+          "platform": "Web + Android + iOS + API as applicable",
           "independentRegression": true,
           "requiredChecks": [
             "Reject extra fields, malformed positions, text and invalid revisions.",
             "Exercise World selection, valid synthetic connection and chat rejection without persistence or external traffic.",
             "Run web suite, build and exact-main CI.",
             "Synthetic cross-institution denial and revocation during active play.",
-            "Attempt 3: Test WebSocket rejection, Games UI, offline movement and recovery, policy denials, web tests and build."
+            "Attempt 3: Test WebSocket rejection, Games UI, offline movement and recovery, policy denials, web tests and build.",
+            "Attempt 4 — Real relay, SQL route via PGlite, synthetic students, parents, teachers, adult students and guests, signed-in browser launcher and demo, native acceptance, build.",
+            "Attempt 5 — Synthetic HTTP account sessions, SQL, Chromium signed launcher and controls, Java verifier, native hosts, unit and build.",
+            "Attempt 6 — Android connected emulator instrumentation and iOS staged plus cutover hosted tests per CI plan. Offline Chromium file-origin shared driver. Candidate inventory.",
+            "Use synthetic identities with isolated SQL, HTTP, Chromium, Android emulator and iOS simulator. Verify signed launch, expiry, switching, denied roles, private room boundaries, report, block, controls, rate limits and restricted payloads. Verify reviewed source then exact-main CI."
           ]
         },
         "testErrorLogs": [
           "System Chromium executable missing. Installed Playwright headless shell and reran successfully.",
-          "Attempt 3: Blocked pending approved World-specific identity and eligibility policy and a durable authorized moderation workflow. Class-activities consent does not cover World. Public multiplayer and UGC require independent review. SD-078 held validation during the detached attempt. End time records verified lease release."
+          "Attempt 3: Blocked pending approved World-specific identity and eligibility policy and a durable authorized moderation workflow. Class-activities consent does not cover World. Public multiplayer and UGC require independent review. SD-078 held validation during the detached attempt. End time records verified lease release.",
+          "Attempt 4 — SD-078 held validation. World API disabled. No trusted issuer of age-bounded school seats, native offline credential lifecycle or verified student launch tests. Native entry fails closed for all. Missing moderation review and consent UI, retention decisions, independent review for public multiplayer/UGC. No actual rollout, native build, production migration, full API or exact-main CI claimed.",
+          "Attempt 5 — No Android SDK/emulator, Xcode or iOS simulator. Native signed launch and control UI fixtures and staged persistence expectations outstanding. SD-078 validation. No main CI or release authorization.",
+          "Attempt 6 — SD-078 owns validation. No Android SDK/emulator or Xcode/iOS simulator on Linux. Main moved to 1c06964 during work. Reclaim, synchronize, review and test on exact current main before integration.",
+          "Candidate 52259541033 failed migration policy and native launch checks. Isolated the schema outside production migrations and corrected native launch interaction. Candidate 52264428957 exposed iOS revocation timeout. Scoped the game view to the active session. Main 52272988770 passed on retry after a metadata UI app launch failure.",
+          "Release-only checks separate from development. Store screenshot 52272988884 rejected simulator battery state unplugged. Pages 52272988791 and Android publication 52272988716 stopped at exact-main release verification. No release approval."
         ],
         "modelsUsed": [
           {
@@ -6858,17 +6872,74 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 4,
+            "sourceCommit": "e3c58d72ea2af44855474c52486c6bfc0ab69611",
+            "recordedAt": "2026-12-28T06:07:18.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          },
+          {
+            "attempt": 5,
+            "sourceCommit": "e3c58d72ea2af44855474c52486c6bfc0ab69611",
+            "recordedAt": "2026-12-28T06:27:16.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          },
+          {
+            "attempt": 6,
+            "sourceCommit": "e3c58d72ea2af44855474c52486c6bfc0ab69611",
+            "recordedAt": "2026-12-28T06:36:00.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
+          },
+          {
+            "attempt": 7,
+            "sourceCommit": "51ddb0a6d0581bd826cbcca40bcd82074f6d0596",
+            "recordedAt": "2026-12-28T10:52:54.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "586c197f14d8fcda5306fe8ab177b89c1e378346",
+        "latestTaskCommit": "51ddb0a6d0581bd826cbcca40bcd82074f6d0596",
         "appArea": "Schoolday World",
         "taskSummary": "Child safety and moderation foundation",
-        "sourceCommit": "586c197f14d8fcda5306fe8ab177b89c1e378346",
+        "sourceCommit": "51ddb0a6d0581bd826cbcca40bcd82074f6d0596",
         "testResults": [
           "161 web tests passed. TypeScript and production build passed with 15 offline shell assets. Chromium check-games-eligibility passed using the Games component and a socket double.",
           "Exact source push CI passed: API 51530714846, database 51530714778, web 51530714755, Android and iOS 51530714722, release scheduler 51530714834. Offline browser 51530714782 passed. Separate Pages 51530714822 and Android signed release 51530714777 failed live production schema verification. No release authorization.",
           "SD-093 authorization review blocked. apps/signalling/games.mjs binds seats to a bearer room code without an authenticated session or institution. docs/games.md limits remote testing to adults and minors to local play where eligible. The verified class-activities consent scope does not authorize World. An approved World room eligibility and consent scope is needed before granting access. Keep staged play offline. Review only. No implementation or runtime tests this attempt.",
-          "Detached only at 9cad57a18c29c85d17b2d094ce33a6dae6aa48a1 (patch SHA-256 654386366d77b22dde99778c36c55bde84be667ef0595d3d55091f1df2fda410). The web client and relay refused room-code World access. Institutional controls used a synthetic adult-only simulation. 12 signalling and 175 web tests passed, as did Chromium Games eligibility and World keyboard checks. Web build passed with 15 shell assets before final frame-limit removal and fixture cleanup. TypeScript, eligibility and 175 web tests passed again after cleanup. No product integration, exact-main, native or API/database CI for this patch."
+          "Detached only at 9cad57a18c29c85d17b2d094ce33a6dae6aa48a1 (patch SHA-256 654386366d77b22dde99778c36c55bde84be667ef0595d3d55091f1df2fda410). The web client and relay refused room-code World access. Institutional controls used a synthetic adult-only simulation. 12 signalling and 175 web tests passed, as did Chromium Games eligibility and World keyboard checks. Web build passed with 15 shell assets before final frame-limit removal and fixture cleanup. TypeScript, eligibility and 175 web tests passed again after cleanup. No product integration, exact-main, native or API/database CI for this patch.",
+          "Detached attempt 4 (2026-12-28T05:41:38.000Z to 2026-12-28T06:07:18.000Z, SHA256 83394a31c07caad34f6c1eade9a6ef60c6aa2d3a482c3d2af68ecfc821832a9a). 8 guard tests, 10 signalling tests, 175 web tests, TypeScript and web build (15 assets) passed. Final wording adjustments after unit test start. PGlite 0.6.4 with real migrations 030 and 035 and synthetic session and user tables passed. Handler directly tested with injected rate counter, grants/revocation/expiry, teacher pause, report/block, audit, invalid assets and communications. No network activation. React launcher expiry, account switch, pending callback and relaunch passed with graphics isolated. Chromium signed-in launcher passed synthetic access, expiry, local play and switch. Chromium demo passed on retry with 120s timeout.",
+          "Detached attempt 5 (2026-12-28T06:08:50.000Z to 2026-12-28T06:27:16.000Z, SHA256 d3791c3e2b9cb8f3b8de24cabda0ac3adb0cef97df0a3b1f362ec9d8e97e59d6). Account HTTP + disposable PGlite + Chromium controls passed. Signed web expiry, forgery, challenge mismatch, account switch and guest denial passed. 175 web tests and build passed with 15 shell assets. Java verifier passed via ECJ/JVM. No new Tree-sitter syntax errors compared to base. Signalling tests carried forward from prior verified patch.",
+          "Detached attempt 6 (2026-12-28T06:29:13.000Z to 2026-12-28T06:36:00.000Z, SHA256 dffd813940205640ccb4c34559e638146f194e8e89509f8fd4f6144b37f3455a). Offline Chromium shared checkpoint driver passed both phases. Local reviewer changes() accepted 32 files on original and 1c06964 comparison trees. No native compile or runtime results claimed.",
+          "Synthetic account HTTP with disposable PGlite and Chromium control flow passed. Reviewed receipt 0feab98398190d1bea5d371af3e5067acd98e3f4, candidate 9f791c116b5c9c1161310df80a46e67556148dcc passed all seven jobs 52268337582 including emulator and simulator. Trusted verifier passed and integrated tree matched af80cce84692c0149c774e8b5998af9fdbd3110f.",
+          "Exact main 51ddb0a6d0581bd826cbcca40bcd82074f6d0596 passed API 52272988983, database 52272988751, web 52272988771, native 52272988770, release scheduler 52272988821, signalling 52272988875 and offline browser 52272988930."
         ]
       }
     },
