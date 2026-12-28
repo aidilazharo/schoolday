@@ -1,40 +1,36 @@
 {
   "schema": 1,
   "taskId": "SD-078",
-  "reviewedBase": "34b76c71fba0f939b9c8963312826e8bf45506b3",
+  "reviewedBase": "c14bc4722ea6ff8291ffe676ab7406867a71c6c9",
   "changes": {
-    "apps/app/scripts/check-joined-room-metadata-ui.mjs": {
+    "apps/android/app/src/main/java/com/schoolday/app/JoinedMetadataTransport.kt": {
       "before": {
         "mode": "100644",
-        "blob": "de08c3b4596e1f543b4dd1acebf8619bb1d948b6"
+        "blob": "d90718cf2da8aff3df5936c0859370fa327928bb"
       },
       "after": {
         "mode": "100644",
-        "blob": "c11366c7e75413a6775af20cdad5cc52c77efd39"
+        "blob": "f1e07517b5cd25578946d221334cad3b35db38c7"
       }
     },
-    "apps/app/src/LiveApp.tsx": {
+    "apps/android/app/src/main/java/com/schoolday/app/LiveTransport.kt": {
       "before": {
         "mode": "100644",
-        "blob": "1375e000438cb423761b84de14217b9d7b0f721f"
+        "blob": "c131632ac5207f9696bc05632a5ecfdc76144e6c"
       },
       "after": {
         "mode": "100644",
-        "blob": "4526277c1f1bfc3c22e83f5d1e4bb02f0f8b300e"
+        "blob": "6414bf86b6e5ddc77c68de1de5c2e72ca5ad4b13"
       }
     },
-    "apps/app/src/joinedMetadataTransport.ts": {
-      "before": null,
+    "apps/android/app/src/test/java/com/schoolday/app/JoinedMetadataTransportTest.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "b7804944a460dc64e4e446fe7dcf97e7b4dd6e45"
+      },
       "after": {
         "mode": "100644",
-        "blob": "3d25ceac5de84ce465fb295fa8007f960998f473"
-      }
-    },
-    "apps/app/tests/joined-metadata-transport.test.mts": {
-      "before": null,
-      "after": {
-        "mode": "100644",
-        "blob": "b457e813e56b43289df0f483a6b6e9dd2489cbe4"
+        "blob": "afd68b29a27f6c8b10e5f52374c34e2123d3fc28"
       }
     }
   }
