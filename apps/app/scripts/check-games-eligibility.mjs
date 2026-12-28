@@ -134,15 +134,10 @@ try{
  await privateMode.waitFor({state:'detached'});
  assert.equal(await board.innerText(),'X','Changing eligibility does not reset an already-local game');
  assert.deepEqual(await storage(),beforeStorage,'No room data was persisted');
- await page.getByRole('button',{name:'Schoolday World',exact:true}).click();
- assert.equal(await privateMode.count(),0);
- await start();
- await page.evaluate(()=>window.worldFrame({}));
- await page.getByText('Both players connected',{exact:true}).waitFor();
- await page.evaluate(()=>window.worldFrame({chat:'synthetic'}));
- await page.getByText('Invalid server response',{exact:true}).waitFor();
- assert.deepEqual((await evidence()).at(-1),{closed:1,sent:['join']});
- await revoke();
+ for(const adult of [false,true]){
+  await setAdult(adult);
+  assert.equal(await page.getByRole('button',{name:'Schoolday World',exact:true}).count(),0);
+ }
  assert.deepEqual(await storage(),beforeStorage);
  assert.deepEqual(errors,[]);
  assert.equal(egress,0,'Local fixture must not attempt external requests');

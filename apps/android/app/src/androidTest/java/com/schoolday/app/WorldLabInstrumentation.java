@@ -32,7 +32,7 @@ public final class WorldLabInstrumentation extends Instrumentation {
             exerciseMenu(driver, false, false);
             exerciseMenu(driver, true, false);
             exerciseMenu(driver, true, true);
-            result.putString("stream", "World checkpoint reopened; joined metadata Android Keystore lifecycle passed; joined metadata read-only navigation and retirement UI passed");
+            result.putString("stream", "World checkpoint reopened within session; signed eligibility and fresh relaunch passed; joined metadata Android Keystore lifecycle passed; joined metadata read-only navigation and retirement UI passed");
             status = Activity.RESULT_OK;
         } catch (Exception | AssertionError problem) {
             result.putString("stream", problem.toString());
@@ -158,6 +158,87 @@ public final class WorldLabInstrumentation extends Instrumentation {
         }
     }
 
+    private void pressWorld(String label) throws Exception {
+        // Recomposition replaces virtual Compose nodes on each account switch.
+        // Use the same real pointer events as the Connect tab, never a stale node ID.
+        long end = SystemClock.elapsedRealtime()+10000;
+        while (SystemClock.elapsedRealtime()<end) {
+            AccessibilityNodeInfo node = awaitFixtureText(label);
+            if (node.isEnabled() && node.isVisibleToUser() &&
+                getTargetContext().getPackageName().equals(String.valueOf(node.getPackageName()))) {
+                tapTab(node);
+                waitForIdleSync();
+                return;
+            }
+            Thread.sleep(100);
+        }
+        throw new AssertionError("No enabled control: "+label);
+    }
+
+    private void switchWorld(GamesFixtureActivity menu, String actor) throws Exception {
+        runOnMainSync(() -> menu.switchTo(actor));
+        waitForIdleSync();
+        long deadline=SystemClock.elapsedRealtime()+5000;
+        while(!actor.equals(menu.renderedActor()) && SystemClock.elapsedRealtime()<deadline)Thread.sleep(100);
+        if(!actor.equals(menu.renderedActor()))throw new AssertionError("Account switch did not render: "+actor);
+        getUiAutomation().waitForIdle(250,5000);
+        awaitFixtureText("Play Schoolday World offline");
+    }
+
+    private void denyWorld(GamesFixtureActivity menu, ActivityMonitor monitor, String actor) throws Exception {
+        switchWorld(menu,actor);
+        int before = menu.launches();
+        int hits = monitor.getHits();
+        pressWorld("Play Schoolday World offline");
+        try { awaitFixtureText("Verified student access required."); }
+        catch(AssertionError e) { throw new AssertionError("Missing denial for "+actor+" after "+(menu.launches()-before)+" requests",e); }
+        if(menu.launches()!=before+1 || monitor.getHits()!=hits)
+            throw new AssertionError("Expected fresh denial for "+actor);
+    }
+
+    private void checkControl(GamesFixtureActivity menu,String label,String action) throws Exception {
+        pressWorld(label);
+        long until = SystemClock.elapsedRealtime()+5000;
+        while(!action.equals(menu.lastAction()) && SystemClock.elapsedRealtime()<until) Thread.sleep(100);
+        if(!action.equals(menu.lastAction()))throw new AssertionError("Missing action "+action);
+        awaitFixtureText("Recorded.");
+    }
+
+    private void verifyWorldAccess(GamesFixtureActivity menu, ActivityMonitor monitor) throws Exception {
+        for(String actor:new String[]{"adult","guest","expired","revoked","guardian","teacher"})
+            denyWorld(menu,monitor,actor);
+        switchWorld(menu,"guardian");
+        pressWorld("Check my World controls");
+        checkControl(menu,"Withdraw World consent","revoke");
+        switchWorld(menu,"teacher");
+        pressWorld("Check my World controls");
+        checkControl(menu,"Pause access","pause");
+        checkControl(menu,"Uphold","review");
+        switchWorld(menu,"student");
+        pressWorld("Check my World controls");
+        checkControl(menu,"Report safety concern","report");
+        checkControl(menu,"Block other player","block");
+        switchWorld(menu,"short");
+        pressWorld("Play Schoolday World offline");
+        OfflineWorldActivity brief=(OfflineWorldActivity)monitor.waitForActivityWithTimeout(10000);
+        if(brief==null || brief.previewForTest()==null)throw new AssertionError("Short grant did not launch");
+        long until=SystemClock.elapsedRealtime()+10000;
+        while(!brief.isFinishing() && SystemClock.elapsedRealtime()<until)Thread.sleep(100);
+        if(!brief.isFinishing())throw new AssertionError("Expired World stayed open");
+        awaitFixtureText("Legacy games");
+        switchWorld(menu,"student");
+        pressWorld("Play Schoolday World offline");
+        OfflineWorldActivity active=(OfflineWorldActivity)monitor.waitForActivityWithTimeout(10000);
+        if(active==null || active.previewForTest()==null)throw new AssertionError("Student grant did not launch");
+        runOnMainSync(()->menu.switchTo("revoked"));
+        until=SystemClock.elapsedRealtime()+10000;
+        while(!active.isFinishing() && SystemClock.elapsedRealtime()<until)Thread.sleep(100);
+        if(!active.isFinishing())throw new AssertionError("Account change retained World");
+        awaitFixtureText("Legacy games");
+        denyWorld(menu,monitor,"revoked");
+        switchWorld(menu,"student");
+    }
+
     private void exerciseMenu(String driver, boolean staged, boolean reopen) throws Exception {
         Intent intent = new Intent(getTargetContext(), GamesFixtureActivity.class)
             .putExtra("staged", staged).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK);
@@ -196,11 +277,17 @@ public final class WorldLabInstrumentation extends Instrumentation {
                     if (play != null) throw new AssertionError("World available after rollback");
                     return;
                 }
-                while (play != null && !play.isClickable()) play = play.getParent();
-                if (play == null || !play.performAction(AccessibilityNodeInfo.ACTION_CLICK)) continue;
+                GamesFixtureActivity fixture=(GamesFixtureActivity)menu;
+                if(!reopen)verifyWorldAccess(fixture,monitor);
+                else switchWorld(fixture,"second");
+                int calls=fixture.launches();
+                pressWorld("Play Schoolday World offline");
                 OfflineWorldActivity preview = (OfflineWorldActivity) monitor.waitForActivityWithTimeout(10000);
                 if (preview == null) throw new AssertionError("Games did not open World");
+                if(fixture.launches()!=calls+1)throw new AssertionError("Grant not refreshed");
                 play(preview, driver, reopen);
+                awaitFixtureText("Legacy games");
+                denyWorld(fixture,monitor,"revoked");
                 return;
             }
             throw new AssertionError("Games launcher timeout, Connect tapped=" + openedConnect + ", Games selected=" + selectedGames + ", staged=" + staged

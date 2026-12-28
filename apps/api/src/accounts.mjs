@@ -1,3 +1,4 @@
+import {worldRoute} from './world-safety.mjs';
 import {normalizeInstitutionName} from './institution-names.mjs';
 import {passkeyRoute,validatePasskeyFixture,revokeRecoveredPasskeys} from './passkeys.mjs';
 import {deviceLink} from './device-links.mjs';
@@ -51,7 +52,7 @@ async function body(req){
   for await(const chunk of req){size+=chunk.length;if(size>24576)fail(413,'Request too large');chunks.push(chunk)}
   try{const value=JSON.parse(Buffer.concat(chunks).toString());if(!value||Array.isArray(value)||typeof value!=='object')throw Error();return value}catch{fail(400,'Invalid request')}
 }
-export function createAccountRoutes({passkeyFixture=false,deviceLinkEnabled=false,pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,ownerExportEnabled=false,profileCopyEnabled=false,supportDiagnosticsEnabled=false,classNoticeEnabled=false,worldCutover=false,offlineRoomMetadataEnabled=false}){
+export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,deviceLinkEnabled=false,pool,secret,sendCode,allowedEmails=[],origins=[],registrationEnabled=true,registrationMode='allowlist',restrictLogin=true,messagingEnabled=false,institutionRoomsEnabled=false,directory=null,storage=disabledStorage,clock=Date.now,ownerExportEnabled=false,profileCopyEnabled=false,supportDiagnosticsEnabled=false,classNoticeEnabled=false,worldCutover=false,offlineRoomMetadataEnabled=false}){
   if(!/^[0-9a-f]{64}$/i.test(secret||'')||typeof sendCode!=='function')throw Error('Account authentication configuration invalid');
   const allow=new Set(allowedEmails.map(emailOf).filter(Boolean));
   if(!['public','allowlist','closed'].includes(registrationMode)||registrationEnabled&&registrationMode==='closed')throw Error('Invalid registration mode');
@@ -349,6 +350,7 @@ export function createAccountRoutes({passkeyFixture=false,deviceLinkEnabled=fals
         const user=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[currentDigest,clock()]);
         if(!user||!eligible('login',user.email))fail(401,'Please sign in again');
         if(!institutionRoomsEnabled)fail(503,'Institution access is not enabled');
+        if(path==='/v1/auth/institution-access/world')return await worldRoute({req,res,user,body,transaction,rate,send,fail,clock,currentDigest},worldSigningKey);
         return await institutionAccessRoute({path,req,res,user,pool,one,body,transaction,rate,send,fail,clock,lockAccount,currentDigest});
       }
       if(path==='/v1/auth/activity-points'||path.startsWith('/v1/auth/games/tic/')||path.startsWith('/v1/auth/awards/')||path.startsWith('/v1/auth/me/')||path.startsWith('/v1/auth/learn/')||path.startsWith('/v1/auth/notifications')||path.startsWith('/v1/auth/payments')){

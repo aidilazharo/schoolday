@@ -256,7 +256,9 @@ struct LiveSchooldayView: View {
 
     #if DEBUG
     // Only a hosted test can supply this in-memory driver. Never store or transmit its session.
-    @MainActor final class NavigationFixture {
+    @MainActor final class NavigationFixture: ObservableObject {
+        @Published var actor = "student"
+        var world = WorldTransport()
         var connect: (() -> Void)?
         var games: (() -> Void)?
         var reachedGames = false
@@ -415,7 +417,7 @@ struct LiveSchooldayView: View {
     }
 
     private func liveGames(_ session: LiveSession) -> some View {
-        GamesMenu { LiveTicTacToeView(token:session.token,balance:$learningBalance) }
+        GamesMenu(token: session.token) { LiveTicTacToeView(token:session.token,balance:$learningBalance) }.id(session.token)
     }
 
     private func liveChats(_ session: LiveSession) -> some View {
@@ -444,7 +446,7 @@ struct LiveSchooldayView: View {
             } else if let session, page == "Games" {
                 #if DEBUG
                 if let fixture {
-                    GamesMenu(stagedDocument: fixture.document) {
+                    WorldFixtureMenu(fixture: fixture) {
                         Text("Legacy games").frame(maxWidth: .infinity, maxHeight: .infinity)
                             .onAppear { fixture.reachedGames = true }
                     }
@@ -4359,4 +4361,8 @@ private struct NativeDeviceLinks:View {
             }catch{if valid(){devices=[];notice=notice.isEmpty ? "Unable to complete device linking. Refresh and try again.":notice+" Unable to refresh list."}}
         }
     }
+}
+
+func worldRequest<T: Decodable>(_ body: [String: Any], token: String) async throws -> T {
+    try await liveRequest("/v1/auth/institution-access/world", body, token: token)
 }

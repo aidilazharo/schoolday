@@ -41,12 +41,17 @@ try{
  const checkpoint=page.getByText('Checkpoints: 1 / 3.',{exact:true});
  await checkpoint.waitFor();
  await page.getByRole('button',{name:'Save checkpoint'}).tap();
- await page.getByText('Checkpoint saved on this browser.',{exact:true}).waitFor();
+ await page.getByText('Checkpoint saved for this session.',{exact:true}).waitFor();
+ await page.getByRole('button',{name:'Back to collection quest'}).tap();
+ await page.getByRole('button',{name:'Resume saved checkpoint'}).tap();
+ await checkpoint.waitFor();
+ await page.getByText('Saved checkpoint resumed.',{exact:true}).waitFor();
  await page.reload();
  await engine.waitFor();
  assert.equal(await checkpoint.count(),0);
  await page.getByRole('button',{name:'Resume saved checkpoint'}).tap();
- await checkpoint.waitFor();
+ await page.getByText('No saved checkpoint in this session.',{exact:true}).waitFor();
+ assert.equal(await checkpoint.count(),0);
  // Replay the native test driver on fresh storage, replacing the page between phases.
  await page.getByRole('button',{name:'Forget saved checkpoint'}).click();
  const driver=await readFile(new URL('../../world-test/checkpoint.js',import.meta.url),'utf8');

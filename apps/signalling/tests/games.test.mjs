@@ -33,3 +33,15 @@ test('World cutover rejects a new tic room while preserving Chess relay',async t
  const b=await open(),accepted=next(b);b.send(JSON.stringify({type:'join',room:randomBytes(32).toString('hex'),game:'chess',seat:0}));
  const state=await accepted;assert.equal(state.type,'state');assert.equal(state.state.game,'chess');
 });
+for(const worldCutover of [false,true])test('World rejects room-code and self-asserted student access '+worldCutover,async t=>{
+ const origin='http://localhost:5173',relay=createRelay({origins:[origin],worldCutover});
+ relay.http.listen(0,'127.0.0.1');await once(relay.http,'listening');t.after(()=>relay.close());
+ for(const claims of [{},{role:'student',age:12,consent:true}]){
+  const ws=new WebSocket('ws://127.0.0.1:'+relay.http.address().port+'/games',{origin});
+  await once(ws,'open');
+  const closed=once(ws,'close'),reply=once(ws,'message');
+  ws.send(JSON.stringify({type:'join',room:randomBytes(32).toString('hex'),game:'world',seat:0,...claims}));
+  assert.deepEqual(JSON.parse((await reply)[0]),{type:'error'});
+  assert.equal((await closed)[0],1008);
+ }
+});

@@ -1,3 +1,4 @@
+import {useWorldSessionStorage} from './worldSessionStorage';
 import {useEffect,useLayoutEffect,useRef,useState,type PointerEvent} from 'react';
 import {Engine,WebGPUEngine,Scene,ArcRotateCamera,Vector3,HemisphericLight,MeshBuilder,StandardMaterial,Color3,Mesh,type AbstractEngine} from '@babylonjs/core';
 import type {State,Direction} from './gameModel';
@@ -10,6 +11,9 @@ import {isWorldAvatarPreset,loadWorldAvatar,saveWorldAvatar,worldAvatarPresets,t
 type Report={backend:string;cap:number;seconds:number;averageFps:number;p95Ms:number;frames:number;width:number;height:number;startBattery:number|null;endBattery:number|null};
 const battery=()=>sampleBatteryPercent(()=>{const browser=navigator as Navigator&{getBattery?:()=>Promise<unknown>};return browser.getBattery?.()});
 export default function World({positions,online,onStep,enabled,seat,onOpenLocalChess,offlineAvatarPresets=false,offlineCourseCues=false,offlineTextPractice=false,offlineCampus}:{positions:State['positions'];online:boolean;onStep:(d:Direction)=>void;enabled:boolean;seat:number;onOpenLocalChess?:()=>void;offlineAvatarPresets?:boolean;offlineCourseCues?:boolean;offlineTextPractice?:boolean;offlineCampus?:CampusState}){
+ // Keep campus saves isolated to the mounted session.
+ const sessionStorage=useWorldSessionStorage();
+ const storage=()=>offlineCampus?sessionStorage:window.localStorage;
  const campusMode=!!offlineCampus&&!online;
  const questCoins=campusMode?campusCoins:coins;
  const canvas=useRef<HTMLCanvasElement>(null),avatars=useRef<Mesh[]>([]),latest=useRef(positions),mode=useRef(online),capRef=useRef<Cap>(30);
@@ -24,7 +28,7 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  const visibleAvatar=useRef<WorldAvatarPreset>('blue');
  useLayoutEffect(()=>{
   if(!avatarEnabled){setAvatarPreset('blue');setAvatarNotice('');return}
-  const stored=loadWorldAvatar(()=>window.localStorage);
+  const stored=loadWorldAvatar(storage);
   setAvatarPreset(stored.kind==='found'?stored.preset:'blue');
   setAvatarNotice(stored.kind==='found'?'Saved avatar restored.':stored.kind==='invalid'?'Saved avatar was not recognized.':stored.kind==='unavailable'?'Avatar storage is unavailable.':'');
  },[avatarEnabled]);
@@ -37,8 +41,8 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  function changeAvatar(value:unknown){
   if(!avatarEnabled||!isWorldAvatarPreset(value))return;
   setAvatarPreset(value);
-  const result=saveWorldAvatar(()=>window.localStorage,value);
-  setAvatarNotice(result==='saved'?'Avatar saved on this browser.':'Avatar changed for this session only. Could not save it.');
+  const result=saveWorldAvatar(storage,value);
+  setAvatarNotice(result==='saved'?(offlineCampus?'Avatar saved for this session.':'Avatar saved on this browser.'):'Avatar changed for this session only. Could not save it.');
  }
 
  const movement=useRef<HTMLDivElement>(null),practiceButton=useRef<HTMLButtonElement>(null),restartButton=useRef<HTMLButtonElement>(null);
@@ -162,23 +166,23 @@ export default function World({positions,online,onStep,enabled,seat,onOpenLocalC
  },[backend,retry,textMode,questCoins]);
  function resumeCourse(){
   stopTouchHold();
-  const saved=loadPractice(()=>window.localStorage);
+  const saved=loadPractice(storage);
   if(saved.kind==='found'){
    focusAfterCourse.current='course';
    switchCourse(saved.course);
    setCheckpointNotice('Saved checkpoint resumed.');
   }else{
-   setCheckpointNotice(saved.kind==='missing'?'No saved checkpoint on this browser.':saved.kind==='invalid'?'Saved checkpoint is not recognized. Your current course was kept.':'Checkpoint storage is unavailable. Your current course was kept.');
+   setCheckpointNotice(saved.kind==='missing'?'No saved checkpoint in this session.':saved.kind==='invalid'?'Saved checkpoint is not recognized. Your current course was kept.':'Checkpoint storage is unavailable. Your current course was kept.');
   }
  }
  function storeCheckpoint(){
   const current=courseRef.current;
   if(!current)return;
-  const outcome=savePractice(()=>window.localStorage,current.reached);
-  setCheckpointNotice(outcome==='saved'?'Checkpoint saved on this browser.':outcome==='unavailable'?'Could not save the checkpoint. Your current course was kept.':'Reach a checkpoint before saving.');
+  const outcome=savePractice(storage,current.reached);
+  setCheckpointNotice(outcome==='saved'?'Checkpoint saved for this session.':outcome==='unavailable'?'Could not save the checkpoint. Your current course was kept.':'Reach a checkpoint before saving.');
  }
  function forgetCheckpoint(){
-  setCheckpointNotice(forgetPractice(()=>window.localStorage)?'Saved checkpoint forgotten. Current practice is unchanged.':'Could not forget the saved checkpoint. Your current course was kept.');
+  setCheckpointNotice(forgetPractice(storage)?'Saved checkpoint forgotten. Current practice is unchanged.':'Could not forget the saved checkpoint. Your current course was kept.');
  }
  const courseFinished=courseActive&&course.reached===courseCheckpoints.length;
  const graphicsReady=actual!=='Starting'&&actual!=='Unavailable';

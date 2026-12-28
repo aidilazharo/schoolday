@@ -1,5 +1,6 @@
 package com.schoolday.app
 
+import kotlinx.coroutines.ensureActive
 import android.content.ClipData
 import android.content.ClipboardManager
 import android.content.Context
@@ -387,6 +388,7 @@ import java.util.UUID
             onDestination = { category, destination ->
                 menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false
             },
+            isCurrent = { activeSession != null && session?.token == activeSession.token },
             legacy = { user -> LiveTicTacToe(user.token,Modifier.weight(1f)) }
         ) {
         if(activeSession!=null&&page=="Chats"){
@@ -885,17 +887,52 @@ private fun registrationNricError(raw:String,yearText:String):String?{
 }
 
 
+internal interface WorldTestEndpoint {
+    val pin: String
+    suspend fun request(token: String, body: JSONObject): JSONObject
+}
+
+internal val LocalWorldEndpoint = staticCompositionLocalOf<WorldTestEndpoint?> { null }
+
 @Composable
 internal fun ColumnScope.GamesMenu(
+    token: String = "",
+    isCurrent: () -> Boolean = { false },
     staged: Boolean = BuildConfig.OFFLINE_WORLD_STAGED,
     legacy: @Composable ColumnScope.() -> Unit
 ) {
-    if ((BuildConfig.SCHOOLDAY_WORLD_CUTOVER || BuildConfig.DEBUG) && BuildConfig.OFFLINE_WORLD_STAGED && staged) {
-        val context = LocalContext.current
-        Button(onClick = {
-            val target = if (BuildConfig.SCHOOLDAY_WORLD_CUTOVER) "com.schoolday.app.OfflineWorldActivity" else "com.schoolday.app.WorldLabActivity"
-            context.startActivity(android.content.Intent().setClassName(context, target))
+    val context = LocalContext.current
+    val pinId = context.resources.getIdentifier("world_verification_key", "string", context.packageName)
+    val fixture = if (BuildConfig.DEBUG) LocalWorldEndpoint.current else null
+    val pin = fixture?.pin ?: if (pinId != 0) context.getString(pinId) else ""
+    if (token.isNotEmpty() && pin.isNotEmpty() && (BuildConfig.SCHOOLDAY_WORLD_CUTOVER || BuildConfig.DEBUG) && BuildConfig.OFFLINE_WORLD_STAGED && staged) {
+        val scope = rememberCoroutineScope()
+        var busy by remember { mutableStateOf(false) }
+        var denied by remember { mutableStateOf(false) }
+        DisposableEffect(token) { onDispose { OfflineWorldActivity.revoke() } }
+        Button(enabled = !busy, onClick = {
+            busy = true
+            scope.launch {
+                try {
+                    val challenge = WorldGrant()
+                    val body = JSONObject().put("type","offline").put("challenge",challenge.challenge())
+                    val reply = fixture?.request(token,body)
+                        ?: LiveTransport.request("/v1/auth/institution-access/world",body,token)
+                    kotlinx.coroutines.currentCoroutineContext().ensureActive()
+                    val ttl = challenge.consume(pin,reply.getString("message"),reply.getString("signature"),System.currentTimeMillis())
+                    check(ttl > 0)
+                    val target = if (BuildConfig.SCHOOLDAY_WORLD_CUTOVER) "com.schoolday.app.OfflineWorldActivity" else "com.schoolday.app.WorldLabActivity"
+                    check(isCurrent())
+                    OfflineWorldActivity.authorize(ttl) { isCurrent() }
+                    context.startActivity(android.content.Intent().setClassName(context, target))
+                    denied = false
+                } catch (cancel: CancellationException) { throw cancel }
+                catch (_: Exception) { OfflineWorldActivity.revoke(); denied = true }
+                finally { busy = false }
+            }
         }) { Text("Play Schoolday World offline") }
+        if (denied) Text("Verified student access required.")
+        WorldControls(token,fixture)
     }
     legacy()
 }
@@ -946,12 +983,13 @@ internal fun ColumnScope.SignedInShell(
     activeSession: LiveSession?, page: String, menuCategory: String, submenuCategory: String?,
     busy: Boolean, groupThreadOpen: Boolean,
     onCategory: (String?) -> Unit, onDestination: (String, String) -> Unit,
+    isCurrent: () -> Boolean = { false },
     staged: Boolean = BuildConfig.OFFLINE_WORLD_STAGED,
     legacy: @Composable ColumnScope.(LiveSession) -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
     if (activeSession != null && page == "Games") {
-        GamesMenu(staged) { legacy(activeSession) }
+        key(activeSession.token) { GamesMenu(activeSession.token, isCurrent, staged) { legacy(activeSession) } }
     } else {
         content()
     }
@@ -962,6 +1000,69 @@ internal fun ColumnScope.SignedInShell(
             listOf("Connect","Learn","Achievements","Me").forEach{name->
                 val selected=menuCategory==name
                 NavigationBarItem(selected=selected,onClick={if(!busy){onCategory(name)}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
+            }
+        }
+    }
+}
+
+@Composable
+private fun ColumnScope.WorldControls(token: String, fixture: WorldTestEndpoint?) {
+    val scope = rememberCoroutineScope()
+    var items by remember { mutableStateOf(org.json.JSONArray()) }
+    var busy by remember { mutableStateOf(false) }
+    var note by remember { mutableStateOf("") }
+    fun load(action: JSONObject? = null) {
+        busy = true
+        scope.launch {
+            try {
+                val path = "/v1/auth/institution-access/world"
+                suspend fun send(body: JSONObject) = fixture?.request(token,body) ?: LiveTransport.request(path,body,token)
+                if (action != null) send(action)
+                items = send(JSONObject().put("type","panel")).getJSONArray("items")
+                note = if (action != null) "Recorded." else if (items.length()==0) "No active World seats." else ""
+            } catch (cancel: CancellationException) { throw cancel }
+            catch (_: Exception) { items=org.json.JSONArray(); note="World controls unavailable." }
+            finally { busy=false }
+        }
+    }
+    Button(enabled=!busy,onClick={load()}) { Text("Check my World controls") }
+    if (note.isNotEmpty()) Text(note)
+    for (i in 0 until items.length()) {
+        val item=items.getJSONObject(i)
+        val room=item.getString("room")
+        val role=item.getString("role")
+        val seat=item.getInt("seat")
+        Text("Private room "+room.takeLast(8)+" · Seat "+(seat+1))
+        @Composable fun control(label:String,action:String,extras:JSONObject.()->Unit={}) {
+            TextButton(enabled=!busy,onClick={
+                val payload=JSONObject().put("type",action).put("room",room)
+                if (role!="student") payload.put("seat",seat)
+                load(payload.apply(extras))
+            }) { Text(label) }
+        }
+        when(role) {
+            "guardian" -> if(item.getBoolean("granted")) {
+                control("Withdraw World consent","revoke"){put("scope","world-private-v1")}
+            } else {
+                val until=item.getLong("until")
+                control("Allow private World until "+java.util.Date(until),"grant"){put("scope","world-private-v1");put("until",until)}
+            }
+            "teacher" -> {
+                if(item.getBoolean("paused")) control("Resume access","resume") else control("Pause access","pause")
+                val reports=item.getJSONArray("reports")
+                for(j in 0 until reports.length()){
+                    val report=reports.getJSONObject(j)
+                    Text("Report "+report.getString("report")+" · "+report.getString("reason"))
+                    for(decision in listOf("upheld","dismissed")){
+                        control(if(decision=="upheld") "Uphold" else "Dismiss","review"){
+                            put("report",report.getString("report"));put("decision",decision)
+                        }
+                    }
+                }
+            }
+            "student" -> {
+                control("Block other player","block")
+                control("Report safety concern","report"){put("reason","safety")}
             }
         }
     }

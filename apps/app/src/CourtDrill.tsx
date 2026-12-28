@@ -1,7 +1,9 @@
+import {useWorldSessionStorage} from './worldSessionStorage';
 import {useEffect,useRef,useState} from 'react';
 import {bundledPack,reversePack,installPack,openPack,packKey} from './worldPack';
 
 export function CourtDrill({download}:{download?:(signal:AbortSignal)=>Promise<string>}){
+ const sessionSaves=useWorldSessionStorage();
  const active=useRef<AbortController|null>(null);
  const [busy,setBusy]=useState(false);
  useEffect(()=>()=>{active.current?.abort();active.current=null},[]);
@@ -25,7 +27,7 @@ export function CourtDrill({download}:{download?:(signal:AbortSignal)=>Promise<s
    const raw=download?await download(job.signal):reversePack;
    if(active.current!==job)return;
    if(job.signal.aborted || raw!==reversePack)throw Error('Invalid pack');
-   const next=installPack(localStorage,raw);
+   const next=installPack(sessionSaves,raw);
    setRoute(next);
    setStep(0);
    setNotice('Return Pass ready.');
@@ -38,9 +40,9 @@ export function CourtDrill({download}:{download?:(signal:AbortSignal)=>Promise<s
  }
  function manage(action:'Download'|'Open'|'Remove'){
   try{
-   if(action==='Remove')localStorage.removeItem(packKey);
-   const next=action==='Download'?installPack(localStorage,bundledPack):
-    action==='Open'?openPack(localStorage.getItem(packKey)):null;
+   if(action==='Remove')sessionSaves.removeItem(packKey);
+   const next=action==='Download'?installPack(sessionSaves,bundledPack):
+    action==='Open'?openPack(sessionSaves.getItem(packKey)):null;
    setRoute(next??[]);
    setStep(0);
    setNotice(next?'Drill ready.':action==='Remove'?'Pack removed.':'No valid pack. Download to play.');

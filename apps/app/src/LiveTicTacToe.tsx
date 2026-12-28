@@ -1,3 +1,4 @@
+import {studentGrant,WorldAccess} from './WorldAccess';
 import {downloadReturnPass} from './worldDownload';
 import {legacyCreationAllowed} from './gameCutoverPolicy';
 import {lazy,Suspense,useEffect,useRef,useState} from 'react';
@@ -9,13 +10,42 @@ const OfflineWorld=(import.meta.env.VITE_SCHOOLDAY_OFFLINE_WORLD==='true'||world
  ? lazy(()=>import('./OfflineWorld')) : null;
 
 export function LiveTicTacToe(props:{token:string;request:Request}){
- const [playing,setPlaying]=useState(worldCutoverBuild);
- if(!OfflineWorld)return <Matches {...props}/>;
+ // Remount on account changes. A grant never enters storage or survives relaunch.
+ return OfflineWorld?<VerifiedWorld key={props.token} {...props}/>:<Matches {...props}/>;
+}
+
+function VerifiedWorld(props:{token:string;request:Request}){
+ const [playing,setPlaying]=useState(false);
+ const [pending,setPending]=useState(false);
+ const [notice,setNotice]=useState('');
+ const attempt=useRef(0);
+ useEffect(()=>{
+  function close(){attempt.current++;setPlaying(false);setPending(false)}
+  window.addEventListener('pagehide',close);
+  document.addEventListener('visibilitychange',close);
+  return ()=>{attempt.current++;window.removeEventListener('pagehide',close);document.removeEventListener('visibilitychange',close)};
+ },[]);
+ async function open(){
+  const id=++attempt.current,start=performance.now();
+  setPending(true);setNotice('');
+  try{
+   if(!props.token)throw Error();
+   const validForMs=await studentGrant(props.request,props.token);
+   if(attempt.current!==id)return;
+   const left=validForMs-(performance.now()-start);
+   if(!Number.isSafeInteger(validForMs)||validForMs>60000||left<=0||document.hidden)throw Error();
+   setPlaying(true);
+   window.setTimeout(()=>{if(attempt.current===id){setPlaying(false);setNotice('Verify student access again.')}},left);
+  }catch{if(attempt.current===id)setNotice('World requires verified school enrollment for students under 18.')}
+  finally{if(attempt.current===id)setPending(false)}
+ }
  return <>
-  <button type="button" onClick={()=>setPlaying(value=>!value)}>
+  <button type="button" disabled={pending} onClick={()=>{if(playing){attempt.current++;setPlaying(false)}else void open()}}>
    {playing?(worldCutoverBuild?'Existing games and results':'Back to Tic-tac-toe'):'Play Schoolday World offline'}
   </button>
-  {playing?<Suspense fallback={<p>Opening Schoolday World…</p>}><OfflineWorld download={downloadReturnPass}/></Suspense>:<Matches {...props}/>}
+  {!playing&&import.meta.env.VITE_WORLD_VERIFICATION_KEY&&<WorldAccess {...props}/>}
+  {notice&&<p role="status">{notice}</p>}
+  {playing&&OfflineWorld?<Suspense fallback={<p>Opening Schoolday World…</p>}><OfflineWorld download={downloadReturnPass}/></Suspense>:<Matches {...props}/>}
  </>;
 }
 

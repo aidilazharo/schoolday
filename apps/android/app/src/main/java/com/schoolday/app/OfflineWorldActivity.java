@@ -20,9 +20,38 @@ public class OfflineWorldActivity extends Activity {
 
     protected boolean available() { return BuildConfig.SCHOOLDAY_WORLD_CUTOVER && BuildConfig.OFFLINE_WORLD_STAGED; }
 
+    private static java.util.function.BooleanSupplier pendingSession;
+    private java.util.function.BooleanSupplier currentSession;
+    private static long pendingUntil;
+    private static long generation;
+    private long activeGeneration;
+    private long deadline;
+    static synchronized void revoke() { authorize(0,null); }
+    static synchronized void authorize(long ttl, java.util.function.BooleanSupplier session) {
+        pendingSession = session;
+        generation++;
+        pendingUntil = ttl > 0 && ttl <= 60000 ? android.os.SystemClock.elapsedRealtime()+ttl : 0;
+    }
+    private boolean expired() {
+        return currentSession == null || !currentSession.getAsBoolean() || generation != activeGeneration || android.os.SystemClock.elapsedRealtime() >= deadline;
+    }
+    private final Runnable expire = new Runnable() {
+        public void run() {
+            if (isDestroyed() || isFinishing()) return;
+            if (expired()) { finish(); return; }
+            getWindow().getDecorView().postDelayed(this, Math.min(250,Math.max(1,deadline-android.os.SystemClock.elapsedRealtime())));
+        }
+    };
+
     @Override protected void onCreate(Bundle savedState) {
         super.onCreate(savedState);
-        if (!available()) { finish(); return; }
+        synchronized (OfflineWorldActivity.class) {
+            currentSession = pendingSession; pendingSession = null;
+            deadline = pendingUntil; pendingUntil = 0; activeGeneration = generation;
+        }
+        if (savedState != null || expired() || !available()) { finish(); return; }
+        getWindow().addFlags(android.view.WindowManager.LayoutParams.FLAG_SECURE);
+        expire.run();
         try (InputStream ignored = getAssets().open("schoolday-world/index.html")) {
             // The complete local package was staged into this APK.
         } catch (IOException missing) {
@@ -80,10 +109,12 @@ public class OfflineWorldActivity extends Activity {
     @Override protected void onPause() {
         if (preview != null) preview.onPause();
         super.onPause();
+        finish();
     }
 
     @Override protected void onResume() {
         super.onResume();
+        if (expired()) { finish(); return; }
         if (preview != null) preview.onResume();
     }
 
@@ -94,6 +125,7 @@ public class OfflineWorldActivity extends Activity {
             preview.destroy();
             preview = null;
         }
+        currentSession = null;
         super.onDestroy();
     }
 }

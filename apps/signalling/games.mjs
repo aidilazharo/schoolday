@@ -46,7 +46,7 @@ export function attachGames(http,origins,{worldCutover=false}={}){
    let a;try{a=JSON.parse(raw.toString('utf8'))}catch{reject();return}
    if(!a||typeof a!=='object'){reject();return}
    if(!room){
-    if(a.type!=='join'||typeof a.room!=='string'||!/^[a-f0-9]{64}$/.test(a.room)||!types.includes(a.game)||![0,1].includes(a.seat)){reject();return}
+    if(a.game==='world'||a.type!=='join'||typeof a.room!=='string'||!/^[a-f0-9]{64}$/.test(a.room)||!types.includes(a.game)||![0,1].includes(a.seat)){reject();return}
     const existing=rooms.get(a.room);
     if(worldCutover&&a.game==='tic'&&!existing){reject();return}
     if(existing&&(existing.state.game!==a.game||existing.peers[a.seat])||!existing&&rooms.size>=100){reject();return}

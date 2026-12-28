@@ -1,19 +1,21 @@
+import {useWorldSessionStorage} from './worldSessionStorage';
 import {useState} from 'react';
 import {replayRelay} from './campusRelay';
 
 const key='schoolday.world.lab.relay.v1';
 
 export function CampusRelayGame(){
+ const sessionSaves=useWorldSessionStorage();
  const [moves,setMoves]=useState('');
  const [notice,setNotice]=useState('');
  const {next,result,distance,rival,feedback}=replayRelay(moves)!;
 
  function storage(action:'Save'|'Restore'|'Forget'){
   try{
-   if(action==='Save')localStorage.setItem(key,moves);
-   if(action==='Forget')localStorage.removeItem(key);
+   if(action==='Save')sessionSaves.setItem(key,moves);
+   if(action==='Forget')sessionSaves.removeItem(key);
    if(action==='Restore'){
-    const saved=localStorage.getItem(key);
+    const saved=sessionSaves.getItem(key);
     if(saved===null || !replayRelay(saved))return setNotice('No valid save. Race unchanged.');
     setMoves(saved);
    }
@@ -35,7 +37,7 @@ export function CampusRelayGame(){
     setNotice('');
    }}>{value}</button>)}
   </div>}
-  <p>One save shared on this device. Restart keeps the save.</p>
+  <p>One save for this session. Restart keeps the save.</p>
   <div className="game-actions">
    <button type="button" onClick={()=>{setMoves('');setNotice('Relay restarted.')}}>Restart relay</button>
    {(['Save','Restore','Forget'] as const).map(action=>

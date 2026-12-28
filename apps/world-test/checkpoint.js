@@ -16,23 +16,24 @@
   const position = () => root.querySelector('[aria-label="Campus position"]')?.textContent;
   const select = (control, value) => {control.value=value;control.dispatchEvent(new Event('change',{bubbles:true}));};
   if(!avatar || !fps) return 'waiting for controls';
-  const steps = reopen ? ['Verify avatar restored','Resume saved checkpoint'] : [
+  const steps = reopen ? ['Verify fresh session','Resume saved checkpoint'] : [
     'Select violet','Verify violet saved','Select 20 FPS','Verify 20 FPS',
     'right','right','right','Verify campus blocked','left','Verify campus recovery',
     'Practice obstacle course', ...Array(7).fill('right'), 'left', 'left',
-    ...Array(6).fill('up'), 'Save checkpoint'
+    ...Array(6).fill('up'), 'Save checkpoint', 'Verify checkpoint saved', 'Back to collection quest', 'Resume saved checkpoint'
   ];
   const index = window.worldTestStep || 0;
   if (!index && !button('Practice obstacle course')) return 'waiting for menu';
   if (index === steps.length) {
-    if (reopen ? reached() : root.textContent.includes('Checkpoint saved on this browser.')) return 'passed';
+    if (reopen ? root.textContent.includes('No saved checkpoint in this session.') : reached() && root.textContent.includes('Saved checkpoint resumed.')) return 'passed';
     return 'waiting for confirmation';
   }
   const name = steps[index];
   if (name === 'Save checkpoint' && !reached()) return 'waiting for checkpoint';
   const checks={
-    'Verify avatar restored':()=>avatar.value==='violet'&&root.textContent.includes('Saved avatar restored.'),
-    'Verify violet saved':()=>avatar.value==='violet'&&root.textContent.includes('Avatar saved on this browser.'),
+    'Verify fresh session':()=>avatar.value==='blue'&&!root.textContent.includes('Saved avatar restored.'),
+    'Verify checkpoint saved':()=>root.textContent.includes('Checkpoint saved for this session.'),
+    'Verify violet saved':()=>avatar.value==='violet'&&root.textContent.includes('Avatar saved for this session.'),
     'Verify 20 FPS':()=>fps.value==='20',
     'Verify campus blocked':()=>position()==='Campus position: -1, 0. Way blocked.',
     'Verify campus recovery':()=>position()==='Campus position: -1.5, 0.'

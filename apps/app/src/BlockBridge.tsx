@@ -1,3 +1,4 @@
+import {useWorldSessionStorage} from './worldSessionStorage';
 import {useState} from 'react';
 import {type Cell,challenge,startChallenge,applyMove,encodeCheckpoint,restoreCheckpoint} from './blockChallenge.mjs';
 
@@ -9,6 +10,7 @@ const positions=Array.from({length:challenge.size**2},(_,index)=>({
 const targetText=challenge.target.map(({row,col})=>'R'+(row+1)+' C'+(col+1)).join(', ');
 
 export function BlockBridge(){
+ const sessionSaves=useWorldSessionStorage();
  const [state,setState]=useState(startChallenge);
 
  const [notice,setNotice]=useState('');
@@ -21,13 +23,13 @@ export function BlockBridge(){
   try{
    const data=encodeCheckpoint(state);
    if(!data) return setNotice('Invalid board.');
-   localStorage.setItem(storageKey,data);
-   setNotice('Bridge saved on this device.');
+   sessionSaves.setItem(storageKey,data);
+   setNotice('Bridge saved for this session.');
   }catch{setNotice('Could not save the bridge.');}
  }
  function restore(){
   try{
-   const next=restoreCheckpoint(localStorage.getItem(storageKey));
+   const next=restoreCheckpoint(sessionSaves.getItem(storageKey));
    if(!next)return setNotice('No valid bridge saved. Current board kept.');
    setState(next);
    setNotice('Bridge restored.');
@@ -35,7 +37,7 @@ export function BlockBridge(){
  }
  function forget(){
   try{
-   localStorage.removeItem(storageKey);
+   sessionSaves.removeItem(storageKey);
    setNotice('Saved bridge forgotten. Current board kept.');
   }catch{setNotice('Could not forget the saved bridge.');}
  }
@@ -61,7 +63,7 @@ export function BlockBridge(){
   <p>Blocks: {state.cells.length} / {challenge.quota}.</p>
   <p role="status">{state.complete?'Challenge complete. No rewards.':state.cells.length===challenge.quota?'Remove a block to try another square.':'Match the four target cells.'}</p>
   {notice&&<p role="status">{notice}</p>}
-  <p>Saved squares are shared on this device. Clearing the board keeps the save.</p>
+  <p>Saved squares last for this session. Clearing the board keeps the save.</p>
   <div className="game-actions">
    <button type="button" onClick={save}>Save bridge</button>
    <button type="button" onClick={restore}>Restore bridge</button>

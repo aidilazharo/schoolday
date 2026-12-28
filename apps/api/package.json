@@ -32,6 +32,7 @@
     "zod": "^4.1.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "wrangler": "^4.0.0"
   }
 }

@@ -10,7 +10,7 @@ const titles:Record<Game,string>={world:'Schoolday World',chess:'Chess',tic:'Tic
 
 // Build-time rollback for the web lab only. Preserve the existing default
 // and local saved data. This is not a multiplayer or membership gate.
-const worldLabEnabled=import.meta.env.VITE_SCHOOLDAY_WORLD_LAB_ENABLED!=='false';
+const worldLabEnabled=false; // Unverified demo accounts cannot launch World.
 const worldCutoverBuild=import.meta.env.VITE_SCHOOLDAY_WORLD_CUTOVER==='true';
 const gameChoices:readonly Game[]=gameChoicesFor(worldLabEnabled,worldCutoverBuild);
 const defaultGame:Game=initialGameFor(worldLabEnabled,worldCutoverBuild);
