@@ -196,13 +196,14 @@ struct LiveSchooldayView: View {
     @State private var menuCategory = "Connect"
     @State private var submenuCategory = "Connect"
     @State private var showSubmenu = false
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
     private func submenuLabel(_ m:SchoolModule,available:Bool) -> some View {
         HStack(alignment:.top) {
             Image(systemName:ModuleNavigation.icon(m.id)).accessibilityHidden(true)
             VStack(alignment:.leading,spacing:2) {
                 Text(ModuleNavigation.label(m.id,"en"))
                 Text(available ? (["Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"][m.id] ?? "Open"): "In development")
-                    .font(.caption).foregroundStyle(Color.black.opacity(0.7))
+                    .font(.caption).foregroundStyle(.secondary)
             }
             .multilineTextAlignment(.leading)
             .fixedSize(horizontal:false,vertical:true)
@@ -708,22 +709,21 @@ struct LiveSchooldayView: View {
                             .padding(.horizontal,20).padding(.top,10).padding(.bottom,8)
                             .frame(maxWidth:.infinity)
                             .frame(maxHeight:min(geometry.size.height * 0.68,CGFloat(84 + 50 * (SchoolModules.destinations(submenuCategory,"",minor:false,age:18).filter{!["Institutions","Private"].contains($0.id) || submenuCategory != "Connect"}.count + (submenuCategory=="Achievements" ? 1:0)))))
-                            .foregroundStyle(Color.black).tint(Color.black)
+                            .foregroundStyle(Color.primary).tint(Color.primary)
                             .background {
                                 RoundedRectangle(cornerRadius:24)
-                                    .fill(Color.white)
+                                    .fill(Color(uiColor:.secondarySystemGroupedBackground))
                                     .shadow(color:.black.opacity(0.12),radius:12,y:-4)
                             }
                             .padding(.horizontal,liveNavigationHorizontalInset)
                             .padding(.bottom,6)
-                            .environment(\.colorScheme,.light)
                             .accessibilityAction(.escape){showSubmenu=false}
                             .transition(.offset(y:geometry.size.height))
                         }
                     }
                     .frame(maxWidth:.infinity,maxHeight:.infinity,alignment:.bottom)
                     .clipped()
-                    .animation(.easeInOut(duration:0.24),value:showSubmenu)
+                    .animation(reduceMotion ? nil : .easeInOut(duration:0.24),value:showSubmenu)
                     .allowsHitTesting(showSubmenu)
                 }
             }
@@ -734,17 +734,15 @@ struct LiveSchooldayView: View {
                             let selected = (showSubmenu ? submenuCategory : menuCategory) == name
                             let toggle = { toggleCategory(name) }
                             Button(action: toggle) {
-                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.system(size:22,weight:selected ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(selected ? .semibold : .regular)).multilineTextAlignment(.center).lineLimit(2)}
-                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(Color.black).contentShape(Rectangle())
+                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.title2.weight(selected ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(selected ? .semibold : .regular)).multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)}
+                                    .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(Color.primary).contentShape(Rectangle())
                             }.buttonStyle(.plain).disabled(busy).accessibilityLabel(ModuleNavigation.label(name,"en")).accessibilityAddTraits(selected ? .isSelected:[])
                             #if DEBUG
                             .onAppear { if name == "Connect" { fixture?.connect = toggle } }
                             #endif
                         }
                     }.padding(.vertical,7).padding(.horizontal,8)
-                    .background(.regularMaterial,in:Capsule())
-                    .overlay{Capsule().strokeBorder(Color.white.opacity(0.65),lineWidth:1)}
-                    .shadow(color:.black.opacity(0.13),radius:12,y:4)
+                    .modifier(SchooldayNavigationChrome())
                     .padding(.horizontal,liveNavigationHorizontalInset).padding(.bottom,5)
                 }
             }
