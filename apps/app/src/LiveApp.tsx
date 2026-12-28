@@ -7,6 +7,7 @@ import {PrivateChatWindow,type ChatLine} from './PrivateChatWindow';
 import {useMemo,useState,useEffect,useRef,lazy,Suspense} from 'react';
 import {OfflinePractice} from './OfflinePractice';
 import {useJoinedRoomMetadata} from './useJoinedRoomMetadata';
+import {readJoinedMetadataResponse} from './joinedMetadataTransport';
 import {OfflineJoinedRooms} from './OfflineJoinedRooms';
 import {LiveConnect} from './LiveConnect';
 import {LiveRoomCalls} from './LiveRoomCalls';
@@ -72,6 +73,13 @@ async function api<T>(path:string,body?:object,token?:string,expectedAccount?:st
  const names:Record<string,string>={'image/jpeg':'photo.jpg','image/png':'photo.png','video/mp4':'video.mp4','video/quicktime':'video.mov','application/pdf':'document.pdf'};
  if(file&&!names[file.type])throw Error('Unsupported attachment type.');
  let r:Response;try{r=await fetch(base+path,{method:body===undefined?'GET':'POST',headers:{'X-Schoolday-Client':'web',...(file?{'Content-Type':file.type,'X-Schoolday-Filename':names[file.type]}:body===undefined?{}:{'Content-Type':'application/json'}),...(token&&token!=='cookie'?{Authorization:'Bearer '+token}:{}),...(expectedAccount?{'X-Schoolday-Expected-Account':expectedAccount}:{})},body:file??(body===undefined?undefined:JSON.stringify(body)),cache:'no-store',credentials:'include',redirect:'error',signal:AbortSignal.timeout(file?90000:20000)});}catch{throw Error('Cannot connect to Schoolday. Check your internet connection or try again shortly.')}
+ // Preserve HTTP status even for malformed or truncated metadata bodies.
+ // Do not buffer arbitrary response data or expose the server error body.
+ if(path==='/v1/rooms/joined-metadata/sync'){
+  if(!r.ok){await r.body?.cancel().catch(()=>{});throw new ApiError('Room access unavailable.',r.status)}
+  try{return await readJoinedMetadataResponse(r) as T}
+  catch{throw new ApiError('Schoolday service returned an unexpected metadata response.',r.status)}
+ }
  const v=await r.json().catch(()=>null);
  if(!r.ok||!v||typeof v!=='object'){
    const reference=typeof v?.reference==='string'&&/^[a-f0-9-]{36}$/.test(v.reference)?' · Reference '+v.reference:'';

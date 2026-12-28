@@ -9,7 +9,7 @@ const server=await createServer({mode:'pilot',base:'/',server:{host:'127.0.0.1',
 const account='fictional-joined-account',revision='1'.repeat(64);
 const room={id:'joined-fictional-room',name:'Synthetic secret group',kind:'class',institutionId:'fictional-school',institutionName:'Synthetic institution',institutionKind:'school',logoKey:null};
 const live={...room,role:'administrator',canPost:true,lastMessage:{id:'fixture-message',text:'Synthetic private preview',senderName:'Fixture User',own:false,created:Date.now()}};
-let online=true,joined=true,feature=true,grants=0,liveRequests=0,unexpected=0,lastIssue=0,browser;
+let online=true,joined=true,feature=true,grants=0,liveRequests=0,unexpected=0,lastIssue=0,oversizedGrant=false,browser;
 try{
  await server.listen();const origin=new URL(server.resolvedUrls.local[0]);
  browser=await chromium.launch(process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE?{executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE}:{});
@@ -31,8 +31,10 @@ try{
    assert.equal(req.headers()['x-schoolday-expected-account'],account);
    assert.equal(req.method(),'POST');grants++;
    const known=req.postDataJSON().known,now=Math.max(Date.now(),lastIssue+1);lastIssue=now;
-   return send({schema:1,account,scope:'a'.repeat(64),issuedAt:now,serverTime:now,expiresAt:now+75000,order:joined?[revision]:[],
-     upserts:joined&&!known.includes(revision)?[{revision,room}]:[],tombstones:known.filter(r=>!joined||r!==revision)});
+   const grant={schema:1,account,scope:'a'.repeat(64),issuedAt:now,serverTime:now,expiresAt:now+75000,order:joined?[revision]:[],
+     upserts:joined&&!known.includes(revision)?[{revision,room}]:[],tombstones:known.filter(r=>!joined||r!==revision)};
+   if(oversizedGrant)return route.fulfill({status:200,headers,contentType:'application/json',body:' '.repeat(512*1024)+JSON.stringify(grant)});
+   return send(grant);
   }
   if(url.pathname.startsWith('/v1/rooms/')){unexpected++;return send({},404)}
   return send({},404);
@@ -70,6 +72,30 @@ try{
  }
  await waitForCurrentGrant();
  assert.ok(grants>0);assert.ok(liveRequests>0);
+ // A syntactically valid but excessive HTTP body must retire the previous
+ // grant, not silently renew its offline authorization window.
+ oversizedGrant=true;
+ const priorRequests=grants;
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ const stopped=Date.now()+60_000;
+ while(grants===priorRequests&&Date.now()<stopped)await page.waitForTimeout(100);
+ assert.ok(grants>priorRequests,'oversized response was requested');
+ const retiredBy=Date.now()+15_000;let retired=false;
+ while(Date.now()<retiredBy){
+ retired=await page.evaluate(async ({account,base})=>{
+  const db=await new Promise((resolve,reject)=>{const r=indexedDB.open('schoolday-live');r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+  try{
+   const row=await new Promise((resolve,reject)=>{const r=db.transaction('local_metadata').objectStore('local_metadata').get('joined-room-metadata-v1:'+JSON.stringify([base,account,4102444800000]));r.onsuccess=()=>resolve(r.result);r.onerror=()=>reject(r.error)});
+   return !!row&&!row.ciphertext&&!row.secret;
+  }finally{db.close()}
+ },{account,base:fakeApi});
+ if(retired)break;await page.waitForTimeout(100);
+ }
+ assert.ok(retired,'oversized response must clear old grant');
+ oversizedGrant=false;
+ const rejectedIssue=lastIssue;
+ await page.evaluate(()=>window.dispatchEvent(new Event('online')));
+ await waitForCurrentGrant(rejectedIssue);
  const setNetwork=async value=>{online=value;await page.evaluate(value=>{window.fixtureOnline=value;window.dispatchEvent(new Event(value?'online':'offline'))},value)};
  await setNetwork(false);
  const saved=page.getByRole('region',{name:'Saved joined groups'});
