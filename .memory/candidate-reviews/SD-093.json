@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-093",
-  "reviewedBase": "1c0696436ef8057a755ae8dbea0bd55a632f9ba1",
+  "reviewedBase": "decb171de3c6e062a7ce4ef171d16719dd1468d1",
   "changes": {
     "apps/android/app/src/androidTest/java/com/schoolday/app/WorldLabInstrumentation.java": {
       "before": {
@@ -10,7 +10,7 @@
       },
       "after": {
         "mode": "100644",
-        "blob": "1a44480a9b2ab9a79528aca145de6284671babdd"
+        "blob": "ff6d3df82ffea2121832e94662b96dd7f1643985"
       }
     },
     "apps/android/app/src/debug/java/com/schoolday/app/GamesFixtureActivity.kt": {
@@ -20,7 +20,7 @@
       },
       "after": {
         "mode": "100644",
-        "blob": "8a355898326bfea5d4730e9cf07e7da9bef18f0f"
+        "blob": "6d5b7dcd80046d04efbb914a2c2fbfd5613e0173"
       }
     },
     "apps/android/app/src/debug/java/com/schoolday/app/SyntheticWorldEndpoint.kt": {
@@ -57,11 +57,11 @@
         "blob": "2bcd47ae9efa069c93c87040a2cf4717ff33deaa"
       }
     },
-    "apps/api/migrations/035-world-safety.sql": {
+    "apps/api/experimental/sd093-world-safety.sql": {
       "before": null,
       "after": {
         "mode": "100644",
-        "blob": "1784d5b120f17161fdb222b2a03e3affc96351ac"
+        "blob": "82895e85f4251486f7cc8e5ff43a0df8a4bce6ec"
       }
     },
     "apps/api/package.json": {
@@ -91,11 +91,11 @@
         "blob": "105562e9cb7521e03dcd0e454ffd53e503c3649f"
       }
     },
-    "apps/api/tests/world-safety.integration.mjs": {
+    "apps/api/tests/world-safety.test.mjs": {
       "before": null,
       "after": {
         "mode": "100644",
-        "blob": "72908d6c0dfc35a49b0a9b7baa84db611c0bc0f6"
+        "blob": "b0f6c0bb343001e51818e4311f9c07bf8ee131fd"
       }
     },
     "apps/app/scripts/check-games-eligibility.mjs": {
@@ -236,7 +236,7 @@
       },
       "after": {
         "mode": "100644",
-        "blob": "0fc53742564746022858aaa5699c5b3cb21bb166"
+        "blob": "882be2330b1a02c193bfc3e881751afa7b1949b1"
       }
     },
     "apps/ios/SchooldayTests/OfflineWorldTests.swift": {
@@ -246,7 +246,7 @@
       },
       "after": {
         "mode": "100644",
-        "blob": "2a95f8f12aa45092ba9df7416eb8aa876f4fe218"
+        "blob": "5e93d0ff1bc0bd710974d2dc7a5e856c6ed21458"
       }
     },
     "apps/signalling/games.mjs": {
@@ -277,13 +277,6 @@
       "after": {
         "mode": "100644",
         "blob": "ff78985ae318058f86527349b7bc10d8f1705f0a"
-      }
-    },
-    "database/postgresql/migrations/035-world-safety.sql": {
-      "before": null,
-      "after": {
-        "mode": "100644",
-        "blob": "1784d5b120f17161fdb222b2a03e3affc96351ac"
       }
     },
     "scripts/fixtures/WorldGrantCheck.java": {
