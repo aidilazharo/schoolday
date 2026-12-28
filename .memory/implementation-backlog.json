@@ -3649,7 +3649,7 @@
       "area": "UI/UX",
       "title": "Android production navigation and accessibility parity",
       "priority": "P1",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [],
       "platform": "android",
       "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately. Owner-approved redesign: adopt Material 3 / Material You with system dynamic light/dark color on Android 12+, readable Schoolday fallback palettes for older devices, semantic navigation and chat controls, and regression tests for both themes; retain the app icon, existing features and all access gates.",
@@ -3663,27 +3663,29 @@
         "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt",
         "2118d272e31b0348cb68c85d4cccdf1a059ab8aa: Institution group chat headers wrap long titles while retaining call, menu and navigation controls on web, Android and iOS. Chromium production-mode UI check passed at 320px with 100% and 200% root text size and fails on old styling; 82 web tests and production build passed. Exact-commit Web development CI 50424464266 passed Browser responsive checks; Native build CI 50424464007 passed Android and iOS simulator checks. Native enlarged-text presentation and broader accessibility acceptance remain open.",
         "2026-12-23T11:20:55.000Z d95d5fcbebdb022ca400e63114d0cc8af549d192 dot: scripts/test-android-submenu.py failed all three checks before repair and passed after. 31 Android and native source checks and 155 web tests passed, production web build passed. Exact-main API 51318115585, database 51318115498, web 51318115577, Android debug build/unit and iOS simulator build/unit 51318115703, scheduler 51318115741 passed. Native builds on CI only. No interactive Android, live or physical-device checks.",
-        "2026-12-28: Owner explicitly requested Material 3 / Material You and Apple HIG + Liquid Glass design modernization and approved reopening SD-048 and SD-049. Prior completed scope and evidence retained; redesign candidate is not yet integrated or verified."
+        "2026-12-28: Owner explicitly requested Material 3 / Material You and Apple HIG + Liquid Glass design modernization and approved reopening SD-048 and SD-049. Prior completed scope and evidence retained; redesign candidate is not yet integrated or verified.",
+        "2026-12-28T15:33:16.565Z 78437792582dc851e6f22ec2d4b62bef51c8bc7c: Material 3 root theme, Android 12+ wallpaper-derived dynamic colors, system light/dark and neutral accessible pre-Android-12 palette; paired semantic navigation, sheet, chat and avatar colors. Existing brand icon, routes and capability guards retained. 35 offline source/regression checks and 24 manually calculated fallback contrast pairs passed. Native Gradle debug assemble/unit tests (SchooldayThemeTest included in suite) verified by reviewed candidate CI 52305927622, all seven jobs passed. Integrated tree identical to reviewed candidate 7daba23516a3399a9717ebb81dc47dfe108c4235. Exact-source API 52315141312, database 52315141310, web 52315141578, native 52315141311, scheduler 52315141426 all passed. Physical TalkBack, enlarged-text device behavior, store and live acceptance remain separate."
       ],
       "source": "Platform-specific production UI parity and accessibility audit; remaining-work phase 3",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationReview": "Reviewed MainActivity → LiveSchoolday production routing, allowed screens and disabled destinations against web and iOS. The Compose submenu now exposes a heading like its peers, resets category scroll and stacks status under the label within a 48 dp minimum target. Existing gates are unchanged. Physical TalkBack and enlarged-text acceptance remain separate. No release authorization. Reopened on 2026-12-28 at owner request for expanded native design acceptance; previous evidence retained. Current redesign requires independent candidate and exact-main native CI before completion.",
+      "implementationStatus": "completed",
+      "implementationReview": "Prior navigation accessibility evidence retained. Owner-approved Material 3 and Material You implementation integrated as 78437792582dc851e6f22ec2d4b62bef51c8bc7c and independently validated in all seven reviewed jobs and five exact-main CI workflows. Fallback theme paired foreground/background contrast tested in both appearances; Android 12+ uses system dynamic colors. Existing routes and access gates unchanged. Physical accessibility and publication verification remain separate.",
       "execution": {
         "schema": 1,
         "taskId": "SD-048",
         "startedAt": "2026-12-23T11:10:15.000Z",
-        "endedAt": "2026-12-23T11:20:55.000Z",
-        "attemptCount": 1,
+        "endedAt": "2026-12-28T15:33:16.565Z",
+        "attemptCount": 2,
         "attemptCountSince": "2026-12-23T11:10:15.000Z",
-        "lastAttemptStartedAt": "2026-12-23T11:10:15.000Z",
-        "lastAttemptEndedAt": "2026-12-23T11:20:55.000Z",
+        "lastAttemptStartedAt": "2026-12-28T12:11:31.000Z",
+        "lastAttemptEndedAt": "2026-12-28T15:33:16.565Z",
         "attemptStatus": "completed",
         "developmentPlan": {
           "summary": "Repair Android production submenu accessibility and adaptive layout.",
           "steps": [
             "Compare routes and headings against LiveApp and LiveSchooldayView",
-            "Preserve existing gates and improve category switching and label space"
+            "Preserve existing gates and improve category switching and label space",
+            "Attempt 2: apply native Material 3 and Material You to Android theme, navigation and chat; retain existing access guards and monochrome branding."
           ]
         },
         "testPlan": {
@@ -3693,15 +3695,16 @@
             "Red/green production submenu source contracts",
             "Native pilot scope and accessibility checks",
             "Web tests and production build",
-            "Exact-main CI including Android debug build and unit tests"
+            "Exact-main CI including Android debug build and unit tests",
+            "Attempt 2: both fallback palette contrast, Android native build/unit test and source parity; all seven independent reviewed candidate jobs and five exact main CI."
           ]
         },
         "testErrorLogs": [],
         "modelsUsed": [
           {
             "provider": "OpenAI",
-            "requestedId": "Codex",
-            "reportedId": "GPT-6",
+            "requestedId": "dot",
+            "reportedId": "not reported",
             "worker": "dot"
           }
         ],
@@ -3718,11 +3721,28 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 2,
+            "sourceCommit": "78437792582dc851e6f22ec2d4b62bef51c8bc7c",
+            "recordedAt": "2026-12-28T15:33:16.565Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "dot",
+                "reportedId": "not reported",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "d95d5fcbebdb022ca400e63114d0cc8af549d192",
+        "latestTaskCommit": "78437792582dc851e6f22ec2d4b62bef51c8bc7c",
         "appArea": "UI/UX",
-        "taskSummary": "Android production navigation and accessibility parity"
+        "taskSummary": "Android production navigation and accessibility parity",
+        "sourceCommit": "78437792582dc851e6f22ec2d4b62bef51c8bc7c",
+        "testResults": [
+          "35 offline source and accessibility checks, 24 computed palette contrast pairs. All seven independent candidate CI jobs 52305927622 including native Android build/unit tests and iOS regression passed. All five exact-main CI jobs 52315141312, 52315141310, 52315141578, 52315141311, 52315141426 passed. Production and physical acceptance not evaluated."
+        ]
       }
     },
     {
