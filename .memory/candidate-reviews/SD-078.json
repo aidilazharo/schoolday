@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-078",
-  "reviewedBase": "d98568dbb3bfbafdbb5cf5d39f59698619020135",
+  "reviewedBase": "e20d4fd907e5b2fc9d58873f21c3579d00bb6614",
   "changes": {
     "apps/app/scripts/check-live-storage-coordination.mjs": {
       "before": {
