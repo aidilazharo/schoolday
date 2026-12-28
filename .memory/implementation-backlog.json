@@ -3649,10 +3649,10 @@
       "area": "UI/UX",
       "title": "Android production navigation and accessibility parity",
       "priority": "P1",
-      "status": "implemented",
+      "status": "partial",
       "dependsOn": [],
       "platform": "android",
-      "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately.",
+      "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately. Owner-approved redesign: adopt Material 3 / Material You with system dynamic light/dark color on Android 12+, readable Schoolday fallback palettes for older devices, semantic navigation and chat controls, and regression tests for both themes; retain the app icon, existing features and all access gates.",
       "evidence": [
         "2026-12-19: Android group and recent-message search now use a shared labeled 48 dp control with a decorative close glyph. The message search label remains visible after typing. Internal source and parity checks verified named controls and unchanged reset actions; no Android build, TalkBack, device or publishing run.",
         "2026-12-19: local source tests confirmed all module IDs, English/Malay/Chinese/Tamil labels and workspace grouping match web, Android and iOS; deliberate fixture label drift was rejected. Native build, screen reader and device acceptance were not verified.",
@@ -3662,12 +3662,13 @@
         "scripts/test-android-notification-accessibility.py",
         "apps/android/app/src/main/java/com/schoolday/app/LiveNotifications.kt",
         "2118d272e31b0348cb68c85d4cccdf1a059ab8aa: Institution group chat headers wrap long titles while retaining call, menu and navigation controls on web, Android and iOS. Chromium production-mode UI check passed at 320px with 100% and 200% root text size and fails on old styling; 82 web tests and production build passed. Exact-commit Web development CI 50424464266 passed Browser responsive checks; Native build CI 50424464007 passed Android and iOS simulator checks. Native enlarged-text presentation and broader accessibility acceptance remain open.",
-        "2026-12-23T11:20:55.000Z d95d5fcbebdb022ca400e63114d0cc8af549d192 dot: scripts/test-android-submenu.py failed all three checks before repair and passed after. 31 Android and native source checks and 155 web tests passed, production web build passed. Exact-main API 51318115585, database 51318115498, web 51318115577, Android debug build/unit and iOS simulator build/unit 51318115703, scheduler 51318115741 passed. Native builds on CI only. No interactive Android, live or physical-device checks."
+        "2026-12-23T11:20:55.000Z d95d5fcbebdb022ca400e63114d0cc8af549d192 dot: scripts/test-android-submenu.py failed all three checks before repair and passed after. 31 Android and native source checks and 155 web tests passed, production web build passed. Exact-main API 51318115585, database 51318115498, web 51318115577, Android debug build/unit and iOS simulator build/unit 51318115703, scheduler 51318115741 passed. Native builds on CI only. No interactive Android, live or physical-device checks.",
+        "2026-12-28: Owner explicitly requested Material 3 / Material You and Apple HIG + Liquid Glass design modernization and approved reopening SD-048 and SD-049. Prior completed scope and evidence retained; redesign candidate is not yet integrated or verified."
       ],
       "source": "Platform-specific production UI parity and accessibility audit; remaining-work phase 3",
       "autoEligible": true,
-      "implementationStatus": "completed",
-      "implementationReview": "Reviewed MainActivity → LiveSchoolday production routing, allowed screens and disabled destinations against web and iOS. The Compose submenu now exposes a heading like its peers, resets category scroll and stacks status under the label within a 48 dp minimum target. Existing gates are unchanged. Physical TalkBack and enlarged-text acceptance remain separate. No release authorization.",
+      "implementationStatus": "code_pending",
+      "implementationReview": "Reviewed MainActivity → LiveSchoolday production routing, allowed screens and disabled destinations against web and iOS. The Compose submenu now exposes a heading like its peers, resets category scroll and stacks status under the label within a 48 dp minimum target. Existing gates are unchanged. Physical TalkBack and enlarged-text acceptance remain separate. No release authorization. Reopened on 2026-12-28 at owner request for expanded native design acceptance; previous evidence retained. Current redesign requires independent candidate and exact-main native CI before completion.",
       "execution": {
         "schema": 1,
         "taskId": "SD-048",
@@ -3729,10 +3730,10 @@
       "area": "UI/UX",
       "title": "iOS production navigation and accessibility parity",
       "priority": "P1",
-      "status": "implemented",
+      "status": "partial",
       "dependsOn": [],
       "platform": "ios",
-      "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately.",
+      "acceptance": "Audit existing production navigation and enabled screens against the web design; repair missing presentation-only accessibility labels, readable text, adaptive layout and navigation parity. Preserve all capability, membership, age, payment and authentication gates. Record native build/unit-test and physical-device/accessibility evidence separately. Owner-approved redesign: follow Apple Human Interface Guidelines and SwiftUI system styling; adopt Liquid Glass for navigation on iOS 26+, preserve the iOS 17 deployment target and accessibility Reduce Transparency/Reduce Motion fallbacks, retain the existing routes, brand and feature guards, and test the navigation styling decisions.",
       "evidence": [
         "2026-12-19: internal iOS source tests confirmed group and message search have named fields, decorative magnifiers hidden from accessibility, and rectangular minimum 44-point clear/close controls with their original reset actions. Xcode, VoiceOver and physical-device behavior were not verified.",
         "2026-12-19: local source tests confirmed all module IDs, English/Malay/Chinese/Tamil labels and workspace grouping match web, Android and iOS; deliberate fixture label drift was rejected. Native build, screen reader and device acceptance were not verified.",
@@ -3742,12 +3743,13 @@
         "Cross-platform rankings preserve existing visibility and detail routing while adapting to enlarged text. apps/app/scripts/check-rankings-accessibility.mjs passed with synthetic data and 200% text in Chromium; added to web development CI. Web development CI 50328847032 passed the Chromium fixture; Native CI 50328846932 passed Android debug/unsigned release checks and iOS simulator tests. Native enlarged-text presentation remains unverified.",
         "2118d272e31b0348cb68c85d4cccdf1a059ab8aa: Institution group chat headers wrap long titles while retaining call, menu and navigation controls on web, Android and iOS. Chromium production-mode UI check passed at 320px with 100% and 200% root text size and fails on old styling; 82 web tests and production build passed. Exact-commit Web development CI 50424464266 passed Browser responsive checks; Native build CI 50424464007 passed Android and iOS simulator checks. Native enlarged-text presentation and broader accessibility acceptance remain open.",
         "60ef6e45c350a79b51c598eacf91507d91aa66e4: scripts/test-ios-submenu.py failed all three contracts before the repair and passed after it. Android already stacks labels and resets scroll. Web already has scrollable navigation and named buttons. 29 navigation/accessibility and pilot checks, 155 web tests and web production build passed. Source checks do not verify rendered accessibility.",
-        "1e52524e22c6303e0a5b49513b09f81ac0b3e232: Fixed scheduler test expectation for completed work awaiting acceptance, preserving scheduler logic. Local backlog tests and --next passed. Exact-main API 51321189659, database 51321189664, web 51321189740, Android debug/unit and iOS simulator build/unit 51321189673, release scheduler 51321189684 passed."
+        "1e52524e22c6303e0a5b49513b09f81ac0b3e232: Fixed scheduler test expectation for completed work awaiting acceptance, preserving scheduler logic. Local backlog tests and --next passed. Exact-main API 51321189659, database 51321189664, web 51321189740, Android debug/unit and iOS simulator build/unit 51321189673, release scheduler 51321189684 passed.",
+        "2026-12-28: Owner explicitly requested Material 3 / Material You and Apple HIG + Liquid Glass design modernization and approved reopening SD-048 and SD-049. Prior completed scope and evidence retained; redesign candidate is not yet integrated or verified."
       ],
       "source": "Platform-specific production UI parity and accessibility audit; remaining-work phase 3",
       "autoEligible": true,
-      "implementationStatus": "completed",
-      "implementationReview": "iOS production navigation reviewed against LiveApp and Android. SwiftUI submenu labels and status now wrap vertically with hidden decorative icons, category-specific scroll identity and a minimum 44pt Close hit area. Existing route guards retained. Physical VoiceOver, enlarged text on device and release acceptance remain unverified.",
+      "implementationStatus": "code_pending",
+      "implementationReview": "iOS production navigation reviewed against LiveApp and Android. SwiftUI submenu labels and status now wrap vertically with hidden decorative icons, category-specific scroll identity and a minimum 44pt Close hit area. Existing route guards retained. Physical VoiceOver, enlarged text on device and release acceptance remain unverified. Reopened on 2026-12-28 at owner request for expanded native design acceptance; previous evidence retained. Current redesign requires independent candidate and exact-main native CI before completion.",
       "execution": {
         "schema": 1,
         "taskId": "SD-049",
