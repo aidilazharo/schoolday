@@ -1,13 +1,23 @@
 {
   "schema": 1,
   "taskId": "SD-078",
-  "reviewedBase": "9cad57a18c29c85d17b2d094ce33a6dae6aa48a1",
+  "reviewedBase": "d0ddfe1a553fc209cb331ef9a114e5d7e4a7901a",
   "changes": {
     "apps/ios/Schoolday/JoinedMetadataUiFixture.swift": {
       "before": null,
       "after": {
         "mode": "100644",
-        "blob": "f08eb58694bb7e9f3de08cdb5332c1e069604b2e"
+        "blob": "d55e46be2a02ff769d9f7f5bc604a78601cffded"
+      }
+    },
+    "apps/ios/Schoolday/OfflineJoinedRoomsView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "0e34fc6d3249976e91755ea693d16d20cddbb8d2"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "687548b8893513da41d7f014f3ad65e88988b464"
       }
     },
     "apps/ios/Schoolday/SchooldayApp.swift": {
@@ -24,7 +34,17 @@
       "before": null,
       "after": {
         "mode": "100644",
-        "blob": "14cb58056da71b147fe42f927f1e95a9da90a5a3"
+        "blob": "1c9248438ffdd87c7f3753f7876d5cdcb6035a53"
+      }
+    },
+    "apps/ios/SchooldayTests/JoinedRoomMetadataSessionTests.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "1386d1f444358fa3656ac1cf26a7735b0212fbc4"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c89557524ef396973d2b726b7d5c957e2cc87b34"
       }
     },
     "apps/ios/project.yml": {
