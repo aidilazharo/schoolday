@@ -6747,7 +6747,8 @@
       "evidence": [
         "2026-12-19: synthetic Chromium verified that withdrawing the existing games demo eligibility closes pending and active connections, clears room state, ignores stale callbacks, and returns to playable local mode without reconnecting automatically. No admission rule, live service, actual age verification, device acceptance, public matchmaking or moderation review changed.",
         "2026-12-24: Web private World demo rejects unexpected state content and malformed positions before rendering. Synthetic Chromium verified valid state then chat rejection. Institution and age authorization, moderation controls, asset approval, audit and independent review remain outstanding. No public multiplayer or UGC enabled.",
-        "2026-12-24: SD-093 authorization review blocked. apps/signalling/games.mjs binds seats to a bearer room code without an authenticated session or institution. docs/games.md limits remote testing to adults and minors to local play where eligible. The verified class-activities consent scope does not authorize World. An approved World room eligibility and consent scope is needed before granting access. Keep staged play offline."
+        "2026-12-24: SD-093 authorization review blocked. apps/signalling/games.mjs binds seats to a bearer room code without an authenticated session or institution. docs/games.md limits remote testing to adults and minors to local play where eligible. The verified class-activities consent scope does not authorize World. An approved World room eligibility and consent scope is needed before granting access. Keep staged play offline.",
+        "2026-12-28 MYT: Detached only at 9cad57a18c29c85d17b2d094ce33a6dae6aa48a1 (patch SHA-256 654386366d77b22dde99778c36c55bde84be667ef0595d3d55091f1df2fda410). The web client and relay refused room-code World access. Institutional controls used a synthetic adult-only simulation. 12 signalling and 175 web tests passed, as did Chromium Games eligibility and World keyboard checks. Web build passed with 15 shell assets before final frame-limit removal and fixture cleanup. TypeScript, eligibility and 175 web tests passed again after cleanup. No product integration, exact-main, native or API/database CI for this patch. Blocked pending approved World-specific identity and eligibility policy and a durable authorized moderation workflow. Class-activities consent does not cover World. Public multiplayer and UGC require independent review."
       ],
       "source": "2026-12-16 user requested Roblox-style replacement for Tic-Tac-Toe",
       "autoEligible": true,
@@ -6757,18 +6758,19 @@
         "schema": 1,
         "taskId": "SD-093",
         "startedAt": "2026-12-24T06:45:26.000Z",
-        "endedAt": "2026-12-24T07:17:25.000Z",
-        "attemptCount": 2,
+        "endedAt": "2026-12-27T23:02:05.000Z",
+        "attemptCount": 3,
         "attemptCountSince": "2026-12-24T06:45:26.000Z",
-        "lastAttemptStartedAt": "2026-12-24T07:16:21.000Z",
-        "lastAttemptEndedAt": "2026-12-24T07:17:25.000Z",
+        "lastAttemptStartedAt": "2026-12-27T22:57:15.000Z",
+        "lastAttemptEndedAt": "2026-12-27T23:02:05.000Z",
         "attemptStatus": "partial",
         "developmentPlan": {
           "summary": "Constrain World demo communications while retaining offline play.",
           "steps": [
             "Validate the shared game envelope and copy only two bounded half-grid positions and revision.",
             "Disconnect on unexpected World state content before rendering. Native World is offline and does not consume the web lab relay.",
-            "Bind room access to server-verified sessions and institution eligibility after scope approval."
+            "Bind room access to server-verified sessions and institution eligibility after scope approval.",
+            "Attempt 3: Disable World room-code access on client and relay and exercise private institution rules offline with synthetic identities."
           ]
         },
         "testPlan": {
@@ -6778,11 +6780,13 @@
             "Reject extra fields, malformed positions, text and invalid revisions.",
             "Exercise World selection, valid synthetic connection and chat rejection without persistence or external traffic.",
             "Run web suite, build and exact-main CI.",
-            "Synthetic cross-institution denial and revocation during active play."
+            "Synthetic cross-institution denial and revocation during active play.",
+            "Attempt 3: Test WebSocket rejection, Games UI, offline movement and recovery, policy denials, web tests and build."
           ]
         },
         "testErrorLogs": [
-          "System Chromium executable missing. Installed Playwright headless shell and reran successfully."
+          "System Chromium executable missing. Installed Playwright headless shell and reran successfully.",
+          "Attempt 3: Blocked pending approved World-specific identity and eligibility policy and a durable authorized moderation workflow. Class-activities consent does not cover World. Public multiplayer and UGC require independent review. SD-078 held validation during the detached attempt. End time records verified lease release."
         ],
         "modelsUsed": [
           {
@@ -6818,6 +6822,19 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 3,
+            "sourceCommit": "9cad57a18c29c85d17b2d094ce33a6dae6aa48a1",
+            "recordedAt": "2026-12-27T23:02:05.000Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
         "latestTaskCommit": "586c197f14d8fcda5306fe8ab177b89c1e378346",
@@ -6827,7 +6844,8 @@
         "testResults": [
           "161 web tests passed. TypeScript and production build passed with 15 offline shell assets. Chromium check-games-eligibility passed using the Games component and a socket double.",
           "Exact source push CI passed: API 51530714846, database 51530714778, web 51530714755, Android and iOS 51530714722, release scheduler 51530714834. Offline browser 51530714782 passed. Separate Pages 51530714822 and Android signed release 51530714777 failed live production schema verification. No release authorization.",
-          "SD-093 authorization review blocked. apps/signalling/games.mjs binds seats to a bearer room code without an authenticated session or institution. docs/games.md limits remote testing to adults and minors to local play where eligible. The verified class-activities consent scope does not authorize World. An approved World room eligibility and consent scope is needed before granting access. Keep staged play offline. Review only. No implementation or runtime tests this attempt."
+          "SD-093 authorization review blocked. apps/signalling/games.mjs binds seats to a bearer room code without an authenticated session or institution. docs/games.md limits remote testing to adults and minors to local play where eligible. The verified class-activities consent scope does not authorize World. An approved World room eligibility and consent scope is needed before granting access. Keep staged play offline. Review only. No implementation or runtime tests this attempt.",
+          "Detached only at 9cad57a18c29c85d17b2d094ce33a6dae6aa48a1 (patch SHA-256 654386366d77b22dde99778c36c55bde84be667ef0595d3d55091f1df2fda410). The web client and relay refused room-code World access. Institutional controls used a synthetic adult-only simulation. 12 signalling and 175 web tests passed, as did Chromium Games eligibility and World keyboard checks. Web build passed with 15 shell assets before final frame-limit removal and fixture cleanup. TypeScript, eligibility and 175 web tests passed again after cleanup. No product integration, exact-main, native or API/database CI for this patch."
         ]
       }
     },
