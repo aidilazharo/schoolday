@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-078",
-  "reviewedBase": "20496a0ea2be60bc6b9cf7da5684cd7bf504bb74",
+  "reviewedBase": "d98568dbb3bfbafdbb5cf5d39f59698619020135",
   "changes": {
     "apps/app/scripts/check-live-storage-coordination.mjs": {
       "before": {
@@ -17,7 +17,7 @@
       "before": null,
       "after": {
         "mode": "100644",
-        "blob": "e69828b5e55078741f587686a77e047ea63ec33a"
+        "blob": "b417a8af0ec9a5d982afef17298f828874a55b2a"
       }
     },
     "apps/ios/Schoolday/OfflineJoinedRoomsView.swift": {
@@ -44,7 +44,7 @@
       "before": null,
       "after": {
         "mode": "100644",
-        "blob": "0668925e5780320f81d67e2a4bf6c00e7688b20e"
+        "blob": "e758f344dd237808242e056cce3e38f127208f78"
       }
     },
     "apps/ios/SchooldayTests/JoinedRoomMetadataSessionTests.swift": {
@@ -74,7 +74,7 @@
       },
       "after": {
         "mode": "100644",
-        "blob": "91cc86e8ae994fc4b42503bc000115491cb6e928"
+        "blob": "2bf4ead4b4d995412f77a8aa68819570919d52dc"
       }
     }
   }
