@@ -82,6 +82,16 @@ targets:
       base:
         GENERATE_INFOPLIST_FILE: YES
         PRODUCT_BUNDLE_IDENTIFIER: com.schoolday.aidilazhar.storeuitests
+  SchooldayMetadataUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources: [SchooldayMetadataUITests]
+    dependencies:
+      - target: Schoolday
+    settings:
+      base:
+        GENERATE_INFOPLIST_FILE: YES
+        PRODUCT_BUNDLE_IDENTIFIER: com.schoolday.aidilazhar.metadatauitests
 schemes:
   SchooldayStoreScreenshots:
     build:
@@ -95,4 +105,4 @@ schemes:
       targets:
         Schoolday: all
     test:
-      targets: [SchooldayTests]
+      targets: [SchooldayTests, SchooldayMetadataUITests]

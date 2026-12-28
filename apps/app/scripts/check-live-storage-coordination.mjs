@@ -233,7 +233,14 @@ try{
  // Dismissing twice races the intended storage-event update: the second
  // button disappears as soon as the first tab declines notifications.
  const setup=page=>page.getByRole('region',{name:'Notification setup'});
- const skipQuiz=page=>page.getByRole('dialog',{name:'Quick quiz'}).getByRole('button',{name:'Skip',exact:true}).click();
+ const skipQuiz=async page=>{
+  // The guest startup dialog is replaced when cookie restoration completes.
+  // Dismiss the actual authenticated quiz, not the transient guest quiz.
+  const quiz=page.getByRole('dialog',{name:'Quick quiz'});
+  await quiz.getByText('Learning points',{exact:true}).waitFor();
+  await quiz.getByRole('button',{name:'Skip',exact:true}).click();
+  await quiz.waitFor({state:'hidden'});
+ };
  await Promise.all([skipQuiz(one),skipQuiz(two)]);
  await Promise.all([setup(one).waitFor(),setup(two).waitFor()]);
  await setup(one).getByRole('button',{name:'Not now',exact:true}).click();

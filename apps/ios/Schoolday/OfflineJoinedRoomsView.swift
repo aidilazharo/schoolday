@@ -31,6 +31,10 @@ struct OfflineJoinedRoomsView: View {
                                     Text(row.institutionName).font(.caption)
                                 }.frame(maxWidth: .infinity, alignment: .leading).padding(.vertical, 10)
                             }
+                            // One accessible button per saved room; its spoken
+                            // label contains both visible values, not internal IDs.
+                            .accessibilityLabel(Text(row.name + ", " + row.institutionName))
+                            .accessibilityIdentifier("offline-joined-room-row")
                         }
                     }
                 }

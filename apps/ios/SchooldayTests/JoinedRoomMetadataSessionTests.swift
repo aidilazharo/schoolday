@@ -92,6 +92,22 @@ final class JoinedRoomMetadataSessionTests: XCTestCase {
         XCTAssertNil(try storage.read())
         XCTAssertNil(try storage.key(create: false))
     }
+#if DEBUG && targetEnvironment(simulator)
+    @MainActor func testSimulatorNavigationFixtureControllerRetiresStorage() throws {
+        let fixture = JoinedMetadataUiController()
+        defer { XCTAssertNoThrow(try fixture.retire()) }
+        // Match the real UI test sequence, using the real simulator keychain
+        // and fixture-private file. Do not substitute a mocked session.
+        XCTAssertEqual(try fixture.seed().map(\.name), ["Synthetic fixture alpha"])
+        XCTAssertTrue(try fixture.expire().isEmpty)
+        XCTAssertEqual(try fixture.seed().map(\.name), ["Synthetic fixture alpha"])
+        XCTAssertTrue(try fixture.switchAccount().isEmpty)
+        XCTAssertEqual(try fixture.seed().map(\.name), ["Synthetic fixture beta"])
+        XCTAssertTrue(try fixture.retire().isEmpty)
+        XCTAssertEqual(try fixture.seed().map(\.name), ["Synthetic fixture beta"])
+        XCTAssertTrue(try fixture.retire().isEmpty)
+    }
+#endif
     @MainActor func testEncryptedSlotAndColdRestartRetireKey() throws {
         let memory = Memory(), session = JoinedRoomMetadataSession(storage: memory)
         try seed(session)

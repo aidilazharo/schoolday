@@ -399,6 +399,31 @@ class NativePilotScope(unittest.TestCase):
             app.set(ANDROID_ATTRIBUTE+'requestLegacyExternalStorage','true')
             self.assertIn('requestLegacyExternalStorage',run().stderr)
 
+    def test_ios_joined_metadata_fixture_is_simulator_debug_only(self):
+        fixture=(IOS/'JoinedMetadataUiFixture.swift').read_text()
+        app=(IOS/'SchooldayApp.swift').read_text()
+        self.assertTrue(fixture.startswith("#if DEBUG && targetEnvironment(simulator)\n"))
+        self.assertTrue(fixture.rstrip().endswith("#endif"))
+        self.assertIn("DeviceJoinedMetadataStorage(fixtureNamespace: UUID())",fixture)
+        self.assertIn("OfflineJoinedRoomsView(rows: rows)",fixture)
+        self.assertNotIn("URLSession",fixture)
+        self.assertNotIn("LiveSchooldayView",fixture)
+        self.assertRegex(app,r'#if DEBUG && targetEnvironment\(simulator\)\s+WindowGroup\s*\{\s*if ProcessInfo.processInfo.arguments.contains\("--schoolday-metadata-ui-fixture"\)')
+        project=(IOS.parent/'project.yml').read_text()
+        self.assertIn("SchooldayMetadataUITests:\n    type: bundle.ui-testing",project)
+        self.assertIn("targets: [SchooldayTests, SchooldayMetadataUITests]",project)
+        self.assertIn("targets: [SchooldayStoreUITests]",project)
+        tests=(IOS.parent/'SchooldayMetadataUITests/JoinedMetadataNavigationTests.swift').read_text()
+        self.assertIn('XCUIDevice.shared.press(.home)',tests)
+        self.assertIn('XCUIApplication(bundleIdentifier: "com.apple.Preferences")',tests)
+        self.assertIn('settings.wait(for: .runningForeground',tests)
+        self.assertIn('if next == .background, erased { backgroundRetirements += 1 }',fixture)
+        self.assertIn('XCTAssertGreaterThan(try XCTUnwrap(Int(after[1])), count',tests)
+        self.assertIn('XCTAssertEqual(String(after[0]), instance',tests)
+        self.assertIn('app.activate()',tests)
+        self.assertIn('app.launchArguments',tests)
+        self.assertIn('app.textFields',tests)
+
     def test_ios_release_entitlements_exclude_deferred_device_controls(self):
         directory=IOS.parent
         entitlements=sorted(directory.rglob('*.entitlements'))

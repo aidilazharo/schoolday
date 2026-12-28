@@ -5,7 +5,19 @@ import UserNotifications
 @main
 struct SchooldayApp: App {
     @UIApplicationDelegateAdaptor(SchooldayPushDelegate.self) private var pushDelegate
-    var body: some Scene { WindowGroup { LiveSchooldayView().modifier(StoreUpdateNotice()) } }
+    var body: some Scene {
+#if DEBUG && targetEnvironment(simulator)
+        WindowGroup {
+            if ProcessInfo.processInfo.arguments.contains("--schoolday-metadata-ui-fixture") {
+                JoinedMetadataUiFixture()
+            } else {
+                LiveSchooldayView().modifier(StoreUpdateNotice())
+            }
+        }
+#else
+        WindowGroup { LiveSchooldayView().modifier(StoreUpdateNotice()) }
+#endif
+    }
 }
 
 private struct StoreUpdateNotice: ViewModifier {
