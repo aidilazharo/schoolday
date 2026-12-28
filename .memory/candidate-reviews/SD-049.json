@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "taskId": "SD-049",
+  "reviewedBase": "b7efb2bafd189a6e5caef975987dd1b2b581f4b7",
+  "changes": {
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "7c04285e3a041b828255be9f5503d0c9975def1b"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "eff2590fe83c29e9f4c1caea53c5f128219babf6"
+      }
+    },
+    "apps/ios/Schoolday/SchooldayNavigationChrome.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "2a715d57b01e630609f54989fc119117fbcc2ba6"
+      }
+    },
+    "apps/ios/SchooldayTests/SchooldayNavigationChromeTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "2bd21acecae154fbb7b50ebb834d07523d74e709"
+      }
+    },
+    "docs/native-design-system.md": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "9213e73e2ef67fc3a8a5941c34b3a442f775e3e3"
+      }
+    }
+  }
+}
