@@ -45,7 +45,7 @@ import java.util.UUID
  val g=games.firstOrNull{it.optString("id")==selected}
  Column(modifier.fillMaxWidth().verticalScroll(rememberScrollState()).padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){
    Row(Modifier.fillMaxWidth().background(Color(0xFF1F335C),RoundedCornerShape(18.dp)).padding(18.dp),verticalAlignment=Alignment.CenterVertically){Column(Modifier.weight(1f)){Text(if(newGamesAllowed)"Tic-tac-toe" else "Existing Tic-tac-toe games",style=MaterialTheme.typography.headlineSmall,color=Color.White,fontWeight=FontWeight.Bold);Text(if(newGamesAllowed)"Challenge a friend" else "Finish matches or review results",color=Color.White)};Column(horizontalAlignment=Alignment.CenterHorizontally){Text(balance?.toString()?:"—",color=Color.White,fontSize=25.sp,fontWeight=FontWeight.Bold);Text("Activity pts",color=Color.White,fontSize=12.sp)}}
-   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Win +1",color=Color(0xFF16803D));Text("Draw 0");Text("Lose −1",color=MaterialTheme.colorScheme.error)}
+   Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween){Text("Win +1",color=MaterialTheme.colorScheme.tertiary);Text("Draw 0");Text("Lose −1",color=MaterialTheme.colorScheme.error)}
    Text("Activity points only. Purchased credits are never used.",style=MaterialTheme.typography.bodySmall)
    if(newGamesAllowed)Button(enabled=!busy,onClick={if(pendingCreate.isEmpty())pendingCreate=UUID.randomUUID().toString();act("create",pendingCreate)}){Text("Create game")}
    OutlinedTextField(code,{code=it},label={Text("Invitation code")},singleLine=true,modifier=Modifier.fillMaxWidth())

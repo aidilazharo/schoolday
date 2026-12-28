@@ -511,7 +511,7 @@ import java.util.UUID
             Text("Activity points: "+(activityPoints?.toString()?:"—"))
             OutlinedButton(onClick={act{try{LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}catch(e:LiveHttpError){if(e.status!=401)throw e};reset()}},enabled=!busy){Text("Sign out")}
             HorizontalDivider()
-            Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=Color(0xFFF7F7F7))){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){LivePayments(token=s.token)}}
+            Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainer)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){LivePayments(token=s.token)}}
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("About Schoolday",style=MaterialTheme.typography.titleMedium);TextButton(onClick={page="VersionUpdates"},modifier=Modifier.fillMaxWidth()){Text("Version",Modifier.weight(1f));Text(BuildConfig.VERSION_NAME+" ›")};HorizontalDivider();TextButton(onClick={page="Credits"},modifier=Modifier.fillMaxWidth()){Text("Credits",Modifier.weight(1f));Text("›")}}}
             }
             if(page=="Private"){
@@ -782,7 +782,7 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
 }
 
 
-/** Outline icons share the live navigation's visual grammar. Selection changes weight, not a container. */
+/** Outline icons share the live navigation's visual grammar. Selection uses Material 3’s indicator and icon weight. */
 @Composable private fun LiveNavigationIcon(name:String,selected:Boolean){
     val data=when(name){
         "Connect"->"M4 4H14Q16 4 16 6V11Q16 13 14 13H8L4 17V13H3V6Q3 4 4 4ZM19 9H20Q22 9 22 11V17H20V21L16 17H12Q10 17 10 15"
@@ -791,7 +791,7 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
         else->"M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8ZM4 21V20A8 8 0 0 1 20 20V21"
     }
     val path=remember(data){PathParser().parsePathString(data).toPath()}
-    val ink=Color.Black
+    val ink=LocalContentColor.current
     Canvas(Modifier.size(24.dp)){
         scale(size.width/24f,size.height/24f,pivot=Offset.Zero){
             drawPath(path,ink,style=Stroke(width=if(selected)2.6f else 1.6f,cap=StrokeCap.Round,join=StrokeJoin.Round))
@@ -947,30 +947,30 @@ internal fun SignedInSubmenu(
     onDestination: (String, String) -> Unit
 ) {
         if(activeSession!=null)submenuCategory?.let{category->
-            ModalBottomSheet(onDismissRequest={onCategory(null)},containerColor=Color.White,contentColor=Color.Black,contentWindowInsets={WindowInsets.safeDrawing}){
-                val menuButtonColors=ButtonDefaults.textButtonColors(contentColor=Color.Black,disabledContentColor=Color.Black.copy(alpha=.38f))
+            ModalBottomSheet(onDismissRequest={onCategory(null)},containerColor=MaterialTheme.colorScheme.surfaceContainerLow,contentColor=MaterialTheme.colorScheme.onSurface,contentWindowInsets={WindowInsets.safeDrawing}){
+                val menuButtonColors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.onSurface)
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                    Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge,color=Color.Black);TextButton(onClick={onCategory(null)},colors=menuButtonColors){Text("Close")}}
+                    Row(Modifier.padding(horizontal=20.dp),verticalAlignment=Alignment.CenterVertically){Text(ModuleNavigation.label(category,"en"),modifier=Modifier.weight(1f).semantics{heading()},style=MaterialTheme.typography.titleLarge,color=MaterialTheme.colorScheme.onSurface);TextButton(onClick={onCategory(null)},colors=menuButtonColors){Text("Close")}}
                     fun choose(destination:String){if(!LivePilotNavigation.allows(destination))return;onDestination(category,destination)}
                     val menuScroll = key(category) { rememberScrollState() }
                     Column(Modifier.weight(1f,fill=false).heightIn(max=440.dp).verticalScroll(menuScroll).padding(horizontal=20.dp),verticalArrangement=Arrangement.spacedBy(4.dp)){
-                        if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=menuButtonColors){ModuleIcon("Achievements",Color.Black);Spacer(Modifier.width(12.dp));Text("Top 10 rankings",modifier=Modifier.weight(1f))}
+                        if(category=="Achievements")TextButton(onClick={choose("Rankings")},modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=menuButtonColors){ModuleIcon("Achievements",LocalContentColor.current);Spacer(Modifier.width(12.dp));Text("Top 10 rankings",modifier=Modifier.weight(1f))}
                         SchoolModules.destinations(category,"",false,age=18).filter{category!="Connect"||it.id !in listOf("Institutions","Private")}.forEach{m->
                             val available=LivePilotNavigation.allows(m.id)
                             TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=menuButtonColors){
-                                ModuleIcon(m.id,Color.Black.copy(alpha=if(available)1f else .38f));Spacer(Modifier.width(12.dp))
+                                ModuleIcon(m.id,LocalContentColor.current);Spacer(Modifier.width(12.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(ModuleNavigation.label(m.id,"en"))
-                                    Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=Color.DarkGray)
+                                    Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=if(available)MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current)
                                 }
                             }
                         }
                     }
-                    HorizontalDivider(color=Color(0xFFE5E5E5))
-                    NavigationBar(containerColor=Color.White,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0),tonalElevation=0.dp){
+                    HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+                    NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets(0,0,0,0)){
                         listOf("Connect","Learn","Achievements","Me").forEach{name->
                             val selected=category==name
-                            NavigationBarItem(selected=selected,onClick={if(!busy)onCategory(name)},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
+                            NavigationBarItem(selected=selected,onClick={if(!busy)onCategory(name)},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy)
                         }
                     }
                 }
@@ -995,11 +995,11 @@ internal fun ColumnScope.SignedInShell(
     }
     SignedInSubmenu(activeSession, submenuCategory, busy, onCategory, onDestination)
     if(activeSession!=null&&!(page=="Chats"&&groupThreadOpen)){
-        HorizontalDivider(color=Color(0xFFE5E5E5))
-        NavigationBar(containerColor=Color.White,contentColor=Color.Black,windowInsets=WindowInsets(0,0,0,0),tonalElevation=0.dp){
+        HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
+        NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets(0,0,0,0)){
             listOf("Connect","Learn","Achievements","Me").forEach{name->
                 val selected=menuCategory==name
-                NavigationBarItem(selected=selected,onClick={if(!busy){onCategory(name)}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy,colors=NavigationBarItemDefaults.colors(selectedIconColor=Color.Black,selectedTextColor=Color.Black,unselectedIconColor=Color.Black,unselectedTextColor=Color.Black,indicatorColor=Color.Transparent))
+                NavigationBarItem(selected=selected,onClick={if(!busy){onCategory(name)}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy)
             }
         }
     }
