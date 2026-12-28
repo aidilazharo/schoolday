@@ -1,0 +1,297 @@
+{
+  "schema": 1,
+  "taskId": "SD-093",
+  "reviewedBase": "1c0696436ef8057a755ae8dbea0bd55a632f9ba1",
+  "changes": {
+    "apps/android/app/src/androidTest/java/com/schoolday/app/WorldLabInstrumentation.java": {
+      "before": {
+        "mode": "100644",
+        "blob": "614c17efabcd8c3a9453eb2197619d71ea87c0cd"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "1a44480a9b2ab9a79528aca145de6284671babdd"
+      }
+    },
+    "apps/android/app/src/debug/java/com/schoolday/app/GamesFixtureActivity.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "040a46d54e07c4972ffc71715cf8fde42c40f4bf"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "8a355898326bfea5d4730e9cf07e7da9bef18f0f"
+      }
+    },
+    "apps/android/app/src/debug/java/com/schoolday/app/SyntheticWorldEndpoint.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "05d97dce7f90ea0f0e40158f404578eaa3d478b1"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "7f0874d95700a421ada84a344bb2ccd777348212"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e10e9af4ed9c6771f7c6134da10cbb786bfd5729"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/OfflineWorldActivity.java": {
+      "before": {
+        "mode": "100644",
+        "blob": "afea0081b2e7b2ce8b9b63c558e34748ea87cd21"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "45f8304e423f6fe464bba53aadf7c7fbe2878340"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/WorldGrant.java": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "2bcd47ae9efa069c93c87040a2cf4717ff33deaa"
+      }
+    },
+    "apps/api/migrations/035-world-safety.sql": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "1784d5b120f17161fdb222b2a03e3affc96351ac"
+      }
+    },
+    "apps/api/package.json": {
+      "before": {
+        "mode": "100644",
+        "blob": "b85a310ffa5669194e2ffcf205a4241482120f9d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "3472a4cd7f6617db50066bb62850904c7c02797e"
+      }
+    },
+    "apps/api/src/accounts.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "2729013bb589954d38deb65b0305093a6d3d5d94"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "f5ce5c2d200be7790e33a49e95c962902aeb2f47"
+      }
+    },
+    "apps/api/src/world-safety.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "105562e9cb7521e03dcd0e454ffd53e503c3649f"
+      }
+    },
+    "apps/api/tests/world-safety.integration.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "72908d6c0dfc35a49b0a9b7baa84db611c0bc0f6"
+      }
+    },
+    "apps/app/scripts/check-games-eligibility.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "ae9155899c986b24456036d50b12686a7ccd5ae3"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "594af6abfb37064ef5b9f20cac75f7e76531d275"
+      }
+    },
+    "apps/app/scripts/check-live-world.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "a191b197cc4687af895fd07d5ee544d1c8a80472"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "15eb558116b8aafef3a119035a2f3d04718e7209"
+      }
+    },
+    "apps/app/scripts/check-world-controls.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "399e2f56b2c67b30f4155636a81176080ec4d382"
+      }
+    },
+    "apps/app/scripts/check-world-ios-document.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "c0648997f09d42c2d2e6c97e8b4113200bd96798"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "f16298e71ae433f67a0239e030439c7c85f9f18d"
+      }
+    },
+    "apps/app/src/BlockBridge.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "2c1753db2d25c099cda468c6b0ce5e455884c2e8"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "0fdc4c957ed747bc10e6a3bb91a952e97f87111b"
+      }
+    },
+    "apps/app/src/CampusRelayGame.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "2c76302ae2cfbb9dc4180858d3402568b9f03e7f"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "3bf4054e177c40a6bc1bb293264a85001f8e5890"
+      }
+    },
+    "apps/app/src/CourtDrill.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "61ce7186b7198daf4ecee98645acd49a08addb3d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c455454f3f58449698812a571f79dae669857662"
+      }
+    },
+    "apps/app/src/Games.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "a2d9d813ca7bd52e9c220332863f6cf2bd425788"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b485d29323aef1a415a0c2b96825ce5e78404f07"
+      }
+    },
+    "apps/app/src/LiveTicTacToe.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "d40a3fe4e294e09163c6e97c2137ae14d60e57d8"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "3532ec301bfb2a4d26cc3ff647eeef37667524f3"
+      }
+    },
+    "apps/app/src/RainTrailGame.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "2664f8bc32f40e495686c4240c6537d3c1a22228"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "536a700df9a4e13fe4d14f211d453aec1e49cc48"
+      }
+    },
+    "apps/app/src/World.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "428fe0162b28820cb9f53a63b08f82e651edec37"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b96622a189708b75c3995d9e168c4ce0708f659c"
+      }
+    },
+    "apps/app/src/WorldAccess.tsx": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "875f2055b6a4b40c5b4583468f39ebc75ee4d2e3"
+      }
+    },
+    "apps/app/src/worldSessionStorage.ts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "59fd19b5122cf682b9e52e0c1864fb8db525467c"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "16b2373e5b9ac1312a89e00f080ce00641f1bf32"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "7c04285e3a041b828255be9f5503d0c9975def1b"
+      }
+    },
+    "apps/ios/Schoolday/OfflineWorldView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "ba2fb5eb46b306ebc7e026a40b41797bc87b9f12"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "0fc53742564746022858aaa5699c5b3cb21bb166"
+      }
+    },
+    "apps/ios/SchooldayTests/OfflineWorldTests.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "62a81aaa8aa050cf2197d166da8776561faf5aea"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2a95f8f12aa45092ba9df7416eb8aa876f4fe218"
+      }
+    },
+    "apps/signalling/games.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "2167082453c3dacf5e69e98c2e41c15bcf31e729"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "41f4a5587334278f0efc2eecc544e85504109516"
+      }
+    },
+    "apps/signalling/tests/games.test.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "0cb33fe368b8bc11fa4e0087c19280da39cf0bb8"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "5001db04b144f540d2be68f32bddd7d09ffb94f0"
+      }
+    },
+    "apps/world-test/checkpoint.js": {
+      "before": {
+        "mode": "100644",
+        "blob": "d049a91ce0fd4315fa5eb0203ce885a1687c4400"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "ff78985ae318058f86527349b7bc10d8f1705f0a"
+      }
+    },
+    "database/postgresql/migrations/035-world-safety.sql": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "1784d5b120f17161fdb222b2a03e3affc96351ac"
+      }
+    },
+    "scripts/fixtures/WorldGrantCheck.java": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "9d578a3be8ddd7adebd8e1df9d360f5b47f1ba54"
+      }
+    }
+  }
+}
