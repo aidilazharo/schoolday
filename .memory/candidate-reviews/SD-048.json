@@ -1,0 +1,81 @@
+{
+  "schema": 1,
+  "taskId": "SD-048",
+  "reviewedBase": "66ac5fae2db6f62024052643b66194a5ba1d0508",
+  "changes": {
+    "apps/android/app/src/main/java/com/schoolday/app/GroupAvatar.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "687b036fbece8cb21263f40cc74e7db0e85d1361"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "7ebab15e53048a6c21c3a6b1f4da2fde1aa55524"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/InstitutionRooms.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "4583bfae14acc9626d6a41914084be853aef6fcf"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "461a5874a23ceca2917a135c16ce49ad22678eaf"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveAwards.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "cec9fe53ccb8c4ff1c38fc8629b4b0164230c652"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "ded1d205768f361e5733fa5e70db114e51e55d64"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "e10e9af4ed9c6771f7c6134da10cbb786bfd5729"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2987fe9363169bbb4f6c7d774c59d12f0ff9714c"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveTicTacToe.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "b9d7c42be1244e26dc2c659448f5d25f4f870008"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b481f6059360030a9b3acc4db6f24672ba417f99"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/MainActivity.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "85454204c54c7135e813509ad1cb2e7fb95052a2"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c51301c895645a6c8ee9834ad24ea38d3f82c513"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/SchooldayTheme.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "8f0cdf51e38c7d38ad828081a309a787d71167ae"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/SchooldayThemeTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "a8cd6a28a0bc4ffd2d2196989b95ff4382253ea7"
+      }
+    }
+  }
+}
