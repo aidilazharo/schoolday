@@ -90,10 +90,13 @@ internal object LiveTransport {
             val status=con.responseCode
             // Once an authenticated metadata/list response has an HTTP status,
             // even an unreadable error body must not look like transport loss.
-            if(expectedAccount!=null&&(path=="/v1/rooms/list"||path=="/v1/rooms/joined-metadata/sync")&&status !in 200..299)throw LiveHttpError(status,"Room access unavailable")
-            val stream=if(status in 200..299)con.inputStream else con.errorStream
-            val v=if(path=="/v1/rooms/joined-metadata/sync")checkNotNull(stream).use{JoinedMetadataTransport.readGrant(it)}
-            else JSONObject(stream?.bufferedReader(Charsets.UTF_8)?.use{it.readText()} ?: "{}")
+            val metadata=path=="/v1/rooms/joined-metadata/sync"
+            if((metadata||expectedAccount!=null&&path=="/v1/rooms/list")&&status !in 200..299)throw LiveHttpError(status,"Room access unavailable")
+            val v=if(metadata)JoinedMetadataTransport.readGrant { con.inputStream }
+            else {
+                val stream=if(status in 200..299)con.inputStream else con.errorStream
+                JSONObject(stream?.bufferedReader(Charsets.UTF_8)?.use{it.readText()} ?: "{}")
+            }
             if(status !in 200..299)throw LiveHttpError(status,v.optString("error","Request failed"))
             v
         }finally{con.disconnect()}
