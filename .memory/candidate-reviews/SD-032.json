@@ -1,0 +1,82 @@
+{
+  "schema": 1,
+  "taskId": "SD-032",
+  "reviewedBase": "55d0123923f445c10f1934f3b477c176cf69e482",
+  "changes": {
+    ".github/workflows/publish-android.yml": {
+      "before": {
+        "mode": "100644",
+        "blob": "84404fea0391e9872efeee1d28edd5528799e585"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "6a013b14934fe53c23e46d53e084a197df864869"
+      }
+    },
+    "apps/android/app/build.gradle.kts": {
+      "before": {
+        "mode": "100644",
+        "blob": "b25b334e93cc90f7f345703f2c7d076d9b5a6c07"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "5d53e61d0750b25e140c5e2391351e9f21c58c91"
+      }
+    },
+    "apps/android/app/proguard-rules.pro": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "f84344fd5aa6ac9303cc2b642b36f2b646f2b167"
+      }
+    },
+    "apps/android/app/src/main/res/raw/com.schoolday.app.keep.xml": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "521f12035116c7dd9b6fcdb97ebdc41f6f44c3d0"
+      }
+    },
+    "docs/android-play-release.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "ae89de1516ee38c3a7eb968ed28852b0c47bfcfa"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "6dfd549b38d9d93a7a350ee491b6ac283d8c6108"
+      }
+    },
+    "scripts/check-android-release-metadata.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "2482e015d7e154f456e13d22f2cac8c58d53fd89"
+      }
+    },
+    "scripts/test-android-optimized-release.sh": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "22081e1aac6a9c4379ad1683d35c4d4580b62d31"
+      }
+    },
+    "scripts/test-android-release-metadata.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "d711b3d21a9dcc773651bdcd644da9d9d7b18ff7"
+      }
+    },
+    "scripts/test-world-emulator.sh": {
+      "before": {
+        "mode": "100644",
+        "blob": "f243cba619c182908c89f89ce983a66c4e364adc"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "bb68a72449fcbf17c94fecb8ad86d56237b6693a"
+      }
+    }
+  }
+}
