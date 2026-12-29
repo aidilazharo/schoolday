@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "taskId": "SD-102",
+  "reviewedBase": "5614d8053527279572372d120cd0d0f09dd1bae2",
+  "changes": {
+    "apps/android/app/src/main/java/com/schoolday/app/InstitutionRooms.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "461a5874a23ceca2917a135c16ce49ad22678eaf"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "51f87718f26f8b75a86f93727ba01dbf553dc766"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "2987fe9363169bbb4f6c7d774c59d12f0ff9714c"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "8a199d850ba6d4aed18cf7e410e0ce756c122604"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/LiveTransport.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "6414bf86b6e5ddc77c68de1de5c2e72ca5ad4b13"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "fa10c37b6b5aa79b7e90942a9ea05a5675f65849"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/UploadWriteProgress.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "82e8d0ef79db8c1591bbd9b74f2392d919ae2086"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/UploadWriteProgressTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "1b4ed472d1b518e497a43bf3f28641974b02046a"
+      }
+    },
+    "apps/ios/LiveActivityShared/SchooldayActivityAttributes.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "092b01719171c7a95c6a0033303dc51b67c4a1a1"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "300bca0cc62258d9f83a4470f5e8578c8909f715"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "30966f40b87d466a1f8558c950f1c37181f4ce1c"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "88d0833b7fb69a53c975aa7859dce126dadfa180"
+      }
+    },
+    "apps/ios/Schoolday/MediaUploadProgress.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "c079153d2dc2faa86a791d9eee173900905fd33d"
+      }
+    },
+    "apps/ios/Schoolday/SchooldayLiveActivities.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "ef9d9f36ce6343489c2088e826253d8cebb850b3"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "f49236bef7502eb60eccaceadd9bbd9aa37c6433"
+      }
+    },
+    "apps/ios/SchooldayTests/MediaUploadProgressTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "856d82c98d356cb9dbea1563ad6da6a7650f3993"
+      }
+    },
+    "docs/sd-102-upload-progress.md": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "fae75e52bcda823618f682be1e754fb2c60af31f"
+      }
+    }
+  }
+}
