@@ -1,0 +1,102 @@
+{
+  "schema": 1,
+  "taskId": "SD-074",
+  "reviewedBase": "8c9d991e3651d9c79a92e57ad12ed69c384cc577",
+  "changes": {
+    "apps/android/app/src/androidTest/java/com/schoolday/app/WorldLabInstrumentation.java": {
+      "before": {
+        "mode": "100644",
+        "blob": "ff6d3df82ffea2121832e94662b96dd7f1643985"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "e42c6d4e5c4064d882343d7a3727b65c82a66e98"
+      }
+    },
+    "apps/android/app/src/debug/java/com/schoolday/app/GamesFixtureActivity.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "6d5b7dcd80046d04efbb914a2c2fbfd5613e0173"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b3511fe74d9d6efc9ac70500096f3ddba7fb671d"
+      }
+    },
+    "apps/android/app/src/debug/java/com/schoolday/app/PublicCatalogueRestartDeviceFixture.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "e8a892452cbac613a9ab4a1cf89ffb0c2faa77e4"
+      }
+    },
+    "apps/android/app/src/debug/java/com/schoolday/app/SyntheticWorldEndpoint.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "05d97dce7f90ea0f0e40158f404578eaa3d478b1"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "bac18df8bf8f9cc1f5f87a4f85b8d8d2ec74bcf9"
+      }
+    },
+    "apps/ios/Schoolday/PublicCatalogueRestartFixture.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "bd6b4b6354df2195f2711f755c65f398577a0675"
+      }
+    },
+    "apps/ios/Schoolday/SchooldayApp.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "188c1747eeb553e793e0885a0ced7fb56ef6bcfc"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2cb0982bec2aabe34f4ad06d00cd3587ee542fc6"
+      }
+    },
+    "apps/ios/SchooldayMetadataUITests/PublicCatalogueRestartTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "e4d87104d5b3e918c71af8f59bcecb95e8fde0fa"
+      }
+    },
+    "docs/sd-074-native-catalogue-restart.md": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "bf50008739edccedccbaac653ed19b3e02ff3f45"
+      }
+    },
+    "scripts/test-android-catalogue-restart.sh": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "e9ec8a721a128c9ebd20c85010cd24e7b06f5e81"
+      }
+    },
+    "scripts/test-world-emulator-readiness.py": {
+      "before": {
+        "mode": "100644",
+        "blob": "0e9d771f4d149e104ccaf3f142cbb9ebdea8df5a"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "9425384d891f6ec3a541161c70437d42d174d7cc"
+      }
+    },
+    "scripts/test-world-emulator.sh": {
+      "before": {
+        "mode": "100644",
+        "blob": "bb68a72449fcbf17c94fecb8ad86d56237b6693a"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "57df169f2467d5e6ee70ea28cb234a483365e5b6"
+      }
+    }
+  }
+}
