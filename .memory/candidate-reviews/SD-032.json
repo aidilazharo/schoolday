@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-032",
-  "reviewedBase": "55d0123923f445c10f1934f3b477c176cf69e482",
+  "reviewedBase": "3a5d5892cc4d33d5aedb43de4472932de03cbada",
   "changes": {
     ".github/workflows/publish-android.yml": {
       "before": {
@@ -30,7 +30,7 @@
         "blob": "f84344fd5aa6ac9303cc2b642b36f2b646f2b167"
       }
     },
-    "apps/android/app/src/main/res/raw/com.schoolday.app.keep.xml": {
+    "apps/android/app/src/main/res/raw/schoolday_release_keep.xml": {
       "before": null,
       "after": {
         "mode": "100644",
