@@ -10,6 +10,7 @@ import SwiftUI
     private let focusOwner = UUID()
     private var focusExpiry: Task<Void, Never>?
     private var active: [Kind: Activity<Attributes>] = [:]
+    private var updateRevision: [Kind: UUID] = [:]
     private var prepared = false
 
     var available: Bool {
@@ -44,9 +45,24 @@ import SwiftUI
             active[kind] = try Activity.request(attributes: Attributes(kind: kind, owner: owner, started: Date()), content: content, pushType: nil)
         } catch { /* Optional: never block learning or uploads. */ }
     }
+    // Update only the still-active matching upload. A late network callback
+    // must not recreate a Live Activity after logout or upload retirement.
+    func updateExisting(_ kind: Kind, owner: UUID, state: State) {
+        guard let activity = active[kind], activity.attributes.owner == owner,
+              activity.activityState == .active || activity.activityState == .stale else { return }
+        if activity.content.state == state && activity.activityState != .stale { return }
+        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(120), relevanceScore: 40)
+        let revision = UUID()
+        updateRevision[kind] = revision
+        Task {
+            guard active[kind]?.id == activity.id, updateRevision[kind] == revision else { return }
+            await activity.update(content)
+        }
+    }
     func finish(_ kind: Kind, owner: UUID) {
         guard let activity = active[kind], activity.attributes.owner == owner else { return }
         active[kind] = nil
+        updateRevision[kind] = nil
         Task { await activity.end(nil, dismissalPolicy: .immediate) }
     }
     func startFocus(minutes: Int) {

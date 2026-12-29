@@ -489,7 +489,7 @@ struct LiveSchooldayView: View {
                     if page == "Profile" {
                     Section {
                         VStack(spacing:9){
-                            ProfileAvatarView(token:session.token)
+                            ProfileAvatarView(token:session.token).id(session.token)
                             Text(session.user.fullName.uppercased()).font(.title2.bold()).multilineTextAlignment(.center)
                             Text(session.user.email).font(.subheadline).foregroundStyle(.secondary).textSelection(.enabled)
                             if let learningBalance{Label(String(learningBalance)+" activity points",systemImage:"star.circle").font(.caption.weight(.semibold)).padding(.horizontal,12).padding(.vertical,7).background(.quaternary,in:Capsule())}
@@ -1480,6 +1480,9 @@ private struct LiveInstitutionThread:View {
     @State private var previewVideoType="video/mp4"
     @State private var mediaQueue:[LiveMediaOutbox.Entry]=[]
     @State private var syncingMediaID:String?
+    @State private var mediaUploadOwner:UUID?
+    @State private var mediaUploadObserver:MediaUploadObserver?
+    @State private var mediaUploadProgress:MediaUploadProgress?
     @State private var videoSendEnabled=false
     @State private var photoTypes:[String:String]=[:]
     @State private var attachmentLabel=""
@@ -1653,7 +1656,14 @@ private struct LiveInstitutionThread:View {
                                     }
                                     if !entry.caption.isEmpty{Text(entry.caption).foregroundStyle(.black)}
                                     HStack(spacing:5){
-                                        if syncingMediaID==entry.id{ProgressView().controlSize(.small).accessibilityLabel("Uploading")}
+                                        if syncingMediaID==entry.id{
+                                            if let progress=mediaUploadProgress {
+                                                VStack(alignment:.leading,spacing:2){
+                                                    ProgressView(value:progress.fraction).accessibilityLabel(progress.label)
+                                                    Text(progress.label).font(.caption2)
+                                                }
+                                            }else{ProgressView().controlSize(.small).accessibilityLabel("Processing attachment")}
+                                        }
                                         else{Image(systemName:entry.failure != nil ? "exclamationmark.circle":entry.accepted ? "checkmark":"clock").accessibilityLabel(entry.failure ?? (entry.accepted ? "Sent":"Pending"))}
                                         if syncingMediaID != entry.id && !entry.accepted{
                                             Button{do{try LiveMediaOutbox.remove(entry,token,room.id);mediaQueue=LiveMediaOutbox.load(token,room.id)}catch{attachmentError="Could not cancel attachment."}}label:{Image(systemName:"xmark.circle.fill").frame(minWidth:44,minHeight:44)}.accessibilityLabel("Cancel pending attachment").buttonStyle(.plain)
@@ -1723,13 +1733,13 @@ private struct LiveInstitutionThread:View {
         }
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
-        .onChange(of: token){ _, _ in showSafety=false; cancelAttachmentPickers() }
-        .onChange(of: room.id){ _, _ in showSafety=false; cancelAttachmentPickers() }
+        .onChange(of: token){ _, _ in showSafety=false; cancelAttachmentPickers(); retireMediaProgress() }
+        .onChange(of: room.id){ _, _ in showSafety=false; cancelAttachmentPickers(); retireMediaProgress() }
         .sheet(isPresented:$showSafety){RoomSafetyView(room:room,token:token,messages:visibleMessages).id(room.id+room.role)}
-        .onDisappear { cancelAttachmentPickers() }
-        .onChange(of: room.canPost) { _, allowed in if !allowed { cancelAttachmentPickers() } }
+        .onDisappear { cancelAttachmentPickers(); retireMediaProgress() }
+        .onChange(of: room.canPost) { _, allowed in if !allowed { cancelAttachmentPickers(); retireMediaProgress() } }
         .onChange(of: accessDenied) { _, denied in
-            if denied { cancelAttachmentPickers() }
+            if denied { cancelAttachmentPickers(); retireMediaProgress() }
         }
         .sheet(isPresented:$showCamera){
             let revision=cameraPickerRevision
@@ -1897,37 +1907,62 @@ private struct LiveInstitutionThread:View {
             clearAttachment();draft=""
         }catch{attachmentError="Unable to save media. Maximum five queued items per group, 10 MB each. Check device storage."}
     }
+    @MainActor private func retireMediaProgress(){
+        mediaUploadObserver?.finish();mediaUploadObserver=nil;mediaUploadProgress=nil
+        if let owner=mediaUploadOwner{SchooldayLiveActivities.shared.finish(.upload,owner:owner)}
+        mediaUploadOwner=nil;syncingMediaID=nil
+    }
     @MainActor private func syncQueuedMedia() async{
         guard !busy,online,!accessDenied,room.canPost,syncingMediaID==nil,photoTestEnabled,
               var entry=mediaQueue.first(where:{!$0.accepted && $0.failure==nil && $0.nextAttempt<=Date() && (!$0.isVideo || videoSendEnabled)}) else{return}
         let activityOwner=UUID()
-        SchooldayLiveActivities.shared.show(.upload,owner:activityOwner,state:.init(completed:0,total:3,status:"Uploading"))
-        syncingMediaID=entry.id;defer{SchooldayLiveActivities.shared.finish(.upload,owner:activityOwner);syncingMediaID=nil;mediaQueue=LiveMediaOutbox.load(token,room.id)}
+        let entryID=entry.id
+        mediaUploadOwner=activityOwner;syncingMediaID=entryID
+        SchooldayLiveActivities.shared.show(.upload,owner:activityOwner,state:.init(status:entry.uploadID==nil ? "Uploading":"Validating"))
+        defer{if mediaUploadOwner==activityOwner{retireMediaProgress();mediaQueue=LiveMediaOutbox.load(token,room.id)}}
+        func ensureCurrent() throws {
+            try Task.checkCancellation()
+            guard mediaUploadOwner==activityOwner,syncingMediaID==entryID,!accessDenied,room.canPost else{throw CancellationError()}
+        }
         do{
             if entry.uploadID==nil{
                 let bytes=try Data(contentsOf:LiveMediaOutbox.mediaURL(entry,token,room.id))
-                guard bytes.count<=10*1024*1024,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload") else{throw LiveError(text:"Unable to prepare media.",status:400)}
-                var request=URLRequest(url:url);request.httpMethod="POST";request.timeoutInterval=90;request.httpBody=bytes
+                guard !bytes.isEmpty,bytes.count<=10*1024*1024,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload") else{throw LiveError(text:"Unable to prepare media.",status:400)}
+                var request=URLRequest(url:url);request.httpMethod="POST";request.timeoutInterval=90
                 request.setValue(entry.type,forHTTPHeaderField:"Content-Type")
                 request.setValue(entry.type=="video/quicktime" ? "video.mov":entry.isVideo ? "video.mp4":entry.type=="application/pdf" ? "document.pdf":"photo.jpg",forHTTPHeaderField:"X-Schoolday-Filename")
                 request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
-                let (data,response)=try await liveNetwork.data(for:request)
+                let observer=MediaUploadObserver(total:bytes.count){progress in
+                    guard mediaUploadOwner==activityOwner,syncingMediaID==entryID,!accessDenied,room.canPost else{return}
+                    mediaUploadProgress=progress
+                    let state=progress.sent==progress.total
+                        ? SchooldayActivityAttributes.ContentState(status:"Confirming upload")
+                        : .init(completed:progress.percent,total:100,status:"Uploading")
+                    SchooldayLiveActivities.shared.updateExisting(.upload,owner:activityOwner,state:state)
+                }
+                mediaUploadObserver=observer
+                try ensureCurrent()
+                let (data,response)=try await liveNetwork.upload(for:request,from:bytes,delegate:observer)
+                observer.finish()
+                try ensureCurrent();mediaUploadObserver=nil;mediaUploadProgress=nil
                 guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode) else{throw LiveError(text:"Media upload unavailable.",status:(response as? HTTPURLResponse)?.statusCode)}
                 entry.uploadID=try JSONDecoder().decode(GroupPhotoUpload.self,from:data).id
                 try LiveMediaOutbox.save(entry,token,room.id)
             }
+            try ensureCurrent()
             guard let fileID=entry.uploadID else{return}
-            SchooldayLiveActivities.shared.show(.upload,owner:activityOwner,state:.init(completed:1,total:3,status:"Validating"))
+            SchooldayLiveActivities.shared.updateExisting(.upload,owner:activityOwner,state:.init(status:"Validating"))
             struct Scan:Decodable{let state:String;let scanStatus:String}
             let file:Scan=try await liveRequest("/v1/storage/files/"+fileID,token:token)
+            try ensureCurrent()
             if file.scanStatus=="rejected"{throw LiveError(text:"Media rejected by validation.",status:422)}
             guard file.state=="quarantined",file.scanStatus=="clean" else{entry.nextAttempt=Date().addingTimeInterval(15);try LiveMediaOutbox.save(entry,token,room.id);return}
-            SchooldayLiveActivities.shared.show(.upload,owner:activityOwner,state:.init(completed:2,total:3,status:"Sending"))
+            SchooldayLiveActivities.shared.updateExisting(.upload,owner:activityOwner,state:.init(status:"Sending"))
             let _:LiveOK=try await liveRequest(photosPath,["id":entry.id,"fileId":fileID,"text":entry.caption],token:token)
-            entry.accepted=true;try LiveMediaOutbox.save(entry,token,room.id)
+            try ensureCurrent();entry.accepted=true;try LiveMediaOutbox.save(entry,token,room.id)
             try? await refresh()
         }catch{
-            if Task.isCancelled{return}
+            if Task.isCancelled || mediaUploadOwner != activityOwner || accessDenied || !room.canPost{return}
             if let status=(error as? LiveError)?.status,[400,413,415,422].contains(status){entry.failure="Media rejected · remove and select another file"}
             else{entry.nextAttempt=Date().addingTimeInterval(30)}
             try? LiveMediaOutbox.save(entry,token,room.id)
@@ -3792,33 +3827,53 @@ private struct ProfileAvatarView:View{
     @State private var item:PhotosPickerItem?
     @State private var busy=false
     @State private var status=""
+    @State private var uploadObserver:MediaUploadObserver?
+    @State private var uploadProgress:MediaUploadProgress?
+    @State private var uploadOwner:UUID?
     private let path="/v1/auth/me/avatar"
     var body:some View{
         VStack(alignment:.center,spacing:6){
             PhotosPicker(selection:$item,matching:.images){
                 if let encoded=value?.image,let data=Data(base64Encoded:encoded),data.count<=262144,let photo=UIImage(data:data){Image(uiImage:photo).resizable().scaledToFill().frame(width:108,height:108).clipShape(Circle())}else{Image(systemName:"person.crop.circle.fill").font(.system(size:108))}
             }.overlay{if busy || value?.state=="pending"{TimelineView(.animation){context in ZStack{Circle().stroke(Color.accentColor.opacity(0.2),lineWidth:3);Circle().trim(from:0,to:0.28).stroke(Color.accentColor,style:StrokeStyle(lineWidth:3,lineCap:.round)).rotationEffect(.degrees(context.date.timeIntervalSinceReferenceDate.truncatingRemainder(dividingBy:1)*360))}.frame(width:118,height:118)}.accessibilityLabel("Profile photo processing")}}.buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true).accessibilityLabel("Change profile photo")
+            if let progress=uploadProgress,busy {
+                ProgressView(value:progress.fraction).accessibilityLabel(progress.label)
+                Text(progress.label).font(.caption2)
+            }
             PhotosPicker("Change photo",selection:$item,matching:.images).font(.caption).buttonStyle(.borderless).disabled(busy || value?.uploadEnabled != true)
             if let value,value.state != "none"{Button("Remove photo",role:.destructive){Task{await remove()}}.font(.caption).buttonStyle(.borderless).disabled(busy)}
             if value?.state=="pending"{Text("Awaiting security scan.").font(.caption2)}
             if value?.state=="rejected"{Text("Photo rejected. Choose another.").font(.caption2)}
             if !status.isEmpty{Text(status).font(.caption2)}
-        }.task(id:token){await load()}.task(id:item){if let item{await change(item)}}.task(id:value?.state){while value?.state=="pending"{do{try await Task.sleep(nanoseconds:4_000_000_000)}catch{return};if Task.isCancelled{return};await load()}}
+        }.onDisappear{retireUploadProgress()}.task(id:token){await load()}.task(id:item){if let item{await change(item)}}.task(id:value?.state){while value?.state=="pending"{do{try await Task.sleep(nanoseconds:4_000_000_000)}catch{return};if Task.isCancelled{return};await load()}}
     }
     @MainActor private func load() async{do{value=try await liveRequest(path,token:token);if value?.state=="ready"{status=""}}catch{if !Task.isCancelled{status="Avatar unavailable."}}}
+    @MainActor private func retireUploadProgress(){
+        uploadObserver?.finish();uploadObserver=nil;uploadProgress=nil;uploadOwner=nil;busy=false;item=nil
+    }
     @MainActor private func change(_ selected:PhotosPickerItem) async{
-        guard !busy,value?.uploadEnabled==true else{return};busy=true;defer{busy=false;item=nil}
+        guard !busy,value?.uploadEnabled==true else{return}
+        let owner=UUID();uploadOwner=owner;busy=true
+        defer{if uploadOwner==owner{retireUploadProgress()}}
+        func ensureCurrent() throws{try Task.checkCancellation();guard uploadOwner==owner else{throw CancellationError()}}
         do{
             guard let data=try await selected.loadTransferable(type:Data.self),data.count<=10485760,let source=CGImageSourceCreateWithData(data as CFData,nil),let thumb=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:768,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary)else{throw LiveError(text:"Select a supported photo up to 10 MB.")}
             let side=min(thumb.width,thumb.height)
             guard let square=thumb.cropping(to:CGRect(x:CGFloat(thumb.width-side)/2,y:CGFloat(thumb.height-side)/2,width:CGFloat(side),height:CGFloat(side)))else{throw LiveError(text:"Invalid photo")}
             let format=UIGraphicsImageRendererFormat();format.scale=1;format.opaque=true
             let image=UIGraphicsImageRenderer(size:CGSize(width:384,height:384),format:format).image{ctx in UIColor.white.setFill();ctx.fill(CGRect(x:0,y:0,width:384,height:384));UIImage(cgImage:square).draw(in:CGRect(x:0,y:0,width:384,height:384))}
-            guard let bytes=image.jpegData(compressionQuality:0.82),bytes.count<=262144,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload")else{throw LiveError(text:"Unable to prepare photo.")}
-            var req=URLRequest(url:url);req.httpMethod="POST";req.timeoutInterval=45;req.httpBody=bytes;req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization");req.setValue("image/jpeg",forHTTPHeaderField:"Content-Type");req.setValue("avatar.jpg",forHTTPHeaderField:"X-Schoolday-Filename")
-            let (response,meta)=try await liveNetwork.data(for:req);guard let http=meta as? HTTPURLResponse,(200..<300).contains(http.statusCode)else{throw LiveError(text:"Photo upload unavailable.")}
-            let uploaded=try JSONDecoder().decode(GroupPhotoUpload.self,from:response);let _:LiveOK=try await liveRequest(path,["action":"set","fileId":uploaded.id],token:token);await load();status=value?.state=="ready" ? "":"Photo awaiting security scan."
-        }catch{if !Task.isCancelled{status=error.localizedDescription}}
+            guard let bytes=image.jpegData(compressionQuality:0.82),!bytes.isEmpty,bytes.count<=262144,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload")else{throw LiveError(text:"Unable to prepare photo.")}
+            var req=URLRequest(url:url);req.httpMethod="POST";req.timeoutInterval=45;req.setValue("Bearer "+token,forHTTPHeaderField:"Authorization");req.setValue("image/jpeg",forHTTPHeaderField:"Content-Type");req.setValue("avatar.jpg",forHTTPHeaderField:"X-Schoolday-Filename")
+            try ensureCurrent()
+            let observer=MediaUploadObserver(total:bytes.count){progress in
+                if uploadOwner==owner{uploadProgress=progress}
+            }
+            uploadObserver=observer
+            let (response,meta)=try await liveNetwork.upload(for:req,from:bytes,delegate:observer)
+            observer.finish();try ensureCurrent();uploadObserver=nil;uploadProgress=nil
+            guard let http=meta as? HTTPURLResponse,(200..<300).contains(http.statusCode)else{throw LiveError(text:"Photo upload unavailable.")}
+            let uploaded=try JSONDecoder().decode(GroupPhotoUpload.self,from:response);let _:LiveOK=try await liveRequest(path,["action":"set","fileId":uploaded.id],token:token);try ensureCurrent();await load();try ensureCurrent();status=value?.state=="ready" ? "":"Photo awaiting security scan."
+        }catch{if !Task.isCancelled,uploadOwner==owner{status=error.localizedDescription}}
     }
     @MainActor private func remove() async{busy=true;defer{busy=false};do{let _:LiveOK=try await liveRequest(path,["action":"remove"],token:token);await load();status="Photo removed."}catch{status="Unable to remove photo."}}
 }

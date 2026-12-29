@@ -31,7 +31,7 @@ struct SchooldayActivityAttributes: ActivityAttributes {
         // Activity state can be rendered while the app is locked. Only known
         // generic copy is allowed even when restoring previously decoded state.
         private static let publicStatuses: Set<String> = [
-            "", "Studying", "Practising", "Question ready", "Uploading", "Validating", "Sending"
+            "", "Studying", "Practising", "Question ready", "Uploading", "Confirming upload", "Validating", "Sending"
         ]
         private enum CodingKeys: String, CodingKey { case completed, total, deadline, status }
         init(completed: Int = 0, total: Int = 0, deadline: Date? = nil, status: String = "") {

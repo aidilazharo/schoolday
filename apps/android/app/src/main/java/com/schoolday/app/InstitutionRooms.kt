@@ -338,13 +338,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var attachmentReading by remember(room.id,token){mutableStateOf(false)}
     var pickerOpen by remember(room.id,token){mutableStateOf(false)}
     var pickerRevision by remember(room.id,token){mutableStateOf<UUID?>(null)}
+    var attachmentUploadProgress by remember(room.id,token){mutableStateOf<UploadWriteProgress?>(null)}
     var attachmentScopeActive by remember(room.id,token){mutableStateOf(true)}
     DisposableEffect(room.id,token){onDispose{attachmentScopeActive=false;attachmentRevision=UUID.randomUUID();pickerRevision=null}}
     val postingAllowed by rememberUpdatedState(room.canPost)
     val mediaPath="/v1/rooms/"+room.id+"/photos"
     var media by remember(room.id,token){mutableStateOf<Map<String,String>>(emptyMap())}
     suspend fun loadMedia(){try{val a=LiveTransport.request(mediaPath,token=token).getJSONArray("photos");media=(0 until a.length()).associate{val item=a.getJSONObject(it);item.getString("id") to item.getString("contentType")}}catch(e:CancellationException){throw e}catch(_:Exception){media=emptyMap()}}
-    fun resetAttachment(){attachmentRevision=UUID.randomUUID();attachmentReading=false;attachmentPreview=null;attachmentBytes=null;attachmentType="";attachmentId="";uploadId="";attachmentCaption="";attachmentLabel="";attachmentError=""}
+    fun resetAttachment(){attachmentRevision=UUID.randomUUID();attachmentReading=false;attachmentUploadProgress=null;attachmentPreview=null;attachmentBytes=null;attachmentType="";attachmentId="";uploadId="";attachmentCaption="";attachmentLabel="";attachmentError=""}
     LaunchedEffect(room.canPost){if(!room.canPost){resetAttachment();pickerRevision=null}}
     fun jpeg(bitmap:Bitmap):ByteArray=java.io.ByteArrayOutputStream().use{out->require(bitmap.compress(Bitmap.CompressFormat.JPEG,85,out));out.toByteArray()}
     fun pick(uri:Uri?){
@@ -558,16 +559,27 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     val bytes=attachmentBytes?:return@Button;val type=attachmentType;val caption=draft.trim()
                     if(caption.toByteArray(Charsets.UTF_8).size>4000){attachmentError="Caption is too long.";return@Button}
                     if(attachmentId.isEmpty()){attachmentId=UUID.randomUUID().toString();attachmentCaption=caption}
-                    busy=true;attachmentError="";scope.launch{try{
-                        val ready=LiveTransport.request(mediaPath,token=token);require(ready.optBoolean("testSendEnabled")&&(!type.startsWith("video/")||ready.optBoolean("videoSendEnabled"))){"Attachment delivery is not enabled for this group."}
-                        if(uploadId.isEmpty())uploadId=LiveTransport.uploadRoomMedia(bytes,type,token)
+                    val revision=attachmentRevision
+                    fun ensureAttachmentScope(){if(!attachmentScopeActive||!postingAllowed||revision!=attachmentRevision)throw CancellationException("Attachment scope retired")}
+                    busy=true;attachmentError="";attachmentUploadProgress=null;scope.launch{try{
+                        ensureAttachmentScope()
+                        val ready=LiveTransport.request(mediaPath,token=token);ensureAttachmentScope();require(ready.optBoolean("testSendEnabled")&&(!type.startsWith("video/")||ready.optBoolean("videoSendEnabled"))){"Attachment delivery is not enabled for this group."}
+                        if(uploadId.isEmpty()){
+                            val uploaded=LiveTransport.uploadRoomMedia(bytes,type,token){progress->ensureAttachmentScope();attachmentUploadProgress=progress}
+                            ensureAttachmentScope();uploadId=uploaded;attachmentUploadProgress=null
+                        }
                         val scan=LiveTransport.request("/v1/storage/files/"+uploadId,token=token)
+                        ensureAttachmentScope()
                         require(scan.optString("scanStatus")!="rejected"){"Attachment rejected by security validation. Select another file."}
                         require(scan.optString("state")=="quarantined"&&scan.optString("scanStatus")=="clean"){"Awaiting security scan. Retry this attachment later."}
                         LiveTransport.request(mediaPath,JSONObject().put("id",attachmentId).put("fileId",uploadId).put("text",attachmentCaption),token)
-                        if(draft.trim()==attachmentCaption)draft="";resetAttachment();refresh()
-                    }catch(e:CancellationException){throw e}catch(e:Exception){attachmentError=e.message?:"Delivery not confirmed. Retry."}finally{busy=false}}
+                        ensureAttachmentScope();if(draft.trim()==attachmentCaption)draft="";resetAttachment();refresh()
+                    }catch(e:CancellationException){throw e}catch(e:Exception){if(attachmentScopeActive&&postingAllowed&&revision==attachmentRevision)attachmentError=e.message?:"Delivery not confirmed. Retry."}finally{attachmentUploadProgress=null;busy=false}}
                 }){Text(if(busy)"Sending…" else "Send attachment")}
+                attachmentUploadProgress?.takeIf{busy}?.let{progress->
+                    LinearProgressIndicator(progress={progress.fraction},modifier=Modifier.fillMaxWidth())
+                    Text(progress.label,style=MaterialTheme.typography.labelSmall)
+                }
                 TextButton(enabled=!busy,onClick={resetAttachment()},modifier=Modifier.semantics{contentDescription="Cancel attachment"}){Text("×")}
             }
         }
