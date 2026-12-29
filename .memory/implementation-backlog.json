@@ -749,7 +749,7 @@
       "area": "Security",
       "title": "Encrypted local storage and key management",
       "priority": "P0",
-      "status": "partial",
+      "status": "implemented",
       "dependsOn": [
         "SD-001",
         "SD-008",
@@ -771,39 +771,43 @@
         "Independent source review: bd90833 changed only a comment in liveStorageCoordination.ts. Exact web candidate CI 51408083750 did pass, but the comment neither encrypts sensitive records nor changes storage behavior. Web remains pending; earlier independently implemented browser and native work and historical test results are retained.",
         "2026-12-26T00:55:47.000Z Dot on 1edf67a6369b20a0efd878f578f7d1c517dc15ab — Chromium check-assessment-account-scope.mjs passed two synthetic accounts, switch and reload. It explicitly requires the unowned cookie-era score to survive unchanged in plaintext. LiveLearn writes JSON and Android stores scores in session-hash preferences without an owner mapping after token rotation. iOS LiveRoomCache retires session keys. Need a disposition and recovery rule for orphaned legacy results before account-bound migration or purge. No source changes, native tests or completion claim.",
         "Exact reviewed 14547ee6722eb26b913ef8281ae413aa29948b2c: seven candidate checks passed on reviewed canonical tree d53d3dd5c9ddddaaeae6246625fcec32aaacc9db (51976086254 attempt 2). Web assessment scores now use AES-GCM IndexedDB with nonextractable keys, owner/API/session scope, generation CAS, validated owner legacy migration and scoped tombstone. Android uses Keystore and AtomicFile through the session-scoped score store; iOS existing encrypted cache regression verified. Browser test proves encrypted migration, restart, key retirement, stale-write rejection and no score transmission; 171 Web tests, TypeScript, 5 fixture JVM tests with real AES-GCM, offline practice browser and independent SDK checks passed.",
-        "Exact-source CI API 51990447671, database 51990447717, scheduler 51990447630, Web 51990447728, Android/iOS 51990447699, messaging 51990447696 and offline-browser 51990447715 all passed. Web job 160747203144 confirmed practice score encryption/restart/retirement and late-write rejection; iOS job 160747203423 passed testAssessmentScoresAreSessionScopedAndRetiredOnLogout. Android job 160747203043 passed SDK debug/unit/emulator/lint/unsigned release. Release isolation verified before source push by private read-only workflow 51978528688 attempt 3; separate mobile preflight detected production schema plan-mismatch before signing; no production migration, publication or physical-device acceptance claimed."
+        "Exact-source CI API 51990447671, database 51990447717, scheduler 51990447630, Web 51990447728, Android/iOS 51990447699, messaging 51990447696 and offline-browser 51990447715 all passed. Web job 160747203144 confirmed practice score encryption/restart/retirement and late-write rejection; iOS job 160747203423 passed testAssessmentScoresAreSessionScopedAndRetiredOnLogout. Android job 160747203043 passed SDK debug/unit/emulator/lint/unsigned release. Release isolation verified before source push by private read-only workflow 51978528688 attempt 3; separate mobile preflight detected production schema plan-mismatch before signing; no production migration, publication or physical-device acceptance claimed.",
+        "2026-12-29 SD-011 Reviewed receipt 8d1098b1d6e3d8d01b20190bf410a4635a664ff9 reconstructed candidate 4d969e1c0f8b3df97d47f7881a43653c54dadeeb. All seven jobs passed in 52621983445. The integrated tree 2afdbf102586290b15ec386acec51b7a1f3e4b7a matches the reviewed tree.",
+        "2026-12-29 SD-011 Chromium synthetic profiles passed assessment migration, cancellation and confirmed legacy removal, missing-key recovery, two cold starts, account switch, revocation and stale writers. Worker outbox, joined-room storage and UI, storage coordination and offline practice passed.",
+        "2026-12-29 SD-011 Hosted Android emulator exercised encrypted preference migration, Keystore isolation, retirement and stale-write rejection. iOS simulator passed 12 LiveMigrationTests including disk encryption, missing-key recovery, orphan retention, logout, room denial and late upload rejection.",
+        "2026-12-29 SD-011 Exact main c81a44738f9d4c01d801d4cfbc58edf7dc372c56 passed API 52629001155, database 52629001222, web 52629001138, Android and iOS 52629001224, release scheduler 52629001235 and offline browser 52629001186."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "implementationNote": "Assessment scores and pending joins use scoped encrypted storage; envelope validation and stale-write/logout retirement are integrated. Secure persistent conversation keys, remaining sensitive records, recovery, retention and complete purge/security review remain open.",
-      "implementationReview": "Partial: Web and Android private local assessment scores encrypted with account/session-scoped keys, validated owner legacy migration, authenticated record checks and logout retirement; iOS existing encrypted cache regression verified. Remaining sensitive stores, device key recovery/lifecycle, complete threat model and cross-platform purge acceptance are not complete.",
+      "implementationStatus": "completed",
+      "implementationReview": "Development acceptance covered by docs/sd-011-storage-boundaries.md and synthetic browser, emulator and simulator evidence. Session keys rotate with scope. Lost keys are not escrowed. Unassigned assessment results stay inaccessible until confirmed removal. Unsent encrypted messages survive account changes. Conversation protocol and exchange belong to SD-018. Physical devices, live acceptance and release remain separate.",
       "execution": {
         "schema": 1,
         "taskId": "SD-011",
         "startedAt": "2026-12-20T23:12:36.948788+00:00",
-        "endedAt": "2026-12-26T19:32:42.812Z",
-        "attemptCount": 19,
+        "endedAt": "2026-12-29T23:31:05.504Z",
+        "attemptCount": 20,
         "attemptCountSince": "2026-12-20T23:12:36.948788+00:00",
-        "lastAttemptStartedAt": "2026-12-26T11:34:38.000Z",
-        "lastAttemptEndedAt": "2026-12-26T19:32:42.812Z",
-        "attemptStatus": "partial",
+        "lastAttemptStartedAt": "2026-12-29T21:50:56.000Z",
+        "lastAttemptEndedAt": "2026-12-29T23:31:05.504Z",
+        "attemptStatus": "completed",
         "developmentPlan": {
-          "summary": "Encrypt owner-bound assessment scores, validate migration and retire per-session keys without losing unrelated data.",
+          "summary": "Complete encrypted session storage and device key lifecycle across web, Android and iOS.",
           "steps": [
-            "Trace actual plaintext storage and reproduce exposure using synthetic browser profile.",
-            "Use authenticated scoped AES-GCM envelopes, guarded legacy migration, atomic updates and retired-session tombstones.",
-            "Verify browser restart, logout, copied/late writes and native regression; keep remaining sensitive records and broader key lifecycle open."
+            "Inventory local stores and threats, distinguish account and orphan data.",
+            "Seal private results and queued media, guard retired scopes, protect legacy data until explicit removal.",
+            "Verify lifecycle with synthetic fixtures, reviewed CI and identical integrated source tree."
           ],
-          "sourceCommit": "14547ee6722eb26b913ef8281ae413aa29948b2c"
+          "sourceCommit": "c81a44738f9d4c01d801d4cfbc58edf7dc372c56"
         },
         "testPlan": {
           "platform": "Web + Android + iOS",
           "independentRegression": true,
           "requiredChecks": [
-            "Actual browser score storage inspection, two accounts, legacy migration, restart, key retirement and late write rejection.",
-            "Android encrypted session score fixture, iOS named regression, actual native SDK and exact reviewed/source CI.",
-            "Remaining full task acceptance for all sensitive stores and key management remains pending."
+            "Persistent browser profiles and actual app recovery",
+            "Android Keystore instrumentation and JVM tests",
+            "CryptoKit simulator disk migration and purge regressions",
+            "All reviewed and required exact-source workflows"
           ]
         },
         "testErrorLogs": [
@@ -844,13 +848,17 @@
             "log": "schoolday-test-failures.jsonl"
           },
           "Chromium check-assessment-account-scope.mjs passed two synthetic accounts, switch and reload. It explicitly requires the unowned cookie-era score to survive unchanged in plaintext. LiveLearn writes JSON and Android stores scores in session-hash preferences without an owner mapping after token rotation. iOS LiveRoomCache retires session keys. Need a disposition and recovery rule for orphaned legacy results before account-bound migration or purge. No source changes, native tests or completion claim.",
-          "Reviewed candidate 51976086254 attempt 1 Web job 160701656041 timed out on unchanged offline catalogue restart status wait. Three unchanged local Chromium runs and attempt 2 Web job 160723639097 passed. Separate mobile publisher failed schema preflight (plan-mismatch), signed build and publish skipped."
+          "Reviewed candidate 51976086254 attempt 1 Web job 160701656041 timed out on unchanged offline catalogue restart status wait. Three unchanged local Chromium runs and attempt 2 Web job 160723639097 passed. Separate mobile publisher failed schema preflight (plan-mismatch), signed build and publish skipped.",
+          "Source iOS job 162862281429 passed migration tests, then the simulator reported no app process ID at navigation launch. Unchanged retry 162873301300 passed.",
+          "Separate automatic Android, TestFlight and Pages publication jobs stopped at their CI gate. iOS store screenshots failed at simctl status_bar. No release retry or release acceptance claimed.",
+          "Receipt-only Android job 162838546466 missed Report safety concern. Same receipt passed unchanged on retry 162856325806.",
+          "Local system Chromium launcher missing. Isolated Chromium 131 offline practice timed out. Same synthetic check passed on Chromium 158."
         ],
         "modelsUsed": [
           {
             "provider": "OpenAI",
-            "requestedId": "Dot",
-            "reportedId": "not_reported",
+            "requestedId": "Codex",
+            "reportedId": "GPT-6",
             "worker": "dot"
           }
         ],
@@ -1000,24 +1008,36 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 20,
+            "sourceCommit": "c81a44738f9d4c01d801d4cfbc58edf7dc372c56",
+            "recordedAt": "2026-12-29T23:31:05.504Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Codex",
+                "reportedId": "GPT-6",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "14547ee6722eb26b913ef8281ae413aa29948b2c",
+        "latestTaskCommit": "c81a44738f9d4c01d801d4cfbc58edf7dc372c56",
         "appArea": "Security",
         "taskSummary": "Encrypted local storage and key management",
-        "sourceCommit": "14547ee6722eb26b913ef8281ae413aa29948b2c",
+        "sourceCommit": "c81a44738f9d4c01d801d4cfbc58edf7dc372c56",
         "experienceLessonsUsed": 3,
         "testResults": [
           "171 Web unit tests and exact TypeScript passed; actual Chromium score scope and offline practice passed.",
           "Five JVM fixture tests with real AES-GCM, reviewed seven-job candidate CI all passed, exact main five required CI all passed.",
-          "Reviewed attempt1 failed existing catalogue browser fixture; unchanged candidate passed three local Chromium runs and reviewed attempt2. Separate production schema preflight blocked signed publication as designed."
+          "Reviewed attempt1 failed existing catalogue browser fixture; unchanged candidate passed three local Chromium runs and reviewed attempt2. Separate production schema preflight blocked signed publication as designed.",
+          "Reviewed receipt 8d1098b1d6e3d8d01b20190bf410a4635a664ff9 reconstructed candidate 4d969e1c0f8b3df97d47f7881a43653c54dadeeb. All seven jobs passed in 52621983445. The integrated tree 2afdbf102586290b15ec386acec51b7a1f3e4b7a matches the reviewed tree.",
+          "Chromium synthetic profiles passed assessment migration, cancellation and confirmed legacy removal, missing-key recovery, two cold starts, account switch, revocation and stale writers. Worker outbox, joined-room storage and UI, storage coordination and offline practice passed.",
+          "Hosted Android emulator exercised encrypted preference migration, Keystore isolation, retirement and stale-write rejection. iOS simulator passed 12 LiveMigrationTests including disk encryption, missing-key recovery, orphan retention, logout, room denial and late upload rejection.",
+          "Exact main c81a44738f9d4c01d801d4cfbc58edf7dc372c56 passed API 52629001155, database 52629001222, web 52629001138, Android and iOS 52629001224, release scheduler 52629001235 and offline browser 52629001186."
         ]
-      },
-      "autoImplementation": {
-        "platforms": {},
-        "state": "code_pending"
-      },
-      "remaining": "Audit all remaining sensitive local records/conversation keys, define recovery and retention policy, verify device-key rotation and loss, complete account-scoped purge and task-specific non-live security tests across clients."
+      }
     },
     {
       "id": "SD-012",
