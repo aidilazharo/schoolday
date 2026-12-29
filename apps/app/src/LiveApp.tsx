@@ -33,7 +33,7 @@ import {PrivateIdentityPreview} from './PrivateIdentityPreview';
 import {prepareLiveStore} from './liveStore';
 import {registrationLanguages,authText,nricYears,nricPreview,offlineInstitutions} from './registrationPresentation';
 import {readInstitutionCache,writeInstitutionCache,catalogueRevision,projectInstitutionPack,INSTITUTION_REFRESH_MS,type InstitutionPack} from './institutionCache';
-import {clearAssessmentScores} from './assessmentScoreStore';
+import {clearAssessmentScores,protectLegacyAssessments} from './assessmentScoreStore';
 import {clearGroupJoinQueue,enqueueGroupJoin,readGroupJoinQueue,removeGroupJoin,withGroupJoinDelivery,type JoinQueueScope} from './groupJoinQueue';
 import {watchLiveStorage} from './liveStorageCoordination';
 import {BrowserStorageSettings} from './BrowserStorageSettings';
@@ -134,7 +134,7 @@ export function LiveApp(){
  const dot=!base||serviceError?'red':checking||!health||!authReady||health.email!=='configured'?'amber':'green';
  const dotLabel=dot==='red'?'API unavailable or not configured':checking?'Checking services':!service?.capabilities.accountAuthentication?'Authentication disabled':!health?'API reachable; detailed readiness not verified':!authReady?'Required services unavailable':health.email!=='configured'?'Email configuration unverified':'API, database and authentication ready; email configured';
 
- useEffect(()=>{void prepareLiveStore().catch(()=>setLocalStoreWarning(true))},[]);
+ useEffect(()=>{void prepareLiveStore().then(protectLegacyAssessments).catch(()=>setLocalStoreWarning(true))},[]);
  const [register,setRegister]=useState(false),[fullName,setName]=useState(''),[nric,setNric]=useState(''),[email,setEmail]=useState('');
  const [authLanguage,setAuthLanguage]=useState(()=>{try{return localStorage.getItem('schoolday.auth.language')||'en'}catch{return 'en'}});
  const tr=(key:string)=>authText(authLanguage,key);

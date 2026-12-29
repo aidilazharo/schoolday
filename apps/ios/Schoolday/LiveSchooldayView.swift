@@ -865,6 +865,7 @@ struct LiveSchooldayView: View {
         try? LiveRoomCache.save(OfflineSessionSnapshot(user:value.user,expiresAt:expiry),token:value.token,key:"session")
     }
     @MainActor private func restoreCachedSessionIfNeeded() {
+        try? LiveRoomCache.protectOldScores()
         guard !Task.isCancelled, session == nil, restoring else { return }
         let token: String
         switch LiveSessionStore.read() {
@@ -1304,7 +1305,7 @@ private struct LiveInstitutionRooms:View {
         .task(id:token){while !Task.isCancelled{await loadDirectory();do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}}}
         .task(id:"\(token)-\(enabled)-\(refreshID)-\(grantEnabled ? String(describing:metadataPhase):"ordinary")-\(grantEnabled)"){
             if refreshID==0{selected=initialRoomID}
-            if !enabled { rooms=[];selected=nil;loading=false;LiveRoomCache.clear(token:token);return }
+            if !enabled { rooms=[];selected=nil;loading=false;LiveRoomCache.remove(token:token,key:"rooms");return }
             if grantEnabled {
                 LiveRoomCache.remove(token:token,key:"rooms")
                 guard metadataPhase == .active else{rooms=[];selected=nil;loading=false;return}
@@ -1317,6 +1318,21 @@ private struct LiveInstitutionRooms:View {
             }
         }
     }
+    @MainActor private func discardRoomAccess(status:Int?){
+        if status==401{
+            rooms=[];selected=nil
+            LiveRoomCache.clear(token:token,revoke:true)
+            return
+        }
+        var ids=Set(rooms.map(\.id))
+        ids.formUnion(knownLiveIDs ?? [])
+        ids.formUnion(metadataRows.map(\.id))
+        if let cached=LiveRoomCache.load([InstitutionRoomRecord].self,token:token,key:"rooms",maxAge:.infinity){
+            ids.formUnion(cached.map(\.id))
+        }
+        LiveRoomCache.removeRoomAccess(token:token,ids:ids)
+        rooms=[];selected=nil
+    }
     @MainActor private func reloadRooms() async {
         guard enabled,!refreshingRooms,(!grantEnabled || metadataPhase == .active) else{return}
         refreshingRooms=true;defer{refreshingRooms=false;loading=false}
@@ -1324,7 +1340,10 @@ private struct LiveInstitutionRooms:View {
             let result:InstitutionRoomListResponse=try await liveRequest("/v1/rooms/list",token:token,expectedAccount:grantEnabled ? metadataAccount:nil)
             guard !Task.isCancelled,(!grantEnabled || metadataPhase == .active) else{return}
             let removed=Set(rooms.map(\.id)).subtracting(result.rooms.map(\.id))
-            for id in removed{LiveRoomCache.remove(token:token,key:"messages/"+id)}
+            for id in removed{
+                LiveRoomCache.remove(token:token,key:"messages/"+id)
+                LiveMediaOutbox.device.clearRoom(token,id)
+            }
             if grantEnabled {
                 let ids=Set(result.rooms.map(\.id))
                 if knownLiveIDs?.contains(where:{!ids.contains($0)})==true || metadataRows.contains(where:{!ids.contains($0.id)}){retireMetadata()}
@@ -1336,11 +1355,11 @@ private struct LiveInstitutionRooms:View {
         } catch {
             if Task.isCancelled{return}
             if grantEnabled {
+                if let e=error as? LiveError,[401,403,404].contains(e.status ?? 0){discardRoomAccess(status:e.status)}
                 transportLost()
                 if !(error is URLError){metadataDenied=true;retireMetadata()}
-                if let e=error as? LiveError,[401,403,404].contains(e.status ?? 0){LiveRoomCache.clear(token:token)}
                 self.error=""
-            }else if let e=error as? LiveError,e.status==401 || e.status==403{rooms=[];selected=nil;LiveRoomCache.clear(token:token);self.error="Access unavailable. Sign in again."}
+            }else if let e=error as? LiveError,e.status==401 || e.status==403{discardRoomAccess(status:e.status);self.error="Access unavailable. Sign in again."}
             else{self.error=""}
         }
     }
@@ -1649,11 +1668,9 @@ private struct LiveInstitutionThread:View {
                         if !accessDenied{
                             ForEach(mediaQueue.filter{entry in !messages.contains{$0.id==entry.id}}){entry in
                                 HStack{Spacer(minLength:42);VStack(alignment:.leading,spacing:6){
-                                    if let url=try? LiveMediaOutbox.mediaURL(entry,token,room.id){
-                                        if entry.isVideo{LocalOutboxVideo(url:url)}
-                                        else if entry.type=="application/pdf"{Label("PDF document",systemImage:"doc.fill").foregroundStyle(.black)}
-                                        else if let image=UIImage(contentsOfFile:url.path){Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:260).clipShape(RoundedRectangle(cornerRadius:12))}
-                                    }
+                                    if entry.isVideo{QueuedVideoPreview(entry:entry,token:token,room:room.id)}
+                                    else if entry.type=="application/pdf"{Label("PDF document",systemImage:"doc.fill").foregroundStyle(.black)}
+                                    else if let bytes=try? LiveMediaOutbox.device.payload(entry,token,room.id),let image=UIImage(data:bytes){Image(uiImage:image).resizable().scaledToFit().frame(maxHeight:260).clipShape(RoundedRectangle(cornerRadius:12))}
                                     if !entry.caption.isEmpty{Text(entry.caption).foregroundStyle(.black)}
                                     HStack(spacing:5){
                                         if syncingMediaID==entry.id{
@@ -1666,7 +1683,7 @@ private struct LiveInstitutionThread:View {
                                         }
                                         else{Image(systemName:entry.failure != nil ? "exclamationmark.circle":entry.accepted ? "checkmark":"clock").accessibilityLabel(entry.failure ?? (entry.accepted ? "Sent":"Pending"))}
                                         if syncingMediaID != entry.id && !entry.accepted{
-                                            Button{do{try LiveMediaOutbox.remove(entry,token,room.id);mediaQueue=LiveMediaOutbox.load(token,room.id)}catch{attachmentError="Could not cancel attachment."}}label:{Image(systemName:"xmark.circle.fill").frame(minWidth:44,minHeight:44)}.accessibilityLabel("Cancel pending attachment").buttonStyle(.plain)
+                                            Button{do{try LiveMediaOutbox.device.remove(entry,token,room.id);mediaQueue=LiveMediaOutbox.device.load(token,room.id)}catch{attachmentError="Could not cancel attachment."}}label:{Image(systemName:"xmark.circle.fill").frame(minWidth:44,minHeight:44)}.accessibilityLabel("Cancel pending attachment").buttonStyle(.plain)
                                         }
                                     }.foregroundStyle(Color(white:0.30))
                                 }.padding(entry.isVideo ? 10:0).frame(maxWidth:280,alignment:.trailing).background(entry.isVideo ? Color(red:0.85,green:0.97,blue:0.79):Color.clear,in:RoundedRectangle(cornerRadius:12))}.id(entry.id)
@@ -1813,14 +1830,14 @@ private struct LiveInstitutionThread:View {
             Button("Cancel",role:.cancel){deleteTarget=nil}
         }
         .task(id:room.id){
-            mediaQueue=LiveMediaOutbox.load(token,room.id)
+            mediaQueue=LiveMediaOutbox.device.load(token,room.id)
             if !metadataOnly,let cached=LiveRoomCache.load([InstitutionRoomMessage].self,token:token,key:"messages/"+room.id){messages=cached;loaded=true;status=""}
             while !Task.isCancelled{
                 do {if !busy {try await refresh();await syncQueuedMedia()}}catch{
                     if Task.isCancelled{return}
                     online=false;photoTestEnabled=false;videoSendEnabled=false;pollsReady=false
                     if let e=error as? LiveError,[401,403,404].contains(e.status ?? 0){
-                        showSafety=false;messages=[];loaded=false;accessDenied=true;polls=[:];photoIDs=[];photoTypes=[:];mediaQueue=[];LiveMediaOutbox.clearRoom(token,room.id)
+                        showSafety=false;messages=[];loaded=false;accessDenied=true;polls=[:];photoIDs=[];photoTypes=[:];mediaQueue=[];LiveMediaOutbox.device.clearRoom(token,room.id)
                         LiveRoomCache.remove(token:token,key:"messages/"+room.id)
                         status="Chat access unavailable. Check your membership or sign in again.";onAccessLost()
                     }else{
@@ -1852,8 +1869,8 @@ private struct LiveInstitutionThread:View {
         try? LiveRoomCache.save(messages,token:token,key:"messages/"+room.id)
         if let response:LiveRoomPollList=try? await liveRequest(pollsPath,token:token),!Task.isCancelled{polls=Dictionary(uniqueKeysWithValues:response.polls.map{($0.id,$0)});pollsReady=true}else{polls=[:];pollsReady=false}
         await refreshPhotoAvailability()
-        for entry in mediaQueue where messages.contains(where:{$0.id==entry.id}) && photoIDs.contains(entry.id){try? LiveMediaOutbox.remove(entry,token,room.id)}
-        mediaQueue=LiveMediaOutbox.load(token,room.id)
+        for entry in mediaQueue where messages.contains(where:{$0.id==entry.id}) && photoIDs.contains(entry.id){try? LiveMediaOutbox.device.remove(entry,token,room.id)}
+        mediaQueue=LiveMediaOutbox.device.load(token,room.id)
     }
     @MainActor private func refreshPhotoAvailability() async{
         do{
@@ -1902,8 +1919,8 @@ private struct LiveInstitutionThread:View {
         guard caption.utf8.count<=4000 else{attachmentError="Caption is too long.";return}
         guard let bytes=previewVideo ?? previewImage?.jpegData(compressionQuality:0.8) else{return}
         do{
-            _=try LiveMediaOutbox.enqueue(bytes,type:previewVideo != nil ? previewVideoType:"image/jpeg",caption:caption,token:token,room:room.id)
-            mediaQueue=LiveMediaOutbox.load(token,room.id)
+            _=try LiveMediaOutbox.device.enqueue(bytes,type:previewVideo != nil ? previewVideoType:"image/jpeg",caption:caption,token:token,room:room.id)
+            mediaQueue=LiveMediaOutbox.device.load(token,room.id)
             clearAttachment();draft=""
         }catch{attachmentError="Unable to save media. Maximum five queued items per group, 10 MB each. Check device storage."}
     }
@@ -1917,16 +1934,22 @@ private struct LiveInstitutionThread:View {
               var entry=mediaQueue.first(where:{!$0.accepted && $0.failure==nil && $0.nextAttempt<=Date() && (!$0.isVideo || videoSendEnabled)}) else{return}
         let activityOwner=UUID()
         let entryID=entry.id
+        var persisted=entry
+        func persist() throws {
+            try LiveMediaOutbox.device.save(entry,token,room.id,replacing:persisted)
+            persisted=entry
+        }
         mediaUploadOwner=activityOwner;syncingMediaID=entryID
         SchooldayLiveActivities.shared.show(.upload,owner:activityOwner,state:.init(status:entry.uploadID==nil ? "Uploading":"Validating"))
-        defer{if mediaUploadOwner==activityOwner{retireMediaProgress();mediaQueue=LiveMediaOutbox.load(token,room.id)}}
+        defer{if mediaUploadOwner==activityOwner{retireMediaProgress();mediaQueue=LiveMediaOutbox.device.load(token,room.id)}}
         func ensureCurrent() throws {
             try Task.checkCancellation()
-            guard mediaUploadOwner==activityOwner,syncingMediaID==entryID,!accessDenied,room.canPost else{throw CancellationError()}
+            guard mediaUploadOwner==activityOwner,syncingMediaID==entryID,!accessDenied,room.canPost,
+                  LiveMediaOutbox.device.isCurrent(persisted,token,room.id) else{throw CancellationError()}
         }
         do{
             if entry.uploadID==nil{
-                let bytes=try Data(contentsOf:LiveMediaOutbox.mediaURL(entry,token,room.id))
+                let bytes=try LiveMediaOutbox.device.payload(entry,token,room.id)
                 guard !bytes.isEmpty,bytes.count<=10*1024*1024,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload") else{throw LiveError(text:"Unable to prepare media.",status:400)}
                 var request=URLRequest(url:url);request.httpMethod="POST";request.timeoutInterval=90
                 request.setValue(entry.type,forHTTPHeaderField:"Content-Type")
@@ -1947,7 +1970,7 @@ private struct LiveInstitutionThread:View {
                 try ensureCurrent();mediaUploadObserver=nil;mediaUploadProgress=nil
                 guard let http=response as? HTTPURLResponse,(200..<300).contains(http.statusCode) else{throw LiveError(text:"Media upload unavailable.",status:(response as? HTTPURLResponse)?.statusCode)}
                 entry.uploadID=try JSONDecoder().decode(GroupPhotoUpload.self,from:data).id
-                try LiveMediaOutbox.save(entry,token,room.id)
+                try persist()
             }
             try ensureCurrent()
             guard let fileID=entry.uploadID else{return}
@@ -1956,16 +1979,16 @@ private struct LiveInstitutionThread:View {
             let file:Scan=try await liveRequest("/v1/storage/files/"+fileID,token:token)
             try ensureCurrent()
             if file.scanStatus=="rejected"{throw LiveError(text:"Media rejected by validation.",status:422)}
-            guard file.state=="quarantined",file.scanStatus=="clean" else{entry.nextAttempt=Date().addingTimeInterval(15);try LiveMediaOutbox.save(entry,token,room.id);return}
+            guard file.state=="quarantined",file.scanStatus=="clean" else{entry.nextAttempt=Date().addingTimeInterval(15);try persist();return}
             SchooldayLiveActivities.shared.updateExisting(.upload,owner:activityOwner,state:.init(status:"Sending"))
             let _:LiveOK=try await liveRequest(photosPath,["id":entry.id,"fileId":fileID,"text":entry.caption],token:token)
-            try ensureCurrent();entry.accepted=true;try LiveMediaOutbox.save(entry,token,room.id)
+            try ensureCurrent();entry.accepted=true;try persist()
             try? await refresh()
         }catch{
-            if Task.isCancelled || mediaUploadOwner != activityOwner || accessDenied || !room.canPost{return}
+            if error is CancellationError || Task.isCancelled || mediaUploadOwner != activityOwner || accessDenied || !room.canPost{return}
             if let status=(error as? LiveError)?.status,[400,413,415,422].contains(status){entry.failure="Media rejected · remove and select another file"}
             else{entry.nextAttempt=Date().addingTimeInterval(30)}
-            try? LiveMediaOutbox.save(entry,token,room.id)
+            try? persist()
         }
     }
     @MainActor private func acknowledgeText(_ id:String) {
@@ -3347,6 +3370,47 @@ private struct PrivateProfileControls:View {
  }
 }
 
+// AVPlayer reads a memory-backed asset. Decrypted video never needs a
+// temporary file, even if the application is terminated during preview.
+private final class QueuedVideoSource:NSObject,AVAssetResourceLoaderDelegate {
+    let bytes:Data
+    let type:String
+    init(bytes:Data,type:String){self.bytes=bytes;self.type=type;super.init()}
+    func resourceLoader(_ resourceLoader:AVAssetResourceLoader,shouldWaitForLoadingOfRequestedResource request:AVAssetResourceLoadingRequest)->Bool{
+        if let info=request.contentInformationRequest{
+            info.contentType=type=="video/quicktime" ? "com.apple.quicktime-movie":"public.mpeg-4"
+            info.contentLength=Int64(bytes.count)
+            info.isByteRangeAccessSupported=true
+        }
+        if let data=request.dataRequest{
+            let offset=data.currentOffset
+            guard offset>=0,offset<=Int64(bytes.count) else{request.finishLoading(with:CocoaError(.fileReadCorruptFile));return true}
+            let start=Int(offset)
+            let end=data.requestsAllDataToEndOfResource ? bytes.count : start+min(bytes.count-start,data.requestedLength)
+            data.respond(with:bytes.subdata(in:start..<end))
+        }
+        request.finishLoading()
+        return true
+    }
+}
+private struct QueuedVideoPreview:View{
+    let entry:LiveMediaOutbox.Entry
+    let token:String
+    let room:String
+    @State private var source:QueuedVideoSource?
+    @State private var player:AVPlayer?
+    var body:some View{
+        Group{if let player{VideoPlayer(player:player).frame(height:180)}else{Label("Video",systemImage:"video.fill")}}
+        .task(id:entry.id){
+            guard let bytes=try? LiveMediaOutbox.device.payload(entry,token,room),let url=URL(string:"schoolday-media://preview/"+entry.id) else{return}
+            let loader=QueuedVideoSource(bytes:bytes,type:entry.type)
+            let asset=AVURLAsset(url:url)
+            asset.resourceLoader.setDelegate(loader,queue:.main)
+            source=loader
+            player=AVPlayer(playerItem:AVPlayerItem(asset:asset))
+        }.onDisappear{player?.pause();player=nil;source=nil}
+    }
+}
 private struct LocalOutboxVideo:View {
     let url:URL
     @State private var player:AVPlayer?
@@ -3563,6 +3627,8 @@ private struct AssessmentDashboard:View {
     @State private var general=false
     @State private var balance:Int?
     @State private var progress:LearningProgress?
+    @State private var confirmLegacy=false
+    @State private var archiveMessage=""
     @State private var scores:[String:Int]=[:]
     private func key(_ name:String)->String{String(level)+":"+name}
     private func percent(_ score:Int?)->String{score.map{String($0)+"%"} ?? "Not attempted"}
@@ -3573,12 +3639,23 @@ private struct AssessmentDashboard:View {
             }else if let subject,let pack{
                 let questions=pack.questions.filter{$0.minLevel<=level && $0.maxLevel>=level && $0.subject==subject}
                 SubjectAssessmentPage(title:subject,questions:questions,onBack:{self.subject=nil},onComplete:{score in
-                    scores[key(subject)]=score
-                    try? LiveRoomCache.save(scores,token:token,key:"assessment-scores")
+                    do{scores=try LiveRoomCache.saveScore(score,label:key(subject),token:token)}
+                    catch{archiveMessage="Result not saved. Unlock this device and try again."}
                 }).id(key(subject))
             }else{
                 Form{
                     Section{Button("‹ Learn",action:onBack);Text("Assessments").font(.title2.bold())}
+                    Section{
+                        Button("Remove unassigned legacy results",role:.destructive){confirmLegacy=true}
+                            .alert("Remove unassigned legacy results?",isPresented:$confirmLegacy){
+                                Button("Cancel",role:.cancel){}
+                                Button("Delete permanently",role:.destructive){
+                                    do{try LiveRoomCache.removeUnassignedScores();archiveMessage="Unassigned results removed."}
+                                    catch{archiveMessage="Could not remove all unassigned results. Try again."}
+                                }
+                            }message:{Text("Permanently delete all unassigned legacy assessment results on this device? This cannot be undone. Account results will be kept.")}
+                        if !archiveMessage.isEmpty{Text(archiveMessage)}
+                    }
                     OfflinePractice(token:"user:"+token).id(token)
                     Section{
                         Button{general=true}label:{HStack{Text("General knowledge quiz");Spacer();Text(progress.flatMap{$0.attempts>0 ? Int((100*Double($0.correct)/Double($0.attempts)).rounded()):nil}.map{String($0)+"%"} ?? "—").foregroundStyle(.secondary);Image(systemName:"chevron.right").font(.caption)}}
@@ -3593,7 +3670,7 @@ private struct AssessmentDashboard:View {
                     }
                 }
             }
-        }.task(id:token){scores=LiveRoomCache.load([String:Int].self,token:token,key:"assessment-scores",maxAge:.infinity) ?? [:];pack=LiveRoomCache.load(SubjectPracticePack.self,token:token,key:"assessment-pack",maxAge:.infinity);progress=LiveRoomCache.load(LearningProgress.self,token:token,key:"assessment-progress");while !Task.isCancelled{if subject==nil{await reload()};do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}}}
+        }.task(id:token){do{try LiveRoomCache.protectOldScores()}catch{archiveMessage="Could not secure some old results. Retry when device storage is available."};scores=LiveRoomCache.load([String:Int].self,token:token,key:"assessment-scores",maxAge:.infinity) ?? [:];pack=LiveRoomCache.load(SubjectPracticePack.self,token:token,key:"assessment-pack",maxAge:.infinity);progress=LiveRoomCache.load(LearningProgress.self,token:token,key:"assessment-progress");while !Task.isCancelled{if subject==nil{await reload()};do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}}}
         .onChange(of:general){_,open in if !open{Task{await reload()}}}
     }
     @MainActor private func reload() async{

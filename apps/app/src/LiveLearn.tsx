@@ -1,7 +1,7 @@
 import {OfflinePractice} from "./OfflinePractice";
 import {useEffect,useRef,useState} from 'react';
 import {StartupQuiz} from './StartupQuiz';
-import {readAssessmentScores,saveAssessmentScore,type AssessmentScope} from './assessmentScoreStore';
+import {protectLegacyAssessments,removeUnassignedAssessments,readAssessmentScores,saveAssessmentScore,type AssessmentScope} from './assessmentScoreStore';
 import type {LearnModule} from './liveModuleIds';
 export {learnModules} from './liveModuleIds';
 export type {LearnModule} from './liveModuleIds';
@@ -32,6 +32,13 @@ function LearningRecords({module,token,request,onBack}:{module:Exclude<LearnModu
 type SubjectQuestion={id:string;subject:string;prompt:string;options:{id:string;text:string}[];correctAnswer:string;explanation:string;minLevel:number;maxLevel:number};
 type SubjectPack={levels:{id:number;label:string;typicalAge:number}[];questions:SubjectQuestion[]};
 function AssessmentDashboard({token,account,assessmentScope,request,onBack,onQuiz}:{token:string;account:string;assessmentScope:AssessmentScope;request:Request;onBack:()=>void;onQuiz:()=>void}){
+ const [archiveStatus,setArchiveStatus]=useState('');
+ useEffect(()=>{void protectLegacyAssessments().catch(()=>setArchiveStatus('Could not secure some old results. Retry when device storage is available.'))},[]);
+ async function removeOld(){
+  if(!window.confirm('Permanently delete all unassigned legacy assessment results on this device? This cannot be undone. Account results will be kept.'))return;
+  try{await removeUnassignedAssessments();setArchiveStatus('Unassigned results removed.')}
+  catch{setArchiveStatus('Could not remove all unassigned results. Try again.')}
+ }
  const [pack,setPack]=useState<SubjectPack|null>(null),[level,setLevel]=useState(1),[subject,setSubject]=useState<string|null>(null),[general,setGeneral]=useState(false),[scores,setScores]=useState<Record<string,number>>({}),[progress,setProgress]=useState<Progress|null>(null);
  const [scoreReady,setScoreReady]=useState(false),[scoreError,setScoreError]=useState('');
  const mounted=useRef(false),scoreRevision=useRef(0);
@@ -48,7 +55,7 @@ function AssessmentDashboard({token,account,assessmentScope,request,onBack,onQui
  const generalScore=progress&&progress.attempts>0?Math.round(100*progress.correct/progress.attempts)+'%':'—';
  if(general)return <section className="live-card"><button type="button" onClick={()=>setGeneral(false)}>‹ Assessments</button><h2>General knowledge quiz</h2><p>Accuracy: {generalScore}</p><StartupQuiz token={token} request={request} embedded onDone={()=>setGeneral(false)}/></section>;
  if(subject)return <SubjectAssessment key={level+':'+subject} title={subject} questions={questions.filter(q=>q.subject===subject)} onBack={()=>setSubject(null)} onComplete={score=>recordScore(level+':'+subject,score)}/>;
- return <section className="live-card"><button type="button" onClick={onBack}>‹ Learn</button><h2>Assessments</h2>{scoreError&&<p role="status">{scoreError}</p>}{account&&<OfflinePractice account={"user:"+account}/>}<button className="live-assessment-row" onClick={()=>setGeneral(true)}><span>General knowledge quiz</span><strong>{generalScore}</strong></button><h3>School subject assessments</h3>{pack?<><label>Year / Form<select value={level} onChange={e=>setLevel(Number(e.target.value))}>{pack.levels.map(l=><option key={l.id} value={l.id}>{l.label} (age {l.typicalAge})</option>)}</select></label>{subjects.map(name=><button className="live-assessment-row" key={name} disabled={!scoreReady} onClick={()=>setSubject(name)}><span>{name}</span><strong>{Number.isFinite(scores[level+':'+name])?scores[level+':'+name]+'%':'Not attempted'}</strong></button>)}</>:<p>Assessments will appear after the first sync.</p>}</section>;
+ return <section className="live-card"><button type="button" onClick={onBack}>‹ Learn</button><h2>Assessments</h2><button type="button" onClick={removeOld}>Remove unassigned legacy results</button>{archiveStatus&&<p role="status">{archiveStatus}</p>}{scoreError&&<p role="status">{scoreError}</p>}{account&&<OfflinePractice account={"user:"+account}/>}<button className="live-assessment-row" onClick={()=>setGeneral(true)}><span>General knowledge quiz</span><strong>{generalScore}</strong></button><h3>School subject assessments</h3>{pack?<><label>Year / Form<select value={level} onChange={e=>setLevel(Number(e.target.value))}>{pack.levels.map(l=><option key={l.id} value={l.id}>{l.label} (age {l.typicalAge})</option>)}</select></label>{subjects.map(name=><button className="live-assessment-row" key={name} disabled={!scoreReady} onClick={()=>setSubject(name)}><span>{name}</span><strong>{Number.isFinite(scores[level+':'+name])?scores[level+':'+name]+'%':'Not attempted'}</strong></button>)}</>:<p>Assessments will appear after the first sync.</p>}</section>;
 }
 function SubjectAssessment({title,questions,onBack,onComplete}:{title:string;questions:SubjectQuestion[];onBack:()=>void;onComplete:(score:number)=>void}){
  const [index,setIndex]=useState(0),[correct,setCorrect]=useState(0),[answer,setAnswer]=useState(''),[result,setResult]=useState<number|null>(null);

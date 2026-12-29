@@ -48,6 +48,129 @@ final class LiveMigrationTests: XCTestCase {
         }
         return root
     }
+    func testRoomDenialRemovesRoomOnlyAndKeepsAssessment() throws {
+        let base=try cacheRoot(),keys=FixtureKeys().provider
+        let token="room-scope"
+        let media=LiveMediaOutbox(base:base,keys:keys)
+        let bytes=Data("synthetic bytes".utf8)
+        let item=try media.enqueue(bytes,type:"image/jpeg",caption:"queued",token:token,room:"lost")
+        _=try LiveRoomCache.saveScore(73,label:"1:Science",token:token,base:base,keys:keys)
+        try LiveRoomCache.save("visible",token:token,key:"messages/lost",base:base,keys:keys)
+        LiveRoomCache.removeRoomAccess(token:token,ids:["lost"],base:base,keys:keys)
+        XCTAssertThrowsError(try media.payload(item,token,"lost"))
+        XCTAssertNil(LiveRoomCache.load(String.self,token:token,key:"messages/lost",base:base,keys:keys))
+        XCTAssertEqual(LiveRoomCache.load([String:Int].self,token:token,key:"assessment-scores",base:base,keys:keys),["1:Science":73])
+    }
+    func testLostDeviceKeyCannotSilentlyReplaceCacheAndOriginalCanRecover() throws {
+        let base=try cacheRoot()
+        let original=FixtureKeys().provider
+        let missing=FixtureKeys().provider
+        let token="synthetic-recovery"
+        let initial=try LiveRoomCache.saveScore(31,label:"1:Reading",token:token,base:base,keys:original)
+        XCTAssertEqual(initial,["1:Reading":31])
+        let bytes=Data("queue survives unlock".utf8)
+        let queue=LiveMediaOutbox(base:base,keys:original)
+        let entry=try queue.enqueue(bytes,type:"image/jpeg",caption:"private fixture",token:token,room:"class")
+        XCTAssertThrowsError(try LiveRoomCache.saveScore(99,label:"1:Reading",token:token,base:base,keys:missing))
+        XCTAssertThrowsError(try LiveRoomCache.save("unrelated",token:token,key:"session",base:base,keys:missing))
+        XCTAssertThrowsError(try LiveMediaOutbox(base:base,keys:missing).save(entry,token,"class",replacing:entry))
+        XCTAssertEqual(try queue.payload(entry,token,"class"),bytes)
+        let next=try LiveRoomCache.saveScore(82,label:"2:Science",token:token,base:base,keys:original)
+        XCTAssertEqual(next,["1:Reading":31,"2:Science":82])
+        LiveRoomCache.clear(token:token,base:base,keys:original,revoke:true)
+        XCTAssertThrowsError(try LiveRoomCache.saveScore(99,label:"2:Science",token:token,base:base,keys:original))
+        XCTAssertEqual(try LiveRoomCache.saveScore(5,label:"1:Test",token:"new-owner",base:base,keys:missing),["1:Test":5])
+    }
+    func testLateUploadCannotOverwriteValidationOrRevocation() throws {
+        let base=try cacheRoot(),keys=FixtureKeys().provider
+        let first=LiveMediaOutbox(base:base,keys:keys)
+        let pending=try first.enqueue(Data([1]),type:"image/jpeg",caption:"test",token:"a",room:"one")
+        let restored=LiveMediaOutbox(base:base,keys:keys)
+        XCTAssertTrue(restored.isCurrent(pending,"a","one"))
+        XCTAssertFalse(restored.isCurrent(pending,"b","one"))
+        var validating=pending
+        validating.uploadID="fixture"
+        try restored.save(validating,"a","one",replacing:pending)
+        XCTAssertFalse(first.isCurrent(pending,"a","one"))
+        XCTAssertThrowsError(try first.save(pending,"a","one",replacing:pending))
+        XCTAssertEqual(restored.load("a","one"),[validating])
+        LiveRoomCache.clear(token:"a",base:base,keys:keys,revoke:true)
+        XCTAssertFalse(first.isCurrent(validating,"a","one"))
+        XCTAssertThrowsError(try first.save(validating,"a","one",replacing:validating))
+    }
+    func testMediaDiskRestartScopedDeletionAndLateSave() throws {
+        let base=try cacheRoot(),keys=FixtureKeys().provider
+        let first=LiveMediaOutbox(base:base,keys:keys)
+        let data=Data("synthetic image contents".utf8)
+        let entry=try first.enqueue(data,type:"image/jpeg",caption:"fictional caption",token:"a",room:"one")
+        let other=try first.enqueue(data,type:"video/mp4",caption:"fictional caption",token:"b",room:"one")
+        let urls=try XCTUnwrap(FileManager.default.enumerator(at:base,includingPropertiesForKeys:[.isRegularFileKey]))
+        var count=0
+        for case let url as URL in urls {
+            guard try url.resourceValues(forKeys:[.isRegularFileKey]).isRegularFile==true else{continue}
+            let bytes=try Data(contentsOf:url)
+            XCTAssertEqual(url.pathExtension,"sealed")
+            XCTAssertNil(bytes.range(of:data))
+            XCTAssertNil(bytes.range(of:Data("fictional caption".utf8)))
+            count+=1
+        }
+        XCTAssertEqual(count,4)
+        let restarted=LiveMediaOutbox(base:base,keys:keys)
+        XCTAssertEqual(restarted.load("a","one").first?.caption,"fictional caption")
+        XCTAssertEqual(try restarted.payload(entry,"a","one"),data)
+        XCTAssertThrowsError(try restarted.payload(entry,"b","one"))
+        restarted.clearRoom("a","one")
+        XCTAssertThrowsError(try first.save(entry,"a","one",replacing:entry))
+        XCTAssertEqual(try restarted.payload(other,"b","one"),data)
+        LiveRoomCache.clear(token:"b",base:base,keys:keys,revoke:true)
+        XCTAssertThrowsError(try restarted.save(other,"b","one",replacing:other))
+        XCTAssertThrowsError(try restarted.enqueue(data,type:"image/jpeg",caption:"",token:"b",room:"one"))
+    }
+    func testMediaPayloadAuthenticatesRoomEntryPartAndRetirement() throws {
+        let base=try cacheRoot(),keys=FixtureKeys().provider
+        let original=Data("fictional attachment bytes".utf8)
+        func crypt(_ data:Data,_ seal:Bool,_ room:String="a",_ id:String="one",_ part:String="payload")throws->Data{
+            try LiveRoomCache.mediaBytes(data,seal:seal,token:"fixture",room:room,id:id,part:part,base:base,keys:keys)
+        }
+        let box=try crypt(original,true)
+        XCTAssertNil(box.range(of:original))
+        XCTAssertEqual(try crypt(box,false),original)
+        XCTAssertThrowsError(try crypt(box,false,"b"))
+        XCTAssertThrowsError(try crypt(box,false,"a","two"))
+        XCTAssertThrowsError(try crypt(box,false,"a","one","entry"))
+        LiveRoomCache.clear(token:"fixture",base:base,keys:keys,revoke:true)
+        XCTAssertThrowsError(try crypt(box,false))
+        XCTAssertThrowsError(try crypt(original,true))
+    }
+    func testLegacyScoreQuarantineSurvivesLogoutAndOnlyExplicitRemoval() throws {
+        let root=try cacheRoot(),fixture=FixtureKeys()
+        let keys=fixture.provider
+        func digest(_ name:String)->String {
+            SHA256.hash(data:Data(name.utf8)).map{String(format:"%02x",$0)}.joined()
+        }
+        let cache=root.appendingPathComponent("schoolday-room-cache")
+        let dir=cache.appendingPathComponent(digest("old"))
+        try FileManager.default.createDirectory(at:dir,withIntermediateDirectories:true)
+        let old=dir.appendingPathComponent(digest("assessment-scores")+".json")
+        let original=Data("fictional private subject".utf8)
+        try original.write(to:old)
+        fixture.unavailable=true
+        LiveRoomCache.clear(token:"old",base:root,keys:keys,revoke:true)
+        XCTAssertEqual(try Data(contentsOf:old),original)
+        fixture.unavailable=false
+        try LiveRoomCache.protectOldScores(base:root,keys:keys)
+        let sealed=cache.appendingPathComponent("unassigned").appendingPathComponent(digest("old")+".sealed")
+        let stored=try Data(contentsOf:sealed)
+        XCTAssertNil(stored.range(of:original))
+        XCTAssertFalse(FileManager.default.fileExists(atPath:old.path))
+        XCTAssertNil(LiveRoomCache.load([String:Int].self,token:"new",key:"assessment-scores",base:root,keys:keys))
+        try LiveRoomCache.save(["1:Test":30],token:"new",key:"assessment-scores",base:root,keys:keys)
+        LiveRoomCache.clear(token:"old",base:root,keys:keys,revoke:true)
+        XCTAssertEqual(try Data(contentsOf:sealed),stored)
+        try LiveRoomCache.removeUnassignedScores(base:root,keys:keys)
+        XCTAssertFalse(FileManager.default.fileExists(atPath:sealed.path))
+        XCTAssertEqual(LiveRoomCache.load([String:Int].self,token:"new",key:"assessment-scores",base:root,keys:keys),["1:Test":30])
+    }
     func testAssessmentScoresAreSessionScopedAndRetiredOnLogout() throws {
         let root=try cacheRoot()
         let keys=FixtureKeys().provider

@@ -71,8 +71,27 @@ try{
  assert.ok(await profile.isVisible(),'transient active check may not sign out');
  mode='valid';next=response();await page.clock.fastForward(3500);assert.equal((await next).status(),200);await settle();
  assert.ok(await profile.isVisible(),'active session recovers before its ordinary poll');
+ // Seed two isolated scopes via the real store. A cookie switch and a
+ // subsequent 401 must retire exactly the previously active generation.
+ const original={base:api,account:session.user.id,expiresAt:session.expiresAt};
+ const replacement={...original,account:'synthetic-replacement'};
+ const save=(scope,value)=>page.evaluate(async ({scope,value})=>(await import('/src/assessmentScoreStore.ts')).saveAssessmentScore(scope,'1:Science',value),{scope,value});
+ const retired=scope=>page.waitForFunction(async s=>{
+  try{await (await import('/src/assessmentScoreStore.ts')).readAssessmentScores(s);return false}
+  catch(e){return e.message==='Assessment session retired'}
+ },scope);
+ await save(original,74);
+ await save(replacement,29);
+ session.user={id:replacement.account,fullName:'Synthetic Replacement',email:'replacement@example.invalid'};
+ next=response();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal((await next).status(),200);
+ await retired(original);
+ await assert.rejects(save(original,38),/retired/);
+ assert.deepEqual(await page.evaluate(async s=>(await import('/src/assessmentScoreStore.ts')).readAssessmentScores(s),replacement),{'1:Science':29});
+ await settle();
  mode='401';next=response();await page.evaluate(()=>window.dispatchEvent(new Event('focus')));assert.equal((await next).status(),401);
  await profile.waitFor({state:'hidden'});
+ await retired(replacement);
+ await assert.rejects(save(replacement,88),/retired/);
  assert.deepEqual(writes,[]);
  assert.deepEqual(errors,[]);
  console.log('Session recovery: offline/hidden quiet, backoff, malformed response rejection, active recovery and confirmed revocation passed.');

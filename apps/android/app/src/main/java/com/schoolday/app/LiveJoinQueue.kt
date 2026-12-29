@@ -69,6 +69,8 @@ internal class SessionJoins(private val storage: JoinStorage) {
         val legacy = "group-joins-$hash.json"
         val alias = "schoolday-group-joins-v1-$hash"
         val name = "$alias.bin"
+        val marker = "$alias.retired"
+        fun revoked() = storage.read(marker) != null
 
         fun parse(bytes: ByteArray): List<String> {
             val array = JSONArray(bytes.decodeToString(throwOnInvalidSequence = true))
@@ -80,6 +82,7 @@ internal class SessionJoins(private val storage: JoinStorage) {
         }
 
         fun save(ids: List<String>) {
+            check(!revoked())
             val bytes = JSONArray(ids).toString().toByteArray()
             require(parse(bytes) == ids && bytes.size <= 262116)
             val cipher = Cipher.getInstance("AES/GCM/NoPadding")
@@ -90,6 +93,7 @@ internal class SessionJoins(private val storage: JoinStorage) {
         }
 
         fun load(): List<String> {
+            if(revoked())return emptyList()
             val bytes = storage.read(name)
             if (bytes == null) {
                 val old = storage.read(legacy) ?: return emptyList()
@@ -134,10 +138,12 @@ internal class SessionJoins(private val storage: JoinStorage) {
         val hash = scope(token)
         retired.add(hash)
         val queue = Queue(hash)
+        // A delayed worker can outlive the in-process retired set.
+        val marked = runCatching { storage.write(queue.marker,byteArrayOf(1)) }.isSuccess
         val keyRemoved = runCatching { storage.retire(queue.alias) }.isSuccess
         val oldRemoved = runCatching { storage.delete(queue.legacy) }.getOrDefault(false)
         val removed = runCatching { storage.delete(queue.name) }.getOrDefault(false)
-        return keyRemoved && removed && oldRemoved
+        return marked && keyRemoved && removed && oldRemoved
     }
 }
 

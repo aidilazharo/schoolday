@@ -48,7 +48,7 @@ import java.util.UUID
     var localStoreWarning by remember { mutableStateOf(false) }
     LaunchedEffect(Unit) {
         localStoreWarning = kotlinx.coroutines.withContext(kotlinx.coroutines.Dispatchers.IO) {
-            try { LiveLocalStore(context.applicationContext).use { it.writableDatabase }; false } catch (_: Exception) { true }
+            try { LiveAssessmentScores.protectAll(context.applicationContext); LiveLocalStore(context.applicationContext).use { it.writableDatabase }; false } catch (_: Exception) { true }
         }
     }
     var registering by remember{mutableStateOf(false)}
@@ -240,7 +240,7 @@ import java.util.UUID
         recoveryChallenge=recovery;challenge=v.getString("requestId");code="";nric="";resendSeconds=60;status=if(recovery)"If eligible, a recovery code has been sent. Check your email." else "If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
     fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
-    fun reset(){lockActivity?.clearAssistantRequest();lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;session?.token?.let{val joinsCleared=LiveJoinQueue.clear(context,it);val scoresCleared=LiveAssessmentScores.clear(context,it);if(!joinsCleared||!scoresCleared)localStoreWarning=true};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
+    fun reset(retiringToken:String?=session?.token){lockActivity?.clearAssistantRequest();lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;retiringToken?.let{val joinsCleared=LiveJoinQueue.clear(context,it);val scoresCleared=LiveAssessmentScores.clear(context,it);if(!joinsCleared||!scoresCleared)localStoreWarning=true};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
     // One foreground loop owns startup status and session validation. Wake
     // signals are conflated; loss of connectivity never clears saved sign-in.
     val startupWake=remember(context){Channel<Unit>(Channel.CONFLATED)}
@@ -300,7 +300,7 @@ import java.util.UUID
                         fresh
                     },
                     onAuthorized={if(activeSession==null){session=it;restoring=false}},
-                    onRetired={reset();restoring=false},
+                    onRetired={reset(token);restoring=false},
                 )
                 sessionFailures=if(result==LiveSessionCheck.Retry)(sessionFailures+1).coerceAtMost(5) else 0
             }else sessionFailures=if(restoring && saved==SavedSessionRead.Unavailable)(sessionFailures+1).coerceAtMost(5) else 0
@@ -448,7 +448,7 @@ import java.util.UUID
                 OfflinePractice("public-device")
             }
         }
-        if(restoring&&s==null){Text("Checking your saved sign-in…");TextButton(onClick={lockActivity?.clearAssistantRequest();LiveSessionStore.clear(context);restoring=false}){Text("Use another account")}}
+        if(restoring&&s==null){Text("Checking your saved sign-in…");TextButton(onClick={reset(LiveSessionStore.load(context));restoring=false}){Text("Use another account")}}
         else if(s==null){
             Text("Schoolday",style=MaterialTheme.typography.displaySmall.copy(fontFamily=androidx.compose.ui.text.font.FontFamily.Serif,fontStyle=androidx.compose.ui.text.font.FontStyle.Italic,fontWeight=androidx.compose.ui.text.font.FontWeight.Black),modifier=Modifier.align(Alignment.CenterHorizontally))
             Text(if(registering)tr("Register") else tr("Sign in"),style=MaterialTheme.typography.headlineSmall)

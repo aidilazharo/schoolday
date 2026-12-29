@@ -55,4 +55,35 @@ class SessionAssessmentScoresTest {
         assertTrue(keys.isEmpty())
         assertArrayEquals(original,files.values.single())
     }
+    @Test fun failedKeyAccessRecoversOriginalAndRetirementSurvivesProcessRestart(){
+        save("a","1:Math",57)
+        val original=files.values.single().copyOf()
+        val deviceKeys=keys.toMap()
+        keys.clear()
+        assertTrue(runCatching{save("a","1:Math",0)}.isFailure)
+        assertTrue(keys.isEmpty())
+        assertArrayEquals(original,files.values.single())
+        keys.putAll(deviceKeys)
+        assertEquals(57,read("a",SessionAssessmentScores(storage)).getInt("1:Math"))
+        assertTrue(store.clear("a"){true})
+        val restarted=SessionAssessmentScores(storage)
+        var replayed=false
+        assertTrue(runCatching{restarted.save("a","1:Math",100,{replayed=true;null},{true})}.isFailure)
+        assertFalse(replayed)
+        assertTrue(keys.isEmpty())
+        assertEquals(87,restarted.save("replacement","1:Math",87,{null},{true}).getInt("1:Math"))
+    }
+    @Test fun legacyArchiveBindsSurvivesRestartAndRetiresOnlyChosenKey(){
+        val archive=LegacyAssessmentArchive(storage)
+        val a=archive.seal("a","fictional subject")
+        val b=archive.seal("b","other subject")
+        assertFalse(a.decodeToString().contains("fictional"))
+        assertTrue(runCatching{archive.open("b",a)}.isFailure)
+        assertEquals("fictional subject",LegacyAssessmentArchive(storage).open("a",a))
+        archive.retire("a")
+        assertTrue(runCatching{archive.open("a",a)}.isFailure)
+        assertEquals("other subject",archive.open("b",b))
+        b[14]=b[14].inc()
+        assertTrue(runCatching{archive.open("b",b)}.isFailure)
+    }
 }

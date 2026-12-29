@@ -104,6 +104,17 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
  var pack by remember(token){mutableStateOf<JSONObject?>(try{JSONObject(prefs.getString("pack",null)?:"")}catch(_:Exception){null})}
  var progress by remember(token){mutableStateOf<JSONObject?>(null)}
  var scoreError by remember(token){mutableStateOf("")}
+ var confirmLegacy by remember(token){mutableStateOf(false)}
+ if(confirmLegacy)AlertDialog(
+    onDismissRequest={confirmLegacy=false},
+    title={Text("Remove unassigned legacy results?")},
+    text={Text("Permanently delete old assessment results that cannot be linked to this sign-in on this device? Current results and other saved sessions will be kept.")},
+    dismissButton={TextButton(onClick={confirmLegacy=false}){Text("Cancel")}},
+    confirmButton={TextButton(onClick={
+        confirmLegacy=false
+        scoreError=try{LiveAssessmentScores.removeUnassigned(context,token);"Unassigned results removed."}
+        catch(_:Exception){"Could not remove all unassigned results. Try again."}
+    }){Text("Delete permanently")}})
  var scores by remember(token){mutableStateOf(JSONObject())}
  LaunchedEffect(token){try{scores=LiveAssessmentScores.read(context,token)}catch(_:Exception){scoreError="Saved assessment scores are unavailable on this device."}}
  var level by remember{mutableIntStateOf(1)}
@@ -132,6 +143,7 @@ private fun JSONObject.institutions():String {val a=getJSONArray("institutions")
   }else{
    TextButton(onClick=onBack){Text("‹ Learn")}
    Text("Assessments",style=MaterialTheme.typography.headlineSmall)
+   TextButton(onClick={confirmLegacy=true}){Text("Remove unassigned legacy results")}
    if(scoreError.isNotEmpty())Text(scoreError)
    OfflinePractice(sessionKey)
    val p=progress;val n=p?.optLong("attempts")?:0
