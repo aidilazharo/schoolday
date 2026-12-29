@@ -5526,12 +5526,13 @@
         "Exact-main API 52232413612 (203 tests), database 52232413606 (24 PostgreSQL integration tests), Web 52232413649 (175), scheduler 52232413589 and native 52232413570 passed. Android 161523018767 confirmed actual Keystore lifecycle and navigation/retirement UI twice; iOS 161523018427 passed 68 simulator unit tests and actual testReadOnlyNavigationAndRetirement (106.501s). Offline browser 52232413603 and messaging 52232413572 passed. Release isolation checked before integration in private workflow 52202000084 attempt 5.",
         "Still partial: supported background scheduling, full authenticated client integration in non-live fixtures and durable authorized cold-process restoration with fail-closed expiry/revocation remain. No live production or physical-device acceptance is needed to close development, and no production feature activation is claimed.",
         "2026-12-28T22:32:34.348Z 5efead376e54c4fcf674d09410d32d931490bab8: Web joined-room authenticated metadata response now enforces streamed 512 KiB limit and strict UTF-8, matching native bounds. Malformed, truncated or excessive HTTP responses retain their HTTP status and clear the prior offline grant; only actual network failure before response may preserve a valid grant. Existing authorization/endpoint/guards unchanged. Four new unit tests, full 179 web unit tests, TypeScript, actual Chromium UI with oversized response retirement, fresh regrant, metadata-only navigation, expiry and revocation passed. All seven independent reviewed jobs 52379976719 passed (canonical 8b3ac65e5794f930a7db3c4ee81c5dbb2b1eb6a5). Exact source API 52387952900, database 52387952842, web 52387952755, native 52387952944 and scheduler 52387952865 passed; offline browser 52387953036 passed. Separate Pages deploy 52387952897 failed exact-main web CI gate before web CI completed; no release authorization. Remaining: supported background refresh scheduling, full native authenticated client integration and durable authorized cold-process restoration without exposing revoked or expired metadata.",
-        "2026-12-29T01:31:45.461Z 4833f35669b25b309ba80b5b7f25ab3b65a4b518: Android authenticated joined-room metadata response now retires any prior offline grant if opening, reading or closing the response body fails after HTTP status. Actual pre-response network outage remains eligible for bounded offline fallback. No authorization or endpoint changes. Four compiled Kotlin JVM unit tests (interrupted read/open/close and existing size handling), 25 offline source/scope checks, seven independent reviewed jobs 52409152070 (canonical 255609013704553625ac23128034c5ac85eeeb54) and exact-source API 52419662305, database 52419662463, Web 52419662271, scheduler 52419662501, native 52419662442 (Android 162152078058 and iOS 162152077704) passed. Exact receipt native 52409152162 failed twice in unchanged World emulator fixture “Pause access”; unchanged third attempt 162147206464 passed. Private release isolation 52271232352 attempt13 passed exact receipt before integration. Remaining scope unchanged; no live or physical acceptance required."
+        "2026-12-29T01:31:45.461Z 4833f35669b25b309ba80b5b7f25ab3b65a4b518: Android authenticated joined-room metadata response now retires any prior offline grant if opening, reading or closing the response body fails after HTTP status. Actual pre-response network outage remains eligible for bounded offline fallback. No authorization or endpoint changes. Four compiled Kotlin JVM unit tests (interrupted read/open/close and existing size handling), 25 offline source/scope checks, seven independent reviewed jobs 52409152070 (canonical 255609013704553625ac23128034c5ac85eeeb54) and exact-source API 52419662305, database 52419662463, Web 52419662271, scheduler 52419662501, native 52419662442 (Android 162152078058 and iOS 162152077704) passed. Exact receipt native 52409152162 failed twice in unchanged World emulator fixture “Pause access”; unchanged third attempt 162147206464 passed. Private release isolation 52271232352 attempt13 passed exact receipt before integration. Remaining scope unchanged; no live or physical acceptance required.",
+        "2026-12-29T04:32:37.497Z 77f84c462faf6370ff5cac6ea198dfd69fbdb40e: iOS authenticated metadata decoder now rejects interrupted HTTP 2xx streams as invalid after status, bounds response body to 512 KiB and preserves cancellation. All three real simulator XCTest methods (testAuthenticatedMetadataBodyPreservesCancellation, testAuthenticatedMetadataBodyRejectsInterruptedResponses, testAuthenticatedMetadataBodyRejectsInvalidAndOversizedResponses) passed in reviewed job 162199985450; 27 offline checks and all seven reviewed jobs 52433892041 (canonical 382049319379818ecfe7aaeec581fc29cdd49e41) passed. Exact-source API 52441793959, database 52441793954, scheduler 52441794068, Web 52441793936, native 52441794072 (iOS 162226383133, Android 162226383449) all passed. Release isolation checked exact receipt before integration, private workflow 52271232352 attempt 16. Remaining supported background scheduling, full authenticated non-live client integration and durable authorized cold-process restoration. No production activation claimed."
       ],
       "source": "2026-12-12 local institutions and sub-group catalogue requirement",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Partial: public catalogue privacy, authenticated metadata-only grants/deltas/tombstones, scoped encrypted storage, expiry/revocation, and read-only navigation integrated. Actual browser UI, Android emulator navigation/retirement, iOS simulator secure storage retirement and real iOS simulator navigation/background UI passed. Remaining supported background scheduling, full authenticated client integration in non-live fixtures and durable authorized cold-process restoration. Joining/creation and permission changes remain server-authorized. No live or physical-device acceptance required. Web authenticated response streaming/size and strict UTF-8 hardening now integrated on 5efead376e54c4fcf674d09410d32d931490bab8 with 179 web tests and real Chromium oversized grant retirement, fresh revalidation and expiry/revocation, independent reviewed and exact-source CI. Other remaining scope unchanged; no completion count change. Android incomplete authenticated HTTP body handling is independently verified and integrated on 4833f35669b25b309ba80b5b7f25ab3b65a4b518; only pre-response network failure can preserve an otherwise valid cached grant. iOS parity and the remaining full scope are not complete.",
+      "implementationReview": "Partial: public catalogue privacy, authenticated metadata-only grants/deltas/tombstones, scoped encrypted storage, expiry/revocation, and read-only navigation integrated. Actual browser UI, Android emulator navigation/retirement, iOS simulator secure storage retirement and real iOS simulator navigation/background UI passed. Remaining supported background scheduling, full authenticated client integration in non-live fixtures and durable authorized cold-process restoration. Joining/creation and permission changes remain server-authorized. No live or physical-device acceptance required. Web authenticated response streaming/size and strict UTF-8 hardening now integrated on 5efead376e54c4fcf674d09410d32d931490bab8 with 179 web tests and real Chromium oversized grant retirement, fresh revalidation and expiry/revocation, independent reviewed and exact-source CI. Other remaining scope unchanged; no completion count change. Android incomplete authenticated HTTP body handling is independently verified and integrated on 4833f35669b25b309ba80b5b7f25ab3b65a4b518; only pre-response network failure can preserve an otherwise valid cached grant. iOS incomplete body handling now integrated on 77f84c462faf6370ff5cac6ea198dfd69fbdb40e with three actual simulator XCTest cases and independent CI. Supported background scheduling, full authenticated client integration and durable authorized cold-process restoration remain incomplete.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -5545,11 +5546,11 @@
         "schema": 1,
         "taskId": "SD-078",
         "startedAt": "2026-12-23T22:34:10.000Z",
-        "endedAt": "2026-12-29T01:31:45.461Z",
-        "attemptCount": 8,
+        "endedAt": "2026-12-29T04:32:37.497Z",
+        "attemptCount": 9,
         "attemptCountSince": "2026-12-23T22:34:10.000Z",
-        "lastAttemptStartedAt": "2026-12-28T22:32:34.348Z",
-        "lastAttemptEndedAt": "2026-12-29T01:31:45.461Z",
+        "lastAttemptStartedAt": "2026-12-29T01:31:45.461Z",
+        "lastAttemptEndedAt": "2026-12-29T04:32:37.497Z",
         "attemptStatus": "partial",
         "developmentPlan": {
           "summary": "Protect the existing local public institution directory from private field leakage and stale refreshes; keep restricted rooms online until independently authorized offline metadata is implemented.",
@@ -5562,7 +5563,8 @@
             "Add actual iOS simulator read-only navigation and retirement UI tests, then verify remaining supported live-client integration in non-live fixtures and cold-process authorization/scheduling.",
             "After real iOS navigation/retirement proof, finish remaining supported scheduling, full authenticated client integration and durable fail-closed cold-process authorization in non-live fixtures.",
             "Bound Web authenticated joined-metadata HTTP body and preserve native-equivalent fail-closed status handling.",
-            "Retire Android cached joined-metadata grant after a failed authenticated HTTP response body; keep genuine pre-response outage behavior unchanged."
+            "Retire Android cached joined-metadata grant after a failed authenticated HTTP response body; keep genuine pre-response outage behavior unchanged.",
+            "Retire iOS joined-metadata grant on interrupted authenticated body while preserving cancellation and bounded decoding."
           ]
         },
         "testPlan": {
@@ -5576,7 +5578,8 @@
             "Finish native UI navigation/lifecycle and background integration in non-live simulator/emulator tests before completion.",
             "Verify actual iOS simulator UI navigation/retirement, supported scheduling, fail-closed durable authorization and client integration; do not treat fixture-only behavior as full implementation.",
             "Verify strict UTF-8, streamed and declared limits, stream cancellation, actual browser old grant retirement and revalidation, seven reviewed jobs and exact-main tests.",
-            "Verify interrupted opening, reading and closing after HTTP status retire grant; compile Kotlin tests and all seven reviewed plus exact source CI."
+            "Verify interrupted opening, reading and closing after HTTP status retire grant; compile Kotlin tests and all seven reviewed plus exact source CI.",
+            "Verify interrupted, invalid and oversized iOS HTTP body and cancellation in actual simulator XCTest; all seven reviewed jobs and exact-source CI."
           ]
         },
         "testErrorLogs": [
@@ -5597,6 +5600,19 @@
             "requestedId": "dot",
             "reportedId": "not reported",
             "worker": "dot"
+          },
+          {
+            "attempt": 9,
+            "sourceCommit": "77f84c462faf6370ff5cac6ea198dfd69fbdb40e",
+            "recordedAt": "2026-12-29T04:32:37.497Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "dot",
+                "reportedId": "not reported",
+                "worker": "dot"
+              }
+            ]
           }
         ],
         "modelHistory": [
@@ -5705,10 +5721,10 @@
             ]
           }
         ],
-        "latestTaskCommit": "4833f35669b25b309ba80b5b7f25ab3b65a4b518",
+        "latestTaskCommit": "77f84c462faf6370ff5cac6ea198dfd69fbdb40e",
         "appArea": "Community",
         "taskSummary": "Local-first institution and authorized sub-group catalogue",
-        "sourceCommit": "4833f35669b25b309ba80b5b7f25ab3b65a4b518",
+        "sourceCommit": "77f84c462faf6370ff5cac6ea198dfd69fbdb40e",
         "testResults": [
           "158 web tests, pilot build, responsive account flow including both featured and bundled search, and offline restart passed after correcting featured overlay. Initial production build passed. Synthetic Chromium group search found JBA0001 without network catalogue access or extra search requests, retried and replaced bundled results with a full snapshot. Registration aliases survived browser restart offline and featured-only downgrade protection passed. Exact-main Database 51456413784 success, API 51456413886 success, Release 51456413812 success, Offline 51456413872 success, Web 51456413809 success, Native 51456413867 success. ios 159010466606 success, android 159010467028 success.",
           "786f1bf67ae756dfcff59fdcb708131ac26af43d 158 web tests, pilot build, 22 local native source/tooling checks, Chromium picker restart and storage coordination passed. A new profile received only featured records, then searched both a featured fixture and bundled JBA0001 before and after restarting without catalogue transport. Native unit tests cover saved snapshot reload and fallback, not process relaunch. Exact-main API 51485657198, database 51485657326, web 51485657207, scheduler 51485657360 and native 51485657233 (Android 159108741580, iOS 159108741003) passed. Offline 51485657295 passed on retry after WebKit root worker cache audit timed out in 159108741465. Separate screenshot 51485657289 failed. Pages 51485657208 stopped at production schema verification, deployment skipped.",
@@ -5727,7 +5743,8 @@
           "Exact-main API 52232413612 (203 tests), database 52232413606 (24 PostgreSQL integration tests), Web 52232413649 (175), scheduler 52232413589 and native 52232413570 passed. Android 161523018767 confirmed actual Keystore lifecycle and navigation/retirement UI twice; iOS 161523018427 passed 68 simulator unit tests and actual testReadOnlyNavigationAndRetirement (106.501s). Offline browser 52232413603 and messaging 52232413572 passed. Release isolation checked before integration in private workflow 52202000084 attempt 5.",
           "Still partial: supported background scheduling, full authenticated client integration in non-live fixtures and durable authorized cold-process restoration with fail-closed expiry/revocation remain. No live production or physical-device acceptance is needed to close development, and no production feature activation is claimed.",
           "179 web tests, tsc and real Chromium synthetic metadata UI passed. Seven reviewed CI jobs 52379976719 and five source CI workflows passed; Web 52387952755, native 52387952944, API 52387952900, database 52387952842, scheduler 52387952865. Broader SD-078 remains partial.",
-          "2026-12-29T01:31:45.461Z 4833f35669b25b309ba80b5b7f25ab3b65a4b518: Android authenticated joined-room metadata response now retires any prior offline grant if opening, reading or closing the response body fails after HTTP status. Actual pre-response network outage remains eligible for bounded offline fallback. No authorization or endpoint changes. Four compiled Kotlin JVM unit tests (interrupted read/open/close and existing size handling), 25 offline source/scope checks, seven independent reviewed jobs 52409152070 (canonical 255609013704553625ac23128034c5ac85eeeb54) and exact-source API 52419662305, database 52419662463, Web 52419662271, scheduler 52419662501, native 52419662442 (Android 162152078058 and iOS 162152077704) passed. Exact receipt native 52409152162 failed twice in unchanged World emulator fixture “Pause access”; unchanged third attempt 162147206464 passed. Private release isolation 52271232352 attempt13 passed exact receipt before integration. Remaining scope unchanged; no live or physical acceptance required."
+          "2026-12-29T01:31:45.461Z 4833f35669b25b309ba80b5b7f25ab3b65a4b518: Android authenticated joined-room metadata response now retires any prior offline grant if opening, reading or closing the response body fails after HTTP status. Actual pre-response network outage remains eligible for bounded offline fallback. No authorization or endpoint changes. Four compiled Kotlin JVM unit tests (interrupted read/open/close and existing size handling), 25 offline source/scope checks, seven independent reviewed jobs 52409152070 (canonical 255609013704553625ac23128034c5ac85eeeb54) and exact-source API 52419662305, database 52419662463, Web 52419662271, scheduler 52419662501, native 52419662442 (Android 162152078058 and iOS 162152077704) passed. Exact receipt native 52409152162 failed twice in unchanged World emulator fixture “Pause access”; unchanged third attempt 162147206464 passed. Private release isolation 52271232352 attempt13 passed exact receipt before integration. Remaining scope unchanged; no live or physical acceptance required.",
+          "2026-12-29T04:32:37.497Z 77f84c462faf6370ff5cac6ea198dfd69fbdb40e: iOS authenticated metadata decoder now rejects interrupted HTTP 2xx streams as invalid after status, bounds response body to 512 KiB and preserves cancellation. All three real simulator XCTest methods (testAuthenticatedMetadataBodyPreservesCancellation, testAuthenticatedMetadataBodyRejectsInterruptedResponses, testAuthenticatedMetadataBodyRejectsInvalidAndOversizedResponses) passed in reviewed job 162199985450; 27 offline checks and all seven reviewed jobs 52433892041 (canonical 382049319379818ecfe7aaeec581fc29cdd49e41) passed. Exact-source API 52441793959, database 52441793954, scheduler 52441794068, Web 52441793936, native 52441794072 (iOS 162226383133, Android 162226383449) all passed. Release isolation checked exact receipt before integration, private workflow 52271232352 attempt 16. Remaining supported background scheduling, full authenticated non-live client integration and durable authorized cold-process restoration. No production activation claimed."
         ]
       }
     },
