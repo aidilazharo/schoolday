@@ -7472,7 +7472,10 @@
       "evidence": [
         "local source commit 52b96023d8d73e821095ae68453efecfbce18a88; independent server regression and android candidate CI passed: https://github.com/aidilazharo/schoolday/actions/runs/51405612832; code_pending.",
         "Independent source review: 52b9602 added only an unused zero-valued uploadProgress variable explicitly labelled a placeholder. Android candidate CI 51405612832 did pass, but no real byte progress or other SD-102 functionality was implemented. Android remains pending; preserve the historical attempt and test results, not platform completion.",
-        "2026-12-26T01:02:55.000Z 2515082cce3b8898353eff846698bfd3f19ee5bb dot GPT-6: SD-084 explicitly forbids presenting a text draft as a live event. LiveSchooldayView and InstitutionRooms only create drafts. PostgreSQL 033 subgroup_events records membership actions, and no scheduled event recipient or cancellation authority exists in the authenticated routes. Require a real authorized event source before subscribing devices. Do not infer participation from message text or expose offline World via a network bridge. After installing missing web-push dependency, 19 existing activity-games, notifications and event-calendar tests passed. No SD-102 acceptance, native build or live traffic. No functional changes."
+        "2026-12-26T01:02:55.000Z 2515082cce3b8898353eff846698bfd3f19ee5bb dot GPT-6: SD-084 explicitly forbids presenting a text draft as a live event. LiveSchooldayView and InstitutionRooms only create drafts. PostgreSQL 033 subgroup_events records membership actions, and no scheduled event recipient or cancellation authority exists in the authenticated routes. Require a real authorized event source before subscribing devices. Do not infer participation from message text or expose offline World via a network bridge. After installing missing web-push dependency, 19 existing activity-games, notifications and event-calendar tests passed. No SD-102 acceptance, native build or live traffic. No functional changes.",
+        "Real foreground upload byte progress for Android room attachments/profile photos and iOS room media/profile uploads with bounded monotonic callbacks, current owner retirement, unchanged scan/delivery/idempotency paths and generic local ActivityKit phase/percent. A fully written request is not server acceptance or delivery.",
+        "Reviewed candidate 45269df6b06b90478933ad073fe58693e19bff1e on receipt f5eef1224601d5d49aabc3f5c308c74542fe165e: all seven jobs in 52531667608 passed; exact source tree f54980019770af238a5a31664998137d42a1fe3c integrated after all five receipt checks and private read-only isolation attempt 27. Android five local compiled Kotlin/JUnit UploadWriteProgressTests passed; hosted Android assembleDebug and testDebugUnitTest passed. All three named iOS MediaUploadProgressTests passed in the reviewed candidate.",
+        "503d1d14b6623867c755371aff63c62f9dbaf5d2: all five exact-source required CI passed: API 52542462612, database 52542462726, scheduler 52542462756, Web 52542462875, native 52542462683 (Android job 162563506353 and iOS job 162563506968). Android assembled and executed unit tests; all three named iOS MediaUploadProgressTests passed again. No live, physical or store acceptance required or claimed."
       ],
       "source": "User requested Dynamic Island support",
       "autoEligible": true,
@@ -7490,24 +7493,27 @@
         "schema": 1,
         "taskId": "SD-102",
         "startedAt": "2026-12-20T12:58:36.298786+00:00",
-        "endedAt": null,
-        "attemptCount": 51,
+        "endedAt": "2026-12-29T15:34:08.499Z",
+        "attemptCount": 52,
         "attemptCountSince": "2026-12-20T12:58:36.298786+00:00",
-        "lastAttemptStartedAt": "2026-12-26T00:59:17.000Z",
-        "lastAttemptEndedAt": "2026-12-26T01:02:55.000Z",
-        "attemptStatus": "blocked",
+        "lastAttemptStartedAt": "2026-12-29T10:33:56.000Z",
+        "lastAttemptEndedAt": "2026-12-29T15:34:08.499Z",
+        "attemptStatus": "partial",
         "developmentPlan": {
-          "summary": "Bind Live Activities and Android notifications to authorized game and event state and byte-counted uploads.",
+          "summary": "Implement real scoped foreground native upload progress without weakening authorization or delivery semantics.",
           "steps": [
-            "Verify participant and revocation authority before registering tokens.",
-            "Exercise token rotation, expiry, World phases and upload recovery across account changes."
-          ]
+            "Count successful Android request body writes and actual iOS URLSession sent-byte callbacks.",
+            "Bound progress and retire current session/account/room callbacks; preserve existing validation and retry semantics.",
+            "Keep local ActivityKit display generic and distinguish confirmation from delivery."
+          ],
+          "sourceCommit": "503d1d14b6623867c755371aff63c62f9dbaf5d2"
         },
         "testPlan": {
+          "summary": "Run compiled byte-count tests, native scope and source checks, all seven reviewed jobs and five exact-source CI workflows; separately preserve remote/background requirements.",
           "requiredChecks": [
-            "Authenticated event lifecycle and replay with fake provider",
-            "Native upload byte counts, cancellation and background reconciliation",
-            "Lock-screen privacy, logout and World phase transitions"
+            "Android actual byte counts, failure/cancellation and bounded progress",
+            "iOS monotonic callbacks, retirement, generic confirmation",
+            "Seven reviewed and five exact-source CI checks"
           ]
         },
         "testErrorLogs": [
@@ -7571,8 +7577,9 @@
         "modelsUsed": [
           {
             "provider": "OpenAI",
-            "requestedId": "GPT-6",
-            "reportedId": "GPT-6"
+            "requestedId": "Dot",
+            "reportedId": "not_reported",
+            "worker": "dot"
           }
         ],
         "modelHistory": [
@@ -7731,19 +7738,38 @@
                 "reportedId": "GPT-6"
               }
             ]
+          },
+          {
+            "attempt": 52,
+            "sourceCommit": "503d1d14b6623867c755371aff63c62f9dbaf5d2",
+            "recordedAt": "2026-12-29T15:34:08.499Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Dot",
+                "reportedId": "not_reported",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "52b96023d8d73e821095ae68453efecfbce18a88",
+        "latestTaskCommit": "503d1d14b6623867c755371aff63c62f9dbaf5d2",
         "appArea": "Live Activities",
         "taskSummary": "Remote live game, event and upload progress",
-        "sourceCommit": "2515082cce3b8898353eff846698bfd3f19ee5bb",
-        "experienceLessonsUsed": 4
+        "sourceCommit": "503d1d14b6623867c755371aff63c62f9dbaf5d2",
+        "experienceLessonsUsed": 4,
+        "testResults": [
+          "Real foreground upload byte progress for Android room attachments/profile photos and iOS room media/profile uploads with bounded monotonic callbacks, current owner retirement, unchanged scan/delivery/idempotency paths and generic local ActivityKit phase/percent. A fully written request is not server acceptance or delivery.",
+          "Reviewed candidate 45269df6b06b90478933ad073fe58693e19bff1e on receipt f5eef1224601d5d49aabc3f5c308c74542fe165e: all seven jobs in 52531667608 passed; exact source tree f54980019770af238a5a31664998137d42a1fe3c integrated after all five receipt checks and private read-only isolation attempt 27. Android five local compiled Kotlin/JUnit UploadWriteProgressTests passed; hosted Android assembleDebug and testDebugUnitTest passed. All three named iOS MediaUploadProgressTests passed in the reviewed candidate.",
+          "503d1d14b6623867c755371aff63c62f9dbaf5d2: all five exact-source required CI passed: API 52542462612, database 52542462726, scheduler 52542462756, Web 52542462875, native 52542462683 (Android job 162563506353 and iOS job 162563506968). Android assembled and executed unit tests; all three named iOS MediaUploadProgressTests passed again. No live, physical or store acceptance required or claimed."
+        ]
       },
       "autoImplementation": {
         "platforms": {},
         "state": "code_pending"
       },
-      "remaining": "Implement actual Android upload byte progress and background reconciliation, iOS ActivityKit token lifecycle and authorized remote updates, and API support; Android placeholder rejected after source review."
+      "remaining": "Implement ActivityKit push token lifecycle and authorized remote game/event updates with verified participants and revocation, API support, durable background upload reconciliation and Android equivalent. Do not infer participation from text drafts or bridge offline World without authorization.",
+      "implementationReview": "Partial: Real foreground upload byte progress for Android room attachments/profile photos and iOS room media/profile uploads with bounded monotonic callbacks, current owner retirement, unchanged scan/delivery/idempotency paths and generic local ActivityKit phase/percent. A fully written request is not server acceptance or delivery. Verified in reviewed and exact-source native CI; remote activities and background recovery remain incomplete."
     }
   ],
   "executionTemplate": {
