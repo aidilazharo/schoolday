@@ -57,6 +57,14 @@ android {
         val escapedNotes = releaseNotes.replace("\\", "\\\\").replace("\"", "\\\"").replace("\r", "").replace("\n", "\\n")
         buildConfigField("String", "SCHOOLDAY_RELEASE_NOTES", "\"$escapedNotes\"")
     }
+    buildTypes.getByName("release") {
+        isMinifyEnabled = true
+        isShrinkResources = true
+        proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
+        // AGP includes available exact-build native symbol tables in the AAB.
+        // Already stripped third-party libraries cannot be reconstructed.
+        ndk { debugSymbolLevel = "SYMBOL_TABLE" }
+    }
     val signingValues = listOf("ANDROID_KEYSTORE_PATH", "ANDROID_KEYSTORE_PASSWORD", "ANDROID_KEY_ALIAS", "ANDROID_KEY_PASSWORD").associateWith { System.getenv(it) }
     val hasSigning = signingValues.values.all { !it.isNullOrBlank() }
     if (signingValues.values.any { !it.isNullOrBlank() }) {

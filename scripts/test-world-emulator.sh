@@ -58,3 +58,9 @@ if ! timeout 360 adb shell am instrument -w com.schoolday.aidilazhar.test/com.sc
   timeout 10 adb logcat -d -t 100 -s AndroidRuntime:E ActivityTaskManager:W || true
   exit 1
 fi
+
+# Validate the real minified release on the same disposable emulator after
+# the existing debug regression. Cutover release packaging is checked separately.
+if [[ "${SCHOOLDAY_WORLD_CUTOVER:-false}" != true ]]; then
+  bash scripts/test-android-optimized-release.sh
+fi

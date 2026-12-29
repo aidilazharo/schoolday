@@ -144,6 +144,7 @@ jobs:
           gradle --no-daemon -p apps/android :app:bundleRelease
           aab=apps/android/app/build/outputs/bundle/release/app-release.aab
           test -s "$aab"
+          python3 scripts/check-android-release-metadata.py "$aab" apps/android/app/build/outputs/mapping/release/mapping.txt
           if [[ "$SCHOOLDAY_WORLD_CUTOVER" == true ]]; then
             for file in index.html assets/entry.css assets/entry.js; do
               unzip -p "$aab" "base/assets/schoolday-world/$file" | cmp - "$RUNNER_TEMP/world/android/assets/schoolday-world/$file"
