@@ -2,13 +2,13 @@
 
 The December 13, 2026 Malaysia-time baseline had 53 partial tasks. SD-007 was verified against exact source a33766b3a9cab87b40438d8ed021f42943144b0e (web run 49012918711). Its acceptance criteria cover the install manifest, both hosting scopes and automated offline launch; real-device and other browser acceptance remain in SD-029.
 
-Run `node scripts/backlog.mjs --completion-plan` to enumerate every current partial target, recursively include unfinished prerequisite tasks (even if not started), and show dependency order, acceptance criteria, evidence counts and remaining work. The output is read-only. It neither marks tasks complete nor changes the existing Codex eligibility policy.
+Run `node scripts/backlog.mjs --completion-plan` to enumerate every current partial target, recursively include unfinished prerequisite tasks (even if not started), and show dependency order, acceptance criteria, evidence counts and remaining work. The output is read-only. It neither marks tasks complete nor grants permission to integrate.
 
 Actions:
 - `prerequisites`: finish and verify the listed dependencies first.
 - `acceptance_review`: inspect the task-specific evidence; a green build alone is insufficient.
 - `authorized_implementation`: current policy permits the normal bounded development cycle.
-- `operator_review`: obtain the approvals and evidence required by the existing task scope, such as production database/restore checks, identity and safeguarding, payment provider tests, physical devices or store review.
+- `operator_review`: obtain the approvals and evidence required by the existing task scope, such as protected production database changes, identity and safeguarding or payment-provider actions. Live, physical-device and store acceptance are not required for the development count.
 
 No task is complete solely because a patch was merged, a test was added, or a publishing workflow was skipped. Never enable deferred payment, private media, child safety, peer replication or OS enforcement features to clear the queue. Keep source and publication evidence separate.
 
@@ -52,8 +52,9 @@ is **not** a passing acceptance result, a release marker, or completion of a
 dependency. The task keeps its acceptance text, existing evidence, previous
 status and outstanding check categories. The parallel plan excludes it from
 work projections and lists it as an unmet prerequisite for affected tasks;
-reopening it requires a separate decision. Only `verified` or `released` can
-satisfy a dependency.
+reopening it requires a separate decision. The development planner separately recognizes evidence-backed
+`implementationStatus=completed` when the main-integration policy allows
+it. A closure alone never satisfies a development dependency.
 
 ### Internal development with deferred verification
 
@@ -73,3 +74,15 @@ prerequisites. Review each task's scope and acceptance individually.
 This does not change the ordinary parallel or completion plans, automatic
 runner eligibility, acceptance evidence, or any publishing gate. Internal
 tests must not be reported as physical-device or live-service verification.
+
+### Preparation while exact CI is running
+
+Use `node scripts/backlog.mjs --preparation-plan --exclude=SD-078,SD-034`
+with the actual active task IDs. The plan ranks existing in-progress work,
+unfinished partial implementations and their necessary dependency-ready
+prerequisites before unrelated ready work. It does not change priority
+labels or completion criteria. Its `integrationAllowed` is always
+`false`: prepare independently, confirm shared task ownership, and run
+non-live tests while CI finishes. Re-evaluate the latest main, tracker and
+candidate diff before independently reviewed integration. No new branches,
+pull requests, or publication are needed for preparation.

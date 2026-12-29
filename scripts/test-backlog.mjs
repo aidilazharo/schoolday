@@ -222,13 +222,13 @@ try{
  ];
  writeFileSync(join(fixtureDir,'.memory','implementation-backlog.json'),JSON.stringify({...b,internalDevelopment:{...b.internalDevelopment,allowedClosedPrerequisites:['SD-013']},tasks}));
  const run=(...args)=>JSON.parse(execFileSync(process.execPath,[script,...args],{encoding:'utf8'}));
- assert.deepEqual(run().ready,['SD-009','SD-010','SD-001','SD-002','SD-003','SD-004','SD-011','SD-012','SD-013','SD-016','SD-005']);
- assert.deepEqual(run().queues,{web:['SD-009','SD-010','SD-001','SD-002','SD-003','SD-004','SD-013','SD-016','SD-005'],android:['SD-011'],ios:['SD-012'],api:[]});
- assert.equal(run('--next').id,'SD-009');
- assert.equal(run('--next','--platform=web').id,'SD-009');
+ assert.deepEqual(run().ready,['SD-004','SD-009','SD-010','SD-001','SD-002','SD-003','SD-011','SD-012','SD-013','SD-016','SD-005']);
+ assert.deepEqual(run().queues,{web:['SD-004','SD-009','SD-010','SD-001','SD-002','SD-003','SD-013','SD-016','SD-005'],android:['SD-011'],ios:['SD-012'],api:[]});
+ assert.equal(run('--next').id,'SD-004');
+ assert.equal(run('--next','--platform=web').id,'SD-004');
  assert.equal(run('--next','--platform=android').id,'SD-011');
  assert.equal(run('--next','--platform=ios').id,'SD-012');
- assert.deepEqual(run('--implementation-plan').authorizedNow.map(t=>t.id),['SD-009','SD-010','SD-001','SD-002','SD-003','SD-004','SD-011','SD-012','SD-013','SD-016','SD-005']);
+ assert.deepEqual(run('--implementation-plan').authorizedNow.map(t=>t.id),['SD-004','SD-009','SD-010','SD-001','SD-002','SD-003','SD-011','SD-012','SD-013','SD-016','SD-005']);
  const manifest=run('--parallel-plan');
  assert.deepEqual(run().closedWithoutVerification,['SD-013','SD-016']);
  assert.deepEqual(manifest.closedWithoutVerification,['SD-013','SD-016']);
@@ -278,6 +278,21 @@ try{
  assert.deepEqual(reopenedPlan.deferredClosedPrerequisites,[]);
  assert.ok(reopenedPlan.readyForInternalReview.some(t=>t.id==='SD-013'));
  assert.ok(!reopenedPlan.readyForInternalReview.some(t=>t.id==='SD-014'));
+ // A low-priority unfinished partial and its prerequisite must precede
+ // unrelated P0 work, but neither can bypass dependency eligibility.
+ const partialTasks=tasks.map(t=>t.id==='SD-005'?{...t,status:'partial',priority:'P3',dependsOn:['SD-002']}:t.id==='SD-011'?{...t,status:'partial',priority:'P3'}:t);
+ writeFileSync(tracker,JSON.stringify({...b,tasks:partialTasks}));
+ const ranked=run().ready;
+ assert.deepEqual(ranked.slice(0,3),['SD-004','SD-002','SD-011']);
+ assert.ok(!ranked.includes('SD-005'));
+ const prepared=run('--preparation-plan','--exclude=SD-004,SD-002');
+ assert.equal(prepared.integrationAllowed,false);
+ assert.equal(prepared.candidates[0].id,'SD-011');
+ assert.ok(prepared.candidates.every(t=>!['SD-004','SD-002','SD-005','SD-006'].includes(t.id)));
+ assert.deepEqual(run('--preparation-plan','--platform=android','--exclude=SD-004').candidates.map(t=>t.id),['SD-011']);
+ assert.throws(()=>execFileSync(process.execPath,[script,'--preparation-plan'],{encoding:'utf8',stdio:'pipe'}),/requires --exclude/);
+ assert.throws(()=>execFileSync(process.execPath,[script,'--preparation-plan','--exclude=SD-999'],{encoding:'utf8',stdio:'pipe'}),/Invalid excluded task/);
+
 }finally{rmSync(fixtureDir,{recursive:true,force:true})}
 console.log('Automatic runner eligibility reasons match the read-only planner');
 
@@ -311,3 +326,6 @@ try{
  assert.throws(()=>run('--next'),error=>error.status!==0&&/Invalid task SD-001/.test(error.stderr)&&!error.stderr.includes('TypeError'));
 }finally{rmSync(dependencyDir,{recursive:true,force:true})}
 console.log('Shared dependency paths, cycles and missing prerequisites validated');
+
+// Exercise exact task/publication-marker reconciliation in synthetic Git histories.
+execFileSync("python3",[new URL("./test-task-release-report.py",import.meta.url).pathname],{stdio:"inherit",timeout:30000});

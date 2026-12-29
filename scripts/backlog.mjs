@@ -42,10 +42,23 @@ const runnerBlockers=t=>[
  ...(['not_started','partial','in_progress','closed_unverified'].includes(t.status)?[]:['status_not_queued']),
  ...(t.dependsOn.every(d=>developmentDone(byId.get(d)))?[]:['prerequisites_unverified']),
 ];
-const ready=b.tasks.filter(t=>!runnerBlockers(t).length).sort((a,b)=>a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id));
+// Keep a blocked partial task's unfinished prerequisites in the same
+// completion-first queue without making any unmet dependency eligible.
+const partialPrerequisites=new Set();
+function markPartialPrerequisites(t){
+ for(const id of t.dependsOn){
+  const dep=byId.get(id);
+  if(developmentDone(dep)||partialPrerequisites.has(id))continue;
+  partialPrerequisites.add(id);
+  markPartialPrerequisites(dep);
+ }
+}
+for(const t of b.tasks.filter(t=>t.status==='partial'&&!developmentDone(t)))markPartialPrerequisites(t);
+const workRank=t=>t.status==='in_progress'?0:t.status==='partial'||partialPrerequisites.has(t.id)?1:2;
+const ready=b.tasks.filter(t=>!runnerBlockers(t).length).sort((a,b)=>workRank(a)-workRank(b)||a.priority.localeCompare(b.priority)||a.id.localeCompare(b.id));
 const queues=Object.fromEntries([...supportedPlatforms].map(p=>[p,ready.filter(t=>nextPlatform(t)===p).map(t=>t.id)]));
 const args=process.argv.slice(2);
-const modes=['--next','--implementation-plan','--completion-plan','--parallel-plan','--internal-plan'];
+const modes=['--next','--implementation-plan','--completion-plan','--parallel-plan','--internal-plan','--preparation-plan'];
 const requestedModes=args.filter(a=>modes.includes(a)||a.startsWith('--explain='));
 const platforms=args.filter(a=>a.startsWith('--platform='));
 const exclusions=args.filter(a=>a.startsWith('--exclude='));
@@ -56,9 +69,26 @@ if(platforms.length>1)throw Error('Choose a single platform');
 const platform=platforms[0]?.slice('--platform='.length);
 if(platform!==undefined&&!Object.hasOwn(queues,platform))throw Error('Invalid platform');
 if(platform!==undefined&&['--completion-plan','--parallel-plan','--internal-plan','--explain'].includes(mode))throw Error('--platform is not supported for this plan');
-if(exclusions.length&&mode!=='--parallel-plan')throw Error('--exclude requires --parallel-plan');
+if(exclusions.length&&!['--parallel-plan','--preparation-plan'].includes(mode))throw Error('--exclude requires --parallel-plan or --preparation-plan');
+if(mode==='--preparation-plan'&&!exclusions.length)throw Error('--preparation-plan requires --exclude with active task IDs');
 const selected=platform?ready.filter(t=>nextPlatform(t)===platform):ready;
-if(mode==='--parallel-plan'||mode==='--internal-plan'){
+if(mode==='--preparation-plan'){
+ // Preparing another candidate must not integrate or publish it. Exclude
+ // the active candidate and any unfinished dependency chain that intersects it.
+ const excluded=new Set(exclusions.flatMap(a=>a.slice('--exclude='.length).split(',')));
+ for(const id of excluded)if(!ids.has(id))throw Error('Invalid excluded task '+id);
+ const touchesActive=new Map();
+ function intersects(t){
+  if(excluded.has(t.id))return true;
+  if(developmentDone(t))return false;
+  if(!touchesActive.has(t.id))touchesActive.set(t.id,t.dependsOn.some(id=>intersects(byId.get(id))));
+  return touchesActive.get(t.id);
+ }
+ const candidates=selected.filter(t=>!intersects(t));
+ console.log(JSON.stringify({mode:'preparation_only',excluded:[...excluded],integrationAllowed:false,
+  candidates:candidates.map(t=>({id:t.id,title:t.title,priority:t.priority,status:t.status,platform:nextPlatform(t)}))},null,2));
+}
+else if(mode==='--parallel-plan'||mode==='--internal-plan'){
  const internal=mode==='--internal-plan';
  const approval=internal?b.internalDevelopment:undefined;
  const allowed=approval?.allowedClosedPrerequisites??[];
