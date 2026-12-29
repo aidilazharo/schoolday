@@ -43,6 +43,32 @@ struct JoinedMetadataGrant: Codable, Equatable {
     let entries: [JoinedMetadataEntry]
 }
 
+// HTTP status has already been received. A body that cannot be read or
+// decoded is not a pre-response transport outage and must retire any grant.
+enum JoinedMetadataBody {
+    enum Invalid: Error { case response }
+    static func decode<Bytes: AsyncSequence>(_ bytes: Bytes) async throws -> [String: Any] where Bytes.Element == UInt8 {
+        var data = Data()
+        do {
+            for try await byte in bytes {
+                try Task.checkCancellation()
+                guard data.count < 512 * 1024 else { throw Invalid.response }
+                data.append(byte)
+            }
+            try Task.checkCancellation()
+        } catch is CancellationError {
+            throw CancellationError()
+        } catch {
+            // URLSession can emit URLError while reading an HTTP body.
+            // Never let it be mistaken for offline authorization.
+            throw Invalid.response
+        }
+        guard String(data: data, encoding: .utf8) != nil,
+              let object = try JSONSerialization.jsonObject(with: data) as? [String: Any] else { throw Invalid.response }
+        return object
+    }
+}
+
 enum JoinedRoomMetadataPolicy {
     private static let maxAge: Int64 = 75_000
     private static let maxSafe: Int64 = 9_007_199_254_740_991

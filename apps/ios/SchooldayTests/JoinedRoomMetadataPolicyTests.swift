@@ -23,6 +23,46 @@ final class JoinedRoomMetadataPolicyTests: XCTestCase {
     private func first() throws -> JoinedMetadataGrant {
         try XCTUnwrap(JoinedRoomMetadataPolicy.apply(owner, nil, wire(), clock(0), clock(1000)))
     }
+    private func body(_ data: Data, failure: Error? = nil) -> AsyncThrowingStream<UInt8, Error> {
+        AsyncThrowingStream { continuation in
+            for byte in data { continuation.yield(byte) }
+            if let failure { continuation.finish(throwing: failure) }
+            else { continuation.finish() }
+        }
+    }
+    func testAuthenticatedMetadataBodyRejectsInterruptedResponses() async throws {
+        let valid = Data("{\"schema\":1}".utf8)
+        let decoded = try await JoinedMetadataBody.decode(body(valid))
+        XCTAssertEqual(decoded["schema"] as? Int, 1)
+        for partial in [Data(), Data(valid.dropLast()), valid] {
+            do {
+                _ = try await JoinedMetadataBody.decode(body(partial, failure: URLError(.networkConnectionLost)))
+                XCTFail("An interrupted HTTP body must not preserve an offline grant")
+            } catch {
+                XCTAssertTrue(error is JoinedMetadataBody.Invalid)
+                XCTAssertFalse(error is URLError)
+            }
+        }
+    }
+    func testAuthenticatedMetadataBodyRejectsInvalidAndOversizedResponses() async {
+        for invalid in [Data([255]), Data("[]".utf8), Data(repeating: 32, count: 512 * 1024 + 1)] {
+            do {
+                _ = try await JoinedMetadataBody.decode(body(invalid))
+                XCTFail("Invalid metadata body accepted")
+            } catch {
+                XCTAssertFalse(error is URLError)
+                XCTAssertFalse(error is CancellationError)
+            }
+        }
+    }
+    func testAuthenticatedMetadataBodyPreservesCancellation() async {
+        do {
+            _ = try await JoinedMetadataBody.decode(body(Data(), failure: CancellationError()))
+            XCTFail("Cancellation silently accepted")
+        } catch {
+            XCTAssertTrue(error is CancellationError)
+        }
+    }
     func testBoundOwnerExpiryAndClockDiscontinuity() throws {
         let first = try first()
         XCTAssertEqual(JoinedRoomMetadataPolicy.visible(owner, first, clock(2000)).map(\.id), ["room-a"])

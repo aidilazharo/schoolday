@@ -95,13 +95,7 @@ private func liveJoinedMetadata(_ known:[String], token:String, account:String) 
     let (bytes,response)=try await liveNetwork.bytes(for:req)
     guard let response=response as? HTTPURLResponse else{throw LiveError(text:"Metadata unavailable.")}
     guard (200..<300).contains(response.statusCode) else{throw LiveError(text:"Room access unavailable.",status:response.statusCode)}
-    var data=Data()
-    for try await byte in bytes {
-        guard data.count<512*1024 else{throw LiveError(text:"Invalid metadata response size.")}
-        data.append(byte)
-    }
-    guard String(data:data,encoding:.utf8) != nil,let object=try JSONSerialization.jsonObject(with:data) as? [String:Any] else{throw LiveError(text:"Invalid metadata response.")}
-    return object
+    return try await JoinedMetadataBody.decode(bytes)
 }
 private extension Data {
     var liveHex: String { map { String(format: "%02x", $0) }.joined() }
