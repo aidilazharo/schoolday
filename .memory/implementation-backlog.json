@@ -2732,7 +2732,7 @@
       "area": "Release",
       "title": "Physical Android and iOS release validation",
       "priority": "P0",
-      "status": "closed_unverified",
+      "status": "partial",
       "dependsOn": [
         "SD-003",
         "SD-004",
@@ -2744,11 +2744,17 @@
       ],
       "platform": "native",
       "acceptance": "Signed builds, devices, store privacy disclosures, safety controls and release checklist.",
-      "evidence": [],
+      "evidence": [
+        "49 offline scope, source, CI, readiness and ELF/AAB metadata tests passed. First reviewed run 52466435763 failed Android resource filename validation and an unrelated Web fixture stability timeout; corrected filename without changing keep rules or weakening tests.",
+        "Reviewed run 52473884658 passed all seven exact canonical jobs b80af8fedc3b49c2b40a0cb8e561c13099b50bc9 on receipt cb4844e646df02ce4d0055aec5cb9b93f686d18d; Android 162331816041 built minified release APK and AAB, verified embedded matching R8 map, installed, launched and rendered real sign-in on disposable emulator. All four vendor libraries lack extractable symbol metadata.",
+        "4f8fa0500018be327e1b6a90d4669ab6b9010c0f: exact integrated source CI passed API 52482702971, database 52482702776, scheduler 52482702722, Web 52482702820, native 52482702875 attempt 2 (Android 162382472622/iOS 162382474776). First native attempt failed existing joined metadata fixture missing Pause access; unchanged exact retry passed actual emulator and optimized APK/AAB checks.",
+        "Android signed build 461 succeeded (52482702738 build 162361262436): embedded mapping matches exact signed AAB, four vendor libraries lack extractable symbol metadata. Publish 162364347348 stopped at exact-main native CI gate before upload; no store publication claimed. Prior build 460 cannot be retroactively given a mismatched mapping/native symbols. No production gate bypass or live/physical-device acceptance claimed.",
+        "Release isolation verified before integration: private workflow 52271232352 attempt 21 exact receipt. Scope remains partial; no dependencies or acceptance waived."
+      ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "implementationStatus": "code_pending",
-      "implementationReview": "Remaining implementation or integration has not been independently established as complete. Review task scope before coding; retain existing safety and dependency gates.",
+      "implementationReview": "Partial: Android release-only R8 obfuscation and resource shrinking, exact AAB mapping verification, native symbol-table extraction and matching build-ID checks are implemented and independently validated. AndroidX graphics-path 1.0.1 ships four pre-stripped native libraries; matching upstream debug symbols are unavailable and must not be fabricated. Remaining Android/iOS release safety checklist and unresolved implementation dependencies retain their existing gates. Physical-device or store acceptance is not required for development completion; neither is claimed.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -2761,21 +2767,53 @@
       "execution": {
         "schema": 1,
         "taskId": "SD-032",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-29T02:34:45.000Z",
+        "endedAt": "2026-12-29T09:34:22.277Z",
+        "attemptCount": 2,
+        "attemptCountSince": "2026-12-29T02:34:45.000Z",
+        "lastAttemptStartedAt": "2026-12-29T07:34:26.000Z",
+        "lastAttemptEndedAt": "2026-12-29T09:34:22.277Z",
+        "attemptStatus": "partial",
+        "developmentPlan": "Enable Android release-only optimization and extract available native symbols, verify exact signed AAB metadata before publish; preserve existing release gates and remaining task scope.",
+        "testPlan": "Offline scope/metadata/ELF tests; independently reviewed exact Android optimized APK/AAB and disposable emulator; all five integrated exact-source development CI checks; verify signed build metadata, no manual store or live data testing.",
+        "testErrorLogs": [
+          "Reviewed 52466435763 Android mergeDebugResources invalid dotted raw resource name; Web unchanged Retry directory download button stability timeout. Corrected filename, all seven reviewed jobs passed.",
+          "Exact native 52482702875 attempt 1: Joined metadata fixture missing Pause access; unchanged attempt 2 passed. Signed upload gate stopped before publication."
+        ],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "dot",
+            "reportedId": "not reported",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 2,
+            "sourceCommit": "4f8fa0500018be327e1b6a90d4669ab6b9010c0f",
+            "recordedAt": "2026-12-29T09:34:22.277Z",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "dot",
+                "reportedId": "not reported",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "4f8fa0500018be327e1b6a90d4669ab6b9010c0f",
         "appArea": "Release",
-        "taskSummary": "Physical Android and iOS release validation"
+        "taskSummary": "Physical Android and iOS release validation",
+        "sourceCommit": "4f8fa0500018be327e1b6a90d4669ab6b9010c0f",
+        "testResults": [
+          "49 offline scope, source, CI, readiness and ELF/AAB metadata tests passed. First reviewed run 52466435763 failed Android resource filename validation and an unrelated Web fixture stability timeout; corrected filename without changing keep rules or weakening tests.",
+          "Reviewed run 52473884658 passed all seven exact canonical jobs b80af8fedc3b49c2b40a0cb8e561c13099b50bc9 on receipt cb4844e646df02ce4d0055aec5cb9b93f686d18d; Android 162331816041 built minified release APK and AAB, verified embedded matching R8 map, installed, launched and rendered real sign-in on disposable emulator. All four vendor libraries lack extractable symbol metadata.",
+          "4f8fa0500018be327e1b6a90d4669ab6b9010c0f: exact integrated source CI passed API 52482702971, database 52482702776, scheduler 52482702722, Web 52482702820, native 52482702875 attempt 2 (Android 162382472622/iOS 162382474776). First native attempt failed existing joined metadata fixture missing Pause access; unchanged exact retry passed actual emulator and optimized APK/AAB checks.",
+          "Android signed build 461 succeeded (52482702738 build 162361262436): embedded mapping matches exact signed AAB, four vendor libraries lack extractable symbol metadata. Publish 162364347348 stopped at exact-main native CI gate before upload; no store publication claimed. Prior build 460 cannot be retroactively given a mismatched mapping/native symbols. No production gate bypass or live/physical-device acceptance claimed.",
+          "Release isolation verified before integration: private workflow 52271232352 attempt 21 exact receipt. Scope remains partial; no dependencies or acceptance waived."
+        ]
       }
     },
     {
