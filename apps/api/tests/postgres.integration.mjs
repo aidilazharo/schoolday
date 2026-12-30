@@ -200,13 +200,14 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
   const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
   const mail=new Map();
-  const routes=createAccountRoutes({pool,secret:'b'.repeat(64),registrationMode:'public',restrictLogin:false,messagingEnabled:true,institutionRoomsEnabled:true,sendCode:async(e,c)=>mail.set(e,c)});
-  const server=createApi({pool,accountRoutes:routes,messagingEnabled:true,institutionRoomsEnabled:true,registrationEnabled:true,registrationMode:'public',mode:'production'});
+  const fixtureOrigin='https://schoolday-ci.example.invalid';
+  const routes=createAccountRoutes({pool,origins:[fixtureOrigin],secret:'b'.repeat(64),registrationMode:'public',restrictLogin:false,messagingEnabled:true,institutionRoomsEnabled:true,sendCode:async(e,c)=>mail.set(e,c)});
+  const server=createApi({pool,origins:[fixtureOrigin],accountRoutes:routes,messagingEnabled:true,institutionRoomsEnabled:true,registrationEnabled:true,registrationMode:'public',mode:'production'});
   await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
   t.after(async()=>{server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end()});
   const base='http://127.0.0.1:'+server.address().port;
-  async function call(path,data,token){
-    const r=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(data===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});
+  async function call(path,data,token,expectedAccount){
+    const r=await fetch(base+path,{method:data===undefined?'GET':'POST',headers:{...(data===undefined?{}:{'Content-Type':'application/json'}),...(token?{Authorization:'Bearer '+token}:{}),...(expectedAccount?{'X-Schoolday-Expected-Account':expectedAccount}:{})},...(data===undefined?{}:{body:JSON.stringify(data)})});
     return {status:r.status,data:await r.json()};
   }
   async function register(email,nric){
@@ -291,6 +292,11 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   const invite=await call('/v1/chat/invite',{email:b.user.email},a.token);
   assert.equal(invite.status,200);
   const id=invite.data.conversationId,path='/v1/chat/'+id+'/messages';
+  const preflight=await fetch(base+path,{method:'OPTIONS',headers:{Origin:fixtureOrigin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'x-schoolday-expected-account,content-type'}});
+  assert.equal(preflight.status,204);
+  assert.match(preflight.headers.get('access-control-allow-headers'),/x-schoolday-expected-account/i);
+  assert.equal(preflight.headers.get('access-control-allow-origin'),fixtureOrigin);
+
   const list=token=>call('/v1/chat/list',undefined,token);
   assert.equal((await list()).status,401);
   assert.deepEqual((await list(stranger.token)).data.conversations,[]);
@@ -311,10 +317,30 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   assert.equal((await list(b.token)).data.conversations[0].accepted,true);
   assert.deepEqual((await list(stranger.token)).data.conversations,[]);
   const payload={id:'c034e763-2490-4f7d-9ce7-e360133b8d1a',ciphertext:'ab'.repeat(40)};
+  // Both accounts belong to this same conversation. A stale browser
+  // cookie must not permit the former account's queued command to post as
+  // the newly signed-in account, even when membership would allow it.
+  assert.equal((await call(path,undefined,b.token,a.user.id)).status,409);
+  assert.equal((await call(path,payload,b.token,a.user.id)).status,409);
+  assert.equal((await call('/v1/chat/list',undefined,b.token,a.user.id)).status,409);
+  const initial=await call(path+'?sync=1',undefined,a.token,a.user.id);
+  assert.equal(initial.status,200);assert.deepEqual(initial.data.messages,[]);
+  assert.match(initial.data.nextAfter,/^start\.[0-9a-f]{64}$/);
+  assert.equal((await call(path+'?sync=1&sync=1',undefined,a.token)).status,400);
+  assert.equal((await call(path+'?sync=1&page=1',undefined,a.token)).status,400);
+  assert.equal((await call(path+'?sync=1&after='+initial.data.nextAfter,undefined,a.token)).status,400);
   const responses=await Promise.all([call(path,payload,a.token),call(path,payload,a.token)]);
   assert.deepEqual(responses.map(x=>x.status),[200,200]);
   assert.equal((await call(path,{...payload,ciphertext:'cd'.repeat(40)},a.token)).status,409);
   assert.equal((await call(path,payload,stranger.token)).status,404);
+  const delta=await call(path+'?after='+initial.data.nextAfter,undefined,a.token,a.user.id);
+  assert.equal(delta.status,200);assert.equal(delta.data.messages.length,1);
+  assert.equal(delta.data.messages[0].id,payload.id);
+  const snapshot=await call(path+'?sync=1',undefined,b.token,b.user.id);
+  assert.equal(snapshot.status,200);assert.equal(snapshot.data.messages.length,1);
+  assert.equal((await call(path+'?after='+snapshot.data.nextAfter,undefined,a.token,a.user.id)).status,400);
+  const empty=await call(path+'?after='+delta.data.nextAfter,undefined,a.token,a.user.id);
+  assert.deepEqual(empty.data.messages,[]);assert.equal(empty.data.nextAfter,delta.data.nextAfter);
   const inbox=await call(path,undefined,b.token);
   assert.equal(inbox.data.peerId,a.user.id);assert.equal(inbox.data.messages.length,1);
   assert.equal(inbox.data.messages[0].ciphertext,payload.ciphertext);
@@ -328,6 +354,27 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
   assert.equal((await call(path,payload,a.token)).status,403);
   assert.equal((await call(path,undefined,b.token)).status,403);
   assert.deepEqual((await list(a.token)).data.conversations,[]);
+  // Hold the same contact lock until authentication is completed, retire
+  // the sender's session, then allow the deferred write to continue.
+  await pool.query("UPDATE connect_contacts SET status='accepted' WHERE requester_id=$1 AND recipient_id=$2",[a.user.id,b.user.id]);
+  const delayedPayload={id:randomUUID(),ciphertext:'ab'.repeat(40)};
+  const blocker=await pool.connect();
+  let deferred;
+  try{
+    await blocker.query('BEGIN');
+    await blocker.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [a.user.id,b.user.id].sort().join(':')]);
+    deferred=call(path,delayedPayload,a.token,a.user.id);
+    let waiting=false;
+    for(let i=0;i<100;i++){
+      const check=await pool.query("SELECT EXISTS(SELECT 1 FROM pg_stat_activity WHERE datname=current_database() AND wait_event_type='Lock' AND query LIKE 'SELECT pg_advisory_xact_lock(hashtextextended%') AS waiting");
+      if(check.rows[0].waiting){waiting=true;break}
+      await delay(50);
+    }
+    assert.equal(waiting,true,'send must reach the contact lock before retirement');
+    await pool.query('DELETE FROM sessions WHERE user_id=$1',[a.user.id]);
+  }finally{await blocker.query('ROLLBACK');blocker.release()}
+  assert.equal((await deferred).status,401);
+  assert.equal((await pool.query('SELECT count(*)::int AS n FROM messages WHERE id=$1',[delayedPayload.id])).rows[0].n,0);
 });
 
 test('self-join community groups serialize first five admins and require four unique removal votes',async t=>{

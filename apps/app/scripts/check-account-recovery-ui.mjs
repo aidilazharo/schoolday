@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import {execFileSync} from 'node:child_process';
+import {fileURLToPath} from 'node:url';
 import {chromium} from 'playwright';
 import {preview} from 'vite';
 
@@ -191,3 +193,7 @@ try{
  await browser?.close();
  await new Promise(resolve=>server.httpServer.close(resolve));
 }
+
+// Account-bound chat commands must also reject a replaced cookie and retain
+// an operation-ID conflict without blocking independent queued messages.
+execFileSync(process.execPath,[fileURLToPath(new URL('./check-chat-session-ui.mjs',import.meta.url))],{stdio:'inherit'});

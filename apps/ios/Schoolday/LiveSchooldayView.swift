@@ -32,7 +32,7 @@ private struct LiveServiceStatus: Decodable { let mode: String; let capabilities
 private struct LiveConversation: Decodable { let conversationId: String }
 private struct LiveOK: Decodable { let ok: Bool }
 private struct LiveEnvelope: Decodable { let id: String; let sender: String; let ciphertext: String; let created: Int64 }
-private struct LiveInbox: Decodable { let accepted: Bool; let peerId: String?; let messages: [LiveEnvelope] }
+private struct LiveInbox: Decodable { let accepted: Bool; let peerId: String?; let messages: [LiveEnvelope]; let nextAfter:String?; let hasMore:Bool? }
 private struct LiveFailure: Decodable { let error: String }
 private struct LiveLine: Identifiable { let id: String; let own: Bool; let text: String }
 private struct LiveError: LocalizedError { let text: String; var status: Int? = nil; var errorDescription: String? { text } }
@@ -211,6 +211,7 @@ struct LiveSchooldayView: View {
     @State private var target = ""
     @State private var pairing = ""
     @State private var conversationID = ""
+    @State private var privateSyncCursor=PrivateChatSyncCursor()
     @State private var key: SymmetricKey?
     @State private var accepted = false
     @Environment(\.scenePhase) private var scenePhase
@@ -528,7 +529,7 @@ struct LiveSchooldayView: View {
                         Text("Only accepted friends can start a private chat. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.").font(.caption)
                         TextField("Recipient email", text: $target).keyboardType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled()
                         Button("Create invitation") { perform {
-                            let c: LiveConversation = try await liveRequest("/v1/chat/invite", ["email":target], token:session.token)
+                            let c: LiveConversation = try await liveRequest("/v1/chat/invite", ["email":target], token:session.token,expectedAccount:session.user.id)
                             guard self.session?.token == session.token, self.session?.user.id == session.user.id else { return }
                             let k = SymmetricKey(size: .bits256)
                             let secret = k.withUnsafeBytes { Data($0).liveHex }
@@ -541,7 +542,7 @@ struct LiveSchooldayView: View {
                         Button("Join or reopen conversation") { perform {
                             let parts = pairing.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: ".", omittingEmptySubsequences: false)
                             guard parts.count == 2, let id = UUID(uuidString:String(parts[0]))?.uuidString.lowercased(), let bytes = Data(liveHex:String(parts[1])), bytes.count == 32 else { throw LiveError(text:"Invalid pairing code.") }
-                            let _: LiveConversation = try await liveRequest("/v1/chat/join", ["conversationId":id], token:session.token)
+                            let _: LiveConversation = try await liveRequest("/v1/chat/join", ["conversationId":id], token:session.token,expectedAccount:session.user.id)
                             guard self.session?.token == session.token, self.session?.user.id == session.user.id else { return }
                             open(id, SymmetricKey(data:bytes))
                         } }.disabled(busy || pairing.isEmpty)
@@ -575,16 +576,17 @@ struct LiveSchooldayView: View {
                                 lines=Array((lines+[LiveLine(id:id,own:true,text:text)]).suffix(500))
                                 message=""
                                 let sent=await nearby?.send(id:id,ciphertext:cipher) ?? false
+                                guard conversationID==current,self.session?.token==session.token else{return}
                                 if sent { status="Nearby contact received the message. Cloud sync pending." }
                                 else {
                                     do {
-                                        let _: LiveOK = try await liveRequest("/v1/chat/"+current+"/messages",["id":id,"ciphertext":cipher],token:session.token)
+                                        let _: LiveOK = try await liveRequest("/v1/chat/"+current+"/messages",["id":id,"ciphertext":cipher],token:session.token,expectedAccount:session.user.id)
                                         try await EncryptedOutbox.remove(account:session.user.id,conversation:current,id:id)
                                         if conversationID==current && self.session?.token==session.token { pending.removeValue(forKey:id);status="Message saved to relay." }
                                     } catch { status="Message pending. Reconnect or keep both nearby chats open." }
                                 }
                             } }.disabled(busy || !accepted || message.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
-                            Button("Refresh messages") { perform { await refresh() } }.disabled(busy)
+                            Button("Refresh messages") { perform { _ = await refresh() } }.disabled(busy)
                         }
                     }
                     } else { Section { Text("Private messaging is not currently available.").font(.caption) } }
@@ -793,7 +795,7 @@ struct LiveSchooldayView: View {
         }
         .task(id:session?.token){guard let token=session?.token else{return};while !Task.isCancelled{await syncLiveJoins(token);do{try await Task.sleep(nanoseconds:10_000_000_000)}catch{return}}}
         .onChange(of: session?.token) { old, new in
-            if old != nil && old != new { SchooldayLiveActivities.shared.endAll() }
+            if old != nil && old != new { SchooldayLiveActivities.shared.endAll();privateSyncCursor.reset() }
             learningBalance = nil; showStartupQuiz = true; updateNearby()
         }
         .onOpenURL { url in
@@ -842,9 +844,11 @@ struct LiveSchooldayView: View {
                 let saved=try await EncryptedOutbox.load(account:session.user.id,conversation:current)
                 if conversationID==current,self.session?.token==session.token { pending.merge(saved){ existing,_ in existing } }
             } catch { localStoreWarning=true }
+            var burst=0
             while !Task.isCancelled {
-                await refresh()
-                do { try await Task.sleep(nanoseconds: 3_000_000_000) } catch { break }
+                let more=await refresh()
+                burst=more && burst<3 ? burst+1 : 0
+                do { try await Task.sleep(nanoseconds: burst>0 ? 250_000_000 : 3_000_000_000) } catch { break }
             }
         }
     }
@@ -898,7 +902,7 @@ struct LiveSchooldayView: View {
         },state:{ value in if conversationID==current && nearbyEnabled { nearbyStatus=value } })
         nearby=transport;transport.start()
     }
-    private func open(_ id:String,_ k:SymmetricKey) { nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];conversationID=id;key=k;accepted=false;lines=[] }
+    private func open(_ id:String,_ k:SymmetricKey) { privateSyncCursor.reset();nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];conversationID=id;key=k;accepted=false;lines=[] }
     private func cacheSession(_ value:LiveSession){
         guard let expiry=value.expiresAt,expiry>Int64(Date().timeIntervalSince1970*1000) else{return}
         try? LiveRoomCache.save(OfflineSessionSnapshot(user:value.user,expiresAt:expiry),token:value.token,key:"session")
@@ -980,16 +984,19 @@ struct LiveSchooldayView: View {
             }
         }
     }
-    private func reset() { assistantNavigation.clear();biometricAccess.invalidate();cancelBiometricPrompt();biometricMessage=nil;biometricPreferenceRevision += 1;SchooldayLiveActivities.shared.endAll();if let token=session?.token{LiveRoomCache.clear(token:token,revoke:true)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
-    @MainActor private func refresh() async {
-        guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty else { return }
-        let id=conversationID
+    private func reset() { privateSyncCursor.reset();assistantNavigation.clear();biometricAccess.invalidate();cancelBiometricPrompt();biometricMessage=nil;biometricPreferenceRevision += 1;SchooldayLiveActivities.shared.endAll();if let token=session?.token{LiveRoomCache.clear(token:token,revoke:true)};showSubmenu=false;SchooldayPushState.shared.reset();LiveSessionStore.clear();joinedRoomID=nil;page="Chats";menuCategory="Connect";nearby?.stop();nearby=nil;nearbyEnabled=false;peerId=nil;pending=[:];session=nil;challenge=nil;code="";pairing="";target="";key=nil;conversationID="";accepted=false;lines=[];message="";status="" }
+    @MainActor private func refresh() async -> Bool {
+        guard service?.capabilities.privateSync == true || (service == nil && accepted), let session,let key,!conversationID.isEmpty,
+              let attempt=privateSyncCursor.begin() else { return false }
+        let id=conversationID,path="/v1/chat/"+id+"/messages"
+        func current()->Bool{!Task.isCancelled && conversationID==id && self.session?.token==session.token && self.session?.user.id==session.user.id && privateSyncCursor.current(attempt)}
+        defer{privateSyncCursor.finish(attempt)}
         do {
-            let inbox:LiveInbox=try await liveRequest("/v1/chat/"+id+"/messages",token:session.token)
-            guard !Task.isCancelled, conversationID==id,self.session?.token==session.token else { return }
+            let inbox:LiveInbox=try await liveRequest(path+attempt.suffix,token:session.token,expectedAccount:session.user.id)
+            guard current(),let catchUp=privateSyncCursor.accept(attempt,accepted:inbox.accepted,next:inbox.nextAfter,more:inbox.hasMore==true) else{return false}
             accepted=inbox.accepted
             peerId=inbox.accepted ? inbox.peerId : nil
-            if !accepted { nearbyEnabled=false;updateNearby() }
+            if !accepted { nearbyEnabled=false;updateNearby();lines=[];return false }
             let incoming=inbox.messages.map { m in
                 let text: String
                 do {
@@ -1000,16 +1007,31 @@ struct LiveSchooldayView: View {
                 } catch { text="Unable to verify or decrypt message" }
                 return LiveLine(id:m.id,own:m.sender==session.user.id,text:text)
             }
+            guard current() else{return false}
             var seen=Set<String>();lines=Array((lines+incoming).filter{seen.insert($0.id).inserted}.suffix(500))
-            if accepted {
-                for (messageId,ciphertext) in pending {
-                    guard !Task.isCancelled,conversationID==id,self.session?.token==session.token else { break }
-                    let _: LiveOK = try await liveRequest("/v1/chat/"+id+"/messages",["id":messageId,"ciphertext":ciphertext],token:session.token)
-                    try await EncryptedOutbox.remove(account:session.user.id,conversation:id,id:messageId)
-                    if conversationID==id,self.session?.token==session.token { pending.removeValue(forKey:messageId) }
+            for (messageId,ciphertext) in pending.filter({privateSyncCursor.mayRetry($0.key)}).prefix(10) {
+                guard current() else{break}
+                do{
+                    let _: LiveOK = try await liveRequest(path,["id":messageId,"ciphertext":ciphertext],token:session.token,expectedAccount:session.user.id)
+                }catch let failure as LiveError where current() && failure.status==409 && failure.text=="Message ID conflict"{
+                    privateSyncCursor.retainConflict(messageId)
+                    status="A pending message conflicts with a server record. Reopen this chat to retry."
+                    continue
                 }
+                try await EncryptedOutbox.remove(account:session.user.id,conversation:id,id:messageId)
+                if current(){pending.removeValue(forKey:messageId)}
             }
-        } catch { if !Task.isCancelled { status="Unable to refresh messages. Reconnect or sign in again." } }
+            return catchUp
+        } catch {
+            if current(){
+                if let failure=error as? LiveError,let code=failure.status{
+                    if code==400 && attempt.suffix.hasPrefix("?after="){privateSyncCursor.reset()}
+                    if [401,403,404,409].contains(code){privateSyncCursor.reset();accepted=false;peerId=nil;nearbyEnabled=false;updateNearby();lines=[]}
+                }
+                status="Unable to refresh messages. Reconnect or sign in again."
+            }
+            return false
+        }
     }
 }
 

@@ -3,7 +3,7 @@ import {normalizeInstitutionName} from './institution-names.mjs';
 import {passkeyRoute,validatePasskeyFixture,revokeRecoveredPasskeys} from './passkeys.mjs';
 import {deviceLink} from './device-links.mjs';
 import {parseRoomHistoryCacheIds,parseRoomHistoryCursor,readInstitutionHistoryPage,reconcileRoomHistoryCache} from './institution-history.mjs';
-import {parseChatDeltaCursor,parseChatHistoryCursor,readChatDelta,readChatHistoryPage} from './chat-history.mjs';
+import {parseChatDeltaCursor,parseChatHistoryCursor,readChatDelta,readChatHistoryPage,readChatSyncSnapshot} from './chat-history.mjs';
 import {createHmac,randomInt,randomBytes,randomUUID,timingSafeEqual} from 'node:crypto';
 import {bankVersion,scoredQuestion,publicQuestion,answerText} from './quick-quiz.mjs';
 import {storageRoute,disabledStorage} from './storage.mjs';
@@ -225,6 +225,15 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
         if(!match)fail(401,'Please sign in again');
         const u=await one(pool,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
+        const expected=req.headers['x-schoolday-expected-account'];
+        if(expected!==undefined&&expected!==u.id)fail(409,'Account changed; reopen Schoolday.');
+        // Bind delayed retries to a live session after acquiring any contact
+        // lock. A concurrent retirement cannot delete the selected session
+        // until this transaction finishes.
+        const requireChatSession=async db=>{
+          if(!await one(db,'SELECT 1 FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3 FOR SHARE',[digest('session',match[1]),u.id,clock()]))
+            fail(401,'Please sign in again');
+        };
         if(path==='/v1/chat/list'&&req.method==='GET'){
           await rate('chat:list:'+u.id,300);
           // List only conversations between accepted friends; never expose their email from a room-profile invitation.
@@ -252,6 +261,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
             const target=await one(db,'SELECT id,email FROM users WHERE email=$1',[email]);
             if(!target)fail(403,'An accepted friend is required');
             await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [u.id,target.id].sort().join(':')]);
+            await requireChatSession(db);
             if(!await acceptedFriend(db,one,u.id,target.id))fail(403,'An accepted friend is required');
             await db.query('INSERT INTO conversations(id,creator,target_email,created) VALUES($1,$2,$3,$4)',[id,u.id,email,clock()]);
           });
@@ -263,6 +273,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
           await rate('chat:join:'+u.id,60);
           await transaction(async db=>{
             const c=await one(db,'SELECT * FROM conversations WHERE id=$1 FOR UPDATE',[id]);
+            await requireChatSession(db);
             if(!c||!(c.creator===u.id||c.recipient===u.id||c.target_email===u.email)||(!c.recipient&&Number(c.created)<clock()-DAY))fail(404,'Conversation unavailable');
             const target=c.recipient?{id:c.recipient}:await one(db,'SELECT id FROM users WHERE email=$1',[c.target_email]);
             if(!target||!await acceptedFriend(db,one,c.creator,target.id))fail(403,'An accepted friend is required');
@@ -280,6 +291,8 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
           const search=new URL(req.url||'/', 'http://localhost').searchParams;
           const after=search.has('after')?parseChatDeltaCursor(digest,c.id,u.id,search.get('after')):null;
           const before=search.has('before')?parseChatHistoryCursor(digest,c.id,search.get('before')):null;
+          if(search.has('sync')&&(search.getAll('sync').length!==1||search.get('sync')!=='1'||search.has('after')||search.has('page')||search.has('before')))
+            fail(400,'Invalid chat sync snapshot');
           if(search.has('after')&&(search.getAll('after').length!==1||after===null||search.has('before')||search.has('page')))
             fail(400,'Invalid chat sync cursor');
           if((search.has('page')||search.has('before'))&&(search.getAll('page').length!==1||search.get('page')!=='1'||search.getAll('before').length>1))
@@ -290,8 +303,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
             // later sequence cannot become visible before a lower sequence
             // in this conversation, and blocks are checked before every poll.
             await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [c.creator,c.recipient].sort().join(':')]);
-            if(!await one(db,'SELECT 1 FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3',[digest('session',match[1]),u.id,clock()]))
-              fail(401,'Please sign in again');
+            await requireChatSession(db);
             if(!await acceptedFriend(db,one,c.creator,c.recipient))fail(403,'An accepted friend is required');
             const query=db.query.bind(db);
             if(after!==null){
@@ -299,6 +311,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
               if(delta===null)fail(400,'Chat sync cursor expired; reload the latest page');
               return delta;
             }
+            if(search.has('sync'))return readChatSyncSnapshot(query,{digest,conversation:c.id,userId:u.id});
             if(search.has('page'))return readChatHistoryPage(query,{digest,conversation:c.id,userId:u.id,before});
             const rows=(await query('SELECT id,sender,ciphertext,created FROM messages WHERE conversation=$1 ORDER BY seq DESC LIMIT 200',[c.id])).rows.reverse();
             return {messages:rows.map(r=>({...r,created:Number(r.created)}))};
@@ -312,6 +325,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
           await rate('chat:send:'+u.id,240);
           await transaction(async db=>{
             await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [c.creator,c.recipient].sort().join(':')]);
+            await requireChatSession(db);
             if(!await acceptedFriend(db,one,c.creator,c.recipient))fail(403,'An accepted friend is required');
             const inserted=await db.query('INSERT INTO messages(id,conversation,sender,ciphertext,created) VALUES($1,$2,$3,$4,$5) ON CONFLICT(id) DO NOTHING',[b.id,c.id,u.id,b.ciphertext,clock()]);
             const old=await one(db,'SELECT conversation,sender,ciphertext FROM messages WHERE id=$1',[b.id]);

@@ -116,8 +116,9 @@ try{
    const id='e18a3b45-c91e-4bdf-8f56-7c7d7c1fd9c0';
    await page.route(base+'/v1/chat/**',async route=>{
     const p=route.request().url(),method=route.request().method();
+    if(method!=='OPTIONS')assert.equal(route.request().headers()['x-schoolday-expected-account'],fixtureUser);
     const data=p.endsWith('/list')?{conversations:[{id,peerEmail:'contact@example.invalid',accepted:true,incoming:false,updated:Date.now()}]}:p.endsWith('/join')?{conversationId:id}:method==='GET'?{accepted:true,messages:[]}:{ok:true};
-    await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
+    await route.fulfill({status:method==='OPTIONS'?204:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client,x-schoolday-expected-account','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
    let joined=false,allowJoin=false;
    const joinRequests=[];

@@ -18,7 +18,8 @@ try{
  page.setDefaultTimeout(9000);
  const user={id:'fixture-signed-in-user',fullName:'Synthetic Fixture',email:'fixture-app@example.invalid'};
  const session={token:'cookie',expiresAt:Date.now()+86400000,user};
- const cors={'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS','cache-control':'no-store'};
+ let privateAccepted=false, conflictId, posted=[];
+ const cors={'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client,x-schoolday-expected-account','access-control-allow-methods':'GET,POST,OPTIONS','cache-control':'no-store'};
  await page.route('**/*',async route=>{
   const request=route.request(),target=new URL(request.url());
   if(target.origin===new URL(url).origin)return route.continue();
@@ -29,6 +30,16 @@ try{
   if(path==='/v1/auth/status')data={mode:'production',capabilities:{accountAuthentication:true,accountRegistration:false,privateSync:true,institutionRooms:true},serviceHealth:{database:'ready',authentication:'ready',email:'configured'},registrationMode:'closed'};
   else if(path==='/v1/auth/session')data=session;
   else if(path==='/v1/rooms/list')data={rooms:[{id:'class-1',name:user.id,institutionName:'Fixture school',institutionId:'demo',role:'member',canPost:true}]};
+  else if(path.startsWith('/v1/chat/')&&path.endsWith('/messages')){
+   const expected=request.headers()['x-schoolday-expected-account'];
+   if(expected!==user.id){status=409;data={error:'Account changed; reopen Schoolday.'}}
+   else if(method==='GET')data={accepted:privateAccepted,messages:[],...(privateAccepted?{nextAfter:'start.'+'a'.repeat(64),hasMore:false}:{})};
+   else{
+    const body=request.postDataJSON();posted.push({id:body.id,expected});
+    if(!conflictId)conflictId=body.id;
+    if(body.id===conflictId){status=409;data={error:'Message ID conflict'}}else data={ok:true};
+   }
+  }
   else if(path.endsWith('/messages'))data={messages:[{id:'one',own:false,senderName:'Fixture sender',text:'Hello',created:Date.now()}]};
   else if(path.endsWith('/profile'))data={profile:{fullName:'Fixture sender'}};
   else if(path.endsWith('/friend')){
@@ -65,6 +76,25 @@ try{
  await page.getByRole("button",{name:"Message",exact:true}).click();
  await page.getByText("Waiting for your contact").waitFor();
  console.log('Delayed room invitation discarded after account switch');
+ privateAccepted=true;
+ const composer=page.getByRole('textbox',{name:'Message',exact:true});
+ await composer.waitFor();await page.waitForFunction(()=>!document.querySelector('textarea[aria-label="Message"]')?.disabled);
+ await composer.fill('First synthetic envelope');
+ await page.getByRole('button',{name:'Send',exact:true}).click();
+ await page.getByText('A pending message conflicts with a server record. Reopen this chat to retry.',{exact:true}).waitFor();
+ await page.getByText('Pending encrypted messages: 1',{exact:true}).waitFor();
+ await composer.fill('Second synthetic envelope');
+ await page.getByRole('button',{name:'Send',exact:true}).click();
+ await page.waitForFunction(()=>document.body.innerText.includes('Second synthetic envelope'));
+ const deadline=Date.now()+12000;
+ while(posted.length<2&&Date.now()<deadline)await page.waitForTimeout(120);
+ assert.equal(posted.length,2);
+ await page.getByText('Pending encrypted messages: 1',{exact:true}).waitFor();
+ await page.waitForTimeout(3300);
+ assert.equal(posted.length,2,'Conflict must not starve other messages or retry continuously');
+ assert.ok(posted.every(row=>row.expected===user.id));
+ assert.notEqual(posted[0].id,posted[1].id);
+ console.log('Private chat expected-account header and retained conflict with independent queued delivery passed');
 }finally{
  await browser?.close();
  await server.close();

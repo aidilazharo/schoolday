@@ -71,7 +71,7 @@ export function createApi({ pool = null, signedContent = false, contentRoot = pu
           res.setHeader('Vary','Origin');
           if(!allowedOrigins.has(origin))return json(403,{error:'Origin not allowed'});
           res.setHeader('Access-Control-Allow-Origin',origin);res.setHeader('Access-Control-Allow-Credentials','true');
-          res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client, X-Schoolday-Filename');
+          res.setHeader('Access-Control-Allow-Headers','Content-Type, Authorization, X-Schoolday-Client, X-Schoolday-Filename, X-Schoolday-Expected-Account');
           res.setHeader('Access-Control-Allow-Methods','GET, POST, DELETE, OPTIONS');
         }
         if(req.method==='OPTIONS'){res.writeHead(204);return res.end()}

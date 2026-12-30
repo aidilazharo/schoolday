@@ -200,6 +200,7 @@ import java.util.UUID
     var target by remember{mutableStateOf("")}
     var pairing by remember{mutableStateOf("")}
     var chat by remember{mutableStateOf<LiveChat?>(null)}
+    val privateSyncCursor=remember(chat,session){PrivateChatSyncCursor()}
     var accepted by remember{mutableStateOf(false)}
     var peerId by remember{mutableStateOf("")}
     var nearbyEnabled by remember{mutableStateOf(false)}
@@ -256,8 +257,8 @@ import java.util.UUID
         val v=LiveTransport.request(if(recovery)"/v1/auth/recover" else if(registration)"/v1/auth/register" else "/v1/auth/login",b)
         recoveryChallenge=recovery;challenge=v.getString("requestId");code="";nric="";resendSeconds=60;status=if(recovery)"If eligible, a recovery code has been sent. Check your email." else "If eligible, a six-digit code has been sent. Check spam or junk mail. If you are new to Schoolday, choose Register."
     }}
-    fun enter(c:LiveChat){chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
-    fun reset(retiringToken:String?=session?.token){lockActivity?.clearAssistantRequest();lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;retiringToken?.let{val joinsCleared=LiveJoinQueue.clear(context,it);val scoresCleared=LiveAssessmentScores.clear(context,it);if(!joinsCleared||!scoresCleared)localStoreWarning=true};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
+    fun enter(c:LiveChat){privateSyncCursor.reset();chat=c;accepted=false;peerId="";nearbyEnabled=false;pending=emptyMap();lines=emptyList()}
+    fun reset(retiringToken:String?=session?.token){privateSyncCursor.reset();lockActivity?.clearAssistantRequest();lockState.invalidate();val prompt=lockPrompt;lockPrompt=null;prompt?.cancel();lockRevision++;lockMessage=null;retiringToken?.let{val joinsCleared=LiveJoinQueue.clear(context,it);val scoresCleared=LiveAssessmentScores.clear(context,it);if(!joinsCleared||!scoresCleared)localStoreWarning=true};clearSchooldayPush(context);if(LiveSessionStore.clear(context))LiveBiometricLock.clearSession(context) else localStoreWarning=true;nearbyEnabled=false;peerId="";pending=emptyMap();session=null;chat=null;pairing="";target="";lines=emptyList();accepted=false;message="";status=""}
     // One foreground loop owns startup status and session validation. Wake
     // signals are conflated; loss of connectivity never clears saved sign-in.
     val startupWake=remember(context){Channel<Unit>(Channel.CONFLATED)}
@@ -324,30 +325,73 @@ import java.util.UUID
             withTimeoutOrNull(startupRetryDelay(maxOf(serviceFailures,sessionFailures))){startupWake.receive()}
         }
     }
-    suspend fun refresh(c:LiveChat,s:LiveSession){
+    suspend fun refresh(c:LiveChat,s:LiveSession):Boolean {
+        if(chat!==c||session!==s)return false
+        val attempt=privateSyncCursor.begin()?:return false
+        val path="/v1/chat/"+c.id+"/messages"
+        fun current()=chat===c&&session===s&&privateSyncCursor.current(attempt)
         try {
-            val v=LiveTransport.request("/v1/chat/"+c.id+"/messages",token=s.token)
+            val v=LiveTransport.request(path+attempt.suffix,token=s.token,expectedAccount=s.id)
+            if(!current())return false
+            val next=v.opt("nextAfter")
+            val more=v.opt("hasMore")
+            if((!v.isNull("nextAfter")&&next !is String)||(!v.isNull("hasMore")&&more !is Boolean)){
+                privateSyncCursor.reset();return false
+            }
+            val isAccepted=v.getBoolean("accepted")
+            if(!isAccepted){
+                privateSyncCursor.accept(attempt,false,null,false)
+                accepted=false;peerId="";nearbyEnabled=false;lines=emptyList();return false
+            }
             val array=v.getJSONArray("messages")
             val result=(0 until array.length()).map{i->
                 val m=array.getJSONObject(i);val id=m.getString("id");val sender=m.getString("sender")
                 LiveLine(id,sender==s.id,LiveTransport.open(c,id,sender,m.getString("ciphertext")))
             }
-            if(chat===c&&session===s){
-                accepted=v.getBoolean("accepted");peerId=if(accepted)v.optString("peerId") else ""
-                if(!accepted)nearbyEnabled=false
-                lines=(lines+result).distinctBy{it.id}.takeLast(500)
-                if(accepted){
-                    for((id,ciphertext) in pending.toMap()){
-                        if(chat!==c||session!==s)break
-                        LiveTransport.request("/v1/chat/"+c.id+"/messages",JSONObject().put("id",id).put("ciphertext",ciphertext),s.token)
-                        outbox.remove(s.id,c.id,id)
-                        if(chat===c&&session===s)pending=pending-id
+            if(!current())return false
+            val catchUp=privateSyncCursor.accept(attempt,true,next as? String,more==true)?:return false
+            accepted=true;peerId=v.optString("peerId")
+            lines=(lines+result).distinctBy{it.id}.takeLast(500)
+            for((id,ciphertext) in pending.toMap().entries.filter{privateSyncCursor.mayRetry(it.key)}.take(10)){
+                if(!current())break
+                try{
+                    LiveTransport.request(path,JSONObject().put("id",id).put("ciphertext",ciphertext),s.token,s.id)
+                }catch(e:LiveHttpError){
+                    if(current()&&e.status==409&&e.message=="Message ID conflict"){
+                        privateSyncCursor.retainConflict(id)
+                        status="A pending message conflicts with a server record. Reopen this chat to retry."
+                        continue
+                    }
+                    throw e
+                }
+                outbox.remove(s.id,c.id,id)
+                if(current())pending=pending-id
+            }
+            return catchUp
+        }catch(e:CancellationException){throw e}catch(e:Exception){
+            if(current()){
+                if(e is LiveHttpError){
+                    if(e.status==400&&attempt.anchor!=null)privateSyncCursor.reset()
+                    if(e.status in setOf(401,403,404,409)){
+                        privateSyncCursor.reset();accepted=false;nearbyEnabled=false;peerId="";lines=emptyList()
                     }
                 }
+                status="Unable to refresh. Reconnect or sign in again."
             }
-        }catch(e:CancellationException){throw e}catch(e:Exception){if(chat===c&&session===s)status="Unable to refresh. Reconnect or sign in again."}
+            return false
+        }finally{privateSyncCursor.finish(attempt)}
     }
-    LaunchedEffect(chat,session,capabilities){val c=chat;val s=session;if(c!=null&&s!=null&&(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&accepted)))while(true){refresh(c,s);delay(3000)}}
+    LaunchedEffect(chat,session,capabilities){
+        val c=chat;val s=session
+        if(c!=null&&s!=null&&(capabilities?.optBoolean("privateSync")==true||(capabilities==null&&accepted))){
+            var burst=0
+            while(true){
+                val more=refresh(c,s)
+                burst=if(more&&burst<3)burst+1 else 0
+                delay(if(burst>0)250 else 3000)
+            }
+        }
+    }
     val assistantRequest=lockActivity?.assistantRequest
     val assistantActive=lockActivity?.assistantActive==true
     LaunchedEffect(assistantRequest,assistantActive,restoring,session?.token,isAppLocked,busy){
@@ -547,7 +591,7 @@ import java.util.UUID
             Text("Only accepted friends can start a private chat. Share the pairing code privately; it contains the encryption key. Keep it to reopen this chat.",style=MaterialTheme.typography.bodySmall)
             OutlinedTextField(target,{target=it},label={Text("Recipient email")},singleLine=true,modifier=Modifier.fillMaxWidth())
             Button(onClick={act{
-                val v=LiveTransport.request("/v1/chat/invite",JSONObject().put("email",target),s.token)
+                val v=LiveTransport.request("/v1/chat/invite",JSONObject().put("email",target),s.token,s.id)
                 if(session!==s)return@act
                 val id=v.getString("conversationId");val key=LiveTransport.newKey()
                 pairing=id+"."+LiveTransport.hex(key);enter(LiveChat(id,key))
@@ -558,7 +602,7 @@ import java.util.UUID
             Button(onClick={act{
                 val p=pairing.trim().split(".");require(p.size==2){"Invalid pairing code"}
                 val id=UUID.fromString(p[0]).toString();val key=LiveTransport.bytes(p[1]);require(key.size==32){"Invalid pairing key"}
-                LiveTransport.request("/v1/chat/join",JSONObject().put("conversationId",id),s.token)
+                LiveTransport.request("/v1/chat/join",JSONObject().put("conversationId",id),s.token,s.id)
                 if(session===s)enter(LiveChat(id,key))
             }},enabled=!busy&&pairing.isNotBlank()){Text("Join or reopen conversation")}
             val c=chat
@@ -588,7 +632,7 @@ import java.util.UUID
                     val direct=nearby?.send(id,encrypted)==true
                     if(direct){status="Nearby contact received the message. Cloud sync pending."}
                     else try{
-                        LiveTransport.request("/v1/chat/"+c.id+"/messages",JSONObject().put("id",id).put("ciphertext",encrypted),s.token)
+                        LiveTransport.request("/v1/chat/"+c.id+"/messages",JSONObject().put("id",id).put("ciphertext",encrypted),s.token,s.id)
                         outbox.remove(s.id,c.id,id)
                         if(chat===c&&session===s)pending=pending-id
                         status="Message saved to relay."

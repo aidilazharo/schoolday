@@ -30,6 +30,17 @@ export async function readChatDelta(query,{digest,conversation,userId,after}){
   return {messages:selected.map(envelope),nextAfter:chatDeltaCursor(digest,conversation,userId,selected.at(-1)?.id??after),hasMore:rows.length>pageSize};
 }
 
+// Native sync starts at the same 200-message window as the legacy endpoint.
+// The cursor is anchored to the newest row in this authorization-checked
+// snapshot, not a subsequent MAX sequence that could skip a message.
+export async function readChatSyncSnapshot(query,{digest,conversation,userId}){
+  const rows=(await query(`SELECT m.id,m.sender,m.ciphertext,m.created FROM messages m JOIN conversations c ON c.id=m.conversation
+    WHERE m.conversation=$1 AND c.recipient IS NOT NULL AND (c.creator=$2 OR c.recipient=$2)
+    ORDER BY m.seq DESC LIMIT 200`,[conversation,userId])).rows;
+  const nextAfter=chatDeltaCursor(digest,conversation,userId,rows[0]?.id??'start');
+  return {messages:rows.reverse().map(envelope),nextAfter,hasMore:false};
+}
+
 const proof=(digest,conversation,id)=>digest('chat-history-cursor',conversation+'|'+id);
 export function chatHistoryCursor(digest,conversation,id){
   return id+'.'+proof(digest,conversation,id);

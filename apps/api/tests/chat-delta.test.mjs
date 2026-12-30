@@ -45,3 +45,18 @@ test('delta pages bound catch-up, advance to the last delivered row, and retain 
   assert.deepEqual(empty.messages,[]);
   assert.equal(await readChatDelta(async()=>({rows:[]}),{...context,after:idFor(71)}),null);
 });
+
+test('native sync snapshot keeps the prior 200-message window with a signed anchor',async()=>{
+ const {readChatSyncSnapshot}=await import('../src/chat-history.mjs');
+ const rows=Array.from({length:200},(_,i)=>row(210-i));
+ const snapshot=await readChatSyncSnapshot(async(sql,args)=>{
+  assert.match(sql,/JOIN conversations/);assert.match(sql,/ORDER BY m.seq DESC LIMIT 200/);
+  assert.deepEqual(args,[context.conversation,context.userId]);return {rows};
+ },context);
+ assert.equal(snapshot.messages.length,200);
+ assert.equal(snapshot.messages[0].id,idFor(11));
+ assert.equal(snapshot.messages.at(-1).id,idFor(210));
+ assert.equal(read(snapshot.nextAfter),idFor(210));
+ assert.equal(snapshot.hasMore,false);
+ assert.equal(read((await readChatSyncSnapshot(async()=>({rows:[]}),context)).nextAfter),'start');
+});
