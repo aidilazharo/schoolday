@@ -1,7 +1,7 @@
 {
   "schema": 1,
   "taskId": "SD-089",
-  "reviewedBase": "31271e27babe60a95042a7073b669b9b418144a7",
+  "reviewedBase": "ee52886b7b41d445c19ade1d943aa3cf3ce2b091",
   "changes": {
     "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
       "before": {
@@ -61,6 +61,16 @@
       "after": {
         "mode": "100644",
         "blob": "a4f9d9d27dd1d5e3aefdc60e7fd8b939ff315b8b"
+      }
+    },
+    "scripts/test-android-optimized-release.sh": {
+      "before": {
+        "mode": "100644",
+        "blob": "22081e1aac6a9c4379ad1683d35c4d4580b62d31"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c738370d853f82564b2b9a9697bf7e3cac5950e2"
       }
     }
   }
