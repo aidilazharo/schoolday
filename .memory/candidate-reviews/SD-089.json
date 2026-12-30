@@ -1,136 +1,64 @@
 {
   "schema": 1,
   "taskId": "SD-089",
-  "reviewedBase": "f70d5a99554bb5e21329902a18c733f5bce0a720",
+  "reviewedBase": "a00d5f6a5f02fbd6dc65f8ada1d92757a0c38056",
   "changes": {
-    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
-      "before": {
-        "mode": "100644",
-        "blob": "2572afed7565c0f9f0b6745604df3eaac81b4c58"
-      },
+    "apps/api/tests/community-fixture-config.mjs": {
+      "before": null,
       "after": {
         "mode": "100644",
-        "blob": "b3504521aae8449ca3a9cf1786aaa63e83193088"
+        "blob": "c330f211f6e5c096232820f47d07fda773a08596"
       }
     },
-    "apps/android/app/src/main/java/com/schoolday/app/RegistrationPresentation.kt": {
-      "before": {
-        "mode": "100644",
-        "blob": "2d7c74fd08b84cfc4359ef4e4985099e4e813b5e"
-      },
+    "apps/api/tests/community-fixture-config.test.mjs": {
+      "before": null,
       "after": {
         "mode": "100644",
-        "blob": "2c3b0519da7e9fe5ae4a815738014694eeac855a"
+        "blob": "7a66405d3bf1faf5d6c67a7e75ed324e3b947693"
       }
     },
-    "apps/app/scripts/check-offline-catalogue-restart.mjs": {
+    "apps/api/tests/postgres.integration.mjs": {
       "before": {
         "mode": "100644",
-        "blob": "dfa87b9cdbfecce8222b486b49d11e60b4492010"
+        "blob": "8642c5f2b44f1600583daabe8869afe9fe71823f"
       },
       "after": {
         "mode": "100644",
-        "blob": "113553fb0413f8d74cc37f88384916dfeb5c4d53"
-      }
-    },
-    "apps/app/scripts/check-profile-copy-ui.mjs": {
-      "before": {
-        "mode": "100644",
-        "blob": "5cf9b3cf4993fc7bbff094d97d75004b17464ace"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "360bc3ea8c736e651f8335a343be28c37f02e483"
+        "blob": "f759aeb2f9ee8c693701bf213890577086db801c"
       }
     },
     "apps/app/scripts/responsive-check.mjs": {
       "before": {
         "mode": "100644",
-        "blob": "ee447b72d5a26d381ade07b684a3055fda39137a"
+        "blob": "540e8ece8b931713d6731586686a457225a41c5e"
       },
       "after": {
         "mode": "100644",
-        "blob": "540e8ece8b931713d6731586686a457225a41c5e"
+        "blob": "405849b797406efa7bb484fa002a33e4ad904c4c"
       }
     },
     "apps/app/src/LiveApp.tsx": {
       "before": {
         "mode": "100644",
-        "blob": "267e88c11ca591341d7893e6e1b65464c7064f73"
-      },
-      "after": {
-        "mode": "100644",
         "blob": "17970066f57d37a8dc4bcbc0f0022e06a856d737"
-      }
-    },
-    "apps/app/src/LiveAwards.tsx": {
-      "before": {
-        "mode": "100644",
-        "blob": "46b6d689de8020fc76f7d68d1bcb43cc6bfb6fdd"
       },
       "after": {
         "mode": "100644",
-        "blob": "59be63f29c07d41ec625549de1e83ce1dee09c83"
+        "blob": "ddbc9a9abf73d5084a8f08f30547e2f9e27993ad"
       }
     },
-    "apps/app/src/LivePayments.tsx": {
-      "before": {
-        "mode": "100644",
-        "blob": "07ea5c13c6ef08256ff457e464837b30dee5a41a"
-      },
+    "apps/app/src/registrationDraft.ts": {
+      "before": null,
       "after": {
         "mode": "100644",
-        "blob": "34cb74e32096053c06f6315e065473973ef147f8"
+        "blob": "618d8fd4724098b754bc09ce67bf0f42f6a3e737"
       }
     },
-    "apps/app/src/live.css": {
-      "before": {
-        "mode": "100644",
-        "blob": "65cab4479936d4bb2e28dea7f9bb199dc342aa83"
-      },
+    "apps/app/tests/registration-draft.test.mts": {
+      "before": null,
       "after": {
         "mode": "100644",
-        "blob": "17896c36ffb87c37217b27fa589c14bd3c52c07c"
-      }
-    },
-    "apps/app/src/registrationPresentation.ts": {
-      "before": {
-        "mode": "100644",
-        "blob": "c69fe2fd4a0af997ded9658cdb7222ee9c757476"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "165ed0e0afe969db68ec27f134ab8c6b96ff2ea9"
-      }
-    },
-    "apps/app/tests/registration-layout.test.mts": {
-      "before": {
-        "mode": "100644",
-        "blob": "5a42d3299aa0eaa3a6803cfa131896997c90cbc4"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "51210f0b2ccc1ed0625d0f4c02da4da36355216a"
-      }
-    },
-    "apps/ios/Schoolday/LiveSchooldayView.swift": {
-      "before": {
-        "mode": "100644",
-        "blob": "a917f28ed92074673e792d65d57f4a9a9c44b49f"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "c797e57861879d09accca85afd8c4a91cfb1ed2b"
-      }
-    },
-    "apps/ios/Schoolday/RegistrationPresentation.swift": {
-      "before": {
-        "mode": "100644",
-        "blob": "59a81b733a95626d24d6d8fccc51cfe3f44d5211"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "3310ce67138ea32b2f8faaa10df19ebb833bbf57"
+        "blob": "ae44470a073081f8e7af5d87afff2ba6b920ff19"
       }
     }
   }
