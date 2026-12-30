@@ -349,3 +349,41 @@
 .schoolday-registration-links{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px}
 .schoolday-registration-links a{min-height:44px;display:inline-flex;align-items:center;color:#165bb0}
 .schoolday-registration-card .schoolday-registration-submit{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;border-radius:12px;font-weight:650}
+
+/* SD-089 registration reference: inset grouped rows, monochrome wordmark and a separate footer. */
+.live-shell:not(.live-workspace){max-width:480px;padding:8px 12px;gap:12px}
+.schoolday-registration-card{background:#fff;border:0;border-radius:30px;padding:clamp(16px,4.7vw,25px);gap:12px;color:#171717}
+.schoolday-registration-wordmark{font:italic 900 clamp(2.4rem,11.8vw,3.4rem)/1.05 Georgia,serif;letter-spacing:-.045em;text-align:center;margin:0;color:#000}
+.schoolday-registration-sr-only{position:absolute;width:1px;height:1px;padding:0;margin:-1px;overflow:hidden;clip:rect(0,0,0,0);white-space:nowrap;border:0}
+.schoolday-registration-card .schoolday-registration-tabs{padding:2px;gap:0;background:#ededee;margin-bottom:0}
+.schoolday-registration-card .schoolday-registration-tabs button{min-height:34px;padding:5px 8px}
+.schoolday-registration-card form{gap:0;padding:0;align-items:stretch;border-top:1px solid #e6e6e8}
+.live-shell:not(.live-workspace) .schoolday-registration-card .schoolday-registration-field{display:block;border-bottom:1px solid #e6e6e8}
+.schoolday-registration-card .schoolday-registration-field input:not([type=checkbox]){min-height:53px;border:0;border-radius:0;padding:12px 0;background:transparent;font-size:1.05rem}
+.schoolday-registration-card .schoolday-registration-field input::placeholder{color:#737378;opacity:1}
+.live-shell:not(.live-workspace) .schoolday-registration-card .schoolday-registration-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr);align-items:center;min-height:54px;gap:8px;border-bottom:1px solid #e6e6e8;font-size:1rem}
+.schoolday-registration-card .schoolday-registration-row select{border:0;border-radius:0;padding:10px 2px;text-align:end;color:#66666c;background:transparent}
+.schoolday-registration-country{border:0;border-radius:0;padding:13px 0;min-height:54px;box-sizing:border-box;border-bottom:1px solid #e6e6e8}
+.schoolday-registration-country>span:last-child{color:#66666c}
+.schoolday-registration-consent{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:12px;padding:12px 0;border-radius:0;background:transparent;border-bottom:1px solid #e6e6e8;font-size:.83rem;line-height:1.4}
+.schoolday-registration-consent label{font:inherit}
+.live-shell:not(.live-workspace) .schoolday-registration-card .schoolday-consent-inline{display:block;line-height:1.4}
+.schoolday-consent-inline a{color:inherit;text-decoration:underline;text-underline-offset:2px}
+.schoolday-registration-consent input[type=checkbox]{appearance:none;box-sizing:border-box;width:58px;height:30px;min-height:30px;padding:0;margin:0;background:#c6c6c8;border:1px solid #a4a4a7;border-radius:999px;position:relative;cursor:pointer}
+.schoolday-registration-consent input[type=checkbox]::before{content:"";position:absolute;width:25px;height:25px;top:1.5px;left:2px;border-radius:50%;background:white;box-shadow:0 1px 2px #0003;transition:transform .15s}
+.schoolday-registration-consent input[type=checkbox]:checked{background:#168344;border-color:#168344}
+.schoolday-registration-consent input[type=checkbox]:checked::before{transform:translateX(27px)}
+.schoolday-registration-consent input[type=checkbox]:focus-visible{outline:2px solid #1464c8;outline-offset:3px}
+.schoolday-registration-consent input[type=checkbox]:disabled{opacity:.65}
+.schoolday-registration-links{gap:4px 8px;margin:0}
+.schoolday-registration-links a{font-size:.72rem;min-height:28px}
+.schoolday-registration-card .schoolday-registration-submit{border:0;border-radius:0;background:transparent;color:#171717;font-size:1.06rem;font-weight:500;min-height:48px;padding:8px 0 0}
+.schoolday-registration-card .schoolday-registration-submit:disabled{opacity:1;color:#6f6f73;cursor:not-allowed}
+.live-auth-version{border:0;border-radius:999px;padding:10px clamp(10px,3vw,20px);display:grid;grid-template-columns:minmax(0,1fr) auto minmax(0,1fr);gap:4px;background:#fff;color:#171717;min-height:53px}
+.live-auth-version .version-status{gap:2px;white-space:normal;min-width:0}
+.live-auth-version .version-status small{font-size:.75rem}
+.schoolday-auth-report{color:inherit;font-weight:700;text-decoration:none;min-height:44px;display:grid;place-content:center;text-align:center;font-size:.82rem}
+.schoolday-auth-report:focus-visible{outline:2px solid #1464c8;outline-offset:2px}
+.schoolday-auth-version-number{text-align:end;overflow-wrap:anywhere;color:#66666c}
+@media(prefers-reduced-motion:reduce){.schoolday-registration-consent input[type=checkbox]::before{transition:none}}
+body:has(.live-shell:not(.live-workspace)){background:#f1f1f4}

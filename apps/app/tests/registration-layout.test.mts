@@ -29,19 +29,32 @@ test('registration forms use compact privacy consent and validate NRIC birth yea
  assert.ok(ios.includes('b["consent"]=registrationConsent'));
 });
 
-test('registration icon treatment preserves native and web labels and a distinct registration code action',()=>{
+test('registration reference uses segmented controls, plain rows, consent switch, and issue footer',()=>{
  for(const source of [web,ios,android]){
   assert.ok(source.includes('Send registration code'));
-  assert.ok(source.includes('Registration code'));
+  assert.ok(source.includes('Registration Code'));
   assert.ok(source.includes('Country'));
   assert.ok(source.includes('Malaysia'));
+  assert.ok(source.includes('Report Issues'));
+  assert.ok(source.includes('mailto:cs@schoolday.my'));
+ }
+ const webForm=web.slice(web.indexOf('className="live-card schoolday-registration-card"'),web.indexOf("panel==='contacts'"));
+ const iosForm=ios.slice(ios.indexOf('Text("Schoolday").font(.system(size:42'),ios.indexOf('if session == nil && !PracticeVault.pin.isEmpty'));
+ const androidForm=android.slice(android.indexOf('else if(s==null){'),android.indexOf('if(page=="Profile")'));
+ function ordered(source:string,terms:string[]){
+  let pos=-1;
+  for(const term of terms){const next=source.indexOf(term,pos+1);assert.ok(next>pos,term+' missing or out of order');pos=next}
+ }
+ for(const form of [webForm,iosForm,androidForm]){
+  ordered(form,['Full name','Email','NRIC (12 digits)','Search primary institution','Institution','Language','Country','I agree to registration data processing and the Terms of Service.','Registration Code']);
+  const addresses=form.match(/[A-Z0-9._%+-]+@[A-Z0-9.-]+\.[A-Z]{2,}/gi)??[];
+  assert.ok(addresses.every(address=>address==='cs@schoolday.my'), 'registration must not embed a personal email address');
  }
  assert.ok(web.includes('schoolday-registration-submit'));
- assert.ok(web.includes('aria-hidden="true" focusable="false"'));
- assert.ok(ios.includes('registrationIcon("person")'));
- assert.ok(ios.includes('registrationIcon("envelope")'));
- assert.ok(ios.includes('registrationIcon("person.text.rectangle")'));
- assert.ok(ios.includes('.frame(width:24).accessibilityHidden(true)'));
- assert.ok(android.includes('leadingIcon={LiveNavigationIcon("RegistrationId",false)}'));
+ assert.ok(web.includes('id="registration-consent" type="checkbox"'));
+ assert.ok(ios.includes('Toggle(isOn:$registrationConsent)'));
+ assert.ok(android.includes('Switch(checked=registrationConsent'));
  assert.ok(android.includes('SingleChoiceSegmentedButtonRow'));
+ assert.ok(!iosForm.includes('registrationIcon("person")'));
+ assert.ok(!androidForm.includes('leadingIcon={LiveNavigationIcon("RegistrationId",false)}'));
 });

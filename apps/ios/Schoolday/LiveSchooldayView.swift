@@ -590,22 +590,20 @@ struct LiveSchooldayView: View {
                     } else { Section { Text("Private messaging is not currently available.").font(.caption) } }
                     }
                 } else {
-                    Section(registering ? tr("Register") : tr("Sign in")) {
-                        Text("Schoolday").font(.system(size:38,weight:.black,design:.serif).italic()).frame(maxWidth:.infinity).foregroundStyle(.primary)
-                        Picker(selection:$authLanguage){ForEach(RegistrationPresentation.languages.map{$0.0},id:\.self){lang in Text(RegistrationPresentation.languages.first{$0.0==lang}?.1 ?? lang).tag(lang)}}label:{Label(tr("Language"),systemImage:"globe")}
+                    Section {
+                        Text("Schoolday").font(.system(size:42,weight:.black,design:.serif).italic()).minimumScaleFactor(0.65).lineLimit(1).frame(maxWidth:.infinity).foregroundStyle(.primary).padding(.vertical,8).listRowSeparator(.hidden)
                         if challenge == nil {
-                            Picker("Action", selection: $registering) { Text(tr("Login")).tag(false); if service?.capabilities.accountRegistration != false { Text(tr("Register")).tag(true) } }.pickerStyle(.segmented).disabled(busy).onChange(of:registering){_,_ in registrationConsent=false}
+                            Picker("Action", selection: Binding(get:{registering},set:{registering=$0;registrationConsent=false})) { Text(tr("Login")).tag(false); if service?.capabilities.accountRegistration != false { Text(tr("Register")).tag(true) } }.pickerStyle(.segmented).disabled(busy).listRowSeparator(.hidden)
                             if registering {
-                                HStack(spacing:12){registrationIcon("person");TextField(tr("Full name"),text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters)}.frame(minHeight:44)
+                                TextField(tr("Full name"),text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters).frame(minHeight:44)
                             }
-                            HStack(spacing:12){registrationIcon("envelope");TextField(tr("Email"),text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}}.frame(minHeight:44)
+                            TextField(tr("Email"),text:Binding(get:{email},set:{email=$0;registrationConsent=false})).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().frame(minHeight:44)
                             if registering {
-                                HStack(spacing:12){registrationIcon("person.text.rectangle");TextField(tr("NRIC (12 digits)"),text:$nric).keyboardType(.numberPad).onChange(of:nric){_,v in nric=String(v.filter{"0123456789-".contains($0)}.prefix(14));let years=RegistrationPresentation.years(nric,valid:registrationNricError);birthYear=years.count==1 ? years[0] : "";registrationConsent=false}}.frame(minHeight:44)
-                                if birthYears.count>1{Picker(selection:$birthYear){Text(tr("Not selected")).tag("");ForEach(birthYears,id:\.self){year in Text(year).tag(year)}}label:{Label(tr("Confirm birth year"),systemImage:"calendar")}.onChange(of:birthYear){_,_ in registrationConsent=false}}
+                                TextField(tr("NRIC (12 digits)"),text:Binding(get:{nric},set:{v in nric=String(v.filter{"0123456789-".contains($0)}.prefix(14));let years=RegistrationPresentation.years(nric,valid:registrationNricError);birthYear=years.count==1 ? years[0] : "";registrationConsent=false})).keyboardType(.numberPad).frame(minHeight:44)
+                                if birthYears.count>1{Picker(selection:Binding(get:{birthYear},set:{birthYear=$0;registrationConsent=false})){Text(tr("Not selected")).tag("");ForEach(birthYears,id:\.self){year in Text(year).tag(year)}}label:{Text(tr("Confirm birth year"))}}
                                 if nricError==nil{let info=RegistrationPresentation.preview(nric,birthYear);LabeledContent(tr("Birth date"),value:info.date);LabeledContent(tr("Birth state"),value:tr(info.state));LabeledContent(tr("NRIC sex indicator (estimated)"),value:tr(info.sex))}
-                                HStack(spacing:12){registrationIcon("magnifyingglass");TextField(tr("Search primary institution"),text:$primaryInstitutionSearch)}.frame(minHeight:44)
-                                Picker(selection:$primaryInstitutionId){Text(tr("Institution")).tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || RegistrationInstitutionNames.matches(id:$0.id,name:$0.name,canonicalName:$0.canonicalName,search:primaryInstitutionSearch)}.prefix(100))){Text(RegistrationInstitutionNames.display($0.name)).tag($0.id)}}label:{Label(tr("Institution"),systemImage:"building.2")}
-                                .onChange(of:primaryInstitutionId){_,_ in registrationConsent=false}
+                                TextField(tr("Search primary institution"),text:$primaryInstitutionSearch).frame(minHeight:44)
+                                Picker(selection:Binding(get:{primaryInstitutionId},set:{primaryInstitutionId=$0;registrationConsent=false})){Text(tr("Not selected")).tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || RegistrationInstitutionNames.matches(id:$0.id,name:$0.name,canonicalName:$0.canonicalName,search:primaryInstitutionSearch)}.prefix(100))){Text(RegistrationInstitutionNames.display($0.name)).tag($0.id)}}label:{Text(tr("Institution"))}
                                 .task {
                                     let cached=InstitutionDirectoryCache.read()
                                     registrationInstitutions=InstitutionDirectoryCache.searchable(cached?.pack)
@@ -616,21 +614,26 @@ struct LiveSchooldayView: View {
                                 }
                                 if !nric.isEmpty,let nricError,birthYears.count != 2 || !birthYear.isEmpty{Text(tr(nricError)).font(.caption).foregroundStyle(.red)}
                             }
+                            Picker(selection:$authLanguage){ForEach(RegistrationPresentation.languages.map{$0.0},id:\.self){lang in Text(RegistrationPresentation.languages.first{$0.0==lang}?.1 ?? lang).tag(lang)}}label:{Text(tr("Language"))}
                             if registering {
-                                LabeledContent { Text(tr("Malaysia")).foregroundStyle(.secondary) } label: { Label(tr("Country"),systemImage:"globe.asia.australia") }
-                                Toggle(isOn:$registrationConsent) {
-                                    Label(tr("I agree to registration data processing and the Terms of Service."),systemImage:"checkmark.shield")
-                                        .font(.subheadline).fixedSize(horizontal:false,vertical:true)
-                                }.disabled(busy)
-                                Link(destination:URL(string:"https://schoolday.my/privacy/")!){Label(tr("Privacy policy"),systemImage:"lock.shield")}.font(.subheadline)
-                                Link(destination:URL(string:authLanguage=="ms" ? "https://schoolday.my/terms/#malay" : "https://schoolday.my/terms")!){Label(tr("Terms of Service"),systemImage:"doc.text")}.font(.subheadline)
+                                LabeledContent { Text(tr("Malaysia")).foregroundStyle(.secondary) } label: { Text(tr("Country")) }
+                                VStack(alignment:.leading,spacing:4){
+                                    Toggle(isOn:$registrationConsent) {
+                                        Text(tr("I agree to registration data processing and the Terms of Service."))
+                                            .font(.subheadline).fixedSize(horizontal:false,vertical:true)
+                                    }.disabled(busy)
+                                    HStack(spacing:12){
+                                        Link(tr("Privacy policy"),destination:URL(string:"https://schoolday.my/privacy/")!)
+                                        Link(tr("Terms of Service"),destination:URL(string:authLanguage=="ms" ? "https://schoolday.my/terms/#malay" : "https://schoolday.my/terms")!)
+                                    }.font(.caption).buttonStyle(.borderless)
+                                }
                             }
                             Button {
                                 sendLoginCode(registration:registering)
                             } label: {
-                                Label(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : tr(registering ? "Send registration code" : "Send login code"),systemImage:"paperplane")
+                                Text(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : registering ? (authLanguage=="en" ? "Registration Code" : tr("Registration code")) : tr("Send login code"))
                                     .frame(maxWidth:.infinity,minHeight:44)
-                            }.buttonStyle(.borderedProminent).tint(Color.primary).disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (!registrationConsent || nricError != nil || service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
+                            }.buttonStyle(.plain).accessibilityLabel(tr(registering ? "Send registration code" : "Send login code")).disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (!registrationConsent || nricError != nil || service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
                             if !registering {
                                 Button("Recover account") { sendLoginCode(registration:false,recovery:true) }
                                     .disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
@@ -663,15 +666,30 @@ struct LiveSchooldayView: View {
                 if localStoreWarning { Text("Local storage unavailable. Online features remain available.").font(.caption) }
                 if liveURL == nil { Text("Account service is not configured. Ask the Schoolday administrator.").foregroundStyle(.red) }
                 if !status.isEmpty { Text(status).font(.caption).foregroundStyle(.secondary) }
-                Section { Button {
-                    Task { await refreshService() }
-                } label: {
-                    HStack(spacing: 6) {
-                        Circle().fill(serviceDotColor).frame(width: 8, height: 8)
-                        Text(tr("Service status")).font(.caption).foregroundStyle(.primary)
-                         Spacer();Text("v"+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "—")).font(.caption).foregroundStyle(.secondary)
+                if session == nil { Section {
+                    HStack(spacing:6){
+                        Button { Task { await refreshService() } } label: {
+                            HStack(spacing:6){
+                                Circle().fill(serviceDotColor).frame(width:8,height:8)
+                                Text(tr("Service status")).font(.caption).foregroundStyle(.primary)
+                            }.frame(minHeight:44)
+                        }.buttonStyle(.borderless).disabled(checkingService).accessibilityLabel(serviceDotLabel + ". Check again")
+                        Spacer(minLength:4)
+                        Link("Report Issues",destination:URL(string:"mailto:cs@schoolday.my")!).font(.caption.bold()).foregroundStyle(.primary).buttonStyle(.borderless)
+                        Spacer(minLength:4)
+                        Text("v"+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "—")).font(.caption).foregroundStyle(.secondary)
                     }
-                }.buttonStyle(.plain).disabled(checkingService).accessibilityLabel(serviceDotLabel + ". Check again") }
+                } } else {
+                    Section { Button {
+                        Task { await refreshService() }
+                    } label: {
+                        HStack(spacing: 6) {
+                            Circle().fill(serviceDotColor).frame(width: 8, height: 8)
+                            Text(tr("Service status")).font(.caption).foregroundStyle(.primary)
+                            Spacer();Text("v"+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "—")).font(.caption).foregroundStyle(.secondary)
+                        }
+                    }.buttonStyle(.plain).disabled(checkingService).accessibilityLabel(serviceDotLabel + ". Check again") }
+                }
                 if let session, page == "Profile" {
                     Section {
                         Button("Sign out", role: .destructive) {

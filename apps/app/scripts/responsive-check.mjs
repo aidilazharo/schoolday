@@ -70,13 +70,19 @@ try{
   assert.ok(await page.getByLabel('Email',{exact:true}).isVisible());
   assert.ok(await page.getByRole('button',{name:'Send registration code',exact:true}).isDisabled());
   const registrationCard=page.locator('.schoolday-registration-card');
-  assert.equal(await registrationCard.locator('form label .schoolday-registration-icon[aria-hidden="true"]').count(),5);
+  assert.equal(await registrationCard.locator('form .schoolday-registration-icon').count(),0);
   assert.ok(await registrationCard.getByText('Malaysia',{exact:true}).isVisible());
   assert.ok(await registrationCard.getByRole('link',{name:'Privacy policy',exact:true}).isVisible());
   assert.ok(await registrationCard.getByRole('link',{name:'Terms of Service',exact:true}).isVisible());
   assert.equal(await registrationCard.getByRole('checkbox',{name:'I agree to registration data processing and the Terms of Service.'}).isChecked(),false);
   assert.equal(await registrationCard.getByRole('button',{name:'Register',exact:true}).getAttribute('aria-pressed'),'true');
-  assert.equal(await registrationCard.locator('.schoolday-registration-submit svg[aria-hidden="true"]').count(),1);
+  assert.equal(await registrationCard.locator('.schoolday-registration-submit').innerText(),'Registration Code');
+  const fields=registrationCard.locator('form .schoolday-registration-field input');
+  assert.deepEqual(await fields.evaluateAll(inputs=>inputs.map(input=>input.placeholder)),['Full name','Email','NRIC (12 digits)','Search primary institution']);
+  assert.deepEqual(await registrationCard.locator('form .schoolday-registration-row > span').allTextContents(),['Institution','Language']);
+  assert.ok(await page.getByRole('link',{name:'Report Issues',exact:true}).isVisible());
+  assert.equal(await registrationCard.locator('.schoolday-registration-consent input').evaluate(el=>getComputedStyle(el).borderRadius),'999px');
+  assert.equal(await registrationCard.locator('form .schoolday-registration-field input').first().evaluate(el=>getComputedStyle(el).borderTopWidth),'0px');
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-register.png'});
   if(base&&width===320){
