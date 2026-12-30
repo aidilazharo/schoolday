@@ -1,120 +1,77 @@
 {
   "schema": 1,
   "taskId": "SD-034",
-  "reviewedBase": "eca3916ca78bda50108bfb95c4ab55bb94920523",
+  "reviewedBase": "9503feb8ac56bb665f0ec63cc1b00c778431b515",
   "changes": {
-    ".github/workflows/deploy-web.yml": {
-      "before": {
-        "mode": "100644",
-        "blob": "9c74c8031d54cf473be2bdabe82a115404974d68"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "e2766743d76798ee116133fe38590c64063024f7"
-      }
-    },
-    ".github/workflows/publish-android.yml": {
-      "before": {
-        "mode": "100644",
-        "blob": "6a013b14934fe53c23e46d53e084a197df864869"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "ca2298e103db207c949c172ae516b63de42b8799"
-      }
-    },
     ".github/workflows/publish-ios.yml": {
       "before": {
         "mode": "100644",
-        "blob": "93d5b5d916da341016a8005a9ea8d072bab7df72"
-      },
-      "after": {
-        "mode": "100644",
         "blob": "9e227449e9cdf2c72295516c12bf5baf0e841ece"
-      }
-    },
-    "scripts/check-main-ci.py": {
-      "before": {
-        "mode": "100644",
-        "blob": "fa775904f72aa48af01d68091ad3ad6ecd5d158a"
       },
       "after": {
         "mode": "100644",
-        "blob": "693366406f301538ca2f60036fe8e79ea6d1465c"
+        "blob": "22efed454288b6e30e3f4f5efbcd6b0fc7948d73"
       }
     },
-    "scripts/public-task-release-notes.tsv": {
+    "docs/sd-034-ios-build-receipts.md": {
       "before": null,
       "after": {
         "mode": "100644",
-        "blob": "2739bd90fa8b6173fb51fe645c56266b12bcd8b9"
+        "blob": "088f5b98c038f583e6007b7df17aedffd5d2cacb"
+      }
+    },
+    "scripts/manage-mobile-testing.py": {
+      "before": {
+        "mode": "100644",
+        "blob": "72f49224a0e3861f779af0deb52edd5065cca87d"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b39f2d0a8cf460156bec4787ba4fe5e707848d7a"
+      }
+    },
+    "scripts/record-ios-publication.sh": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "45bc0ea8bda8448dd01288f9958048c7c5ae0aec"
       }
     },
     "scripts/release-change.sh": {
       "before": {
         "mode": "100755",
-        "blob": "71debef7c97ad4582e91b4eea365da395d8d7b45"
+        "blob": "cc01284c1de3d9caf34aca67ccc117447b51d72e"
       },
       "after": {
         "mode": "100755",
-        "blob": "cc01284c1de3d9caf34aca67ccc117447b51d72e"
+        "blob": "d7540b0e34ffdee930a539f3dc71ee7c9a7c99b4"
       }
     },
-    "scripts/release-notes.sh": {
+    "scripts/test-ios-build-receipt.sh": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "d142efe5ceb10a6996696866820874870b4fb8d0"
+      }
+    },
+    "scripts/test-mobile-testing.py": {
       "before": {
         "mode": "100644",
-        "blob": "6e3c5d1faafa9a469cbeb7f2c0504d8756b55ab3"
+        "blob": "9959e2a15ec8ca53d8e4050897471b0cd4c3f4ae"
       },
       "after": {
         "mode": "100644",
-        "blob": "e26a7ca22af8ed5f23a89ca3417833acf091f1f9"
-      }
-    },
-    "scripts/retry-schema-publications.py": {
-      "before": {
-        "mode": "100644",
-        "blob": "f74be7ee2cc5810a128b9751ffa76e6ac2fd268d"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "c7035bf2964093e87dc0238bab612192ca960416"
-      }
-    },
-    "scripts/test-main-ci.py": {
-      "before": {
-        "mode": "100644",
-        "blob": "d05b5e2baba82c97ebdea4453a00834fccc8e78c"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "83be0566cbe34d599571944d14fa034f0103282e"
+        "blob": "53a288586f1aaa9bda12e604b4e4454fa7fae975"
       }
     },
     "scripts/test-publishing-schedule.sh": {
       "before": {
         "mode": "100755",
-        "blob": "cf0d3fbb2480a31bb77b7de4fe3470a73f166c6c"
+        "blob": "352e1a0b3257249aa023c4df983f234136afcb06"
       },
       "after": {
         "mode": "100755",
-        "blob": "352e1a0b3257249aa023c4df983f234136afcb06"
-      }
-    },
-    "scripts/test-release-notes.sh": {
-      "before": null,
-      "after": {
-        "mode": "100644",
-        "blob": "12d4b344f618db85542776efc1a726d116e46871"
-      }
-    },
-    "scripts/test-schema-publication-retry.py": {
-      "before": {
-        "mode": "100644",
-        "blob": "305a4caa927b94bba7b301f5367408f5690004d4"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "96f0d596526f014e23e6b51a24dbe00c88a41a0e"
+        "blob": "c003ae6fcc30a1de69eec0490e662734159644df"
       }
     }
   }
