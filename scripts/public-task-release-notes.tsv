@@ -1,0 +1,102 @@
+SD-001	Account registration, sign-in and recovery improvements.
+SD-002	Database compatibility improvements.
+SD-003	Institution enrollment and access improvements.
+SD-004	Family consent and age-appropriate access improvements.
+SD-005	Reporting, blocking and moderation improvements.
+SD-006	Account privacy and data management improvements.
+SD-007	Web app installation and icon improvements.
+SD-008	Local data access improvements.
+SD-009	Offline storage compatibility improvements.
+SD-010	Multi-tab storage coordination improvements.
+SD-011	Encrypted local storage and key handling improvements.
+SD-012	Passkey and device-session improvements.
+SD-013	QR device linking improvements.
+SD-014	Web device linking improvements.
+SD-015	Mobile QR scanning and linking improvements.
+SD-016	Message synchronization improvements.
+SD-017	Real-time messaging improvements.
+SD-018	Message privacy and key exchange improvements.
+SD-019	Private attachment and media improvements.
+SD-020	School announcements and class wall improvements.
+SD-021	Offline quiz verification improvements.
+SD-022	Quiz progress and teacher publishing improvements.
+SD-023	Learning points tracking improvements.
+SD-024	Pilot feature safeguards.
+SD-025	Notification and permission improvements.
+SD-026	Storage and cache controls.
+SD-027	Reconnection and background sync improvements.
+SD-028	Chat performance and search improvements.
+SD-029	Web offline access and accessibility improvements.
+SD-030	Web deployment improvements.
+SD-031	Account service and private storage improvements.
+SD-032	Mobile release reliability improvements.
+SD-033	In-app reporting and diagnostic improvements.
+SD-034	Build and release reliability improvements.
+SD-035	Institution support and group governance improvements.
+SD-036	Nearby communication improvements.
+SD-037	External radio bridge compatibility improvements.
+SD-038	Voice and video call improvements.
+SD-039	Schoolday World and game navigation improvements.
+SD-040	Offline settlement safeguards.
+SD-041	Guardian access and study controls.
+SD-042	Learning management and calendar improvements.
+SD-043	Media and connection capability improvements.
+SD-044	Purchase verification improvements.
+SD-045	Optional feature redemption improvements.
+SD-046	Database storage and import improvements.
+SD-047	Public release safeguards.
+SD-048	Android navigation and accessibility improvements.
+SD-049	iOS navigation and accessibility improvements.
+SD-050	Encrypted inbox and community history improvements.
+SD-051	Offline media and attachment improvements.
+SD-052	Device storage and delivery reliability improvements.
+SD-053	Permission handling improvements.
+SD-054	Photo and video capture improvements.
+SD-055	Voice message improvements.
+SD-056	Photo, video and document picker improvements.
+SD-057	Biometric app lock improvements.
+SD-058	Nearby device discovery improvements.
+SD-059	Contact discovery and sharing improvements.
+SD-060	Location sharing improvements.
+SD-061	Background communication improvements.
+SD-062	Messaging app integration improvements.
+SD-063	Calling app integration improvements.
+SD-064	Live Activities improvements.
+SD-065	Siri and assistant integration improvements.
+SD-066	Communication connection selection improvements.
+SD-067	Activity rankings improvements.
+SD-068	Institution rankings and profile privacy improvements.
+SD-069	Group discovery and search improvements.
+SD-070	Group templates and academic sessions improvements.
+SD-071	Group membership and administration improvements.
+SD-072	Inactive group management improvements.
+SD-073	Academic class progression improvements.
+SD-074	Institution name and logo improvements.
+SD-075	Message delivery receipts and synchronization improvements.
+SD-076	Encrypted backup and restore improvements.
+SD-077	Nearby group synchronization improvements.
+SD-078	Offline institution catalogue improvements.
+SD-079	Group notification privacy and logo improvements.
+SD-080	Android app identity and store listing improvements.
+SD-081	Startup and connection recovery improvements.
+SD-082	Contextual permission onboarding improvements.
+SD-083	Interactive chat quiz improvements.
+SD-084	Chat event and RSVP improvements.
+SD-085	Chat poll improvements.
+SD-086	Media sending and points handling improvements.
+SD-087	Member profile and ranking privacy improvements.
+SD-088	Private account profile improvements.
+SD-089	Schoolday branding and profile settings improvements.
+SD-090	Game engine improvements.
+SD-091	Avatar and virtual campus improvements.
+SD-092	Offline game catalogue improvements.
+SD-093	Student safety and moderation improvements.
+SD-094	Multiplayer game reliability improvements.
+SD-095	Game points and tournament safeguards.
+SD-096	Schoolday Studio editor improvements.
+SD-097	Visual programming and creation improvements.
+SD-098	World publishing and collaboration safeguards.
+SD-099	Cross-platform performance and release improvements.
+SD-100	iOS local Live Activities improvements.
+SD-101	Call and classroom activity improvements.
+SD-102	Live game, event and upload progress improvements.

@@ -110,6 +110,21 @@ class ReleaseChecks(unittest.TestCase):
         self.assertIn("push:\n    branches: [main]",api)
         self.assertIn("workflow_dispatch:",api)
 
+    def test_all_publication_builds_require_exact_ci_preflight(self):
+        workflows = ROOT.parent / ".github/workflows"
+        for file in ("publish-android.yml", "publish-ios.yml", "deploy-web.yml"):
+            with self.subTest(file=file):
+                text=(workflows/file).read_text()
+                preflight=text.split("  schema-preflight:\n",1)[1].split("  build:\n",1)[0]
+                build=text.split("  build:\n",1)[1].split("  "+("deploy" if file=="deploy-web.yml" else "publish")+":\n",1)[0]
+                self.assertIn("actions: read",preflight)
+                self.assertIn("timeout-minutes: 65",preflight)
+                self.assertNotIn("secrets.",preflight)
+                self.assertIn("name: Verify full exact-main CI before build",preflight)
+                self.assertIn('python3 scripts/check-main-ci.py --source "$GITHUB_SHA" --wait-seconds 3600',preflight)
+                self.assertIn("needs: [check, schema-preflight]",build)
+                self.assertIn("needs.schema-preflight.result == 'success'",build)
+                self.assertLess(preflight.index("Verify full exact-main CI before build"),preflight.index("Verify current main after schema preflight"))
     def test_mobile_signing_requires_early_schema_preflight(self):
         workflows = ROOT.parent / ".github/workflows"
         for platform in ("android", "ios"):

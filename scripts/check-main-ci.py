@@ -93,7 +93,7 @@ def main():
     parser.add_argument("--source", required=True)
     parser.add_argument("--wait-seconds", type=int, default=0)
     args = parser.parse_args()
-    if not 0 <= args.wait_seconds <= 1800 or not SHA.fullmatch(args.source):
+    if not 0 <= args.wait_seconds <= 3600 or not SHA.fullmatch(args.source):
         return 1
     try:
         if command("git", "rev-parse", "HEAD") != args.source:

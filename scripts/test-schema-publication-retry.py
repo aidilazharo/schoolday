@@ -84,3 +84,21 @@ assert retry.request_recovery(42, head, good, main_source=lambda: head, run=reco
 assert calls[0][-2:] == ("--source", head)
 assert calls[1] == ("gh", "run", "rerun", "42", "--repo", retry.REPO, "--failed")
 print("Exact-main pre-upload CI recovery policy passed")
+
+# A failed unsigned CI gate must not have started either build or upload.
+for workflow, upload_job in (("deploy-web.yml","deploy"),("publish-android.yml","publish"),("publish-ios.yml","publish")):
+    preflight={"name":"schema-preflight","conclusion":"failure","steps":[
+        {"name":"Verify current main before schema preflight","conclusion":"success"},
+        {"name":"Verify full exact-main CI before build","conclusion":"failure"},
+        {"name":"Verify live production schema before signing","conclusion":"skipped"},
+        {"name":"Verify current main after schema preflight","conclusion":"skipped"}]}
+    build={"name":"build","conclusion":"skipped","steps":[]}
+    upload={"name":upload_job,"conclusion":"skipped","steps":[]}
+    assert retry.ci_gate_failed_before_upload(workflow,[preflight,build,upload])
+    assert not retry.ci_gate_failed_before_upload(workflow,[preflight,dict(build,conclusion="success"),upload])
+    assert not retry.ci_gate_failed_before_upload(workflow,[preflight,build,dict(upload,conclusion="failure")])
+    assert not retry.ci_gate_failed_before_upload(workflow,[preflight,build])
+    assert not retry.ci_gate_failed_before_upload(workflow,[dict(preflight,steps=preflight["steps"][:2]),build,upload])
+    assert not retry.ci_gate_failed_before_upload(workflow,[dict(preflight,steps=[*preflight["steps"],preflight["steps"][1]]),build,upload])
+    assert not retry.ci_gate_failed_before_upload(workflow,[dict(preflight,steps=[dict(preflight["steps"][0],conclusion="failure"),*preflight["steps"][1:]]),build,upload])
+print("Unsigned exact-main CI preflight retry policy passed")

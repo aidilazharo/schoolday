@@ -26,9 +26,40 @@ jobs:
       - name: Check unpublished web changes
         id: check
         run: bash scripts/release-change.sh web
-  build:
+  schema-preflight:
     needs: check
     if: needs.check.outputs.changed == 'true'
+    runs-on: ubuntu-latest
+    timeout-minutes: 65
+    permissions:
+      contents: read
+      actions: read
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Verify current main before schema preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Verify full exact-main CI before build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check-main-ci.py --source "$GITHUB_SHA" --wait-seconds 3600
+      - name: Verify live production schema before signing
+        run: python3 scripts/check-production-schema.py --wait-seconds 0
+      - name: Verify current main after schema preflight
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+  build:
+    needs: [check, schema-preflight]
+    if: needs.check.outputs.changed == 'true' && needs.schema-preflight.result == 'success'
     runs-on: ubuntu-24.04
     outputs:
       version: ${{ steps.version.outputs.version }}

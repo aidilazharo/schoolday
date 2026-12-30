@@ -16,6 +16,7 @@ WORKFLOWS = ("deploy-web.yml", "publish-android.yml", "publish-ios.yml")
 SCHEMA_STEP = "Verify live production schema before release"
 PREFLIGHT_STEP = "Verify live production schema before signing"
 CI_STEP = "Verify full exact-main CI before release"
+EARLY_CI_STEP = "Verify full exact-main CI before build"
 UPLOAD_STEPS = {
     "publish-android.yml": ("publish", "Publish internal testing only", "Record successful android publication"),
     "publish-ios.yml": ("publish", "Upload to App Store Connect for TestFlight", "Record successful ios publication"),
@@ -71,6 +72,28 @@ def ci_gate_failed_before_upload(workflow, jobs):
         return False
     failures = [job for job in jobs if job.get("conclusion") == "failure"]
     matching = [job for job in jobs if job.get("name") == name]
+    # An unsigned preflight may fail while all expensive work is skipped.
+    # Check unique job identities, strict step ordering and that neither
+    # the build nor upload started. A second failure is not a safe retry.
+    early = [job for job in jobs if job.get("name") == "schema-preflight"]
+    builds = [job for job in jobs if job.get("name") == "build"]
+    if len(failures) == 1 and len(early) == 1 and failures[0] is early[0]:
+        if (len(builds) != 1 or builds[0].get("conclusion") != "skipped"
+                or len(matching) != 1 or matching[0].get("conclusion") != "skipped"):
+            return False
+        steps = early[0].get("steps")
+        if not isinstance(steps, list) or any(not isinstance(step, dict) for step in steps):
+            return False
+        expected = (("Verify current main before schema preflight", "success"),
+                    (EARLY_CI_STEP, "failure"), (PREFLIGHT_STEP, "skipped"),
+                    ("Verify current main after schema preflight", "skipped"))
+        indices = []
+        for target, conclusion in expected:
+            found = [(i, step) for i, step in enumerate(steps) if step.get("name") == target]
+            if len(found) != 1 or found[0][1].get("conclusion") != conclusion:
+                return False
+            indices.append(found[0][0])
+        return indices == sorted(indices) and sum(step.get("conclusion") == "failure" for step in steps) == 1
     if len(failures) != 1 or len(matching) != 1 or failures[0] is not matching[0]:
         return False
     steps = matching[0].get("steps")

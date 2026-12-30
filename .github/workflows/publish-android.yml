@@ -32,14 +32,15 @@ jobs:
         id: check
         run: bash scripts/release-change.sh android
   # Cheap, unsigned preflight: no signing jobs or credentials when the live
-  # API cannot serve this migration plan. Keep the final publication gates.
+  # API cannot serve this migration plan or exact-main CI is not ready. Keep final gates.
   schema-preflight:
     needs: check
     if: needs.check.outputs.changed == 'true'
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 65
     permissions:
       contents: read
+      actions: read
     steps:
       - uses: actions/checkout@v4
         with:
@@ -51,6 +52,10 @@ jobs:
           set -euo pipefail
           test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
           test "$(gh api "repos/$GITHUB_REPOSITORY/git/ref/heads/main" --jq .object.sha)" = "$GITHUB_SHA"
+      - name: Verify full exact-main CI before build
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: python3 scripts/check-main-ci.py --source "$GITHUB_SHA" --wait-seconds 3600
       - name: Verify live production schema before signing
         run: python3 scripts/check-production-schema.py --wait-seconds 0
       - name: Verify current main after schema preflight

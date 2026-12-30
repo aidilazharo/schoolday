@@ -22,6 +22,30 @@ if [[ -z "$previous" ]]; then
 fi
 changed=$(git diff --name-only "$previous" "$head" 2>/dev/null) || exit 0
 {
+  # Only recognized task tokens and static, reviewed public descriptions
+  # leave Git history. Tracker-only and other platform-only commits do not
+  # constitute an installed feature change. Descriptions indicate progress,
+  # not that a task is complete or enabled.
+  if [[ -r scripts/public-task-release-notes.tsv ]]; then
+    case "$platform" in
+      web) task_paths=(apps/app apps/web) ;;
+      android) task_paths=(apps/android) ;;
+      ios) task_paths=(apps/ios) ;;
+    esac
+    task_paths+=(apps/api shared database/contracts scripts .github/workflows)
+    while IFS=$'\t' read -r sha subject; do
+      [[ "$sha" =~ ^[a-f0-9]{40}$ ]] || continue
+      # Use the actual first-parent diff, never a receipt or tracker label.
+      if git diff --quiet "$sha^" "$sha" -- "${task_paths[@]}" 2>/dev/null; then
+        continue
+      else
+        [[ "$?" == 1 ]] || continue
+      fi
+      while IFS= read -r id; do
+        awk -F '\t' -v id="$id" '$1==id && NF==2 && length($2)>0 && length($2)<=180 && $2 !~ /[[:cntrl:]]/ {print id ": " $2}' scripts/public-task-release-notes.tsv
+      done < <(printf '%s\n' "$subject" | awk '{gsub(/[^A-Za-z0-9_-]/," "); for(i=1;i<=NF;i++) if($i ~ /^SD-[0-9][0-9][0-9]$/) print $i}')
+    done < <(git log --first-parent --format='%H%x09%s' "$previous..$head" 2>/dev/null)
+  fi
   # Maintainers explicitly author these public notes; unmarked commit text stays private.
   git log --first-parent --format=%B "$previous..$head" 2>/dev/null | awk '/^Release-note: /{sub(/^Release-note: /,"");if(length($0)>0 && length($0)<=240 && $0 !~ /[[:cntrl:]]/) print}'
   if printf '%s\n' "$changed" | grep -Eq '^apps/(app|android|ios)/'; then echo 'App interface and usability improvements.'; fi
