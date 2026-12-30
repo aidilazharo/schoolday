@@ -4341,7 +4341,7 @@
       "area": "Security",
       "title": "Face ID, fingerprint and biometric app lock",
       "priority": "P1",
-      "status": "closed_unverified",
+      "status": "implemented",
       "dependsOn": [
         "SD-001",
         "SD-011",
@@ -4354,38 +4354,71 @@
         "b2d7a7f6c5c9e1655e3632b175e2e17e26b561e1: Native build CI 50307770772 passed Android debug/unit and iOS simulator/unit steps.",
         "1bc23c6c50dee297f41e9d11b2cafb0c687c7772: Native debug/unit validation passed in 50312722229; Android release lint failed in 50312722165. No release claimed.",
         "Android biometric calls use an explicit API 30 boundary. Focused SDK 36 Kotlin compilation and app-lock JUnit tests passed.",
-        "5dd5ad8012581e3107c868ec6d33551e47b5d38b: Native CI 50316082658 passed Android debug build and unit tests, unsigned Android release lint, and iOS simulator build and unit tests."
+        "5dd5ad8012581e3107c868ec6d33551e47b5d38b: Native CI 50316082658 passed Android debug build and unit tests, unsigned Android release lint, and iOS simulator build and unit tests.",
+        "2026-12-30: evidence review of unchanged native biometric implementation. Exact eca3916ca78bda50108bfb95c4ab55bb94920523 native CI 52637424054 passed Android debug/unit and release lint, iOS simulator/unit. iOS job 162890522423 ran both named BiometricAccessStateTests successfully; current unchanged Kotlin state tests independently compiled and passed (2). Reviewed native enrollment-bound AndroidKeyStore/LocalAuthentication, single-use prompt, background/retirement and verified sign-in fallback. SD-012 is completed; actual isolated Chromium 141 and PostgreSQL 18.7 passkey lifecycle passed with synthetic enrollment, sign-in, email-confirmed removal, origin/account/binding/expiry/replay, disabled-feature recovery and linked browser revocation/rollback on an isolated source snapshot with unchanged passkey implementation.",
+        "2026-12-30: exact source dc732b87a1c66c493510f66fece4590c799dff8a native CI 52657013306 passed Android job 162955804693 and iOS job 162955804466; both named BiometricAccessStateTests passed again. All five required CI workflows on that source passed, and the subsequent tracker-only change did not touch native or Web source.",
+        "2026-12-30: exact a00d5f6a5f02fbd6dc65f8ada1d92757a0c38056 Native build checks 52703031906 passed both Android and iOS. iOS job 163106773230 ran testRejectsBackgroundAndStaleSessionCallbacks and testRequiresSuccessfulCurrentSingleUsePrompt successfully. All five exact-main CI checks passed after bounded retry of an unrelated database fixture; no physical or live acceptance claimed.",
+        "2026-12-31 MYT: exact d683704b612a783a2816e26d0fe9106e95f64830 Native build checks 52834512030 passed Android job 163552337123 (debug/unit, lint, unsigned pilot and cutover) and iOS job 163552336454 (simulator/unit and cutover); testRejectsBackgroundAndStaleSessionCallbacks and testRequiresSuccessfulCurrentSingleUsePrompt passed. All five exact-main required workflows passed; offline browser suite passed on Firefox, Chromium and WebKit. This is development-only evidence."
       ],
       "source": "2026-12-12 cross-platform permission and communication audit",
       "autoEligible": true,
-      "implementationStatus": "code_pending",
-      "remaining": "Complete SD-012 web passkeys. Android debug and unsigned release lint and iOS simulator tests passed. No physical-device verification claimed.",
-      "implementationReview": "Exact native builds and unit tests passed; supported web passkeys (SD-012) and their prerequisites remain open.",
-      "closure": {
-        "previousStatus": "partial",
-        "date": "2026-12-19",
-        "requestedBy": "owner",
-        "verification": "not_performed",
-        "outstandingChecks": [
-          "real_device"
-        ]
-      },
+      "implementationStatus": "completed",
+      "remaining": "Physical-device biometric behavior and live/store acceptance are separate; optional passkeys remain disabled pending approved production relying-party configuration.",
+      "implementationReview": "Development acceptance is implemented and verified: optional native OS biometric lock, per-session enrollment-bound proof, stale prompt and background/account/logout invalidation, verified sign-in fallback, no biometric template storage, and the completed SD-012 supported web passkey lifecycle. Physical-device and live/store acceptance remain separate; no production feature enablement claimed.",
+      "closure": null,
       "execution": {
         "schema": 1,
         "taskId": "SD-057",
-        "startedAt": null,
-        "endedAt": null,
-        "attemptCount": null,
-        "attemptCountSince": null,
-        "lastAttemptStartedAt": null,
-        "lastAttemptEndedAt": null,
-        "attemptStatus": "not_observed",
-        "developmentPlan": null,
-        "testPlan": null,
-        "testErrorLogs": null,
-        "modelsUsed": null,
-        "modelHistory": null,
-        "latestTaskCommit": null,
+        "startedAt": "2026-12-30T01:32:06+00:00",
+        "endedAt": "2026-12-30T01:36:50.490627+00:00",
+        "attemptCount": 1,
+        "attemptCountSince": "2026-12-30T01:32:06+00:00",
+        "lastAttemptStartedAt": "2026-12-30T01:32:06+00:00",
+        "lastAttemptEndedAt": "2026-12-30T01:36:50.490627+00:00",
+        "attemptStatus": "completed",
+        "developmentPlan": {
+          "summary": "Evidence-only completion review of previously integrated native biometric lock and completed SD-012 prerequisite.",
+          "steps": [
+            "Review OS-bound enrollment and session lock implementation.",
+            "Verify named native tests and synthetic browser/account lifecycle.",
+            "Record development-only acceptance without changing production configuration."
+          ],
+          "sourceCommit": "eca3916ca78bda50108bfb95c4ab55bb94920523"
+        },
+        "testPlan": {
+          "platform": "Web + Android + iOS",
+          "independentRegression": true,
+          "requiredChecks": [
+            "Native CI and named biometric state tests",
+            "Synthetic browser passkey lifecycle with disposable PostgreSQL",
+            "Exact-current main CI and release isolation before recording completion"
+          ]
+        },
+        "testErrorLogs": [],
+        "modelsUsed": [
+          {
+            "provider": "OpenAI",
+            "requestedId": "Dot",
+            "reportedId": "not_reported",
+            "worker": "dot"
+          }
+        ],
+        "modelHistory": [
+          {
+            "attempt": 1,
+            "sourceCommit": "eca3916ca78bda50108bfb95c4ab55bb94920523",
+            "recordedAt": "2026-12-30T01:36:50.490627+00:00",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Dot",
+                "reportedId": "not_reported",
+                "worker": "dot"
+              }
+            ]
+          }
+        ],
+        "latestTaskCommit": "5dd5ad8012581e3107c868ec6d33551e47b5d38b",
         "appArea": "Security",
         "taskSummary": "Face ID, fingerprint and biometric app lock"
       }
