@@ -2910,13 +2910,14 @@
         "Partial-first independent preparation plan excludes active task IDs without authorizing parallel integration. Read-only task release report validates exact commit, ancestry and lightweight successful-publication markers; missing evidence stays unknown. Offline 8 backlog checks and 3 real Git fixture tests passed. No task status or publication inferred.",
         "Guarded recovery now recognizes a unique CI-gate failure before upload only when schema passed, platform upload/deploy and record-success steps were skipped and no unrelated failure occurred. Requires fresh current source, full exact-main CI and schema before existing bounded failed-job rerun. Synthetic policy and actual sanitized Android 461 failed job inventory validated; no live rerun or publication claimed.",
         "Reviewed receipt 3affadf32a0dfed226a67fc21603da647d4bcfbf reconstructed canonical f0320f19c9f5f002400221e5dfbc376e469ef672, tree 1484acda350e9e65187affcb45c453b6e4179de4. All 7 reviewed jobs 52501844211 passed with exact markers, DB 162425459927 validated new CI recovery policy, scheduler 162425460046 validated preparation and report. Exact receipt five required checks passed, Web attempt3 after unchanged catalogue pointer instability and native attempt2 after unchanged iOS simulator launch failure; no fixtures weakened. Fresh private isolation 52271232352 attempt24 exact receipt passed before integration.",
-        "5161d645d25aa529ce9ccdf353e220f0929cdeb8: exact source all5 PASS API 52511584999, DB 52511585000 (162458424005 exact pre-upload recovery policy), scheduler 52511584959 (162458424750 partial-first and Git report tests), Web 52511584846, native 52511584924 attempt2 Android 162490047328/iOS 162490050181. Native attempt1 Android unchanged World fixture missing Report safety concern; exact unchanged retry passed. Scope remains partial; no live migration, manual store upload or report access."
+        "5161d645d25aa529ce9ccdf353e220f0929cdeb8: exact source all5 PASS API 52511584999, DB 52511585000 (162458424005 exact pre-upload recovery policy), scheduler 52511584959 (162458424750 partial-first and Git report tests), Web 52511584846, native 52511584924 attempt2 Android 162490047328/iOS 162490050181. Native attempt1 Android unchanged World fixture missing Report safety concern; exact unchanged retry passed. Scope remains partial; no live migration, manual store upload or report access.",
+        "2026-12-30 dc732b87a1c66c493510f66fece4590c799dff8a: all seven reviewed and five exact required source workflows passed; guarded Web, Android and iOS publication succeeded with exact source markers. Curated task-ID version notes and pre-upload-only CI recovery are verified. Broader SD-034 remains partial."
       ],
       "source": "release-scope audit and architecture plan",
       "autoEligible": true,
       "remaining": "Finish approved-report selection, sanitized reviewer-to-task handoff, independent remediation and complete task-to-release reconciliation. Release eligibility and production schema gates remain separate; no live/store acceptance is required for development completion.",
       "implementationStatus": "code_pending",
-      "implementationReview": "Partial: exact reviewed candidate validation and schema-gated mobile release preflight, partial-first planning with independent preparation waves, read-only task/source publication-marker reconciliation, and bounded recovery of exact-current-main CI failure before upload are implemented and independently validated. No task completion or publication is inferred from ancestry alone. Approved-report selection, sanitized reviewer-to-task handoff, independent remediation and complete task-to-release reconciliation remain unfinished.",
+      "implementationReview": "Partial: exact reviewed candidate validation, independent preparation waves, task/source publication-marker reconciliation, and safe CI/schema-gated publication recovery are implemented and independently verified. Unsigned preflight now waits for all five exact-main CI workflows before build/signing on Web, Android and iOS; final gates remain, and bounded recovery recognizes a failed early gate only before upload. Public platform-scoped Version updates show recognized task IDs and curated descriptions without raw private tracker data or completion claims. All three automatic publications succeeded on the exact source. Approved-report selection, sanitized reviewer-to-task handoff, independent remediation and complete task-to-release reconciliation remain unfinished.",
       "closure": {
         "previousStatus": "partial",
         "date": "2026-12-19",
@@ -2930,28 +2931,29 @@
         "schema": 1,
         "taskId": "SD-034",
         "startedAt": "2026-12-26T03:41:17.000Z",
-        "endedAt": "2026-12-29T12:42:14.050Z",
-        "attemptCount": 3,
+        "endedAt": "2026-12-30T02:32:55.925575+00:00",
+        "attemptCount": 4,
         "attemptCountSince": "2026-12-26T03:41:17.000Z",
-        "lastAttemptStartedAt": "2026-12-29T10:33:07.920Z",
-        "lastAttemptEndedAt": "2026-12-29T12:42:14.050Z",
+        "lastAttemptStartedAt": "2026-12-29T23:32:31+00:00",
+        "lastAttemptEndedAt": "2026-12-30T02:32:55.925575+00:00",
         "attemptStatus": "partial",
         "developmentPlan": {
-          "summary": "Verify exact reviewed candidate and avoid mobile signing if schema gate fails.",
+          "summary": "Wait for all exact-main CI before expensive publication builds; preserve schema and final gates and show curated public task IDs in version notes.",
           "steps": [
-            "Bind candidate to exact tree and run seven independent CI jobs.",
-            "Check exact main and schema before signing, retain final release gates.",
-            "Track blocked rather than released publication."
+            "Add bounded unsigned preflight and pre-upload-only recovery checks to all three release paths.",
+            "Generate platform-scoped recognized task notes and retain existing explicit public notes.",
+            "Test exact reviewed candidate, receipt, source and automatic publication without store promotion or live data changes."
           ],
-          "sourceCommit": "8981e69c23ad0a24e91a63e880468618da96de0a"
+          "sourceCommit": "dc732b87a1c66c493510f66fece4590c799dff8a"
         },
         "testPlan": {
-          "summary": "Seven reviewed jobs, receipt and source CI, actual preflight and skipped jobs; no production mutation."
+          "summary": "Red/green preflight, bounded retry and platform-scoped release-note fixtures; all seven reviewed jobs, five exact receipt/source CI workflows, fresh isolation and actual automatic release marker verification."
         },
         "testErrorLogs": [
           "Receipt Web first two attempts failed on offline catalogue restart fixture click/status wait. Unchanged source passed third attempt 160654538626 and reviewed Web.",
           "Separate production-only mobile preflight rejected schema plan-mismatch, signing and publication skipped.",
-          "Receipt Web attempt1/2 unchanged Retry directory download element instability; unchanged attempt3 passed. Receipt iOS simulator pid0 assertion; exact retry passed. Source Android attempt1 unchanged Report safety concern fixture; exact retry passed."
+          "Receipt Web attempt1/2 unchanged Retry directory download element instability; unchanged attempt3 passed. Receipt iOS simulator pid0 assertion; exact retry passed. Source Android attempt1 unchanged Report safety concern fixture; exact retry passed.",
+          "Receipt/review attempt 1 failed on unchanged Web catalogue retry element instability. Exact receipt and reviewed candidate passed unchanged on attempt 2; local Chromium catalogue retry passed. No test was weakened."
         ],
         "modelsUsed": [
           {
@@ -3000,12 +3002,25 @@
                 "worker": "dot"
               }
             ]
+          },
+          {
+            "attempt": 4,
+            "sourceCommit": "dc732b87a1c66c493510f66fece4590c799dff8a",
+            "recordedAt": "2026-12-30T02:32:55.925575+00:00",
+            "models": [
+              {
+                "provider": "OpenAI",
+                "requestedId": "Dot",
+                "reportedId": "not_reported",
+                "worker": "dot"
+              }
+            ]
           }
         ],
-        "latestTaskCommit": "5161d645d25aa529ce9ccdf353e220f0929cdeb8",
+        "latestTaskCommit": "dc732b87a1c66c493510f66fece4590c799dff8a",
         "appArea": "Feedback",
         "taskSummary": "AI fix pipeline and verified release tracking",
-        "sourceCommit": "5161d645d25aa529ce9ccdf353e220f0929cdeb8",
+        "sourceCommit": "dc732b87a1c66c493510f66fece4590c799dff8a",
         "testResults": [
           "15 scheduler tests and guarded release/watchdog/schema retry tests passed.",
           "All reviewed and exact source development CI passed including Android/iOS SDK.",
@@ -3013,7 +3028,10 @@
           "Partial-first independent preparation plan excludes active task IDs without authorizing parallel integration. Read-only task release report validates exact commit, ancestry and lightweight successful-publication markers; missing evidence stays unknown. Offline 8 backlog checks and 3 real Git fixture tests passed. No task status or publication inferred.",
           "Guarded recovery now recognizes a unique CI-gate failure before upload only when schema passed, platform upload/deploy and record-success steps were skipped and no unrelated failure occurred. Requires fresh current source, full exact-main CI and schema before existing bounded failed-job rerun. Synthetic policy and actual sanitized Android 461 failed job inventory validated; no live rerun or publication claimed.",
           "Reviewed receipt 3affadf32a0dfed226a67fc21603da647d4bcfbf reconstructed canonical f0320f19c9f5f002400221e5dfbc376e469ef672, tree 1484acda350e9e65187affcb45c453b6e4179de4. All 7 reviewed jobs 52501844211 passed with exact markers, DB 162425459927 validated new CI recovery policy, scheduler 162425460046 validated preparation and report. Exact receipt five required checks passed, Web attempt3 after unchanged catalogue pointer instability and native attempt2 after unchanged iOS simulator launch failure; no fixtures weakened. Fresh private isolation 52271232352 attempt24 exact receipt passed before integration.",
-          "5161d645d25aa529ce9ccdf353e220f0929cdeb8: exact source all5 PASS API 52511584999, DB 52511585000 (162458424005 exact pre-upload recovery policy), scheduler 52511584959 (162458424750 partial-first and Git report tests), Web 52511584846, native 52511584924 attempt2 Android 162490047328/iOS 162490050181. Native attempt1 Android unchanged World fixture missing Report safety concern; exact unchanged retry passed. Scope remains partial; no live migration, manual store upload or report access."
+          "5161d645d25aa529ce9ccdf353e220f0929cdeb8: exact source all5 PASS API 52511584999, DB 52511585000 (162458424005 exact pre-upload recovery policy), scheduler 52511584959 (162458424750 partial-first and Git report tests), Web 52511584846, native 52511584924 attempt2 Android 162490047328/iOS 162490050181. Native attempt1 Android unchanged World fixture missing Report safety concern; exact unchanged retry passed. Scope remains partial; no live migration, manual store upload or report access.",
+          "Red/green exact-main CI and early retry policy, 16 main CI tests, scheduler shell tests, platform-scoped note fixtures and notes-only release detection passed; pinned prepare, 19 native scope + 6 source audit + 39 verifier checks passed.",
+          "Exact receipt 578b83cf9ade11410b802b596e3bf71b364bd005 reconstructed canonical 7f67050234fd637b23aeed99a1ebabeb7e152c4b, tree c611467646ddc83cfc6221f6789298b2ad757372; all seven reviewed jobs 52646936578 attempt 2 and all five exact receipt CI workflows passed. Fresh independent read-only release isolation run 52611455351 attempt 6 verified the receipt before nonforce source integration.",
+          "Exact source dc732b87a1c66c493510f66fece4590c799dff8a: API 52657013232, DB 52657013444, scheduler 52657013230, Web 52657013294 and native 52657013306 all passed. All three unsigned preflights waited for exact CI and verified schema before build/signing: Web 52657013248 deployed 0.0.483, Android 52657013278 submitted 0.0.464 to internal testing, iOS 52657013207 uploaded 0.0.461 to TestFlight. Exact successful-publication tags match source. Store processing, public availability and task completion are not inferred."
         ]
       }
     },
