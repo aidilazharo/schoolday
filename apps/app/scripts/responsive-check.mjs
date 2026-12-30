@@ -95,8 +95,12 @@ try{
    await consent.check();
    assert.equal(await submit.isEnabled(),true,'Valid synthetic data and consent enable the registration action');
    await fullName.fill('Synthetic Fixture Edited');
-   await consent.waitFor();
+   await registrationCard.locator('input[type="checkbox"]:not(:checked)').waitFor({state:'attached',timeout:5000});
+   await registrationCard.locator('button.schoolday-registration-submit:disabled').waitFor({state:'attached',timeout:5000});
    assert.equal(await consent.isChecked(),false,'Editing identity retires consent');
+   assert.equal(await submit.isDisabled(),true);
+   await fullName.fill('Synthetic Fixture');
+   assert.equal(await consent.isChecked(),false,'Reverting an identity edit does not restore consent');
    assert.equal(await submit.isDisabled(),true);
    await fullName.fill('');await email.fill('');await nric.fill('');
   }

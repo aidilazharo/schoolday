@@ -4,6 +4,7 @@ import assert from 'node:assert/strict';
 import {createHmac,randomBytes,randomUUID} from 'node:crypto';
 import pg from 'pg';
 import {databaseConfig} from '../src/database.mjs';
+import {communityFixtureDatabaseConfig} from './community-fixture-config.mjs';
 import {createAccountRoutes} from '../src/accounts.mjs';
 import {createApi} from '../src/server.mjs';
 import {activityBalance} from '../src/activity-games.mjs';
@@ -331,7 +332,7 @@ test('PostgreSQL private messaging enforces invitation recipient, membership and
 
 test('self-join community groups serialize first five admins and require four unique removal votes',async t=>{
   assert.equal(process.env.SCHOOLDAY_DB_LOCAL_TEST,'yes');
-  const pool=new pg.Pool(databaseConfig(process.env,{allowLocalTest:true}));
+  const pool=new pg.Pool(communityFixtureDatabaseConfig(process.env));
   const mail=new Map(),directory={institutions:[{id:'synthetic-community',name:'Synthetic community test',kind:'school'}]};
   const routes=createAccountRoutes({pool,secret:'c'.repeat(64),registrationMode:'public',restrictLogin:false,institutionRoomsEnabled:true,directory,sendCode:async(e,c)=>mail.set(e,c)});
   const server=createApi({pool,accountRoutes:routes,institutionRoomsEnabled:true,registrationEnabled:true,registrationMode:'public',mode:'production'});
@@ -346,9 +347,10 @@ test('self-join community groups serialize first five admins and require four un
   for(let i=0;i<7;i++){
     const email='community-'+i+'@example.invalid';
     const start=await call('/v1/auth/register',{email,nric:'9001010101'+String(i).padStart(2,'0'),fullName:'Synthetic adult '+i,adult:true,consent:true});
-    assert.equal(start.status,200);
+    assert.equal(start.status,200,`Synthetic community registration ${i+1}/7 must succeed`);
+    assert.match(mail.get(email)??'',/^\d{6}$/,`Synthetic community registration ${i+1}/7 must deliver a mock code`);
     const verified=await call('/v1/auth/verify',{requestId:start.data.requestId,code:mail.get(email)});
-    assert.equal(verified.status,200);accounts.push(verified.data);
+    assert.equal(verified.status,200,`Synthetic community verification ${i+1}/7 must succeed`);accounts.push(verified.data);
   }
   const join='/v1/rooms/community/join';
   assert.equal((await call(join,{institutionId:'unlisted'},accounts[0].token)).status,404);
@@ -461,6 +463,47 @@ test('self-join community groups serialize first five admins and require four un
   assert.equal(roster.find(m=>m.id===member.user.id).role,'administrator');
   assert.equal((await call(path,{action:'resign'},member.token)).status,200);
   assert.equal((await call(join,{institutionId:'synthetic-community'},member.token)).data.role,'member');
+});
+
+test('community registration fixture tolerates a bounded local database scheduling delay',{timeout:20000},async t=>{
+ const config=communityFixtureDatabaseConfig(process.env);
+ const pool=new pg.Pool({...config,application_name:'schoolday-community-delay-fixture'});
+ const blocker=new pg.Client(config);
+ const mail=new Map(),email='community-delay-'+randomUUID()+'@example.invalid';
+ const routes=createAccountRoutes({pool,secret:'9'.repeat(64),registrationMode:'public',restrictLogin:false,sendCode:async(e,c)=>mail.set(e,c)});
+ const server=createApi({pool,accountRoutes:routes,registrationEnabled:true,registrationMode:'public',mode:'production'});
+ await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));
+ await blocker.connect();
+ t.after(async()=>{
+  await blocker.query('ROLLBACK').catch(()=>{});
+  await blocker.end();
+  server.closeAllConnections();await new Promise(resolve=>server.close(resolve));await pool.end();
+ });
+ // Hold only the disposable fixture's rate ledger. Observe the actual wait
+ // before releasing it, rather than assuming that the HTTP request started.
+ await blocker.query('BEGIN');
+ await blocker.query('LOCK TABLE limits IN ACCESS EXCLUSIVE MODE');
+ const request=fetch('http://127.0.0.1:'+server.address().port+'/v1/auth/register',{
+  method:'POST',headers:{'Content-Type':'application/json'},
+  body:JSON.stringify({email,nric:'900101010198',fullName:'Synthetic delay fixture',adult:true,consent:true})
+ });
+ try{
+  let waiting=false;
+  const deadline=Date.now()+2500;
+  while(Date.now()<deadline){
+   await blocker.query('SELECT pg_stat_clear_snapshot()');
+   const found=await blocker.query("SELECT 1 FROM pg_stat_activity WHERE application_name='schoolday-community-delay-fixture' AND wait_event_type='Lock'");
+   if(found.rowCount){waiting=true;break}
+   await delay(20);
+  }
+  assert.equal(waiting,true,'registration must be waiting on the fixture lock');
+  // Longer than the production pool's 3-second client timeout, shorter than
+  // the explicit 10-second test-only budget. The response must still be 200.
+  await delay(3300);
+ }finally{await blocker.query('ROLLBACK')}
+ const response=await request;
+ assert.equal(response.status,200,'synthetic registration must survive bounded fixture delay');
+ assert.match(mail.get(email)??'',/^\d{6}$/,'the same registration must deliver a mock code');
 });
 
 test('joined-room offline metadata uses exact current account, session and active membership only',async t=>{

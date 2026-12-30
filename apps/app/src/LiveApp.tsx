@@ -32,6 +32,7 @@ import {PrivateIdentityPreview} from './PrivateIdentityPreview';
 
 import {prepareLiveStore} from './liveStore';
 import {registrationLanguages,authText,nricYears,nricPreview,offlineInstitutions} from './registrationPresentation';
+import {createRegistrationDraft,updateRegistrationDraft,consentRegistrationDraft} from './registrationDraft';
 import {readInstitutionCache,writeInstitutionCache,catalogueRevision,projectInstitutionPack,INSTITUTION_REFRESH_MS,type InstitutionPack} from './institutionCache';
 import {clearAssessmentScores,protectLegacyAssessments} from './assessmentScoreStore';
 import {clearGroupJoinQueue,enqueueGroupJoin,readGroupJoinQueue,removeGroupJoin,withGroupJoinDelivery,type JoinQueueScope} from './groupJoinQueue';
@@ -149,14 +150,21 @@ export function LiveApp(){
  const dotLabel=dot==='red'?'API unavailable or not configured':checking?'Checking services':!service?.capabilities.accountAuthentication?'Authentication disabled':!health?'API reachable; detailed readiness not verified':!authReady?'Required services unavailable':health.email!=='configured'?'Email configuration unverified':'API, database and authentication ready; email configured';
 
  useEffect(()=>{void prepareLiveStore().then(protectLegacyAssessments).catch(()=>setLocalStoreWarning(true))},[]);
- const [register,setRegister]=useState(false),[fullName,setName]=useState(''),[nric,setNric]=useState(''),[email,setEmail]=useState('');
+ const [registrationDraft,setRegistrationDraft]=useState(createRegistrationDraft);
+ const {register,fullName,nric,email,birthYear,primaryInstitutionId,registrationConsent}=registrationDraft;
+ const setRegister=(value:boolean)=>setRegistrationDraft(d=>updateRegistrationDraft(d,'register',value));
+ const setName=(value:string)=>setRegistrationDraft(d=>updateRegistrationDraft(d,'fullName',value));
+ const setNric=(value:string)=>setRegistrationDraft(d=>updateRegistrationDraft(d,'nric',value));
+ const setEmail=(value:string)=>setRegistrationDraft(d=>updateRegistrationDraft(d,'email',value));
+ const setBirthYear=(value:string)=>setRegistrationDraft(d=>updateRegistrationDraft(d,'birthYear',value));
+ const setPrimaryInstitutionId=(value:string)=>setRegistrationDraft(d=>updateRegistrationDraft(d,'primaryInstitutionId',value));
+ const setRegistrationConsent=(value:boolean)=>setRegistrationDraft(d=>consentRegistrationDraft(d,value));
  const [authLanguage,setAuthLanguage]=useState(()=>{try{return localStorage.getItem('schoolday.auth.language')||'en'}catch{return 'en'}});
  const tr=(key:string)=>authText(authLanguage,key);
- const [birthYear,setBirthYear]=useState('');
  const birthYears=nricYears(nric,registrationNricError);
- function changeNric(value:string){const n=value.replace(/[^0-9-]/g,'').slice(0,14);setNric(n);const years=nricYears(n,registrationNricError);setBirthYear(years.length===1?years[0]:'')}
+ function changeNric(value:string){const n=value.replace(/[^0-9-]/g,'').slice(0,14);const years=nricYears(n,registrationNricError);setRegistrationDraft(d=>updateRegistrationDraft(updateRegistrationDraft(d,'nric',n),'birthYear',years.length===1?years[0]:''))}
 
- const [primaryInstitutionId,setPrimaryInstitutionId]=useState(''),[institutionQuery,setInstitutionQuery]=useState(''),[registrationDirectory,setRegistrationDirectory]=useState<InstitutionPack|null>(null);
+ const [institutionQuery,setInstitutionQuery]=useState(''),[registrationDirectory,setRegistrationDirectory]=useState<InstitutionPack|null>(null);
  useEffect(()=>{
   if(!register)return;
   let active=true;
@@ -177,9 +185,7 @@ export function LiveApp(){
  },[register]);
  const registrationRows=useMemo(()=>searchableInstitutions(registrationDirectory),[registrationDirectory]);
  const institutionOptions=registrationInstitutionOptions(registrationRows,institutionQuery,primaryInstitutionId);
- const [registrationConsent,setRegistrationConsent]=useState(false);
  const nricError=registrationNricError(nric,birthYear);
- useEffect(()=>{setRegistrationConsent(false)},[register,fullName,nric,email,birthYear,primaryInstitutionId]);
  const [paidTheme,setPaidTheme]=useState<string|null>(null);
  const [qrLogin,setQrLogin]=useState(false);
  const qrScope=useRef({enabled:false,mode:false});
