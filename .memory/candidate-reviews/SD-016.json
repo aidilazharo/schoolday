@@ -1,0 +1,152 @@
+{
+  "schema": 1,
+  "taskId": "SD-016",
+  "reviewedBase": "e4098854eac751a925c82841849debfd3fb83e65",
+  "changes": {
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "302f23faf1ad64f11412133d41cd9c1a576627a2"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "077af80267352d42574c84ee0110bc97521cf9ec"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/PrivateChatSyncCursor.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "749f7d1f53b9990be4bb24b7eb7746b26b9ac1cc"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/PrivateChatSyncCursorTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "456b0446677e59ef556c67f3093d9f9e2762195f"
+      }
+    },
+    "apps/api/src/accounts.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "f5ce5c2d200be7790e33a49e95c962902aeb2f47"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "a626cec4e5c632baf5a062cd4af7e3b4d17ef17c"
+      }
+    },
+    "apps/api/src/chat-history.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "fdf5ef9b429efb27ff7aa8ac02b0d8234b714ec1"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "217d74a2a4233336773cfba97139ca07ad162927"
+      }
+    },
+    "apps/api/src/server.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "0a699919bb75e8db81d6727714e0fc768d65c168"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "8d4989918dff9341ad21879cc02f7a49634f557d"
+      }
+    },
+    "apps/api/tests/chat-delta.test.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "2a87b7233ad7953f4f19571c0c34f9df94f76f7b"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2073f78b9339fb3ae58d5f6ededc6b2e3591682a"
+      }
+    },
+    "apps/api/tests/postgres.integration.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "f759aeb2f9ee8c693701bf213890577086db801c"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "6e88eb690f9e70aa4963e79d6e550b3d55ac42e9"
+      }
+    },
+    "apps/app/scripts/check-account-recovery-ui.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "94242c19ee3dfad6b2c6eadbae3a4d11fe80d32f"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "9849813818223fa41825c3810adf92196b0ab02f"
+      }
+    },
+    "apps/app/scripts/check-chat-session-ui.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "b0803ac4faf745dba46b30701c71503c85841549"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2a9b58662f359f2eec5d18d951783cefbffd360d"
+      }
+    },
+    "apps/app/scripts/responsive-check.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "1b88405a4d76f1a143ea67ba0d5acff08908a967"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "cf80b31412489213e948500ff3bf8b99a47892a6"
+      }
+    },
+    "apps/app/src/LiveApp.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "e7145c0b3f9d9388b64f3fff0a1899db24d7e00f"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "2c9d71d35c39d0f1904c097f6be43edeca6ab349"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "a4f9d9d27dd1d5e3aefdc60e7fd8b939ff315b8b"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "cf947824a08987760fb06faf9f28239d1e6f49a7"
+      }
+    },
+    "apps/ios/Schoolday/PrivateChatSyncCursor.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "d4123574db06813ab2d6161832e86d96f7960d44"
+      }
+    },
+    "apps/ios/SchooldayTests/PrivateChatSyncCursorTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "d3fe0583c258fe7e8dd733d20c5611cc0907b180"
+      }
+    },
+    "docs/sd-016-native-private-sync.md": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "c97afe0472da0ef448d1b9ccdc261ee88fd58980"
+      }
+    }
+  }
+}
