@@ -1,6 +1,7 @@
 import importlib.util
 from pathlib import Path
 import unittest
+from unittest.mock import patch
 from datetime import datetime, timezone, timedelta
 
 spec = importlib.util.spec_from_file_location("manager", Path(__file__).with_name("manage-mobile-testing.py"))
@@ -65,6 +66,62 @@ class PromotionTests(unittest.TestCase):
             m.marker_versions("android", rows, lambda _: False)
         with self.assertRaises(m.Blocked):
             m.marker_versions("android", [prefix + "v0.0.427/" + a + " " + b], lambda _: True)
+
+    def test_ios_receipt_maps_marketing_to_exact_apple_build(self):
+        a,b="a"*40,"b"*40
+        p="refs/tags/schoolday-published/ios/"
+        q="refs/tags/schoolday-ios-build/"
+        publications=[p+"v0.0.460/"+a+" "+a,p+"v0.0.461/"+b+" "+b]
+        receipts=[q+"v0.0.461/build-1561.1/"+b+" "+b,
+                  q+"v0.0.461/build-1561.2/"+b+" "+b,
+                  q+"v0.0.462/build-1562.1/"+b+" "+b] # no publication marker yet
+        self.assertEqual(m.ios_build_receipt(publications,receipts,lambda _:True),("1561.2","0.0.461"))
+        with self.assertRaises(m.Blocked):
+            m.ios_build_receipt(publications,receipts[2:],lambda _:True)
+        with self.assertRaises(m.Blocked):
+            m.ios_build_receipt(publications,[q+"v0.0.461/build-1561.1/"+a+" "+a],lambda _:True)
+        with self.assertRaises(m.Blocked):
+            m.ios_build_receipt(publications,receipts+[q+"v0.0.460/build-1561.1/"+a+" "+a],lambda _:True)
+        with self.assertRaises(m.Blocked):
+            m.ios_build_receipt(publications,[q+"v0.0.461/build-461/"+b+" "+b],lambda _:True)
+
+    def test_apple_build_requires_exact_marketing_and_valid_unique_build(self):
+        release=("1561.1","0.0.461")
+        candidate={"id":"build-id","attributes":{"version":"1561.1","processingState":"VALID","expired":False}}
+        wrong={"id":"other-build","attributes":{"version":"461","processingState":"VALID","expired":False}}
+        with patch.object(m,"call",return_value={"data":{"type":"preReleaseVersions","attributes":{"version":"0.0.461","platform":"IOS"}}}) as get:
+            self.assertIs(m.find_apple_build(None,[wrong,candidate],release),candidate)
+            get.assert_called_once_with(None,"GET",m.APPLE+"/v1/builds/build-id/preReleaseVersion")
+        with patch.object(m,"call",return_value={"data":{"type":"preReleaseVersions","attributes":{"version":"0.0.460","platform":"IOS"}}}):
+            with self.assertRaises(m.Blocked):
+                m.find_apple_build(None,[candidate],release)
+        processing={"id":"build-id","attributes":{"version":"1561.1","processingState":"PROCESSING","expired":False}}
+        self.assertIsNone(m.find_apple_build(None,[processing],release))
+        self.assertIsNone(m.find_apple_build(None,[candidate,dict(candidate,id="duplicate")],release))
+        with patch.object(m,"call") as get:
+            self.assertIs(m.find_apple_build(None,[candidate],("1561.1",None)),candidate)
+            get.assert_not_called()
+
+    def test_ios_selector_preserves_explicit_mode_and_requires_exact_receipt_in_auto_mode(self):
+        a="a"*40
+        publications=["refs/tags/schoolday-published/ios/v0.0.461/"+a+" "+a]
+        receipt=["refs/tags/schoolday-ios-build/v0.0.461/build-1561.1/"+a+" "+a]
+        with patch.dict(m.os.environ,{"SCHOOLDAY_AUTO_DETECT_BUILD":"false","SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER":"431"}):
+            self.assertEqual(m.selected_ios_release(),("431",None))
+        with patch.dict(m.os.environ,{"SCHOOLDAY_AUTO_DETECT_BUILD":"true","SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER":"431"}), patch.object(m,"git_marker_rows",side_effect=[publications,receipt]), patch.object(m,"main_ancestor",return_value=True):
+            self.assertEqual(m.selected_ios_release(),("1561.1","0.0.461"))
+        with patch.dict(m.os.environ,{"SCHOOLDAY_AUTO_DETECT_BUILD":"true","SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER":"431"}), patch.object(m,"git_marker_rows",side_effect=[publications,[]]), patch.object(m,"main_ancestor",return_value=True):
+            with self.assertRaises(m.Blocked):m.selected_ios_release()
+
+    def test_publication_workflow_uses_actual_archive_build_output_after_upload(self):
+        workflow=(Path(__file__).parent.parent/".github/workflows/publish-ios.yml").read_text()
+        upload=workflow.index("name: Upload to App Store Connect for TestFlight")
+        record=workflow.index("name: Record successful ios publication")
+        self.assertLess(upload,record)
+        step=workflow[record:workflow.index("  store-listing:",record)]
+        self.assertIn("BUILD_NUMBER: ${{ needs.build.outputs.build_number }}",step)
+        self.assertIn("VERSION_NAME: ${{ needs.build.outputs.version }}",step)
+        self.assertIn("run: bash scripts/record-ios-publication.sh",step)
 
     def test_identifier(self):
         with self.assertRaises(m.Blocked):

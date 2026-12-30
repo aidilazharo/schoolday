@@ -66,7 +66,7 @@ def promote_payload(source, target, code, track):
     return {"track": track, "releases": [payload]}
 
 
-def marker_versions(platform, rows, is_ancestor):
+def publication_versions(platform, rows, is_ancestor):
     if platform not in {"android", "ios"}:
         raise Blocked("Unknown release platform")
     prefix = f"refs/tags/schoolday-published/{platform}/"
@@ -89,23 +89,97 @@ def marker_versions(platform, rows, is_ancestor):
         versions[code] = sha
     if not versions:
         raise Blocked("No verified versioned publication marker found")
-    return max(versions)
+    return versions
+
+
+def marker_versions(platform, rows, is_ancestor):
+    return max(publication_versions(platform, rows, is_ancestor))
+
+
+def git_marker_rows(prefix):
+    return subprocess.run(["git", "for-each-ref", "--format=%(refname) %(objectname)", prefix],
+                          check=True, capture_output=True, text=True, timeout=60).stdout.splitlines()
+
+
+def main_ancestor(sha):
+    return subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"],
+                          capture_output=True, timeout=30).returncode == 0
+
+
+def ios_build_receipt(publications, receipts, is_ancestor):
+    """Select only an exact uploaded Apple build paired with a publication."""
+    versions = publication_versions("ios", publications, is_ancestor)
+    code = max(versions)
+    source = versions[code]
+    prefix = "refs/tags/schoolday-ios-build/"
+    mappings = {}
+    matched = []
+    for row in receipts:
+        ref, sha = row.split()
+        match = re.fullmatch(r"v0\.0\.([1-9][0-9]{0,9})/build-([1-9][0-9]{3})\.([1-9][0-9]?)/([a-f0-9]{40})",
+                             ref.removeprefix(prefix))
+        if (not ref.startswith(prefix) or not match or match[4] != sha
+                or not 1001 <= int(match[2]) <= 9999
+                or int(match[1]) > 2100000000 or not is_ancestor(sha)):
+            raise Blocked("Invalid Apple build receipt")
+        marketing = int(match[1])
+        build = (int(match[2]), int(match[3]))
+        mapping = (marketing, sha)
+        if build in mappings and mappings[build] != mapping:
+            raise Blocked("Conflicting Apple build receipt")
+        mappings[build] = mapping
+        # The companion receipt may be written before its corresponding
+        # marketing marker. That orphan cannot authorize a promotion.
+        if marketing == code:
+            if sha != source:
+                raise Blocked("Apple build receipt is not bound to published source")
+            matched.append(build)
+    if not matched:
+        raise Blocked("No exact Apple build receipt for the selected publication")
+    major, attempt = max(matched)
+    return f"{major}.{attempt}", f"0.0.{code}"
+
+
+def selected_ios_release():
+    if not flag("SCHOOLDAY_AUTO_DETECT_BUILD"):
+        return os.getenv("SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER", ""), None
+    release = ios_build_receipt(
+        git_marker_rows("refs/tags/schoolday-published/ios/"),
+        git_marker_rows("refs/tags/schoolday-ios-build/"), main_ancestor)
+    print(f"Detected published iOS marketing version {release[1]} and exact Apple build {release[0]}")
+    return release
 
 
 def selected_build(platform):
+    if platform == "ios":
+        return selected_ios_release()[0]
     if not flag("SCHOOLDAY_AUTO_DETECT_BUILD"):
-        return os.getenv("SCHOOLDAY_ANDROID_APPROVED_VERSION_CODE" if platform == "android"
-                         else "SCHOOLDAY_IOS_APPROVED_BUILD_NUMBER", "")
-    def git(*args):
-        return subprocess.run(["git", *args], check=True, capture_output=True, text=True, timeout=60).stdout
-    rows = git("for-each-ref", "--format=%(refname) %(objectname)",
-               f"refs/tags/schoolday-published/{platform}/").splitlines()
-    def ancestor(sha):
-        return subprocess.run(["git", "merge-base", "--is-ancestor", sha, "HEAD"],
-                              capture_output=True, timeout=30).returncode == 0
-    code = marker_versions(platform, rows, ancestor)
+        return os.getenv("SCHOOLDAY_ANDROID_APPROVED_VERSION_CODE", "")
+    code = marker_versions(platform, git_marker_rows(f"refs/tags/schoolday-published/{platform}/"), main_ancestor)
     print(f"Detected published {platform} build {code} from main-history release marker")
     return str(code)
+
+
+def find_apple_build(session, builds, release):
+    number, marketing = release
+    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", number):
+        raise Blocked("Set an explicitly approved iOS build number")
+    matches = [b for b in builds if b["attributes"].get("version") == number]
+    if len(matches) != 1:
+        return None
+    candidate = matches[0]
+    if (candidate["attributes"].get("processingState") != "VALID"
+            or candidate["attributes"].get("expired") is not False):
+        return None
+    if marketing is not None:
+        # Apple documents build.version as the build number, not the
+        # marketing version. Verify its prerelease version before mutation.
+        prerelease = call(session, "GET", APPLE + f"/v1/builds/{identifier(candidate['id'])}/preReleaseVersion").get("data")
+        if (not isinstance(prerelease, dict) or prerelease.get("type") != "preReleaseVersions"
+                or prerelease.get("attributes", {}).get("version") != marketing
+                or prerelease.get("attributes", {}).get("platform") != "IOS"):
+            raise Blocked("Apple build marketing version or platform mismatch")
+    return candidate
 
 
 def google_manage(session, apply):
@@ -264,14 +338,11 @@ def beta_states(session, build_id):
 def apple_cleanup(session, builds, groups):
     if not flag("SCHOOLDAY_AUTO_EXPIRE_OLD_TEST_BUILDS"):
         raise Blocked("24-hour TestFlight expiry is not enabled")
-    version = selected_build("ios")
-    matches = [b for b in builds if b["attributes"].get("version") == version
-               and b["attributes"].get("expired") is False
-               and b["attributes"].get("processingState") == "VALID"]
-    if len(matches) != 1:
+    release = selected_ios_release()
+    successor = find_apple_build(session, builds, release)
+    if successor is None:
         print("Retention skipped: approved successor unavailable or ambiguous")
         return
-    successor = matches[0]
     # Never clean up against an older approval while a newer valid build exists.
     if any(b["attributes"].get("expired") is False and b["attributes"].get("processingState") == "VALID"
            and uploaded_at(b) > uploaded_at(successor) for b in builds):
@@ -351,14 +422,11 @@ def apple_manage(session, apply, cleanup=False):
         apple_cleanup(session, builds, groups)
     if not apply:
         return
-    version = selected_build("ios")
-    if not re.fullmatch(r"[0-9]+(?:\.[0-9]+){0,2}", version):
-        raise Blocked("Set an explicitly approved iOS build number")
-    found = [b for b in builds if b["attributes"].get("version") == version and
-             b["attributes"].get("processingState") == "VALID" and b["attributes"].get("expired") is False]
-    if len(found) != 1:
+    release = selected_ios_release()
+    found = find_apple_build(session, builds, release)
+    if found is None:
         raise Blocked("Approved build missing, ambiguous, processing, or expired")
-    build = identifier(found[0]["id"])
+    build = identifier(found["id"])
     link = call(session, "GET", APPLE + f"/v1/builds/{build}/relationships/buildBetaDetail")["data"]
     detail_id = identifier(link["id"])
     detail = call(session, "GET", APPLE + f"/v1/buildBetaDetails/{detail_id}")["data"]["attributes"]
@@ -373,7 +441,7 @@ def apple_manage(session, apply, cleanup=False):
         apple_testers(session, group, "SCHOOLDAY_IOS_INTERNAL_TESTER_IDS_JSON")
     if not flag("IOS_EXTERNAL_TESTFLIGHT_ENABLED"):
         return
-    if found[0]["attributes"].get("buildAudienceType") == "INTERNAL_ONLY":
+    if found["attributes"].get("buildAudienceType") == "INTERNAL_ONLY":
         raise Blocked("Internal-only build cannot be distributed externally")
     group = apple_group(session, groups, os.getenv("SCHOOLDAY_IOS_EXTERNAL_GROUP") or "Schoolday Public Beta", False)
     if external == "READY_FOR_BETA_SUBMISSION":

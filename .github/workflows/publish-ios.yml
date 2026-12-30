@@ -217,14 +217,9 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           VERSION_NAME: ${{ needs.build.outputs.version }}
+          BUILD_NUMBER: ${{ needs.build.outputs.build_number }}
         shell: bash
-        run: |
-          set -euo pipefail
-          ref="refs/tags/schoolday-published/ios/v$VERSION_NAME/$GITHUB_SHA"
-          if ! gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" -f ref="$ref" -f sha="$GITHUB_SHA" --silent; then
-            recorded=$(gh api "repos/$GITHUB_REPOSITORY/git/ref/tags/schoolday-published/ios/v$VERSION_NAME/$GITHUB_SHA" --jq .object.sha)
-            [[ "$recorded" == "$GITHUB_SHA" ]]
-          fi
+        run: bash scripts/record-ios-publication.sh
   store-listing:
     needs: [check, schema-preflight, build, publish]
     if: always() && !cancelled() && github.ref == 'refs/heads/main' && vars.SCHOOLDAY_STORE_LISTINGS_ENABLED == 'true' && (needs.check.result == 'success' || needs.check.result == 'skipped') && (needs.schema-preflight.result == 'success' || needs.schema-preflight.result == 'skipped') && (needs.build.result == 'success' || needs.build.result == 'skipped') && (needs.publish.result == 'success' || needs.publish.result == 'skipped')

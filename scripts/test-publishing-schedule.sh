@@ -39,6 +39,18 @@ git commit --allow-empty -qm next-candidate
 [[ "$(version android)" == 0.0.2 ]]
 [[ "$(version web)" == 0.0.3 ]]
 [[ "$(version ios)" == 0.0.1 ]]
+# A signed Apple build receipt alone is not a successful publication.
+# It cannot advance the marketing version or suppress a required release.
+ios_head=$(git rev-parse HEAD)
+git tag "schoolday-ios-build/v0.0.1/build-1001.1/$ios_head"
+[[ "$(version ios)" == 0.0.1 ]]
+check ios true
+git tag "schoolday-published/ios/v0.0.1/$ios_head"
+[[ "$(version ios)" == 0.0.1 ]]
+check ios false
+git commit --allow-empty -qm next-ios-candidate
+[[ "$(version ios)" == 0.0.2 ]]
+check ios false
 # Version notes are bundled by all three clients; changing only the public
 # description catalogue must still trigger each platform's next release.
 for platform in web android ios; do git tag "schoolday-published/$platform/notes-test/$(git rev-parse HEAD)"; done
@@ -46,6 +58,11 @@ for platform in web android ios; do check "$platform" false; done
 printf 'SD-011\tEncrypted local storage improvements.\n' > scripts/public-task-release-notes.tsv
 git add scripts/public-task-release-notes.tsv; git commit -qm "Public version note descriptions"
 for platform in web android ios; do check "$platform" true; done
+# A change to the receipt writer itself must trigger iOS publication.
+for platform in web android ios; do git tag "schoolday-published/$platform/receipt-writer-test/$(git rev-parse HEAD)"; done
+printf 'fixture receipt writer\n' > scripts/record-ios-publication.sh
+git add scripts/record-ios-publication.sh; git commit -qm "Exact Apple build receipt writer"
+check ios true; check web false; check android false
 mkdir bin
 cat > bin/gh <<'MOCK'
 #!/usr/bin/env bash
@@ -166,3 +183,7 @@ python3 "$src/scripts/test-production-schema-retry.py"
 
 # Exercise the public version notes generator through the same reviewed test entry point.
 bash "$src/scripts/test-release-notes.sh"
+
+# Test the exact Apple build receipt and beta selector under the reviewed scheduler.
+bash "$src/scripts/test-ios-build-receipt.sh"
+python3 "$src/scripts/test-mobile-testing.py"
