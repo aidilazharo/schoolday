@@ -120,7 +120,7 @@ try{
  const institution=online.getByRole('combobox',{name:'Institution',exact:true});
  assert.equal(await institution.inputValue(),'','Institution remains optional and unselected');
  assert.equal(await institution.getByRole('option',{name:'Institution',exact:true}).count(),1);
- assert.equal(await online.getByRole('button',{name:'Send login code',exact:true}).isDisabled(),true);
+ assert.equal(await online.getByRole('button',{name:'Send registration code',exact:true}).isDisabled(),true);
  await findAlias(online,'Maktab Rendah Sains Mara Dungun');
  await verifyCached(online,full.version);
  await context.close();
@@ -180,8 +180,16 @@ try{
  await bundled.waitFor({timeout:5000});
  assert.equal(groupFetches,1,'local search must not fetch');
  await groupSearch.fill('mrsm dungun');
+ // The previous search row can still be transitioning out when fill returns.
+ // Await the actual filtered result change before a real pointer click; CI's
+ // compositor may be slower than the old 3.5s actionability budget.
+ await bundled.waitFor({state:'detached',timeout:10000});
  const retry=group.getByRole('button',{name:'Retry directory download',exact:true});
- await retry.click({timeout:3500});
+ await retry.waitFor({state:'visible',timeout:10000});
+ assert.equal(await groupSearch.inputValue(),'mrsm dungun');
+ assert.equal(groupFetches,1,'search must not silently retry the catalogue');
+ assert.equal(await retry.isEnabled(),true);
+ await retry.click({timeout:10000});
  await group.getByRole('button',{name:/MRSM DUNGUN/i}).waitFor();
  assert.equal(await groupSearch.inputValue(),'mrsm dungun','retry preserves the current search');
  await retry.waitFor({state:'detached'});

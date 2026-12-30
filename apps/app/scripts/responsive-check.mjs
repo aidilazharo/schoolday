@@ -68,9 +68,39 @@ try{
   assert.ok(await page.getByLabel('Full name').isVisible());
   assert.ok(await page.getByLabel('NRIC (12 digits)').isVisible());
   assert.ok(await page.getByLabel('Email',{exact:true}).isVisible());
-  assert.ok(await page.getByRole('button',{name:'Send login code'}).isDisabled());
+  assert.ok(await page.getByRole('button',{name:'Send registration code',exact:true}).isDisabled());
+  const registrationCard=page.locator('.schoolday-registration-card');
+  assert.equal(await registrationCard.locator('form label .schoolday-registration-icon[aria-hidden="true"]').count(),5);
+  assert.ok(await registrationCard.getByText('Malaysia',{exact:true}).isVisible());
+  assert.ok(await registrationCard.getByRole('link',{name:'Privacy policy',exact:true}).isVisible());
+  assert.ok(await registrationCard.getByRole('link',{name:'Terms of Service',exact:true}).isVisible());
+  assert.equal(await registrationCard.getByRole('checkbox',{name:'I agree to registration data processing and the Terms of Service.'}).isChecked(),false);
+  assert.equal(await registrationCard.getByRole('button',{name:'Register',exact:true}).getAttribute('aria-pressed'),'true');
+  assert.equal(await registrationCard.locator('.schoolday-registration-submit svg[aria-hidden="true"]').count(),1);
   assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth+1));
   await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-register.png'});
+  if(base&&width===320){
+   // Synthetic local fixture only. Never submit a registration.
+   const fullName=registrationCard.getByLabel('Full name',{exact:true});
+   const email=registrationCard.getByLabel('Email',{exact:true});
+   const nric=registrationCard.getByLabel('NRIC (12 digits)',{exact:true});
+   const consent=registrationCard.getByRole('checkbox',{name:'I agree to registration data processing and the Terms of Service.'});
+   const submit=registrationCard.getByRole('button',{name:'Send registration code',exact:true});
+   await fullName.fill('Synthetic Fixture');
+   await email.fill('registration-fixture@example.invalid');
+   await nric.fill('010101140000');
+   const year=registrationCard.getByRole('combobox',{name:'Confirm birth year',exact:true});
+   await year.waitFor();await year.selectOption('2001');
+   assert.equal(await submit.isDisabled(),true,'Consent remains mandatory');
+   await consent.check();
+   assert.equal(await submit.isEnabled(),true,'Valid synthetic data and consent enable the registration action');
+   await fullName.fill('Synthetic Fixture Edited');
+   await consent.waitFor();
+   assert.equal(await consent.isChecked(),false,'Editing identity retires consent');
+   assert.equal(await submit.isDisabled(),true);
+   await fullName.fill('');await email.fill('');await nric.fill('');
+  }
+
   if(!base)assert.ok(await page.getByText('Account service is not configured. Ask the Schoolday administrator.').isVisible());
   if(base){
    const id='e18a3b45-c91e-4bdf-8f56-7c7d7c1fd9c0';
@@ -115,13 +145,13 @@ try{
    assert.equal(await detail.isVisible(),width>=768);
    await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-chat-list.png'});
    const navigation=sidebar.getByRole('navigation',{name:'Main navigation'});
-   assert.equal(await navigation.getByRole('button').count(),4);
+   assert.equal(await navigation.getByRole('button').count(),5);
    const activeStyle=await navigation.getByRole('button',{name:'Connect',exact:true}).evaluate(b=>({background:getComputedStyle(b).backgroundColor,stroke:parseFloat(getComputedStyle(b.querySelector('svg')).strokeWidth)}));
    const idleStroke=await navigation.getByRole('button',{name:'Learn',exact:true}).evaluate(b=>parseFloat(getComputedStyle(b.querySelector('svg')).strokeWidth));
    assert.equal(activeStyle.background,'rgba(0, 0, 0, 0)');
    assert.ok(activeStyle.stroke>idleStroke);
 
-   assert.equal(await navigation.getByRole('button',{name:'Community',exact:true}).count(),0);
+   assert.equal(await navigation.getByRole('button',{name:'Community',exact:true}).count(),1);
    assert.equal(await page.getByRole('heading',{name:'Chats',exact:true}).count(),0);
    for(const name of [/New chat/i,/Refresh chats/i,/Join group/i])assert.equal(await sidebar.getByRole('button',{name}).count(),0);
    assert.equal(await sidebar.getByRole('heading',{name:'Private chats',exact:true}).count(),0);

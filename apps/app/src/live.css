@@ -174,8 +174,8 @@
 
 .schoolday-room-preview{white-space:nowrap;overflow:hidden;text-overflow:ellipsis;display:block;max-width:100%}.schoolday-room-preview-time{font-size:10px;color:#666;max-width:65px;flex:none;text-align:right;line-height:1.2}
 
-/* Live Connect combines Community and Chats; four primary destinations. */
-.live-chat-navigation{grid-template-columns:repeat(4,minmax(0,1fr))}.live-inline-directory{min-width:0;padding:8px}.live-inline-directory .live-card{width:100%;padding:10px;margin:0;box-sizing:border-box}.live-inline-directory .live-directory-row{width:100%;min-width:0}.live-inline-directory .live-directory-row strong{overflow-wrap:anywhere}.live-detail-heading h2:empty{display:none}
+/* Live Connect and Community are separate primary destinations. */
+.live-chat-navigation{grid-template-columns:repeat(5,minmax(0,1fr))}.live-inline-directory{min-width:0;padding:8px}.live-inline-directory .live-card{width:100%;padding:10px;margin:0;box-sizing:border-box}.live-inline-directory .live-directory-row{width:100%;min-width:0}.live-inline-directory .live-directory-row strong{overflow-wrap:anywhere}.live-detail-heading h2:empty{display:none}
 
 .live-chat-navigation button[aria-current=page] svg{stroke-width:2.6}.live-chat-navigation button:not([aria-current=page]) svg{stroke-width:1.6}.live-chat-navigation button:hover,.live-chat-navigation button:active{background:transparent;box-shadow:none}
 
@@ -257,7 +257,7 @@
 .live-submenu[open]{display:flex;flex-direction:column;max-height:min(82dvh,680px);overflow:hidden;color:#000;background:#fff}
 .live-submenu-body{min-height:0;overflow:auto;flex:1 1 auto}
 .live-submenu nav button,.live-submenu header button,.live-submenu .live-module-label,.live-submenu svg{color:#000}
-.live-submenu .live-submenu-footer{flex:none;display:grid;grid-template-columns:repeat(4,minmax(0,1fr));border-top:1px solid #ddd;background:#fff;padding:4px 4px max(4px,env(safe-area-inset-bottom))}
+.live-submenu .live-submenu-footer{flex:none;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));border-top:1px solid #ddd;background:#fff;padding:4px 4px max(4px,env(safe-area-inset-bottom))}
 .live-submenu .live-submenu-footer button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:4px;border:0;padding:5px 2px;min-width:0;min-height:50px;font-size:11px;color:#000}
 .live-submenu-footer button[aria-current=page]{font-weight:700}
 .live-submenu-footer button[aria-current=page] svg{stroke-width:2.6}
@@ -320,3 +320,32 @@
   color: #14548b;
   border-bottom: 1px solid #eee;
 }
+
+/* Profile actions follow the status card; wallet controls remain on Wallet. */
+.schoolday-profile-service{flex:none;width:min(100%,640px);box-sizing:border-box;margin:0 auto;padding:0;overflow:hidden}
+.schoolday-profile-service .schoolday-profile-status-button,.schoolday-profile-service .schoolday-profile-sign-out{width:100%;display:flex;align-items:center;gap:8px;text-align:left;background:transparent;box-shadow:none;border:0;min-height:48px;padding:12px 16px;color:var(--live-ink,#111)}
+.schoolday-profile-status-button small{margin-left:auto;color:#666}
+.schoolday-profile-service .schoolday-profile-sign-out{color:#b91c1c}
+.schoolday-profile-service button:focus-visible{outline:2px solid currentColor;outline-offset:-3px}
+
+
+/* Authentication keeps the form's labels and controls readable at narrow widths
+   and makes icons decorative rather than additional focus targets. */
+.schoolday-registration-card{border-radius:24px;padding:clamp(14px,4vw,24px);gap:16px}
+.schoolday-registration-card h1{font-size:clamp(1.25rem,4vw,1.5rem);text-align:center}
+.schoolday-registration-card .schoolday-registration-tabs{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:4px;background:#ededed;border-radius:999px;padding:4px}
+.schoolday-registration-card .schoolday-registration-tabs button{background:transparent;color:#222;border:0;border-radius:999px;min-width:0}
+.schoolday-registration-card .schoolday-registration-tabs button[aria-pressed=true]{background:white;color:#111;font-weight:650;outline:0;box-shadow:0 1px 3px #0002}
+.schoolday-registration-card .schoolday-registration-tabs button:focus-visible{outline:2px solid #1464c8;outline-offset:2px}
+.schoolday-registration-label{display:flex;align-items:center;gap:9px;min-width:0;font-weight:600}
+.schoolday-registration-icon{flex:0 0 22px;color:currentColor}
+.schoolday-registration-card input:not([type=checkbox]),.schoolday-registration-card select{min-height:48px;border:1px solid #aaa;border-radius:10px;padding:10px 12px;box-sizing:border-box;max-width:100%;font:inherit;width:100%;background:white;color:#171717}
+.schoolday-registration-card input:focus-visible,.schoolday-registration-card select:focus-visible{outline:2px solid #1464c8;outline-offset:2px}
+.schoolday-registration-country{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:12px;border:1px solid #ddd;border-radius:10px}
+.schoolday-registration-country>span:last-child{color:#555;text-align:end}
+.schoolday-registration-consent{padding:12px;border-radius:12px;background:#f6f6f6;min-width:0}
+.schoolday-registration-consent .live-check{align-items:flex-start;line-height:1.45}
+.schoolday-registration-consent .live-check input{margin-top:2px}
+.schoolday-registration-links{display:flex;flex-wrap:wrap;gap:8px 16px;margin-top:8px}
+.schoolday-registration-links a{min-height:44px;display:inline-flex;align-items:center;color:#165bb0}
+.schoolday-registration-card .schoolday-registration-submit{display:flex;align-items:center;justify-content:center;gap:10px;min-height:48px;border-radius:12px;font-weight:650}

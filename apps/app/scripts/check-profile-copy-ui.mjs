@@ -24,7 +24,7 @@ try{
  const user={id:'fixture-signed-in-user',fullName:'Synthetic Fixture',email:'fixture-app@example.invalid'};
  const session={token:'cookie',expiresAt:Date.now()+86400000,user};
  const copy={accountId:user.id,fullName:'Verified Fixture Name',email:'verified-fixture@example.invalid',created:123};
- const cors={'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS','cache-control':'no-store'};
+ const cors={'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client,x-schoolday-expected-account','access-control-allow-methods':'GET,POST,OPTIONS','cache-control':'no-store'};
  await page.route('**/*',async route=>{
   const request=route.request(),target=new URL(request.url());
   if(target.origin===new URL(url).origin)return route.continue();
@@ -37,6 +37,14 @@ try{
   else if(path==='/v1/auth/login')data={requestId:'fixture-login'};
   else if(path==='/v1/auth/verify'){signedIn=true;data=session}
   else if(path==='/v1/auth/startup-quiz/v2')data={id:'fixture-quiz',subject:'Mathematics',bankVersion:2,slot:1,prompt:'2 + 2 = ?',options:[{id:'a',text:'3'},{id:'b',text:'4'},{id:'c',text:'5'}],settled:false,balance:0};
+  else if(path==='/v1/auth/logout'){signedIn=false;data={ok:true}}
+  else if(path==='/v1/auth/payments')data={accountId:user.id,mode:'production',balance:25,themeUnlocked:true,providers:{stripe:false,google:false,apple:false},packages:[],orders:[]};
+  else if(path==='/v1/auth/awards/wallet')data={balance:42,history:[],purchasedCreditsEnabled:true};
+  else if(path==='/v1/auth/activity-points')data={balance:42};
+  else if(path==='/v1/institutions/MY')data={institutions:[]};
+  else if(path==='/v1/auth/awards/leaderboard')data={leaders:[],enabled:false};
+  else if(path==='/v1/auth/awards/leaderboard/primary-institution')data={primaryInstitution:null};
+  else if(path==='/v1/auth/me/avatar')data={state:'none',uploadEnabled:false,image:null};
   else if(path==='/v1/auth/me/settings')data={sessions:[],sessionDays:30};
   else if(path==='/v1/auth/me/privacy/requests')data={requests:[]};
   else if(path===profilePath){availableReads++;data={available:enabled}}
@@ -137,6 +145,35 @@ try{
  await page.getByRole('dialog').getByRole('button',{name:/Profile/}).click();
  await page.getByRole('heading',{name:'Basic profile copy',exact:true}).waitFor({state:'detached'});
  assert.equal(await page.getByText(copy.email,{exact:true}).count(),0);
+ // The signed-in profile no longer duplicates the purchase wallet.
+ const profile=page.getByRole('region',{name:'Chat workspace'});
+ const signOut=profile.getByRole('button',{name:'Sign out',exact:true});
+ await signOut.waitFor();
+ const service=profile.getByText('Service status',{exact:true});
+ await service.waitFor();
+ await page.locator('.live-profile-card[style]').waitFor();
+ assert.ok(await service.evaluate(el=>Boolean(el.compareDocumentPosition(document.querySelector('.schoolday-profile-sign-out'))&Node.DOCUMENT_POSITION_FOLLOWING)));
+ assert.equal(await profile.getByRole('region',{name:'Purchase wallet'}).count(),0);
+ assert.equal(await profile.getByText('Purchase history',{exact:true}).count(),0);
+ const nav=page.getByRole('navigation',{name:'Main navigation'});
+ assert.deepEqual(await nav.getByRole('button').allTextContents(),['Connect','Learn','Community','Awards','Me']);
+ await nav.getByRole('button',{name:'Community',exact:true}).click();
+ await page.getByRole('dialog').getByRole('heading',{name:'Community',exact:true}).waitFor();
+ await page.getByRole('dialog').getByRole('button',{name:/^Institutions/}).waitFor();
+ assert.deepEqual(await page.getByRole('dialog').getByRole('navigation',{name:'Main navigation'}).getByRole('button').allTextContents(),['Connect','Learn','Community','Awards','Me']);
+ await page.keyboard.press('Escape');
+ await nav.getByRole('button',{name:'Awards',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:/^Wallet/}).click();
+ await page.getByRole('heading',{name:'Purchase history',exact:true}).waitFor();
+ await page.getByText('25 purchased points',{exact:true}).waitFor();
+ await nav.getByRole('button',{name:'Me',exact:true}).click();
+ await page.getByRole('dialog').getByRole('button',{name:/^Profile/}).click();
+ await signOut.waitFor();
+ assert.equal(await profile.getByRole('region',{name:'Purchase wallet'}).count(),0);
+ await signOut.click();
+ await page.getByLabel('Email',{exact:true}).waitFor();
+ assert.equal(signedIn,false);
+ console.log('Schoolday profile navigation passed: five tabs, Community institutions, Wallet-only purchases, service-before-sign-out and logout.');
  console.log('Schoolday Settings fixture passed: off hides control; consent, check, exact projection, manual hide, cached navigation, stale verification, and panel unmount.');
 }finally{
  await browser?.close();

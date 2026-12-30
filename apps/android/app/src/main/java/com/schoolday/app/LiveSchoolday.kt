@@ -452,38 +452,43 @@ import java.util.UUID
         else if(s==null){
             Text("Schoolday",style=MaterialTheme.typography.displaySmall.copy(fontFamily=androidx.compose.ui.text.font.FontFamily.Serif,fontStyle=androidx.compose.ui.text.font.FontStyle.Italic,fontWeight=androidx.compose.ui.text.font.FontWeight.Black),modifier=Modifier.align(Alignment.CenterHorizontally))
             Text(if(registering)tr("Register") else tr("Sign in"),style=MaterialTheme.typography.headlineSmall)
-            Box{OutlinedButton(onClick={languageMenu=true}){Text(tr("Language")+" · "+(RegistrationPresentation.languages.firstOrNull{it.first==authLanguage}?.second?:"English"))};DropdownMenu(expanded=languageMenu,onDismissRequest={languageMenu=false}){RegistrationPresentation.languages.forEach{(id,label)->DropdownMenuItem(text={Text(label)},onClick={authLanguage=id;authPrefs.edit().putString("language",id).apply();languageMenu=false})}}}
+            Box{OutlinedButton(onClick={languageMenu=true},modifier=Modifier.fillMaxWidth()){LiveNavigationIcon("RegistrationGlobe",false);Spacer(Modifier.width(8.dp));Text(tr("Language")+" · "+(RegistrationPresentation.languages.firstOrNull{it.first==authLanguage}?.second?:"English"),modifier=Modifier.weight(1f));Text("⌄")};DropdownMenu(expanded=languageMenu,onDismissRequest={languageMenu=false}){RegistrationPresentation.languages.forEach{(id,label)->DropdownMenuItem(text={Text(label)},onClick={authLanguage=id;authPrefs.edit().putString("language",id).apply();languageMenu=false})}}}
             if(challenge.isEmpty()){
-                Row(horizontalArrangement=Arrangement.spacedBy(8.dp)){
-                    OutlinedButton(onClick={registering=false},enabled=!busy){Text(tr("Login"))}
-                    OutlinedButton(onClick={registering=true},enabled=!busy&&capabilities?.optBoolean("accountRegistration")!=false){Text(tr("Register"))}
+                SingleChoiceSegmentedButtonRow(modifier=Modifier.fillMaxWidth()){
+                    SegmentedButton(selected=!registering,onClick={registering=false},enabled=!busy,shape=SegmentedButtonDefaults.itemShape(index=0,count=2)){Text(tr("Login"))}
+                    SegmentedButton(selected=registering,onClick={registering=true},enabled=!busy&&capabilities?.optBoolean("accountRegistration")!=false,shape=SegmentedButtonDefaults.itemShape(index=1,count=2)){Text(tr("Register"))}
                 }
                 if(registering){
-                    OutlinedTextField(fullName,{fullName=it.uppercase(java.util.Locale.ROOT)},label={Text(tr("Full name"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    OutlinedTextField(fullName,{fullName=it.uppercase(java.util.Locale.ROOT)},label={Text(tr("Full name"))},leadingIcon={LiveNavigationIcon("Me",false)},singleLine=true,modifier=Modifier.fillMaxWidth())
                 }
-                OutlinedTextField(email,{email=it},label={Text(tr("Email"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                OutlinedTextField(email,{email=it},label={Text(tr("Email"))},leadingIcon={LiveNavigationIcon("RegistrationEmail",false)},singleLine=true,modifier=Modifier.fillMaxWidth())
                 if(registering){
-                    OutlinedTextField(nric,{nric=it.filter{ch->ch in '0'..'9'||ch=='-'}.take(14);birthYear=RegistrationPresentation.years(nric,::registrationNricError).singleOrNull()?:""},label={Text(tr("NRIC (12 digits)"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    if(birthYears.size>1)Box{OutlinedButton(onClick={birthYearMenu=true},modifier=Modifier.fillMaxWidth()){Text(tr("Confirm birth year")+" · "+birthYear.ifEmpty{tr("Not selected")})};DropdownMenu(expanded=birthYearMenu,onDismissRequest={birthYearMenu=false}){birthYears.forEach{year->DropdownMenuItem(text={Text(year)},onClick={birthYear=year;birthYearMenu=false})}}}
+                    OutlinedTextField(nric,{nric=it.filter{ch->ch in '0'..'9'||ch=='-'}.take(14);birthYear=RegistrationPresentation.years(nric,::registrationNricError).singleOrNull()?:""},label={Text(tr("NRIC (12 digits)"))},leadingIcon={LiveNavigationIcon("RegistrationId",false)},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    if(birthYears.size>1)Box{OutlinedButton(onClick={birthYearMenu=true},modifier=Modifier.fillMaxWidth()){LiveNavigationIcon("RegistrationCalendar",false);Spacer(Modifier.width(8.dp));Text(tr("Confirm birth year")+" · "+birthYear.ifEmpty{tr("Not selected")},modifier=Modifier.weight(1f));Text("⌄")};DropdownMenu(expanded=birthYearMenu,onDismissRequest={birthYearMenu=false}){birthYears.forEach{year->DropdownMenuItem(text={Text(year)},onClick={birthYear=year;birthYearMenu=false})}}}
                     if(nricError==null){val (date,state,sex)=RegistrationPresentation.preview(nric,birthYear);Text(tr("Birth date")+": "+date);Text(tr("Birth state")+": "+tr(state));Text(tr("NRIC sex indicator (estimated)")+": "+tr(sex))}
-                    OutlinedTextField(primaryInstitutionSearch,{primaryInstitutionSearch=it},label={Text(tr("Search primary institution"))},singleLine=true,modifier=Modifier.fillMaxWidth())
-                    Box{OutlinedButton(onClick={primaryInstitutionMenu=true},modifier=Modifier.fillMaxWidth()){Text(primaryInstitutions.firstOrNull{it.optString("id")==primaryInstitutionId}?.optString("name")?.let(RegistrationInstitutionNames::display)?:tr("Institution"))};DropdownMenu(expanded=primaryInstitutionMenu,onDismissRequest={primaryInstitutionMenu=false}){DropdownMenuItem(text={Text(tr("Institution"))},onClick={primaryInstitutionId="";primaryInstitutionMenu=false});primaryInstitutions.filter{it.optString("id")==primaryInstitutionId || RegistrationInstitutionNames.matches(it.optString("id"),it.optString("name"),it.optString("canonicalName"),primaryInstitutionSearch)}.take(100).forEach{school->DropdownMenuItem(text={Text(RegistrationInstitutionNames.display(school.optString("name")))},onClick={primaryInstitutionId=school.optString("id");primaryInstitutionMenu=false})}}}
+                    OutlinedTextField(primaryInstitutionSearch,{primaryInstitutionSearch=it},label={Text(tr("Search primary institution"))},leadingIcon={LiveNavigationIcon("RegistrationSearch",false)},singleLine=true,modifier=Modifier.fillMaxWidth())
+                    Box{OutlinedButton(onClick={primaryInstitutionMenu=true},modifier=Modifier.fillMaxWidth()){LiveNavigationIcon("Campus",false);Spacer(Modifier.width(8.dp));Text(primaryInstitutions.firstOrNull{it.optString("id")==primaryInstitutionId}?.optString("name")?.let(RegistrationInstitutionNames::display)?:tr("Institution"),modifier=Modifier.weight(1f));Text("⌄")};DropdownMenu(expanded=primaryInstitutionMenu,onDismissRequest={primaryInstitutionMenu=false}){DropdownMenuItem(text={Text(tr("Institution"))},onClick={primaryInstitutionId="";primaryInstitutionMenu=false});primaryInstitutions.filter{it.optString("id")==primaryInstitutionId || RegistrationInstitutionNames.matches(it.optString("id"),it.optString("name"),it.optString("canonicalName"),primaryInstitutionSearch)}.take(100).forEach{school->DropdownMenuItem(text={Text(RegistrationInstitutionNames.display(school.optString("name")))},onClick={primaryInstitutionId=school.optString("id");primaryInstitutionMenu=false})}}}
                     if(nric.isNotEmpty()&&nricError!=null)Text(tr(nricError),color=MaterialTheme.colorScheme.error,style=MaterialTheme.typography.bodySmall)
                 }
                 if(registering){
+                    Surface(shape=RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){
+                        Row(Modifier.padding(14.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(8.dp)){
+                            LiveNavigationIcon("RegistrationGlobe",false);Text(tr("Country"),modifier=Modifier.weight(1f));Text(tr("Malaysia"),color=MaterialTheme.colorScheme.onSurfaceVariant)
+                        }
+                    }
                     Row(verticalAlignment=Alignment.CenterVertically){
                         Checkbox(checked=registrationConsent,onCheckedChange={registrationConsent=it},enabled=!busy)
-                        Text(tr("I agree to registration data processing and the Terms of Service."),style=MaterialTheme.typography.bodySmall)
+                        Text(tr("I agree to registration data processing and the Terms of Service."),style=MaterialTheme.typography.bodyMedium,modifier=Modifier.weight(1f))
                     }
                     val privacyUri=androidx.compose.ui.platform.LocalUriHandler.current
-                    TextButton(onClick={privacyUri.openUri("https://schoolday.my/privacy/")}){Text(tr("Privacy policy"))}
-                     TextButton(onClick={privacyUri.openUri(if(authLanguage=="ms")"https://schoolday.my/terms/#malay" else "https://schoolday.my/terms")}){Text(tr("Terms of Service"))}
+                    TextButton(onClick={privacyUri.openUri("https://schoolday.my/privacy/")}){LiveNavigationIcon("RegistrationShield",false);Spacer(Modifier.width(8.dp));Text(tr("Privacy policy"))}
+                     TextButton(onClick={privacyUri.openUri(if(authLanguage=="ms")"https://schoolday.my/terms/#malay" else "https://schoolday.my/terms")}){LiveNavigationIcon("RegistrationDocument",false);Spacer(Modifier.width(8.dp));Text(tr("Terms of Service"))}
                 }
-                Button(onClick={sendLoginCode(registering)},enabled=!busy&&resendSeconds==0&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(registrationConsent&&nricError==null&&capabilities?.optBoolean("accountRegistration")==true&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth()){Text(if(resendSeconds>0)"Request code in ${resendSeconds}s" else tr("Send login code"))}
+                Button(onClick={sendLoginCode(registering)},enabled=!busy&&resendSeconds==0&&LiveTransport.configured()&&authReady&&email.isNotBlank()&&(!registering||(registrationConsent&&nricError==null&&capabilities?.optBoolean("accountRegistration")==true&&fullName.isNotBlank()&&nric.isNotBlank())),modifier=Modifier.fillMaxWidth().heightIn(min=48.dp)){LiveNavigationIcon("RegistrationSend",false);Spacer(Modifier.width(8.dp));Text(if(resendSeconds>0)"Request code in ${resendSeconds}s" else tr(if(registering)"Send registration code" else "Send login code"))}
                 if(!registering)TextButton(onClick={sendLoginCode(false,recovery=true)},enabled=!busy&&resendSeconds==0&&LiveTransport.configured()&&authReady&&email.isNotBlank()){Text("Recover account")}
             }else{
-                Text(if(recoveryChallenge)"Verifying this one-time code signs out your previous sessions and cancels earlier sign-in codes." else tr("Check your email for the six-digit login code."))
-                OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text(if(recoveryChallenge)"Recovery code" else tr("Login code"))},singleLine=true,modifier=Modifier.fillMaxWidth())
+                Text(if(recoveryChallenge)"Verifying this one-time code signs out your previous sessions and cancels earlier sign-in codes." else tr(if(registering)"Check your email for the six-digit registration code." else "Check your email for the six-digit login code."))
+                OutlinedTextField(code,{code=it.filter{c->c in '0'..'9'}.take(6)},label={Text(if(recoveryChallenge)"Recovery code" else tr(if(registering)"Registration code" else "Login code"))},leadingIcon={LiveNavigationIcon("RegistrationCode",false)},singleLine=true,modifier=Modifier.fillMaxWidth())
                 Button(onClick={act{
                     val v=LiveTransport.request("/v1/auth/verify",JSONObject().put("requestId",challenge).put("code",code))
                     val verified=parseLiveSession(v);LiveSessionStore.save(context,verified.token);session=verified
@@ -509,9 +514,6 @@ import java.util.UUID
             var activityPoints by remember(s.token){mutableStateOf<Int?>(null)}
             LaunchedEffect(s.token){try{activityPoints=LiveTransport.request("/v1/auth/activity-points",token=s.token).getInt("balance")}catch(e:CancellationException){throw e}catch(_:Exception){activityPoints=null}}
             Text("Activity points: "+(activityPoints?.toString()?:"—"))
-            OutlinedButton(onClick={act{try{LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}catch(e:LiveHttpError){if(e.status!=401)throw e};reset()}},enabled=!busy){Text("Sign out")}
-            HorizontalDivider()
-            Card(Modifier.fillMaxWidth(),colors=CardDefaults.cardColors(containerColor=MaterialTheme.colorScheme.surfaceContainer)){Column(Modifier.padding(16.dp),verticalArrangement=Arrangement.spacedBy(10.dp)){LivePayments(token=s.token)}}
             Card(Modifier.fillMaxWidth()){Column(Modifier.padding(14.dp)){Text("About Schoolday",style=MaterialTheme.typography.titleMedium);TextButton(onClick={page="VersionUpdates"},modifier=Modifier.fillMaxWidth()){Text("Version",Modifier.weight(1f));Text(BuildConfig.VERSION_NAME+" ›")};HorizontalDivider();TextButton(onClick={page="Credits"},modifier=Modifier.fillMaxWidth()){Text("Credits",Modifier.weight(1f));Text("›")}}}
             }
             if(page=="Private"){
@@ -573,11 +575,17 @@ import java.util.UUID
             }
         }
         if(status.isNotBlank())Text(status)
-        if(s==null){
+        if(s==null||page=="Profile"){
             Surface(shape=androidx.compose.foundation.shape.RoundedCornerShape(12.dp),color=MaterialTheme.colorScheme.surfaceVariant,modifier=Modifier.fillMaxWidth()){
                 Row(Modifier.clickable(enabled=!checking){scope.launch{refreshService()}}.semantics{contentDescription=dotLabel+". Check again"}.padding(16.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(6.dp)){
                     Box(Modifier.size(8.dp).background(dotColor,CircleShape));Text(tr("Service status"),style=MaterialTheme.typography.labelSmall);Spacer(Modifier.weight(1f));Text("v"+BuildConfig.VERSION_NAME,style=MaterialTheme.typography.labelSmall)
                 }
+            }
+            if(s!=null&&page=="Profile"){
+                OutlinedButton(onClick={act{
+                    try{LiveTransport.request("/v1/auth/logout",JSONObject(),s.token)}catch(e:LiveHttpError){if(e.status!=401)throw e}
+                    if(session?.token==s.token)reset()
+                }},enabled=!busy,modifier=Modifier.fillMaxWidth()){Text("Sign out",color=MaterialTheme.colorScheme.error)}
             }
         }else HorizontalDivider()
         }
@@ -787,6 +795,16 @@ private fun LiveInstitutionDirectory(token:String,enabled:Boolean,onJoined:(Stri
     val data=when(name){
         "Connect"->"M4 4H14Q16 4 16 6V11Q16 13 14 13H8L4 17V13H3V6Q3 4 4 4ZM19 9H20Q22 9 22 11V17H20V21L16 17H12Q10 17 10 15"
         "Learn"->"M12 6Q7 3 3 4V18Q7 17 12 20Q17 17 21 18V4Q17 3 12 6V20"
+        "Campus"->"M3 21H21M5 21V9L12 4L19 9V21M10 21V16H14V21"
+        "RegistrationEmail"->"M3 5H21V19H3ZM3 6L12 13L21 6"
+        "RegistrationId"->"M3 5H21V19H3ZM10 10A2 2 0 1 1 6 10A2 2 0 1 1 10 10ZM5 16Q8 12 11 16M14 10H18M14 14H18"
+        "RegistrationSearch"->"M16 10A6 6 0 1 1 4 10A6 6 0 1 1 16 10ZM14.5 14.5L21 21"
+        "RegistrationGlobe"->"M21 12A9 9 0 1 1 3 12A9 9 0 1 1 21 12ZM3 12H21M12 3Q4 12 12 21Q20 12 12 3"
+        "RegistrationCalendar"->"M4 6H20V21H4ZM8 3V8M16 3V8M4 11H20"
+        "RegistrationShield"->"M12 3L20 6V12Q20 18 12 21Q4 18 4 12V6ZM8 12L11 15L16 9"
+        "RegistrationDocument"->"M6 3H15L19 7V21H6ZM15 3V8H19M9 12H16M9 16H16"
+        "RegistrationSend"->"M3 4L21 12L3 20L6 12ZM6 12H21"
+        "RegistrationCode"->"M9 3L6 21M18 3L15 21M3 9H21M2 15H20"
         "Achievements"->"M18 9A6 6 0 1 1 6 9A6 6 0 1 1 18 9ZM8 14L6 21L12 18L18 21L16 14"
         else->"M16 8A4 4 0 1 1 8 8A4 4 0 1 1 16 8ZM4 21V20A8 8 0 0 1 20 20V21"
     }
@@ -979,7 +997,7 @@ internal fun SignedInSubmenu(
                     }
                     HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
                     NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets(0,0,0,0)){
-                        listOf("Connect","Learn","Achievements","Me").forEach{name->
+                        SchoolModules.categories.forEach{name->
                             val selected=category==name
                             NavigationBarItem(selected=selected,onClick={if(!busy)onCategory(name)},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy)
                         }
@@ -1008,7 +1026,7 @@ internal fun ColumnScope.SignedInShell(
     if(activeSession!=null&&!(page=="Chats"&&groupThreadOpen)){
         HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
         NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets(0,0,0,0)){
-            listOf("Connect","Learn","Achievements","Me").forEach{name->
+            SchoolModules.categories.forEach{name->
                 val selected=menuCategory==name
                 NavigationBarItem(selected=selected,onClick={if(!busy){onCategory(name)}},icon={LiveNavigationIcon(name,selected)},label={Text(ModuleNavigation.label(name,"en"),maxLines=2,fontWeight=if(selected)FontWeight.SemiBold else FontWeight.Normal)},enabled=!busy)
             }

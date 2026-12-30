@@ -419,6 +419,11 @@ struct LiveSchooldayView: View {
         LiveInstitutionRooms(token:session.token,enabled:service?.capabilities.institutionRooms ?? true,initialRoomID:joinedRoomID,onMore:{submenuCategory="Connect";showSubmenu=true},onThreadChanged:{groupThreadOpen=$0},onChat:{id in guard self.session?.token == session.token, self.session?.user.id == session.user.id else { return };let k=SymmetricKey(size:.bits256);pairing=id+"."+k.withUnsafeBytes{Data($0).liveHex};open(id,k);page="Private"},metadataAccount:session.user.id,metadataExpiry:session.expiresAt ?? 0,metadataEnabled:service?.capabilities.offlineRoomMetadata==true).id([session.user.id,session.token])
     }
 
+    private func registrationIcon(_ symbol:String)->some View {
+        Image(systemName:symbol).font(.body).foregroundStyle(.secondary)
+            .frame(width:24).accessibilityHidden(true)
+    }
+
     private func toggleCategory(_ name: String) {
         guard !busy else { return }
         if showSubmenu && submenuCategory == name { showSubmenu = false }
@@ -512,8 +517,6 @@ struct LiveSchooldayView: View {
                         if let biometricMessage { Text(biometricMessage).font(.footnote) }
                     }
                     Section("Primary institution"){PrimaryInstitutionSettingView(token:session.token)}
-                    Section{Button("Sign out", role: .destructive) { perform { do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) } catch let e as LiveError where e.status == 401 {} ; reset() } }.disabled(busy)}
-                    LivePaymentSections(token: session.token).id(session.user.id)
                     Section("About Schoolday"){
                         Button{page="VersionUpdates"}label:{HStack{Label("Version",systemImage:"info.circle");Spacer();Text(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "Unavailable").foregroundStyle(.secondary);Image(systemName:"chevron.right").font(.caption)}}.foregroundStyle(Color.primary)
                         Button{page="Credits"}label:{HStack{Label("Credits",systemImage:"heart");Spacer();Image(systemName:"chevron.right").font(.caption).foregroundStyle(.secondary)}}.foregroundStyle(Color.primary)
@@ -589,19 +592,19 @@ struct LiveSchooldayView: View {
                 } else {
                     Section(registering ? tr("Register") : tr("Sign in")) {
                         Text("Schoolday").font(.system(size:38,weight:.black,design:.serif).italic()).frame(maxWidth:.infinity).foregroundStyle(.primary)
-                        Picker(tr("Language"),selection:$authLanguage){ForEach(RegistrationPresentation.languages.map{$0.0},id:\.self){lang in Text(RegistrationPresentation.languages.first{$0.0==lang}?.1 ?? lang).tag(lang)}}
+                        Picker(selection:$authLanguage){ForEach(RegistrationPresentation.languages.map{$0.0},id:\.self){lang in Text(RegistrationPresentation.languages.first{$0.0==lang}?.1 ?? lang).tag(lang)}}label:{Label(tr("Language"),systemImage:"globe")}
                         if challenge == nil {
                             Picker("Action", selection: $registering) { Text(tr("Login")).tag(false); if service?.capabilities.accountRegistration != false { Text(tr("Register")).tag(true) } }.pickerStyle(.segmented).disabled(busy).onChange(of:registering){_,_ in registrationConsent=false}
                             if registering {
-                                TextField(tr("Full name"),text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters)
+                                HStack(spacing:12){registrationIcon("person");TextField(tr("Full name"),text:Binding(get:{name},set:{name=$0.uppercased();registrationConsent=false})).textContentType(.name).textInputAutocapitalization(.characters)}.frame(minHeight:44)
                             }
-                            TextField(tr("Email"),text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}
+                            HStack(spacing:12){registrationIcon("envelope");TextField(tr("Email"),text:$email).keyboardType(.emailAddress).textContentType(.emailAddress).textInputAutocapitalization(.never).autocorrectionDisabled().onChange(of:email){_,_ in registrationConsent=false}}.frame(minHeight:44)
                             if registering {
-                                TextField(tr("NRIC (12 digits)"),text:$nric).keyboardType(.numberPad).onChange(of:nric){_,v in nric=String(v.filter{"0123456789-".contains($0)}.prefix(14));let years=RegistrationPresentation.years(nric,valid:registrationNricError);birthYear=years.count==1 ? years[0] : "";registrationConsent=false}
-                                if birthYears.count>1{Picker(tr("Confirm birth year"),selection:$birthYear){Text(tr("Not selected")).tag("");ForEach(birthYears,id:\.self){year in Text(year).tag(year)}}.onChange(of:birthYear){_,_ in registrationConsent=false}}
+                                HStack(spacing:12){registrationIcon("person.text.rectangle");TextField(tr("NRIC (12 digits)"),text:$nric).keyboardType(.numberPad).onChange(of:nric){_,v in nric=String(v.filter{"0123456789-".contains($0)}.prefix(14));let years=RegistrationPresentation.years(nric,valid:registrationNricError);birthYear=years.count==1 ? years[0] : "";registrationConsent=false}}.frame(minHeight:44)
+                                if birthYears.count>1{Picker(selection:$birthYear){Text(tr("Not selected")).tag("");ForEach(birthYears,id:\.self){year in Text(year).tag(year)}}label:{Label(tr("Confirm birth year"),systemImage:"calendar")}.onChange(of:birthYear){_,_ in registrationConsent=false}}
                                 if nricError==nil{let info=RegistrationPresentation.preview(nric,birthYear);LabeledContent(tr("Birth date"),value:info.date);LabeledContent(tr("Birth state"),value:tr(info.state));LabeledContent(tr("NRIC sex indicator (estimated)"),value:tr(info.sex))}
-                                TextField(tr("Search primary institution"),text:$primaryInstitutionSearch)
-                                Picker(tr("Institution"),selection:$primaryInstitutionId){Text(tr("Institution")).tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || RegistrationInstitutionNames.matches(id:$0.id,name:$0.name,canonicalName:$0.canonicalName,search:primaryInstitutionSearch)}.prefix(100))){Text(RegistrationInstitutionNames.display($0.name)).tag($0.id)}}
+                                HStack(spacing:12){registrationIcon("magnifyingglass");TextField(tr("Search primary institution"),text:$primaryInstitutionSearch)}.frame(minHeight:44)
+                                Picker(selection:$primaryInstitutionId){Text(tr("Institution")).tag("");ForEach(Array(registrationInstitutions.filter{$0.id==primaryInstitutionId || RegistrationInstitutionNames.matches(id:$0.id,name:$0.name,canonicalName:$0.canonicalName,search:primaryInstitutionSearch)}.prefix(100))){Text(RegistrationInstitutionNames.display($0.name)).tag($0.id)}}label:{Label(tr("Institution"),systemImage:"building.2")}
                                 .onChange(of:primaryInstitutionId){_,_ in registrationConsent=false}
                                 .task {
                                     let cached=InstitutionDirectoryCache.read()
@@ -614,20 +617,27 @@ struct LiveSchooldayView: View {
                                 if !nric.isEmpty,let nricError,birthYears.count != 2 || !birthYear.isEmpty{Text(tr(nricError)).font(.caption).foregroundStyle(.red)}
                             }
                             if registering {
-                                Toggle(tr("I agree to registration data processing and the Terms of Service."),isOn:$registrationConsent).font(.caption).disabled(busy)
-                                Link(tr("Privacy policy"),destination:URL(string:"https://schoolday.my/privacy/")!).font(.caption)
-                                 Link(tr("Terms of Service"),destination:URL(string:authLanguage=="ms" ? "https://schoolday.my/terms/#malay" : "https://schoolday.my/terms")!).font(.caption)
+                                LabeledContent { Text(tr("Malaysia")).foregroundStyle(.secondary) } label: { Label(tr("Country"),systemImage:"globe.asia.australia") }
+                                Toggle(isOn:$registrationConsent) {
+                                    Label(tr("I agree to registration data processing and the Terms of Service."),systemImage:"checkmark.shield")
+                                        .font(.subheadline).fixedSize(horizontal:false,vertical:true)
+                                }.disabled(busy)
+                                Link(destination:URL(string:"https://schoolday.my/privacy/")!){Label(tr("Privacy policy"),systemImage:"lock.shield")}.font(.subheadline)
+                                Link(destination:URL(string:authLanguage=="ms" ? "https://schoolday.my/terms/#malay" : "https://schoolday.my/terms")!){Label(tr("Terms of Service"),systemImage:"doc.text")}.font(.subheadline)
                             }
-                            Button(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : tr("Send login code")) {
+                            Button {
                                 sendLoginCode(registration:registering)
-                            }.disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (!registrationConsent || nricError != nil || service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
+                            } label: {
+                                Label(resendSeconds > 0 ? "Request code in \(resendSeconds)s" : tr(registering ? "Send registration code" : "Send login code"),systemImage:"paperplane")
+                                    .frame(maxWidth:.infinity,minHeight:44)
+                            }.buttonStyle(.borderedProminent).tint(Color.primary).disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || (registering && (!registrationConsent || nricError != nil || service?.capabilities.accountRegistration != true || name.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty || nric.isEmpty)))
                             if !registering {
                                 Button("Recover account") { sendLoginCode(registration:false,recovery:true) }
                                     .disabled(restoring || busy || resendSeconds > 0 || liveURL == nil || !authReady || email.trimmingCharacters(in:.whitespacesAndNewlines).isEmpty)
                             }
                         } else {
-                            Text(recoveryChallenge ? "Verifying this one-time code signs out your previous sessions and cancels earlier sign-in codes." : tr("Check your email for the six-digit login code."))
-                            TextField(recoveryChallenge ? "Recovery code" : tr("Login code"),text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)
+                            Text(recoveryChallenge ? "Verifying this one-time code signs out your previous sessions and cancels earlier sign-in codes." : tr(registering ? "Check your email for the six-digit registration code." : "Check your email for the six-digit login code."))
+                            HStack(spacing:12){registrationIcon("number");TextField(recoveryChallenge ? "Recovery code" : tr(registering ? "Registration code" : "Login code"),text:$code).keyboardType(.numberPad).textContentType(.oneTimeCode)}.frame(minHeight:44)
                             Button(tr("Verify code")) { perform {
                                 guard let challenge else { return }
                                 let verified:LiveSession=try await liveRequest("/v1/auth/verify",["requestId":challenge,"code":code]);try LiveSessionStore.save(verified.token);cacheSession(verified);session=verified
@@ -662,6 +672,17 @@ struct LiveSchooldayView: View {
                          Spacer();Text("v"+(Bundle.main.object(forInfoDictionaryKey:"CFBundleShortVersionString") as? String ?? "—")).font(.caption).foregroundStyle(.secondary)
                     }
                 }.buttonStyle(.plain).disabled(checkingService).accessibilityLabel(serviceDotLabel + ". Check again") }
+                if let session, page == "Profile" {
+                    Section {
+                        Button("Sign out", role: .destructive) {
+                            perform {
+                                do { let _: LiveOK = try await liveRequest("/v1/auth/logout", [:], token: session.token) }
+                                catch let e as LiveError where e.status == 401 {}
+                                if self.session?.token==session.token { reset() }
+                            }
+                        }.disabled(busy)
+                    }
+                }
             }
             }
             }.navigationTitle("").navigationBarTitleDisplayMode(.inline)
@@ -724,11 +745,11 @@ struct LiveSchooldayView: View {
             .safeAreaInset(edge:.bottom,spacing:0){
                 if session != nil && (!(page=="Chats" && groupThreadOpen) || showSubmenu) {
                     HStack(spacing:0){
-                        ForEach(SchoolModules.categories.filter{$0 != "Campus"},id:\.self){name in
+                        ForEach(SchoolModules.categories,id:\.self){name in
                             let selected = (showSubmenu ? submenuCategory : menuCategory) == name
                             let toggle = { toggleCategory(name) }
                             Button(action: toggle) {
-                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.title2.weight(selected ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(selected ? .semibold : .regular)).multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)}
+                                VStack(spacing:3){Image(systemName:["Connect":"bubble.left.and.bubble.right","Learn":"book","Campus":"building.2","Achievements":"rosette","Me":"person.crop.circle"][name] ?? "square.grid.2x2").font(.title2.weight(selected ? .bold : .regular));Text(ModuleNavigation.label(name,"en")).font(.caption2.weight(selected ? .semibold : .regular)).multilineTextAlignment(.center).fixedSize(horizontal:false,vertical:true)}
                                     .frame(maxWidth:.infinity,minHeight:46).foregroundStyle(Color.primary).contentShape(Rectangle())
                             }.buttonStyle(.plain).disabled(busy).accessibilityLabel(ModuleNavigation.label(name,"en")).accessibilityAddTraits(selected ? .isSelected:[])
                             #if DEBUG

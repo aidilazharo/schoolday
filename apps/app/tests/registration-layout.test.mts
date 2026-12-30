@@ -28,3 +28,20 @@ test('registration forms use compact privacy consent and validate NRIC birth yea
  assert.ok(android.includes('.put("consent",registrationConsent)'));
  assert.ok(ios.includes('b["consent"]=registrationConsent'));
 });
+
+test('registration icon treatment preserves native and web labels and a distinct registration code action',()=>{
+ for(const source of [web,ios,android]){
+  assert.ok(source.includes('Send registration code'));
+  assert.ok(source.includes('Registration code'));
+  assert.ok(source.includes('Country'));
+  assert.ok(source.includes('Malaysia'));
+ }
+ assert.ok(web.includes('schoolday-registration-submit'));
+ assert.ok(web.includes('aria-hidden="true" focusable="false"'));
+ assert.ok(ios.includes('registrationIcon("person")'));
+ assert.ok(ios.includes('registrationIcon("envelope")'));
+ assert.ok(ios.includes('registrationIcon("person.text.rectangle")'));
+ assert.ok(ios.includes('.frame(width:24).accessibilityHidden(true)'));
+ assert.ok(android.includes('leadingIcon={LiveNavigationIcon("RegistrationId",false)}'));
+ assert.ok(android.includes('SingleChoiceSegmentedButtonRow'));
+});

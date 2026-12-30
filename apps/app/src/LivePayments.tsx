@@ -1,8 +1,8 @@
 import {useEffect,useLayoutEffect,useState,useRef} from 'react';
-type View={mode:string;balance:number;purchaseStatus?:{stripeAuthorized?:boolean};themeUnlocked?:boolean;themePurchased?:boolean;providers:{stripe:boolean;google:boolean;apple:boolean};packages:{id:string;points:number;amountSen:number}[];orders:{id:string;productId:string;credits:number;amountSen:number;provider:string;status:string;created:number}[]};
+type View={accountId?:string;mode:string;balance:number;purchaseStatus?:{stripeAuthorized?:boolean};themeUnlocked?:boolean;themePurchased?:boolean;providers:{stripe:boolean;google:boolean;apple:boolean};packages:{id:string;points:number;amountSen:number}[];orders:{id:string;productId:string;credits:number;amountSen:number;provider:string;status:string;created:number}[]};
 type Request=<T>(path:string,body?:object,token?:string)=>Promise<T>;
 const root='/v1/auth/payments';
-type WalletProps={token:string;request:Request;onTheme?:(enabled:boolean)=>void};
+type WalletProps={token:string;request:Request;onTheme?:(enabled:boolean,accountId?:string)=>void};
 export function LivePayments(props:WalletProps){
  // A changed session starts a new wallet, without the previous checkout or balance.
  return <PurchaseWallet key={props.token} {...props}/>;
@@ -13,7 +13,7 @@ function PurchaseWallet({token,request,onTheme}:WalletProps){
  const pending=useRef<{id:string;product:string}|null>(null);
  const mounted=useRef(false);
  useLayoutEffect(()=>{mounted.current=true;return()=>{mounted.current=false}},[]);
- useEffect(()=>{let active=true;request<View>(root,undefined,token).then(v=>{if(active){setData(v);setUnavailable(false);onTheme?.(v.themeUnlocked===true)}}).catch(()=>{if(active){setData(null);onTheme?.(false);setUnavailable(true)}});return()=>{active=false}},[token,revision]);
+ useEffect(()=>{let active=true;request<View>(root,undefined,token).then(v=>{if(active){setData(v);setUnavailable(false);onTheme?.(v.themeUnlocked===true,v.accountId)}}).catch(()=>{if(active){setData(null);onTheme?.(false);setUnavailable(true)}});return()=>{active=false}},[token,revision]);
  const live=data?.mode==='production';
  const checkoutStatus=data?.providers.stripe
   ?(live?'Authorized buyer · Stripe live checkout':'Approved parent tester · Stripe test checkout')
