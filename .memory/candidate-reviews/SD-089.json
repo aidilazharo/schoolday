@@ -1,64 +1,66 @@
 {
   "schema": 1,
   "taskId": "SD-089",
-  "reviewedBase": "a00d5f6a5f02fbd6dc65f8ada1d92757a0c38056",
+  "reviewedBase": "086c54ce7089c2926720cbe3020dea095b103ebb",
   "changes": {
-    "apps/api/tests/community-fixture-config.mjs": {
-      "before": null,
-      "after": {
-        "mode": "100644",
-        "blob": "c330f211f6e5c096232820f47d07fda773a08596"
-      }
-    },
-    "apps/api/tests/community-fixture-config.test.mjs": {
-      "before": null,
-      "after": {
-        "mode": "100644",
-        "blob": "7a66405d3bf1faf5d6c67a7e75ed324e3b947693"
-      }
-    },
-    "apps/api/tests/postgres.integration.mjs": {
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
       "before": {
         "mode": "100644",
-        "blob": "8642c5f2b44f1600583daabe8869afe9fe71823f"
+        "blob": "b3504521aae8449ca3a9cf1786aaa63e83193088"
       },
       "after": {
         "mode": "100644",
-        "blob": "f759aeb2f9ee8c693701bf213890577086db801c"
+        "blob": "17a8376078e7991ba875be239d791bf0b03cba88"
       }
     },
     "apps/app/scripts/responsive-check.mjs": {
       "before": {
         "mode": "100644",
-        "blob": "540e8ece8b931713d6731586686a457225a41c5e"
+        "blob": "405849b797406efa7bb484fa002a33e4ad904c4c"
       },
       "after": {
         "mode": "100644",
-        "blob": "405849b797406efa7bb484fa002a33e4ad904c4c"
+        "blob": "1b88405a4d76f1a143ea67ba0d5acff08908a967"
       }
     },
     "apps/app/src/LiveApp.tsx": {
       "before": {
         "mode": "100644",
-        "blob": "17970066f57d37a8dc4bcbc0f0022e06a856d737"
+        "blob": "ddbc9a9abf73d5084a8f08f30547e2f9e27993ad"
       },
       "after": {
         "mode": "100644",
-        "blob": "ddbc9a9abf73d5084a8f08f30547e2f9e27993ad"
+        "blob": "6ff4a96f717d7abde208fa29f641277c3dc44d80"
       }
     },
-    "apps/app/src/registrationDraft.ts": {
-      "before": null,
+    "apps/app/src/live.css": {
+      "before": {
+        "mode": "100644",
+        "blob": "17896c36ffb87c37217b27fa589c14bd3c52c07c"
+      },
       "after": {
         "mode": "100644",
-        "blob": "618d8fd4724098b754bc09ce67bf0f42f6a3e737"
+        "blob": "26aaa75a2e2aeabf561665ec046d8af95a239881"
       }
     },
-    "apps/app/tests/registration-draft.test.mts": {
-      "before": null,
+    "apps/app/tests/registration-layout.test.mts": {
+      "before": {
+        "mode": "100644",
+        "blob": "51210f0b2ccc1ed0625d0f4c02da4da36355216a"
+      },
       "after": {
         "mode": "100644",
-        "blob": "ae44470a073081f8e7af5d87afff2ba6b920ff19"
+        "blob": "6bc7df809e207bc5ad13b4326a62fc63da7cbccb"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "c797e57861879d09accca85afd8c4a91cfb1ed2b"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "a4f9d9d27dd1d5e3aefdc60e7fd8b939ff315b8b"
       }
     }
   }
