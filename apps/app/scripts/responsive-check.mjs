@@ -270,3 +270,6 @@ try{
  }
  console.log('Account flow responsive checks passed');
 }finally{await browser?.close();server.kill()}
+
+// SD-054: verify actual camera/gallery image decoding in the reviewed browser CI.
+await import("./check-room-photo-normalization.mjs");

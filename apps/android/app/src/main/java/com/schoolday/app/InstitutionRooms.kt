@@ -358,9 +358,10 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     val resolver=attachmentContext.contentResolver
                     val type=resolver.getType(uri)?:throw IllegalArgumentException()
                     require(type.startsWith("image/")||type=="video/mp4"||type=="video/quicktime"||type=="application/pdf")
+                    val sourceLimit=if(type.startsWith("image/"))32*1024*1024 else 10*1024*1024
                     val bytes=resolver.openInputStream(uri)?.use{input->
                         val out=java.io.ByteArrayOutputStream();val buf=ByteArray(16384)
-                        while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=10*1024*1024);out.write(buf,0,n)}
+                        while(true){val n=input.read(buf);if(n<0)break;require(out.size()+n<=sourceLimit);out.write(buf,0,n)}
                         out.toByteArray()
                     }?:throw IllegalArgumentException()
                     require(bytes.isNotEmpty())
@@ -378,7 +379,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 }
                 if(revision!=attachmentRevision||busy||!postingAllowed||!attachmentScopeActive)return@launch
                 resetAttachment();attachmentPreview=result.first;attachmentType=result.second;attachmentBytes=result.third;attachmentLabel=(if(result.second.startsWith("image/"))"Photo" else if(result.second.startsWith("video/"))"Video" else "PDF document")+" · "+((result.third.size+1023)/1024)+" KB"
-            }catch(e:CancellationException){throw e}catch(_:Exception){if(revision==attachmentRevision&&postingAllowed)attachmentError="Unable to preview this file. Select a supported file up to 10 MB."}finally{if(revision==attachmentRevision)attachmentReading=false}
+            }catch(e:CancellationException){throw e}catch(_:Exception){if(revision==attachmentRevision&&postingAllowed)attachmentError="Unable to preview this file. Select a supported photo up to 32 MB, or another file up to 10 MB."}finally{if(revision==attachmentRevision)attachmentReading=false}
         }
     }
     val galleryPicker=rememberLauncherForActivityResult(ActivityResultContracts.GetContent()){uri->pick(uri)}
@@ -563,7 +564,8 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     fun ensureAttachmentScope(){if(!attachmentScopeActive||!postingAllowed||revision!=attachmentRevision)throw CancellationException("Attachment scope retired")}
                     busy=true;attachmentError="";attachmentUploadProgress=null;scope.launch{try{
                         ensureAttachmentScope()
-                        val ready=LiveTransport.request(mediaPath,token=token);ensureAttachmentScope();require(ready.optBoolean("testSendEnabled")&&(!type.startsWith("video/")||ready.optBoolean("videoSendEnabled"))){"Attachment delivery is not enabled for this group."}
+                        val ready=LiveTransport.request(mediaPath,token=token);ensureAttachmentScope();require(ready.optBoolean("testSendEnabled")){when(ready.optString("reason")){"storage_unavailable"->"Private photo storage is unavailable. Retry later.";"uploads_disabled"->"Photo uploads are paused.";"read_only"->"You do not have permission to post in this group.";"photo_delivery_disabled"->"Photo delivery is not enabled for this group.";else->"Attachment delivery is unavailable. Retry later."}}
+                        require(!type.startsWith("video/")||ready.optBoolean("videoSendEnabled")){"Video delivery is unavailable."}
                         if(uploadId.isEmpty()){
                             val uploaded=LiveTransport.uploadRoomMedia(bytes,type,token){progress->ensureAttachmentScope();attachmentUploadProgress=progress}
                             ensureAttachmentScope();uploadId=uploaded;attachmentUploadProgress=null
@@ -571,6 +573,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                         val scan=LiveTransport.request("/v1/storage/files/"+uploadId,token=token)
                         ensureAttachmentScope()
                         require(scan.optString("scanStatus")!="rejected"){"Attachment rejected by security validation. Select another file."}
+                        require(scan.optString("state") !in setOf("failed","deleting","deleted")){"Stored attachment unavailable. Cancel and select the photo again."}
                         require(scan.optString("state")=="quarantined"&&scan.optString("scanStatus")=="clean"){"Awaiting security scan. Retry this attachment later."}
                         LiveTransport.request(mediaPath,JSONObject().put("id",attachmentId).put("fileId",uploadId).put("text",attachmentCaption),token)
                         ensureAttachmentScope();if(draft.trim()==attachmentCaption)draft="";resetAttachment();refresh()

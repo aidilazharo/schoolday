@@ -23,7 +23,7 @@ type RoomHistoryPage={messages:RoomMessage[];messageActions?:boolean;nextBefore?
 type RoomMessage={id:string;senderName:string;own:boolean;text:string;created:number;reactions?:Reaction[]};
 const reactionEmojis=["👍","❤️","😂","😮","😢","🙏","🔥","🎉","😍","👏","😡","💯"];
 type RoomMediaItem={id:string;contentType:string};
-type RoomMediaList={testSendEnabled:boolean;videoSendEnabled:boolean;photos:RoomMediaItem[]};
+type RoomMediaList={testSendEnabled:boolean;videoSendEnabled:boolean;reason?:string;photos:RoomMediaItem[]};
 type DocumentLinkExpiry={monotonic:number;wall:number};
 const documentLinkTimeLeft=(expiry:DocumentLinkExpiry)=>Math.min(expiry.monotonic-performance.now(),expiry.wall-Date.now());
 function RoomMedia({path,token,request,type}:{path:string;token:string;request:Request;type:string}){
@@ -115,10 +115,11 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
   const caption=draft.trim();if(new TextEncoder().encode(caption).length>4000)throw Error('Caption exceeds 4000 UTF-8 bytes.');
   const old=mediaRetry.current;const row:{file:File;id:string;fileId?:string;caption:string}=old?.file===file?old:{file,id:crypto.randomUUID(),caption};mediaRetry.current=row;
   lock.current=true;roomReadVersion.current++;setBusy(true);
-  try{const ready=await request<RoomMediaList>(mediaPath,undefined,token);if(!ready.testSendEnabled||file.type.startsWith('video/')&&!ready.videoSendEnabled)throw Error('Attachment delivery is not enabled for this group.');
+  try{const ready=await request<RoomMediaList>(mediaPath,undefined,token);if(!ready.testSendEnabled){const reasons:Record<string,string>={storage_unavailable:'Private photo storage is unavailable. Retry later.',uploads_disabled:'Photo uploads are paused.',read_only:'You do not have permission to post in this group.',photo_delivery_disabled:'Photo delivery is not enabled for this group.'};throw Error(reasons[ready.reason??'']??'Attachment delivery is unavailable. Retry later.')}if(file.type.startsWith('video/')&&!ready.videoSendEnabled)throw Error('Video delivery is unavailable.');
    if(!row.fileId){const uploaded=await request<{id:string}>('/v1/storage/upload',file,token);row.fileId=uploaded.id}
    const scan=await request<{state:string;scanStatus:string}>('/v1/storage/files/'+row.fileId,undefined,token);
    if(scan.scanStatus==='rejected')throw Error('Attachment rejected by security validation. Select another file.');
+   if(['failed','deleting','deleted'].includes(scan.state))throw Error('Stored attachment unavailable. Cancel and select the photo again.');
    if(scan.state!=='quarantined'||scan.scanStatus!=='clean')throw Error('Awaiting security scan. Retry this attachment later.');
    await request(mediaPath,{id:row.id,fileId:row.fileId,text:row.caption},token);mediaRetry.current=null;setDraft(v=>v.trim()===row.caption?'':v);
    try{const m=await request<RoomMediaList>(mediaPath,undefined,token);setMedia(Array.isArray(m?.photos)?m.photos:[]);const v=await fetchRoomPage();applyRoomPage(v)}catch{setError('Attachment accepted. Refreshing conversation…')}

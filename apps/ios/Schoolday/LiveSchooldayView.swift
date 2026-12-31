@@ -1742,7 +1742,10 @@ private struct LiveInstitutionThread:View {
                                                 }
                                             }else{ProgressView().controlSize(.small).accessibilityLabel("Processing attachment")}
                                         }
-                                        else{Image(systemName:entry.failure != nil ? "exclamationmark.circle":entry.accepted ? "checkmark":"clock").accessibilityLabel(entry.failure ?? (entry.accepted ? "Sent":"Pending"))}
+                                        else{
+                                            Image(systemName:entry.failure != nil ? "exclamationmark.circle":entry.accepted ? "checkmark":"clock").accessibilityHidden(true)
+                                            Text(entry.failure ?? (entry.accepted ? "Sent" : "Pending delivery")).font(.caption2)
+                                        }
                                         if syncingMediaID != entry.id && !entry.accepted{
                                             Button{do{try LiveMediaOutbox.device.remove(entry,token,room.id);mediaQueue=LiveMediaOutbox.device.load(token,room.id)}catch{attachmentError="Could not cancel attachment."}}label:{Image(systemName:"xmark.circle.fill").frame(minWidth:44,minHeight:44)}.accessibilityLabel("Cancel pending attachment").buttonStyle(.plain)
                                         }
@@ -1772,6 +1775,9 @@ private struct LiveInstitutionThread:View {
                     }.padding(6).frame(maxWidth:.infinity).background(Color(red:0.94,green:0.92,blue:0.88))
                 }
                 if !attachmentError.isEmpty{Text(attachmentError).font(.caption).foregroundStyle(.secondary)}
+                if (!attachmentLabel.isEmpty || mediaQueue.contains(where:{!$0.accepted && $0.failure==nil})) && !photoTestEnabled {
+                    Text(online ? photoAvailability : "Offline · queued attachments retry when connected.").font(.caption).foregroundStyle(.secondary)
+                }
                 if cameraSettingsSuggested {
                     Button("Open Camera Settings") {
                         if let url = URL(string: UIApplication.openSettingsURLString) { openCameraSettings(url) }
@@ -1847,15 +1853,15 @@ private struct LiveInstitutionThread:View {
                     guard item.supportedContentTypes.contains(.mpeg4Movie)||item.supportedContentTypes.contains(.quickTimeMovie), RoomAttachmentValidation.valid(bytes,type:type) else{throw LiveError(text:"Choose an MP4 or MOV video.")}
                     previewImage=nil;previewVideo=bytes;previewVideoType=type;attachmentLabel="Video · "+String((bytes.count+1023)/1024)+" KB";attachmentError="";return
                 }
-                guard let data=try await item.loadTransferable(type:Data.self),data.count<=10*1024*1024,
+                guard let data=try await item.loadTransferable(type:Data.self),!data.isEmpty,data.count<=32*1024*1024,
                       let source=CGImageSourceCreateWithData(data as CFData,nil),
                       let thumbnail=CGImageSourceCreateThumbnailAtIndex(source,0,[kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceThumbnailMaxPixelSize:1024,kCGImageSourceCreateThumbnailWithTransform:true] as CFDictionary)
-                else{throw LiveError(text:"Select a supported photo up to 10 MB.")}
+                else{throw LiveError(text:"Select a supported photo up to 32 MB.")}
                 guard !Task.isCancelled,attachmentRevision==revision,!busy,!accessDenied,room.canPost else{return}
                 let image=UIImage(cgImage:thumbnail)
                 guard let bytes=image.jpegData(compressionQuality:0.8),!bytes.isEmpty,bytes.count<=10*1024*1024 else{throw LiveError(text:"Photo is too large.")}
-                previewVideo=nil;previewImage=image;attachmentLabel="Photo · "+String((data.count+1023)/1024)+" KB";attachmentError=""
-            }catch{if !Task.isCancelled,attachmentRevision==revision,!accessDenied,room.canPost{attachmentError="Unable to preview media. Select a photo or video up to 10 MB."}}
+                previewVideo=nil;previewImage=image;attachmentLabel="Photo · "+String((bytes.count+1023)/1024)+" KB";attachmentError=""
+            }catch{if !Task.isCancelled,attachmentRevision==revision,!accessDenied,room.canPost{attachmentError="Unable to preview media. Select a supported photo up to 32 MB or video up to 10 MB."}}
         }
         .fileImporter(isPresented:$showDocuments,allowedContentTypes:[.pdf,.movie]){[revision=documentPickerRevision] result in
             guard let revision,documentPickerRevision==revision,attachmentRevision==revision else{return}
@@ -2014,6 +2020,7 @@ private struct LiveInstitutionThread:View {
                 guard !bytes.isEmpty,bytes.count<=10*1024*1024,let base=liveURL,let url=URL(string:base.absoluteString.trimmingCharacters(in:CharacterSet(charactersIn:"/"))+"/v1/storage/upload") else{throw LiveError(text:"Unable to prepare media.",status:400)}
                 var request=URLRequest(url:url);request.httpMethod="POST";request.timeoutInterval=90
                 request.setValue(entry.type,forHTTPHeaderField:"Content-Type")
+                request.setValue(String(bytes.count),forHTTPHeaderField:"Content-Length")
                 request.setValue(entry.type=="video/quicktime" ? "video.mov":entry.isVideo ? "video.mp4":entry.type=="application/pdf" ? "document.pdf":"photo.jpg",forHTTPHeaderField:"X-Schoolday-Filename")
                 request.setValue("Bearer "+token,forHTTPHeaderField:"Authorization")
                 let observer=MediaUploadObserver(total:bytes.count){progress in
@@ -2040,6 +2047,8 @@ private struct LiveInstitutionThread:View {
             let file:Scan=try await liveRequest("/v1/storage/files/"+fileID,token:token)
             try ensureCurrent()
             if file.scanStatus=="rejected"{throw LiveError(text:"Media rejected by validation.",status:422)}
+            // A failed or deleted storage reservation can never become a delivered photo.
+            if ["failed","deleting","deleted"].contains(file.state){throw LiveError(text:"Stored attachment unavailable.",status:410)}
             guard file.state=="quarantined",file.scanStatus=="clean" else{entry.nextAttempt=Date().addingTimeInterval(15);try persist();return}
             SchooldayLiveActivities.shared.updateExisting(.upload,owner:activityOwner,state:.init(status:"Sending"))
             let _:LiveOK=try await liveRequest(photosPath,["id":entry.id,"fileId":fileID,"text":entry.caption],token:token)
@@ -2047,7 +2056,14 @@ private struct LiveInstitutionThread:View {
             try? await refresh()
         }catch{
             if error is CancellationError || Task.isCancelled || mediaUploadOwner != activityOwner || accessDenied || !room.canPost{return}
-            if let status=(error as? LiveError)?.status,[400,413,415,422].contains(status){entry.failure="Media rejected · remove and select another file"}
+            if let status=(error as? LiveError)?.status,[400,404,410,411,413,415,422].contains(status){
+                switch status {
+                case 404,410: entry.failure="Stored attachment unavailable · cancel and select again"
+                case 411: entry.failure="Upload length was not accepted · cancel and try again"
+                case 413: entry.failure="Photo or storage limit reached · cancel and check storage"
+                default: entry.failure="Media rejected · cancel and select another file"
+                }
+            }
             else{entry.nextAttempt=Date().addingTimeInterval(30)}
             try? persist()
         }

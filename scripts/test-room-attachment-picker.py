@@ -39,5 +39,19 @@ class PickerWiring(unittest.TestCase):
         self.assertIn('Button(enabled=loaded&&!busy&&!attachmentReading&&!pickerOpen&&attachmentBytes!=null',android)
         self.assertIn('require(scan.optString("state")=="quarantined"&&scan.optString("scanStatus")=="clean")',android)
 
+    def test_large_photos_are_normalized_before_upload(self):
+        self.assertIn('data.count<=32*1024*1024',ios)
+        self.assertIn('bytes.count<=10*1024*1024',ios)
+        self.assertIn('val sourceLimit=if(type.startsWith("image/"))32*1024*1024 else 10*1024*1024',android)
+        self.assertIn('require(payload.isNotEmpty()&&payload.size<=10*1024*1024)',android)
+    def test_ios_queue_exposes_readiness_and_terminal_failure(self):
+        section=ios.split('@MainActor private func syncQueuedMedia()',1)[1].split('@MainActor private func acknowledgeText',1)[0]
+        self.assertIn('request.setValue(String(bytes.count),forHTTPHeaderField:"Content-Length")',section)
+        self.assertIn('if ["failed","deleting","deleted"].contains(file.state)',section)
+        self.assertIn('[400,404,410,411,413,415,422].contains(status)',section)
+        self.assertLess(section.index('file.state=="quarantined",file.scanStatus=="clean"'),section.index('liveRequest(photosPath,'))
+        self.assertIn('Text(entry.failure ?? (entry.accepted ? "Sent" : "Pending delivery"))',ios)
+        self.assertIn('Text(online ? photoAvailability',ios)
+
 if __name__=='__main__':
     unittest.main()
