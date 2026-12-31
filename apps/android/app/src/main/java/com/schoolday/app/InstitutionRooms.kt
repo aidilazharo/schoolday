@@ -322,6 +322,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var showSubgroups by remember{mutableStateOf(false)}
     var showMembers by remember{mutableStateOf(false)}
     var chatMenu by remember{mutableStateOf(false)}
+    var showRoomPrivacy by remember(room.id,token){mutableStateOf(false)}
     var attachments by remember{mutableStateOf(false)}
     var activityCreator by remember{mutableStateOf<String?>(null)}
     var unavailable by remember{mutableStateOf<String?>(null)}
@@ -434,6 +435,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     }
     activityCreator?.let{kind->if(kind=="Quiz")RoomQuizCreatorDialog(token,pollsPath,onClose={activityCreator=null},onPublish={payload->LiveTransport.request(pollsPath,payload,token);activityCreator=null;loadPolls()})else ChatActivityCreatorDialog(kind,onPoll={payload->LiveTransport.request(pollsPath,payload,token);activityCreator=null;loadPolls()},onClose={activityCreator=null},onDraft={value->draft=if(draft.isBlank())value else draft+"\n\n"+value;activityCreator=null;attachmentError="Event draft added. RSVP is not available yet."})}
     if(showMembers)CommunityMembersDialog(room.id,token){showMembers=false}
+    if(showRoomPrivacy)AlertDialog(onDismissRequest={showRoomPrivacy=false},title={Text("Room privacy")},text={Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.")},confirmButton={TextButton(onClick={showRoomPrivacy=false}){Text("Close")}})
     val path="/v1/rooms/"+room.id+"/messages"
     var profileMessage by remember(room.id,token){mutableStateOf<String?>(null)}
     var actionsReady by remember(room.id,token){mutableStateOf(false)}
@@ -476,7 +478,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     if(safetyOpen)RoomSafety(room,token,visibleMessages){safetyOpen=false}
     val listState=rememberLazyListState()
     var initialScroll by remember{mutableStateOf(true)}
-    LaunchedEffect(messages.lastOrNull()?.id,profileMessage,showSubgroups){if(profileMessage==null&&!showSubgroups&&visibleMessages.isNotEmpty()&&messageSearch.isBlank()&&(initialScroll||visibleMessages.last().own)){listState.scrollToItem(visibleMessages.lastIndex+1);initialScroll=false}}
+    LaunchedEffect(messages.lastOrNull()?.id,profileMessage,showSubgroups){if(profileMessage==null&&!showSubgroups&&visibleMessages.isNotEmpty()&&messageSearch.isBlank()&&(initialScroll||visibleMessages.last().own)){listState.scrollToItem(visibleMessages.lastIndex);initialScroll=false}}
     val viewedMessage=profileMessage
     if(viewedMessage!=null){
         androidx.activity.compose.BackHandler{profileMessage=null}
@@ -504,6 +506,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Groups")},onClick={chatMenu=false;showSubgroups=true})
                     if(room.id.startsWith("community-"))DropdownMenuItem(text={Text("Members & admins")},onClick={chatMenu=false;showMembers=true})
                     if(loaded&&!room.id.startsWith("community-"))DropdownMenuItem(text={Text("Room safety")},onClick={chatMenu=false;safetyOpen=true})
+                    DropdownMenuItem(text={Text("Room privacy")},onClick={chatMenu=false;showRoomPrivacy=true})
                     DropdownMenuItem(text={Text("Search messages")},onClick={chatMenu=false;showMessageSearch=!showMessageSearch;if(!showMessageSearch)messageSearch=""})
                     DropdownMenuItem(text={Text("Mute notifications")},onClick={chatMenu=false;unavailable="Mute notifications"})
                 }
@@ -513,7 +516,6 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         if(showMessageSearch)OutlinedTextField(messageSearch,{messageSearch=it},label={Text("Search recent messages")},singleLine=true,modifier=Modifier.fillMaxWidth().padding(8.dp),trailingIcon={ChatTool("close","Close search",onClick={showMessageSearch=false;messageSearch=""})})
         if(hidden.isNotEmpty())TextButton(onClick={hidden=emptySet()}){Text("Restore hidden messages")}
         LazyColumn(Modifier.weight(1f).fillMaxWidth(),state=listState,contentPadding=PaddingValues(10.dp),verticalArrangement=Arrangement.spacedBy(6.dp)){
-            item{Surface(color=MaterialTheme.colorScheme.tertiaryContainer,contentColor=MaterialTheme.colorScheme.onTertiaryContainer,shape=RoundedCornerShape(10.dp),modifier=Modifier.fillMaxWidth()){Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.",modifier=Modifier.padding(10.dp),style=MaterialTheme.typography.labelSmall,color=MaterialTheme.colorScheme.onTertiaryContainer)}}
             if(loaded&&messages.isEmpty())item{Text("No messages yet.")}
             items(visibleMessages,key={it.id}){m->Column{val index=visibleMessages.indexOf(m);val format=java.text.DateFormat.getDateInstance(java.text.DateFormat.MEDIUM);val day=format.format(java.util.Date(m.created));if(index==0||day!=format.format(java.util.Date(visibleMessages[index-1].created))){Box(Modifier.fillMaxWidth().padding(vertical=4.dp),contentAlignment=Alignment.Center){Surface(color=MaterialTheme.colorScheme.surface,shape=RoundedCornerShape(12.dp)){Text(day,modifier=Modifier.padding(horizontal=12.dp,vertical=5.dp),style=MaterialTheme.typography.labelSmall)}}};Row(Modifier.fillMaxWidth(),horizontalArrangement=if(m.own)Arrangement.End else Arrangement.Start,verticalAlignment=Alignment.Bottom){
                 if(!m.own){

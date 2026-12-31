@@ -88,6 +88,15 @@ export function InstitutionRoomList({rooms,selected,search,onSelect,onDiscover}:
  {onDiscover&&search.trim()&&rooms.filter(r=>r.id.startsWith('community-')).map(r=>
   <button type="button" className="live-group-discovery" key={'discover-'+r.id} onClick={()=>onDiscover(r,search.trim())}>Search groups in {r.institutionName}</button>)}</>;
 }
+// Keep the accurate room privacy disclosure accessible without occupying the message timeline.
+export function RoomPrivacyInfo(){
+ const dialog=useRef<HTMLDialogElement>(null);
+ return <><button type="button" onClick={()=>dialog.current?.showModal()}>Room privacy</button>
+ <dialog ref={dialog} aria-label="Room privacy" style={{maxWidth:'min(92vw, 28rem)',padding:20,borderRadius:16}}>
+  <h2>Room privacy</h2><p>Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</p>
+  <button type="button" onClick={()=>dialog.current?.close()}>Close</button>
+ </dialog></>;
+}
 export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;token:string;request:Request;onChat:(id:string)=>Promise<void>}){
  const [messageSearch,setMessageSearch]=useState(''),[hidden,setHidden]=useState<string[]>([]),[actionMessage,setActionMessage]=useState<RoomMessage|null>(null);
  const [removedNoticeIds,setRemovedNoticeIds]=useState<string[]>([]);
@@ -259,7 +268,7 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
  }
  function reply(m:RoomMessage){setDraft(v=>'> '+m.senderName.slice(0,100)+': '+m.text.slice(0,350).replace(/\n/g,' ')+'\n\n'+v);setActionMessage(null)}
  if(profileMessage)return <section className="schoolday-public-profile-page"><button type="button" className="schoolday-profile-back" onClick={()=>{setProfileMessage(null);setProfile(null)}}>‹ Back to chat</button><h2>Public profile</h2>{profile?<PublicProfileContent name={profile.fullName} rank={profile.rank} points={profile.points} visible={profile.publicProfile} friendActions={friendControls}/>:<p role="status">{profileStatus}</p>}</section>;
- return <><div className="schoolday-thread-tools">{loaded&&!room.id.startsWith("community-")&&<RoomSafety key={JSON.stringify([room.id,room.role])} room={room} messages={visibleMessages} request={request} token={token}/>}<input type="search" aria-label="Search recent messages" placeholder="Search recent messages" value={messageSearch} maxLength={160} onChange={e=>changeRoomSearch(e.target.value)} aria-describedby="room-search-scope"/><button type="button" disabled={busy||!messageSearch.trim()||roomQuery===messageSearch.trim()} onClick={searchWholeRoom}>Search entire room</button><small id="room-search-scope">{roomQuery===null?'Matching loaded messages':'Searching room history'}</small>{hidden.length>0&&<button type="button" onClick={()=>setHidden([])}>Restore hidden</button>}</div><div className="live-room-notice">Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.</div>{room.classNoticeCandidate===true&&<PinnedClassNotice roomId={room.id} token={token} request={request} visible={loaded} suppressedIds={[...hidden,...removedNoticeIds]}/>}<div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
+ return <><div className="schoolday-thread-tools">{loaded&&!room.id.startsWith("community-")&&<RoomSafety key={JSON.stringify([room.id,room.role])} room={room} messages={visibleMessages} request={request} token={token}/>}<input type="search" aria-label="Search recent messages" placeholder="Search recent messages" value={messageSearch} maxLength={160} onChange={e=>changeRoomSearch(e.target.value)} aria-describedby="room-search-scope"/><button type="button" disabled={busy||!messageSearch.trim()||roomQuery===messageSearch.trim()} onClick={searchWholeRoom}>Search entire room</button><small id="room-search-scope">{roomQuery===null?'Matching loaded messages':'Searching room history'}</small>{hidden.length>0&&<button type="button" onClick={()=>setHidden([])}>Restore hidden</button>}</div>{room.classNoticeCandidate===true&&<PinnedClassNotice roomId={room.id} token={token} request={request} visible={loaded} suppressedIds={[...hidden,...removedNoticeIds]}/>}<div ref={thread} className="live-chat-thread schoolday-room-thread" aria-live="polite">
  {error&&<p role="status">{error}</p>}{pollError&&<p role="status">{pollError}</p>}
  {loaded&&!messages.length&&<p className="live-thread-empty">No messages yet.</p>}
  {messageSearch&&loaded&&!visibleMessages.length&&<p className="live-thread-empty">{roomQuery===null?'No matching recent messages.':'No matching room messages.'}</p>}

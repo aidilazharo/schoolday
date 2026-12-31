@@ -1541,6 +1541,7 @@ private struct LiveInstitutionThread:View {
     @State private var showSubgroups=false
     @State private var showMembers=false
     @State private var showSafety=false
+    @State private var showRoomPrivacy=false
     @State private var unavailable=""
     @State private var showUnavailable=false
     @Environment(\.openURL) private var openCameraSettings
@@ -1660,6 +1661,7 @@ private struct LiveInstitutionThread:View {
                     if room.id.hasPrefix("community-"){Button("Groups",systemImage:"person.3"){showSubgroups=true}}
                     if room.id.hasPrefix("community-"){Button("Members & admins",systemImage:"person.2"){showMembers=true}}
                     if loaded && !room.id.hasPrefix("community-"){Button("Room safety",systemImage:"shield"){showSafety=true}}
+                    Button("Room privacy",systemImage:"info.circle"){showRoomPrivacy=true}
                     Button("Search messages",systemImage:"magnifyingglass"){showMessageSearch.toggle();if !showMessageSearch{messageSearch=""}}
                     Button("Mute notifications",systemImage:"bell.slash"){placeholder("Mute notifications")}
                 }label:{Image(systemName:"ellipsis").rotationEffect(.degrees(90)).frame(width:44,height:44)}.accessibilityLabel("Chat menu")
@@ -1680,9 +1682,6 @@ private struct LiveInstitutionThread:View {
             ScrollViewReader{proxy in
                 ScrollView{
                     LazyVStack(spacing:7){
-                        Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.")
-                            .font(.caption).foregroundStyle(Color(white:0.20)).multilineTextAlignment(.center).padding(9)
-                            .background(Color(red:1,green:0.96,blue:0.83),in:RoundedRectangle(cornerRadius:10)).padding(.horizontal,12)
                         if loaded && online && messages.isEmpty { Text("No messages yet.").foregroundStyle(.secondary).padding() }
                         if !loaded && status.isEmpty {ProgressView("Loading conversation…").padding()}
                         if !messageSearch.isEmpty && visibleMessages.isEmpty{Text("No matching recent messages.").font(.caption).foregroundStyle(.secondary)}
@@ -1817,8 +1816,9 @@ private struct LiveInstitutionThread:View {
         }
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
-        .onChange(of: token){ _, _ in showSafety=false; cancelAttachmentPickers(); retireMediaProgress() }
-        .onChange(of: room.id){ _, _ in showSafety=false; cancelAttachmentPickers(); retireMediaProgress() }
+        .alert("Room privacy",isPresented:$showRoomPrivacy){Button("Close",role:.cancel){}} message:{Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.")}
+        .onChange(of: token){ _, _ in showSafety=false; showRoomPrivacy=false; cancelAttachmentPickers(); retireMediaProgress() }
+        .onChange(of: room.id){ _, _ in showSafety=false; showRoomPrivacy=false; cancelAttachmentPickers(); retireMediaProgress() }
         .sheet(isPresented:$showSafety){RoomSafetyView(room:room,token:token,messages:visibleMessages).id(room.id+room.role)}
         .onDisappear { cancelAttachmentPickers(); retireMediaProgress() }
         .onChange(of: room.canPost) { _, allowed in if !allowed { cancelAttachmentPickers(); retireMediaProgress() } }
