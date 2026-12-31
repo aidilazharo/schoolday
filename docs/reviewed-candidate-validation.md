@@ -75,6 +75,16 @@ file is pinned by both before and after Git blob IDs. It also requires an
 isolated current review commit, candidate parent identity, a 60,000-character
 base64 pack, a limited object/file inventory and bounded UTF-8 source. This
 explicit review route is not an escape hatch for unattended proposals.
+
+The only binary exception is the independently reviewed SD-089 iOS app icon at
+`apps/ios/Schoolday/Assets.xcassets/AppIcon.appiconset/AppIcon.png`. Its exact
+SHA-256 and byte count are pinned in the trusted verifier; its PNG header must be
+opaque 1024 × 1024 RGB with only the expected IHDR, IDAT, and IEND chunks.
+Preparation, dispatch, and receipt reconstruction check the same constraints.
+An unapproved byte or another binary remains rejected. Changing this exact pin
+requires a separate trusted review; it cannot be changed by an application
+candidate. The SHA-1 Git object identity, file mode, task scope, and all required
+checks still apply.
 There is deliberately no automatic review approval or receipt-generation step in the local AI runner. The trusted workflow's test selection must be reviewed as required
 development CI evolves; never substitute it for the exact-main publishing
 workflow identities.

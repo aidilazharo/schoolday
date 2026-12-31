@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Detached, exact reviewed candidate validation. Never authorizes integration."""
 import base64
+import hashlib
+import struct
+import zlib
 import json
 import os
 from pathlib import Path
@@ -16,6 +19,13 @@ MAX_PACK_B64 = 60_000
 MAX_FILES = 48
 MAX_BYTES = 2 * 1024 * 1024
 REVIEW_DIR = ".memory/candidate-reviews/"
+# Restricted exact branding asset. No other binary is reviewable.
+# The exact approved SHA-256 and byte count are deliberately pinned.
+ICON_TASK = "SD-089"
+ICON_PATH = "apps/ios/Schoolday/Assets.xcassets/AppIcon.appiconset/AppIcon.png"
+ICON_SHA256 = "6061137812dd570a520c4375767bf88241527aef037e7689650922ca6e40d5ff"
+ICON_BYTES = 39285
+ICON_MAX_BYTES = 64 * 1024
 # Only these existing workflow definitions may be reviewed as data. The executing
 # review workflow, its verifier and acceptance contracts cannot be changed.
 WORKFLOWS = {
@@ -71,7 +81,47 @@ def entry(revision, path):
     return {"mode": mode, "blob": blob}
 
 
-def changes(base, candidate):
+def validate_reviewed_bytes(task, path, raw):
+    if path != ICON_PATH:
+        if b"\0" in raw:
+            raise ValueError("Binary candidate file")
+        raw.decode("utf-8")
+        return
+    if (task != ICON_TASK or len(raw) != ICON_BYTES or len(raw) > ICON_MAX_BYTES
+            or hashlib.sha256(raw).hexdigest() != ICON_SHA256
+            or not raw.startswith(b"\x89PNG\r\n\x1a\n")):
+        raise ValueError("Unapproved iOS icon bytes")
+    # The approved generator emits only IHDR, IDAT, IEND. Enforce bounds,
+    # CRCs, 8-bit truecolour (no alpha or tRNS), and no trailing bytes.
+    pos = 8
+    chunks = []
+    while pos < len(raw):
+        if len(raw) - pos < 12:
+            raise ValueError("Incomplete PNG chunk")
+        length = int.from_bytes(raw[pos:pos+4], "big")
+        end = pos + 12 + length
+        if end > len(raw):
+            raise ValueError("PNG chunk exceeds file bounds")
+        kind = raw[pos+4:pos+8]
+        data = raw[pos+8:end-4]
+        if zlib.crc32(kind + data) != int.from_bytes(raw[end-4:end], "big"):
+            raise ValueError("PNG chunk checksum mismatch")
+        if kind == b"IHDR" and (length != 13 or struct.unpack(">IIBBBBB", data)
+                                 != (1024, 1024, 8, 2, 0, 0, 0)):
+            raise ValueError("Icon is not opaque 1024x1024 RGB")
+        if kind == b"IDAT" and not length:
+            raise ValueError("Empty PNG image data")
+        if kind == b"IEND" and length:
+            raise ValueError("Invalid PNG end")
+        chunks.append(kind)
+        # This exact pinned file uses a single compressed data chunk.
+        if chunks != [b"IHDR", b"IDAT", b"IEND"][:len(chunks)]:
+            raise ValueError("Unexpected PNG chunks")
+        pos = end
+    if chunks != [b"IHDR", b"IDAT", b"IEND"]:
+        raise ValueError("Incomplete PNG")
+
+def changes(base, candidate, task=None):
     rows = git("diff-tree", "--no-commit-id", "-r", "--no-renames", "--name-status", "-z", base, candidate).split(b"\0")
     if rows[-1] != b"" or (len(rows)-1) % 2 or not 1 <= (len(rows)-1)//2 <= MAX_FILES:
         raise ValueError("Invalid changed-file inventory")
@@ -90,9 +140,7 @@ def changes(base, candidate):
         if size > MAX_BYTES:
             raise ValueError("Reviewed files exceed size limit")
         raw = git("cat-file", "blob", after["blob"])
-        if b"\0" in raw:
-            raise ValueError("Binary candidate file")
-        raw.decode("utf-8")
+        validate_reviewed_bytes(task, path, raw)
         result[path] = {"before": before, "after": after}
     git("diff", "--check", base, candidate)
     return result
@@ -113,7 +161,7 @@ def prepare(task, base, candidate):
     if not TASK.fullmatch(task) or not SHA.fullmatch(base) or not SHA.fullmatch(candidate) or parent(candidate) != base:
         raise ValueError("Invalid review identity")
     task_present(base, task)
-    return {"schema": 1, "taskId": task, "reviewedBase": base, "changes": changes(base, candidate)}
+    return {"schema": 1, "taskId": task, "reviewedBase": base, "changes": changes(base, candidate, task)}
 
 
 def read_review(task, base):
@@ -151,7 +199,7 @@ def verify(task, base, candidate, encoded, event_sha, event_ref):
     git("index-pack", "--stdin", "--fix-thin", "--strict", data=pack)
     if git("cat-file", "-t", candidate).strip() != b"commit" or parent(candidate) != base:
         raise ValueError("Candidate must be an exact child of review commit")
-    if changes(base, candidate) != review["changes"]:
+    if changes(base, candidate, task) != review["changes"]:
         raise ValueError("Candidate does not exactly match the reviewed patch")
     git("checkout", "--detach", candidate)
     if git("rev-parse", "HEAD").decode().strip() != candidate or git("status", "--porcelain"):
@@ -231,16 +279,16 @@ def reconstruct_receipt(base, fetch_blob):
                 raise ValueError("Invalid reviewed file identities")
             raw = fetch_blob(after["blob"], MAX_BYTES - size)
             size += len(raw)
-            if size > MAX_BYTES or b"\0" in raw:
+            if size > MAX_BYTES:
                 raise ValueError("Invalid reviewed source")
-            raw.decode("utf-8")
+            validate_reviewed_bytes(task, path, raw)
             found = git("hash-object", "-w", "--stdin", data=raw).decode().strip()
             if found != after["blob"]:
                 raise ValueError("Blob bytes do not match approved hash")
             git("update-index", "--add", "--cacheinfo", after["mode"], found, path, env=env)
         tree = git("write-tree", env=env).decode().strip()
     candidate = canonical_commit(base, tree)
-    if changes(base, candidate) != reviewed:
+    if changes(base, candidate, task) != reviewed:
         raise ValueError("Reconstruction differs from exact review")
     return task, candidate
 

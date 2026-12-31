@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
 """Regression tests for the separate reviewed exact-candidate transport."""
 import base64
+import hashlib
+import struct
+import zlib
 import copy
 import importlib.util
 import json
@@ -276,6 +279,71 @@ class ReviewChecks(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.receipt_reconstruction(altered=True)
 
+
+
+class RestrictedIconChecks(unittest.TestCase):
+    def setUp(self):
+        spec = importlib.util.spec_from_file_location("restricted_icon", VERIFY)
+        self.verifier = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(self.verifier)
+
+    @staticmethod
+    def chunk(kind, data):
+        return (len(data).to_bytes(4, "big") + kind + data
+                + zlib.crc32(kind + data).to_bytes(4, "big"))
+
+    def png(self, width=1024, height=1024, colour=2, extra=b""):
+        return (b"\x89PNG\r\n\x1a\n"
+                + self.chunk(b"IHDR", struct.pack(">IIBBBBB", width, height, 8, colour, 0, 0, 0))
+                + self.chunk(b"IDAT", zlib.compress((b"\0" * 3073) * 1024))
+                + extra + self.chunk(b"IEND", b""))
+
+    def validate_fixture(self, raw, task="SD-089", path=None):
+        v = self.verifier
+        with mock.patch.object(v, "ICON_SHA256", hashlib.sha256(raw).hexdigest()), \
+                mock.patch.object(v, "ICON_BYTES", len(raw)):
+            v.validate_reviewed_bytes(task, path or v.ICON_PATH, raw)
+
+    def test_pinned_png_shape_accepted(self):
+        self.validate_fixture(self.png())
+
+    def test_no_other_task_or_path_can_use_binary(self):
+        png = self.png()
+        for task, path in (("SD-039", self.verifier.ICON_PATH),
+                           ("SD-089", "apps/ios/Schoolday/other.png"),
+                           ("SD-089", "apps/app/src/replacement.ts")):
+            with self.subTest(task=task, path=path), self.assertRaises(ValueError):
+                self.validate_fixture(png, task, path)
+
+    def test_hash_and_length_pins_fail_closed(self):
+        v = self.verifier
+        raw = self.png()
+        with self.assertRaises(ValueError):
+            v.validate_reviewed_bytes(v.ICON_TASK, v.ICON_PATH, raw)
+        with mock.patch.object(v, "ICON_SHA256", hashlib.sha256(raw).hexdigest()), \
+                mock.patch.object(v, "ICON_BYTES", len(raw)):
+            altered = raw[:-1] + bytes([raw[-1] ^ 1])
+            for candidate in (altered, raw + b"X", raw[:-1]):
+                with self.assertRaises(ValueError):
+                    v.validate_reviewed_bytes(v.ICON_TASK, v.ICON_PATH, candidate)
+
+    def test_bad_png_cannot_pass_format_checks_even_if_hash_is_pinned(self):
+        cases = [self.png(width=512), self.png(height=512), self.png(colour=6),
+                 self.png(extra=self.chunk(b"tRNS", b"bad")), self.png() + b"trailing",
+                 self.png()[:-1], b"not a png", b"X" * 65537]
+        bad_crc = bytearray(self.png())
+        bad_crc[29] ^= 1
+        cases.append(bytes(bad_crc))
+        for raw in cases:
+            with self.subTest(size=len(raw)), self.assertRaises(ValueError):
+                self.validate_fixture(raw)
+
+    def test_ordinary_utf8_and_binary_rejection_unchanged(self):
+        v = self.verifier
+        v.validate_reviewed_bytes("SD-039", "apps/app/src/Example.ts", "export const text = '✓';".encode())
+        for raw in (b"\0", b"\xff"):
+            with self.assertRaises(ValueError):
+                v.validate_reviewed_bytes("SD-039", "apps/app/src/Example.ts", raw)
 
 
 SPEC = importlib.util.spec_from_file_location("review_check", VERIFY.with_name("check-reviewed-candidate.py"))
