@@ -1,0 +1,95 @@
+{
+  "schema": 1,
+  "taskId": "SD-054",
+  "reviewedBase": "f623a5ef2685aba2a35e91ed243b38c1bbb2766f",
+  "changes": {
+    "apps/android/app/src/main/java/com/schoolday/app/InstitutionRooms.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "51f87718f26f8b75a86f93727ba01dbf553dc766"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "3264592b05604c10e6fd4c5bbd6ad391c4ef7072"
+      }
+    },
+    "apps/app/scripts/check-room-photo-normalization.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "b12247afb3a8cee8c8566dd7d7157edc9f982448"
+      }
+    },
+    "apps/app/scripts/responsive-check.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "cf80b31412489213e948500ff3bf8b99a47892a6"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "10558082947c85fe15b3d6e9f8c4d417444d5dc1"
+      }
+    },
+    "apps/app/scripts/test-room-photo-normalization.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "8a6eabcd9359f627576739dfb03e1a173e45e76b"
+      }
+    },
+    "apps/app/src/ChatChrome.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "b03b4f245d5d0e953eeeb6a6956a692dcf339f28"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "916d1f6e49a88f85b7da428e09471e92ecc9bc6e"
+      }
+    },
+    "apps/app/src/InstitutionRooms.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "57796da7591e124af9002005b40304775b2a09e6"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "ec4303d1eafbbedad1d29101845fbf48ba5fa80f"
+      }
+    },
+    "apps/app/src/roomPhoto.ts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "eba23e1c9d54fb6c7abfa27dcce91a05b4c9fb31"
+      }
+    },
+    "apps/app/tests/room-photo-normalization.test.mts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "3a70bc0bb7eb3e0ed76f2455fb161f407774a4ac"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "cf947824a08987760fb06faf9f28239d1e6f49a7"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "22cedfc5298211c356f8cec1a0159938668f9381"
+      }
+    },
+    "scripts/test-room-attachment-picker.py": {
+      "before": {
+        "mode": "100644",
+        "blob": "c994e66af1a213dc64ed469b317c5c6a81fc3ad2"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c5e1d80872da08b3fd11ac02efadd58800835fa1"
+      }
+    }
+  }
+}
