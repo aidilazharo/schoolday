@@ -1,0 +1,38 @@
+{
+  "schema": 1,
+  "taskId": "SD-044",
+  "reviewedBase": "7e5fbe04ce66ef27b20f0df73fdc8f9f20d19221",
+  "changes": {
+    "apps/ios/Schoolday/ApplePurchaseAccess.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "bcc17364c4a2e612d30e746dd61db8a8215b463c"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "000e8e05e5de32f187b68d5e6ae063359345f7f4"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "dce9cf70781a859713a0fa6e665f2e11e33102e6"
+      }
+    },
+    "apps/ios/SchooldayTests/ApplePurchaseAccessTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "7a7dcc3156a32332d516604977465d834f5a5895"
+      }
+    },
+    "docs/sd-044-apple-purchase-readiness.md": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "78d800ab67010f5ca2ae70c60e9deec1180676c3"
+      }
+    }
+  }
+}
