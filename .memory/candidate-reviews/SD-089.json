@@ -1,76 +1,87 @@
 {
   "schema": 1,
   "taskId": "SD-089",
-  "reviewedBase": "9aabc2cf872284126245e1d4ce32597fbe998676",
+  "reviewedBase": "f41e8ef13523b67cbf1137f3897afa2087611dde",
   "changes": {
-    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+    "apps/android/app/src/main/java/com/schoolday/app/InstitutionRooms.kt": {
       "before": {
         "mode": "100644",
-        "blob": "b3504521aae8449ca3a9cf1786aaa63e83193088"
+        "blob": "3264592b05604c10e6fd4c5bbd6ad391c4ef7072"
       },
       "after": {
         "mode": "100644",
-        "blob": "302f23faf1ad64f11412133d41cd9c1a576627a2"
+        "blob": "65e0468a1dfff83c2d24e838bdbef813cb0b8c0b"
       }
     },
-    "apps/app/scripts/responsive-check.mjs": {
+    "apps/app/scripts/check-room-privacy.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "c0a74f5ac13956fa6bc8441c0e82037b07d5665a"
+      }
+    },
+    "apps/app/src/InstitutionRooms.tsx": {
       "before": {
         "mode": "100644",
-        "blob": "405849b797406efa7bb484fa002a33e4ad904c4c"
+        "blob": "ec4303d1eafbbedad1d29101845fbf48ba5fa80f"
       },
       "after": {
         "mode": "100644",
-        "blob": "1b88405a4d76f1a143ea67ba0d5acff08908a967"
+        "blob": "31e3bf0cd2e4f24ef574870adee1af486ff68f37"
       }
     },
     "apps/app/src/LiveApp.tsx": {
       "before": {
         "mode": "100644",
-        "blob": "ddbc9a9abf73d5084a8f08f30547e2f9e27993ad"
+        "blob": "2c9d71d35c39d0f1904c097f6be43edeca6ab349"
       },
       "after": {
         "mode": "100644",
-        "blob": "e7145c0b3f9d9388b64f3fff0a1899db24d7e00f"
+        "blob": "60ae2812ffc0bae139508005d76ca21606d9fecd"
       }
     },
-    "apps/app/src/live.css": {
+    "apps/ios/Schoolday/Assets.xcassets/AppIcon.appiconset/AppIcon.png": {
       "before": {
         "mode": "100644",
-        "blob": "17896c36ffb87c37217b27fa589c14bd3c52c07c"
+        "blob": "b76636fa07d36991bc7f5bbd2abe834b1e4bf314"
       },
       "after": {
         "mode": "100644",
-        "blob": "26aaa75a2e2aeabf561665ec046d8af95a239881"
-      }
-    },
-    "apps/app/tests/registration-layout.test.mts": {
-      "before": {
-        "mode": "100644",
-        "blob": "51210f0b2ccc1ed0625d0f4c02da4da36355216a"
-      },
-      "after": {
-        "mode": "100644",
-        "blob": "6bc7df809e207bc5ad13b4326a62fc63da7cbccb"
+        "blob": "e59b2949f2612a2be2f19532423bfbb0aa438861"
       }
     },
     "apps/ios/Schoolday/LiveSchooldayView.swift": {
       "before": {
         "mode": "100644",
-        "blob": "c797e57861879d09accca85afd8c4a91cfb1ed2b"
+        "blob": "22cedfc5298211c356f8cec1a0159938668f9381"
       },
       "after": {
         "mode": "100644",
-        "blob": "a4f9d9d27dd1d5e3aefdc60e7fd8b939ff315b8b"
+        "blob": "000e8e05e5de32f187b68d5e6ae063359345f7f4"
       }
     },
-    "scripts/test-android-optimized-release.sh": {
+    "scripts/generate-app-icon.py": {
       "before": {
         "mode": "100644",
-        "blob": "22081e1aac6a9c4379ad1683d35c4d4580b62d31"
+        "blob": "1bbfe0dc29451641944ff6173e2e1e3545c3c619"
       },
       "after": {
         "mode": "100644",
-        "blob": "ef034c98dfb0532c6d771f424116e99ef7f262c1"
+        "blob": "9dfb88f66229338c32737e3b08e4d442045ae858"
+      }
+    },
+    "scripts/test-app-icon.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "82994af645858d83f05e8d6de0518534c0b56b24"
+      }
+    },
+    "scripts/test-room-privacy-disclosure.py": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "7b79f4319bd855d34368233b38478762ac0d9e87"
       }
     }
   }
