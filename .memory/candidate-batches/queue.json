@@ -1,0 +1,387 @@
+{
+  "schema": 1,
+  "reviewedBase": "4c29dc570f83322506dc44bf1893ad034d8dee1c",
+  "slots": [
+    {
+      "schema": 1,
+      "taskId": "SD-017",
+      "reviewedBase": "4c29dc570f83322506dc44bf1893ad034d8dee1c",
+      "changes": {
+        "apps/android/app/src/main/java/com/schoolday/app/InstitutionRooms.kt": {
+          "before": {
+            "mode": "100644",
+            "blob": "65e0468a1dfff83c2d24e838bdbef813cb0b8c0b"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "b58ad8ab1aa924ae668861ad9fb00e93a335fd7b"
+          }
+        },
+        "apps/android/app/src/main/java/com/schoolday/app/RoomHistoryFence.kt": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "a01fb78ebfde67fcf08c4faf35516b06e1a275cf"
+          }
+        },
+        "apps/android/app/src/test/java/com/schoolday/app/RoomHistoryFenceTest.kt": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "8add6b9f76b1e766da267fe32c0464a553d2d3a1"
+          }
+        },
+        "apps/api/src/accounts.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "a626cec4e5c632baf5a062cd4af7e3b4d17ef17c"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "226abc64a3c2737a75202a61bcbcf75e05ae96c9"
+          }
+        },
+        "apps/api/src/joined-room-metadata.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "009b1a33ed610cf978b2441d1f5f58624928257b"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "b510a165534eabef46bace3559f0f348074302e6"
+          }
+        },
+        "apps/api/src/room-message-actions.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "ad6778921b87528aba668145dc77c3f8cb62f460"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "7b21adc7953d6ae920489803fc274cc1f519712a"
+          }
+        },
+        "apps/api/tests/joined-room-metadata.test.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "ea8eacf4a586e4a09022e5bf4b312081cd663a94"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "a787bc5f152dabc68a9c20935916d1dd5ac8fbe5"
+          }
+        },
+        "apps/api/tests/room-text-session.test.mjs": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "b8f56818d84321c609f0b6259be21ac08e334ba2"
+          }
+        },
+        "apps/app/scripts/check-document-link-expiry.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "863ff38bae68f385a64a81eea039641371238512"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "2cb24a2faeb0e47e67140b2a8c1d21b5ca518acd"
+          }
+        },
+        "apps/app/scripts/check-poll-create-retry.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "585555e4fd4f3f31ad3065d5dc127964323dfc02"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "fd18dc44fb20150e7f7b455aa310f834c98fbf26"
+          }
+        },
+        "apps/app/scripts/check-private-chat-window.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "4c71be1195e7f35155faaa0820ac8b1ea1c8119e"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "605d97f6936cff78f9bee9731af2fdcab3828b32"
+          }
+        },
+        "apps/app/scripts/check-room-message-ack.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "788398f5af10f155b94b30a39ca61e12a478ee9c"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "1b55c90da1b9dc06b3c1b943119dc940e5687c96"
+          }
+        },
+        "apps/app/scripts/check-room-poll-refresh.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "27fd033ecbee06b334ed6864889ed5b391b02894"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "e5411d9c2c2aa028b180535e56f29b80bbe58889"
+          }
+        },
+        "apps/app/scripts/check-room-privacy.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "c0a74f5ac13956fa6bc8441c0e82037b07d5665a"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "5af0727e83173350f3b475571cda651a9ac08714"
+          }
+        },
+        "apps/app/scripts/check-room-safety.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "8d3e6d9b6b4cca94d928796d73b5d35aedcaf21b"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "a71803b032891c9044890933cd3ee0dde7f69dd4"
+          }
+        },
+        "apps/app/src/InstitutionRooms.tsx": {
+          "before": {
+            "mode": "100644",
+            "blob": "31e3bf0cd2e4f24ef574870adee1af486ff68f37"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "5ca98d4ec6ea5a21335ac6de445ca0e7b2ba0318"
+          }
+        },
+        "apps/app/src/LiveApp.tsx": {
+          "before": {
+            "mode": "100644",
+            "blob": "fb242e772a6d996ce52a1fd548da03fd74ac5208"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "c1e5f1fb1654b33b157fc2002dc4736d728317d9"
+          }
+        },
+        "apps/ios/Schoolday/LiveSchooldayView.swift": {
+          "before": {
+            "mode": "100644",
+            "blob": "3e76956d05c665eace07171a6581021f8f275c15"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "7662396660d93430b08a71d2353d35884aad72a5"
+          }
+        },
+        "apps/ios/Schoolday/RoomHistoryFence.swift": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "065fd3ba7278fc9c17e6fee23dac466476046f4f"
+          }
+        },
+        "apps/ios/SchooldayTests/RoomHistoryFenceTests.swift": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "7343efb7a63755c0c31f139d03bdd49792dfddcb"
+          }
+        },
+        "docs/sd-017-room-text-session.md": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "d3b20be2d97b027d5418a56972f1429b34be4787"
+          }
+        }
+      }
+    },
+    {
+      "schema": 1,
+      "taskId": "SD-023",
+      "reviewedBase": "4c29dc570f83322506dc44bf1893ad034d8dee1c",
+      "changes": {
+        "apps/api/src/activity-games.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "a9a058781d07057cfabf9d8ff5b955b674bdf1e6"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "0e4ffc1f074588c2bcd1bf273d91bba41a001e7b"
+          }
+        },
+        "apps/api/src/awards.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "3a164a8ec668c58f5730010827b699eb0dce6261"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "b0bdaeec3bdb8509d14874465468377ab4ef3ea3"
+          }
+        },
+        "apps/api/tests/activity-games-cutover.test.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "265b56bf3eaf4375ef0a389ef0804186c891c538"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "21d1c5ab195e4176b799f6d2441fd0d17ba267da"
+          }
+        },
+        "apps/api/tests/activity-ledger-session.test.mjs": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "1dd8b02446f1ad18c520e1f807d518cf8b3c924a"
+          }
+        },
+        "apps/app/scripts/check-activity-ledger-scope.mjs": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "a131cbd5801bf2036630544a6a3b065b6e03eed4"
+          }
+        },
+        "apps/app/src/LiveApp.tsx": {
+          "before": {
+            "mode": "100644",
+            "blob": "fb242e772a6d996ce52a1fd548da03fd74ac5208"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "2926beba3f58f5f342a8dd8fd8d8a3cfdc2e67a9"
+          }
+        },
+        "apps/app/src/LiveAwards.tsx": {
+          "before": {
+            "mode": "100644",
+            "blob": "59be63f29c07d41ec625549de1e83ce1dee09c83"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "c5de1af34c4216e5a0f085b388306dd301371f65"
+          }
+        },
+        "apps/app/src/LiveTicTacToe.tsx": {
+          "before": {
+            "mode": "100644",
+            "blob": "3532ec301bfb2a4d26cc3ff647eeef37667524f3"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "cb8b9a7f80ba212679101257c62a0c88456f8ed1"
+          }
+        },
+        "docs/activity-points-games.md": {
+          "before": {
+            "mode": "100644",
+            "blob": "ab767d92a0ee9fe47a4f6231ea14b5d373b42b45"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "6a7c2760cf353d58829a35511650960b9bc07d6f"
+          }
+        }
+      }
+    },
+    {
+      "schema": 1,
+      "taskId": "SD-022",
+      "reviewedBase": "4c29dc570f83322506dc44bf1893ad034d8dee1c",
+      "changes": {
+        "apps/api/src/accounts.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "a626cec4e5c632baf5a062cd4af7e3b4d17ef17c"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "d24166fe96e10ae8cf0c0d00c4127c660696ecb9"
+          }
+        },
+        "apps/api/src/learn.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "e3229c055f6255f7f4650f23842654d4df014f6d"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "de1abc7fb264eac7c829210f2370ae2e603adf06"
+          }
+        },
+        "apps/api/tests/quiz-session.test.mjs": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "0b37479ba1ae2fd63082c029aef00a16416ffd82"
+          }
+        },
+        "apps/app/scripts/check-assessment-account-scope.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "51e9874e52b0440362b886b16f38c46693512e18"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "e6e0248c39655027f0bb6781980d9719f2e3839f"
+          }
+        },
+        "apps/app/scripts/check-quiz-score-ui.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "00cb991b452feaf2d95c241ef12d8cb9c86fc004"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "534625ee68b30f3ac8a8a25907d1df98740e4c2c"
+          }
+        },
+        "apps/app/src/LiveApp.tsx": {
+          "before": {
+            "mode": "100644",
+            "blob": "fb242e772a6d996ce52a1fd548da03fd74ac5208"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "76cf5551f6d23fbf999573c095aea315288e3a75"
+          }
+        },
+        "apps/app/src/LiveLearn.tsx": {
+          "before": {
+            "mode": "100644",
+            "blob": "5655ad1b77c900e4b7d0cf8834c70891a7a22d9b"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "889bba67702af7bfe560095c4da2f4f6c7373322"
+          }
+        },
+        "apps/app/src/StartupQuiz.tsx": {
+          "before": {
+            "mode": "100644",
+            "blob": "2e7611ba8e0877e46846bc500c175566b774fe62"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "83c1094af248c2f51cecd6d0fe171b66b50362ff"
+          }
+        },
+        "docs/sd-022-quiz-session-scope.md": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "7a2b660fd8a232eda54f3beeb8221748b203a596"
+          }
+        }
+      }
+    }
+  ]
+}
