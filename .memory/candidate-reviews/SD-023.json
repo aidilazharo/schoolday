@@ -1,0 +1,91 @@
+{
+  "schema": 1,
+  "taskId": "SD-023",
+  "reviewedBase": "195c88892c0fbae6f5296b6431a9c1003fd7a365",
+  "changes": {
+    "apps/api/src/activity-games.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "a9a058781d07057cfabf9d8ff5b955b674bdf1e6"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "0e4ffc1f074588c2bcd1bf273d91bba41a001e7b"
+      }
+    },
+    "apps/api/src/awards.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "3a164a8ec668c58f5730010827b699eb0dce6261"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "b0bdaeec3bdb8509d14874465468377ab4ef3ea3"
+      }
+    },
+    "apps/api/tests/activity-games-cutover.test.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "265b56bf3eaf4375ef0a389ef0804186c891c538"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "21d1c5ab195e4176b799f6d2441fd0d17ba267da"
+      }
+    },
+    "apps/api/tests/activity-ledger-session.test.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "1dd8b02446f1ad18c520e1f807d518cf8b3c924a"
+      }
+    },
+    "apps/app/scripts/check-activity-ledger-scope.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "a131cbd5801bf2036630544a6a3b065b6e03eed4"
+      }
+    },
+    "apps/app/src/LiveApp.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "60ae2812ffc0bae139508005d76ca21606d9fecd"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "3e1a3737008e0b2236250d0e24883b78d30c76be"
+      }
+    },
+    "apps/app/src/LiveAwards.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "59be63f29c07d41ec625549de1e83ce1dee09c83"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c5de1af34c4216e5a0f085b388306dd301371f65"
+      }
+    },
+    "apps/app/src/LiveTicTacToe.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "3532ec301bfb2a4d26cc3ff647eeef37667524f3"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "cb8b9a7f80ba212679101257c62a0c88456f8ed1"
+      }
+    },
+    "docs/activity-points-games.md": {
+      "before": {
+        "mode": "100644",
+        "blob": "ab767d92a0ee9fe47a4f6231ea14b5d373b42b45"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "6a7c2760cf353d58829a35511650960b9bc07d6f"
+      }
+    }
+  }
+}
