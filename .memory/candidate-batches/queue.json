@@ -1,222 +1,235 @@
 {
   "schema": 1,
-  "reviewedBase": "1f75b64f0525de648c579c8673251fe069e2eec8",
+  "reviewedBase": "798ec9ba8ae91043a66dbc0f34fd8ac8bb9f04d4",
   "slots": [
     {
       "schema": 1,
-      "taskId": "SD-017",
-      "reviewedBase": "1f75b64f0525de648c579c8673251fe069e2eec8",
+      "taskId": "SD-074",
+      "reviewedBase": "798ec9ba8ae91043a66dbc0f34fd8ac8bb9f04d4",
       "changes": {
-        "apps/android/app/src/main/java/com/schoolday/app/InstitutionRooms.kt": {
+        "apps/android/app/src/main/java/com/schoolday/app/RegistrationInstitutionNames.kt": {
           "before": {
             "mode": "100644",
-            "blob": "65e0468a1dfff83c2d24e838bdbef813cb0b8c0b"
+            "blob": "21f03dc7261f2939d4f0332dcf0e8ba7aeb993ad"
           },
           "after": {
             "mode": "100644",
-            "blob": "b58ad8ab1aa924ae668861ad9fb00e93a335fd7b"
+            "blob": "f93e8615e76d369a4e6116397d97256651656a56"
           }
         },
-        "apps/android/app/src/main/java/com/schoolday/app/RoomHistoryFence.kt": {
+        "apps/android/app/src/test/java/com/schoolday/app/RegistrationInstitutionNamesTest.kt": {
+          "before": {
+            "mode": "100644",
+            "blob": "5ac2994b043e29b45f373b413a76d6866de2fe55"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "5eaa5ffa66ab45c5a2a018b5fdbe2ae6cf10a3f9"
+          }
+        },
+        "apps/api/migrations/035-institution-name-prefixes.sql": {
           "before": null,
           "after": {
             "mode": "100644",
-            "blob": "a01fb78ebfde67fcf08c4faf35516b06e1a275cf"
+            "blob": "02ad96397daa406874882f62dc9d0d8564e9957a"
           }
         },
-        "apps/android/app/src/test/java/com/schoolday/app/RoomHistoryFenceTest.kt": {
+        "apps/api/scripts/production-db.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "99c7e768ef3f441932315368e4b44f7b4fee82fb"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "9898f468cc6c005b9d36484d355890f09e2e3a9c"
+          }
+        },
+        "apps/api/src/institution-names.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "620fc027600c995aaaf51c69427cfdf44eb757f5"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "3a5a928815334383c4e78ce2b026e0f1a24725ae"
+          }
+        },
+        "apps/api/tests/institution-names.test.mjs": {
+          "before": {
+            "mode": "100644",
+            "blob": "ce2ca80e9b5ae1b919714e148b3d68a430856927"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "7bcb812b2c53f350d55ab1062d37a30a155ec410"
+          }
+        },
+        "apps/api/tests/institution-prefix-migration.test.mjs": {
           "before": null,
           "after": {
             "mode": "100644",
-            "blob": "8add6b9f76b1e766da267fe32c0464a553d2d3a1"
+            "blob": "b47033f54f80b9272fb98407afc8a363cede8fae"
           }
         },
-        "apps/api/scripts/check-institution-history-postgres.mjs": {
+        "apps/api/tests/production-db.test.mjs": {
           "before": {
             "mode": "100644",
-            "blob": "a6d8faf16387a6f6c32fb0f13798ebbf75b35752"
+            "blob": "6f02acf4e0389d26a35054a7d579163522a8c2ca"
           },
           "after": {
             "mode": "100644",
-            "blob": "b00c3bccda5aafd219ff9e19165f8d253aafde65"
+            "blob": "7b4f0bef131838f9f5e6052885eb7fa944b60368"
           }
         },
-        "apps/api/src/accounts.mjs": {
+        "apps/app/src/registrationInstitutionNames.ts": {
           "before": {
             "mode": "100644",
-            "blob": "a626cec4e5c632baf5a062cd4af7e3b4d17ef17c"
+            "blob": "dc74834c29fcbb4b67e8fc5b454d246731feb8cf"
           },
           "after": {
             "mode": "100644",
-            "blob": "226abc64a3c2737a75202a61bcbcf75e05ae96c9"
+            "blob": "b63441286446079b7735ae685a57dfe9d981bb35"
           }
         },
-        "apps/api/src/joined-room-metadata.mjs": {
+        "apps/app/tests/registration-institution-names.test.mts": {
           "before": {
             "mode": "100644",
-            "blob": "009b1a33ed610cf978b2441d1f5f58624928257b"
+            "blob": "2f4f487112adef727d3c45d6cc5a5964de28a8aa"
           },
           "after": {
             "mode": "100644",
-            "blob": "b510a165534eabef46bace3559f0f348074302e6"
+            "blob": "067e0f5f72a8455a97737a79bbbc82085c33b46a"
           }
         },
-        "apps/api/src/room-message-actions.mjs": {
+        "apps/ios/Schoolday/RegistrationInstitutionNames.swift": {
           "before": {
             "mode": "100644",
-            "blob": "ad6778921b87528aba668145dc77c3f8cb62f460"
+            "blob": "5a009dce8f064b279cf2d808607e8296ae660df5"
           },
           "after": {
             "mode": "100644",
-            "blob": "7b21adc7953d6ae920489803fc274cc1f519712a"
+            "blob": "313b491d9aabd9f6628ba465e9ffe2f46b7d403d"
           }
         },
-        "apps/api/tests/joined-room-metadata.test.mjs": {
+        "apps/ios/SchooldayTests/RegistrationInstitutionNamesTests.swift": {
           "before": {
             "mode": "100644",
-            "blob": "ea8eacf4a586e4a09022e5bf4b312081cd663a94"
+            "blob": "e7b68412cf08b81ea128e4a6f68c3aa957680077"
           },
           "after": {
             "mode": "100644",
-            "blob": "a787bc5f152dabc68a9c20935916d1dd5ac8fbe5"
+            "blob": "950be2d5b07b2dc6ce47482541fd2ee6c2bb3fd5"
           }
         },
-        "apps/api/tests/room-text-session.test.mjs": {
+        "database/postgresql/migrations/035-institution-name-prefixes.sql": {
           "before": null,
           "after": {
             "mode": "100644",
-            "blob": "b8f56818d84321c609f0b6259be21ac08e334ba2"
+            "blob": "02ad96397daa406874882f62dc9d0d8564e9957a"
           }
         },
-        "apps/app/scripts/check-class-notice-ui.mjs": {
+        "docs/malaysia-institution-groups.md": {
           "before": {
             "mode": "100644",
-            "blob": "a394ce26677459317738652757f8a9cf7ca6ea0d"
+            "blob": "3d580b5c628586053695f4e30a56c20d15d2df2f"
           },
           "after": {
             "mode": "100644",
-            "blob": "8bd4df578a4fbb14acb10e691a30d99c73225400"
+            "blob": "6b7beaf020eca87246ac41e2d070a1c44e278a7c"
           }
-        },
-        "apps/app/scripts/check-document-link-expiry.mjs": {
+        }
+      }
+    },
+    {
+      "schema": 1,
+      "taskId": "SD-025",
+      "reviewedBase": "798ec9ba8ae91043a66dbc0f34fd8ac8bb9f04d4",
+      "changes": {
+        "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
           "before": {
             "mode": "100644",
-            "blob": "863ff38bae68f385a64a81eea039641371238512"
+            "blob": "8a78e7d355148605737859d51dc6c1fec73df428"
           },
           "after": {
             "mode": "100644",
-            "blob": "2cb24a2faeb0e47e67140b2a8c1d21b5ca518acd"
+            "blob": "43788f7e43f6fa236de046d8f676d12d4ba3f8b4"
           }
         },
-        "apps/app/scripts/check-poll-create-retry.mjs": {
+        "apps/app/scripts/check-menu-badge-layout.mjs": {
+          "before": null,
+          "after": {
+            "mode": "100644",
+            "blob": "d13b7439ef2da41f9503a22a54262f738112aa0f"
+          }
+        },
+        "apps/app/scripts/responsive-check.mjs": {
           "before": {
             "mode": "100644",
-            "blob": "585555e4fd4f3f31ad3065d5dc127964323dfc02"
+            "blob": "9eb6e5ce73ca1647bc4f3fbdf5f29d60f7f0ad3b"
           },
           "after": {
             "mode": "100644",
-            "blob": "fd18dc44fb20150e7f7b455aa310f834c98fbf26"
-          }
-        },
-        "apps/app/scripts/check-private-chat-window.mjs": {
-          "before": {
-            "mode": "100644",
-            "blob": "4c71be1195e7f35155faaa0820ac8b1ea1c8119e"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "605d97f6936cff78f9bee9731af2fdcab3828b32"
-          }
-        },
-        "apps/app/scripts/check-room-message-ack.mjs": {
-          "before": {
-            "mode": "100644",
-            "blob": "788398f5af10f155b94b30a39ca61e12a478ee9c"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "1b55c90da1b9dc06b3c1b943119dc940e5687c96"
-          }
-        },
-        "apps/app/scripts/check-room-poll-refresh.mjs": {
-          "before": {
-            "mode": "100644",
-            "blob": "27fd033ecbee06b334ed6864889ed5b391b02894"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "e5411d9c2c2aa028b180535e56f29b80bbe58889"
-          }
-        },
-        "apps/app/scripts/check-room-privacy.mjs": {
-          "before": {
-            "mode": "100644",
-            "blob": "c0a74f5ac13956fa6bc8441c0e82037b07d5665a"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "5af0727e83173350f3b475571cda651a9ac08714"
-          }
-        },
-        "apps/app/scripts/check-room-safety.mjs": {
-          "before": {
-            "mode": "100644",
-            "blob": "8d3e6d9b6b4cca94d928796d73b5d35aedcaf21b"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "a71803b032891c9044890933cd3ee0dde7f69dd4"
-          }
-        },
-        "apps/app/src/InstitutionRooms.tsx": {
-          "before": {
-            "mode": "100644",
-            "blob": "31e3bf0cd2e4f24ef574870adee1af486ff68f37"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "5ca98d4ec6ea5a21335ac6de445ca0e7b2ba0318"
+            "blob": "f5f28d0fcb60c60ab9d2952a16482e59e5da16cb"
           }
         },
         "apps/app/src/LiveApp.tsx": {
           "before": {
             "mode": "100644",
-            "blob": "fb242e772a6d996ce52a1fd548da03fd74ac5208"
+            "blob": "c1e5f1fb1654b33b157fc2002dc4736d728317d9"
           },
           "after": {
             "mode": "100644",
-            "blob": "c1e5f1fb1654b33b157fc2002dc4736d728317d9"
+            "blob": "1eaf47fec5c1061fedba39f40c4d6810bd4fd3f4"
+          }
+        },
+        "apps/app/src/live.css": {
+          "before": {
+            "mode": "100644",
+            "blob": "38df3692828e11fa10260e848c6a410028005125"
+          },
+          "after": {
+            "mode": "100644",
+            "blob": "4b1280643307aa0780a3e6cd7d58811c11d06732"
           }
         },
         "apps/ios/Schoolday/LiveSchooldayView.swift": {
           "before": {
             "mode": "100644",
-            "blob": "3e76956d05c665eace07171a6581021f8f275c15"
+            "blob": "7662396660d93430b08a71d2353d35884aad72a5"
           },
           "after": {
             "mode": "100644",
-            "blob": "7662396660d93430b08a71d2353d35884aad72a5"
+            "blob": "0f4c3a1327671fe84ba626ecae08779b830c899e"
           }
         },
-        "apps/ios/Schoolday/RoomHistoryFence.swift": {
-          "before": null,
+        "docs/sd-025-connect-menu-counts.md": {
+          "before": {
+            "mode": "100644",
+            "blob": "d39da8eab59af44437f16c7c29741ebc7779d802"
+          },
           "after": {
             "mode": "100644",
-            "blob": "065fd3ba7278fc9c17e6fee23dac466476046f4f"
+            "blob": "1ff3ec56241f8c443c780ddfe4710abc8f39c887"
           }
         },
-        "apps/ios/SchooldayTests/RoomHistoryFenceTests.swift": {
-          "before": null,
+        "scripts/test-android-submenu.py": {
+          "before": {
+            "mode": "100644",
+            "blob": "9cda9b41f159ffa0549f4370e559ef1b587eb1b0"
+          },
           "after": {
             "mode": "100644",
-            "blob": "7343efb7a63755c0c31f139d03bdd49792dfddcb"
+            "blob": "a3121609bbbc9ee91a2d91b48a43ebc0b98f8e4a"
           }
         },
-        "docs/sd-017-room-text-session.md": {
-          "before": null,
+        "scripts/test-ios-submenu.py": {
+          "before": {
+            "mode": "100644",
+            "blob": "9d907c331b50ff3fe736c997c34e0634f9180b8a"
+          },
           "after": {
             "mode": "100644",
-            "blob": "d3b20be2d97b027d5418a56972f1429b34be4787"
+            "blob": "7cdaad80a6f5884f557702735fe3259769e4162e"
           }
         }
       }
@@ -224,7 +237,7 @@
     {
       "schema": 1,
       "taskId": "SD-023",
-      "reviewedBase": "1f75b64f0525de648c579c8673251fe069e2eec8",
+      "reviewedBase": "798ec9ba8ae91043a66dbc0f34fd8ac8bb9f04d4",
       "changes": {
         "apps/api/src/activity-games.mjs": {
           "before": {
@@ -273,11 +286,11 @@
         "apps/app/src/LiveApp.tsx": {
           "before": {
             "mode": "100644",
-            "blob": "fb242e772a6d996ce52a1fd548da03fd74ac5208"
+            "blob": "c1e5f1fb1654b33b157fc2002dc4736d728317d9"
           },
           "after": {
             "mode": "100644",
-            "blob": "2926beba3f58f5f342a8dd8fd8d8a3cfdc2e67a9"
+            "blob": "949fd1ee501527a22b6b817e7edfafac1391a9a1"
           }
         },
         "apps/app/src/LiveAwards.tsx": {
@@ -308,107 +321,6 @@
           "after": {
             "mode": "100644",
             "blob": "6a7c2760cf353d58829a35511650960b9bc07d6f"
-          }
-        }
-      }
-    },
-    {
-      "schema": 1,
-      "taskId": "SD-022",
-      "reviewedBase": "1f75b64f0525de648c579c8673251fe069e2eec8",
-      "changes": {
-        "apps/api/src/accounts.mjs": {
-          "before": {
-            "mode": "100644",
-            "blob": "a626cec4e5c632baf5a062cd4af7e3b4d17ef17c"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "d24166fe96e10ae8cf0c0d00c4127c660696ecb9"
-          }
-        },
-        "apps/api/src/learn.mjs": {
-          "before": {
-            "mode": "100644",
-            "blob": "e3229c055f6255f7f4650f23842654d4df014f6d"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "de1abc7fb264eac7c829210f2370ae2e603adf06"
-          }
-        },
-        "apps/api/tests/quiz-session.test.mjs": {
-          "before": null,
-          "after": {
-            "mode": "100644",
-            "blob": "0b37479ba1ae2fd63082c029aef00a16416ffd82"
-          }
-        },
-        "apps/app/scripts/check-assessment-account-scope.mjs": {
-          "before": {
-            "mode": "100644",
-            "blob": "51e9874e52b0440362b886b16f38c46693512e18"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "e6e0248c39655027f0bb6781980d9719f2e3839f"
-          }
-        },
-        "apps/app/scripts/check-offline-catalogue-restart.mjs": {
-          "before": {
-            "mode": "100644",
-            "blob": "113553fb0413f8d74cc37f88384916dfeb5c4d53"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "eba4a36381f24dfd0f7af2db2cabd99cda921ba1"
-          }
-        },
-        "apps/app/scripts/check-quiz-score-ui.mjs": {
-          "before": {
-            "mode": "100644",
-            "blob": "00cb991b452feaf2d95c241ef12d8cb9c86fc004"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "534625ee68b30f3ac8a8a25907d1df98740e4c2c"
-          }
-        },
-        "apps/app/src/LiveApp.tsx": {
-          "before": {
-            "mode": "100644",
-            "blob": "fb242e772a6d996ce52a1fd548da03fd74ac5208"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "76cf5551f6d23fbf999573c095aea315288e3a75"
-          }
-        },
-        "apps/app/src/LiveLearn.tsx": {
-          "before": {
-            "mode": "100644",
-            "blob": "5655ad1b77c900e4b7d0cf8834c70891a7a22d9b"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "889bba67702af7bfe560095c4da2f4f6c7373322"
-          }
-        },
-        "apps/app/src/StartupQuiz.tsx": {
-          "before": {
-            "mode": "100644",
-            "blob": "2e7611ba8e0877e46846bc500c175566b774fe62"
-          },
-          "after": {
-            "mode": "100644",
-            "blob": "83c1094af248c2f51cecd6d0fe171b66b50362ff"
-          }
-        },
-        "docs/sd-022-quiz-session-scope.md": {
-          "before": null,
-          "after": {
-            "mode": "100644",
-            "blob": "7a2b660fd8a232eda54f3beeb8221748b203a596"
           }
         }
       }
