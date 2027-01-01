@@ -387,3 +387,6 @@
 .schoolday-auth-version-number{text-align:end;overflow-wrap:anywhere;color:#66666c}
 @media(prefers-reduced-motion:reduce){.schoolday-registration-consent input[type=checkbox]::before{transition:none}}
 body:has(.live-shell:not(.live-workspace)){background:#f1f1f4}
+
+/* SD-025: aligned secondary labels with stable, accessible badge slots. */
+.live-submenu-body nav button{gap:8px}.live-submenu .live-module-label{min-width:0;flex:1 1 auto;overflow-wrap:anywhere}.live-module-trailing{display:flex;align-items:center;justify-content:flex-end;gap:8px;flex:0 1 55%;min-width:0;text-align:right}.live-module-trailing small{color:#626262;overflow-wrap:anywhere;margin:0}.live-module-badge-slot{width:36px;display:flex;justify-content:flex-end;flex:none}.live-module-badge{background:#d91626;color:#fff;font-size:12px;font-weight:600;min-width:22px;padding:2px 5px;border-radius:999px;line-height:18px;text-align:center;box-sizing:border-box}

@@ -191,16 +191,27 @@ struct LiveSchooldayView: View {
     @State private var submenuCategory = "Connect"
     @State private var showSubmenu = false
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var menuCountSnapshot: MenuNotificationCounts?
+    @State private var menuCountToken: String?
     private func submenuLabel(_ m:SchoolModule,available:Bool) -> some View {
-        HStack(alignment:.top) {
+        let subtitle=available ? (["Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"][m.id] ?? "Open") : "In development"
+        let count=available && showSubmenu && submenuCategory=="Connect" && scenePhase == .active && session?.token==menuCountToken && (session?.expiresAt ?? 0)>Int64(Date().timeIntervalSince1970*1000) ? menuCountSnapshot?.badge(for:m.id,account:session?.user.id ?? "") : nil
+        return HStack(alignment:.center,spacing:10) {
             Image(systemName:ModuleNavigation.icon(m.id)).accessibilityHidden(true)
-            VStack(alignment:.leading,spacing:2) {
-                Text(ModuleNavigation.label(m.id,"en"))
-                Text(available ? (["Chats":"Conversations","Games":"Play & earn","Calls":"Meetings","Friends":"Your contacts","Institutions":"Find groups","Profile":"Your account","Quiz":"Practice","Rewards":"Points balance","Security":"Account settings","Support":"Help center","Calendar":"Upcoming dates","Courses":"Study topics","Materials":"Study resources","Assignments":"Your tasks"][m.id] ?? "Open"): "In development")
-                    .font(.caption).foregroundStyle(.secondary)
+            Text(ModuleNavigation.label(m.id,"en")).multilineTextAlignment(.leading)
+            Spacer(minLength:4)
+            Text(subtitle).font(.caption).foregroundStyle(.secondary).multilineTextAlignment(.trailing)
+            if submenuCategory=="Connect" {
+                ZStack(alignment:.trailing) {
+                    Color.clear.accessibilityHidden(true)
+                    if let count {
+                        Text(count).font(.caption2.weight(.semibold)).foregroundStyle(.white)
+                            .padding(.horizontal,5).padding(.vertical,3)
+                            .background(Color(red:0.80,green:0.06,blue:0.12),in:Capsule())
+                            .accessibilityLabel(Text(count+" notifications"))
+                    }
+                }.frame(width:36,height:24)
             }
-            .multilineTextAlignment(.leading)
-            .fixedSize(horizontal:false,vertical:true)
         }
         .frame(maxWidth:.infinity,minHeight:44,alignment:.leading)
         .contentShape(Rectangle())
@@ -790,6 +801,25 @@ struct LiveSchooldayView: View {
             StartupQuizSheet(token: session?.token, showing: $showStartupQuiz, balance: $learningBalance)
                 .id(session?.token)
         }
+        .task(id:[session?.token ?? "",session?.user.id ?? "",String(showSubmenu),submenuCategory,String(describing:scenePhase)]) {
+            menuCountSnapshot=nil;menuCountToken=nil
+            guard showSubmenu,submenuCategory=="Connect",scenePhase == .active,let owner=session,
+                  let expires=owner.expiresAt,expires>Int64(Date().timeIntervalSince1970*1000) else{return}
+            while !Task.isCancelled {
+                do {
+                    let data:MenuNotificationCounts=try await liveRequest("/v1/auth/notifications/menu-counts",token:owner.token,expectedAccount:owner.user.id)
+                    guard !Task.isCancelled,self.session?.token==owner.token,self.session?.user.id==owner.user.id,showSubmenu,submenuCategory=="Connect",scenePhase == .active else{return}
+                    menuCountToken=owner.token
+                    menuCountSnapshot=data.accountId==owner.user.id && expires>Int64(Date().timeIntervalSince1970*1000) ? data:nil
+                } catch {
+                    guard !Task.isCancelled,self.session?.token==owner.token else{return}
+                    menuCountSnapshot=nil;menuCountToken=nil
+                }
+                do{try await Task.sleep(nanoseconds:30_000_000_000)}catch{return}
+                guard expires>Int64(Date().timeIntervalSince1970*1000) else{menuCountSnapshot=nil;menuCountToken=nil;return}
+            }
+        }
+        .onChange(of:showSubmenu){_,open in if !open{menuCountSnapshot=nil;menuCountToken=nil}}
         .task(id:page == "Profile" ? session?.token : nil) {
             if page=="Profile",let session {do {let v:LiveActivityPoints=try await liveRequest("/v1/auth/activity-points",token:session.token);if !Task.isCancelled {learningBalance=v.balance}}catch{}}
         }

@@ -14,15 +14,22 @@ try{
   const page=await browser.newPage({viewport:{width,height},serviceWorkers:'block'});
   let accountBoundGroupJoin=false;
   const fixtureUser='fictional-test-user';
+  let menuRequests=0,menuCounts={Chats:3,Games:0,Calls:1,Friends:2},menuAccount=fixtureUser;
   if(base){
    let signedIn=false;
    const fixtureSession={token:'fictional-test-session',expiresAt:Date.now()+86400000,user:{id:fixtureUser,fullName:'Fixture Tester',email:'fixture@example.invalid'}};
    await page.route(base+'/v1/auth/**',async route=>{
     const p=route.request().url();
+    if(p.endsWith('/menu-counts')&&route.request().method()==='GET'){
+     assert.equal(route.request().headers()['x-schoolday-expected-account'],fixtureUser);
+     menuRequests++;
+     await route.fulfill({json:{accountId:menuAccount,counts:menuCounts},headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true'}});
+     return;
+    }
     if(p.endsWith('/verify')&&route.request().method()==='POST')signedIn=true;
     const data=p.endsWith('/session')?(signedIn?fixtureSession:{error:'Please sign in again'}):p.endsWith('/status')?{mode:'production',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:true,institutionRooms:true,walletSettlement:false,...(accountBoundGroupJoin?{accountBoundGroupJoin:true}:{})},registrationMode:'public'}:p.endsWith('/startup-quiz/v2')?{id:'fixture-quiz',subject:'Mathematics',bankVersion:2,slot:1,prompt:'2 + 2 = ?',options:[{id:'a',text:'3'},{id:'b',text:'4'},{id:'c',text:'5'},{id:'d',text:'6'}],settled:false,balance:0}:p.endsWith('/verify')?fixtureSession:{requestId:'fixture-challenge'};
     const method=route.request().method();
-    await route.fulfill({status:method==='OPTIONS'?204:p.endsWith('/session')&&!signedIn?401:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'}});
+    await route.fulfill({status:method==='OPTIONS'?204:p.endsWith('/session')&&!signedIn?401:200,...(method==='OPTIONS'?{}:{json:data}),headers:{'access-control-allow-origin':new URL(url).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,authorization,x-schoolday-client,x-schoolday-expected-account','access-control-allow-methods':'GET,POST,OPTIONS'}});
    });
   }
   await page.goto(url);
@@ -181,6 +188,39 @@ try{
    assert.equal(activeStyle.background,'rgba(0, 0, 0, 0)');
    assert.ok(activeStyle.stroke>idleStroke);
 
+   if(width===320){
+    assert.equal(menuRequests,0,'Closed menus do not poll counts');
+    const openMenu=()=>navigation.getByRole('button',{name:'Connect',exact:true}).click();
+    const submenu=page.getByRole('dialog',{name:'Connect',exact:true});
+    await openMenu();await submenu.waitFor();
+    const rows=submenu.locator('.live-submenu-body nav button');
+    await rows.filter({hasText:'Chats'}).locator('.live-module-badge').filter({hasText:/^3$/}).waitFor();
+    assert.equal(await rows.filter({hasText:'Games'}).locator('.live-module-badge').count(),0);
+    if(process.env.SCHOOLDAY_WEB_PATH==='/'){
+     assert.equal(await rows.filter({hasText:'Games'}).count(),0,'Pilot gate remains unchanged');
+     assert.equal(await rows.filter({hasText:'Meetings'}).count(),0,'Pilot gate remains unchanged');
+    }else{assert.equal(await rows.filter({hasText:'Meetings'}).locator('.live-module-badge').innerText(),'1');}
+    assert.equal(await rows.filter({hasText:'Contacts'}).locator('.live-module-badge').innerText(),'2');
+    const positions=await rows.filter({hasText:'Chats'}).evaluate(row=>{const p=row.querySelector('.live-module-label').getBoundingClientRect(),s=row.querySelector('small').getBoundingClientRect(),b=row.querySelector('.live-module-badge').getBoundingClientRect();return {ordered:p.left<s.left&&s.right<=b.left,aligned:Math.abs((s.top+s.bottom)-(b.top+b.bottom))<3,coords:[p.toJSON(),s.toJSON(),b.toJSON()]}});
+    await page.screenshot({path:'responsive-screenshots/'+width+'x'+height+'-connect-menu.png'});
+    assert.deepEqual({ordered:positions.ordered,aligned:positions.aligned},{ordered:true,aligned:true},JSON.stringify(positions.coords));
+    await submenu.getByRole('button',{name:'Close submenu'}).click();
+    await submenu.waitFor({state:'hidden'});
+    menuCounts={Chats:0,Games:0,Calls:0,Friends:101};
+    await openMenu();await submenu.waitFor();
+    await rows.filter({hasText:'Contacts'}).locator('.live-module-badge').filter({hasText:/^99\+$/}).waitFor();
+    assert.equal(await rows.locator('.live-module-badge').count(),1,'Reopening refreshes counts and hides zero badges');
+    await submenu.getByRole('button',{name:'Close submenu'}).click();
+    await submenu.waitFor({state:'hidden'});
+    menuAccount='different-account';
+    const before=menuRequests;
+    await Promise.all([page.waitForResponse(r=>r.url().endsWith('/menu-counts')&&r.request().method()==='GET'),openMenu()]);await submenu.waitFor();
+    assert.ok(menuRequests>before);
+    await page.evaluate(()=>new Promise(resolve=>requestAnimationFrame(()=>requestAnimationFrame(resolve))));
+    assert.equal(await rows.locator('.live-module-badge').count(),0,'Foreign account counts are never shown');
+    await submenu.getByRole('button',{name:'Close submenu'}).click();
+    await submenu.waitFor({state:'hidden'});
+   }
    assert.equal(await navigation.getByRole('button',{name:'Community',exact:true}).count(),1);
    assert.equal(await page.getByRole('heading',{name:'Chats',exact:true}).count(),0);
    for(const name of [/New chat/i,/Refresh chats/i,/Join group/i])assert.equal(await sidebar.getByRole('button',{name}).count(),0);

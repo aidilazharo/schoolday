@@ -449,7 +449,8 @@ import java.util.UUID
             onDestination = { category, destination ->
                 menuCategory=category;submenuCategory=null;joinedRoomId="";page=destination;nearbyEnabled=false
             },
-            isCurrent = { activeSession != null && session?.token == activeSession.token },
+            isCurrent = { activeSession != null && session?.token == activeSession.token && session?.id == activeSession.id },
+            menuForeground = startupForeground && startupConnected,
             legacy = { user -> LiveTicTacToe(user.token,Modifier.weight(1f)) }
         ) {
         if(activeSession!=null&&page=="Chats"){
@@ -1051,9 +1052,29 @@ internal fun SignedInSubmenu(
     submenuCategory: String?,
     busy: Boolean,
     onCategory: (String?) -> Unit,
-    onDestination: (String, String) -> Unit
+    onDestination: (String, String) -> Unit,
+    isCurrent: () -> Boolean = { false },
+    foreground: Boolean = true
 ) {
         if(activeSession!=null)submenuCategory?.let{category->
+            var counts by remember(activeSession.token,activeSession.id,category,foreground){mutableStateOf<Map<String,Long>>(emptyMap())}
+            val current by rememberUpdatedState(isCurrent)
+            LaunchedEffect(activeSession.token,activeSession.id,category,foreground){
+                if(category!="Connect"||!foreground||activeSession.expiresAt<=System.currentTimeMillis()||!current())return@LaunchedEffect
+                while(current()&&activeSession.expiresAt>System.currentTimeMillis()){
+                    try {
+                        val data=LiveTransport.request("/v1/auth/notifications/menu-counts",token=activeSession.token,expectedAccount=activeSession.id)
+                        ensureActive()
+                        if(!current())return@LaunchedEffect
+                        counts=if(data.optString("accountId")==activeSession.id&&activeSession.expiresAt>System.currentTimeMillis()){
+                            val values=data.optJSONObject("counts")
+                            MenuNotificationCounts.keys.mapNotNull{key->MenuNotificationCounts.count(values?.opt(key))?.let{key to it}}.toMap()
+                        }else emptyMap()
+                    }catch(e:CancellationException){throw e}catch(_:Exception){counts=emptyMap()}
+                    delay(30000)
+                }
+                counts=emptyMap()
+            }
             ModalBottomSheet(onDismissRequest={onCategory(null)},containerColor=MaterialTheme.colorScheme.surfaceContainerLow,contentColor=MaterialTheme.colorScheme.onSurface,contentWindowInsets={WindowInsets.safeDrawing}){
                 val menuButtonColors=ButtonDefaults.textButtonColors(contentColor=MaterialTheme.colorScheme.onSurface)
                 Column(Modifier.fillMaxWidth(),verticalArrangement=Arrangement.spacedBy(4.dp)){
@@ -1066,9 +1087,14 @@ internal fun SignedInSubmenu(
                             val available=LivePilotNavigation.allows(m.id)
                             TextButton(onClick={choose(m.id)},enabled=available,modifier=Modifier.fillMaxWidth().heightIn(min=48.dp),colors=menuButtonColors){
                                 ModuleIcon(m.id,LocalContentColor.current);Spacer(Modifier.width(12.dp))
-                                Column(Modifier.weight(1f)) {
-                                    Text(ModuleNavigation.label(m.id,"en"))
-                                    Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=if(available)MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current)
+                                Text(ModuleNavigation.label(m.id,"en"),modifier=Modifier.weight(1f))
+                                Spacer(Modifier.width(8.dp))
+                                Text(if(available)mapOf("Chats" to "Conversations","Games" to "Play & earn","Calls" to "Meetings","Friends" to "Your contacts","Institutions" to "Find groups","Profile" to "Your account","Quiz" to "Practice","Rewards" to "Points balance","Security" to "Account settings","Support" to "Help center","Calendar" to "Upcoming dates","Courses" to "Study topics","Materials" to "Study resources","Assignments" to "Your tasks")[m.id]?:"Open" else "In development",style=MaterialTheme.typography.labelSmall,color=if(available)MaterialTheme.colorScheme.onSurfaceVariant else LocalContentColor.current,textAlign=androidx.compose.ui.text.style.TextAlign.End,modifier=Modifier.weight(1f))
+                                if(category=="Connect"){
+                                    val badge=if(available&&foreground&&current()&&activeSession.expiresAt>System.currentTimeMillis())MenuNotificationCounts.badge(counts[m.id])else null
+                                    Box(Modifier.width(40.dp),contentAlignment=Alignment.CenterEnd){
+                                        if(badge!=null)Badge(containerColor=Color(0xFFCC1020),contentColor=Color.White,modifier=Modifier.semantics{contentDescription=badge+" notifications"}){Text(badge)}
+                                    }
                                 }
                             }
                         }
@@ -1092,6 +1118,7 @@ internal fun ColumnScope.SignedInShell(
     onCategory: (String?) -> Unit, onDestination: (String, String) -> Unit,
     isCurrent: () -> Boolean = { false },
     staged: Boolean = BuildConfig.OFFLINE_WORLD_STAGED,
+    menuForeground: Boolean = true,
     legacy: @Composable ColumnScope.(LiveSession) -> Unit,
     content: @Composable ColumnScope.() -> Unit
 ) {
@@ -1100,7 +1127,7 @@ internal fun ColumnScope.SignedInShell(
     } else {
         content()
     }
-    SignedInSubmenu(activeSession, submenuCategory, busy, onCategory, onDestination)
+    SignedInSubmenu(activeSession, submenuCategory, busy, onCategory, onDestination, isCurrent, menuForeground)
     if(activeSession!=null&&!(page=="Chats"&&groupThreadOpen)){
         HorizontalDivider(color=MaterialTheme.colorScheme.outlineVariant)
         NavigationBar(containerColor=MaterialTheme.colorScheme.surfaceContainer,windowInsets=WindowInsets(0,0,0,0)){

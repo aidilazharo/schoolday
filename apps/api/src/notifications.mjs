@@ -1,6 +1,7 @@
 import {createHash,randomUUID} from 'node:crypto';
 import {fcmCredentials} from './fcm-credentials.mjs';
 import {notificationPresentation,notificationBrandJoin} from './notification-presentation.mjs';
+import {menuNotificationCounts} from './menu-notification-counts.mjs';
 const root='/v1/auth/notifications';
 const hash=x=>createHash('sha256').update(x).digest('hex');
 const hostAllowed=h=>h==='fcm.googleapis.com'||h==='updates.push.services.mozilla.com'||h==='push.services.mozilla.com'||h==='web.push.apple.com'||h.endsWith('.push.apple.com')||h==='wns.notify.windows.com'||h.endsWith('.notify.windows.com');
@@ -45,6 +46,15 @@ export async function notificationRoute({path,req,res,user,pool,one,body,transac
  // Old native/web versions remain compatible if they omit the header.
  const expected=req.headers?.['x-schoolday-expected-account'];
  if(expected!==undefined && (typeof expected!=='string'||expected!==id))fail(409,'Account changed; reopen notification settings.');
+ if(path===root+'/menu-counts'){
+  if(req.method!=='GET')fail(405,'Method not allowed');
+  if(expected!==id)fail(409,'Account changed; reopen Connect.');
+  await rate('notify:menu-counts:'+id,180);
+  const counts=await menuNotificationCounts({pool,one,user,now});
+  const active=await one(pool,'SELECT 1 AS active FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3',[currentDigest,id,clock()]);
+  if(!active?.active)fail(401,'Please sign in again');
+  return send(res,200,{accountId:id,counts});
+ }
  const installed=await one(pool,"SELECT to_regclass('notifications') IS NOT NULL AS ready",[]);
  if(!installed?.ready)fail(503,'Notifications require database migration 011');
  if(path===root&&req.method==='GET'){
