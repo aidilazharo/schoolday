@@ -94,9 +94,17 @@ try{
    const submit=registrationCard.getByRole('button',{name:'Send registration code',exact:true});
    await fullName.fill('Synthetic Fixture');
    await email.fill('registration-fixture@example.invalid');
-   await nric.fill('010101140000');
+   // Use Malaysia's civil year, matching registration validation. A fixed 2001
+   // fixture stopped being ambiguous on 1 January 2027 (1901 became age 126).
+   const currentYear=await page.evaluate(()=>new Date(Date.now()+8*3600000).getUTCFullYear());
+   const ambiguousYear=currentYear-20;
+   const uniqueYear=currentYear-40;
+   const syntheticNric=year=>String(year%100).padStart(2,'0')+'0101140000';
+   await nric.fill(syntheticNric(ambiguousYear));
    const year=registrationCard.getByRole('combobox',{name:'Confirm birth year',exact:true});
-   await year.waitFor();await year.selectOption('2001');
+   await year.waitFor();
+   assert.deepEqual(await year.locator('option').evaluateAll(options=>options.map(option=>option.value)),['',String(ambiguousYear-100),String(ambiguousYear)],'Both eligible centuries require explicit confirmation');
+   await year.selectOption(String(ambiguousYear));
    assert.equal(await submit.isDisabled(),true,'Consent remains mandatory');
    await consent.check();
    assert.equal(await submit.isEnabled(),true,'Valid synthetic data and consent enable the registration action');
@@ -107,6 +115,17 @@ try{
    assert.equal(await submit.isDisabled(),true);
    await fullName.fill('Synthetic Fixture');
    assert.equal(await consent.isChecked(),false,'Reverting an identity edit does not restore consent');
+   assert.equal(await submit.isDisabled(),true);
+   await nric.fill(syntheticNric(uniqueYear));
+   await year.waitFor({state:'hidden'});
+   assert.ok(await registrationCard.getByText(`${uniqueYear}-01-01`,{exact:true}).isVisible(),'The sole valid century is selected automatically');
+   assert.equal(await submit.isDisabled(),true,'Consent is still required for an unambiguous birth year');
+   await consent.check();
+   assert.equal(await submit.isEnabled(),true,'Valid unambiguous identity and consent enable the registration action');
+   await nric.fill(syntheticNric(ambiguousYear));
+   await year.waitFor();
+   assert.equal(await year.inputValue(),'','Returning to an ambiguous NRIC requires a fresh century choice');
+   assert.equal(await consent.isChecked(),false);
    assert.equal(await submit.isDisabled(),true);
    await fullName.fill('');await email.fill('');await nric.fill('');
   }
