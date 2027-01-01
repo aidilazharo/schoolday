@@ -38,7 +38,7 @@ const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hm
     throw Error();
    }
    const room={id:'fictional-room',name:'Room',role:mode,canPost:true,institutionName:'School'};
-   createRoot(document.getElementById('root')).render(createElement(InstitutionRoomThread,{room,token:'fixture-session',request,onChat:async()=>{}}));
+   createRoot(document.getElementById('root')).render(createElement(InstitutionRoomThread,{room,token:'fixture-session',account:'fixture-account',request,onChat:async()=>{}}));
   `;}
  }]
 });

@@ -1566,6 +1566,7 @@ private struct LiveInstitutionThread:View {
     @State private var online=false
     @State private var accessDenied=false
     @State private var busy=false
+    @State private var historyFence=RoomHistoryFence()
     @State private var retryID=""
     @State private var retryText=""
     @State private var showSubgroups=false
@@ -1847,10 +1848,10 @@ private struct LiveInstitutionThread:View {
         .alert(unavailable,isPresented:$showUnavailable){Button("OK",role:.cancel){}} message:{Text("This feature is not available yet.")}
         .sheet(isPresented:$showMembers){CommunityMembersView(roomID:room.id,token:token)}
         .alert("Room privacy",isPresented:$showRoomPrivacy){Button("Close",role:.cancel){}} message:{Text("Institution room · Visible to authorized members and service administrators. Not end-to-end encrypted.")}
-        .onChange(of: token){ _, _ in showSafety=false; showRoomPrivacy=false; cancelAttachmentPickers(); retireMediaProgress() }
-        .onChange(of: room.id){ _, _ in showSafety=false; showRoomPrivacy=false; cancelAttachmentPickers(); retireMediaProgress() }
+        .onChange(of: token){ _, _ in historyFence.invalidate(); showSafety=false; showRoomPrivacy=false; cancelAttachmentPickers(); retireMediaProgress() }
+        .onChange(of: room.id){ _, _ in historyFence.invalidate(); showSafety=false; showRoomPrivacy=false; cancelAttachmentPickers(); retireMediaProgress() }
         .sheet(isPresented:$showSafety){RoomSafetyView(room:room,token:token,messages:visibleMessages).id(room.id+room.role)}
-        .onDisappear { cancelAttachmentPickers(); retireMediaProgress() }
+        .onDisappear { historyFence.invalidate(); cancelAttachmentPickers(); retireMediaProgress() }
         .onChange(of: room.canPost) { _, allowed in if !allowed { cancelAttachmentPickers(); retireMediaProgress() } }
         .onChange(of: accessDenied) { _, denied in
             if denied { cancelAttachmentPickers(); retireMediaProgress() }
@@ -1948,18 +1949,22 @@ private struct LiveInstitutionThread:View {
     }
     @MainActor private func messageAction(_ message:InstitutionRoomMessage,_ action:String,emoji:String?=nil){
         guard online && actionsReady && !busy else{return}
-        busy=true
+        let write=historyFence.begin();busy=true
         Task{defer{busy=false};do{
             var payload:[String:Any]=["action":action]
             if action=="react"{payload["emoji"]=emoji.map{ $0 as Any } ?? NSNull()}
             let _:LiveOK=try await liveRequest(path+"/"+message.id+"/actions",payload,token:token)
+            guard !Task.isCancelled,historyFence.accepts(write) else{return}
             if action.hasPrefix("delete"){messages.removeAll{$0.id==message.id};try? LiveRoomCache.save(messages,token:token,key:"messages/"+room.id)}
-            try await refresh()
-        }catch{status=error.localizedDescription}}
+            do{try await refresh()}catch{if !Task.isCancelled{status="Message action accepted. Refreshing conversation…"}}
+        }catch{if !Task.isCancelled,historyFence.accepts(write){status=error.localizedDescription}}}
     }
     @MainActor private func refresh() async throws {
-        let result:InstitutionRoomHistory=try await liveRequest(path,token:token)
-        guard !Task.isCancelled else{return}
+        let read=historyFence.begin()
+        let result:InstitutionRoomHistory
+        do{result=try await liveRequest(path,token:token)}
+        catch{guard !Task.isCancelled,historyFence.accepts(read) else{return};throw error}
+        guard !Task.isCancelled,historyFence.accepts(read) else{return}
         messages=result.messages;actionsReady=result.messageActions==true;loaded=true;online=true;accessDenied=false;status=""
         // Cached rows and other senders cannot acknowledge an uncertain POST.
         if !retryID.isEmpty,messages.contains(where:{$0.own && $0.id==retryID && $0.text==retryText}){acknowledgeText(retryID)}
@@ -2109,14 +2114,14 @@ private struct LiveInstitutionThread:View {
         guard !text.isEmpty,text.utf8.count<=4096 else{status="Enter up to 4096 UTF-8 bytes.";return}
         if retryText != text || retryID.isEmpty {retryID=UUID().uuidString.lowercased();retryText=text}
         let id=retryID
-        busy=true;defer{busy=false}
+        let write=historyFence.begin();busy=true;defer{busy=false}
         do {
             let result:LiveOK=try await liveRequest(path,["id":id,"text":text],token:token)
-            guard !Task.isCancelled else{return}
+            guard !Task.isCancelled,historyFence.accepts(write) else{return}
             guard result.ok else{throw LiveError(text:"Delivery not confirmed.")}
             acknowledgeText(id)
             do {try await refresh()} catch {status="Message accepted by server. Refreshing conversation…"}
-        } catch {if !Task.isCancelled,retryID==id{status="Delivery not confirmed. Retry the same message."}}
+        } catch {if !Task.isCancelled,historyFence.accepts(write),retryID==id{status="Delivery not confirmed. Retry the same message."}}
     }
 }
 

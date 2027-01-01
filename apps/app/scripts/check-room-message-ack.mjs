@@ -20,8 +20,8 @@ const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hm
    let reads=0,release;
    const writes=[],messages=[];
    window.fixtureAck={pending:()=>Boolean(release),release:()=>release(),writes};
-   async function request(path,body,token){
-    if(token!=='fixture-session')throw Error('Unexpected session');
+   async function request(path,body,token,account){
+    if(token!=='fixture-session'||account!=='fixture-account')throw Error('Unexpected session or account');
     if(path.startsWith(root+'/messages?')){
      const count=++reads,rows=messages.slice();
      if(count===2){
@@ -40,7 +40,7 @@ const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hm
     throw Error('Unexpected route '+path);
    }
    const room={id:'fictional-room',name:'Fictional Room',kind:'class',institutionId:'fixture-school',institutionName:'Synthetic School',institutionKind:'school',role:'student',canPost:true};
-   createRoot(document.getElementById('root')).render(createElement(InstitutionRoomThread,{room,token:'fixture-session',request,onChat:async()=>{}}));
+   createRoot(document.getElementById('root')).render(createElement(InstitutionRoomThread,{room,token:'fixture-session',account:'fixture-account',request,onChat:async()=>{}}));
   `;}
  }]
 });
@@ -57,7 +57,7 @@ try{
   fixture.searchParams.set('mode',mode);
   await page.goto(fixture.href);
   await page.getByText('No messages yet.',{exact:true}).waitFor();
-  await page.clock.fastForward(8100);
+  await page.evaluate(()=>window.dispatchEvent(new Event('online')));
   await page.waitForFunction(()=>window.fixtureAck.pending());
   const input=page.getByRole('textbox',{name:'Room message'});
   await input.fill('Synthetic acknowledged message');
@@ -77,7 +77,7 @@ try{
   assert.equal(writes[0].text,'Synthetic acknowledged message');
   await page.close();
  }
- console.log('Room acknowledgements: neither a delayed older page nor its failure removes an already confirmed message.');
+ console.log('Room acknowledgements: account binding, immediate reconnect refresh, and delayed older pages or errors cannot hide an already confirmed message.');
 }finally{
  await browser?.close();
  await server.close();

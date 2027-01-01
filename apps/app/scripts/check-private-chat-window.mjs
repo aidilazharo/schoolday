@@ -65,12 +65,12 @@ try{
    return url.pathname.endsWith('/photos')?{photos:[]}:url.pathname.endsWith('/polls')?{polls:[]}:{};
  };
  window.showRoom=()=>mount.render(createElement(InstitutionRoomThread,{
-   key:'room-only',room:{id:'fixture-room',name:'Fixture room',kind:'class',institutionId:'fixture-school',institutionName:'Fixture school',institutionKind:'school',logoKey:null,role:'student',canPost:false},token:'fixture-token',request,onChat:async()=>{},
+   key:'room-only',room:{id:'fixture-room',name:'Fixture room',kind:'class',institutionId:'fixture-school',institutionName:'Fixture school',institutionKind:'school',logoKey:null,role:'student',canPost:false},token:'fixture-token',account:'fixture-account',request,onChat:async()=>{},
  }));
  `);
  await server.listen();
  const origin=server.resolvedUrls.local[0];
- browser=await chromium.launch();
+ browser=await chromium.launch(process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE?{executablePath:process.env.SCHOOLDAY_CHROMIUM_EXECUTABLE}:{});
  const context=await browser.newContext({serviceWorkers:'block'});
  const external=[];
  await context.route('**/*',route=>{

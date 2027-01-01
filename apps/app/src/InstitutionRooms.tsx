@@ -3,6 +3,7 @@ import {chatRenderWindow} from './chatRenderWindow';
 import {createChatTextSearch} from './chatTextSearch';
 import {useEffect,useState,useRef,useMemo,type ReactNode} from 'react';
 import {ChatComposerControls} from './ChatChrome';
+import {foregroundChatPolling} from './foregroundChatPolling';
 import {PinnedClassNotice} from './PinnedClassNotice';
 import {GroupAvatar,institutionLogoChannel} from './GroupAvatar';
 export type Room={id:string;name:string;kind:string;institutionId:string;institutionName:string;institutionKind:string;logoKey:string|null;role:string;canPost:boolean;classNoticeCandidate?:true;lastMessage?:RoomMessage|null};
@@ -97,7 +98,10 @@ export function RoomPrivacyInfo(){
   <button type="button" onClick={()=>dialog.current?.close()}>Close</button>
  </dialog></>;
 }
-export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;token:string;request:Request;onChat:(id:string)=>Promise<void>}){
+export function InstitutionRoomThread({room,token,account,request:transport,onChat}:{room:Room;token:string;account:string;request:Request;onChat:(id:string)=>Promise<void>}){
+ // Cookie transport may now belong to a different member. Keep the account
+ // binding fixed for every request from this mounted room, including retries.
+ const request=useMemo<Request>(()=><T,>(path:string,body?:object,bearer?:string)=>transport<T>(path,body,bearer,account),[transport,account]);
  const [messageSearch,setMessageSearch]=useState(''),[hidden,setHidden]=useState<string[]>([]),[actionMessage,setActionMessage]=useState<RoomMessage|null>(null);
  const [removedNoticeIds,setRemovedNoticeIds]=useState<string[]>([]);
  const [roomBefore,setRoomBefore]=useState<string|null>(null);
@@ -217,22 +221,28 @@ export function InstitutionRoomThread({room,token,request,onChat}:{room:Room;tok
 
  const thread=useRef<HTMLDivElement>(null),last=useRef<string|undefined>(undefined);
  useEffect(()=>{const el=thread.current,m=messages[messages.length-1];if(el&&m&&m.id!==last.current&&(!last.current||m.own||el.scrollHeight-el.scrollTop-el.clientHeight<160))el.scrollTop=el.scrollHeight;last.current=m?.id},[messages]);
- useEffect(()=>{let active=true,timer:number|undefined;const revision=generation.current;
+ useEffect(()=>{let active=true;const revision=generation.current;
   const poll=async()=>{
    // A write performs its own follow-up read. Do not apply an older
    // background snapshot (including an error) after that write finishes.
    const readVersion=roomReadVersion.current;
    const current=()=>active&&revision===generation.current&&readVersion===roomReadVersion.current&&!lock.current;
    try{
-   if(lock.current)return;
+   if(lock.current||document.visibilityState==='hidden')return 8000;
    const v=await fetchRoomPage();
    if(current())applyRoomPage(v);
   }catch{
    if(current()){
     setMessages([]);setNextRoomBefore(null);if(roomQuery===null)setMessageSearch('');setRoomBefore(null);setActionMessage(null);setLoaded(false);setError('Room unavailable. Check access or connection.');
    }
-  }finally{if(active)timer=window.setTimeout(poll,8000)}};
-  void poll();return()=>{active=false;generation.current++;window.clearTimeout(timer)};
+  }
+  return 8000;
+  };
+  const polling=foregroundChatPolling(poll,{set:(callback,delay)=>window.setTimeout(callback,delay),clear:timer=>window.clearTimeout(timer)});
+  const wake=()=>{if(document.visibilityState!=='hidden')polling.wake()};
+  window.addEventListener('online',wake);window.addEventListener('focus',wake);
+  document.addEventListener('visibilitychange',wake);polling.wake();
+  return()=>{active=false;generation.current++;polling.stop();window.removeEventListener('online',wake);window.removeEventListener('focus',wake);document.removeEventListener('visibilitychange',wake)};
  },[historyPath,roomQuery,token,request]);
  async function send(){
   if(lock.current||!loaded||!room.canPost)return;

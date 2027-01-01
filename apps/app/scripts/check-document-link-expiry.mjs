@@ -28,7 +28,7 @@ const server=await createServer({mode:'pilot',server:{host:'127.0.0.1',port:0,hm
     throw Error('Unexpected route');
    }
    const room={id:'synthetic-room',name:'Synthetic room',kind:'class',institutionId:'fixture-school',institutionName:'Synthetic School',institutionKind:'school',role:'student',canPost:true};
-   createRoot(document.getElementById('root')).render(createElement(InstitutionRoomThread,{room,token:'fixture-session',request,onChat:async()=>{}}));
+   createRoot(document.getElementById('root')).render(createElement(InstitutionRoomThread,{room,token:'fixture-session',account:'fixture-account',request,onChat:async()=>{}}));
   `;}
  }]
 });

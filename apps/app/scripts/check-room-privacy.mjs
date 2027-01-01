@@ -18,7 +18,7 @@ const server=await createServer({mode:'pilot',configFile:false,server:{host:'127
    if(path.includes('/messages?'))return {messages:[{id:'m1',senderName:'Fixture',text:'Example message',created:1,own:false}]};
    if(path.endsWith('/polls'))return {polls:[]};if(path.endsWith('/photos'))return {photos:[]};throw Error('Unexpected');
  }
- createRoot(document.getElementById('root')).render(h('main',null,h(ChatHeaderActions,null,privateMode?null:h(RoomPrivacyInfo)),privateMode?null:h(InstitutionRoomThread,{room,token:'fixture-token',request,onChat:async()=>{}})));
+ createRoot(document.getElementById('root')).render(h('main',null,h(ChatHeaderActions,null,privateMode?null:h(RoomPrivacyInfo)),privateMode?null:h(InstitutionRoomThread,{room,token:'fixture-token',account:'fixture-account',request,onChat:async()=>{}})));
  `}}]});
 let browser;
 try{

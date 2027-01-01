@@ -306,6 +306,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
 @OptIn(ExperimentalMaterial3Api::class,ExperimentalFoundationApi::class)
 @Composable private fun RoomThread(room:InstitutionRoom,token:String,modifier:Modifier,onBack:(()->Unit)?,onChat:(String)->Unit,onAccessLost:()->Unit={},onTransportLost:()->Unit={}){
     var messages by remember{mutableStateOf(emptyList<RoomLine>())}
+    val historyFence=remember(room.id,token){RoomHistoryFence()}
     var messageSearch by remember{mutableStateOf("")};var showMessageSearch by remember{mutableStateOf(false)};var hidden by remember{mutableStateOf(setOf<String>())};var messageActions by remember{mutableStateOf<RoomLine?>(null)}
     var draft by remember{mutableStateOf("")}
     var status by remember{mutableStateOf("")}
@@ -341,7 +342,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     var pickerRevision by remember(room.id,token){mutableStateOf<UUID?>(null)}
     var attachmentUploadProgress by remember(room.id,token){mutableStateOf<UploadWriteProgress?>(null)}
     var attachmentScopeActive by remember(room.id,token){mutableStateOf(true)}
-    DisposableEffect(room.id,token){onDispose{attachmentScopeActive=false;attachmentRevision=UUID.randomUUID();pickerRevision=null}}
+    DisposableEffect(room.id,token){onDispose{historyFence.invalidate();attachmentScopeActive=false;attachmentRevision=UUID.randomUUID();pickerRevision=null}}
     val postingAllowed by rememberUpdatedState(room.canPost)
     val mediaPath="/v1/rooms/"+room.id+"/photos"
     var media by remember(room.id,token){mutableStateOf<Map<String,String>>(emptyMap())}
@@ -446,10 +447,13 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
         retryId="";retryText=""
     }
     suspend fun refresh(){
-        val result=try{LiveTransport.request(path,token=token)}catch(e:LiveHttpError){
-            if(e.status in setOf(401,403,404))onAccessLost()
+        val read=historyFence.begin()
+        val result=try{LiveTransport.request(path,token=token)}catch(e:CancellationException){throw e}catch(e:LiveHttpError){
+            if(!historyFence.accepts(read))return
+            if(e.status in setOf(401,403,404,409))onAccessLost()
             throw e
-        }catch(e:java.io.IOException){onTransportLost();throw e}
+        }catch(e:java.io.IOException){if(!historyFence.accepts(read))return;onTransportLost();throw e}catch(e:Exception){if(!historyFence.accepts(read))return;throw e}
+        if(!historyFence.accepts(read))return
         actionsReady=result.optBoolean("messageActions")
         val a=result.getJSONArray("messages")
         messages=(0 until a.length()).map{n->val m=a.getJSONObject(n);val rs=m.optJSONArray("reactions");RoomLine(m.getString("id"),m.getBoolean("own"),m.getString("senderName"),m.getString("text"),m.optLong("created",0L),(0 until (rs?.length()?:0)).mapNotNull{rs?.optJSONObject(it)?.let{r->RoomReaction(r.getString("emoji"),r.getInt("count"),r.optBoolean("mine"))}})}
@@ -460,14 +464,15 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
     }
     fun action(m:RoomLine,kind:String,emoji:String?=null){
         if(busy||!actionsReady)return
-        busy=true;messageActions=null
+        val write=historyFence.begin();busy=true;messageActions=null
         scope.launch{try{
             val payload=JSONObject().put("action",kind)
             if(kind=="react")payload.put("emoji",emoji?:JSONObject.NULL)
             LiveTransport.request(path+"/"+m.id+"/actions",payload,token)
+            if(!historyFence.accepts(write))return@launch
             if(kind.startsWith("delete"))messages=messages.filter{it.id!=m.id}
-            refresh()
-        }catch(e:CancellationException){throw e}catch(e:Exception){status=e.message?:"Message action not confirmed. Retry."}finally{busy=false}}
+            try{refresh()}catch(e:CancellationException){throw e}catch(_:Exception){status="Message action accepted. Refreshing conversation…"}
+        }catch(e:CancellationException){throw e}catch(e:Exception){if(historyFence.accepts(write))status=e.message?:"Message action not confirmed. Retry."}finally{busy=false}}
     }
     LaunchedEffect(token,room.id){while(true){
         try{if(!busy)refresh()}catch(e:CancellationException){throw e}catch(_:Exception){messages=emptyList();loaded=false;status="Room unavailable. Check access or connection."}
@@ -564,7 +569,7 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                     if(attachmentId.isEmpty()){attachmentId=UUID.randomUUID().toString();attachmentCaption=caption}
                     val revision=attachmentRevision
                     fun ensureAttachmentScope(){if(!attachmentScopeActive||!postingAllowed||revision!=attachmentRevision)throw CancellationException("Attachment scope retired")}
-                    busy=true;attachmentError="";attachmentUploadProgress=null;scope.launch{try{
+                    historyFence.invalidate();busy=true;attachmentError="";attachmentUploadProgress=null;scope.launch{try{
                         ensureAttachmentScope()
                         val ready=LiveTransport.request(mediaPath,token=token);ensureAttachmentScope();require(ready.optBoolean("testSendEnabled")){when(ready.optString("reason")){"storage_unavailable"->"Private photo storage is unavailable. Retry later.";"uploads_disabled"->"Photo uploads are paused.";"read_only"->"You do not have permission to post in this group.";"photo_delivery_disabled"->"Photo delivery is not enabled for this group.";else->"Attachment delivery is unavailable. Retry later."}}
                         require(!type.startsWith("video/")||ready.optBoolean("videoSendEnabled")){"Video delivery is unavailable."}
@@ -601,13 +606,14 @@ private data class RoomLine(val id:String,val own:Boolean,val sender:String,val 
                 if(text.toByteArray(Charsets.UTF_8).size>4096){status="Enter up to 4096 UTF-8 bytes.";return@Button}
                 if(retryText!=text||retryId.isEmpty()){retryId=UUID.randomUUID().toString();retryText=text}
                 val id=retryId
-                busy=true
+                val write=historyFence.begin();busy=true
                 scope.launch{try{
                     val response=LiveTransport.request(path,JSONObject().put("id",id).put("text",text),token)
+                    if(!historyFence.accepts(write))return@launch
                     check(response.optBoolean("ok"))
                     acknowledgeText(id)
                     try{refresh()}catch(e:CancellationException){throw e}catch(_:Exception){status="Message accepted by server. Refreshing conversation…"}
-                }catch(e:CancellationException){throw e}catch(_:Exception){if(retryId==id)status="Delivery not confirmed. Retry the same message."}finally{busy=false}}
+                }catch(e:CancellationException){throw e}catch(_:Exception){if(historyFence.accepts(write)&&retryId==id)status="Delivery not confirmed. Retry the same message."}finally{busy=false}}
             }){ChatToolGlyph("send",LocalContentColor.current)}
         }else Text("Read-only room",modifier=Modifier.padding(12.dp))
     }

@@ -22,7 +22,7 @@ function context({known=[],rows=[fixture()],account='a',expected=account,
  }};
  return {trace,result,args:{
   path:'/v1/rooms/joined-metadata/sync',req:{method,headers:{'x-schoolday-expected-account':expected}},res:{},
-  user:{id:account},transaction:async fn=>fn(db),rate:async(...x)=>trace.push({rate:x}),body:async()=>bodyValue??{known},
+  user:{id:account,email:account+'@example.invalid'},lockAccount:async(_db,email)=>trace.push({lock:email}),transaction:async fn=>fn(db),rate:async(...x)=>trace.push({rate:x}),body:async()=>bodyValue??{known},
   send:(_res,status,data)=>Object.assign(result,{status,data}),fail,clock:()=>reads++===0?start:finish,
   currentDigest:sessionDigest,digest,offlineRoomMetadataEnabled:enabled
  }};
@@ -54,7 +54,9 @@ test('authenticated grant is read-only, limited to joined metadata, session-boun
  assert.equal(JSON.stringify(data).includes('session-a'),false);
  const queries=c.trace.filter(x=>x.sql);
  assert.deepEqual(queries[0].args,['session-a','a',100000]);
- assert.match(queries[0].sql,/FOR SHARE/);
+ assert.equal(c.trace.find(x=>x.lock)?.lock,'a@example.invalid');
+ assert.doesNotMatch(queries[0].sql,/FOR SHARE|FOR UPDATE/);
+ assert.deepEqual(queries[2].args,['session-a','a',100000]);
  assert.deepEqual(queries[1].args,['a']);
  assert.match(queries[1].sql,/m\.active.*r\.active.*i\.active/s);
  assert.match(queries[1].sql,/parent_member\.active/);

@@ -40,7 +40,7 @@ try{
   const request=route.request(),url=new URL(request.url());
   if(url.href.startsWith(origin))return route.continue();
   if(url.origin!==fixtureOrigin)return route.abort();
-  const headers={'access-control-allow-origin':new URL(origin).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,x-schoolday-client','access-control-allow-methods':'GET,POST,OPTIONS'};
+  const headers={'access-control-allow-origin':new URL(origin).origin,'access-control-allow-credentials':'true','access-control-allow-headers':'content-type,x-schoolday-client,x-schoolday-expected-account','access-control-allow-methods':'GET,POST,OPTIONS'};
   if(request.method()==='OPTIONS')return route.fulfill({status:204,headers});
   const send=(json,status=200)=>route.fulfill({status,json,headers});
   if(url.pathname==='/v1/auth/status')return send({mode:'production',registrationMode:'public',capabilities:{accountAuthentication:true,accountRegistration:true,privateSync:false,institutionRooms:true,walletSettlement:false}});
@@ -90,10 +90,10 @@ try{
  if(await dismiss.isVisible())await dismiss.click();
  const detail=page.getByRole('region',{name:'Chat workspace'});
  const panel=detail.getByRole('region',{name:'Pinned class notice'});
- const select=async name=>{
+ const select=async (name,{expectMessages=true}={})=>{
   await sidebar.getByRole('button',{name:new RegExp('^'+name)}).click();
   await detail.getByRole('heading',{name,exact:true}).waitFor();
-  await detail.getByText('Synthetic class conversation',{exact:true}).waitFor();
+  if(expectMessages)await detail.getByText('Synthetic class conversation',{exact:true}).waitFor();
  };
  const waitFor=(path,status)=>page.waitForResponse(r=>new URL(r.url()).pathname===path&&r.status()===status,{timeout:10000});
  const noticeResponse=(id,status)=>waitFor('/v1/rooms/'+id+'/pinned-notice',status);
@@ -143,11 +143,13 @@ try{
   }
  }
  await visibility('hidden');
- await select('Notice Class');
+ await select('Notice Class',{expectMessages:false});
+ assert.equal(await detail.getByText('Synthetic class conversation',{exact:true}).count(),0,'No room messages while hidden');
  assert.equal(attempts.filter(x=>x.room==='notice-class').length,0,'No request for a hidden room');
  const onFirstReturn=noticeResponse('notice-class',200);
  await visibility('visible');
  await onFirstReturn;
+ await detail.getByText('Synthetic class conversation',{exact:true}).waitFor();
  await panel.waitFor();
  assert.equal(await panel.locator('p').textContent(),firstNotice);
  assert.equal(await panel.locator('p strong').count(),0);

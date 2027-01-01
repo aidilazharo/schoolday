@@ -14,7 +14,7 @@ export async function messageActionRoute({path,req,res,user,pool,transaction,rat
  if(!['react','deleteForMe','deleteForEveryone'].includes(b.action)||b.action==='react'&&b.emoji!==null&&!reactionEmojis.includes(b.emoji))fail(400,'Invalid message action');
  await rate('rooms:actions:'+uid,300);
  await transaction(async db=>{
-  const row=await one(db,'SELECT x.sender_id,x.hidden,m.can_post FROM institution_room_messages x JOIN institution_rooms r ON r.id=x.room_id JOIN institutions i ON i.id=r.institution_id JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$1 WHERE x.id=$2 AND r.id=$3 AND m.active AND r.active AND i.active FOR UPDATE OF x',[uid,id,room]);
+  const row=await one(db,'SELECT x.sender_id,x.hidden,m.can_post FROM institution_room_messages x JOIN institution_rooms r ON r.id=x.room_id JOIN institutions i ON i.id=r.institution_id JOIN institution_room_members m ON m.room_id=r.id AND m.user_id=$1 WHERE x.id=$2 AND r.id=$3 AND m.active AND r.active AND i.active FOR UPDATE OF x FOR SHARE OF m',[uid,id,room]);
   if(!row)fail(404,'Message unavailable');
   if(b.action==='deleteForEveryone'){
    if(row.sender_id!==uid)fail(403,'Only the sender may delete this message for everyone');

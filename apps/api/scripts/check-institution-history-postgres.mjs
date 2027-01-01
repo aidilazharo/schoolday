@@ -99,7 +99,18 @@ try{
  for(const [t,u,expires] of [[token,'member',10],[expired,'member',5],[outside,'outsider',10],[teacherToken,'teacher',10]]){
   await db.query('INSERT INTO sessions(digest,user_id,expires) VALUES ($1,$2,$3)',[sessionHash(t),u,expires]);
  }
- const pool={query:async(...args)=>{const result=await db.query(...args);return {...result,rowCount:result.rows.length};}};
+ // The disposable fixture uses one database connection in both modes.
+ // Serialize pool clients and standalone queries so BEGIN/COMMIT and
+ // account advisory locks run on the same connection as the route queries.
+ let tail=Promise.resolve();
+ const queryResult=async(...args)=>{const result=await db.query(...args);return {...result,rowCount:result.rowCount??result.affectedRows??result.rows.length};};
+ const connect=async()=>{
+  const ready=tail;let release;
+  tail=new Promise(resolve=>{release=resolve});
+  await ready;
+  return {query:queryResult,release};
+ };
+ const pool={connect,async query(...args){const client=await connect();try{return await client.query(...args)}finally{client.release()}}};
  const route=createAccountRoutes({pool,clock:()=>5,secret:routeSecret,sendCode:async()=>{},restrictLogin:false,registrationEnabled:false,institutionRoomsEnabled:true,origins:['https://fixture.invalid']});
  const server=createServer((req,res)=>void route(req,res,new URL(req.url,'http://127.0.0.1').pathname));
  await new Promise(resolve=>server.listen(0,'127.0.0.1',resolve));

@@ -108,7 +108,24 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
         }
         const u=await one(pool,'SELECT u.id,u.email,s.expires FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1 AND s.expires>$2',[digest('session',match[1]),clock()]);
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
-        if(await joinedRoomMetadataRoute({path,req,res,user:u,transaction,rate,body,send,fail,clock,currentDigest:digest('session',match[1]),digest,offlineRoomMetadataEnabled}))return;
+        // Bind text operations to the initiating account and recheck the
+        // exact session inside the transaction, after any delayed rate check.
+        const roomTextRoute=/^\/v1\/rooms\/[a-zA-Z0-9_-]{1,100}\/(?:history-search|messages(?:\/[0-9a-f-]{36}\/actions)?)$/.test(path);
+        const expectedRoomAccount=req.headers['x-schoolday-expected-account'];
+        if(roomTextRoute&&expectedRoomAccount!==undefined&&expectedRoomAccount!==u.id)fail(409,'Account changed; reopen Schoolday.');
+        const requireRoomSession=async db=>{
+          if(!await one(db,'SELECT 1 FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3',[digest('session',match[1]),u.id,clock()]))fail(401,'Please sign in again');
+        };
+        const roomTextTransaction=fn=>transaction(async db=>{
+          // Same account lock as recovery, revoke-others, device revocation and logout.
+          // The sessions table intentionally has no runtime UPDATE privilege.
+          await lockAccount(db,u.email);
+          await requireRoomSession(db);
+          const result=await fn(db);
+          await requireRoomSession(db);
+          return result;
+        });
+        if(await joinedRoomMetadataRoute({path,req,res,user:u,transaction,rate,body,send,fail,clock,currentDigest:digest('session',match[1]),digest,lockAccount,offlineRoomMetadataEnabled}))return;
         if(path==='/v1/rooms/list'&&req.method==='GET'){
           const expected=req.headers['x-schoolday-expected-account'];
           if(expected!==undefined&&expected!==u.id)fail(409,'Account changed; reopen Schoolday.');
@@ -139,7 +156,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
           if(!profile)fail(404,'Public profile unavailable');
           return send(res,200,{profile});
         }
-        if(await messageActionRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body}))return;
+        if(await messageActionRoute({req,res,path,user:u,pool,transaction:roomTextTransaction,rate,one,send,fail,body}))return;
         if(await roomCallRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock,currentDigest:digest('session',match[1])}))return;
         if(await subgroupRoute({req,res,path,user:u,pool,transaction,rate,one,send,fail,body,clock}))return;
         if(await roomModerationRoute({path,req,res,user:u,pool,one,body,rate,send,fail,clock}))return;
@@ -173,7 +190,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
           if(!await messageActionsReady(pool))fail(503,'Room history search is unavailable');
           const id=roomSearch[1],before=b.before==null?null:parseRoomHistoryCursor(digest,id,b.before,search);
           if(b.before!=null&&before===null)fail(400,'Invalid room search cursor');
-          const result=await readInstitutionHistoryPage(pool.query.bind(pool),{digest,room:id,userId:u.id,before,search});
+          const result=await roomTextTransaction(db=>readInstitutionHistoryPage(db.query.bind(db),{digest,room:id,userId:u.id,before,search}));
           if(!result)fail(404,'Room unavailable');
           return send(res,200,result);
         }
@@ -189,15 +206,15 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
             const before=search.has('before')?parseRoomHistoryCursor(digest,id,search.get('before')):null;
             if(search.has('before')&&before===null)fail(400,'Invalid room history cursor');
             if(actionsReady){
-              const page=await readInstitutionHistoryPage(pool.query.bind(pool),{digest,room:id,userId:u.id,before});
+              const page=await roomTextTransaction(db=>readInstitutionHistoryPage(db.query.bind(db),{digest,room:id,userId:u.id,before}));
               if(!page)fail(404,'Room unavailable');
               return send(res,200,page);
             }
             if(before!==null)fail(503,'Room history is unavailable');
           }
           // Membership and active institution checked in the same statement as message retrieval.
-          const result=(await pool.query(
-            `SELECT a.id,a.name,a.body,a.created,a.sender_id${actionsReady?',a.reactions':''} FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,s.name,x.body,x.created,x.sender_id,x.seq${actionsReady?reactionSelect:''} FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden${actionsReady?visibleToMember:''} ORDER BY x.seq DESC LIMIT 100) a ON true WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active ORDER BY a.seq ASC`,[u.id,id])).rows;
+          const result=await roomTextTransaction(async db=>(await db.query(
+            `SELECT a.id,a.name,a.body,a.created,a.sender_id${actionsReady?',a.reactions':''} FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id LEFT JOIN LATERAL (SELECT x.id,s.name,x.body,x.created,x.sender_id,x.seq${actionsReady?reactionSelect:''} FROM institution_room_messages x JOIN users s ON s.id=x.sender_id WHERE x.room_id=r.id AND NOT x.hidden${actionsReady?visibleToMember:''} ORDER BY x.seq DESC LIMIT 100) a ON true WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active ORDER BY a.seq ASC`,[u.id,id])).rows);
           if(!result.length)fail(404,'Room unavailable');
           return send(res,200,{messages:result.filter(r=>r.id!==null).map(r=>({id:r.id,senderName:r.name,own:r.sender_id===u.id,text:r.body,created:Number(r.created),reactions:r.reactions??[]})),messageActions:actionsReady});
         }
@@ -205,8 +222,8 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
           const b=await body(req),text=typeof b.text==='string'?b.text.trim():'';
           if(typeof b.id!=='string'||!uuid.test(b.id)||!text||Buffer.byteLength(text)>4096)fail(400,'Invalid message');
           await rate('rooms:send:'+u.id,120);
-          await transaction(async db=>{
-            const member=await one(db,'SELECT m.can_post FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active',[u.id,id]);
+          await roomTextTransaction(async db=>{
+            const member=await one(db,'SELECT m.can_post FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.user_id=$1 AND r.id=$2 AND m.active AND r.active AND i.active FOR SHARE OF m',[u.id,id]);
             if(!member)fail(404,'Room unavailable');
             if(!member.can_post)fail(403,'This room is read-only for your account');
             const inserted=await db.query('INSERT INTO institution_room_messages(id,room_id,sender_id,body,created) SELECT $1,$2,$3,$4,$5 FROM institution_room_members m JOIN institution_rooms r ON r.id=m.room_id JOIN institutions i ON i.id=r.institution_id WHERE m.room_id=$2 AND m.user_id=$3 AND m.active AND m.can_post AND r.active AND i.active ON CONFLICT(id) DO NOTHING',[b.id,id,u.id,text,clock()]);
@@ -227,13 +244,19 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
         if(!u||!eligible('login',u.email))fail(401,'Please sign in again');
         const expected=req.headers['x-schoolday-expected-account'];
         if(expected!==undefined&&expected!==u.id)fail(409,'Account changed; reopen Schoolday.');
-        // Bind delayed retries to a live session after acquiring any contact
-        // lock. A concurrent retirement cannot delete the selected session
-        // until this transaction finishes.
+        // Account lock precedes the existing contact/conversation locks. All
+        // application session retirement paths use the account lock.
         const requireChatSession=async db=>{
-          if(!await one(db,'SELECT 1 FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3 FOR SHARE',[digest('session',match[1]),u.id,clock()]))
+          if(!await one(db,'SELECT 1 FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3',[digest('session',match[1]),u.id,clock()]))
             fail(401,'Please sign in again');
         };
+        const chatTransaction=fn=>transaction(async db=>{
+          await lockAccount(db,u.email);
+          await requireChatSession(db);
+          const result=await fn(db);
+          await requireChatSession(db);
+          return result;
+        });
         if(path==='/v1/chat/list'&&req.method==='GET'){
           await rate('chat:list:'+u.id,300);
           // List only conversations between accepted friends; never expose their email from a room-profile invitation.
@@ -257,7 +280,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
           if(!email||email===u.email)fail(400,'Invalid recipient');
           await rate('chat:invite:'+u.id,20);
           const id=randomUUID();
-          await transaction(async db=>{
+          await chatTransaction(async db=>{
             const target=await one(db,'SELECT id,email FROM users WHERE email=$1',[email]);
             if(!target)fail(403,'An accepted friend is required');
             await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [u.id,target.id].sort().join(':')]);
@@ -271,7 +294,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
           const b=await body(req),id=b.conversationId;
           if(typeof id!=='string'||!uuid.test(id))fail(404,'Conversation unavailable');
           await rate('chat:join:'+u.id,60);
-          await transaction(async db=>{
+          await chatTransaction(async db=>{
             const c=await one(db,'SELECT * FROM conversations WHERE id=$1 FOR UPDATE',[id]);
             await requireChatSession(db);
             if(!c||!(c.creator===u.id||c.recipient===u.id||c.target_email===u.email)||(!c.recipient&&Number(c.created)<clock()-DAY))fail(404,'Conversation unavailable');
@@ -298,7 +321,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
           if((search.has('page')||search.has('before'))&&(search.getAll('page').length!==1||search.get('page')!=='1'||search.getAll('before').length>1))
             fail(400,'Invalid chat history page');
           if(search.has('before')&&before===null)fail(400,'Invalid chat history cursor');
-          const inbox=await transaction(async db=>{
+          const inbox=await chatTransaction(async db=>{
             // Use the same lock as message sends and contact transitions. A
             // later sequence cannot become visible before a lower sequence
             // in this conversation, and blocks are checked before every poll.
@@ -323,7 +346,7 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
           const b=await body(req);
           if(typeof b.id!=='string'||!uuid.test(b.id)||typeof b.ciphertext!=='string'||!/^[0-9a-f]{58,8248}$/.test(b.ciphertext)||b.ciphertext.length%2)fail(400,'Invalid encrypted message');
           await rate('chat:send:'+u.id,240);
-          await transaction(async db=>{
+          await chatTransaction(async db=>{
             await db.query('SELECT pg_advisory_xact_lock(hashtextextended($1,0))',['contact:'+ [c.creator,c.recipient].sort().join(':')]);
             await requireChatSession(db);
             if(!await acceptedFriend(db,one,c.creator,c.recipient))fail(403,'An accepted friend is required');
@@ -556,7 +579,14 @@ export function createAccountRoutes({worldSigningKey=null,passkeyFixture=false,d
       if(path==='/v1/auth/logout'){
         const match=sessionMatch(req);
         if(!match)fail(401,'Please sign in again');
-        await pool.query('DELETE FROM sessions WHERE digest=$1',[digest('session',match[1])]);
+        const currentDigest=digest('session',match[1]);
+        // The lookup is a hint for the account lock, not proof of a live session.
+        await transaction(async db=>{
+          const owner=await one(db,'SELECT u.id,u.email FROM sessions s JOIN users u ON u.id=s.user_id WHERE s.digest=$1',[currentDigest]);
+          if(!owner)return; // logout remains idempotent for expired/retired tokens
+          await lockAccount(db,owner.email);
+          await db.query('DELETE FROM sessions WHERE digest=$1 AND user_id=$2',[currentDigest,owner.id]);
+        });
         if(webClient(req))cookie(res,'',0);
         return send(res,200,{ok:true});
       }

@@ -27,7 +27,7 @@ function publicProjection(row){
  return {id:row.id,name,kind:row.kind,institutionId:row.institution_id,institutionName,institutionKind:row.institution_kind,logoKey:row.logo_key};
 }
 
-export async function joinedRoomMetadataRoute({path,req,res,user,transaction,rate,body,send,fail,clock,currentDigest,digest,offlineRoomMetadataEnabled}){
+export async function joinedRoomMetadataRoute({path,req,res,user,transaction,rate,body,send,fail,clock,currentDigest,digest,lockAccount,offlineRoomMetadataEnabled}){
  if(path!=='/v1/rooms/joined-metadata/sync')return false;
  if(offlineRoomMetadataEnabled!==true)fail(404,'Offline joined-room metadata unavailable');
  if(req.method!=='POST')fail(405,'Method not allowed');
@@ -40,8 +40,10 @@ export async function joinedRoomMetadataRoute({path,req,res,user,transaction,rat
  const started=clock();
  if(!Number.isSafeInteger(started)||started<0||!Number.isSafeInteger(started+ROOM_METADATA_MAX_AGE_MS))fail(401,'Please sign in again');
  const {sessionExpires,rows}=await transaction(async db=>{
+  // Serialize application retirement using the same account lock as logout.
+  await lockAccount(db,user.email);
   // Recheck the exact authenticated session, not a client-supplied session ID.
-  const session=(await db.query('SELECT expires FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3 FOR SHARE',[currentDigest,user.id,started])).rows[0];
+  const session=(await db.query('SELECT expires FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3',[currentDigest,user.id,started])).rows[0];
   const sessionExpires=Number(session?.expires);
   if(!Number.isSafeInteger(sessionExpires)||sessionExpires<=started)fail(401,'Please sign in again');
   // A single authorization snapshot: joined rooms only. A subgroup also
@@ -56,6 +58,8 @@ export async function joinedRoomMetadataRoute({path,req,res,user,transaction,rat
     AND EXISTS (SELECT 1 FROM institution_rooms parent JOIN institution_room_members parent_member ON parent_member.room_id=parent.id
      WHERE parent.institution_id=r.institution_id AND parent.community_group AND parent.active AND parent_member.user_id=$1 AND parent_member.active)))
    ORDER BY r.id LIMIT 200`,[user.id]);
+  const current=(await db.query('SELECT expires FROM sessions WHERE digest=$1 AND user_id=$2 AND expires>$3',[currentDigest,user.id,started])).rows[0];
+  if(!current||Number(current.expires)!==sessionExpires)fail(401,'Please sign in again');
   return {sessionExpires,rows};
  });
  const finished=clock(),expiresAt=Math.min(sessionExpires,started+ROOM_METADATA_MAX_AGE_MS);
