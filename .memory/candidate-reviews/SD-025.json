@@ -1,0 +1,137 @@
+{
+  "schema": 1,
+  "taskId": "SD-025",
+  "reviewedBase": "2b1befa9033f2c5fcf7abea19c3ab87995cdef4a",
+  "changes": {
+    "apps/android/app/src/main/java/com/schoolday/app/LiveSchoolday.kt": {
+      "before": {
+        "mode": "100644",
+        "blob": "077af80267352d42574c84ee0110bc97521cf9ec"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "8a78e7d355148605737859d51dc6c1fec73df428"
+      }
+    },
+    "apps/android/app/src/main/java/com/schoolday/app/MenuNotificationCounts.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "1b9c0582fadc948d184ca6a68223c707992c24c6"
+      }
+    },
+    "apps/android/app/src/test/java/com/schoolday/app/MenuNotificationCountsTest.kt": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "615eaf84e04f4a4dbeb4acbb817e358600ba5ab0"
+      }
+    },
+    "apps/api/src/menu-notification-counts.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "7c55ac74c382cd3a40e71d5b4be6052e8e9b0921"
+      }
+    },
+    "apps/api/src/notifications.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "e09ee77a56008cfc42891e708c2c9e4e53e89ea7"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "c139569d1476b8049cb74759f872cf463dbf52f8"
+      }
+    },
+    "apps/api/tests/menu-notification-counts.test.mjs": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "b70ade94a05b5b708030a8393f685f7c93441269"
+      }
+    },
+    "apps/app/scripts/responsive-check.mjs": {
+      "before": {
+        "mode": "100644",
+        "blob": "05250228618c4244cdcb36c699bc1526d28708f4"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "9eb6e5ce73ca1647bc4f3fbdf5f29d60f7f0ad3b"
+      }
+    },
+    "apps/app/src/LiveApp.tsx": {
+      "before": {
+        "mode": "100644",
+        "blob": "60ae2812ffc0bae139508005d76ca21606d9fecd"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "fb242e772a6d996ce52a1fd548da03fd74ac5208"
+      }
+    },
+    "apps/app/src/live.css": {
+      "before": {
+        "mode": "100644",
+        "blob": "26aaa75a2e2aeabf561665ec046d8af95a239881"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "38df3692828e11fa10260e848c6a410028005125"
+      }
+    },
+    "apps/app/src/menuNotificationCounts.ts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "360392bf37f37578df689489d9deeb3bd0c24cb1"
+      }
+    },
+    "apps/app/src/useMenuNotificationCounts.ts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "8fc88311f3a40b21c1645cbb812731ee1ad840df"
+      }
+    },
+    "apps/app/tests/menuNotificationCounts.test.mts": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "a15322657b82ea99ae4a31d213888f0e3d57ff54"
+      }
+    },
+    "apps/ios/Schoolday/LiveSchooldayView.swift": {
+      "before": {
+        "mode": "100644",
+        "blob": "000e8e05e5de32f187b68d5e6ae063359345f7f4"
+      },
+      "after": {
+        "mode": "100644",
+        "blob": "3e76956d05c665eace07171a6581021f8f275c15"
+      }
+    },
+    "apps/ios/Schoolday/MenuNotificationCounts.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "ce685e9cdd0ba53cefd638a46a204eb334515aac"
+      }
+    },
+    "apps/ios/SchooldayTests/MenuNotificationCountsTests.swift": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "b331653fd28024587d7f36fe49d5a5248738b9bf"
+      }
+    },
+    "docs/sd-025-connect-menu-counts.md": {
+      "before": null,
+      "after": {
+        "mode": "100644",
+        "blob": "d39da8eab59af44437f16c7c29741ebc7779d802"
+      }
+    }
+  }
+}
