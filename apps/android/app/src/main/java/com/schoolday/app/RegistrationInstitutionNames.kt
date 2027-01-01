@@ -10,6 +10,12 @@ internal object RegistrationInstitutionNames {
         """^SEKOLAH\s+MENENGAH\s+AGAMA(?=\s|$)""" to "SMA",
         """^SEKOLAH\s+BERASRAMA\s+PENUH\s+INTEGRASI(?=\s|$)""" to "SBPI",
         """^SEKOLAH\s+KEBANGSAAN(?=\s|$)""" to "SK",
+        """^SEKOLAH\s+MENENGAH\s+SAINS(?=\s|$)""" to "SMS",
+        """^SEKOLAH\s+AGAMA(?=\s|$)""" to "SA",
+        """^SEKOLAH\s+MENENGAH\s+RENDAH\s+AGAMA(?=\s|$)""" to "SMRA",
+        """^SEKOLAH\s+RENDAH\s+AGAMA\s+BERSEPADU(?=\s|$)""" to "SRAB",
+        """^SEKOLAH\s+RENDAH\s+AGAMA(?=\s|$)""" to "SRA",
+        """^KOLEJ\s+VOKASIONAL(?=\s|$)""" to "KV",
         """^MAKTAB\s+RENDAH\s+SAINS\s+MARA(?=\s|$)""" to "MRSM",
     ).map { (pattern,short) -> Regex(pattern,RegexOption.IGNORE_CASE) to short }
     private val uia = Regex("""^UNIVERSITI\s+ISLAM\s+ANTARABANGSA\s+MALAYSIA\s*\(\s*UIA\s*/\s*UIAM\s*\)$""",RegexOption.IGNORE_CASE)

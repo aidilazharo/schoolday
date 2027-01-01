@@ -8,6 +8,12 @@ enum RegistrationInstitutionNames {
         (#"^SEKOLAH\s+MENENGAH\s+AGAMA(?=\s|$)"#,"SMA"),
         (#"^SEKOLAH\s+BERASRAMA\s+PENUH\s+INTEGRASI(?=\s|$)"#,"SBPI"),
         (#"^SEKOLAH\s+KEBANGSAAN(?=\s|$)"#,"SK"),
+        (#"^SEKOLAH\s+MENENGAH\s+SAINS(?=\s|$)"#,"SMS"),
+        (#"^SEKOLAH\s+AGAMA(?=\s|$)"#,"SA"),
+        (#"^SEKOLAH\s+MENENGAH\s+RENDAH\s+AGAMA(?=\s|$)"#,"SMRA"),
+        (#"^SEKOLAH\s+RENDAH\s+AGAMA\s+BERSEPADU(?=\s|$)"#,"SRAB"),
+        (#"^SEKOLAH\s+RENDAH\s+AGAMA(?=\s|$)"#,"SRA"),
+        (#"^KOLEJ\s+VOKASIONAL(?=\s|$)"#,"KV"),
         (#"^MAKTAB\s+RENDAH\s+SAINS\s+MARA(?=\s|$)"#,"MRSM"),
     ]
     private static func collapse(_ value: String) -> String {

@@ -3,6 +3,15 @@ import XCTest
 
 final class RegistrationInstitutionNamesTests: XCTestCase {
     func testCanonicalDisplayAndSearchAliases() {
+        XCTAssertEqual(RegistrationInstitutionNames.display("SEKOLAH MENENGAH SAINS SULTAN ISKANDAR"),"SMS SULTAN ISKANDAR")
+        XCTAssertEqual(RegistrationInstitutionNames.display("SEKOLAH AGAMA AL-ISLAHIYAH (MENENGAH)"),"SA AL-ISLAHIYAH (MENENGAH)")
+        XCTAssertEqual(RegistrationInstitutionNames.display("SEKOLAH MENENGAH RENDAH AGAMA JOHOL"),"SMRA JOHOL")
+        XCTAssertEqual(RegistrationInstitutionNames.display("SEKOLAH RENDAH AGAMA BERSEPADU BATU PAHAT"),"SRAB BATU PAHAT")
+        XCTAssertEqual(RegistrationInstitutionNames.display("SEKOLAH RENDAH AGAMA TENGKU AMALIN A'ISHAH PUTRI"),"SRA TENGKU AMALIN A'ISHAH PUTRI")
+        XCTAssertEqual(RegistrationInstitutionNames.display("KOLEJ VOKASIONAL SERI ISKANDAR"),"KV SERI ISKANDAR")
+        XCTAssertEqual(RegistrationInstitutionNames.display("SEKOLAH RENDAH AGAMAX"),"SEKOLAH RENDAH AGAMAX")
+        XCTAssertEqual(RegistrationInstitutionNames.display("SEKOLAH AGAMAX"),"SEKOLAH AGAMAX")
+        XCTAssertEqual(RegistrationInstitutionNames.display("kolej  vokasional   Contoh"),"KV Contoh")
         XCTAssertEqual(RegistrationInstitutionNames.display("SEKOLAH MENENGAH AGAMA MAJU"),"SMA MAJU")
         XCTAssertEqual(RegistrationInstitutionNames.display("SEKOLAH BERASRAMA PENUH INTEGRASI MAJU"),"SBPI MAJU")
         XCTAssertEqual(RegistrationInstitutionNames.display("MAKTAB RENDAH SAINS MARA MAJU"),"MRSM MAJU")

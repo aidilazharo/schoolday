@@ -7,6 +7,12 @@ const prefixes = [
  [/^SEKOLAH\s+MENENGAH\s+AGAMA(?=\s|$)/i,'SMA'],
  [/^SEKOLAH\s+BERASRAMA\s+PENUH\s+INTEGRASI(?=\s|$)/i,'SBPI'],
  [/^SEKOLAH\s+KEBANGSAAN(?=\s|$)/i,'SK'],
+ [/^SEKOLAH\s+MENENGAH\s+SAINS(?=\s|$)/i,'SMS'],
+ [/^SEKOLAH\s+AGAMA(?=\s|$)/i,'SA'],
+ [/^SEKOLAH\s+MENENGAH\s+RENDAH\s+AGAMA(?=\s|$)/i,'SMRA'],
+ [/^SEKOLAH\s+RENDAH\s+AGAMA\s+BERSEPADU(?=\s|$)/i,'SRAB'],
+ [/^SEKOLAH\s+RENDAH\s+AGAMA(?=\s|$)/i,'SRA'],
+ [/^KOLEJ\s+VOKASIONAL(?=\s|$)/i,'KV'],
  [/^MAKTAB\s+RENDAH\s+SAINS\s+MARA(?=\s|$)/i,'MRSM'],
 ] as const;
 export function registrationInstitutionName(name:string):string {

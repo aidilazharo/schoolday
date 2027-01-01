@@ -43,3 +43,7 @@ that the same institution can still be found and selected while the catalogue
 request fails. It also verifies that a featured-only response cannot replace
 the cached full catalogue. The fixture does not submit registration, use a live
 API, or stand in for native offline tests.
+
+### SD-074 institution prefix update
+
+The catalogue and all three client name formatters now also shorten SEKOLAH MENENGAH SAINS (SMS), SEKOLAH AGAMA (SA), SEKOLAH MENENGAH RENDAH AGAMA (SMRA), SEKOLAH RENDAH AGAMA BERSEPADU (SRAB), SEKOLAH RENDAH AGAMA (SRA), and KOLEJ VOKASIONAL (KV). The longer SRAB prefix is matched before SRA. Original catalogue names remain searchable aliases, institution IDs and crests stay unchanged, and non-community group names remain intact. Additive migration 035 updates names of previously materialized institutions and community rooms only. It does not change grants, roles, membership, messages or historical migrations. Apply only through the reviewed production migration process, with exact-source CI, all-writer readiness, and a verified backup.
